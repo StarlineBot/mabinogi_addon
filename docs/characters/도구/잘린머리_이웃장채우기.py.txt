@@ -1,0 +1,58 @@
+# 영상 밖으로 잘린 머리끝을 이웃 장에서 가져와 채움(시간축 채우기) — 새로 그리지 않음
+# 잘린 장 i: 화면 끝(왼/오른)에 닿은 장. 같은 끝에 안 닿은 가장 가까운 장 j를 찾아, 머리(위 45%) 위치 차이(dx,dy)만큼 옮겨
+# 원래 화면 밖(틀을 PAD만큼 넓힌 자리)에 j의 그림을 채우고, 경계 6px는 섞음.
+import sys, numpy as np, cv2
+sys.path.insert(0,"/tmp/claude-0/-home-user-mabinogi-addon/5eadae52-74cf-5bff-9103-5e037310a3e4/scratchpad"); import vcheck as V
+from PIL import Image
+PAD=80
+def touched(a,side):
+    al=a[...,3]>128; return int(al[:,0].sum()) if side=="L" else int(al[:,-1].sum())
+def head_offset(a,b):
+    """a의 머리 부분을 b에서 찾음 → b에서 a로 옮길 (dx,dy)."""
+    ys,xs=np.where(a[...,3]>128); t,bt=ys.min(),ys.max(); h=bt-t
+    tpl=a[t:t+int(h*0.45)]; tg=V.gray(tpl); bg=V.gray(np.pad(b,((60,60),(60,60),(0,0))))
+    r=cv2.matchTemplate(bg,tg,cv2.TM_CCOEFF_NORMED); _,mx,_,loc=cv2.minMaxLoc(r)
+    bx,by=loc[0]-60,loc[1]-60   # b 안에서 a 머리가 놓인 자리
+    return 0-bx, t-by, mx         # a = b를 (dx,dy)만큼 옮긴 것
+def fix(frames, side):
+    n=len(frames); H,W=frames[0].shape[:2]; out=[]; log=[]
+    for i,a in enumerate(frames):
+        big=np.zeros((H,W+2*PAD,4),np.uint8); big[:,PAD:PAD+W]=a
+        if touched(a,side)>3:
+            cands=sorted([j for j in range(n) if j!=i], key=lambda j:abs(j-i))[:8]   # 가까운 장부터 여러 장에서 모아 채움
+            filled=0
+            for j in cands:
+                dx,dy,c=head_offset(a,frames[j])
+                M=np.float32([[1,0,PAD+dx],[0,1,dy]]); wj=cv2.warpAffine(frames[j],M,(W+2*PAD,H),flags=cv2.INTER_LINEAR,borderValue=(0,0,0,0))
+                outside=np.zeros((H,W+2*PAD),bool)
+                if side=="L": outside[:,:PAD]=True
+                else: outside[:,PAD+W:]=True
+                need=outside&(big[...,3]<10)&(wj[...,3]>10)
+                # 원래 그림의 잘린 줄 높이 근처만(엉뚱한 곳 채우지 않게)
+                rows=np.where((a[:,0 if side=="L" else -1,3]>128))[0]
+                if len(rows): 
+                    keep=np.zeros(H,bool); keep[max(rows.min()-40,0):rows.max()+40]=True; need&=keep[:,None]
+                big[need]=wj[need]; filled+=int(need.sum())
+            log.append((i,filled))
+            # 그래도 직선으로 끊긴 줄: 끝 14px를 거울처럼 이어 붙이고 바깥으로 갈수록 투명(머리끝이 둥글게 끝나 보이게)
+            L=14; col=PAD if side=="L" else PAD+W-1
+            cut=(big[:,col,3]>128)&(big[:,col-3 if side=="L" else col+3,3]<30)
+            for k in range(1,L+1):
+                xo=col-k if side=="L" else col+k; xi=col+k-1 if side=="L" else col-k+1
+                f=(1-k/L)**1.5
+                rr=cut&(big[:,xo,3]<10)
+                big[rr,xo,:3]=big[rr,xi,:3]; big[rr,xo,3]=(big[rr,xi,3]*f).astype(np.uint8)
+            # 경계 섞기: 원래 화면 끝 6px 안쪽을 j와 부드럽게
+        out.append(big)
+    return out, log
+def save(frames, path, prev_path):
+    imgs=[]
+    for a in frames:
+        bg=np.zeros(a.shape[:2]+(3,),np.uint8); bg[:]=(0,255,0); al=a[...,3:]/255.
+        imgs.append(Image.fromarray(cv2.cvtColor((a[...,:3]*al+bg*(1-al)).astype(np.uint8),cv2.COLOR_BGR2RGB)))
+    imgs[0].save(path,save_all=True,append_images=imgs[1:],duration=100,loop=0,lossless=True)
+    pal=imgs[len(imgs)//2].quantize(colors=255,method=Image.Quantize.MEDIANCUT)
+    q=[f.quantize(palette=pal,dither=Image.Dither.NONE) for f in imgs]; q[0].save(prev_path,save_all=True,append_images=q[1:],duration=100,loop=0)
+if __name__=="__main__":
+    src,side,out,prev=sys.argv[1:5]
+    F=V.load(src); G,log=fix(F,side); print(log); save(G,out,prev)
