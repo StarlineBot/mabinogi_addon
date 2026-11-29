@@ -244,6 +244,8 @@ class PetWindow(QWidget):
         self._cover_checked = -1e9
         self._cover_logged = -1e9
         self._covered = False
+        self._hidden_logged = -1e9
+        self._hidden = False
         self._probe_front: bool | None = None
         self._probes: list[tuple[float, float, str]] = []   # (남길 시각, 바뀐 뒤 몇 초, 무엇이 바뀜)
         self._fg_before = ""
@@ -366,18 +368,31 @@ class PetWindow(QWidget):
         while self._probes and now >= self._probes[0][0]:
             _due, after, why = self._probes.pop(0)
             self._log_probe(why, after)
-        if now - self._cover_checked >= COVER_CHECK and self.isVisible():
+        if now - self._cover_checked >= COVER_CHECK and self._timer.isActive():   # 켜져 도는 펫만(start 뒤)
             self._cover_checked = now
             try:
                 from ..system import pet_window_probe
-                hit = pet_window_probe.probe(int(self.winId()), self._center_point(), self._probe_api).get("at_center")
+                info = pet_window_probe.probe(int(self.internalWinId() or 0), self._center_point(), self._probe_api)
             except Exception:  # noqa: BLE001
-                hit = None
-            covered = isinstance(hit, dict) and not hit.get("ours", True)
+                info = {}
+            screen = self.screen()
+            offscreen = not (screen is not None and screen.geometry().intersects(self.geometry()))
+            # ③ 펫이 켜져 돌고 있는데(타이머가 돎) Qt·Win32에서 안 보이거나 화면 밖(QA 11-29 '도저히 안 나와서 다른 캐릭 선택')
+            hidden = (not self.isVisible() or offscreen or info.get("visible") is False or info.get("iconic") is True)
+            if hidden and (not self._hidden or now - self._hidden_logged >= COVER_REPEAT):
+                self._hidden_logged = now
+                self._log_probe("안 보임", 0.0, above=True)
+            self._hidden = hidden
+            hit = info.get("at_center")
+            covered = not hidden and isinstance(hit, dict) and not hit.get("ours", True)
             if covered and (not self._covered or now - self._cover_logged >= COVER_REPEAT):
                 self._cover_logged = now
                 self._log_probe("가려짐", 0.0, above=True)
             self._covered = covered
+
+    def log_state(self, why: str) -> None:
+        """지금 상태 한 줄(컨트롤러가 창을 닫기 직전 — '다시 만듦'·'끔', QA 11-29)."""
+        self._log_probe(why, 0.0, above=True)
 
     def _log_probe(self, why: str, after: float, above: bool = False) -> None:
         try:
@@ -404,13 +419,13 @@ class PetWindow(QWidget):
             "logical": (g.x(), g.y(), g.width(), g.height()), "physical": physical,
             "screen": f"{screen.name() if screen else '?'}@{dpr:g}",
             "offscreen": not (screen is not None and screen.geometry().intersects(g)),
-            "win32": pet_window_probe.probe(int(self.winId()), self._center_point(), api),
+            "win32": pet_window_probe.probe(int(self.internalWinId() or 0), self._center_point(), api),
             "state": b.state, "pos": (round(b.pos[0]), round(b.pos[1])), "goal": b._goal,
             "blocked": tuple(self._blocked), "fg_before": self._fg_before or "-", "fg_now": self._fg_now or "-",
         }
         if above:
             rect = (physical[0], physical[1], physical[0] + physical[2], physical[1] + physical[3])
-            info["above"] = pet_window_probe.windows_above(int(self.winId()), rect, api)
+            info["above"] = pet_window_probe.windows_above(int(self.internalWinId() or 0), rect, api)
         return pet_window_probe.line(info)
 
     def _place(self) -> None:

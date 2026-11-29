@@ -63,8 +63,12 @@ def _window(api, front, clock):
     b = br.Brain(br.Floor(0, 1000, 700), rng=random.Random(1), profile=br.ARIA)
     b.pos = (300.0, 700.0)
     b._next_walk = 1e9
-    return pw.PetWindow(b, pw.load_frames("아리아", br.ARIA), "#888888", game_front=lambda: front["on"],
-                        clock=lambda: clock[0], probe_api=api)
+    w = pw.PetWindow(b, pw.load_frames("아리아", br.ARIA), "#888888", game_front=lambda: front["on"],
+                     clock=lambda: clock[0], probe_api=api)
+    w.start()   # 앱처럼 띄우고 타이머 켬(시험은 step을 직접 부름)
+    if api.hit == 1001:
+        api.hit = int(w.winId())   # 가운데에 우리 창이 보임(보이는 창이라 이미 만들어진 id)
+    return w
 
 
 def _lines(caplog, why=None):
@@ -130,7 +134,7 @@ def test_covered_pet_logs_windows_above_once_per_ten_seconds(caplog):
         assert len(covered) == 3
         assert "above=[{'hwnd': 2002, 'exe': 'chrome.exe', 'class': 'Mabinogi', 'topmost': True" in covered[0]
         assert "'over': True" in covered[0] and "offscreen=False" in covered[0]
-        api.hit = int(w.winId())   # 가운데에 우리 창이 보임
+        api.hit = int(w.winId())   # 가운데에 우리 창이 보임(보이는 창이라 이미 만들어진 id)
         for _ in range(40):
             clock[0] += 0.05
             w.step()
@@ -155,3 +159,71 @@ def test_inquiry_attaches_pet_window_lines(tmp_path):
     log.write_text("없음\n", encoding="utf-8")
     inq.attach_pet_window(empty)
     assert not empty.attachments   # 기록이 없으면 안 붙임
+
+
+def test_hidden_or_offscreen_pet_logs_once_per_ten_seconds(caplog):
+    """사용자 11-29 '도저히 안 나와서 다른 캐릭 선택하니까 나오기 시작': 펫이 돌고 있는데 Qt에서 안 보이거나(isVisible False)
+    Win32에서 안 보이거나(IsWindowVisible False·IsIconic True) 화면 밖이면 '안 보임' 한 줄, 이어지면 10초에 한 번."""
+    api, clock, front = FakeApi(), [100.0], {"on": False}
+    w = _window(api, front, clock)
+    w.show()
+    api.hit = int(w.winId())
+    try:
+        caplog.set_level(logging.INFO, logger="mabinogi_addon.ui.pet_window")
+        for _ in range(40):
+            clock[0] += 0.05
+            w.step()
+        assert not _lines(caplog, "안 보임")   # 잘 보이면 없음
+        api.visible = False                    # Win32에서 숨겨짐
+        for _ in range(500):                   # 25초
+            clock[0] += 0.05
+            w.step()
+        hidden = _lines(caplog, "안 보임")
+        assert len(hidden) == 3 and "'visible': False" in hidden[0] and "above=" in hidden[0]
+        api.visible = True
+        for _ in range(40):
+            clock[0] += 0.05
+            w.step()
+        w.move(-5000, -5000)                   # 화면 밖
+        w.brain.pos = (-5000 + 150, -5000)     # _place가 되돌리지 않게
+        w._place = lambda: None
+        for _ in range(30):
+            clock[0] += 0.05
+            w.step()
+        last = _lines(caplog, "안 보임")[-1]
+        assert len(_lines(caplog, "안 보임")) == 4 and "offscreen=True" in last
+        w.hide()                                # Qt에서 숨겨짐
+        for _ in range(250):
+            clock[0] += 0.05
+            w.step()
+        assert any("shown=False" in m for m in _lines(caplog, "안 보임"))
+    finally:
+        w.close()
+
+
+def test_controller_logs_old_window_before_recreating_or_turning_off(caplog):
+    """캐릭터를 바꿔 옛 펫 창을 닫기 직전 '다시 만듦', 펫을 끌 때 '끔' — 그 순간 옛 창 상태 한 줄(QA 11-29)."""
+    from types import SimpleNamespace as NS
+
+    from mabinogi_addon import config
+    from mabinogi_addon.ui import character_controller as cc
+
+    api, clock, front = FakeApi(hit=1001), [100.0], {"on": False}
+    old = _window(api, front, clock)
+    ctrl = cc.CharacterController.__new__(cc.CharacterController)
+    caplog.set_level(logging.INFO, logger="mabinogi_addon.ui.pet_window")
+    ctrl.enabled, ctrl.window, ctrl._window_for = True, old, "옛 캐릭터"
+    ctrl.character = NS(has_pet=True)
+    ctrl._make_window = lambda: None
+    orig = config.load_pet_on
+    try:
+        config.load_pet_on = lambda *a, **k: True
+        ctrl.sync_window()
+        assert len(_lines(caplog, "다시 만듦")) == 1 and "state=" in _lines(caplog, "다시 만듦")[0]
+        again = _window(api, front, clock)
+        ctrl.window, ctrl._window_for = again, ctrl.character
+        config.load_pet_on = lambda *a, **k: False
+        ctrl.sync_window()
+        assert len(_lines(caplog, "끔")) == 1 and ctrl.window is None
+    finally:
+        config.load_pet_on = orig

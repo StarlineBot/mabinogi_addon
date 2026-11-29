@@ -146,6 +146,7 @@ class CharacterController(QObject):
         if want and self.window is not None and self._window_for is not self.character:
             # 캐릭터 탭에서 다른 캐릭터를 고름 → 펫도 그 캐릭터로(창을 다시 만듦, 위치는 이어받음)
             self._last_pos = self.window.brain.pos
+            self.window.log_state("다시 만듦")   # 안 보여서 캐릭터를 바꾼 순간일 수 있음(QA 11-29 진단)
             self.window.stop()
             self.window.deleteLater()
             self.window = None
@@ -154,6 +155,7 @@ class CharacterController(QObject):
             if self.window is not None:
                 self.window.start()
         elif not want and self.window is not None:
+            self.window.log_state("끔")
             self.window.stop()
             self.window.deleteLater()
             self.window = None

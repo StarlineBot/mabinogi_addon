@@ -107,7 +107,7 @@
         "tests/test_pet_window_probe.py",
         "tests/test_starline_video.py"
       ],
-      "reason": "say()가 brain에 말풍선 글자 끝 시각을 알림 · dressed(), 영상판 캐릭터 착장은 옷 폴더 그림만(예전 크기·시트 프로필) · drag_start면 말풍선 지움(hush) · 게임 앞/뒤 바뀔 때 0·0.5·2·5초 '[펫 창]' 진단 줄(QA 11-28 알트탭 사라짐 조사) · 포그라운드 창이 바뀔 때마다·가려짐 진단 줄(QA 11-29 게임 무관 알트탭 사라짐)"
+      "reason": "say()가 brain에 말풍선 글자 끝 시각을 알림 · dressed(), 영상판 캐릭터 착장은 옷 폴더 그림만(예전 크기·시트 프로필) · drag_start면 말풍선 지움(hush) · 게임 앞/뒤 바뀔 때 0·0.5·2·5초 '[펫 창]' 진단 줄(QA 11-28 알트탭 사라짐 조사) · 포그라운드 창이 바뀔 때마다·가려짐 진단 줄(QA 11-29 게임 무관 알트탭 사라짐) · '안 보임'(Qt·Win32 숨김·화면 밖) 1초 감시·log_state, 진단은 켜져 도는 창만·internalWinId(창 안 만듦)"
     },
     "tests/test_pet_floor_space.py": {
       "tests": [
@@ -131,7 +131,7 @@
         "tests/test_dare_video.py",
         "tests/test_pet_window_probe.py"
       ],
-      "reason": "profile_for(착장 여부)·모션 목록도 착장 여부로 · drag_start면 대사 목소리 멈춤 · 펫 창에 포그라운드 exe 넘김 · 펫 창 포그라운드는 진단 모듈이 직접"
+      "reason": "profile_for(착장 여부)·모션 목록도 착장 여부로 · drag_start면 대사 목소리 멈춤 · 펫 창에 포그라운드 exe 넘김 · 펫 창 포그라운드는 진단 모듈이 직접 · 창 닫기 직전 '다시 만듦'·'끔' 한 줄"
     },
     "src/mabinogi_addon/ui/character_tab.py": {
       "tests": [
