@@ -412,7 +412,7 @@ LENA = Profile(LENA_V_ANIMS,
                notice_holds=True)
 # 아리아 영상판(기획 11-29 — docs/status.md 아리아 '원본크기', scripts/build_aria_video): 원본크기 30장 0.1초, 그리기 배율은
 # Starline·다래·레나와 같은 화면 px/저장 px. 걷기: 디딘 발 가운데가 장마다 약 11.1 저장 px 뒤로(Starline 같은 잼 19.2).
-ARIA_STAND_H = 392
+ARIA_STAND_H = 409   # 서 있기 상자 키(둘레 투명 여백판, 기획 11-29 — 그림 키는 391 그대로)
 ARIA_V_SCALE = round(STARLINE_SCALE * ARIA_STAND_H / 524, 4)
 ARIA_V_WALK_SPEED = round(STARLINE_WALK_SPEED * 11.1 / 19.2, 1)
 ARIA_V_ANIMS = {
