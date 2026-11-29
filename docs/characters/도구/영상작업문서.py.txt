@@ -81,10 +81,10 @@ HEAD_BACK = "첨부한 시작 장면에서 시작해 끝 장면으로 끝나는 
 HEAD_LOOP = HEAD_BACK + " 시작과 끝은 같은 장면이라 끊김 없이 반복 재생돼야 해."
 HEAD_HOLD = "첨부한 장면에서 시작하는 짧은 애니메이션을 만들어줘."
 
-WIDE = {"A11", "A16", "A17", "D2"}   # 11-29 머리·먼지가 영상 밖으로 잘려 다시 그리는 작업
+WIDE = {"A11", "A16", "A17", "D2"}   # 11-29 머리·먼지가 영상 밖으로 잘려 다시 그리는 작업(긴 머리 캐릭터 새 작업도 아래에서 자동으로 넣음)
 CUR = {"tid": ""}
 def body(ch, head, act, cam="카메라 고정, 캐릭터 크기와 위치 그대로, 화면 밖으로 나가지 않게 여백을 넉넉히"):
-    extra = ["- 카메라를 멀리 둔 채 첨부 그림의 인물 크기 그대로(확대하지 마) — 머리카락·먼지·효과가 화면 끝에 닿지 않게"] if CUR["tid"] in WIDE else []
+    extra = ["- 카메라를 멀리 둔 채 첨부 그림의 인물 크기 그대로(확대하지 마) — 머리카락·먼지·효과가 화면 끝에 닿지 않게"] if (CUR["tid"] in WIDE or ch in LONG_HAIR) else []
     return "\n".join([head, f"- {cam}"] + extra + [f"- {KEEP[ch]}", "- 배경은 초록 단색 그대로", f"[동작] {act}"])
 
 def img(p, alt):
@@ -97,6 +97,13 @@ OVR = {
  "A17": {"end": "assets/아리아/아리아_영상시작_정면_여백.png"},
  "D2": {"start": "assets/다래/요청/4_착지/3_시작_여백.png", "end": "assets/다래/다래_영상시작_정면_여백.png"},
 }
+
+
+# 사용자 11-29 '항상 머리 긴 캐릭터는 영상 만들기 전에 여백 넓게 해서 잘릴 위험 없게' — 기본 시작·끝 그림을 여백판(인물 키 55%, 좌우 약 100px 이상)으로
+LONG_HAIR = {"다래", "레나", "아리아", "Starline"}
+def base_img(ch):
+    w = f"assets/{ch}/{ch}_영상시작_정면_여백.png"
+    return w if ch in LONG_HAIR and (R / w).exists() else f"assets/{ch}/{ch}_영상시작_정면.png"
 
 
 def passed(tid):
@@ -129,7 +136,7 @@ def section(ch):
             where = "Flow"
         if passed(tid):
             continue
-        o = OVR.get(tid, {}); start = o.get("start", f"assets/{ch}/{ch}_영상시작_정면.png"); endimg = o.get("end", f"assets/{ch}/{ch}_영상시작_정면.png")   # 11-28 사용자 '통과된 건 문서에 남기지 마' — 기록은 영상작업_결과.json·status·요청 폴더
+        o = OVR.get(tid, {}); start = o.get("start", base_img(ch)); endimg = o.get("end", base_img(ch))   # 11-28 사용자 '통과된 건 문서에 남기지 마' — 기록은 영상작업_결과.json·status·요청 폴더
         CUR["tid"] = tid
         rows.append((tid, name, where))
         out.append(f"### {tid} {ch} {name}")
@@ -213,6 +220,7 @@ top = f"""# 영상 작업 — 이 문서 하나만 보면 됩니다
   - **그림은 모두 세로(720×1280)** 입니다(11-28 바꿈). 가로 그림으로 만들면 Gemini GIF가 640×360으로 나와 인물 키가 263px뿐 — 앱(서 있기 원본 519px)에서 키워 그려 흐려짐. 세로면 Gemini GIF 인물 약 460px, Flow 약 920px.
   - 끝 칸에 서 있기 그림을 넣으면 동작이 서 있기로 정확히 돌아온다. **반복** 작업은 두 칸에 같은 그림. **끝 칸 비움**이라고 적힌 작업은 시작 칸만.
 - **Gemini 앱 이미지** = gemini.google.com → 이미지 만들기(그림 한 장).
+- **머리 긴 캐릭터(다래·레나·아리아·Starline)는 언제나 여백 넓힌 그림으로 시작**(사용자 11-29) — 인물 키를 화면 높이 55%로 줄여 좌우 여백 약 100px 이상, 시작·끝 그림 인물 크기 같게. 이 문서의 그림은 이미 그렇게 넣어 둠(파일 이름 `_여백`). 요청문에도 '확대하지 마' 줄이 들어감.
 - 시작 그림은 모두 **키 맞춤 결과에서 잘라 낸 그림**이라 캐릭터끼리 머리 크기·키 비율이 맞아 있다(11-28 사용자 '키 맞춘 걸로 같은 비율만 나오면 됨').
 
 ## 할 일 (위에서부터)
@@ -237,11 +245,11 @@ IDLE_KEEP = {
  **KEEP,
 }
 IDLE_START = {
- "다래": "assets/다래/요청/4_착지/2_끝.png",
- "Starline": "assets/Starline/요청/S2_웃음/1_시작.png",
- "레나": "assets/레나/레나_영상시작_정면.png",
+ "다래": "assets/다래/다래_영상시작_정면_여백.png",
+ "Starline": "assets/Starline/Starline_영상시작_정면_여백.png",
+ "레나": "assets/레나/레나_영상시작_정면_여백.png",
  "이안": "assets/이안/이안_영상시작_정면.png",
- "아리아": "assets/아리아/아리아_영상시작_정면.png",
+ "아리아": "assets/아리아/아리아_영상시작_정면_여백.png",
 }
 idle = ["", "---", "", "## idle(대기 동작) 추가 — 아이디어가 생기면",
         "서 있다가 가끔 나오는 동작을 더하고 싶을 때 씁니다. **회색 상자를 복사해 Flow에 붙여 넣은 뒤 마지막 줄 `[동작]` 뒤만 바꿔 쓰면** 됩니다(그 위 줄은 그대로).",
@@ -253,7 +261,7 @@ for ch in ["다래", "Starline", "레나", "이안", "아리아"]:
     st = IDLE_START[ch]
     idle += [f"### {ch} idle", "", "| 시작 칸에 | 끝 칸에 |", "|---|---|", f"| {img(st,'시작')} | {img(st,'끝')} |", "", "```",
              body.__wrapped__(ch, HEAD_BACK, "여기에 동작을 쓰고, 끝 장면의 서 있기 자세로 돌아오며 끝나.") if hasattr(body, "__wrapped__") else
-             "\n".join([HEAD_BACK, "- 카메라 고정, 캐릭터 크기와 위치 그대로, 화면 밖으로 나가지 않게 여백을 넉넉히", f"- {IDLE_KEEP[ch]}", "- 배경은 초록 단색 그대로",
+             "\n".join([HEAD_BACK, "- 카메라 고정, 캐릭터 크기와 위치 그대로, 화면 밖으로 나가지 않게 여백을 넉넉히"] + (["- 카메라를 멀리 둔 채 첨부 그림의 인물 크기 그대로(확대하지 마) — 머리카락·먼지·효과가 화면 끝에 닿지 않게"] if ch in LONG_HAIR else []) + [f"- {IDLE_KEEP[ch]}", "- 배경은 초록 단색 그대로",
                         "[동작] (여기에 동작을 쓰기) 그다음 끝 장면의 서 있기 자세로 돌아오며 끝나."]), "```", ""]
 (R / "영상작업.md").write_text(top + "\n".join(parts) + "\n".join(idle), encoding="utf-8")
 print(len(all_rows), "작업")
