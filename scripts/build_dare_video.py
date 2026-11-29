@@ -48,8 +48,8 @@ TALK = "8_말하기"
 TALK_BODY = 0                   # 입 다문 장 = talk_base(몸)
 TALK_MOUTH = {"m1": 25, "m2": 26}   # 작은 입·큰 입
 TALK_PICK = {"mid": 3, "emph": 11, "emph2": 8}   # 사이(팔 내리는 중)·강조(손 올려 입 벌림)·완화(손 가슴)
-MOUTH_BOX = (146, 194, 32, 24)  # (x, y, w, h) 0번 입 둘레(저장 px)
-EYES_BOX = (115, 172, 90, 26)   # 얼굴 맞춤 기준(눈 줄)
+MOUTH_BOX = (155, 203, 32, 24)   # 둘레 여백판(+9px, 11-29)  # (x, y, w, h) 0번 입 둘레(저장 px)
+EYES_BOX = (124, 181, 90, 26)   # 얼굴 맞춤 기준(눈 줄)
 
 
 def _src(folder: str, index: int) -> np.ndarray:

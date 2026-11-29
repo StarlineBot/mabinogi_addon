@@ -513,7 +513,7 @@ def test_frame_sizes_match_standing_height():
     # 다래 영상판(11-28): 서 있기 상자 키 412(Starline 524 × 0.787), 걷기 14장 상자 그대로
     stand = imread(ASSETS / "다래" / "stand_0.webp", cv2.IMREAD_UNCHANGED)
     walk = [imread(ASSETS / "다래" / f"walk_{i}.webp", cv2.IMREAD_UNCHANGED).shape[0] for i in range(12, 28)]
-    assert stand.shape[0] == 412 and len(set(walk)) == 1   # 새 걷기(11-29)는 링·날개가 높아 상자 433 — 키는 test_dare_video(눈 높이)
+    assert stand.shape[0] == br.DARE_STAND_H and len(set(walk)) == 1   # 둘레 여백판 상자(11-29) — 키는 test_dare_video(눈 높이)
 
 
 # ---- 아리아(부드러운 여성, 사용자 11-24 알파 포함 — docs/characters/아리아.md) -------------------------------

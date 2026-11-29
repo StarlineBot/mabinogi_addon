@@ -340,7 +340,7 @@ STARLINE = Profile(STARLINE_ANIMS,
 # 그리기 배율은 Starline과 같음 — 화면 px/저장 px = 190 × 1.15 / 524(Starline 서기 상자)이 되게 다래 서기 상자 412에 맞춤
 # (다래 키 ≈ Starline × 0.787, 머리 크기 같음). 걷기(새 W_걷기2, 링 닫힌 고리 — 기획 11-29): 디딘 발 가운데가 장마다 약
 # 10.4 저장 px 뒤로(Starline 같은 잼 19.2) → Starline 걷기 빠르기 × 10.4/19.2.
-DARE_STAND_H = 412
+DARE_STAND_H = 430   # 서 있기 상자 키(둘레 투명 여백판, 기획 11-29 — 그림은 그대로)
 DARE_SCALE = round(STARLINE_SCALE * DARE_STAND_H / 524, 4)
 DARE_WALK_V_SPEED = round(STARLINE_WALK_SPEED * 10.4 / 19.2, 1)
 
@@ -382,7 +382,7 @@ DARE = Profile(DARE_ANIMS,
 # 레나 영상판(기획 11-28 — docs/status.md '레나 원본크기', scripts/build_lena_video): 원본크기 30장 0.1초, 그리기 배율은
 # Starline·다래와 같은 화면 px/저장 px(예전 LENA_SCALE 0.95는 착장 시트만). 걷기: 디딘 발 가운데가 장마다 약 11.3 저장 px
 # 뒤로(Starline 같은 잼 19.2) → Starline 걷기 빠르기 × 11.3/19.2.
-LENA_STAND_H = 407
+LENA_STAND_H = 426   # 서 있기 상자 키(둘레 투명 여백판, 기획 11-29 — 그림은 그대로)
 LENA_V_SCALE = round(STARLINE_SCALE * LENA_STAND_H / 524, 4)
 LENA_V_WALK_SPEED = round(STARLINE_WALK_SPEED * 11.3 / 19.2, 1)
 LENA_V_ANIMS = {
