@@ -512,8 +512,8 @@ def test_frame_sizes_match_standing_height():
 
     # 다래 영상판(11-28): 서 있기 상자 키 412(Starline 524 × 0.787), 걷기 14장 상자 그대로
     stand = imread(ASSETS / "다래" / "stand_0.webp", cv2.IMREAD_UNCHANGED)
-    walk = [imread(ASSETS / "다래" / f"walk_{i}.webp", cv2.IMREAD_UNCHANGED).shape[0] for i in range(15, 29)]
-    assert stand.shape[0] == 412 and len(set(walk)) == 1 and abs(walk[0] - 412) <= 412 * 0.03
+    walk = [imread(ASSETS / "다래" / f"walk_{i}.webp", cv2.IMREAD_UNCHANGED).shape[0] for i in range(12, 28)]
+    assert stand.shape[0] == 412 and len(set(walk)) == 1   # 새 걷기(11-29)는 링·날개가 높아 상자 433 — 키는 test_dare_video(눈 높이)
 
 
 # ---- 아리아(부드러운 여성, 사용자 11-24 알파 포함 — docs/characters/아리아.md) -------------------------------
@@ -1613,7 +1613,7 @@ def test_character_scale_applies_to_every_frame_and_fits_window(app, profile, fo
         w.step()
         w.grab()   # paintEvent가 그린 자리(_sprite)를 정함
         sprite = w._sprite
-        assert abs(sprite.height() - w._frame_rect(frames[w._cur_name]).height()) < 0.01   # 그린 자리 = 배율 적용 크기
+        assert abs(sprite.height() - w._rect(w._cur_name).height()) < 0.01   # 그린 자리 = 배율 적용 크기(동작 drawScale 포함)
         from PySide6.QtCore import QPointF
         inside = QPointF(sprite.center().x(), sprite.top() + sprite.height() * 0.6)
         above = QPointF(sprite.center().x(), sprite.top() - 4)
