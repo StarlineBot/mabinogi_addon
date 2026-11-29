@@ -2579,3 +2579,13 @@ def test_every_grab_says_drag_line(folder):
         events = b.move(0.2, 340, 560)
         assert events == [("drag_start",), ("say", "drag")], (seed, events)
         assert b.move(0.3, 360, 540) == []   # 끄는 동안 다시 안 나옴
+
+
+def test_starline_march_last_call_bubble_matches_recording():
+    """기획 11-29(사용자): 행진곡 막차 녹음은 '행진곡 끊겨도 난 모른다?' — 말풍선 글자를 녹음에 맞춤(녹음 파일은 그대로)."""
+    from mabinogi_addon.ui import notifier
+    second = notifier.DEFAULT_SOUNDS["march"][:-4] + "2.mp3"   # 막차 알림 파일 이름(second_sound_path와 같은 규칙)
+    assert second == "행진곡 연장2.mp3"
+    picker = ln.Picker(ln.read(ASSETS / "Starline" / "lines.json"))
+    assert picker.alert(second).text == "행진곡 끊겨도 난 모른다?"
+    assert (paths.resource_dir() / "sounds" / "장난스러운 남성" / second).is_file()   # 녹음은 그대로
