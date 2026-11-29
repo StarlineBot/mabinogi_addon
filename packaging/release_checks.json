@@ -292,7 +292,7 @@
         "tests/test_qa_frame_check.py",
         "tests/test_walk_v2.py"
       ],
-      "reason": "아리아 영상판 그림(원본 그대로 WebP)·anchors·frames.json standH 392, 예전 기본 옷 PNG는 docs 보관"
+      "reason": "아리아 영상판 그림(원본 그대로 WebP)·anchors·frames.json standH 392, 예전 기본 옷 PNG는 docs 보관 · A11·A16·A17 머리끝 채운 판(기획 11-29) 다시 빌드"
     },
     "tests/test_aria_video.py": {
       "tests": [
