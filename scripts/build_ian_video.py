@@ -4,7 +4,7 @@
 - 소스: docs/characters/assets/이안/영상/원본크기/ — Starline·다래·레나·아리아와 같은 원본 px 체계(서 있기 그림 키 504 = Starline × 0.975,
   키 맞춤 1차 그대로 — 사용자 11-28), 0.1초 간격, 동작 폴더마다 30장이 같은 상자(둘레 투명 여백) — 상자째 놓음.
 - 그림은 원본 그대로(WebP 화질 90, 말하기 장만 무손실). 말하기는 시계 든 채 입 다문 11번 몸에 작은 입(12번)·큰 입(10번)만.
-- 걷기는 왼쪽 보는 옆모습(Profile.walk_faces_left — 오른쪽으로 갈 때 뒤집음).
+- 걷기는 오른쪽 보는 옆모습(다른 넷과 같음 — 왼쪽으로 갈 때 창이 뒤집음, QA 11-29 얼굴 방향 확인).
 - 착장(넥타이 조끼·길드 정복) 그림·card.png·frame.png·frame.json·lines.json은 그대로, 예전 기본 옷 PNG는 지움.
 """
 from __future__ import annotations
@@ -24,7 +24,7 @@ KEEP = {"card.png", "frame.png", "frame.json", "lines.json"}
 WEBP_QUALITY = 90
 # 앱 이름 앞부분 → (소스 폴더, 쓸 장 번호, 기준 장 — 그 장 발을 서 있기 발 자리에)
 FOLDERS = {
-    "walk": ("I2_걷기", range(10, 22), None),         # 왼쪽 보는 옆걸음 10~21 반복
+    "walk": ("I2_걷기", range(10, 22), None),         # 오른쪽 보는 옆걸음 10~21 반복
     "watch": ("I3_시계보기", range(30), 0),
     "alert": ("I5_알림말하기", range(30), 0),          # 시계 보며 알림
     "pet": ("I6_쓰다듬기", range(30), 0),

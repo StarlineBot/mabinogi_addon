@@ -169,7 +169,7 @@ class Profile:
     sit_float: tuple | None = None        # 앉아 있을 때 떠 있기(레나 마법, 사용자 11-26): (올림 px, 둥둥 ±px, 주기 초, 오르내림 초) — 키 190 기준
     notice_holds: bool = False            # 앉아서 클릭(sit_notice) 동안 그때 보이던 장 그대로, 끝나면 반복을 멈춘 자리부터(Starline
     #                                       영상판 — 마법진 왕복 중 떠 있는 높이가 장마다 달라 처음부터 다시 하면 28px 튐, QA 11-27)
-    walk_faces_left: bool = False         # 걷기 그림이 왼쪽을 봄(이안 영상판 — 오른쪽으로 갈 때 뒤집음, 11-29)
+    walk_faces_left: bool = False         # 걷기 그림이 왼쪽을 봄(오른쪽으로 갈 때 뒤집음) — 지금 다섯 캐릭터 모두 오른쪽 보는 그림
     scale: float = 1.0                    # 그리기 배율(사용자 11-24 B안 — 얼굴 크기 맞춤: Starline 1.15·레나 0.95). 그림 파일은 그대로
 
     @property
@@ -452,14 +452,14 @@ ARIA = Profile(ARIA_V_ANIMS,
                walk_speed=ARIA_V_WALK_SPEED, talk_sets=ARIA_V_TALK, rare_extra="stretch", notice_holds=True,
                scale=ARIA_V_SCALE)
 # 이안 영상판(기획 11-29 — docs/status.md 이안 '이안 영상 전부 받음', scripts/build_ian_video): 원본크기 30장 0.1초, 그리기 배율은
-# 넷과 같은 화면 px/저장 px(이안 전용 배율 없음 — 키 맞춤 1차 그대로라 Starline보다 약간 큼). 걷기는 왼쪽 보는 옆걸음 12장 —
+# 넷과 같은 화면 px/저장 px(이안 전용 배율 없음 — 키 맞춤 1차 그대로라 Starline보다 약간 큼). 걷기는 오른쪽 보는 옆걸음 12장 —
 # 두 발 디딘 장(10·16)의 발 가운데 사이 약 116 저장 px, 한 바퀴 두 걸음 → 장마다 19.3(Starline 같은 잼 19.2).
 IAN_STAND_H = 530
 IAN_V_SCALE = round(STARLINE_SCALE * IAN_STAND_H / 524, 4)
 IAN_V_WALK_SPEED = round(STARLINE_WALK_SPEED * 19.3 / 19.2, 1)
 IAN_V_ANIMS = {
     "stand": (*_v("stand", range(30)), True),
-    "walk": (*_v("walk", range(10, 22)), True),         # 왼쪽 보는 옆걸음(오른쪽으로 갈 때 뒤집음)
+    "walk": (*_v("walk", range(10, 22)), True),         # 오른쪽 보는 옆걸음(다른 넷과 같음 — 왼쪽으로 갈 때 뒤집음)
     "watch": (*_v("watch", range(30)), False),          # 가끔 시계 보기(서기 → 서기)
     "surprise": (("stand_0",), (0.3,), False),          # click_talks라 쓰지 않음(자리만)
     "alert": (*_v("alert", range(30)), False),          # 시계 보며 알림
@@ -482,7 +482,7 @@ IAN = Profile(IAN_V_ANIMS,
                "crouch": "sit_loop", "sit_notice": "sit_loop", "rise": "stand", "talk_end": "stand", "watch": "stand"},
               ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="watch", idle_laps=(1, 1),
               click_talks=True, walk_speed=IAN_V_WALK_SPEED, talk_sets=IAN_V_TALK, notice_holds=True,
-              walk_faces_left=True, scale=IAN_V_SCALE)
+              scale=IAN_V_SCALE)
 PROFILES = {"다래": DARE, "아리아": ARIA, "이안": IAN, "레나": LENA, "Starline": STARLINE}
 SHEET_PROFILES = {"다래": DARE_SHEET, "레나": LENA_SHEET, "아리아": ARIA_SHEET, "이안": IAN_SHEET}   # 착장(영상판 그림 없음)을 입었을 때
 

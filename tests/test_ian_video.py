@@ -56,20 +56,36 @@ def test_mapping_matches_plan_table():
     assert idx("drag_in") == list(range(13)) and idx("drag") == list(range(18, 29))
     assert LB.anims["fall"][0] == ("land_8",) and idx("land") == list(range(9, 30))
     assert idx("crouch") == list(range(23)) and idx("sit_loop") == [*range(23, 30), *range(28, 23, -1)]
-    assert LB.walk_faces_left and LB.notice_holds and LB.click_talks and LB.idle_extra == "watch"
+    assert not LB.walk_faces_left and LB.notice_holds and LB.click_talks and LB.idle_extra == "watch"
     tidy, tea = mo.of("이안")
     assert (tidy.count, tidy.frame, tidy.loop) == (30, 0.1, None) and (tea.count, tea.frame, tea.loop) == (30, 0.1, None)
 
 
-def test_walk_faces_left_and_flips_when_going_right():
-    b = br.Brain(br.Floor(0, 1000, 700), rng=random.Random(1), profile=LB)
-    b.facing_left = True
-    assert not b.walk_flipped()
-    b.facing_left = False
-    assert b.walk_flipped()
-    s = br.Brain(br.Floor(0, 1000, 700), rng=random.Random(1), profile=br.STARLINE)
-    s.facing_left = True
-    assert s.walk_flipped()   # 오른쪽 보는 걷기는 예전처럼 왼쪽 갈 때 뒤집음
+def _face_side(image) -> float:
+    """머리 위 40%에서 피부(분홍빛 살색) 가운데 − 나머지(머리카락·장식) 가운데 — 양수면 얼굴이 오른쪽(QA 11-29 잣대)."""
+    a = image[..., 3] > 200
+    ys = np.nonzero(a)[0]
+    band = np.zeros_like(a)
+    band[ys.min():ys.min() + int((ys.max() - ys.min()) * 0.4)] = True
+    hsv = cv2.cvtColor(np.ascontiguousarray(image[..., :3]), cv2.COLOR_BGR2HSV)
+    skin = (hsv[..., 0] >= 3) & (hsv[..., 0] <= 20) & (hsv[..., 1] >= 20) & (hsv[..., 1] <= 60) & (hsv[..., 2] >= 200) & a & band
+    rest = a & band & ~skin
+    return float(np.nonzero(skin)[1].mean() - np.nonzero(rest)[1].mean())
+
+
+def test_every_walk_picture_faces_the_way_it_walks():
+    """QA 11-29(이안 뒷걸음): 다섯 캐릭터 걷기 첫 장 얼굴 방향이 Profile.walk_faces_left와 맞고, 왼쪽·오른쪽으로 걸을 때
+    그려지는 얼굴(뒤집기 포함)이 가는 쪽을 봄."""
+    for folder, profile in br.PROFILES.items():
+        image = _read(folder, profile.anims["walk"][0][0])
+        side = _face_side(image)
+        assert (side < 0) == profile.walk_faces_left, (folder, side)
+        assert (_face_side(image[:, ::-1]) < 0) != profile.walk_faces_left, folder   # 뒤집으면 반대
+        b = br.Brain(br.Floor(0, 1000, 700), rng=random.Random(1), profile=profile)
+        for going_left in (True, False):
+            b.facing_left = going_left
+            drawn = image[:, ::-1] if b.walk_flipped() else image
+            assert (_face_side(drawn) < 0) == going_left, (folder, going_left)
 
 
 def test_draw_scale_same_as_starline_and_height_is_0975():
