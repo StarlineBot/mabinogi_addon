@@ -169,6 +169,7 @@ class Profile:
     sit_float: tuple | None = None        # 앉아 있을 때 떠 있기(레나 마법, 사용자 11-26): (올림 px, 둥둥 ±px, 주기 초, 오르내림 초) — 키 190 기준
     notice_holds: bool = False            # 앉아서 클릭(sit_notice) 동안 그때 보이던 장 그대로, 끝나면 반복을 멈춘 자리부터(Starline
     #                                       영상판 — 마법진 왕복 중 떠 있는 높이가 장마다 달라 처음부터 다시 하면 28px 튐, QA 11-27)
+    walk_faces_left: bool = False         # 걷기 그림이 왼쪽을 봄(이안 영상판 — 오른쪽으로 갈 때 뒤집음, 11-29)
     scale: float = 1.0                    # 그리기 배율(사용자 11-24 B안 — 얼굴 크기 맞춤: Starline 1.15·레나 0.95). 그림 파일은 그대로
 
     @property
@@ -252,7 +253,8 @@ IAN_ANIMS = {
 }
 IAN_TALK = ({**talk_set(), "end1": "talk_end1_0", "end2": "talk_end2_0"},)   # v2: 말 끝 두 장(레나와 같은 틀)
 IAN_ANIMS.update(_talk_anims(IAN_TALK))
-IAN = Profile(IAN_ANIMS,
+# 예전 시트 그림 이안 — 착장(넥타이 조끼·길드 정복)은 영상판 그림이 없어 이 프로필 그대로(기획 11-29, profile_for)
+IAN_SHEET = Profile(IAN_ANIMS,
               {"surprise": "stand", "land": "stand", "pet_in": "pet_loop", "pet_out": "stand", "alert": "stand",
                "crouch": "sit_loop", "sit_notice": "sit_loop", "rise": "stand", "talk_end": "stand"},
               ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="watch", idle_laps=(1, 1),
@@ -449,8 +451,40 @@ ARIA = Profile(ARIA_V_ANIMS,
                ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="hairstroke", idle_laps=(1, 1),
                walk_speed=ARIA_V_WALK_SPEED, talk_sets=ARIA_V_TALK, rare_extra="stretch", notice_holds=True,
                scale=ARIA_V_SCALE)
+# 이안 영상판(기획 11-29 — docs/status.md 이안 '이안 영상 전부 받음', scripts/build_ian_video): 원본크기 30장 0.1초, 그리기 배율은
+# 넷과 같은 화면 px/저장 px(이안 전용 배율 없음 — 키 맞춤 1차 그대로라 Starline보다 약간 큼). 걷기는 왼쪽 보는 옆걸음 12장 —
+# 두 발 디딘 장(10·16)의 발 가운데 사이 약 116 저장 px, 한 바퀴 두 걸음 → 장마다 19.3(Starline 같은 잼 19.2).
+IAN_STAND_H = 530
+IAN_V_SCALE = round(STARLINE_SCALE * IAN_STAND_H / 524, 4)
+IAN_V_WALK_SPEED = round(STARLINE_WALK_SPEED * 19.3 / 19.2, 1)
+IAN_V_ANIMS = {
+    "stand": (*_v("stand", range(30)), True),
+    "walk": (*_v("walk", range(10, 22)), True),         # 왼쪽 보는 옆걸음(오른쪽으로 갈 때 뒤집음)
+    "watch": (*_v("watch", range(30)), False),          # 가끔 시계 보기(서기 → 서기)
+    "surprise": (("stand_0",), (0.3,), False),          # click_talks라 쓰지 않음(자리만)
+    "alert": (*_v("alert", range(30)), False),          # 시계 보며 알림
+    "pet_in": (*_v("pet", range(7)), False),
+    "pet_loop": (*_v("pet", range(7, 26)), True),
+    "pet_out": (*_v("pet", range(26, 30)), False),
+    "drag_in": (*_v("drag", range(13)), False),         # 들려 올라감 한 번 → drag
+    "drag": (*_v("drag", range(18, 29)), True),
+    "fall": (("land_8",), (1.0,), True),
+    "land": (*_v("land", range(9, 30)), False),         # 쪼그려 착지 → 일어남
+    "crouch": (*_v("crouch", range(23)), False),
+    "sit_loop": (*_v("crouch", _r("crouch", 23, 29)), True),
+    "sit_notice": (("crouch_23",), (1.2,), False),      # 그때 장 그대로(notice_holds)
+    "rise": (*_v("rise", range(30)), False),
+}
+IAN_V_TALK = ({**talk_set(), "end1": "talk_end1_0", "end2": "talk_end2_0"},)
+IAN_V_ANIMS.update(_talk_anims(IAN_V_TALK))
+IAN = Profile(IAN_V_ANIMS,
+              {"surprise": "stand", "land": "stand", "pet_in": "pet_loop", "pet_out": "stand", "alert": "stand",
+               "crouch": "sit_loop", "sit_notice": "sit_loop", "rise": "stand", "talk_end": "stand", "watch": "stand"},
+              ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="watch", idle_laps=(1, 1),
+              click_talks=True, walk_speed=IAN_V_WALK_SPEED, talk_sets=IAN_V_TALK, notice_holds=True,
+              walk_faces_left=True, scale=IAN_V_SCALE)
 PROFILES = {"다래": DARE, "아리아": ARIA, "이안": IAN, "레나": LENA, "Starline": STARLINE}
-SHEET_PROFILES = {"다래": DARE_SHEET, "레나": LENA_SHEET, "아리아": ARIA_SHEET}   # 착장(영상판 그림 없음)을 입었을 때
+SHEET_PROFILES = {"다래": DARE_SHEET, "레나": LENA_SHEET, "아리아": ARIA_SHEET, "이안": IAN_SHEET}   # 착장(영상판 그림 없음)을 입었을 때
 
 
 def profile_for(folder: str, dressed: bool = False) -> Profile:
@@ -572,6 +606,10 @@ class Brain:
                 return name
             t -= d
         return frames[-1]
+
+    def walk_flipped(self) -> bool:
+        """걷기 그림을 좌우로 뒤집어 그리는지 — 가는 쪽과 그림이 보는 쪽이 다를 때."""
+        return self.facing_left != self.profile.walk_faces_left
 
     def shake(self, now: float) -> int:
         """쓰다듬기 참는 중 좌우 떨림(논리 px) — 0.13초마다 0 → +1 → 0 → −1. 떨림 없는 캐릭터·다른 동작은 0."""

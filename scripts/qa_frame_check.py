@@ -114,6 +114,14 @@ def source_map(folder: str) -> dict[str, Path]:
         out.update({f"talk_{k}_0": d.SRC / d.TALK / f"{i:02d}.png" for k, i in d.TALK_PICK.items()})
         out["talk_base_0"] = d.SRC / d.TALK / f"{d.TALK_BODY:02d}.png"
         return {k: v for k, v in out.items() if v.is_file()}
+    if folder == "이안":
+        from scripts import build_ian_video as e
+        out = {f"stand_{i}": e.SRC / f"stand_{i:02d}.png" for i in range(30)}
+        for prefix, (sub, indices, _ref) in e.FOLDERS.items():
+            out.update({f"{prefix}_{i}": e.SRC / sub / f"{i:02d}.png" for i in indices})
+        out.update({f"talk_{k}_0": e.SRC / e.TALK / f"{i:02d}.png" for k, i in e.TALK_PICK.items()})
+        out["talk_base_0"] = e.SRC / e.TALK / f"{e.TALK_BODY:02d}.png"
+        return {k: v for k, v in out.items() if v.is_file()}
     if folder == "아리아":
         from scripts import build_aria_video as a
         out = {f"stand_{i}": a.SRC / f"stand_{i:02d}.png" for i in range(30)}
@@ -158,6 +166,8 @@ def composite_boxes(folder: str) -> dict[str, tuple[int, int, int, int]]:
             from scripts import build_dare_video as b
         elif folder == "레나":
             from scripts import build_lena_video as b
+        elif folder == "이안":
+            from scripts import build_ian_video as b
         elif folder == "아리아":
             from scripts import build_aria_video as b
             return {f"{prefix}{key}_0": tuple(spec[5]) for prefix, spec in b.TALKS.items() for key in spec[3]}
@@ -291,7 +301,7 @@ def check(folder: str, outfit: str = "", source: Path | None = None, base: str |
         for name in dict.fromkeys(seqs["sit_loop2"]):
             compare("sit_loop2(아무 장)→rise2", name, seqs["rise2"][0], False)
 
-    if source is not None or (folder in ("Starline", "다래", "레나", "아리아") and not outfit):
+    if source is not None or (folder in ("Starline", "다래", "레나", "아리아", "이안") and not outfit):
         pairs = source_map(folder)
         for name, src in sorted(pairs.items()):
             got = get(name)

@@ -60,7 +60,8 @@ MOTIONS: dict[str, tuple[Motion, ...]] = {
                     frames=(*(f"crouch_{i}" for i in range(30)), *(f"sit_{i}" for i in range(30)),
                             *(f"rise_{i}" for i in range(30))),
                     lift=(55.0, 5.0, 2.4, 30, 30))),
-    "이안": (Motion(25, "motion_tidy", 8, None), Motion(75, "motion_tea", 6, (2, 4))),
+    # 이안 영상판(기획 11-29): 옷매무새·차 마시기 30장 0.1초 한 번
+    "이안": (Motion(25, "motion_tidy", 30, None, frame=0.1), Motion(75, "motion_tea", 30, None, frame=0.1)),
     "Starline": (Motion(25, "motion_flame_shot", 30, None, hold=((9, 1.0),), frame=0.1),   # 영상판(11-27) 30장 0.1초
                   Motion(75, "motion_hat_magic", 30, None, hold=((7, 1.0),), frame=0.1)),
 }
@@ -68,6 +69,7 @@ MOTIONS: dict[str, tuple[Motion, ...]] = {
 
 # 착장(영상판 그림 없음)을 입었을 때 — 예전 시트 8장 모션(양인형 6번 2.1초: 사용자 11-26 '껴안고 있는 프레임이 좀 유지되어야')
 SHEET_MOTIONS: dict[str, tuple[Motion, ...]] = {
+    "이안": (Motion(25, "motion_tidy", 8, None), Motion(75, "motion_tea", 6, (2, 4))),
     "아리아": (Motion(25, "motion_water", 8, (2, 4), hold=((6, 1.2),)), Motion(75, "motion_wreath", 8, (2, 4), hold=((5, 2.0),))),
     "다래": (Motion(25, "motion_sheep_doll", 8, (2, 4), hold=((6, 2.1),)), Motion(75, "motion_bubbles", 8, (2, 4))),
     "레나": (Motion(25, "motion_grimoire", 8, (2, 4), hold=((4, 0.6), (5, 1.2))), Motion(75, "motion_float_sit", 8, (2, 5), (10.0, 20.0))),

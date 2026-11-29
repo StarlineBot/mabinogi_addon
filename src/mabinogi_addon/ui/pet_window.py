@@ -508,7 +508,7 @@ class PetWindow(QWidget):
                     rect.translate(0, -1)  # 입 크게일 때 1px 끄덕임
                 rect.translate(self.brain.shake(now), lift)  # 쓰다듬기 참는 중 좌우 1px 떨림(레나)·앉아 떠 있기
                 p.setOpacity(opacity)
-                if self.brain.state == "walk" and self.brain.facing_left:  # 걷기 시트는 오른쪽 — 왼쪽은 뒤집기
+                if self.brain.state == "walk" and self.brain.walk_flipped():  # 걷기 그림과 반대쪽으로 가면 뒤집기
                     p.save()
                     p.setTransform(QTransform(-1, 0, 0, 1, WIN_W, 0))
                     p.drawImage(QRectF(WIN_W - rect.right(), rect.top(), rect.width(), rect.height()), small)
@@ -586,7 +586,7 @@ class PetWindow(QWidget):
             return False
         k = image.width() / self._sprite.width()
         x = (pos.x() - self._sprite.left()) * k
-        if self.brain.state == "walk" and self.brain.facing_left:
+        if self.brain.state == "walk" and self.brain.walk_flipped():
             x = image.width() - 1 - x
         y = (pos.y() - self._sprite.top()) * k
         if not (0 <= x < image.width() and 0 <= y < image.height()):

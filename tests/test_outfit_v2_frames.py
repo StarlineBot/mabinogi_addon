@@ -17,7 +17,8 @@ CHARS = Path(__file__).resolve().parents[1] / "src/mabinogi_addon/assets/charact
 # 다래 기본 옷은 영상판(0.60.0) — 착장 비교 기준은 예전 시트 기본 옷(앱 밖 보관)
 SHEET_BASE = {"다래": Path(__file__).resolve().parents[1] / "docs/characters/assets/다래/시트_앱크기",
               "레나": Path(__file__).resolve().parents[1] / "docs/characters/assets/레나/시트_앱크기",
-              "아리아": Path(__file__).resolve().parents[1] / "docs/characters/assets/아리아/시트_앱크기"}
+              "아리아": Path(__file__).resolve().parents[1] / "docs/characters/assets/아리아/시트_앱크기",
+              "이안": Path(__file__).resolve().parents[1] / "docs/characters/assets/이안/시트_앱크기"}
 
 
 def _base(char):
@@ -25,7 +26,7 @@ def _base(char):
 OUTFITS = {   # (캐릭터, 옷) → (펫 프로필, 모션 이름 두 개, 색 기준)
     ("레나", "lab"): (br.LENA_SHEET, ("motion_grimoire", "motion_float_sit"), "stand_0"),
     ("다래", "frill_pajama"): (br.DARE_SHEET, ("motion_sheep_doll", "motion_bubbles"), "stand_0"),
-    ("이안", "guild_uniform"): (br.IAN, ("motion_tidy", ("motion_tea", 6)), "stand_1"),   # 차 6장(조끼와 같음)
+    ("이안", "guild_uniform"): (br.IAN_SHEET, ("motion_tidy", ("motion_tea", 6)), "stand_1"),   # 차 6장(조끼와 같음)
     ("아리아", "summer_dress"): (br.ARIA_SHEET, ("motion_water", "motion_wreath"), "stand_0"),
     ("다래", "white_offshoulder"): (br.DARE_SHEET, ("motion_sheep_doll", "motion_bubbles"), "stand_0"),
     ("레나", "red_dress"): (br.LENA_SHEET, ("motion_grimoire", "motion_float_sit"), "stand_0"),
