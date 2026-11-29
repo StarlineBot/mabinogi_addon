@@ -7,7 +7,7 @@ js=json.load(open(S+rdir+'/'+name+'_map.json')) if os.path.exists(S+rdir+'/'+nam
 def paste(o,r):
     x0,y0,x1,y1=box(mask(o)); h=y1-y0; fy=y0+int(0.25*h); fh=int(0.3*h); cx=(x0+x1)//2
     # 얼굴 패치: 눈·입(앞머리 아래) — 가로 cx±105, 세로 fy+0.38fh ~ fy+1.0fh
-    ya,yb=fy+int(0.36*fh),fy+int(1.0*fh); xa,xb=cx-160,cx+160
+    ya,yb=fy+int(0.36*fh),fy+int(1.0*fh); xa,xb=cx-175,cx+175
     po=o[ya:yb,xa:xb].astype(np.float32)
     # 이동 맞춤(앞머리 선 포함 넓은 칸 회색 차)
     best=None
@@ -24,7 +24,7 @@ def paste(o,r):
     gain=(pr[sk].mean(0)+1)/(po[sk].mean(0)+1) if sk.sum()>100 else np.ones(3)
     po=np.clip(po*gain,0,255)
     H,W=po.shape[:2]; m=np.zeros((H,W),np.float32)
-    cv2.ellipse(m,(W//2,H//2),(int(W*0.48),int(H*0.43)),0,0,360,1,-1); m=cv2.GaussianBlur(m,(0,0),6)[...,None]
+    cv2.ellipse(m,(W//2,H//2),(int(W*0.49),int(H*0.44)),0,0,360,1,-1); m=cv2.GaussianBlur(m,(0,0),6)[...,None]
     out=r.copy(); out[ya+dy:yb+dy,xa+dx:xb+dx]=(po*m+pr*(1-m)).astype(np.uint8)
     return out,(dx,dy),gain
 cols=[]
