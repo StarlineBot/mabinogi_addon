@@ -615,17 +615,7 @@ class InquiryWindow(QWidget):
         s.add_frame("game", frame, force=True)
 
     def _attach_autofind(self, s):
-        from .. import autofind_diagnostics as ad
-        try:
-            records = ad.store().recent()[:3]
-            for i, record in enumerate(records, 1):
-                target = s.folder / f"autofind_{i}.zip"
-                ad.store().export(record, target)
-                s.add_file(target, target.name, f"자동 찾기 기록 {i}")
-            if not records:
-                s.notes.append("자동 찾기 기록이 없어요")
-        except Exception as exc:  # noqa: BLE001
-            s.notes.append(f"자동 찾기 기록을 붙이지 못했어요: {type(exc).__name__}")
+        inq.attach_autofind(s)   # 최신부터·상한에 걸리면 거기서 멈춤(QA 11-29)
         self._job_done.emit(lambda _r: self._collected(), None)
 
     def _finish_collect(self):

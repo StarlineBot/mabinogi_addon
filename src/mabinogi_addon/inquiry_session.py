@@ -204,6 +204,31 @@ def attach_pet_window(session: "Session") -> None:
         session.add_file(target, target.name, "펫 창 기록(app.log)")
 
 
+AUTOFIND_RECORDS = 3
+
+
+def attach_autofind(session: "Session", store=None, limit: int = AUTOFIND_RECORDS) -> None:
+    """자동 찾기 카드: 진단 기록을 최신부터 limit개(QA 11-29 문의 d2e7f264). 디스크 기록도 다시 읽고(설정 탭을 안 열었어도),
+    용량 상한에 걸리면 거기서 멈춘다 — 더 오래된 기록이 최신 기록 대신 들어가지 않게. 파일 이름·번호는 1 = 가장 최근."""
+    from . import autofind_diagnostics as ad
+    store = store or ad.store()
+    try:
+        records = store.refresh()[:limit]
+        if not records:
+            session.notes.append("자동 찾기 기록이 없어요")
+        for i, record in enumerate(records, 1):
+            target = session.folder / f"autofind_{i}.zip"
+            store.export(record, target)
+            started = str(record.metadata.get("started_at", ""))[:10]
+            if session.add_file(target, target.name, f"자동 찾기 기록 {i}({started} {record.metadata.get('feature', '')})") is None:
+                target.unlink(missing_ok=True)
+                if i < len(records):
+                    session.notes.append(f"자동 찾기 기록 {i + 1}~{len(records)}: 더 오래된 기록이라 같이 뺌")
+                break
+    except Exception as exc:  # noqa: BLE001
+        session.notes.append(f"자동 찾기 기록을 붙이지 못했어요: {type(exc).__name__}")
+
+
 def _app_log() -> Path:
     return paths.user_data_dir() / "logs" / "app.log"
 

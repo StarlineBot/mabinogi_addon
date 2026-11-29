@@ -1,78 +1,69 @@
 {
-  "version": "0.61.0",
+  "version": "0.61.1",
   "tests": [
-    "tests/test_affinity_motions.py",
-    "tests/test_affinity_v2.py",
-    "tests/test_aria_video.py",
-    "tests/test_bundle_layout.py",
-    "tests/test_character.py",
-    "tests/test_cursor_front.py",
-    "tests/test_dare_video.py",
-    "tests/test_ian_video.py",
+    "tests/test_autofind_fallback.py",
+    "tests/test_autofind_v2_controller.py",
+    "tests/test_autofind_v2_engine.py",
+    "tests/test_autofind_v2_use.py",
+    "tests/test_cooldown.py",
+    "tests/test_dorcha_inquiry.py",
     "tests/test_inquiry.py",
+    "tests/test_inquiry_autofind_records.py",
     "tests/test_inquiry_unified.py",
-    "tests/test_lena_video.py",
-    "tests/test_outfit_v2_frames.py",
-    "tests/test_pet_floor_space.py",
     "tests/test_pet_window_probe.py",
-    "tests/test_qa_frame_check.py",
     "tests/test_release_candidate.py",
     "tests/test_release_checks.py",
     "tests/test_release_notes.py",
     "tests/test_release_notes_trigger.py",
-    "tests/test_starline_video.py",
-    "tests/test_walk_v2.py",
+    "tests/test_skillbar_4k.py",
+    "tests/test_skillbar_refine.py",
+    "tests/test_skillbar_small_ui.py",
+    "tests/test_skillbar_testers.py",
     "tests/test_windows_ci.py"
   ],
   "coverage": {
-    "src/mabinogi_addon/character/brain.py": {
+    "src/mabinogi_addon/detect/skillbar_anchor.py": {
       "tests": [
-        "tests/test_affinity_motions.py",
-        "tests/test_affinity_v2.py",
-        "tests/test_aria_video.py",
-        "tests/test_character.py",
-        "tests/test_cursor_front.py",
-        "tests/test_dare_video.py",
-        "tests/test_ian_video.py",
-        "tests/test_lena_video.py",
-        "tests/test_pet_floor_space.py",
-        "tests/test_qa_frame_check.py",
-        "tests/test_starline_video.py"
+        "tests/test_skillbar_refine.py",
+        "tests/test_skillbar_testers.py",
+        "tests/test_skillbar_small_ui.py",
+        "tests/test_skillbar_4k.py",
+        "tests/test_cooldown.py",
+        "tests/test_autofind_v2_engine.py",
+        "tests/test_autofind_v2_controller.py"
       ],
-      "reason": "Starline sit_loop = 마법진 한 바퀴 반복 영상 8b sit_0→29(기획 11-28, 사용자 제보 '마법진이 한 바퀴 다 안 돌아감'), sit_notice sit_0 · 대기 불꽃·웃음(새 영상)·턱괴기 셋 중 무작위(사용자 확인 11-28) · Profile.sit_settle: 앉은 반복 들어갈 때 앉기 끝 높이에서 1.5초에 걸쳐 서서히 뜸(QA 11-28 일어날 때 28px 튐·뜬 높이 사라짐) · 다 뜨기 전 일어나면 남은 만큼 이어받아 0.4초에 0으로 · 쓰다듬기 시작 대사가 다 나오고 읽을 틈(0.6초) 뒤에 쓰다듬는 중 대사(bubble_until, 모든 캐릭터 — QA 11-28) · 쓰다듬기 시작 대사는 pet_loop 첫 장(pet_in 동안 대사 없음, 사용자 11-28) · 다래 영상판 프로필(DARE, 장 매핑 기획 11-28)·예전 시트 DARE_SHEET(착장)·profile_for, 졸기 반복 sit_loop에서도 엎드려 자기, 엎드려 깨기가 서며 끝나면 게임 중 다시 웅크림 · 끌기 시작 drag_start 사건(사용자 11-28 말하는 중 잡으면 앞 말풍선 남음) · 잡을 때마다 drag 대사(사용자 11-28) · 대기 동작·모션·드문 동작 중엔 걷기·구석 가기를 끝난 뒤로(사용자 11-28) · 레나 영상판 프로필(LENA, 장 매핑 기획 11-28)·LENA_SHEET(착장), 끌기 시작 장 drag_in 한 번 → drag, 호감도 모션 떠오르기(_motion_lift) · 다래 걷기 12~27·빠르기 10.4/19.2 · 아리아 영상판 프로필(ARIA, 장 매핑 기획 11-29)·ARIA_SHEET(착장) · 구석 두 번째 자세(SIT_ALT·_sit_alt·_anim — 아리아 옆으로 앉기, 기획 11-29) · ARIA_STAND_H 409(여백판 상자) · 이안 영상판 프로필(IAN, 기획 11-29)·IAN_SHEET(착장)·walk_faces_left/walk_flipped · 이안 걷기는 오른쪽 보는 그림(walk_faces_left 끔 — QA 11-29 뒷걸음)"
+      "reason": "단축바 자리 미세 조정 _refine(사용자 11-29 문의 d2e7f264 '단축바가 왼쪽으로 밀림·우측 아래 빔'): 화살표에서 구한 자리가 몇 px 어긋나도 팽창 격자 점수가 엄격 기준을 넘어 그대로 쓰였음(213927 (5,15) 0.86) → ±6 안 '칸 바깥 1px 틈이 가장 어두운 자리'로 맞춤(4K 칸 폭 39 허용, 화면 끝 x 0 허용). tests/data 단축바 133장 모두 실제 자리와 같음. 4K 123333·dorcha 4K 기대값 (6,14)→(3,12)(왼쪽·위 3·2px 잘림이던 값)"
     },
-    "scripts/build_starline_video.py": {
+    "tests/test_skillbar_testers.py": {
       "tests": [
-        "tests/test_starline_video.py"
+        "tests/test_skillbar_testers.py"
       ],
-      "reason": "8b_구석_마법진반복 설치(sit_*), crouch 0~15만, sit 앵커(0,-74 — crouch_16 겹침 자리 −23에서 51 위 = rise_0 높이), laugh = 새 13_대기_웃음(눈 감고 씩 웃음)"
+      "reason": "4K 두 장 기대 자리 (3,12) — 픽셀 확인(칸 바깥 어두운 줄 x 2·y 11)"
     },
-    "src/mabinogi_addon/assets/characters/Starline/sit_0.webp": {
+    "src/mabinogi_addon/inquiry_session.py": {
       "tests": [
-        "tests/test_starline_video.py",
-        "tests/test_character.py",
-        "tests/test_bundle_layout.py"
+        "tests/test_inquiry_autofind_records.py",
+        "tests/test_inquiry.py",
+        "tests/test_inquiry_unified.py",
+        "tests/test_dorcha_inquiry.py",
+        "tests/test_pet_window_probe.py"
       ],
-      "reason": "8b 30장 WebP(원본 그대로), crouch_16~29 빠짐, anchors.json sit"
+      "reason": "attach_autofind(QA 11-29 문의 첨부): 진단 기록을 디스크에서 다시 읽어(설정 탭 안 열어도) 최신부터 3개, 용량 상한에 걸리면 거기서 멈춤(더 오래된 기록이 대신 들어가지 않게), 이름표에 날짜·기능"
     },
-    "tests/test_starline_video.py": {
+    "src/mabinogi_addon/ui/inquiry_window.py": {
       "tests": [
-        "tests/test_starline_video.py"
+        "tests/test_inquiry_unified.py",
+        "tests/test_autofind_fallback.py",
+        "tests/test_autofind_v2_use.py"
       ],
-      "reason": "마법진 한 바퀴 반복·앵커 · 서서히 뜨고 일어날 때 튐 없음 · 아리아 예전 시트 기준(착장)·영상판 · 이안 예전 시트 기준(착장)·영상판"
-    },
-    "tests/test_character.py": {
-      "tests": [
-        "tests/test_character.py"
-      ],
-      "reason": "구석 앉기 sit_* 장 · 쓰다듬기 대사 덮지 않기(모든 캐릭터) · 레나 예전 시트 기준(착장)·영상판 · 아리아 예전 시트 기준(착장)·영상판 · 이안 예전 시트 기준(착장)·영상판"
+      "reason": "자동 찾기 카드 첨부를 inquiry_session.attach_autofind로"
     },
     "src/mabinogi_addon/assets/release_notes.md": {
       "tests": [
         "tests/test_release_notes.py",
         "tests/test_release_notes_trigger.py"
       ],
-      "reason": "v0.61.0 노트"
+      "reason": "v0.61.1 노트"
     },
     "packaging/release_checks.json": {
       "tests": [
@@ -80,263 +71,13 @@
         "tests/test_release_candidate.py",
         "tests/test_windows_ci.py"
       ],
-      "reason": "0.61.0 검사 목록·배포 계약"
+      "reason": "0.61.1 검사 경계"
     },
     "tests/test_release_checks.py": {
       "tests": [
         "tests/test_release_checks.py"
       ],
-      "reason": "0.61.0 경계 · 다래 stand_0 WebP(영상판)"
-    },
-    "src/mabinogi_addon/assets/characters/Starline/laugh_0.webp": {
-      "tests": [
-        "tests/test_starline_video.py",
-        "tests/test_character.py"
-      ],
-      "reason": "새 대기 웃음 30장 WebP(원본 그대로)"
-    },
-    "scripts/qa_frame_check.py": {
-      "tests": [
-        "tests/test_aria_video.py",
-        "tests/test_dare_video.py",
-        "tests/test_ian_video.py",
-        "tests/test_lena_video.py",
-        "tests/test_qa_frame_check.py"
-      ],
-      "reason": "앉기 끝 → 앉은 반복을 sit_settle만큼 내려 둔 자리로 비교 · 다래 원본 짝·착장은 옷 폴더 한 벌(시트 프로필) · 레나 원본 짝·입 합성 상자 · 아리아 원본 짝·입 합성 상자(두 벌), 입 합성 몸은 같은 벌 base · 두 번째 앉는 자세 이음(crouch2 서기 이음·sit_loop2→rise2·sit_notice2) · 이안 원본 짝·입 합성 상자"
-    },
-    "src/mabinogi_addon/ui/pet_window.py": {
-      "tests": [
-        "tests/test_affinity_motions.py",
-        "tests/test_character.py",
-        "tests/test_dare_video.py",
-        "tests/test_ian_video.py",
-        "tests/test_pet_window_probe.py",
-        "tests/test_starline_video.py"
-      ],
-      "reason": "say()가 brain에 말풍선 글자 끝 시각을 알림 · dressed(), 영상판 캐릭터 착장은 옷 폴더 그림만(예전 크기·시트 프로필) · drag_start면 말풍선 지움(hush) · 게임 앞/뒤 바뀔 때 0·0.5·2·5초 '[펫 창]' 진단 줄(QA 11-28 알트탭 사라짐 조사) · 포그라운드 창이 바뀔 때마다·가려짐 진단 줄(QA 11-29 게임 무관 알트탭 사라짐) · '안 보임'(Qt·Win32 숨김·화면 밖) 1초 감시·log_state, 진단은 켜져 도는 창만·internalWinId(창 안 만듦) · 진단 모니터는 위치로 찾음(QWidget.screen()이 안 뜬 창에서 다음 창 생성 때 오프스크린 Qt를 죽임) · 걷기 뒤집기는 brain.walk_flipped(왼쪽 보는 걷기 그림)"
-    },
-    "tests/test_pet_floor_space.py": {
-      "tests": [
-        "tests/test_pet_floor_space.py"
-      ],
-      "reason": "Starline은 sit_settle만(둥둥 없음) — 떠 있지 않는 캐릭터 검사에서 빼고 따로 · 걷다 쓰다듬기 = pet_in 알아챔"
-    },
-    "src/mabinogi_addon/character/motions.py": {
-      "tests": [
-        "tests/test_affinity_motions.py",
-        "tests/test_aria_video.py",
-        "tests/test_character.py",
-        "tests/test_dare_video.py",
-        "tests/test_ian_video.py",
-        "tests/test_lena_video.py"
-      ],
-      "reason": "다래 영상판 양 인형·비눗방울 30장 0.1초(15번 1.0초), 착장은 SHEET_MOTIONS 8장, of(folder, dressed) · Motion.frames·lift, 레나 마법서 60장·공중 앉기(구석 앉기 장 + 55px 떠오름), 착장 SHEET_MOTIONS · 아리아 물 주기 30장(25번 1.2초), 화관은 새 영상 올 때까지 기본 옷에서 뺌, 착장 SHEET_MOTIONS · 아리아 화관 2차 영상 30장(23번 1.2초) 다시 넣음 · 이안 옷매무새·차 마시기 30장, 착장 SHEET_MOTIONS"
-    },
-    "src/mabinogi_addon/ui/character_controller.py": {
-      "tests": [
-        "tests/test_affinity_motions.py",
-        "tests/test_character.py",
-        "tests/test_dare_video.py",
-        "tests/test_pet_window_probe.py"
-      ],
-      "reason": "profile_for(착장 여부)·모션 목록도 착장 여부로 · drag_start면 대사 목소리 멈춤 · 펫 창에 포그라운드 exe 넘김 · 펫 창 포그라운드는 진단 모듈이 직접 · 창 닫기 직전 '다시 만듦'·'끔' 한 줄"
-    },
-    "src/mabinogi_addon/ui/character_tab.py": {
-      "tests": [
-        "tests/test_affinity_motions.py",
-        "tests/test_character.py"
-      ],
-      "reason": "제작자 모션 바로 보기 — 착장이면 예전 시트 모션"
-    },
-    "scripts/build_dare_video.py": {
-      "tests": [
-        "tests/test_dare_video.py",
-        "tests/test_lena_video.py"
-      ],
-      "reason": "다래 영상판 원본크기 344장 WebP·앵커(기준 장 발 = 서기 발)·입 합성 · mouth_on 상자 인자(레나와 같이 씀) · 새 걷기 W_걷기2 12~27·drawScale walk 0.965(기획 11-29)"
-    },
-    "src/mabinogi_addon/assets/characters/다래/stand_0.webp": {
-      "tests": [
-        "tests/test_affinity_motions.py",
-        "tests/test_bundle_layout.py",
-        "tests/test_character.py",
-        "tests/test_dare_video.py",
-        "tests/test_outfit_v2_frames.py",
-        "tests/test_qa_frame_check.py",
-        "tests/test_starline_video.py",
-        "tests/test_walk_v2.py"
-      ],
-      "reason": "다래 영상판 그림(원본 그대로 WebP)·anchors.json·frames.json standH 412, 예전 기본 옷 PNG 지움 · 다래 새 걷기 장 walk_12~27"
-    },
-    "tests/test_dare_video.py": {
-      "tests": [
-        "tests/test_dare_video.py"
-      ],
-      "reason": "새 테스트 · 아리아 예전 시트 기준(착장)·영상판 · 이안 예전 시트 기준(착장)·영상판"
-    },
-    "scripts/build_dare_frames.py": {
-      "tests": [
-        "tests/test_dare_video.py"
-      ],
-      "reason": "옛 시트 빌드가 다래 영상판을 덮지 않게"
-    },
-    "scripts/build_base_motions.py": {
-      "tests": [
-        "tests/test_aria_video.py",
-        "tests/test_dare_video.py",
-        "tests/test_ian_video.py",
-        "tests/test_lena_video.py"
-      ],
-      "reason": "옛 시트 빌드가 다래 영상판을 덮지 않게 · 레나도 영상판 — 옛 시트로 덮지 않음 · 아리아도 영상판 — 옛 시트로 덮지 않음 · 이안도 영상판 — 옛 시트로 덮지 않음"
-    },
-    "scripts/build_walk_v2.py": {
-      "tests": [
-        "tests/test_aria_video.py",
-        "tests/test_dare_video.py",
-        "tests/test_ian_video.py",
-        "tests/test_lena_video.py"
-      ],
-      "reason": "옛 시트 빌드가 다래 영상판을 덮지 않게 · 레나도 영상판 — 옛 시트로 덮지 않음 · 아리아도 영상판 — 옛 시트로 덮지 않음 · 이안도 영상판 — 옛 시트로 덮지 않음"
-    },
-    "tests/test_outfit_v2_frames.py": {
-      "tests": [
-        "tests/test_outfit_v2_frames.py"
-      ],
-      "reason": "다래 착장 비교 기준 = 예전 시트(docs/characters/assets/다래/시트_앱크기) · 레나 예전 시트 기준(착장)·영상판 · 아리아 예전 시트 기준(착장)·영상판 · 이안 예전 시트 기준(착장)·영상판"
-    },
-    "tests/test_walk_v2.py": {
-      "tests": [
-        "tests/test_walk_v2.py"
-      ],
-      "reason": "다래 기본 걷기 비교 = 예전 시트 보관본, 걷기 값은 DARE_SHEET · 레나 예전 시트 기준(착장)·영상판 · 아리아 예전 시트 기준(착장)·영상판 · 이안 예전 시트 기준(착장)·영상판"
-    },
-    "src/mabinogi_addon/system/pet_window_probe.py": {
-      "tests": [
-        "tests/test_pet_window_probe.py"
-      ],
-      "reason": "새 진단(Win32 창 상태 읽기만) · foreground·windows_above·exe_of"
-    },
-    "src/mabinogi_addon/inquiry_session.py": {
-      "tests": [
-        "tests/test_inquiry.py",
-        "tests/test_inquiry_unified.py",
-        "tests/test_pet_window_probe.py"
-      ],
-      "reason": "attach_pet_window — 문의 묶음에 '[펫 창]' 줄"
-    },
-    "src/mabinogi_addon/ui/inquiry_window.py": {
-      "tests": [
-        "tests/test_inquiry.py",
-        "tests/test_inquiry_unified.py",
-        "tests/test_pet_window_probe.py"
-      ],
-      "reason": "버그 문의 묶음에 펫 창 기록"
-    },
-    "tests/test_pet_window_probe.py": {
-      "tests": [
-        "tests/test_pet_window_probe.py"
-      ],
-      "reason": "새 테스트 · 포그라운드·가려짐 테스트"
-    },
-    "scripts/build_lena_video.py": {
-      "tests": [
-        "tests/test_lena_video.py",
-        "tests/test_qa_frame_check.py"
-      ],
-      "reason": "레나 영상판 318장 WebP·앵커·입 합성"
-    },
-    "scripts/build_lena_frames.py": {
-      "tests": [
-        "tests/test_lena_video.py"
-      ],
-      "reason": "옛 시트 빌드가 레나 영상판을 덮지 않게"
-    },
-    "src/mabinogi_addon/assets/characters/레나/stand_0.webp": {
-      "tests": [
-        "tests/test_affinity_motions.py",
-        "tests/test_bundle_layout.py",
-        "tests/test_character.py",
-        "tests/test_lena_video.py",
-        "tests/test_outfit_v2_frames.py",
-        "tests/test_qa_frame_check.py",
-        "tests/test_walk_v2.py"
-      ],
-      "reason": "레나 영상판 그림(원본 그대로 WebP)·anchors.json·frames.json standH 407, 예전 기본 옷 PNG는 docs 보관"
-    },
-    "tests/test_lena_video.py": {
-      "tests": [
-        "tests/test_lena_video.py"
-      ],
-      "reason": "새 테스트"
-    },
-    "tests/test_affinity_motions.py": {
-      "tests": [
-        "tests/test_affinity_motions.py"
-      ],
-      "reason": "레나 예전 시트 기준(착장)·영상판 · 아리아 예전 시트 기준(착장)·영상판"
-    },
-    "scripts/build_aria_video.py": {
-      "tests": [
-        "tests/test_aria_video.py",
-        "tests/test_qa_frame_check.py"
-      ],
-      "reason": "아리아 영상판 346장 WebP·앵커·말하기 두 벌 입 합성 · A15 화관·A16 옆으로 앉기·A17 일어나기 · 둘레 투명 여백판(+8px) 다시 빌드, 입·눈 상자 +8"
-    },
-    "scripts/build_aria_frames.py": {
-      "tests": [
-        "tests/test_aria_video.py"
-      ],
-      "reason": "옛 시트 빌드가 아리아 영상판을 덮지 않게"
-    },
-    "src/mabinogi_addon/assets/characters/아리아/stand_0.webp": {
-      "tests": [
-        "tests/test_affinity_motions.py",
-        "tests/test_aria_video.py",
-        "tests/test_bundle_layout.py",
-        "tests/test_character.py",
-        "tests/test_outfit_v2_frames.py",
-        "tests/test_qa_frame_check.py",
-        "tests/test_walk_v2.py"
-      ],
-      "reason": "아리아 영상판 그림(원본 그대로 WebP)·anchors·frames.json standH 392, 예전 기본 옷 PNG는 docs 보관 · A11·A16·A17 머리끝 채운 판(기획 11-29) 다시 빌드"
-    },
-    "tests/test_aria_video.py": {
-      "tests": [
-        "tests/test_aria_video.py"
-      ],
-      "reason": "새 테스트"
-    },
-    "scripts/build_ian_video.py": {
-      "tests": [
-        "tests/test_ian_video.py",
-        "tests/test_qa_frame_check.py"
-      ],
-      "reason": "이안 영상판 WebP·앵커·입 합성"
-    },
-    "scripts/build_ian_frames.py": {
-      "tests": [
-        "tests/test_ian_video.py"
-      ],
-      "reason": "옛 시트 빌드가 이안 영상판을 덮지 않게"
-    },
-    "src/mabinogi_addon/assets/characters/이안/stand_0.webp": {
-      "tests": [
-        "tests/test_affinity_motions.py",
-        "tests/test_bundle_layout.py",
-        "tests/test_character.py",
-        "tests/test_ian_video.py",
-        "tests/test_outfit_v2_frames.py",
-        "tests/test_qa_frame_check.py",
-        "tests/test_walk_v2.py"
-      ],
-      "reason": "이안 영상판 그림(원본 그대로 WebP)·anchors·frames.json standH 530, 예전 기본 옷 PNG는 docs 보관"
-    },
-    "tests/test_ian_video.py": {
-      "tests": [
-        "tests/test_ian_video.py"
-      ],
-      "reason": "새 테스트"
+      "reason": "0.61.1 현재 경계 계약"
     }
   }
 }

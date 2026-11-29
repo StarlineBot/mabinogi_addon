@@ -19,8 +19,8 @@ DATA = Path(__file__).parent / "data"
 # (파일, 기대 격자 상자, 예전에도 찾았는지)
 CASES = [
     ('2026-10-11_111640.png', None, False),
-    ('2026-10-11_123333.png', (6, 14, 1168, 89), False),
-    ('2026-10-24_dorcha_report_4K.png', (6, 14, 1168, 89), False),
+    ('2026-10-11_123333.png', (3, 12, 1168, 89), False),
+    ('2026-10-24_dorcha_report_4K.png', (3, 12, 1168, 89), False),
     ('2026-10-30_windowed_wireweb_1.png', (3, 43, 1168, 89), True),
     ('2026-10-30_windowed_wireweb_2.png', (3, 43, 1168, 89), True),
     ('2026-10-30_windowed_wireweb_3.png', (3, 43, 1168, 89), True),

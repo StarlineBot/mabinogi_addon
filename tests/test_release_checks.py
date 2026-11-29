@@ -70,19 +70,18 @@ def test_current_plan_maps_every_selected_file_to_changed_code_or_shared_contrac
 
 
 def test_current_release_keeps_feature_boundaries_and_delivery_contracts():
-    """0.59.3: Starline 구석 마법진 한 바퀴 반복 + 배포 계약. (릴리즈마다 경계를 바꾼다 — 누적하지 않음)"""
+    """0.61.1: 단축바 자리 미세 조정 + 문의 자동 찾기 기록 최신부터 + 배포 계약. (릴리즈마다 경계를 바꾼다 — 누적하지 않음)"""
     root = Path(__file__).resolve().parents[1]
     plan = json.loads((root / 'packaging/release_checks.json').read_text(encoding='utf-8'))
     paths = set(plan['tests'])
     assert {
-        'tests/test_starline_video.py', 'tests/test_release_checks.py', 'tests/test_release_candidate.py',
-        'tests/test_windows_ci.py',
+        'tests/test_skillbar_refine.py', 'tests/test_skillbar_testers.py', 'tests/test_inquiry_autofind_records.py',
+        'tests/test_release_checks.py', 'tests/test_release_candidate.py', 'tests/test_windows_ci.py',
     } <= paths
     assert {
-        'src/mabinogi_addon/character/brain.py', 'scripts/build_starline_video.py',
+        'src/mabinogi_addon/detect/skillbar_anchor.py', 'src/mabinogi_addon/inquiry_session.py',
         'src/mabinogi_addon/assets/release_notes.md', 'packaging/release_checks.json',
     } <= set(plan['coverage'])
-    assert (root / 'src/mabinogi_addon/assets/characters/다래/stand_0.webp').is_file()   # 다래 영상판(0.60.0) — 기본 옷 장은 WebP
     # The separate development entry must continue collecting the whole suite.
     regression = (root / '.github/workflows/regression.yml').read_text(encoding='utf-8')
     assert 'scripts.run_regressions' in regression
