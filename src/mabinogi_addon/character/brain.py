@@ -334,11 +334,11 @@ STARLINE = Profile(STARLINE_ANIMS,
                    sit_settle=(STARLINE_SIT_DROP, 1.5))
 # 다래 영상판(기획 11-28 — docs/status.md '다래 영상판 원본크기·DEV 넘김', scripts/build_dare_video): 원본크기 30장 0.1초.
 # 그리기 배율은 Starline과 같음 — 화면 px/저장 px = 190 × 1.15 / 524(Starline 서기 상자)이 되게 다래 서기 상자 412에 맞춤
-# (다래 키 ≈ Starline × 0.787, 머리 크기 같음). 걷기: 디딘 발 가운데가 장마다 약 9.2 저장 px 뒤로(Starline 같은 잼 19.2) →
-# Starline 걷기 빠르기 × 9.2/19.2.
+# (다래 키 ≈ Starline × 0.787, 머리 크기 같음). 걷기(새 W_걷기2, 링 닫힌 고리 — 기획 11-29): 디딘 발 가운데가 장마다 약
+# 10.4 저장 px 뒤로(Starline 같은 잼 19.2) → Starline 걷기 빠르기 × 10.4/19.2.
 DARE_STAND_H = 412
 DARE_SCALE = round(STARLINE_SCALE * DARE_STAND_H / 524, 4)
-DARE_WALK_V_SPEED = round(STARLINE_WALK_SPEED * 9.2 / 19.2, 1)
+DARE_WALK_V_SPEED = round(STARLINE_WALK_SPEED * 10.4 / 19.2, 1)
 
 
 def _r(prefix: str, a: int, b: int) -> tuple[int, ...]:
@@ -348,7 +348,7 @@ def _r(prefix: str, a: int, b: int) -> tuple[int, ...]:
 
 DARE_ANIMS = {
     "stand": (*_v("stand", range(30)), True),
-    "walk": (*_v("walk", range(15, 29)), True),        # 오른쪽 보는 옆모습 14장(왼쪽은 창이 뒤집음)
+    "walk": (*_v("walk", range(12, 28)), True),        # 오른쪽 보는 옆모습 16장(왼쪽은 창이 뒤집음) — 새 걷기 W_걷기2(11-29)
     "surprise": (*_v("surprise", range(30)), False),
     "alert": (*_v("surprise", range(30)), False),
     "pet_in": (*_v("pet", range(4)), False),

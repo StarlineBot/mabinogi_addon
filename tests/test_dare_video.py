@@ -51,7 +51,7 @@ def test_mapping_matches_plan_table():
     """기획 장 매핑 표(11-28)."""
     def idx(state):
         return [int(n.rsplit("_", 1)[1]) for n in DB.anims[state][0]]
-    assert idx("stand") == list(range(30)) and idx("walk") == list(range(15, 29))
+    assert idx("stand") == list(range(30)) and idx("walk") == list(range(12, 28))
     assert idx("surprise") == idx("alert") == list(range(30))
     assert idx("pet_in") == [0, 1, 2, 3] and idx("pet_out") == list(range(22, 30))
     assert idx("pet_loop") == [*range(4, 22), *range(20, 4, -1)]   # 4→21→5 왕복
@@ -76,7 +76,7 @@ def test_draw_scale_same_as_starline_and_height_is_0787():
     sl_h = json.loads((CHARS / "Starline" / "frames.json").read_text(encoding="utf-8"))["standH"]
     assert stand_h == br.DARE_STAND_H == 412
     # 깨기·일어나기(7_깨기)만 0.98로 그림 — 앉은 자세에서 원본이 졸기보다 약 3.5% 크게 찍힘(기획 11-28, 그림 파일은 그대로)
-    assert json.loads((DA / "frames.json").read_text(encoding="utf-8"))["drawScale"] == {"wake": 0.98}
+    assert json.loads((DA / "frames.json").read_text(encoding="utf-8"))["drawScale"] == {"wake": 0.98, "walk": 0.965}
     assert abs(br.FIGURE_H / stand_h * DB.scale - br.FIGURE_H / sl_h * br.STARLINE_SCALE) < 1e-3 * br.FIGURE_H / sl_h
     ratio = _alpha_h(_read("다래", "stand_0")) / _alpha_h(_read("Starline", "stand_0"))
     assert abs(ratio / 0.787 - 1) <= 0.02, ratio
@@ -216,3 +216,27 @@ def test_lazy_frames_memory_like_starline():
 def test_qa_frame_check_passes():
     from scripts.qa_frame_check import check
     assert check("다래") == []   # 착장은 예전 시트 그림 그대로(바꾸지 않음) — 이 검사 대상 밖
+
+
+def _eye_height(image):
+    """발 바닥 → 눈(보라 덩어리 중앙값) 저장 px — 눈 감은 장(덩어리 200px 미만)은 None."""
+    h = image.shape[0]
+    hsv = cv2.cvtColor(np.ascontiguousarray(image[..., :3]), cv2.COLOR_BGR2HSV)
+    m = (hsv[..., 0] >= 115) & (hsv[..., 0] <= 165) & (hsv[..., 1] > 30) & (image[..., 3] > 200)
+    m[:int(h * 0.25)] = False
+    m[int(h * 0.6):] = False
+    m = cv2.morphologyEx(m.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    if m.sum() < 200:
+        return None
+    return np.nonzero((image[..., 3] > 128).any(1))[0][-1] - np.median(np.nonzero(m)[0])
+
+
+def test_new_walk_ring_closed_and_height_face_close_to_stand():
+    """새 걷기(W_걷기2, 기획 11-29 — 링이 닫힌 고리): 얼굴은 옛 걷기와 같은데 몸이 약 5% 길어 0.965로 그림 —
+    그린 키(발 → 눈) 평균이 서기 ±3%, 얼굴은 −3.5%(머리 ±5% 안)."""
+    from scripts import build_dare_video as b
+    assert b.FOLDERS["walk"][0] == "W_걷기2" and b.DRAW_SCALE["walk"] == 0.965
+    stand = [v for v in (_eye_height(_read("다래", f"stand_{i}")) for i in range(30)) if v]
+    walk = [v * 0.965 for v in (_eye_height(_read("다래", f"walk_{i}")) for i in range(12, 28)) if v]
+    ratio = np.mean(walk) / np.median(stand)
+    assert len(walk) >= 12 and abs(ratio - 1) <= 0.03, ratio
