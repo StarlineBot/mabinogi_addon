@@ -1,0 +1,27 @@
+# 아리아 A15 화관 — 24→25번에 화관이 한 장 만에 없어짐 → 24번 화관을 25·26·27번에 0.66·0.33·0으로 겹쳐 흐려지며 사라지게(사용자 방식: 박쥐·마법서·물뿌리개)
+import sys, os, subprocess; sys.path.insert(0,"/tmp/claude-0/-home-user-mabinogi-addon/5eadae52-74cf-5bff-9103-5e037310a3e4/scratchpad"); import vcheck as V
+import numpy as np, cv2
+from PIL import Image
+d="docs/characters/assets/아리아/요청/A15_화관/"
+if not os.path.exists(d+"결과_원본.gif"): subprocess.run(["git","mv",d+"결과.gif",d+"결과_원본.gif"],check=True)
+F=V.load(d+"결과_원본.gif"); a24=F[24].astype(np.float32); a25=F[25].astype(np.float32)
+hsv=cv2.cvtColor(F[24][...,:3],cv2.COLOR_BGR2HSV)
+diff=np.abs(a24[...,:3]*a24[...,3:]/255-a25[...,:3]*a25[...,3:]/255).max(2)
+m=(diff>45).astype(np.uint8); m[int(F[24].shape[0]*0.45):]=0      # 머리 위쪽(화관)만
+m=cv2.morphologyEx(m,cv2.MORPH_OPEN,np.ones((3,3),np.uint8))
+n,l,st,_=cv2.connectedComponentsWithStats(m); keep=[k for k in range(1,n) if st[k,4]>60]; m=np.isin(l,keep).astype(np.uint8)
+m=cv2.dilate(m,np.ones((5,5),np.uint8)); ys,xs=np.where(m); print("화관 상자",xs.min(),ys.min(),xs.max(),ys.max(),"화소",int(m.sum()))
+mk=cv2.GaussianBlur(m.astype(np.float32),(5,5),0)[...,None]
+out=[a.astype(np.float32) for a in F]
+for i,t in ((25,0.66),(26,0.33)):
+    k=mk*t; out[i]=out[i]*(1-k)+a24*k
+frames=[]
+for a in out:
+    a=a.clip(0,255).astype(np.uint8); bg=np.zeros(a.shape[:2]+(3,),np.uint8); bg[:]=(0,255,0); al=a[...,3:]/255.
+    frames.append(Image.fromarray(cv2.cvtColor((a[...,:3]*al+bg*(1-al)).astype(np.uint8),cv2.COLOR_BGR2RGB)))
+frames[0].save(d+"결과.webp",save_all=True,append_images=frames[1:],duration=100,loop=0,lossless=True)
+S="/tmp/claude-0/-home-user-mabinogi-addon/5eadae52-74cf-5bff-9103-5e037310a3e4/scratchpad/"
+w=Image.new("RGB",(140*6,180)); [w.paste(frames[i].crop((40,60,320,420)).resize((140,180)),(k*140,0)) for k,i in enumerate(range(23,29))]; w.save(S+"a15fade.jpg")
+pal=frames[24].quantize(colors=255,method=Image.Quantize.MEDIANCUT)
+q=[f.quantize(palette=pal,dither=Image.Dither.NONE) for f in frames]
+q[0].save(S+"아리아_화관_페이드.gif",save_all=True,append_images=q[1:],duration=100,loop=0)

@@ -19,11 +19,14 @@ M = [("stand", "요청/A0_서있기/결과.gif", "stand"), ("A2_걷기", "요청
      ("A4_놀람", "요청/A4_놀람/결과.gif", 0), ("A5_말하기가", "요청/A5_말하기가/결과.gif", 0), ("A6_말하기나", "요청/A6_말하기나/결과.gif", 0),
      ("A7_기쁨웃음", "요청/A7_기쁨웃음/결과.gif", 0), ("A8_쓰다듬기", "요청/A8_쓰다듬기/결과.gif", 0), ("A9_기지개", "요청/A9_기지개/결과.gif", 0),
      ("A10_끌기", "요청/A10_끌기/결과.gif", 0), ("A11_떨어지기착지", "요청/A11_떨어지기착지/결과.gif", -1), ("A12_구석앉기", "요청/A12_구석앉기/결과.gif", 0),
-     ("A13_구석에서일어나기", "요청/A13_구석에서일어나기/결과.gif", -1), ("A14_물주기", "요청/A14_물주기/결과.webp", 0)]
-shutil.rmtree(OUT, ignore_errors=True); os.makedirs(OUT)
+     ("A13_구석에서일어나기", "요청/A13_구석에서일어나기/결과.gif", -1), ("A14_물주기", "요청/A14_물주기/결과.webp", 0),
+     ("A15_화관", "요청/A15_화관/결과.webp", 0), ("A16_옆으로앉기", "요청/A16_옆으로앉기/결과.gif", 0), ("A17_옆으로앉기에서일어나기", "요청/A17_옆으로앉기에서일어나기/결과.gif", -1)]
+os.makedirs(OUT, exist_ok=True)
+ONLY = {"A15_화관", "A16_옆으로앉기", "A17_옆으로앉기에서일어나기", "stand"}
 rep = {"서있기_키_원본": TARGET, "k_서있기": round(K, 4), "기준": "키 맞춤 결과 — 아리아 462 : Starline 611(귀 포함) → Starline 원본 서 있기 517 × 0.756"}
 last7 = None
 for name, src, ref in M:
+    if name not in ONLY: continue
     F = [fade(a) for a in V.load(R + src)]
     if ref == "stand": s = 1.0
     elif ref == "height": s = max(hgt(a) for a in ST) / max(hgt(a) for a in F)
@@ -38,4 +41,5 @@ for name, src, ref in M:
         cv2.imencode(".png", g)[1].tofile(d + (f"stand_{i:02d}.png" if name == "stand" else f"{i:02d}.png"))
     rep[name] = dict(원본=src, 배율=round(k, 4), 머리보정=round(s, 3), 틀=list(g.shape[:2]), 장수=len(F))
     print(name, rep[name], flush=True)
-json.dump(rep, open(OUT + "배율.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+old = json.load(open(OUT + "배율.json", encoding="utf-8")); old.update(rep)
+json.dump(old, open(OUT + "배율.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
