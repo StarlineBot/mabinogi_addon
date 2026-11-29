@@ -115,7 +115,7 @@ def chain_start(ch, pid):
     """앞 작업이 통과해 요청 폴더에 2_끝.png(마지막 장)가 있으면 그 경로."""
     for d in sorted((R / "assets" / ch / "요청").glob(f"{pid}_*")):
         if passed(pid):
-            for n in ("3_다음시작_세로.png", "2_끝.png"):
+            for n in ("3_다음시작_여백.png", "3_다음시작_세로.png", "2_끝.png"):
                 if (d / n).exists():
                     return f"assets/{ch}/요청/{d.name}/{n}"
     return None
