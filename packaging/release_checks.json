@@ -1,9 +1,7 @@
 {
-  "version": "0.61.2",
+  "version": "0.61.3",
   "tests": [
     "tests/test_affinity_motions.py",
-    "tests/test_affinity_v2.py",
-    "tests/test_aria_video.py",
     "tests/test_character.py",
     "tests/test_dare_video.py",
     "tests/test_qa_frame_check.py",
@@ -14,25 +12,40 @@
     "tests/test_windows_ci.py"
   ],
   "coverage": {
-    "src/mabinogi_addon/assets/characters/Starline/lines.json": {
+    "src/mabinogi_addon/character/brain.py": {
       "tests": [
+        "tests/test_dare_video.py",
         "tests/test_character.py",
-        "tests/test_affinity_v2.py"
+        "tests/test_affinity_motions.py",
+        "tests/test_qa_frame_check.py"
       ],
-      "reason": "Starline '행진곡 연장2.mp3' 말풍선 '행진곡 끊긴다? 난 모른다~' → '행진곡 끊겨도 난 모른다?'(기획 11-29, 사용자: 녹음은 처음부터 이렇게 — 글자만 바꿈, 녹음 파일 그대로)"
+      "reason": "다래 D16 새 착지(기획 11-29, 사용자 '원본부터 고치고'→'나머진 괜찮아'): 4_착지 40장, fall land_5·land 6~39(34장 3.4초)·기준 장 39 → stand. 틀 끝 0, land 39↔stand 키 +0.25%, qa 다래 통과"
     },
-    "tests/test_character.py": {
+    "scripts/build_dare_video.py": {
       "tests": [
-        "tests/test_character.py"
+        "tests/test_dare_video.py",
+        "tests/test_qa_frame_check.py"
       ],
-      "reason": "행진곡 막차 말풍선 = 녹음 글자 테스트"
+      "reason": "land 소스 장 5~39·기준 39 — 다래 D16 새 착지(기획 11-29, 사용자 '원본부터 고치고'→'나머진 괜찮아'): 4_착지 40장, fall land_5·land 6~39(34장 3.4초)·기준 장 39 → stand. 틀 끝 0, land 39↔stand 키 +0.25%, qa 다래 통과"
+    },
+    "src/mabinogi_addon/assets/characters/다래/anchors.json": {
+      "tests": [
+        "tests/test_dare_video.py"
+      ],
+      "reason": "새 착지 놓는 자리"
+    },
+    "tests/test_dare_video.py": {
+      "tests": [
+        "tests/test_dare_video.py"
+      ],
+      "reason": "착지 매핑 5·6~39, 끝 장 land_39"
     },
     "src/mabinogi_addon/assets/release_notes.md": {
       "tests": [
         "tests/test_release_notes.py",
         "tests/test_release_notes_trigger.py"
       ],
-      "reason": "v0.61.2 노트"
+      "reason": "v0.61.3 노트"
     },
     "packaging/release_checks.json": {
       "tests": [
@@ -40,61 +53,13 @@
         "tests/test_release_candidate.py",
         "tests/test_windows_ci.py"
       ],
-      "reason": "0.61.2 검사 경계"
+      "reason": "0.61.3 검사 경계"
     },
     "tests/test_release_checks.py": {
       "tests": [
         "tests/test_release_checks.py"
       ],
-      "reason": "0.61.2 현재 경계 계약"
-    },
-    "src/mabinogi_addon/character/brain.py": {
-      "tests": [
-        "tests/test_dare_video.py",
-        "tests/test_aria_video.py",
-        "tests/test_character.py",
-        "tests/test_affinity_motions.py",
-        "tests/test_qa_frame_check.py"
-      ],
-      "reason": "다래 fall land_4·land 5~29 — 다시 그린 착지(기획 11-29 '잘린 것 다시 그리기', 사용자 결정): 다래 4_착지 새 판 fall 4·land 5~29(예전 3·4~29), 아리아 A11 새 판(매핑 같음 fall 2·land 3~29). 틀 끝 닿은 장 0, land 29↔stand 키 다래 +0.2%·아리아 0%. 아리아 A16 새 소스는 A17과 함께 넣기로(기획) — 앱 crouch2는 그대로, qa '원본과 다름 crouch2'만 예외 · 아리아 A16·A17 다시 그린 판 함께(기획 11-29 마지막): crouch2 0~22·sit_loop2 23~29 왕복·sit_notice2 crouch2_23·rise2 A17 0~29, 이음 키 서기→A16 +0.3%·A16 끝→A17 +1.4%·A17 끝→서기 +1.6%, 틀 끝 0, qa 예외 지움"
-    },
-    "scripts/build_dare_video.py": {
-      "tests": [
-        "tests/test_dare_video.py",
-        "tests/test_qa_frame_check.py"
-      ],
-      "reason": "다래 land 소스 장 4~29 — 다시 그린 착지(기획 11-29 '잘린 것 다시 그리기', 사용자 결정): 다래 4_착지 새 판 fall 4·land 5~29(예전 3·4~29), 아리아 A11 새 판(매핑 같음 fall 2·land 3~29). 틀 끝 닿은 장 0, land 29↔stand 키 다래 +0.2%·아리아 0%. 아리아 A16 새 소스는 A17과 함께 넣기로(기획) — 앱 crouch2는 그대로, qa '원본과 다름 crouch2'만 예외"
-    },
-    "src/mabinogi_addon/assets/characters/다래/anchors.json": {
-      "tests": [
-        "tests/test_dare_video.py"
-      ],
-      "reason": "다래 새 착지 놓는 자리"
-    },
-    "src/mabinogi_addon/assets/characters/아리아/anchors.json": {
-      "tests": [
-        "tests/test_aria_video.py"
-      ],
-      "reason": "아리아 새 착지·옆으로 앉기·일어나기 놓는 자리"
-    },
-    "tests/test_aria_video.py": {
-      "tests": [
-        "tests/test_aria_video.py"
-      ],
-      "reason": "crouch2 0~22·sit_loop2 23~29 매핑, qa 예외 지움(A16·A17 함께 넣음)"
-    },
-    "tests/test_dare_video.py": {
-      "tests": [
-        "tests/test_dare_video.py"
-      ],
-      "reason": "다래 착지 매핑 4·5~29"
-    },
-    "scripts/build_aria_video.py": {
-      "tests": [
-        "tests/test_aria_video.py",
-        "tests/test_qa_frame_check.py"
-      ],
-      "reason": "A16 주석(0~22 앉기·23~29 왕복)"
+      "reason": "0.61.3 현재 경계 계약"
     }
   }
 }

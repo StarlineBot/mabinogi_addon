@@ -70,17 +70,16 @@ def test_current_plan_maps_every_selected_file_to_changed_code_or_shared_contrac
 
 
 def test_current_release_keeps_feature_boundaries_and_delivery_contracts():
-    """0.61.2: Starline 행진곡 막차 말풍선 글자 + 다래·아리아 다시 그린 착지 + 배포 계약. (릴리즈마다 경계를 바꾼다 — 누적하지 않음)"""
+    """0.61.3: 다래 새 착지(D16) + 배포 계약. (릴리즈마다 경계를 바꾼다 — 누적하지 않음)"""
     root = Path(__file__).resolve().parents[1]
     plan = json.loads((root / 'packaging/release_checks.json').read_text(encoding='utf-8'))
     paths = set(plan['tests'])
     assert {
-        'tests/test_character.py', 'tests/test_dare_video.py', 'tests/test_aria_video.py',
-        'tests/test_release_checks.py', 'tests/test_release_candidate.py',
+        'tests/test_dare_video.py', 'tests/test_release_checks.py', 'tests/test_release_candidate.py',
         'tests/test_windows_ci.py',
     } <= paths
     assert {
-        'src/mabinogi_addon/assets/characters/Starline/lines.json',
+        'src/mabinogi_addon/character/brain.py', 'scripts/build_dare_video.py',
         'src/mabinogi_addon/assets/release_notes.md', 'packaging/release_checks.json',
     } <= set(plan['coverage'])
     # The separate development entry must continue collecting the whole suite.
