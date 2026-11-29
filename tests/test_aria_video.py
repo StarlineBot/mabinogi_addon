@@ -190,6 +190,13 @@ def test_lazy_frames_memory_like_starline():
         w.close()
 
 
+# 기획 11-29: A16(옆으로 앉기) 새 그림은 소스 폴더에 먼저 들어왔지만 A17 새 판과 함께 넣기로(지금 A16만 바꾸면 sit_loop2→rise2가 튐)
+# → 그때까지 앱 crouch2는 예전 그림이라 '원본과 다름'만 예외. A16·A17을 함께 넣으면 이 예외를 지운다.
+HELD_A16 = "원본과 다름: crouch2_"
+
+
 def test_qa_frame_check_passes():
     from scripts.qa_frame_check import check
-    assert check("아리아") == []
+    problems = check("아리아")
+    assert [p for p in problems if not p.startswith(HELD_A16)] == []
+    assert len([p for p in problems if p.startswith(HELD_A16)]) <= 30

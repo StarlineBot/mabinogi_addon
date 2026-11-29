@@ -56,7 +56,7 @@ def test_mapping_matches_plan_table():
     assert idx("pet_in") == [0, 1, 2, 3] and idx("pet_out") == list(range(22, 30))
     assert idx("pet_loop") == [*range(4, 22), *range(20, 4, -1)]   # 4→21→5 왕복
     assert idx("drag") == [*range(30), *range(28, 0, -1)]
-    assert DB.anims["fall"][0] == ("land_3",) and idx("land") == list(range(4, 30))
+    assert DB.anims["fall"][0] == ("land_4",) and idx("land") == list(range(5, 30))   # 다시 그린 착지(11-29)
     assert idx("crouch") == list(range(21)) and idx("sit_loop") == list(range(21, 28))
     assert idx("sleep_down") == list(range(20)) and idx("sleep_loop") == list(range(20, 28))
     assert DB.anims["sleep_up"][0][0].startswith("sleepup_") and idx("sleep_up") == list(range(30))

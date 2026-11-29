@@ -359,8 +359,8 @@ DARE_ANIMS = {
     "pet_loop": (*_v("pet", _r("pet", 4, 21)), True),
     "pet_out": (*_v("pet", range(22, 30)), False),
     "drag": (*_v("drag", _r("drag", 0, 29)), True),
-    "fall": (("land_3",), (1.0,), True),               # 1·2번은 머리·헤일로가 화면 위로 잘림
-    "land": (*_v("land", range(4, 30)), False),
+    "fall": (("land_4",), (1.0,), True),               # 다시 그린 착지(11-29): 4 = 공중에서 다 보이는 장
+    "land": (*_v("land", range(5, 30)), False),
     "crouch": (*_v("crouch", range(21)), False),
     "sit_loop": (*_v("crouch", range(21, 28)), True),   # 구석에서 꾸벅 졸기 반복(Zzz·클릭하면 깨기)
     "sit_notice": (("crouch_21",), (1.2,), False),      # 앉아서 알림 = 그때 장 그대로(notice_holds), 말풍선만

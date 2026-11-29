@@ -1,8 +1,12 @@
 {
   "version": "0.61.2",
   "tests": [
+    "tests/test_affinity_motions.py",
     "tests/test_affinity_v2.py",
+    "tests/test_aria_video.py",
     "tests/test_character.py",
+    "tests/test_dare_video.py",
+    "tests/test_qa_frame_check.py",
     "tests/test_release_candidate.py",
     "tests/test_release_checks.py",
     "tests/test_release_notes.py",
@@ -43,6 +47,47 @@
         "tests/test_release_checks.py"
       ],
       "reason": "0.61.2 현재 경계 계약"
+    },
+    "src/mabinogi_addon/character/brain.py": {
+      "tests": [
+        "tests/test_dare_video.py",
+        "tests/test_aria_video.py",
+        "tests/test_character.py",
+        "tests/test_affinity_motions.py",
+        "tests/test_qa_frame_check.py"
+      ],
+      "reason": "다래 fall land_4·land 5~29 — 다시 그린 착지(기획 11-29 '잘린 것 다시 그리기', 사용자 결정): 다래 4_착지 새 판 fall 4·land 5~29(예전 3·4~29), 아리아 A11 새 판(매핑 같음 fall 2·land 3~29). 틀 끝 닿은 장 0, land 29↔stand 키 다래 +0.2%·아리아 0%. 아리아 A16 새 소스는 A17과 함께 넣기로(기획) — 앱 crouch2는 그대로, qa '원본과 다름 crouch2'만 예외"
+    },
+    "scripts/build_dare_video.py": {
+      "tests": [
+        "tests/test_dare_video.py",
+        "tests/test_qa_frame_check.py"
+      ],
+      "reason": "다래 land 소스 장 4~29 — 다시 그린 착지(기획 11-29 '잘린 것 다시 그리기', 사용자 결정): 다래 4_착지 새 판 fall 4·land 5~29(예전 3·4~29), 아리아 A11 새 판(매핑 같음 fall 2·land 3~29). 틀 끝 닿은 장 0, land 29↔stand 키 다래 +0.2%·아리아 0%. 아리아 A16 새 소스는 A17과 함께 넣기로(기획) — 앱 crouch2는 그대로, qa '원본과 다름 crouch2'만 예외"
+    },
+    "src/mabinogi_addon/assets/characters/다래/anchors.json": {
+      "tests": [
+        "tests/test_dare_video.py"
+      ],
+      "reason": "다래 새 착지 놓는 자리"
+    },
+    "src/mabinogi_addon/assets/characters/아리아/anchors.json": {
+      "tests": [
+        "tests/test_aria_video.py"
+      ],
+      "reason": "아리아 새 착지 놓는 자리(crouch2는 예전 값 유지)"
+    },
+    "tests/test_aria_video.py": {
+      "tests": [
+        "tests/test_aria_video.py"
+      ],
+      "reason": "A16 보류 동안 crouch2 '원본과 다름'만 예외(기획 11-29)"
+    },
+    "tests/test_dare_video.py": {
+      "tests": [
+        "tests/test_dare_video.py"
+      ],
+      "reason": "다래 착지 매핑 4·5~29"
     }
   }
 }
