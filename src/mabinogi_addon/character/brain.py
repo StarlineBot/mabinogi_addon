@@ -59,6 +59,7 @@ RARE_DEFER = 30.0          # 혼잣말이 곧 나올 차례면 이만큼 미룸
 SLEEP_GAP = (180.0, 360.0)
 SLEEP_HOLD = (20.0, 40.0)
 SLEEPING = ("sleep_down", "sleep_loop", "sleep_up")
+SIT_ALT = ("crouch", "sit_loop", "sit_notice", "rise")   # 두 번째 앉는 자세가 있으면 '2' 짝으로 바꿔 그리는 상태
 LONG_HUNT = 7200.0         # 오래 사냥 중(앉아서 2시간마다)
 
 # 동작 → (프레임, 한 장 시간(초)). loop=True면 반복
@@ -433,13 +434,18 @@ ARIA_V_ANIMS = {
     "sit_loop": (*_v("crouch", _r("crouch", 19, 29)), True),
     "sit_notice": (("crouch_19",), (1.2,), False),       # 그때 장 그대로(notice_holds)
     "rise": (*_v("rise", range(30)), False),
+    # 구석 두 번째 자세(옆으로 다리 모아 앉기, 기획 11-29): 구석에 갈 때마다 머리 안기와 이 자세 중 무작위, 일어날 때 같은 쪽
+    "crouch2": (*_v("crouch2", range(22)), False),
+    "sit_loop2": (*_v("crouch2", _r("crouch2", 22, 29)), True),
+    "sit_notice2": (("crouch2_22",), (1.2,), False),
+    "rise2": (*_v("rise2", range(30)), False),
 }
 ARIA_V_TALK = (talk_set("talk_a_"), talk_set("talk_b_"))   # 팔 내린 말하기(가)·두 손 모은 말하기(나) — 말 한 번마다 무작위
 ARIA_V_ANIMS.update(_talk_anims(ARIA_V_TALK))
 ARIA = Profile(ARIA_V_ANIMS,
                {"surprise": "stand", "land": "stand", "pet_in": "pet_loop", "pet_out": "stand", "alert": "stand",
                 "crouch": "sit_loop", "sit_notice": "sit_loop", "rise": "stand", "talk_end": "stand", "stretch": "stand",
-                "hairstroke": "stand"},
+                "hairstroke": "stand", "crouch2": "sit_loop2", "sit_notice2": "sit_loop2", "rise2": "stand"},
                ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="hairstroke", idle_laps=(1, 1),
                walk_speed=ARIA_V_WALK_SPEED, talk_sets=ARIA_V_TALK, rare_extra="stretch", notice_holds=True,
                scale=ARIA_V_SCALE)
@@ -513,6 +519,7 @@ class Brain:
     _sleep_until: float = 0.0
     _extra_until: float = 0.0
     _held: str | None = None          # 앉아서 클릭 동안 그대로 둘 장(Profile.notice_holds)
+    _sit_alt: bool = False            # 이번 구석은 두 번째 앉는 자세(아리아 옆으로 앉기 — anims crouch2·sit_loop2·sit_notice2·rise2)
     _bubble_until: float = 0.0        # 지금 말풍선 글자가 다 나오는 시각(창 say가 알려 줌)
     _pet_during_at: float = 0.0       # 쓰다듬기 시작 대사를 띄운 시각(0 = 없음) — 그 말풍선이 다 나온 뒤 '쓰다듬는 중' 대사
     _loop_phase: float | None = None  # 그때 반복이 어디까지 왔는지(초)
@@ -547,7 +554,7 @@ class Brain:
                     return self._talk_set[key]
                 t -= d
             return self._talk_set[steps[-1][0]]
-        frames, times, loop = self.profile.anims[self.state]
+        frames, times, loop = self._anim(self.state)
         t = now - self._t0
         if self.state == "drag" and "drag_in" in self.profile.anims:   # 잡히면 시작 장 한 번 → 반복(레나 영상판)
             in_frames, in_times, _ = self.profile.anims["drag_in"]
@@ -654,16 +661,24 @@ class Brain:
                 return
             elif state != "sit_notice":
                 self._held = None
+        if state == "crouch" and "crouch2" in self.profile.anims:
+            self._sit_alt = self.rng.random() < 0.5   # 구석에 갈 때마다 두 자세 중 무작위(일어날 때도 같은 쪽)
         self.state, self._t0 = state, now
         if state == "pet_loop":
             self._pet_reached_loop = True
+
+    def _anim(self, state: str):
+        """그 상태의 그림 — 이번 구석이 두 번째 자세면 앉기·앉아 있기·알아챔·일어나기는 '2' 짝(기획 11-29 아리아 옆으로 앉기)."""
+        if self._sit_alt and state in SIT_ALT and state + "2" in self.profile.anims:
+            return self.profile.anims[state + "2"]
+        return self.profile.anims[state]
 
     def _done(self, now: float) -> bool:
         if self.state == "motion":
             return now - self._t0 >= sum(d for _n, d in self._motion_seq)
         if self.state == "talk_end" and self._talk_set is not None:
             return now - self._t0 >= sum(d for _, d in _end_steps(self._talk_set))
-        frames, times, loop = self.profile.anims[self.state]
+        frames, times, loop = self._anim(self.state)
         return not loop and now - self._t0 >= sum(times)
 
     def _talk_frame(self, now: float) -> str:

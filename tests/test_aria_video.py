@@ -1,5 +1,5 @@
 """아리아 영상판(기획 11-29 — docs/status.md 아리아 '원본크기'): 원본크기 30장 0.1초, 그리기 배율은 Starline·다래·레나와 같음,
-착장은 예전 시트 그림 그대로. 호감도 75 화관은 새 영상이 올 때까지 기본 옷에서 뺌(기획 답 ③)."""
+착장은 예전 시트 그림 그대로. 호감도 75 화관 2차 영상·구석 두 번째 자세(옆으로 앉기)도(기획 11-29)."""
 from __future__ import annotations
 
 import json
@@ -61,8 +61,11 @@ def test_mapping_matches_plan_table():
     assert idx("crouch") == list(range(19)) and idx("sit_loop") == [*range(19, 30), *range(28, 19, -1)]
     assert AB.notice_holds and AB.idle_extra == "hairstroke" and AB.rare_extra == "stretch"
     assert [s["base"] for s in AB.talk_sets] == ["talk_a_base_0", "talk_b_base_0"]
-    (water,) = mo.of("아리아")   # 화관은 새 영상이 올 때까지 없음
+    water, wreath = mo.of("아리아")
     assert (water.stage, water.count, water.frame, dict(water.hold)) == (25, 30, 0.1, {25: 1.2})
+    assert (wreath.stage, wreath.count, wreath.frame, dict(wreath.hold), wreath.loop) == (75, 30, 0.1, {23: 1.2}, None)
+    assert idx("crouch2") == list(range(22)) and idx("sit_loop2") == [*range(22, 30), *range(28, 22, -1)]
+    assert idx("rise2") == list(range(30)) and AB.anims["rise2"][0][0] == "rise2_0"
     assert [m.key for m in mo.of("아리아", True)] == ["motion_water", "motion_wreath"]   # 착장은 예전 그대로
 
 
@@ -86,6 +89,7 @@ def test_action_edges_keep_height_and_head_with_stand():
     stand = _read("아리아", "stand_0")
     for name in ("hair_0", "hair_29", "surprise_0", "surprise_29", "pet_0", "pet_29", "stretch_0", "stretch_29",
                  "drag_0", "land_29", "crouch_0", "rise_29", "motion_water_0", "motion_water_29",
+                 "motion_wreath_0", "motion_wreath_29", "crouch2_0", "rise2_29",
                  "talk_a_base_0", "talk_b_base_0", "happy_0"):
         other = _read("아리아", name)
         assert abs(_alpha_h(other) / _alpha_h(stand) - 1) <= 0.03, name
@@ -96,7 +100,8 @@ def test_anchors_put_reference_frames_on_stand_feet():
     from scripts.qa_frame_check import shape
     anchors = json.loads((AA / "anchors.json").read_text(encoding="utf-8"))
     ref = shape(_read("아리아", "stand_0"), (0, 0))
-    for name in ("pet_0", "drag_0", "land_29", "crouch_0", "rise_29", "stretch_0", "motion_water_0", "happy_0"):
+    for name in ("pet_0", "drag_0", "land_29", "crouch_0", "rise_29", "stretch_0", "motion_water_0", "happy_0",
+                 "motion_wreath_0", "crouch2_0", "rise2_29"):
         got = shape(_read("아리아", name), tuple(anchors.get(name, (0, 0))))
         assert abs(got.foot_y - ref.foot_y) <= 1 and abs(got.foot_x - ref.foot_x) <= 1, (name, got.foot_y, got.foot_x)
 
@@ -122,14 +127,37 @@ def test_grab_plays_hang_start_once_then_struggles_back_and_forth():
     assert b.frame(1.1 + 0.9 + 0.01) == "drag_13"
 
 
-def test_stage_75_without_new_wreath_just_has_no_base_motion():
-    """화관이 비는 동안 75를 넘어도 오류·빈 장면 없음 — 대기 후보는 물 주기만, 구간 오름에 새 모션 없음."""
+def test_stage_75_wreath_back_in_idle_candidates():
+    """화관 2차 영상(11-29)으로 75를 넘은 사용자의 대기 후보에 화관이 다시 들어감(75 구간이면 새 것 2배)."""
     _app()
     from mabinogi_addon.ui import pet_window as pw
     frames = pw.load_frames("아리아", AB)
-    weights = mo.unlocked("아리아", 100, frames)
-    assert weights == {"motion_water": 1.0}
-    assert not [m for m in mo.of("아리아") if m.stage == 75]
+    assert mo.unlocked("아리아", 100, frames) == {"motion_water": 1.0, "motion_wreath": 1.0}
+    assert mo.unlocked("아리아", 75, frames) == {"motion_water": 1.0, "motion_wreath": 2.0}
+
+
+def test_corner_picks_one_of_two_sitting_poses_and_rises_the_same_way():
+    """구석에 갈 때마다 머리 안기(A12)·옆으로 앉기(A16) 중 무작위, 일어날 때 같은 쪽(A13·A17), 앉아서 알아챔은 그때 장."""
+    seen = {}
+    for seed in range(12):
+        b = br.Brain(br.Floor(0, 1000, 700), rng=random.Random(seed), profile=AB, corner=(900.0, 700.0))
+        b.pos = (300.0, 700.0)
+        t = 0.0
+        while b.state != "sit_loop" and t < 30:
+            t += 0.05
+            b.tick(t, True)
+        sitting = b.frame(t + 0.5)
+        alt = sitting.startswith("crouch2_")
+        assert sitting.startswith("crouch2_" if alt else "crouch_")
+        b.notify(t + 1.0)
+        held = b.frame(t + 1.05)
+        assert held.startswith("crouch2_" if alt else "crouch_")
+        while b.state != "rise" and t < 60:
+            t += 0.05
+            b.tick(t, False)
+        assert b.frame(t + 0.01).startswith("rise2_" if alt else "rise_")
+        seen[alt] = True
+    assert seen == {True: True, False: True}   # 두 자세 모두 나옴
 
 
 def test_outfits_keep_sheet_pictures_and_profile():

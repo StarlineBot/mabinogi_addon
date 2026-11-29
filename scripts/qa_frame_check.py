@@ -261,10 +261,10 @@ def check(folder: str, outfit: str = "", source: Path | None = None, base: str |
             compare(state, a, b, moving)
         if state in loops and len(names) > 1:
             compare(f"{state}(반복)", names[-1], names[0], moving)
-        if state.startswith("motion:") or state in profile.idle_states or state in ("pet_in", "crouch", "sneeze"):
+        if state.startswith("motion:") or state in profile.idle_states or state in ("pet_in", "crouch", "crouch2", "sneeze"):
             compare(f"서기→{state}", stand_first, names[0], False, stand_edge=True)
         nxt = "stand" if state.startswith("motion:") else profile.next_map.get(state)
-        if state == "sit_notice" and getattr(profile, "notice_holds", False):
+        if state in ("sit_notice", "sit_notice2") and getattr(profile, "notice_holds", False):
             continue   # 앉아서 클릭 동안 그때 장 그대로·끝나면 반복 멈춘 자리부터(brain notice_holds) — 정해진 장 이음이 없음
         settle = getattr(profile, "sit_settle", None)
         if settle and nxt == profile.sit_state and seqs.get(nxt):
@@ -286,6 +286,10 @@ def check(folder: str, outfit: str = "", source: Path | None = None, base: str |
             if state in loops and state in seqs and profile.next_map.get(state) != "sleep_up" and not state.startswith("sleep"):
                 for name in dict.fromkeys(seqs[state]):
                     compare(f"{state}(아무 장)→rise", name, rise[0], False)
+    # 두 번째 앉는 자세(아리아 옆으로 앉기, 11-29): 그 반복의 모든 장 → 그 자세 일어나기 첫 장
+    if seqs.get("rise2") and seqs.get("sit_loop2"):
+        for name in dict.fromkeys(seqs["sit_loop2"]):
+            compare("sit_loop2(아무 장)→rise2", name, seqs["rise2"][0], False)
 
     if source is not None or (folder in ("Starline", "다래", "레나", "아리아") and not outfit):
         pairs = source_map(folder)

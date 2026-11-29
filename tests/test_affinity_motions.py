@@ -37,7 +37,7 @@ def _head(frame):
 # ---- 그림 ------------------------------------------------------------------------------------
 @pytest.mark.parametrize("folder", list(FOLDERS))
 def test_base_motion_frames_exist_for_25_and_75_with_standing_head(folder):
-    assert [m.stage for m in mo.of(folder)] == ([25] if folder == "아리아" else [25, 75])   # 아리아 화관은 새 영상 올 때까지 뺌(11-29)
+    assert [m.stage for m in mo.of(folder)] == [25, 75]
     stand = _head(_read(CHARS / folder / f"{STAND.get(folder, 'stand_0')}.png"))
     for m in mo.of(folder):
         for name in m.names():
@@ -75,7 +75,7 @@ def test_unlocked_by_stage_new_one_double_and_needs_frames():
     assert mo.unlocked("아리아", 25, frames, True) == {"motion_water": 2.0}
     assert mo.unlocked("아리아", 75, frames, True) == {"motion_water": 1.0, "motion_wreath": 2.0}
     assert mo.unlocked("아리아", 75, frames - {"motion_wreath_3"}, True) == {"motion_water": 1.0}   # 옷에 그림이 없으면 빠짐
-    assert mo.unlocked("아리아", 75, mo.frame_names("아리아")) == {"motion_water": 1.0}   # 기본 옷은 화관 새 영상 올 때까지 없음
+    assert mo.unlocked("아리아", 75, mo.frame_names("아리아")) == {"motion_water": 1.0, "motion_wreath": 2.0}   # 기본 옷 화관 2차 영상(11-29)
     assert mo.unlocked("???", 100, frames) == {}
 
 
@@ -288,7 +288,9 @@ def test_water_holds_showing_can_and_pot():
 
 def test_wreath_worn_frame_holds():
     """사용자 11-26(후보 #342): 아리아 화관 — 화관 쓰고 두 팔 든 5번을 2.0초 보여 줌(모든 옷 공통)."""
-    wreath = mo.SHEET_MOTIONS["아리아"][1]   # 착장(예전 시트) — 기본 옷 화관은 새 영상 올 때까지 없음(11-29)
+    video = mo.MOTIONS["아리아"][1]   # 영상판 화관 2차(11-29): 30장 0.1초, 화관 쓰고 웃는 23번 1.2초
+    assert {n: d for n, d in video.sequence(random.Random(1)) if d != 0.1} == {"motion_wreath_23": 1.2}
+    wreath = mo.SHEET_MOTIONS["아리아"][1]   # 착장(예전 시트)
     seq = wreath.sequence(random.Random(1))
     assert {n: d for n, d in seq if d != mo.FRAME} == {"motion_wreath_5": 2.0}
     assert [n for n, _d in seq[-3:]] == ["motion_wreath_5", "motion_wreath_6", "motion_wreath_7"]
