@@ -223,7 +223,8 @@ ARIA_ANIMS = {
 }
 ARIA_TALK = (talk_set("talk_a_"), talk_set("talk_b_"))   # 머리 다발 잡고 말하기(A)·두 손 모음(B)
 ARIA_ANIMS.update(_talk_anims(ARIA_TALK))
-ARIA = Profile(ARIA_ANIMS,
+# 예전 시트 그림 아리아 — 착장(티셔츠·여름 드레스)은 영상판 그림이 없어 이 프로필 그대로(기획 11-29, profile_for)
+ARIA_SHEET = Profile(ARIA_ANIMS,
                {"surprise": "stand", "land": "getup", "getup": "stand", "pet_in": "pet_loop", "pet_out": "stand",
                 "alert": "stand", "crouch": "sit_loop", "sit_notice": "sit_loop", "rise": "stand", "talk_end": "stand",
                 "stretch": "stand"},
@@ -408,8 +409,42 @@ LENA = Profile(LENA_V_ANIMS,
                ("crouch", "sit_loop", "sit_notice"), "sit_loop", click_talks=True, walk_speed=LENA_V_WALK_SPEED,
                talk_sets=LENA_V_TALK, scale=LENA_V_SCALE, sit_float=(14.0, 3.0, 2.4, 0.4), rare_extra="magic",
                notice_holds=True)
+# 아리아 영상판(기획 11-29 — docs/status.md 아리아 '원본크기', scripts/build_aria_video): 원본크기 30장 0.1초, 그리기 배율은
+# Starline·다래·레나와 같은 화면 px/저장 px. 걷기: 디딘 발 가운데가 장마다 약 11.1 저장 px 뒤로(Starline 같은 잼 19.2).
+ARIA_STAND_H = 392
+ARIA_V_SCALE = round(STARLINE_SCALE * ARIA_STAND_H / 524, 4)
+ARIA_V_WALK_SPEED = round(STARLINE_WALK_SPEED * 11.1 / 19.2, 1)
+ARIA_V_ANIMS = {
+    "stand": (*_v("stand", range(30)), True),
+    "walk": (*_v("walk", range(4, 20)), True),           # 오른쪽 보는 옆모습 16장
+    "hairstroke": (*_v("hair", range(30)), False),       # 가끔 머리 쓰다듬기(서기 → 서기)
+    "surprise": (*_v("surprise", range(30)), False),
+    "talk_happy": (*_v("happy", range(30)), True),       # 기쁨 대사 — 기쁨 웃음 영상
+    "alert": (("pet_3",), (1.5,), False),                # 알아채는 장
+    "pet_in": (*_v("pet", range(11)), False),
+    "pet_loop": (*_v("pet", _r("pet", 11, 18)), True),    # 눈 감고 고개 기울이기 왕복
+    "pet_out": (*_v("pet", range(19, 30)), False),
+    "stretch": (*_v("stretch", range(30)), False),       # 가끔 기지개(드문 동작)
+    "drag_in": (*_v("drag", range(9)), False),           # 잡히면 한 번 → drag
+    "drag": (*_v("drag", _r("drag", 13, 21)), True),      # 매달려 버둥 왕복
+    "fall": (("land_2",), (1.0,), True),
+    "land": (*_v("land", range(3, 30)), False),          # 엉덩방아 → 앉음 → 일어남(예전 getup 포함)
+    "crouch": (*_v("crouch", range(19)), False),         # 쪼그려 앉아 머리 다발 안기
+    "sit_loop": (*_v("crouch", _r("crouch", 19, 29)), True),
+    "sit_notice": (("crouch_19",), (1.2,), False),       # 그때 장 그대로(notice_holds)
+    "rise": (*_v("rise", range(30)), False),
+}
+ARIA_V_TALK = (talk_set("talk_a_"), talk_set("talk_b_"))   # 팔 내린 말하기(가)·두 손 모은 말하기(나) — 말 한 번마다 무작위
+ARIA_V_ANIMS.update(_talk_anims(ARIA_V_TALK))
+ARIA = Profile(ARIA_V_ANIMS,
+               {"surprise": "stand", "land": "stand", "pet_in": "pet_loop", "pet_out": "stand", "alert": "stand",
+                "crouch": "sit_loop", "sit_notice": "sit_loop", "rise": "stand", "talk_end": "stand", "stretch": "stand",
+                "hairstroke": "stand"},
+               ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="hairstroke", idle_laps=(1, 1),
+               walk_speed=ARIA_V_WALK_SPEED, talk_sets=ARIA_V_TALK, rare_extra="stretch", notice_holds=True,
+               scale=ARIA_V_SCALE)
 PROFILES = {"다래": DARE, "아리아": ARIA, "이안": IAN, "레나": LENA, "Starline": STARLINE}
-SHEET_PROFILES = {"다래": DARE_SHEET, "레나": LENA_SHEET}   # 착장(영상판 그림 없음)을 입었을 때
+SHEET_PROFILES = {"다래": DARE_SHEET, "레나": LENA_SHEET, "아리아": ARIA_SHEET}   # 착장(영상판 그림 없음)을 입었을 때
 
 
 def profile_for(folder: str, dressed: bool = False) -> Profile:

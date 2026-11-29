@@ -114,6 +114,15 @@ def source_map(folder: str) -> dict[str, Path]:
         out.update({f"talk_{k}_0": d.SRC / d.TALK / f"{i:02d}.png" for k, i in d.TALK_PICK.items()})
         out["talk_base_0"] = d.SRC / d.TALK / f"{d.TALK_BODY:02d}.png"
         return {k: v for k, v in out.items() if v.is_file()}
+    if folder == "아리아":
+        from scripts import build_aria_video as a
+        out = {f"stand_{i}": a.SRC / f"stand_{i:02d}.png" for i in range(30)}
+        for prefix, (sub, indices, _ref) in a.FOLDERS.items():
+            out.update({f"{prefix}_{i}": a.SRC / sub / f"{i:02d}.png" for i in indices})
+        for prefix, (sub, _ref, body, _m, picks, _mb, _eb) in a.TALKS.items():
+            out[f"{prefix}base_0"] = a.SRC / sub / f"{body:02d}.png"
+            out.update({f"{prefix}{k}_0": a.SRC / sub / f"{i:02d}.png" for k, i in picks.items()})
+        return {k: v for k, v in out.items() if v.is_file()}
     if folder == "레나":
         from scripts import build_lena_video as e
         out = {f"stand_{i}": e.SRC / f"stand_{i:02d}.png" for i in range(30)}
@@ -149,6 +158,9 @@ def composite_boxes(folder: str) -> dict[str, tuple[int, int, int, int]]:
             from scripts import build_dare_video as b
         elif folder == "레나":
             from scripts import build_lena_video as b
+        elif folder == "아리아":
+            from scripts import build_aria_video as b
+            return {f"{prefix}{key}_0": tuple(spec[5]) for prefix, spec in b.TALKS.items() for key in spec[3]}
         else:
             return {}
     except ImportError:
@@ -275,7 +287,7 @@ def check(folder: str, outfit: str = "", source: Path | None = None, base: str |
                 for name in dict.fromkeys(seqs[state]):
                     compare(f"{state}(아무 장)→rise", name, rise[0], False)
 
-    if source is not None or (folder in ("Starline", "다래", "레나") and not outfit):
+    if source is not None or (folder in ("Starline", "다래", "레나", "아리아") and not outfit):
         pairs = source_map(folder)
         for name, src in sorted(pairs.items()):
             got = get(name)
@@ -288,8 +300,8 @@ def check(folder: str, outfit: str = "", source: Path | None = None, base: str |
                 flagged.append((name, name))
         # 입 합성 장(talk_m1·m2 — 몸 장에 다른 장 입만 붙임, QA 11-28): 입 상자 밖은 몸 장과 같아야 함(번짐·얼룩 없음)
         comp = composite_boxes(folder)
-        body = get("talk_base_0")
         for name, (bx, by, bw, bh) in comp.items():
+            body = get(name.rsplit("_", 2)[0] + "_base_0")   # 같은 벌의 몸(아리아 talk_a_·talk_b_)
             got = get(name)
             if got is None or body is None or got[0].shape != body[0].shape:
                 continue

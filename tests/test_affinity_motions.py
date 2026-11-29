@@ -37,7 +37,7 @@ def _head(frame):
 # ---- 그림 ------------------------------------------------------------------------------------
 @pytest.mark.parametrize("folder", list(FOLDERS))
 def test_base_motion_frames_exist_for_25_and_75_with_standing_head(folder):
-    assert [m.stage for m in mo.of(folder)] == [25, 75]
+    assert [m.stage for m in mo.of(folder)] == ([25] if folder == "아리아" else [25, 75])   # 아리아 화관은 새 영상 올 때까지 뺌(11-29)
     stand = _head(_read(CHARS / folder / f"{STAND.get(folder, 'stand_0')}.png"))
     for m in mo.of(folder):
         for name in m.names():
@@ -53,7 +53,7 @@ def test_base_motion_frames_exist_for_25_and_75_with_standing_head(folder):
 # ---- 순서·해금 --------------------------------------------------------------------------------
 def test_sequence_start_loop_end():
     rng = random.Random(1)
-    water = mo.MOTIONS["아리아"][0]
+    water = mo.SHEET_MOTIONS["아리아"][0]   # 착장(예전 시트 8장) — 영상판은 test_water_holds_showing_can_and_pot
     for _ in range(20):
         names = [n for n, _d in water.sequence(rng)]
         assert names[:2] == ["motion_water_0", "motion_water_1"] and names[-4:] == [f"motion_water_{i}" for i in range(4, 8)]
@@ -70,11 +70,12 @@ def test_sequence_start_loop_end():
 
 
 def test_unlocked_by_stage_new_one_double_and_needs_frames():
-    frames = mo.frame_names("아리아")
-    assert mo.unlocked("아리아", 0, frames) == {}
-    assert mo.unlocked("아리아", 25, frames) == {"motion_water": 2.0}
-    assert mo.unlocked("아리아", 75, frames) == {"motion_water": 1.0, "motion_wreath": 2.0}
-    assert mo.unlocked("아리아", 75, frames - {"motion_wreath_3"}) == {"motion_water": 1.0}   # 옷에 그림이 없으면 빠짐
+    frames = mo.frame_names("아리아", True)   # 착장(예전 시트 — 물주기·화관 8장씩)
+    assert mo.unlocked("아리아", 0, frames, True) == {}
+    assert mo.unlocked("아리아", 25, frames, True) == {"motion_water": 2.0}
+    assert mo.unlocked("아리아", 75, frames, True) == {"motion_water": 1.0, "motion_wreath": 2.0}
+    assert mo.unlocked("아리아", 75, frames - {"motion_wreath_3"}, True) == {"motion_water": 1.0}   # 옷에 그림이 없으면 빠짐
+    assert mo.unlocked("아리아", 75, mo.frame_names("아리아")) == {"motion_water": 1.0}   # 기본 옷은 화관 새 영상 올 때까지 없음
     assert mo.unlocked("???", 100, frames) == {}
 
 
@@ -276,7 +277,10 @@ def test_grimoire_clench_and_slam_frames_hold():
 
 def test_water_holds_showing_can_and_pot():
     """사용자 11-26: 아리아 물주기 — 순서는 그대로, 6번(화분·물뿌리개 들어 보이기)만 1.2초 머묾."""
-    water = mo.MOTIONS["아리아"][0]
+    video = mo.MOTIONS["아리아"][0]   # 영상판(11-29): 30장 0.1초, 화분 들어 보이는 25번 1.2초
+    vseq = video.sequence(random.Random(1))
+    assert len(vseq) == 30 and {n: d for n, d in vseq if d != 0.1} == {"motion_water_25": 1.2}
+    water = mo.SHEET_MOTIONS["아리아"][0]   # 착장(예전 시트)
     seq = water.sequence(random.Random(1))
     assert {n: d for n, d in seq if d != mo.FRAME} == {"motion_water_6": 1.2}
     assert seq[0][0] == "motion_water_0" and seq[-2] == ("motion_water_6", 1.2)
@@ -284,7 +288,7 @@ def test_water_holds_showing_can_and_pot():
 
 def test_wreath_worn_frame_holds():
     """사용자 11-26(후보 #342): 아리아 화관 — 화관 쓰고 두 팔 든 5번을 2.0초 보여 줌(모든 옷 공통)."""
-    wreath = mo.MOTIONS["아리아"][1]
+    wreath = mo.SHEET_MOTIONS["아리아"][1]   # 착장(예전 시트) — 기본 옷 화관은 새 영상 올 때까지 없음(11-29)
     seq = wreath.sequence(random.Random(1))
     assert {n: d for n, d in seq if d != mo.FRAME} == {"motion_wreath_5": 2.0}
     assert [n for n, _d in seq[-3:]] == ["motion_wreath_5", "motion_wreath_6", "motion_wreath_7"]

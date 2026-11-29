@@ -518,10 +518,12 @@ def test_frame_sizes_match_standing_height():
 
 # ---- 아리아(부드러운 여성, 사용자 11-24 알파 포함 — docs/characters/아리아.md) -------------------------------
 ARIA = ASSETS / "아리아"
+# 아리아 기본 옷은 영상판(11-29, test_aria_video) — 아래 예전 시트 동작 테스트는 착장(ARIA_SHEET)과 앱 밖 보관 시트 그림으로
+ARIA_SHEET_DIR = Path(__file__).resolve().parents[1] / "docs/characters/assets/아리아/시트_앱크기"
 
 
 def _aria(**kw):
-    b = br.Brain(br.Floor(0, 1000, 700), rng=random.Random(5), profile=br.ARIA, **kw)
+    b = br.Brain(br.Floor(0, 1000, 700), rng=random.Random(5), profile=br.ARIA_SHEET, **kw)   # 예전 시트(착장)
     b.pos = (300.0, 700.0)
     return b
 
@@ -531,20 +533,20 @@ def test_aria_roster_card_and_frames():
     assert (aria.name, aria.known, aria.has_pet, aria.color) == ("아리아", True, True, "#F5A25D")
     assert (ASSETS / aria.card).is_file() and roster.folder(aria) == "아리아"
     assert [c.name for c in roster.ROSTER] == ["Starline", "레나", "다래", "이안", "아리아", "???", "???"]   # 카드 순서(사용자 11-24)
-    names = {n for frames, _t, _l in br.ARIA.anims.values() for n in frames}
-    assert not [n for n in names if not (ARIA / f"{n}.png").exists()]
+    names = {n for frames, _t, _l in br.ARIA_SHEET.anims.values() for n in frames}
+    assert not [n for n in names if not (ARIA_SHEET_DIR / f"{n}.png").exists()]
 
 
 def test_aria_standing_height_drag_edges_and_walk_hair_color():
     import cv2
     from mabinogi_addon.image_io import imread
 
-    stand = imread(ARIA / "stand_0.png", cv2.IMREAD_UNCHANGED)
+    stand = imread(ARIA_SHEET_DIR / "stand_0.png", cv2.IMREAD_UNCHANGED)
     assert stand.shape[0] == 285
     for name in ():  # 11-24부터 서 있는 계열은 키 대신 머리 폭으로 맞춤 — test_standing_frames_keep_head_size_within_5_percent
-        assert abs(imread(ARIA / f"{name}.png", cv2.IMREAD_UNCHANGED).shape[0] - 285) <= 3, name
+        assert abs(imread(ARIA_SHEET_DIR / f"{name}.png", cv2.IMREAD_UNCHANGED).shape[0] - 285) <= 3, name
     for name in ("drag_0", "drag_1"):  # 옅은 막(알파 1~40)을 지워 가장자리는 투명
-        a = imread(ARIA / f"{name}.png", cv2.IMREAD_UNCHANGED)[..., 3]
+        a = imread(ARIA_SHEET_DIR / f"{name}.png", cv2.IMREAD_UNCHANGED)[..., 3]
         corners = [a[0, 0], a[0, -1], a[-1, 0], a[-1, -1]]
         assert max(corners) == 0 and ((a > 0) & (a <= 40)).mean() < 0.02  # 막이 남으면 네 귀퉁이·옅은 칸이 차 있음
 
@@ -556,7 +558,7 @@ def test_aria_standing_height_drag_edges_and_walk_hair_color():
         lab = cv2.cvtColor(top[..., :3].copy(), cv2.COLOR_BGR2LAB).reshape(-1, 3)[solid.reshape(-1)]
         return np.median(lab.astype(float), axis=0)
 
-    walk = imread(ARIA / "walk_0.png", cv2.IMREAD_UNCHANGED)
+    walk = imread(ARIA_SHEET_DIR / "walk_0.png", cv2.IMREAD_UNCHANGED)
     d = top_lab(walk) - top_lab(stand)
     delta = float(np.sqrt(((d * np.array([100 / 255, 1, 1])) ** 2).sum()))  # OpenCV Lab(8비트) → L 0~100
     assert delta < 4, delta  # 걷기 정수리 머리색을 서 있기에 맞춤
@@ -578,7 +580,7 @@ def test_aria_sits_without_dozing_and_smiles_when_clicked():
     b = _aria(corner=(900.0, 700.0))
     t, _ = _run(b, 0, 0.5, False)
     t, _ = _run(b, t, 5, True)
-    assert b.state in br.ARIA.sitting
+    assert b.state in br.ARIA_SHEET.sitting
     seen = set()
     for _ in range(400):
         t += 0.05
@@ -624,9 +626,9 @@ def test_aria_think_mood_falls_back_to_normal_mouth():
 
 
 def test_idle_timing_is_a_settings_value():
-    p = br.ARIA.with_timing({"gap": [3, 4], "laps": [2, 2]})
+    p = br.ARIA_SHEET.with_timing({"gap": [3, 4], "laps": [2, 2]})
     assert p.idle_gap == (3.0, 4.0) and p.idle_laps == (2, 2)
-    assert br.ARIA.with_timing({"gap": [5, 1]}).idle_gap == (8.0, 15.0)  # 잘못된 값은 무시
+    assert br.ARIA_SHEET.with_timing({"gap": [5, 1]}).idle_gap == (8.0, 15.0)  # 잘못된 값은 무시
 
 
 def test_choosing_other_character_swaps_the_pet(app, cfg, monkeypatch):
@@ -1078,9 +1080,9 @@ def test_ian_alert_points_at_watch():
 def test_walk_values_come_from_character_data_and_corner_rush_speeds_up_steps():
     """걷기 미끄러짐(사용자 11-24): 캐릭터별 프레임 시간·속도, 이안 v2 0.18초·62px/초(보폭 67px), 다래 새 걷기(11-25) 100px/초(디딘 발 장마다 약 21px 그리기 크기)."""
     assert br.IAN.walk_speed == 66.0 and br.IAN.anims["walk"][1] == (0.15,) * 8   # v3 8장(11-25)
-    for profile in (br.DARE, br.DARE_SHEET, br.ARIA, br.IAN, br.LENA, br.LENA_SHEET, br.STARLINE):
+    for profile in (br.DARE, br.DARE_SHEET, br.ARIA, br.ARIA_SHEET, br.IAN, br.LENA, br.LENA_SHEET, br.STARLINE):
         cycle = sum(profile.anims["walk"][1])
-        low = 40 if profile in (br.DARE, br.LENA) else 60   # 영상판 다래·레나(11-28) — 디딘 발 잼(44·54px/초)
+        low = 40 if profile in (br.DARE, br.LENA, br.ARIA) else 60   # 영상판 다래·레나(11-28) — 디딘 발 잼(44·54px/초)
         assert low <= profile.walk_speed <= 100 and 60 <= profile.walk_speed * cycle <= 130  # 한 바퀴 거리 ≈ 보폭(Starline 영상 걷기 129)
     b = _ian()
     b._walk_to((800.0, 700.0), 0)
@@ -1122,7 +1124,8 @@ def test_frame_anchor_loader_is_harmless_without_or_with_bad_file(app, tmp_path)
     assert pet_window._anchors(tmp_path) == {"a": (1.0, 2.0)}
     (tmp_path / "anchors.json").write_text("not json", encoding="utf-8")
     assert pet_window._anchors(tmp_path) == {}
-    assert not any((ASSETS / folder / "anchors.json").exists() for folder in ("아리아", "이안"))
+    assert not any((ASSETS / folder / "anchors.json").exists() for folder in ("이안",))
+    assert (ASSETS / "아리아" / "anchors.json").exists()   # 아리아 영상판(11-29)
     assert (ASSETS / "레나" / "anchors.json").exists()   # 레나 영상판(11-28)
     assert (ASSETS / "다래" / "anchors.json").exists()   # 다래 영상판(11-28)도 동작 상자마다 발 자리 맞춤 — test_dare_video
     assert (ASSETS / "Starline" / "anchors.json").exists()   # 영상판(11-27) 동작 틀마다 발 자리 맞춤 — test_starline_video
@@ -1155,7 +1158,7 @@ def test_mouth_only_frames_differ_only_around_the_mouth(folder, prefix):
         assert h * 0.3 < ys.mean() < h * 0.65  # 얼굴(입) 높이
 
 
-@pytest.mark.parametrize("profile", [br.DARE, br.DARE_SHEET, br.ARIA, br.IAN, br.LENA, br.LENA_SHEET, br.STARLINE])
+@pytest.mark.parametrize("profile", [br.DARE, br.DARE_SHEET, br.ARIA, br.ARIA_SHEET, br.IAN, br.LENA, br.LENA_SHEET, br.STARLINE])
 def test_corner_without_saved_spot_is_nearest_screen_edge(profile):
     """사용자 11-24: 끌어서 정한 구석이 없으면 가까운 화면 끝(왼쪽일 수도) — 앉은 동안 유지, 다시 게임이 오면 다시 정함."""
     b = br.Brain(br.Floor(0, 1000, 700), rng=random.Random(2), profile=profile)
@@ -1205,7 +1208,7 @@ HEAD_EXEMPT = {
 }
 
 
-@pytest.mark.parametrize("folder", ["아리아", "이안"])   # Starline은 후광·토끼귀라 위 30% 폭이 머리가 아님(시트별 키), 레나·다래는 영상판(11-28)
+@pytest.mark.parametrize("folder", ["이안"])   # Starline은 후광·토끼귀라 위 30% 폭이 머리가 아님(시트별 키), 레나·다래·아리아는 영상판(11-28·29)
 def test_standing_frames_keep_head_size_within_5_percent(folder):
     """서 있는 계열 머리 폭(위 30% 폭)이 stand의 ±5% — 다래는 헤일로·뿔 때문에 이 잣대가 머리가 아니라 제외."""
     d = ASSETS / folder
@@ -1364,7 +1367,7 @@ def test_lena_lines_situations_stage_lines_and_voices():
     assert voices["대사/구간_100.mp3"] == ("stage_up", "…이 초커, 너 가져. 잃어버리면 화낼 거야.")
 
 
-@pytest.mark.parametrize("folder", ["아리아"])   # Starline(11-27)·다래·레나(11-28)는 영상판 — 기획이 색까지 끝낸 그림
+@pytest.mark.parametrize("folder", [])   # Starline(11-27)·다래·레나(11-28)·아리아(11-29)는 영상판 — 기획이 색까지 끝낸 그림
 def test_sheet_colors_match_standing_hair_and_skin(folder):
     """시트 색 맞추기(사용자 11-24 '동작마다 머리색·피부 톤이 다름'): 모든 그림의 머리·피부가 서 있기 대비 ΔE<3."""
     import cv2
@@ -1591,7 +1594,7 @@ def test_known_cards_fill_down_to_card_bottom():
         assert art.shape[1] >= art.shape[0] * ct.CARD_W / ct.CARD_H, path
 
 
-@pytest.mark.parametrize("profile,folder,scale", [(br.DARE, "다래", br.DARE_SCALE), (br.ARIA, "아리아", 1.0), (br.IAN, "이안", 1.0),
+@pytest.mark.parametrize("profile,folder,scale", [(br.DARE, "다래", br.DARE_SCALE), (br.ARIA, "아리아", br.ARIA_V_SCALE), (br.IAN, "이안", 1.0),
                                                   (br.LENA, "레나", br.LENA_V_SCALE), (br.STARLINE, "Starline", 1.15)])
 def test_character_scale_applies_to_every_frame_and_fits_window(app, profile, folder, scale):
     """캐릭터별 그리기 배율(사용자 11-24 B안 — 얼굴 크기 맞춤: Starline ×1.15, 레나 ×0.95): 서 있기 그리기 키 = 190×배율,
@@ -1989,23 +1992,23 @@ def test_saved_outfit_shows_on_card_and_pet_frames_fall_back(app, cfg, tmp_path,
     _tab, cards = _drawer_tab(cfg, outfit={"부드러운 여성": "tshirt", "화난 여성": "없는옷"})
     assert cards["아리아"].outfit == "tshirt" and cards["레나"].outfit == ""
     # SD가 없는 착장 → 기본 프레임 그대로(11-26부터 옷 8벌 모두 SD 있음 — 폴더가 없는 key로 확인)
-    base = pet_window.load_frames("아리아", br.ARIA)
-    dressed = pet_window.load_frames("아리아", br.ARIA, "no_such_outfit")
+    base = pet_window.load_frames("이안", br.IAN)
+    dressed = pet_window.load_frames("이안", br.IAN, "no_such_outfit")
     assert set(base) == set(dressed) and all(base[n] == dressed[n] for n in base)
-    # 착장 폴더에 같은 이름 프레임이 생기면 그걸 먼저
+    # 착장 폴더에 같은 이름 프레임이 생기면 그걸 먼저(시트 캐릭터 — 영상판 캐릭터는 옷 폴더 한 벌만, test_dare_video)
     root = tmp_path / "res"
-    (root / "characters" / "아리아" / "outfits" / "tshirt").mkdir(parents=True)
+    (root / "characters" / "이안" / "outfits" / "vest_tie").mkdir(parents=True)
     from PySide6.QtGui import QImage
-    for name, size in (("stand_0", 10), ("walk_0", 10)):
+    for name, size in (("stand_1", 10), ("walk_0", 10)):
         img = QImage(size, size, QImage.Format.Format_ARGB32)
         img.fill(0xFF00FF00)
-        img.save(str(root / "characters" / "아리아" / f"{name}.png"))
+        img.save(str(root / "characters" / "이안" / f"{name}.png"))
     big = QImage(20, 20, QImage.Format.Format_ARGB32)
     big.fill(0xFFFF0000)
-    big.save(str(root / "characters" / "아리아" / "outfits" / "tshirt" / "stand_0.png"))
+    big.save(str(root / "characters" / "이안" / "outfits" / "vest_tie" / "stand_1.png"))
     monkeypatch.setattr(pet_window.paths, "resource_dir", lambda: root)
-    frames = pet_window.load_frames("아리아", br.ARIA, "tshirt")
-    assert frames["stand_0"].width() == 20 and frames["walk_0"].width() == 10
+    frames = pet_window.load_frames("이안", br.IAN, "vest_tie")
+    assert frames["stand_1"].width() == 20 and frames["walk_0"].width() == 10
 
 
 def test_config_outfit_saves_per_character(cfg):
@@ -2227,12 +2230,12 @@ def test_aria_tshirt_frames_match_base_names_height_and_head():
     from mabinogi_addon.image_io import imread
     from scripts.silhouette import best_scale
 
-    base = {p.stem for p in ARIA.glob("*.png") if not p.stem.startswith("motion_")} - {"card", "frame"}   # 기본 옷 모션(11-26)은 따로
+    base = {p.stem for p in ARIA_SHEET_DIR.glob("*.png") if not p.stem.startswith("motion_")} - {"card", "frame"}   # 예전 시트(기본 옷은 영상판 11-29)
     dressed = {p.stem for p in TSHIRT.glob("*.png")} - {"card"}
     assert base <= dressed
     assert sorted(dressed - base) == sorted([f"motion_water_{i}" for i in range(8)] + [f"motion_wreath_{i}" for i in range(8)])
     for name in sorted(base):
-        b = imread(ARIA / f"{name}.png", cv2.IMREAD_UNCHANGED)
+        b = imread(ARIA_SHEET_DIR / f"{name}.png", cv2.IMREAD_UNCHANGED)
         o = imread(TSHIRT / f"{name}.png", cv2.IMREAD_UNCHANGED)
         assert abs(o.shape[0] / b.shape[0] - 1) <= 0.05, name
         head = lambda f: f[: int(f.shape[0] * 0.42)]  # noqa: E731
@@ -2248,9 +2251,10 @@ def test_aria_tshirt_props_kept_and_pet_swaps(app):
 
     stand_w = imread(TSHIRT / "stand_0.png", cv2.IMREAD_UNCHANGED).shape[1]
     assert imread(TSHIRT / "motion_water_3.png", cv2.IMREAD_UNCHANGED).shape[1] > stand_w * 1.05   # 물뿌리개·화분
-    base = pet_window.load_frames("아리아", br.ARIA)
-    shirt = pet_window.load_frames("아리아", br.ARIA, "tshirt")
-    assert set(base) == set(shirt) and shirt["stand_0"].size() != base["stand_0"].size() or shirt["stand_0"] != base["stand_0"]
+    from PySide6.QtGui import QImage
+    shirt = pet_window.load_frames("아리아", outfit="tshirt")   # 영상판 아리아(11-29)가 착장을 입으면 옷 폴더 한 벌(예전 시트)
+    names = {n for f, _t, _l in br.ARIA_SHEET.anims.values() for n in f}
+    assert names <= set(shirt) and shirt["stand_0"].size() == QImage(str(TSHIRT / "stand_0.png")).size()
 
 
 # ---- 11-25 이안 새 목소리(부드러운 남성)·예전 팩은 이름 없는 후보 '자연스러운 남성'(기획 c57120b6) ----
@@ -2422,7 +2426,7 @@ def test_greeting_preview_shows_bubble(app, tmp_path, monkeypatch, pack, text):
             ctrl.window.close()
 
 
-@pytest.mark.parametrize("profile", [br.DARE, br.DARE_SHEET, br.ARIA, br.IAN, br.LENA, br.LENA_SHEET, br.STARLINE])
+@pytest.mark.parametrize("profile", [br.DARE, br.DARE_SHEET, br.ARIA, br.ARIA_SHEET, br.IAN, br.LENA, br.LENA_SHEET, br.STARLINE])
 def test_pet_lines_only_while_petting_motion_plays(profile):
     """사용자 11-28 '쓰다듬기 대사는 쓰다듬기 모션이 나올 때만': 문지르기를 알아챈 pet_in 동안은 대사 없음, pet_loop 첫 장에서 시작 대사,
     그 말풍선이 다 찍히고 읽을 틈(READ_GAP) 뒤 아직 쓰다듬는 중이면 쓰는 중 대사, 손 떼면 pet_out 시작 때 끝 대사."""

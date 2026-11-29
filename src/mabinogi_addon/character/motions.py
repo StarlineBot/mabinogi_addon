@@ -45,7 +45,9 @@ class Motion:
 
 
 MOTIONS: dict[str, tuple[Motion, ...]] = {
-    "아리아": (Motion(25, "motion_water", 8, (2, 4), hold=((6, 1.2),)), Motion(75, "motion_wreath", 8, (2, 4), hold=((5, 2.0),))),
+    # 아리아 영상판(기획 11-29): 물 주기 30장 0.1초(화분 들어 보이는 25번 1.2초). 화관(75)은 새 영상이 올 때까지 기본 옷에서 뺌 —
+    # 예전 그림은 몸 비율이 달라 키가 19% 튐(기획 답 ③). 착장은 SHEET_MOTIONS로 예전 화관 그대로
+    "아리아": (Motion(25, "motion_water", 30, None, hold=((25, 1.2),), frame=0.1),),
     # 양인형: 6번(인형을 안아 올림)은 2.1초 머묾(사용자 11-26 '껴안고 있는 프레임이 좀 유지되어야')
     # 다래 영상판(기획 11-28): 30장 0.1초 한 번 — 양 인형 15번(꼭 안음) 1.0초
     "다래": (Motion(25, "motion_sheep_doll", 30, None, hold=((15, 1.0),), frame=0.1),
@@ -65,6 +67,7 @@ MOTIONS: dict[str, tuple[Motion, ...]] = {
 
 # 착장(영상판 그림 없음)을 입었을 때 — 예전 시트 8장 모션(양인형 6번 2.1초: 사용자 11-26 '껴안고 있는 프레임이 좀 유지되어야')
 SHEET_MOTIONS: dict[str, tuple[Motion, ...]] = {
+    "아리아": (Motion(25, "motion_water", 8, (2, 4), hold=((6, 1.2),)), Motion(75, "motion_wreath", 8, (2, 4), hold=((5, 2.0),))),
     "다래": (Motion(25, "motion_sheep_doll", 8, (2, 4), hold=((6, 2.1),)), Motion(75, "motion_bubbles", 8, (2, 4))),
     "레나": (Motion(25, "motion_grimoire", 8, (2, 4), hold=((4, 0.6), (5, 1.2))), Motion(75, "motion_float_sit", 8, (2, 5), (10.0, 20.0))),
 }

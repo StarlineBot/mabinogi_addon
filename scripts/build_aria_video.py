@@ -1,0 +1,123 @@
+"""아리아 영상판 프레임(기획 11-29 — docs/status.md 아리아 '원본크기').
+
+실행: uv run python -m scripts.build_aria_video
+- 소스: docs/characters/assets/아리아/영상/원본크기/ — Starline·다래·레나와 같은 원본 px 체계(서 있기 상자 키 392 = Starline × 0.756),
+  0.1초 간격, 동작 폴더마다 30장이 같은 상자 — 상자째 놓음(다래·레나와 같은 규칙).
+- 그림은 원본 그대로(WebP 화질 90, 말하기 장만 무손실). 말하기 두 벌: 가(A5, 팔 내림 — 늘 웃으며 입 벌림) 2번 몸에 0·21번 입,
+  나(A6, 두 손 모음) 입 다문 8번 몸에 12·14번 입.
+- 놓는 자리(anchors.json): 기준 장 발 = 서 있기 발.
+- 호감도 75 화관은 새 영상이 올 때까지 기본 옷에서 뺌(기획 11-29 답 — 예전 그림은 몸 비율이 달라 키가 19% 튐). 착장은 예전 그대로.
+- 착장(티셔츠·여름 드레스) 그림·card.png·frame.png·frame.json·lines.json은 그대로, 예전 기본 옷 PNG는 지움.
+"""
+from __future__ import annotations
+
+import json
+
+import cv2
+import numpy as np
+
+from scripts.build_dare_frames import imread
+from scripts.build_dare_video import _overlap_anchor, foot, mouth_on
+from scripts.build_outfit_frames import APP_ROOT, ASSETS
+
+SRC = ASSETS / "아리아" / "영상" / "원본크기"
+OUT = APP_ROOT / "아리아"
+KEEP = {"card.png", "frame.png", "frame.json", "lines.json"}
+WEBP_QUALITY = 90
+# 앱 이름 앞부분 → (소스 폴더, 쓸 장 번호, 기준 장 — 그 장 발을 서 있기 발 자리에)
+FOLDERS = {
+    "walk": ("A2_걷기", range(4, 20), None),          # 오른쪽 보는 옆모습, 4~19 반복
+    "hair": ("A3_머리쓰다듬기", range(30), 0),
+    "surprise": ("A4_놀람", range(30), 0),
+    "happy": ("A7_기쁨웃음", range(30), 0),
+    "pet": ("A8_쓰다듬기", range(30), 0),
+    "stretch": ("A9_기지개", range(30), 0),
+    "drag": ("A10_끌기", (*range(9), *range(13, 22)), 0),   # 0~8 매달리기 시작 한 번 → 13~21 왕복
+    "land": ("A11_떨어지기착지", range(2, 30), 29),   # 2 = 떨어지는 한 장
+    "crouch": ("A12_구석앉기", range(30), 0),         # 0~18 앉기, 19~29 앉아 있기 왕복
+    "rise": ("A13_구석에서일어나기", range(30), 29),
+    "motion_water": ("A14_물주기", range(30), 0),
+}
+# 말하기 두 벌: 앞부분 → (소스 폴더, 기준 장, 몸, {입}, {고른 장}, 입 상자, 눈 상자)
+TALKS = {
+    # 가의 8~19번(눈 감고 웃음 포함)은 왼쪽 머리끝이 발 높이로 내려와 qa 발 띠가 22px 옆으로 잡힘(발은 같음) → 같은 머리 모양 20~29번에서
+    "talk_a_": ("A5_말하기가", 0, 2, {"m1": 0, "m2": 21}, {"mid": 1, "emph": 23, "emph2": 26},
+                (136, 168, 38, 30), (100, 140, 90, 28)),
+    "talk_b_": ("A6_말하기나", 0, 8, {"m1": 12, "m2": 14}, {"mid": 4, "emph": 16, "emph2": 17},
+                (138, 172, 36, 30), (100, 140, 90, 28)),
+}
+DRAW_SCALE: dict = {}
+
+
+def _src(folder: str, index: int) -> np.ndarray:
+    image = imread(SRC / folder / f"{index:02d}.png", cv2.IMREAD_UNCHANGED)
+    if image is None:
+        raise SystemExit(f"{folder}/{index:02d}.png가 없어요")
+    return image
+
+
+def frames() -> dict[str, np.ndarray]:
+    out: dict[str, np.ndarray] = {f"stand_{i}": imread(SRC / f"stand_{i:02d}.png", cv2.IMREAD_UNCHANGED) for i in range(30)}
+    for prefix, (folder, indices, _ref) in FOLDERS.items():
+        out.update({f"{prefix}_{i}": _src(folder, i) for i in indices})
+    for prefix, (folder, _ref, body_i, mouths, picks, mbox, ebox) in TALKS.items():
+        body = _src(folder, body_i)
+        out[f"{prefix}base_0"] = body
+        out[f"{prefix}blink_0"] = body   # 말하며 깜빡이는 장 없음 — base 그대로
+        for key, index in mouths.items():
+            out[f"{prefix}{key}_0"] = mouth_on(body, _src(folder, index), mbox, ebox)
+        out.update({f"{prefix}{key}_0": _src(folder, index) for key, index in picks.items()})
+    missing = [n for n, im in out.items() if im is None]
+    if missing:
+        raise SystemExit(f"소스가 없어요: {missing}")
+    return out
+
+
+def anchors(made: dict[str, np.ndarray]) -> dict[str, tuple[int, int]]:
+    """장 이름 → 놓는 오프셋(저장 px)."""
+    sy, sx = foot(made["stand_0"])
+
+    def to_stand(image: np.ndarray) -> tuple[int, int]:
+        fy, fx = foot(image)
+        return round(sx - fx), round(fy - sy)
+
+    by_prefix: dict[str, tuple[int, int]] = {}
+    for prefix, (folder, indices, ref) in FOLDERS.items():
+        if isinstance(ref, int):
+            by_prefix[prefix] = to_stand(_src(folder, ref))
+        else:   # 걷기: 기준 장 없음 — 발 평균을 서 있기 발 자리에
+            feet = [foot(_src(folder, i)) for i in indices]
+            fy, fx = float(np.mean([f[0] for f in feet])), float(np.mean([f[1] for f in feet]))
+            by_prefix[prefix] = (round(sx - fx), round(fy - sy))
+    for prefix, (folder, ref, *_rest) in TALKS.items():
+        by_prefix[prefix] = to_stand(_src(folder, ref))
+    out: dict[str, tuple[int, int]] = {}
+    for name in made:
+        talk = next((p for p in TALKS if name.startswith(p)), None)
+        key = talk or name.rsplit("_", 1)[0]
+        if key in by_prefix:
+            out[name] = by_prefix[key]
+    return out
+
+
+def main() -> None:
+    made = frames()
+    for old in [*OUT.glob("*.png"), *OUT.glob("*.webp")]:
+        if old.name not in KEEP:
+            old.unlink()
+    for name, image in sorted(made.items()):
+        quality = 101 if name.startswith("talk_") else WEBP_QUALITY   # 말하기는 무손실(입만 바뀌는 장끼리 몸 픽셀 같게)
+        ok, data = cv2.imencode(".webp", image, [cv2.IMWRITE_WEBP_QUALITY, quality])
+        if not ok:
+            raise SystemExit(f"{name} WebP로 못 바꿨어요")
+        (OUT / f"{name}.webp").write_bytes(data.tobytes())
+    table = {name: list(v) for name, v in sorted(anchors(made).items()) if v != (0, 0)}
+    (OUT / "anchors.json").write_text(json.dumps(table, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    stand_h = int(made["stand_0"].shape[0])
+    meta = {"standH": stand_h, **({"drawScale": DRAW_SCALE} if DRAW_SCALE else {})}
+    (OUT / "frames.json").write_text(json.dumps(meta) + "\n", encoding="utf-8")
+    print("아리아", len(made), "anchors", sorted({tuple(v) for v in table.values()}))
+
+
+if __name__ == "__main__":
+    main()

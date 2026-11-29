@@ -185,7 +185,7 @@ def test_outfits_keep_sheet_pictures_and_profile():
     from mabinogi_addon.ui import pet_window as pw
 
     assert br.profile_for("다래") is DB and br.profile_for("다래", True) is br.DARE_SHEET
-    assert br.profile_for("아리아", True) is br.ARIA
+    assert br.profile_for("이안", True) is br.IAN
     for outfit in ("frill_pajama", "white_offshoulder"):
         assert pw.dressed("다래", outfit)
         frames = pw.load_frames("다래", outfit=outfit)
