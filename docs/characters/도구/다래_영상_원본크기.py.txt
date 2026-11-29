@@ -19,7 +19,7 @@ M = [("stand", "영상/0_서있기.gif", "stand"), ("W_걷기", "영상/W_걷기
      ("3_끌기", "영상/3_끌기.gif", 0), ("4_착지", "요청/4_착지/결과.gif", -1), ("5_구석졸기", "영상/5_구석졸기.gif", 0), ("6_엎드려자기", "영상/6_엎드려자기.gif", "after5"),
      ("7_깨기", "요청/7_깨기/결과.gif", -1), ("7B_엎드려깨기", "요청/7B_엎드려깨기/결과.gif", -1), ("8_말하기", "영상/8_말하기.gif", 0),
      ("9_양인형", "영상/9_양인형.gif", 0), ("10_비눗방울", "영상/10_비눗방울.gif", 0)]
-PAD = 10
+PAD = 8   # 줄인 뒤 그림 화소 그대로 둘레에 붙임(줄이기 전에 붙이면 가장자리가 다시 표본돼 이음 경계가 바뀜 — 재현: DEV qa_frame_check 4건)
 shutil.rmtree(OUT, ignore_errors=True); os.makedirs(OUT)
 rep = {"서있기_키_원본": TARGET, "k_서있기": round(K, 4), "기준": "키 맞춤 그림 2 — 다래 541 : Starline 687(귀 포함) → Starline 원본 서 있기 517 × 0.787"}
 last5 = None
@@ -34,9 +34,8 @@ for name, src, ref in M:
     U = np.any([a[..., 3] > 20 for a in F], axis=0); yy, xx = np.where(U); box = (yy.min(), yy.max() + 1, xx.min(), xx.max() + 1)
     d = OUT if name == "stand" else OUT + name + "/"; os.makedirs(d, exist_ok=True)
     for i, a in enumerate(F):
-        c = np.pad(a[box[0]:box[1], box[2]:box[3]], ((PAD, PAD), (PAD, PAD), (0, 0)))   # 11-29 QA: 둘레 투명 여백
-        g = cv2.resize(c, None, fx=k, fy=k, interpolation=cv2.INTER_AREA if k < 1 else cv2.INTER_CUBIC)
-        cv2.imencode(".png", g)[1].tofile(d + (f"stand_{i:02d}.png" if name == "stand" else f"{i:02d}.png"))
+        c = a[box[0]:box[1], box[2]:box[3]]; g = cv2.resize(c, None, fx=k, fy=k, interpolation=cv2.INTER_AREA if k < 1 else cv2.INTER_CUBIC)
+        cv2.imencode(".png", np.pad(g, ((PAD, PAD), (PAD, PAD), (0, 0))))[1].tofile(d + (f"stand_{i:02d}.png" if name == "stand" else f"{i:02d}.png"))
     rep[name] = dict(원본=src, 배율=round(k, 4), 머리보정=round(s, 3), 틀=list(g.shape[:2]), 장수=len(F))
     print(name, rep[name], flush=True)
 # 새 걷기(링, 11-29) — 배율 0.9004 고정
@@ -44,7 +43,7 @@ F = [fade(a) for a in V.load(R + "요청/D1_걷기/결과.gif")]; k = 0.8734 / 0
 U = np.any([a[..., 3] > 20 for a in F], axis=0); yy, xx = np.where(U); box = (yy.min(), yy.max() + 1, xx.min(), xx.max() + 1)
 os.makedirs(OUT + "W_걷기2/", exist_ok=True)
 for i, a in enumerate(F):
-    c = np.pad(a[box[0]:box[1], box[2]:box[3]], ((PAD, PAD), (PAD, PAD), (0, 0))); g = cv2.resize(c, None, fx=k, fy=k, interpolation=cv2.INTER_AREA)
-    cv2.imencode(".png", g)[1].tofile(OUT + f"W_걷기2/{i:02d}.png")
+    c = a[box[0]:box[1], box[2]:box[3]]; g = cv2.resize(c, None, fx=k, fy=k, interpolation=cv2.INTER_AREA)
+    cv2.imencode(".png", np.pad(g, ((PAD, PAD), (PAD, PAD), (0, 0))))[1].tofile(OUT + f"W_걷기2/{i:02d}.png")
 rep["W_걷기2"] = dict(원본="요청/D1_걷기/결과.gif", 배율=round(k, 4), 반복="12~27", 틀=list(g.shape[:2]), 장수=len(F))
 json.dump(rep, open(OUT + "배율.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
