@@ -6,11 +6,11 @@ def fade(a):
     a=a.copy(); h,w=a.shape[:2]; r=np.ones((h,w),np.float32); n=10; ramp=np.linspace(0,1,n,endpoint=False)
     r[:,:n]*=ramp[None,:]; r[:,-n:]*=ramp[::-1][None,:]; r[:n,:]*=ramp[:,None]; a[...,3]=(a[...,3]*r).astype(np.uint8); return a
 def hgt(a): ys=np.where((a[...,3]>128).any(1))[0]; return ys.max()-ys.min()+1
-def build(R, stand_src, items):
+def build(R, stand_src, items, adj=1.0):
     OUT=R+"영상/원본크기/"; j=json.load(open(OUT+"배율.json",encoding="utf-8")); K=j["k_서있기"]
     ST=[fade(a) for a in V.load(R+stand_src)]
     for name,src,ref in items:
-        F=[fade(a) for a in V.load(R+src)]; s=hgt(ST[0])/hgt(F[ref]); k=K*s
+        F=[fade(a) for a in V.load(R+src)]; s=hgt(ST[0])/hgt(F[ref])*adj; k=K*s
         U=np.any([a[...,3]>20 for a in F],axis=0); yy,xx=np.where(U); box=(yy.min(),yy.max()+1,xx.min(),xx.max()+1)
         d=OUT+name+"/"; shutil.rmtree(d,ignore_errors=True); os.makedirs(d)
         for i,a in enumerate(F):
@@ -20,5 +20,5 @@ def build(R, stand_src, items):
         print(R.split("/")[-2],name,j[name],flush=True)
     json.dump(j,open(OUT+"배율.json","w",encoding="utf-8"),ensure_ascii=False,indent=1)
 A="/home/user/mabinogi_addon/docs/characters/assets/"
-build(A+"다래/","영상/0_서있기.gif",[("4_착지","요청/4_착지/결과.gif",-1)])
-build(A+"아리아/","요청/A0_서있기/결과.gif",[("A11_떨어지기착지","요청/A11_떨어지기착지/결과.gif",-1),("A16_옆으로앉기","요청/A16_옆으로앉기/결과.gif",0)])
+# (다래 착지는 앞서 함)
+build(A+"아리아/","요청/A0_서있기/결과.gif",[("A17_옆으로앉기에서일어나기","요청/A17_옆으로앉기에서일어나기/결과.webp",-1)], adj=0.985)   # A16 끝(368)↔A17 처음(379) +3%와 A17 끝↔서기 0%를 반씩 나눔
