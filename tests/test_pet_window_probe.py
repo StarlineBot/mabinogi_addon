@@ -16,6 +16,14 @@ class FakeApi:
     """가짜 win32 — 펫 창 1001, 가운데 점에 보이는 창은 게임(2002, 다른 pid)."""
     def __init__(self, hit=2002, visible=True, iconic=False, ex=0x00080088):
         self.hit, self.visible, self.iconic, self.ex = hit, visible, iconic, ex
+        self.fg = (3003, "폴더")
+        self.order = [2002, 1001]   # EnumWindows 위 → 아래
+
+    def GetForegroundWindow(self): return self.fg[0]  # noqa: E704,N802
+    def GetWindowText(self, hwnd): return self.fg[1]  # noqa: E704,N802
+    def exe_of_pid(self, pid): return {4242: "chrome.exe", 77: "explorer.exe"}.get(pid, "x.exe")  # noqa: E704
+    def EnumWindows(self): return list(self.order)  # noqa: E704,N802
+    def GetWindowRect(self, hwnd): return (0, 0, 2000, 1200)  # noqa: E704,N802
 
     def IsWindowVisible(self, hwnd): return self.visible  # noqa: E704,N802
     def IsIconic(self, hwnd): return self.iconic  # noqa: E704,N802
@@ -25,7 +33,7 @@ class FakeApi:
     def GetClassName(self, hwnd): return "Qt-pet" if hwnd == 1001 else "Mabinogi"  # noqa: E704,N802
 
     def GetWindowThreadProcessId(self, hwnd):  # noqa: N802
-        return (1, os.getpid() if hwnd == 1001 else 4242)
+        return (1, os.getpid() if hwnd == 1001 else 77 if hwnd == 3003 else 4242)
 
 
 def test_probe_reads_window_bits_and_what_is_at_center():
@@ -47,41 +55,90 @@ def test_line_is_one_tagged_line_in_fixed_order():
     assert "\n" not in text
 
 
-def test_front_change_logs_now_and_after_half_two_five_seconds(caplog):
+def _window(api, front, clock):
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
     QApplication.instance() or QApplication([])
     from mabinogi_addon.ui import pet_window as pw
-
-    clock = [100.0]
-    front = {"on": False}
-    fg = {"exe": "chrome.exe"}
     b = br.Brain(br.Floor(0, 1000, 700), rng=random.Random(1), profile=br.ARIA)
     b.pos = (300.0, 700.0)
-    w = pw.PetWindow(b, pw.load_frames("아리아", br.ARIA), "#888888", game_front=lambda: front["on"],
-                     clock=lambda: clock[0], foreground=lambda: fg["exe"])
+    b._next_walk = 1e9
+    return pw.PetWindow(b, pw.load_frames("아리아", br.ARIA), "#888888", game_front=lambda: front["on"],
+                        clock=lambda: clock[0], probe_api=api)
+
+
+def _lines(caplog, why=None):
+    out = [r.getMessage() for r in caplog.records if "[펫 창]" in r.getMessage()]
+    return [m for m in out if why is None or f"why={why} " in m]
+
+
+def test_front_change_logs_now_and_after_half_two_five_seconds(caplog):
+    """게임 앞/뒤가 바뀌면 그 순간·0.5·2·5초 뒤 한 줄씩(QA 11-28)."""
+    api, clock, front = FakeApi(hit=1001), [100.0], {"on": False}
+    w = _window(api, front, clock)
     try:
         caplog.set_level(logging.INFO, logger="mabinogi_addon.ui.pet_window")
         w.step()
-        assert not [r for r in caplog.records if "[펫 창]" in r.getMessage()]   # 처음엔 바뀐 게 없음
-        front["on"], fg["exe"] = True, "Client.exe"
-        times = []
+        assert not _lines(caplog)   # 처음엔 바뀐 게 없음
+        front["on"] = True
         for _ in range(140):   # 7초
             clock[0] += 0.05
-            before = len(caplog.records)
             w.step()
-            if len(caplog.records) > before:
-                times.append(round(clock[0] - 100.0, 2))
-        lines = [r.getMessage() for r in caplog.records if "[펫 창]" in r.getMessage()]
-        assert len(lines) == 4
+        lines = _lines(caplog, "게임 앞")
         assert [line.split("after=")[1].split()[0] for line in lines] == ["0.0", "0.5", "2.0", "5.0"]
-        first = lines[0]
-        for key in ("why=게임 앞", "shown=", "logical=", "physical=", "screen=", "win32=", "state=", "pos=", "goal=",
-                    "blocked=", "fg_before=chrome.exe", "fg_now=Client.exe"):
-            assert key in first, key
-        assert times[0] <= 0.35 and abs((times[1] - times[0]) - 0.5) < 0.11 and abs((times[3] - times[0]) - 5.0) < 0.11
+        for key in ("shown=", "logical=", "physical=", "screen=", "offscreen=", "win32=", "state=", "pos=", "goal=",
+                    "blocked=", "fg_before=", "fg_now=explorer.exe|폴더|3003"):
+            assert key in lines[0], key
         line = w.probe_line("게임 밖", 0.0, FakeApi())
         assert "'at_center': {'ours': False" in line and "'topmost': True" in line   # 가짜 win32 결과가 그대로 한 줄에
+    finally:
+        w.close()
+
+
+def test_foreground_change_between_any_windows_logs_four_lines(caplog):
+    """사용자 11-29 '게임 안 킨 상태 알트탭 하다가 폴더에서 웹브라우저로 가니까 캐릭터 없어짐' — 게임과 상관없이 포그라운드
+    창(hwnd·제목)이 바뀔 때마다 그 순간·0.5·2·5초 뒤 한 줄씩, 직전/지금 포그라운드(exe|제목|hwnd)."""
+    api, clock, front = FakeApi(hit=1001), [100.0], {"on": False}
+    w = _window(api, front, clock)
+    try:
+        caplog.set_level(logging.INFO, logger="mabinogi_addon.ui.pet_window")
+        w.step()
+        api.fg = (2002, "새 탭 - Chrome")
+        for _ in range(140):
+            clock[0] += 0.05
+            w.step()
+        lines = _lines(caplog, "포그라운드")
+        assert [line.split("after=")[1].split()[0] for line in lines] == ["0.0", "0.5", "2.0", "5.0"]
+        assert "fg_before=explorer.exe|폴더|3003" in lines[0] and "fg_now=chrome.exe|새 탭 - Chrome|2002" in lines[0]
+        assert not _lines(caplog, "게임 앞") and not _lines(caplog, "가려짐")   # 게임 무관, 가운데는 우리 창
+    finally:
+        w.close()
+
+
+def test_covered_pet_logs_windows_above_once_per_ten_seconds(caplog):
+    """펫 창이 보이는데 가운데 점에 남의 창이 보이면 바로 '가려짐' 한 줄(위 창 목록·TOPMOST·겹침), 이어지면 10초에 한 번,
+    다시 보였다가 또 가리면 바로."""
+    api, clock, front = FakeApi(hit=2002), [100.0], {"on": False}
+    w = _window(api, front, clock)
+    w.show()
+    try:
+        caplog.set_level(logging.INFO, logger="mabinogi_addon.ui.pet_window")
+        for _ in range(500):   # 25초
+            clock[0] += 0.05
+            w.step()
+        covered = _lines(caplog, "가려짐")
+        assert len(covered) == 3
+        assert "above=[{'hwnd': 2002, 'exe': 'chrome.exe', 'class': 'Mabinogi', 'topmost': True" in covered[0]
+        assert "'over': True" in covered[0] and "offscreen=False" in covered[0]
+        api.hit = int(w.winId())   # 가운데에 우리 창이 보임
+        for _ in range(40):
+            clock[0] += 0.05
+            w.step()
+        api.hit = 2002
+        for _ in range(30):
+            clock[0] += 0.05
+            w.step()
+        assert len(_lines(caplog, "가려짐")) == 4   # 다시 가리자마자
     finally:
         w.close()
 

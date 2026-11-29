@@ -1,5 +1,5 @@
 {
-  "version": "0.60.0",
+  "version": "0.60.1",
   "tests": [
     "tests/test_affinity_motions.py",
     "tests/test_affinity_v2.py",
@@ -68,7 +68,7 @@
         "tests/test_release_notes.py",
         "tests/test_release_notes_trigger.py"
       ],
-      "reason": "v0.60.0 노트"
+      "reason": "v0.60.1 노트"
     },
     "packaging/release_checks.json": {
       "tests": [
@@ -76,13 +76,13 @@
         "tests/test_release_candidate.py",
         "tests/test_windows_ci.py"
       ],
-      "reason": "0.60.0 검사 목록·배포 계약"
+      "reason": "0.60.1 검사 목록·배포 계약"
     },
     "tests/test_release_checks.py": {
       "tests": [
         "tests/test_release_checks.py"
       ],
-      "reason": "0.60.0 경계 · 다래 stand_0 WebP(영상판)"
+      "reason": "0.60.1 경계 · 다래 stand_0 WebP(영상판)"
     },
     "src/mabinogi_addon/assets/characters/Starline/laugh_0.webp": {
       "tests": [
@@ -107,7 +107,7 @@
         "tests/test_pet_window_probe.py",
         "tests/test_starline_video.py"
       ],
-      "reason": "say()가 brain에 말풍선 글자 끝 시각을 알림 · dressed(), 영상판 캐릭터 착장은 옷 폴더 그림만(예전 크기·시트 프로필) · drag_start면 말풍선 지움(hush) · 게임 앞/뒤 바뀔 때 0·0.5·2·5초 '[펫 창]' 진단 줄(QA 11-28 알트탭 사라짐 조사)"
+      "reason": "say()가 brain에 말풍선 글자 끝 시각을 알림 · dressed(), 영상판 캐릭터 착장은 옷 폴더 그림만(예전 크기·시트 프로필) · drag_start면 말풍선 지움(hush) · 게임 앞/뒤 바뀔 때 0·0.5·2·5초 '[펫 창]' 진단 줄(QA 11-28 알트탭 사라짐 조사) · 포그라운드 창이 바뀔 때마다·가려짐 진단 줄(QA 11-29 게임 무관 알트탭 사라짐)"
     },
     "tests/test_pet_floor_space.py": {
       "tests": [
@@ -131,7 +131,7 @@
         "tests/test_dare_video.py",
         "tests/test_pet_window_probe.py"
       ],
-      "reason": "profile_for(착장 여부)·모션 목록도 착장 여부로 · drag_start면 대사 목소리 멈춤 · 펫 창에 포그라운드 exe 넘김"
+      "reason": "profile_for(착장 여부)·모션 목록도 착장 여부로 · drag_start면 대사 목소리 멈춤 · 펫 창에 포그라운드 exe 넘김 · 펫 창 포그라운드는 진단 모듈이 직접"
     },
     "src/mabinogi_addon/ui/character_tab.py": {
       "tests": [
@@ -202,7 +202,7 @@
       "tests": [
         "tests/test_pet_window_probe.py"
       ],
-      "reason": "새 진단(Win32 창 상태 읽기만)"
+      "reason": "새 진단(Win32 창 상태 읽기만) · foreground·windows_above·exe_of"
     },
     "src/mabinogi_addon/inquiry_session.py": {
       "tests": [
@@ -224,7 +224,7 @@
       "tests": [
         "tests/test_pet_window_probe.py"
       ],
-      "reason": "새 테스트"
+      "reason": "새 테스트 · 포그라운드·가려짐 테스트"
     },
     "scripts/build_lena_video.py": {
       "tests": [
