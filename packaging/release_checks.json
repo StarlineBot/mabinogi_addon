@@ -107,7 +107,7 @@
         "tests/test_pet_window_probe.py",
         "tests/test_starline_video.py"
       ],
-      "reason": "say()가 brain에 말풍선 글자 끝 시각을 알림 · dressed(), 영상판 캐릭터 착장은 옷 폴더 그림만(예전 크기·시트 프로필) · drag_start면 말풍선 지움(hush) · 게임 앞/뒤 바뀔 때 0·0.5·2·5초 '[펫 창]' 진단 줄(QA 11-28 알트탭 사라짐 조사) · 포그라운드 창이 바뀔 때마다·가려짐 진단 줄(QA 11-29 게임 무관 알트탭 사라짐) · '안 보임'(Qt·Win32 숨김·화면 밖) 1초 감시·log_state, 진단은 켜져 도는 창만·internalWinId(창 안 만듦)"
+      "reason": "say()가 brain에 말풍선 글자 끝 시각을 알림 · dressed(), 영상판 캐릭터 착장은 옷 폴더 그림만(예전 크기·시트 프로필) · drag_start면 말풍선 지움(hush) · 게임 앞/뒤 바뀔 때 0·0.5·2·5초 '[펫 창]' 진단 줄(QA 11-28 알트탭 사라짐 조사) · 포그라운드 창이 바뀔 때마다·가려짐 진단 줄(QA 11-29 게임 무관 알트탭 사라짐) · '안 보임'(Qt·Win32 숨김·화면 밖) 1초 감시·log_state, 진단은 켜져 도는 창만·internalWinId(창 안 만듦) · 진단 모니터는 위치로 찾음(QWidget.screen()이 안 뜬 창에서 다음 창 생성 때 오프스크린 Qt를 죽임)"
     },
     "tests/test_pet_floor_space.py": {
       "tests": [

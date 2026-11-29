@@ -375,7 +375,7 @@ class PetWindow(QWidget):
                 info = pet_window_probe.probe(int(self.internalWinId() or 0), self._center_point(), self._probe_api)
             except Exception:  # noqa: BLE001
                 info = {}
-            screen = self.screen()
+            screen = self._probe_screen()
             offscreen = not (screen is not None and screen.geometry().intersects(self.geometry()))
             # ③ 펫이 켜져 돌고 있는데(타이머가 돎) Qt·Win32에서 안 보이거나 화면 밖(QA 11-29 '도저히 안 나와서 다른 캐릭 선택')
             hidden = (not self.isVisible() or offscreen or info.get("visible") is False or info.get("iconic") is True)
@@ -389,6 +389,12 @@ class PetWindow(QWidget):
                 self._cover_logged = now
                 self._log_probe("가려짐", 0.0, above=True)
             self._covered = covered
+
+    def _probe_screen(self):
+        """창 가운데가 있는 모니터 — QWidget.screen()은 한 번도 안 뜬 창에서 네이티브 창을 건드려 그 뒤 새 창을 만들 때 오프스크린 Qt가
+        죽음(테스트에서 재현) → 화면 목록에서 위치로 찾음(없으면 주 화면)."""
+        from PySide6.QtGui import QGuiApplication
+        return QGuiApplication.screenAt(self.geometry().center()) or QGuiApplication.primaryScreen()
 
     def log_state(self, why: str) -> None:
         """지금 상태 한 줄(컨트롤러가 창을 닫기 직전 — '다시 만듦'·'끔', QA 11-29)."""
@@ -411,7 +417,7 @@ class PetWindow(QWidget):
         from ..system import pet_window_probe
         dpr = self.devicePixelRatioF() or 1.0
         g = self.geometry()
-        screen = self.screen()
+        screen = self._probe_screen()
         b = self.brain
         physical = (round(g.x() * dpr), round(g.y() * dpr), round(g.width() * dpr), round(g.height() * dpr))
         info = {
