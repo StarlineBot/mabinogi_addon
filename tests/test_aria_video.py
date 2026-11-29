@@ -64,7 +64,7 @@ def test_mapping_matches_plan_table():
     water, wreath = mo.of("아리아")
     assert (water.stage, water.count, water.frame, dict(water.hold)) == (25, 30, 0.1, {25: 1.2})
     assert (wreath.stage, wreath.count, wreath.frame, dict(wreath.hold), wreath.loop) == (75, 30, 0.1, {23: 1.2}, None)
-    assert idx("crouch2") == list(range(22)) and idx("sit_loop2") == [*range(22, 30), *range(28, 22, -1)]
+    assert idx("crouch2") == list(range(23)) and idx("sit_loop2") == [*range(23, 30), *range(28, 23, -1)]
     assert idx("rise2") == list(range(30)) and AB.anims["rise2"][0][0] == "rise2_0"
     assert [m.key for m in mo.of("아리아", True)] == ["motion_water", "motion_wreath"]   # 착장은 예전 그대로
 
@@ -190,13 +190,6 @@ def test_lazy_frames_memory_like_starline():
         w.close()
 
 
-# 기획 11-29: A16(옆으로 앉기) 새 그림은 소스 폴더에 먼저 들어왔지만 A17 새 판과 함께 넣기로(지금 A16만 바꾸면 sit_loop2→rise2가 튐)
-# → 그때까지 앱 crouch2는 예전 그림이라 '원본과 다름'만 예외. A16·A17을 함께 넣으면 이 예외를 지운다.
-HELD_A16 = "원본과 다름: crouch2_"
-
-
 def test_qa_frame_check_passes():
     from scripts.qa_frame_check import check
-    problems = check("아리아")
-    assert [p for p in problems if not p.startswith(HELD_A16)] == []
-    assert len([p for p in problems if p.startswith(HELD_A16)]) <= 30
+    assert check("아리아") == []

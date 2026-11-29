@@ -437,9 +437,9 @@ ARIA_V_ANIMS = {
     "sit_notice": (("crouch_19",), (1.2,), False),       # 그때 장 그대로(notice_holds)
     "rise": (*_v("rise", range(30)), False),
     # 구석 두 번째 자세(옆으로 다리 모아 앉기, 기획 11-29): 구석에 갈 때마다 머리 안기와 이 자세 중 무작위, 일어날 때 같은 쪽
-    "crouch2": (*_v("crouch2", range(22)), False),
-    "sit_loop2": (*_v("crouch2", _r("crouch2", 22, 29)), True),
-    "sit_notice2": (("crouch2_22",), (1.2,), False),
+    "crouch2": (*_v("crouch2", range(23)), False),               # 다시 그린 A16(11-29): 0 = 서 있기, 0~22 앉기
+    "sit_loop2": (*_v("crouch2", _r("crouch2", 23, 29)), True),  # 23~29 왕복
+    "sit_notice2": (("crouch2_23",), (1.2,), False),
     "rise2": (*_v("rise2", range(30)), False),
 }
 ARIA_V_TALK = (talk_set("talk_a_"), talk_set("talk_b_"))   # 팔 내린 말하기(가)·두 손 모은 말하기(나) — 말 한 번마다 무작위
