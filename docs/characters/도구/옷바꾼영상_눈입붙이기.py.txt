@@ -1,0 +1,37 @@
+import sys,json
+exec(open('/tmp/claude-0/-home-user-mabinogi-addon/5eadae52-74cf-5bff-9103-5e037310a3e4/scratchpad/v2vchk.py').read().split("ref=cv2.imread")[0])
+S='/tmp/claude-0/-home-user-mabinogi-addon/5eadae52-74cf-5bff-9103-5e037310a3e4/scratchpad/'
+name,rdir,idx=sys.argv[1],sys.argv[2],[int(x) for x in sys.argv[3].split(',')]
+R,_=frames(glob.glob(S+rdir+'/'+name+'_*.mp4')[0]); O,_=frames(SRC+name+'.mp4')
+js=json.load(open(S+rdir+'/'+name+'_map.json')) if os.path.exists(S+rdir+'/'+name+'_map.json') else json.load(open(S+'v2v_map.json'))[name]
+def paste(o,r):
+    x0,y0,x1,y1=box(mask(o)); h=y1-y0; fy=y0+int(0.25*h); fh=int(0.3*h); cx=(x0+x1)//2
+    # 얼굴 패치: 눈·입(앞머리 아래) — 가로 cx±105, 세로 fy+0.38fh ~ fy+1.0fh
+    ya,yb=fy+int(0.36*fh),fy+int(1.0*fh); xa,xb=cx-160,cx+160
+    po=o[ya:yb,xa:xb].astype(np.float32)
+    # 이동 맞춤(앞머리 선 포함 넓은 칸 회색 차)
+    best=None
+    G=lambda f:cv2.cvtColor(f,cv2.COLOR_BGR2GRAY).astype(np.float32)
+    go=G(o[ya-30:yb+10,xa-10:xb+10])
+    for dy in range(-8,9):
+        for dx in range(-8,9):
+            gr=G(r[ya-30+dy:yb+10+dy,xa-10+dx:xb+10+dx]); d=np.abs(go-gr).mean()
+            if best is None or d<best[0]: best=(d,dx,dy)
+    _,dx,dy=best
+    pr=r[ya+dy:yb+dy,xa+dx:xb+dx].astype(np.float32)
+    # 색 맞춤: 피부(밝은) 픽셀 평균 비
+    sk=(po.mean(2)>200)&(pr.mean(2)>200)
+    gain=(pr[sk].mean(0)+1)/(po[sk].mean(0)+1) if sk.sum()>100 else np.ones(3)
+    po=np.clip(po*gain,0,255)
+    H,W=po.shape[:2]; m=np.zeros((H,W),np.float32)
+    cv2.ellipse(m,(W//2,H//2),(int(W*0.48),int(H*0.43)),0,0,360,1,-1); m=cv2.GaussianBlur(m,(0,0),6)[...,None]
+    out=r.copy(); out[ya+dy:yb+dy,xa+dx:xb+dx]=(po*m+pr*(1-m)).astype(np.uint8)
+    return out,(dx,dy),gain
+cols=[]
+for i in idx:
+    o=O[i]; r=R[js[i]]; f,sh,g=paste(o,r)
+    x0,y0,x1,y1=box(mask(o)); h=y1-y0; fy=y0+int(0.2*h); cx=(x0+x1)//2
+    c=lambda im: cv2.resize(im[fy:fy+int(0.42*h),cx-170:cx+170],(220,int(220*0.42*h/340)))
+    cols.append(np.vstack([c(o),c(r),c(f)])); print(i,sh,np.round(g,3))
+Hm=max(c.shape[0] for c in cols); cols=[np.pad(c,((0,Hm-c.shape[0]),(0,0),(0,0))) for c in cols]
+cv2.imwrite(S+f'paste_{name}.png',np.hstack(cols))
