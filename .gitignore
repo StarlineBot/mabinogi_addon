@@ -19,6 +19,8 @@ Thumbs.db
 
 # 테스트 영상은 용량 때문에 제외 (스크린샷 PNG만 커밋)
 *.mp4
+# 캐릭터 영상 작업(Flow 결과 mp4)은 올림 — 사용자 11-29 '푸시하려니 mp4가 안 됨'
+!docs/characters/**/*.mp4
 *.mkv
 *.webm
 *.mov
