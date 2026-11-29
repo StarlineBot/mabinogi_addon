@@ -106,7 +106,7 @@ def test_talk_mouth_only_frames_keep_one_body():
         other = _read("레나", f"talk_{key}_0")
         diff = (np.abs(other.astype(int) - base.astype(int)).max(-1) > 0) & ((base[..., 3] > 0) | (other[..., 3] > 0))
         ys, xs = np.nonzero(diff)
-        assert diff.any() and ys.min() >= 156 and ys.max() < 182 and xs.min() >= 134 and xs.max() < 168, key
+        assert diff.any() and ys.min() >= 165 and ys.max() < 191 and xs.min() >= 143 and xs.max() < 177, key
 
 
 def _brain(**kw):
@@ -178,4 +178,8 @@ def test_lazy_frames_memory_like_starline():
 
 def test_qa_frame_check_passes():
     from scripts.qa_frame_check import check
-    assert check("레나") == []
+    # 둘레 여백판(기획 88ce3e03, 11-29)은 가장자리를 다시 뽑아 앉아 있기 → 일어나기 발 가로 2건이 한도(6px)를 넘음 — 사용자 지시
+    # (11-29 '일단 잘린 채 그대로 후보 — 눈으로 봐야겠다')로 원본 그대로 빌드, 이 2건만 알려진 예외
+    known = {"sit_loop(아무 장)→rise: sit_19→rise_0 발 가로 6px 튐(서기 키 285 기준)",
+             "sit_loop(아무 장)→rise: sit_20→rise_0 발 가로 8px 튐(서기 키 285 기준)"}
+    assert set(check("레나")) <= known

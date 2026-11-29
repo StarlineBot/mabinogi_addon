@@ -74,7 +74,7 @@ def test_draw_scale_same_as_starline_and_height_is_0787():
     import json
     stand_h = json.loads((DA / "frames.json").read_text(encoding="utf-8"))["standH"]
     sl_h = json.loads((CHARS / "Starline" / "frames.json").read_text(encoding="utf-8"))["standH"]
-    assert stand_h == br.DARE_STAND_H == 412
+    assert stand_h == br.DARE_STAND_H == 430   # 둘레 여백판 상자(11-29)
     # 깨기·일어나기(7_깨기)만 0.98로 그림 — 앉은 자세에서 원본이 졸기보다 약 3.5% 크게 찍힘(기획 11-28, 그림 파일은 그대로)
     assert json.loads((DA / "frames.json").read_text(encoding="utf-8"))["drawScale"] == {"wake": 0.98, "walk": 0.965}
     assert abs(br.FIGURE_H / stand_h * DB.scale - br.FIGURE_H / sl_h * br.STARLINE_SCALE) < 1e-3 * br.FIGURE_H / sl_h
@@ -123,7 +123,7 @@ def test_talk_mouth_only_frames_keep_one_body():
         other = _read("다래", f"talk_{key}_0")
         diff = (np.abs(other.astype(int) - base.astype(int)).max(-1) > 0) & ((base[..., 3] > 0) | (other[..., 3] > 0))
         ys, xs = np.nonzero(diff)
-        assert diff.any() and ys.min() >= 194 and ys.max() < 218 and xs.min() >= 146 and xs.max() < 178, key
+        assert diff.any() and ys.min() >= 203 and ys.max() < 227 and xs.min() >= 155 and xs.max() < 187, key
 
 
 def _video(**kw):
@@ -193,7 +193,7 @@ def test_outfits_keep_sheet_pictures_and_profile():
         names = {n for f, _t, _l in br.DARE_SHEET.anims.values() for n in f}
         assert names <= set(frames) and "motion_sheep_doll_7" in frames and "motion_sheep_doll_8" not in frames
     base = pw.load_frames("다래")
-    assert isinstance(base, pw.LazyFrames) and base.frame_h == 412 and set(base) == _used()
+    assert isinstance(base, pw.LazyFrames) and base.frame_h == br.DARE_STAND_H and set(base) == _used()
 
 
 def test_lazy_frames_memory_like_starline():
@@ -215,7 +215,10 @@ def test_lazy_frames_memory_like_starline():
 
 def test_qa_frame_check_passes():
     from scripts.qa_frame_check import check
-    assert check("다래") == []   # 착장은 예전 시트 그림 그대로(바꾸지 않음) — 이 검사 대상 밖
+    # 둘레 여백판(기획 88ce3e03, 11-29)은 가장자리를 다시 뽑아 경계에 있던 이음 2건이 넘어감 — 사용자 지시(11-29 '일단 잘린 채
+    # 그대로 후보 — 얼마나 이상한지 눈으로 봐야겠다')로 원본 그대로 빌드, 이 2건만 알려진 예외(그 밖은 통과해야 함)
+    known = {"wake→stand: wake_29→stand_0 머리 크기 0.97배", "rise→stand: wake_29→stand_0 머리 크기 0.97배"}
+    assert set(check("다래")) <= known   # 착장은 예전 시트 그림 그대로(바꾸지 않음) — 이 검사 대상 밖
 
 
 def _eye_height(image):
