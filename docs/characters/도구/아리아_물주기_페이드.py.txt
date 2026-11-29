@@ -1,0 +1,37 @@
+# 아리아 A14 물 주기 — 내려놓은 물뿌리개가 끝까지 남고 오른쪽 끝에 잘림(18~29번) → 내려놓은 뒤 사라지게(페이드), 레나 마법서와 같은 방식
+import sys; sys.path.insert(0,"/tmp/claude-0/-home-user-mabinogi-addon/5eadae52-74cf-5bff-9103-5e037310a3e4/scratchpad"); import vcheck as V
+import numpy as np, cv2
+from PIL import Image
+d="docs/characters/assets/아리아/요청/A14_물주기/"
+import os, subprocess
+if not os.path.exists(d+"결과_원본.gif"): subprocess.run(["git","mv",d+"결과.gif",d+"결과_원본.gif"],check=True)
+F=V.load(d+"결과_원본.gif"); T={18:0.0,19:0.0,20:0.0,21:0.35,22:0.7}   # 사용자 11-29: 몸에서 떨어진 뒤 2~3장 더 보이고 사라지게
+out=[]
+for i,a in enumerate(F):
+    a=a.copy()
+    if i>=18:
+        t=T.get(i,1.0)
+        hsv=cv2.cvtColor(a[...,:3],cv2.COLOR_BGR2HSV); H,Sv,Vv=hsv[...,0],hsv[...,1],hsv[...,2]
+        cyan=((H>=80)&(H<=105)&(Sv>35)&(Vv>120)&(a[...,3]>100)).astype(np.uint8)
+        cyan[:int(a.shape[0]*0.55)]=0                     # 아래쪽(바닥에 놓인 물뿌리개)만
+        n,l,st,_=cv2.connectedComponentsWithStats(cyan); keep=[k for k in range(1,n) if st[k,4]>40]
+        can=np.isin(l,keep).astype(np.uint8)
+        can=cv2.dilate(can,np.ones((11,11),np.uint8))   # 파란 몸통 + 둘레 검은 선(약 4px)까지만 — 상자로 지우면 치마·손이 같이 잘림
+        can=can.astype(np.float32)
+        if i==18: print("18번 물뿌리개 화소",int(can.sum()))
+        can=cv2.dilate(can,np.ones((5,5),np.uint8))
+        # 물뿌리개 자리를 첫 장(같은 서 있기 자세, 물뿌리개 없음)으로 채움 — 투명하게만 하면 주둥이가 가리던 치마 끝이 파여 보임
+        k=cv2.GaussianBlur(can,(7,7),0)[...,None]*t; ref=F[0].astype(np.float32)
+        a=(a.astype(np.float32)*(1-k)+ref*k).clip(0,255).astype(np.uint8)
+    out.append(a)
+frames=[]
+for a in out:
+    bg=np.zeros(a.shape[:2]+(3,),np.uint8); bg[:]=(0,255,0); al=a[...,3:]/255.
+    frames.append(Image.fromarray(cv2.cvtColor((a[...,:3]*al+bg*(1-al)).astype(np.uint8),cv2.COLOR_BGR2RGB)))
+frames[0].save(d+"결과.webp",save_all=True,append_images=frames[1:],duration=100,loop=0,lossless=True)
+w=Image.new("RGB",(180*8,320)); [w.paste(frames[i].resize((180,320)),(k*180,0)) for k,i in enumerate((16,17,18,19,20,21,22,23))]
+w.save("/tmp/claude-0/-home-user-mabinogi-addon/5eadae52-74cf-5bff-9103-5e037310a3e4/scratchpad/a14fade.jpg")
+
+pal=frames[25].quantize(colors=255,method=Image.Quantize.MEDIANCUT)
+q=[f.quantize(palette=pal,dither=Image.Dither.NONE) for f in frames]
+q[0].save("/tmp/claude-0/-home-user-mabinogi-addon/5eadae52-74cf-5bff-9103-5e037310a3e4/scratchpad/아리아_물주기_페이드.gif",save_all=True,append_images=q[1:],duration=100,loop=0)
