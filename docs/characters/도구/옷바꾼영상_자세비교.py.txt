@@ -1,0 +1,25 @@
+import numpy as np,cv2,os,json
+R="/home/user/mabinogi_addon/docs/characters/assets/다래/"; B=R+"영상/원본크기/"; P=R+"의상/프릴 잠옷 원피스/원본크기/"
+def ld(p): return cv2.imdecode(np.fromfile(p,np.uint8),-1)
+def edges(a):
+    al=a[...,3:]/255; g=cv2.cvtColor((a[...,:3]*al+128*(1-al)).astype(np.uint8),cv2.COLOR_BGR2GRAY)
+    return cv2.Canny(g,60,140)>0
+def score(a,b):
+    ea,eb=edges(a),edges(b); k=np.ones((5,5),np.uint8)
+    da,db=cv2.dilate(ea.astype(np.uint8),k)>0,cv2.dilate(eb.astype(np.uint8),k)>0
+    # 몸 아래 60%(팔·다리·몸짓) — 머리 위쪽 제외
+    H=a.shape[0]; ys=np.where((a[...,3]>128).any(1))[0]; top=ys.min(); cut=top+int(0.4*(ys.max()-top))
+    sl=slice(cut,None)
+    p=(ea[sl]&db[sl]).sum()/max(1,ea[sl].sum()); r=(eb[sl]&da[sl]).sum()/max(1,eb[sl].sum())
+    return 2*p*r/max(1e-6,p+r)
+res={}
+for m in ["stand"]+sorted(d for d in os.listdir(P) if os.path.isdir(P+d)):
+    n=30 if m!="4_착지" else 40
+    sc=[]
+    for i in range(n):
+        f=f"stand_{i:02d}.png" if m=="stand" else f"{m}/{i:02d}.png"
+        sc.append(score(ld(B+f),ld(P+f)))
+    res[m]=sc; med=np.median(sc)
+    low=[f"{i}:{s:.2f}" for i,s in enumerate(sc) if s<med-0.12]
+    print(f"{m}: 중앙 {med:.2f} 최소 {min(sc):.2f} 낮은 장 {low}")
+json.dump(res,open('/tmp/claude-0/-home-user-mabinogi-addon/5eadae52-74cf-5bff-9103-5e037310a3e4/scratchpad/edge.json','w'))
