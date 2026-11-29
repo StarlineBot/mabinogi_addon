@@ -1,0 +1,35 @@
+# 아리아 A17 — 일어나는 동안(11~14번) 화면이 약 1.31배 확대됨(머리 크기: 0~10번 끝 장의 0.76배 → 14번부터 1.0) → 장마다 머리 크기를 첫 장에 맞춰 발 기준으로 줄임
+import sys, os, subprocess; sys.path.insert(0,"/tmp/claude-0/-home-user-mabinogi-addon/5eadae52-74cf-5bff-9103-5e037310a3e4/scratchpad"); import vcheck as V
+import numpy as np, cv2
+from PIL import Image
+d="docs/characters/assets/아리아/요청/A17_옆으로앉기에서일어나기/"
+if not os.path.exists(d+"결과_원본.gif"): subprocess.run(["git","mv",d+"결과.gif",d+"결과_원본.gif"],check=True)
+F=V.load(d+"결과_원본.gif"); V.SCALES=np.linspace(0.7,1.6,91)
+t=V.tight(F[29]); ref=t[:int(t.shape[0]*0.33)]
+raw=[]
+for a in F:
+    s,c=V.head_scale(ref,V.tight(a)); raw.append(s)
+raw=np.array(raw)
+base=np.median(raw[:10]); z=raw/base                     # 첫 구간 대비 확대 배율
+z=np.maximum.accumulate(np.clip(z,1.0,None))             # 확대는 한 방향(줄었다 늘었다 흔들림 막기)
+z[:10]=1.0
+print("장별 확대 배율",np.round(z,3).tolist())
+out=[]
+for a,k in zip(F,z):
+    f=1.0/k; ys,xs=np.where(a[...,3]>128); fy=ys.max(); fx=(xs.min()+xs.max())/2
+    M=np.float32([[f,0,fx-fx*f],[0,f,fy-fy*f]])
+    out.append(cv2.warpAffine(a,M,(a.shape[1],a.shape[0]),flags=cv2.INTER_AREA,borderValue=(0,0,0,0)))
+frames=[]
+for a in out:
+    bg=np.zeros(a.shape[:2]+(3,),np.uint8); bg[:]=(0,255,0); al=a[...,3:]/255.
+    frames.append(Image.fromarray(cv2.cvtColor((a[...,:3]*al+bg*(1-al)).astype(np.uint8),cv2.COLOR_BGR2RGB)))
+frames[0].save(d+"결과.webp",save_all=True,append_images=frames[1:],duration=100,loop=0,lossless=True)
+def hb(a): ys,xs=np.where(a[...,3]>128); return int(ys.max()-ys.min()+1)
+print("보정 뒤 키",[hb(out[i]) for i in (0,10,12,15,20,29)])
+S="/tmp/claude-0/-home-user-mabinogi-addon/5eadae52-74cf-5bff-9103-5e037310a3e4/scratchpad/"
+orig=[Image.open(d+"결과_원본.gif") for _ in range(1)][0]
+cmp=[]
+for i in range(30):
+    orig.seek(i); o=orig.convert("RGB"); c=Image.new("RGB",(740,660),(40,40,40)); c.paste(o,(10,10)); c.paste(frames[i],(380,10)); cmp.append(c.resize((555,495)))
+pal=cmp[20].quantize(colors=255,method=Image.Quantize.MEDIANCUT); q=[f.quantize(palette=pal,dither=Image.Dither.NONE) for f in cmp]
+q[0].save(S+"아리아_일어나기_확대보정.gif",save_all=True,append_images=q[1:],duration=100,loop=0)
