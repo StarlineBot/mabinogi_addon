@@ -1,0 +1,21 @@
+import numpy as np, cv2
+from PIL import Image
+A="src/mabinogi_addon/assets/characters/"
+def ld(p): return np.asarray(Image.open(p).convert("RGBA"))
+def trim(a):
+    m=a[...,3]>20; ys=np.where(m.any(1))[0]; xs=np.where(m.any(0))[0]; return a[ys.min():ys.max()+1,max(0,xs.min()-8):xs.max()+8]
+def key(p):
+    f=np.asarray(Image.open(p).convert("RGB")).astype(np.float32); r,g,b=f[...,0],f[...,1],f[...,2]
+    al=np.clip(1-((g-np.maximum(r,b))-25)/70,0,1)
+    m=(al>0.5).astype(np.uint8); m[int(f.shape[0]*0.85):,int(f.shape[1]*0.75):]=0
+    n,l,st,_=cv2.connectedComponentsWithStats(m); k=1+np.argmax(st[1:,4]); al=al*cv2.dilate((l==k).astype(np.uint8),np.ones((3,3)))
+    g2=np.minimum(g,np.maximum(r,b)+8); return np.dstack([r,g2,b,al*255]).clip(0,255).astype(np.uint8)
+ims={c:trim(ld(A+f"{c}/stand_0.webp")) for c in ["Starline","이안","레나","아리아","다래"]}
+for nm,p in (("시엘 흰바지","docs/characters/assets/시엘/시엘_SD정면_흰바지.webp"),("시엘 후드","docs/characters/assets/시엘/시엘_SD정면_후드.webp")):
+    a=trim(key(p)); s=450/a.shape[0]; ims[nm]=cv2.resize(a,None,fx=s,fy=s,interpolation=cv2.INTER_AREA)
+order=["Starline","이안","시엘 흰바지","레나","아리아","다래"]
+H=max(ims[k].shape[0] for k in order)+30; GAP=14; W=sum(ims[k].shape[1] for k in order)+GAP*(len(order)+1)
+c=np.full((H,W,3),238,np.uint8); x=GAP; base=H-15
+for k in order:
+    a=ims[k]; h,w=a.shape[:2]; y0=base-h; al=a[...,3:]/255.0; c[y0:y0+h,x:x+w]=(a[...,:3]*al+c[y0:y0+h,x:x+w]*(1-al)).astype(np.uint8); x+=w+GAP
+Image.fromarray(c).save("docs/characters/assets/시엘/줄세우기_SD흰바지.png"); print(c.shape)
