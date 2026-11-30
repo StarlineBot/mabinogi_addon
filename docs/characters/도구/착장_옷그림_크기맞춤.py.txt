@@ -1,0 +1,19 @@
+import cv2,numpy as np,sys
+from PIL import Image
+def mask(f):
+    b,g,r=[f[...,i].astype(np.float32) for i in range(3)]
+    al=np.clip(1-((g-np.maximum(r,b))-25)/70,0,1); m=(al>0.5).astype(np.uint8); m[int(f.shape[0]*0.86):,int(f.shape[1]*0.72):]=0
+    n,l,st,_=cv2.connectedComponentsWithStats(m); k=1+np.argmax(st[1:,4]); return (l==k)
+def hw(m):
+    ys,xs=np.where(m); t,b=ys.min(),ys.max(); band=m[t+int((b-t)*.15):t+int((b-t)*.22)]; xr=np.where(band.any(0))[0]; return xr.max()-xr.min(),t,b,(xs.min()+xs.max())/2
+for D in sys.argv[1:]:
+    base=np.asarray(Image.open(D+'1_편집할그림.png').convert('RGB'))[:,:,::-1].copy(); mb=mask(base); hb,tb,bb,cb=hw(mb)
+    im=Image.open(D+'결과_옷그림.png'); res=np.asarray(im.convert('RGB'))[:,:,::-1].copy(); mr=mask(res); hr,tr,br,cr=hw(mr)
+    s=hb/hr; keep=cv2.dilate(mr.astype(np.uint8),np.ones((5,5),np.uint8))>0
+    rgba=np.dstack([res,(keep*255).astype(np.uint8)]); M=np.float32([[s,0,cb-s*cr],[0,s,bb-s*br]])
+    w=cv2.warpAffine(rgba,M,(720,1280),flags=cv2.INTER_AREA,borderValue=(0,0,0,0))
+    out=np.full((1280,720,3),(16,224,8),np.uint8); a=w[...,3:]/255.0; out=(w[...,:3]*a+out*(1-a)).astype(np.uint8)
+    cv2.imwrite(D+'4_옷입은_서있기.png',out); m2=mask(out)
+    print(D.split('/')[3], im.size, "받은 그림 머리폭·키",hr,br-tr,"| 첫 장",hb,bb-tb,"| 배율",round(s,3),"| 맞춘 뒤 키",hw(m2)[2]-hw(m2)[1], "몸/머리 비",round(((br-tr)/hr)/((bb-tb)/hb),3))
+    b=Image.open(D+'1_편집할그림.png').convert('RGB'); o=Image.open(D+'4_옷입은_서있기.png').convert('RGB')
+    c=Image.new('RGB',(960,853),'white'); c.paste(b.resize((480,853)),(0,0)); c.paste(o.resize((480,853)),(480,0)); c.save('/tmp/claude-0/-home-user-mabinogi-addon/5eadae52-74cf-5bff-9103-5e037310a3e4/scratchpad/o50_'+D.split('/')[3]+'.png')
