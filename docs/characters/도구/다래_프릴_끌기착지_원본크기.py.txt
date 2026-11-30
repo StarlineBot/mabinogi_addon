@@ -1,0 +1,28 @@
+# 프릴 끌기·착지(새 원본 D17·D18의 옷 바꾸기) → 기본 옷 원본크기 3_끌기·4_착지와 장마다 같은 상자·배율·틀
+import sys, os, json, shutil, numpy as np, cv2
+SP="/tmp/claude-0/-home-user-mabinogi-addon/5eadae52-74cf-5bff-9103-5e037310a3e4/scratchpad/"; sys.path.insert(0,SP); import vcheck as V
+exec(open(SP+"d1718_build.py").read().split("def build(")[0].split("j=json.load")[0])   # fade, hgt
+src=open(SP+"d1718_build.py").read(); exec("def dust_fade"+src.split("def dust_fade")[1].split("def build(")[0])
+R="/home/user/mabinogi_addon/docs/characters/assets/다래/"; BASE=R+"영상/원본크기/"; OUT=R+"의상/프릴 잠옷 원피스/원본크기/"
+M=json.load(open(SP+"d1920_map.json"))
+def vid(p):
+    c=cv2.VideoCapture(p); F=[]
+    while True:
+        ok,f=c.read()
+        if not ok: break
+        F.append(f)
+    return F
+PAD=8
+for name,bsrc,fsrc,pre in (("3_끌기","요청/D17_끌기다시/결과.mp4","13_끌기다시",None),("4_착지","요청/D18_착지다시2/결과.mp4","14_착지다시",dust_fade)):
+    A=V.load(R+bsrc); A=pre(A) if pre else A
+    idx=[min(len(A)-1,round(i*2.4)) for i in range(40)]; Bf=[fade(A[i]) for i in idx]
+    U=np.any([a[...,3]>20 for a in Bf],axis=0); yy,xx=np.where(U); box=(yy.min(),yy.max()+1,xx.min(),xx.max()+1)
+    FR=vid(R+"의상/프릴 잠옷 원피스/영상편집/결과/"+fsrc+".mp4"); FK=[V.key(f) for f in FR]
+    if pre: FK=pre(FK)
+    d=OUT+name+"/"; shutil.rmtree(d,ignore_errors=True); os.makedirs(d); ious=[]
+    for i in range(40):
+        base=cv2.imdecode(np.fromfile(BASE+f"{name}/{i:02d}.png",np.uint8),-1); gh,gw=base.shape[0]-2*PAD,base.shape[1]-2*PAD
+        a=fade(FK[M[fsrc][i]]); g=cv2.resize(a[box[0]:box[1],box[2]:box[3]],(gw,gh),interpolation=cv2.INTER_AREA)
+        o=np.pad(g,((PAD,PAD),(PAD,PAD),(0,0))); cv2.imencode(".png",o)[1].tofile(d+f"{i:02d}.png")
+        ma,mb=o[...,3]>128,base[...,3]>128; ious.append((ma&mb).sum()/max(1,(ma|mb).sum()))
+    print(name,"기본 옷과 겹침 최소",round(min(ious),3),"평균",round(float(np.mean(ious)),3),"낮은 장",[f"{i}:{v:.2f}" for i,v in enumerate(ious) if v<0.9])
