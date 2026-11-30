@@ -5,6 +5,7 @@ R = Path(__file__).resolve().parents[1]
 KEEP = {
  "다래": "얼굴·졸린 눈 모양·머리핀(X 모양)·뿔·머리 위 닫힌 링(장식·파란 보석 포함)·치마 뒤 흰 천 자락 두 개(옷의 일부 — 펼치거나 키우지 마, 등에서 아무것도 돋아나지 않게)·머리 크기·체형·옷·색·그림체는 시작 장면 그대로 — 중간에 바꾸지 마",
  "레나": "얼굴·화난 눈매·빨간 눈·땋은 옆머리·검은 레이스 초커·머리 크기·체형·옷·색·그림체는 시작 장면 그대로 — 중간에 바꾸지 마",
+ "시엘": "얼굴·옅은 미소·은백 머리(앞머리가 한쪽 눈을 살짝 가림)·남색 제복과 금 장식·흰 크라바트·머리 크기·체형·색·그림체는 시작 장면 그대로 — 중간에 바꾸지 마",
  "이안": "얼굴·무표정·머리 모양·손목시계·가슴 배지·머리 크기·체형·정장·색·그림체는 시작 장면 그대로 — 중간에 바꾸지 마",
  "아리아": "얼굴·눈 모양·복숭아빛 분홍 머리·주황 리본·흰 꽃 핀·머리 크기·체형·옷·색·그림체는 시작 장면 그대로 — 중간에 바꾸지 마",
 }
@@ -131,6 +132,9 @@ M = {
   ("티셔츠 차림 — 화관", "o50mot", "14_화관"),
   ("티셔츠 차림 — 옆으로 앉기", "o50mot", "15_옆으로앉기"),
   ("티셔츠 차림 — 옆으로 앉기에서 일어나기", "o50mot", "16_옆으로앉기에서일어나기"),
+ ],
+ "시엘": [
+  ("정면 서 있기 그림(검 없이)", "cielfront", ""),
  ],
 }
 RES = json.loads((R / "영상작업_결과.json").read_text(encoding="utf-8")) if (R / "영상작업_결과.json").exists() else {}
@@ -342,7 +346,7 @@ def o50_v2v(ch):
         f"New outfit, exactly as in the attached image: {desc}. Same design and colours as the attached image.",
         f"Use the attached image only for the clothes. {his.capitalize()} body, height, leg length and head size stay exactly as in the input video in every frame — {his} shoes stay at the same height on screen as the input video (do not make the legs longer).",
         "Static camera, identical framing and scale. Plain green background."])
-CODE = {"다래": "D", "레나": "L", "이안": "I", "아리아": "A"}
+CODE = {"시엘": "C", "다래": "D", "레나": "L", "이안": "I", "아리아": "A"}
 SIDE = {"다래": "다래_영상시작_옆모습2.png"}   # 다래 지금 옆모습은 링이 끊김 — 다시 그린 그림 이름(QA 11-28)
 
 HEAD_BACK = "첨부한 시작 장면에서 시작해 끝 장면으로 끝나는 짧은 애니메이션을 만들어줘."
@@ -407,6 +411,8 @@ def section(ch):
             where = "Flow 영상 편집(Agent)"
         elif kind == "o50img":
             where = "Gemini 이미지(첨부 3장)"
+        elif kind == "cielfront":
+            where = "Gemini 이미지(첨부 1장)"
         else:
             where = "Flow"
         if passed(tid):
@@ -477,6 +483,19 @@ def section(ch):
             out += ["| 영상 파일(받아서 끌어다 넣기) | 참고 그림(모든 동작 같은 그림) |", "|---|---|",
                     f"| [{act}.mp4](<{d}/{act}.mp4>) | " + img(f"{d}/0_기준옷.png", "기준 옷") + " |", "", "```", o50_lock(ch, O50_PROP_CH.get(ch, {}).get(act, O50_PROP.get(act, "") if ch == "레나" else ""), O50_TIME.get((ch, act), ())), "```", "",
                     f"받은 영상은 `{ch}/의상/{nm}/영상편집/결과/{act}.mp4`로(아무 이름이어도 기획이 옮김).", ""]
+            continue
+        elif kind == "cielfront":
+            where = "Gemini 이미지(첨부 1장)"
+            m = "assets/시엘/시엘_마스터레퍼런스.png"
+            out += ["**시엘 영상 작업의 첫 그림**(사용자 11-30 '이걸로 마스터 레퍼런스 — 검 없는 정면 만들어 와야겠네'). 마스터 레퍼런스는 방향 그림마다 검을 들고 있어 영상 시작 그림으로 쓰면 검이 모든 동작에 따라다님 → 검 없이 차렷 정면 한 장. 받으면 기획이 다른 아이들과 키를 맞춰 `시엘_영상시작_정면_여백.png`(인물 키 화면 55%, 좌우 여백)로 만들어 서 있기·걷기 작업을 이어서 넣음.", "",
+                    "Gemini 앱 → 이미지 만들기(영상 아님) → 그림 1장 첨부.", "", "| 첨부 |", "|---|", f"| {img(m, '마스터 레퍼런스')} |", "", "```",
+                    "\n".join(["첨부한 마스터 레퍼런스 시트의 FRONT 캐릭터를 한 명만, 세로 그림(9:16) 한 장으로 다시 그려줘.",
+                               "- 검은 빼고, 두 팔을 몸 옆으로 자연스럽게 내린 차렷 자세로 정면을 보고 서 있게(한 손을 가슴에 올리지 마)",
+                               "- 표정은 옅은 미소(입꼬리만 살짝)",
+                               "- 얼굴·은백 머리·남색 제복·금 장식·흰 크라바트·벨트·신발·색·그림체·등신은 시트의 FRONT 그대로 — 다시 디자인하지 마",
+                               "- 머리부터 신발까지 온몸이 다 보이게, 캐릭터는 그림 가운데에 화면 높이의 약 70% 크기로, 위아래·좌우 여백을 넉넉히",
+                               "- 배경은 초록 단색(크로마키 초록), 그림자·글자·소품 없이"]), "```", "",
+                    "받은 그림은 `시엘/` 폴더에 아무 이름으로 올리고 \"올렸어\".", ""]
             continue
         elif kind == "hold_en":
             out += ["Flow → **시작 칸에만** 그림, 끝 칸은 비움(매달린 채 끝남), 길이 4초. 통과하면 기획이 끝 장면을 잘라 떨어지기 시작 칸에 넣음.", "",
