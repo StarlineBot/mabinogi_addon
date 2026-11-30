@@ -302,13 +302,19 @@ O50_TIME = {   # 11-30 레나 1차: 동작이 바뀐 것 — 원본 장을 보�
    "- 1.0-3.0s: she holds the open book and reads it, small gold sparkles around the pages",
    "Keep the purple magic circle, the book and the sparkles exactly as in the input video."],
 }
-def o50_lock(ch, extra=""):
+def o50_lock(ch, extra="", timeline=()):
+    # 11-30 레나 3/11 뒤 고침: 동작을 맨 앞(가장 먼저 읽히게), 팔·손 자세 고정 줄, 첫·끝 장 자세 고정 줄
     his, acc, items = OUTFIT50_LOCK[ch]
+    other = [x for x in extra.split("\n") if x] if extra else []
+    tl = list(timeline)
+    motion = (["MOTION FIRST (highest priority) — copy the motion of the input video frame by frame:"] + tl[1:] + [""]) if tl else []
     return "\n".join([
         "Video-to-video in-place outfit replacement on a 2-head-tall chibi SD character. Strictly lock the exact silhouette, pixel-level body bounding box, compact 2-head-tall proportions, large head, short stubby legs, face, expressions, hair, hair accessories, " + acc + ", scale, position, and frame-by-frame motion and timing of the input video.",
+        ""] + motion + [
+        f"Pose lock: in every frame {his} arms, hands, fingers, legs, head tilt and facial expression are exactly the same as in the input video at the same moment. If the arms are crossed in the input, they stay crossed; if a hand is raised, it stays raised. The new sleeves simply follow {his} arms. The first frame and the last frame must show exactly the same pose as the first and last frames of the input video — only the clothes differ.",
         "",
         "Replace ONLY the clothing with the outfit design from the attached reference image, compressed and simplified to fit the exact tiny chibi body of the input video:"]
-        + [f"- {x}" for x in items] + [""] + ([extra, ""] if extra else []) + [
+        + [f"- {x}" for x in items] + [""] + ([*other, ""] if other else []) + [
         "Render the new outfit in the exact same 2D chibi SD art style, line weight, and flat cel shading as the input video. Static locked-off camera, identical framing and scale, plain solid green background, with no objects or effects other than those already in the input video."])
 O50_PROP_CH = {
  "아리아": {"13_물주기": "Keep the small flower pot, the orange watering can and the water exactly as in the input video (they are part of the motion).",
@@ -466,9 +472,9 @@ def section(ch):
         elif kind == "o50mot":
             nm = OUTFIT50[ch][0]; d = f"assets/{ch}/의상/{nm}/영상편집"
             if (ch, act) in O50_TIME:
-                out += [f"> 11-30 1차: 옷·비율은 맞는데 동작이 원본과 달라짐(비교 `{ch}/의상/{nm}/영상편집/결과/1차_{act}.png`) — 원본 장을 보고 시간대별 동작 줄을 더함(깨기에서 통한 방식). 마지막 줄도 '영상에 있는 효과는 그대로'로 바꿈. 받은 영상은 `결과/{act}.mp4`에 덮어쓰기.", ""]
+                out += [f"> 11-30 1차: 옷·비율은 맞는데 동작이 원본과 달라짐(비교 `{ch}/의상/{nm}/영상편집/결과/1차_{act}.png`) — 원본 장을 보고 시간대별 동작 줄을 더함(깨기에서 통한 방식), 11-30 3/11 뒤로 동작을 글 맨 앞에 두고 팔·손 자세 고정·첫/끝 장 자세 고정 줄을 더함(모든 착장 동작 공통). 마지막 줄도 '영상에 있는 효과는 그대로'로 바꿈. 받은 영상은 `결과/{act}.mp4`에 덮어쓰기.", ""]
             out += ["| 영상 파일(받아서 끌어다 넣기) | 참고 그림(모든 동작 같은 그림) |", "|---|---|",
-                    f"| [{act}.mp4](<{d}/{act}.mp4>) | " + img(f"{d}/0_기준옷.png", "기준 옷") + " |", "", "```", o50_lock(ch, "\n".join([x for x in [O50_PROP_CH.get(ch, {}).get(act, O50_PROP.get(act, "") if ch == "레나" else "")] + O50_TIME.get((ch, act), []) if x])), "```", "",
+                    f"| [{act}.mp4](<{d}/{act}.mp4>) | " + img(f"{d}/0_기준옷.png", "기준 옷") + " |", "", "```", o50_lock(ch, O50_PROP_CH.get(ch, {}).get(act, O50_PROP.get(act, "") if ch == "레나" else ""), O50_TIME.get((ch, act), ())), "```", "",
                     f"받은 영상은 `{ch}/의상/{nm}/영상편집/결과/{act}.mp4`로(아무 이름이어도 기획이 옮김).", ""]
             continue
         elif kind == "hold_en":
