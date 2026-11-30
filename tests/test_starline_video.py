@@ -49,7 +49,7 @@ def test_all_video_steps_are_tenth_of_a_second():
 
 def test_same_action_frames_share_one_canvas():
     """동작 안 장은 같은 틀 크기 — 아래·가운데 맞춰 그리면 그대로 위치가 맞음(걷기·말하기 합성 장은 따로)."""
-    for prefix in ("stand", "flame", "laugh", "chin", "sneeze", "pet", "crouch", "sit", "rise", "drag", "land",
+    for prefix in ("stand", "flame", "laugh", "chin", "rampage", "sneeze", "pet", "crouch", "sit", "rise", "drag", "land",
                    "motion_flame_shot", "motion_hat_magic"):
         shapes = {_read(p.stem).shape for p in SL.glob(f"{prefix}_*.webp") if p.stem.rsplit("_", 1)[0] == prefix}
         assert len(shapes) == 1, (prefix, shapes)
@@ -57,9 +57,9 @@ def test_same_action_frames_share_one_canvas():
 
 
 def test_idle_picks_flame_laugh_or_chin_and_returns_to_stand():
-    """가만히 서 있으면 대기 불꽃·웃음·턱괴기 셋 중 무작위(서기 → 서기). 클릭 대사 '불꽃' 줄은 불꽃 때만.
+    """가만히 서 있으면 대기 불꽃·웃음·턱괴기·힘 폭주(11-30) 넷 중 무작위(서기 → 서기). 클릭 대사 '불꽃' 줄은 불꽃 때만.
     웃음은 새 영상(눈 감고 씩 웃음, 사용자 확인 11-28) — 예전 것은 서서 말하는 영상이라 뺐었음."""
-    assert SB.idle_states == ("flame", "laugh", "chin")
+    assert SB.idle_states == ("flame", "laugh", "chin", "rampage")
     seen = set()
     for seed in range(30):
         b = br.Brain(br.Floor(0, 2000, 700), rng=random.Random(seed), profile=SB)
@@ -75,7 +75,7 @@ def test_idle_picks_flame_laugh_or_chin_and_returns_to_stand():
             t += 0.05
             b.tick(t, False)
         assert b.state == "stand"
-    assert seen == {"flame", "laugh", "chin"}
+    assert seen == {"flame", "laugh", "chin", "rampage"}
     b = br.Brain(br.Floor(0, 2000, 700), rng=random.Random(1), profile=SB)
     b.pos = (1000.0, 700.0)
     b._go("chin", 1.0)
@@ -269,3 +269,22 @@ def test_sitting_floats_up_gradually_and_rises_without_jump():
         after = [c.float_offset(1.6 + early + i / 20) for i in range(12)]
         assert abs(after[0] - before) <= 1.0, (early, before, after[0])
         assert all(x >= y for x, y in zip(after, after[1:])) and after[-1] == 0.0, (early, after)
+
+
+def test_rampage_idle_starts_and_ends_at_stand_height():
+    """새 대기 '힘 폭주 → 장난이야'(기획 11-30): 첫·끝 장 키 서기 ±3%, 발 자리 서기와 같게(anchors (7, 1)).
+    틀 좌우 끝엔 옅게 처리한 연기·빛만(알파 ≤ 128 — 16·17·20장 63~98). 위·아래 끝은 다른 Starline 대기처럼 귀끝·발 자리(웃음 0장 위 247)."""
+    import json
+
+    anchors = json.loads((SL / "anchors.json").read_text(encoding="utf-8"))
+    assert anchors["rampage_0"] == anchors["rampage_29"] == [7, 1]
+
+    def height(name):
+        a = _read(name)[..., 3] > 16
+        rows = a.any(1).nonzero()[0]
+        return rows[-1] - rows[0]
+    for name in ("rampage_0", "rampage_29"):
+        assert abs(height(name) / height("stand_0") - 1) <= 0.03, name
+    for i in range(30):
+        a = _read(f"rampage_{i}")[..., 3]
+        assert a[:, 0].max() <= 128 and a[:, -1].max() <= 128, i

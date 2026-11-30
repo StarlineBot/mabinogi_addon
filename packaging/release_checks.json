@@ -12,6 +12,7 @@
     "tests/test_gen_tts.py",
     "tests/test_ian_video.py",
     "tests/test_lena_video.py",
+    "tests/test_qa_frame_check.py",
     "tests/test_release_candidate.py",
     "tests/test_release_checks.py",
     "tests/test_release_notes.py",
@@ -67,7 +68,7 @@
         "tests/test_release_notes.py",
         "tests/test_release_notes_trigger.py"
       ],
-      "reason": "v0.63.1 노트 — 시엘 카드 머리 잘림 · '게임 중에 캐릭터를 옮겨 놓으면 떨어진 뒤 가까운 구석으로 가서 앉아요.'"
+      "reason": "v0.63.1 노트 — 시엘 카드 머리 잘림 · '게임 중에 캐릭터를 옮겨 놓으면 떨어진 뒤 가까운 구석으로 가서 앉아요.' · 'Starline에게 새 대기 동작이 생겼어요.'"
     },
     "packaging/release_checks.json": {
       "tests": [
@@ -85,15 +86,15 @@
     },
     "src/mabinogi_addon/character/brain.py": {
       "tests": [
-        "tests/test_character.py",
-        "tests/test_drag_steady.py",
-        "tests/test_dare_video.py",
         "tests/test_aria_video.py",
+        "tests/test_character.py",
+        "tests/test_dare_video.py",
+        "tests/test_drag_steady.py",
         "tests/test_ian_video.py",
         "tests/test_lena_video.py",
         "tests/test_starline_video.py"
       ],
-      "reason": "게임 중 놓기(사용자 11-30 '근처 구석으로 가게 해줘'): 놓은 자리를 구석으로 저장하지 않음 — corner 지우고 놓은 x 기준 가까운 화면 끝(_pick_edge), 공중이면 fall → land → 걸어가 앉기, corner_saved 없음, 게임 중 착지 대사 없음 · will_fall 게임 중에도(놓는 순간 튐 보정)"
+      "reason": "게임 중 놓기(사용자 11-30 '근처 구석으로 가게 해줘'): 놓은 자리를 구석으로 저장하지 않음 — corner 지우고 놓은 x 기준 가까운 화면 끝(_pick_edge), 공중이면 fall → land → 걸어가 앉기, corner_saved 없음, 게임 중 착지 대사 없음 · will_fall 게임 중에도(놓는 순간 튐 보정) · Starline 새 대기 '힘 폭주 → 장난이야'(기획 11-30, 사용자 '버그 수정하고 같이'): 15_대기_힘폭주장난 30장 → rampage_0~29, anchors (7,1), idle_variants laugh·chin·rampage(넷 중 무작위)"
     },
     "tests/test_drag_steady.py": {
       "tests": [
@@ -106,6 +107,25 @@
         "tests/test_character.py"
       ],
       "reason": "예전 저장 구석(config character.corner)을 읽지·저장하지 않음 — 게임 중 앉는 자리는 늘 가까운 끝"
+    },
+    "scripts/build_starline_video.py": {
+      "tests": [
+        "tests/test_starline_video.py",
+        "tests/test_qa_frame_check.py"
+      ],
+      "reason": "Starline 새 대기 '힘 폭주 → 장난이야'(기획 11-30, 사용자 '버그 수정하고 같이'): 15_대기_힘폭주장난 30장 → rampage_0~29, anchors (7,1), idle_variants laugh·chin·rampage(넷 중 무작위)"
+    },
+    "src/mabinogi_addon/assets/characters/Starline/anchors.json": {
+      "tests": [
+        "tests/test_starline_video.py"
+      ],
+      "reason": "rampage 놓는 자리"
+    },
+    "tests/test_starline_video.py": {
+      "tests": [
+        "tests/test_starline_video.py"
+      ],
+      "reason": "대기 넷 중 무작위·rampage 키·좌우 끝"
     }
   }
 }
