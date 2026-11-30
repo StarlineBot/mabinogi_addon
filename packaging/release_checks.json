@@ -2,10 +2,15 @@
   "version": "0.63.0",
   "tests": [
     "tests/test_affinity_v2.py",
+    "tests/test_aria_video.py",
     "tests/test_character.py",
     "tests/test_ciel_coming_soon.py",
+    "tests/test_dare_video.py",
+    "tests/test_drag_steady.py",
+    "tests/test_ian_video.py",
     "tests/test_lena_video.py",
     "tests/test_outfit_v2_frames.py",
+    "tests/test_pet_window_probe.py",
     "tests/test_qa_frame_check.py",
     "tests/test_release_candidate.py",
     "tests/test_release_checks.py",
@@ -57,7 +62,7 @@
         "tests/test_release_notes.py",
         "tests/test_release_notes_trigger.py"
       ],
-      "reason": "v0.63.0 노트 — 시엘 모습 공개(시기 약속 없음, 사용자 11-30), 못 여는 착장(lab) 줄 없음(노트 규칙 11-30)"
+      "reason": "v0.63.0 노트 — 시엘 모습 공개(시기 약속 없음, 사용자 11-30), 못 여는 착장(lab) 줄 없음(노트 규칙 11-30) · 조용히 다듬은 것 '어색했던 모션을 수정했어요'(잡을 때 튐)"
     },
     "packaging/release_checks.json": {
       "tests": [
@@ -108,6 +113,72 @@
         "tests/test_character.py"
       ],
       "reason": "카드 순서·개수에 시엘"
+    },
+    "scripts/drag_steady.py": {
+      "tests": [
+        "tests/test_drag_steady.py"
+      ],
+      "reason": "잡을 때 위로 튀어 오름(사용자 11-30 '다래, 아리아는 잡으면 점프하듯 위로 튀어올라'): scripts/drag_steady — 다래(기본·프릴)·아리아·이안 drag_in 장마다 머리끝을 서기 높이로, drag 반복은 평균만큼(출렁임 유지) anchors 세로값만 고침(그림 그대로), 잡는 동안 머리끝 서기 대비 화면 ±6px. 놓을 때 pet_window._keep_head_on_release로 떨어지는 장 머리끝을 끌기 장 자리에(펫 자리 내림)"
+    },
+    "src/mabinogi_addon/ui/pet_window.py": {
+      "tests": [
+        "tests/test_drag_steady.py",
+        "tests/test_character.py",
+        "tests/test_pet_window_probe.py"
+      ],
+      "reason": "잡을 때 위로 튀어 오름(사용자 11-30 '다래, 아리아는 잡으면 점프하듯 위로 튀어올라'): scripts/drag_steady — 다래(기본·프릴)·아리아·이안 drag_in 장마다 머리끝을 서기 높이로, drag 반복은 평균만큼(출렁임 유지) anchors 세로값만 고침(그림 그대로), 잡는 동안 머리끝 서기 대비 화면 ±6px. 놓을 때 pet_window._keep_head_on_release로 떨어지는 장 머리끝을 끌기 장 자리에(펫 자리 내림)"
+    },
+    "src/mabinogi_addon/character/brain.py": {
+      "tests": [
+        "tests/test_drag_steady.py",
+        "tests/test_character.py",
+        "tests/test_dare_video.py",
+        "tests/test_aria_video.py",
+        "tests/test_ian_video.py"
+      ],
+      "reason": "잡을 때 위로 튀어 오름(사용자 11-30 '다래, 아리아는 잡으면 점프하듯 위로 튀어올라'): scripts/drag_steady — 다래(기본·프릴)·아리아·이안 drag_in 장마다 머리끝을 서기 높이로, drag 반복은 평균만큼(출렁임 유지) anchors 세로값만 고침(그림 그대로), 잡는 동안 머리끝 서기 대비 화면 ±6px. 놓을 때 pet_window._keep_head_on_release로 떨어지는 장 머리끝을 끌기 장 자리에(펫 자리 내림)"
+    },
+    "scripts/build_dare_video.py": {
+      "tests": [
+        "tests/test_drag_steady.py",
+        "tests/test_dare_video.py"
+      ],
+      "reason": "잡을 때 위로 튀어 오름(사용자 11-30 '다래, 아리아는 잡으면 점프하듯 위로 튀어올라'): scripts/drag_steady — 다래(기본·프릴)·아리아·이안 drag_in 장마다 머리끝을 서기 높이로, drag 반복은 평균만큼(출렁임 유지) anchors 세로값만 고침(그림 그대로), 잡는 동안 머리끝 서기 대비 화면 ±6px. 놓을 때 pet_window._keep_head_on_release로 떨어지는 장 머리끝을 끌기 장 자리에(펫 자리 내림)"
+    },
+    "scripts/build_aria_video.py": {
+      "tests": [
+        "tests/test_drag_steady.py",
+        "tests/test_aria_video.py"
+      ],
+      "reason": "잡을 때 위로 튀어 오름(사용자 11-30 '다래, 아리아는 잡으면 점프하듯 위로 튀어올라'): scripts/drag_steady — 다래(기본·프릴)·아리아·이안 drag_in 장마다 머리끝을 서기 높이로, drag 반복은 평균만큼(출렁임 유지) anchors 세로값만 고침(그림 그대로), 잡는 동안 머리끝 서기 대비 화면 ±6px. 놓을 때 pet_window._keep_head_on_release로 떨어지는 장 머리끝을 끌기 장 자리에(펫 자리 내림)"
+    },
+    "scripts/build_ian_video.py": {
+      "tests": [
+        "tests/test_drag_steady.py",
+        "tests/test_ian_video.py"
+      ],
+      "reason": "잡을 때 위로 튀어 오름(사용자 11-30 '다래, 아리아는 잡으면 점프하듯 위로 튀어올라'): scripts/drag_steady — 다래(기본·프릴)·아리아·이안 drag_in 장마다 머리끝을 서기 높이로, drag 반복은 평균만큼(출렁임 유지) anchors 세로값만 고침(그림 그대로), 잡는 동안 머리끝 서기 대비 화면 ±6px. 놓을 때 pet_window._keep_head_on_release로 떨어지는 장 머리끝을 끌기 장 자리에(펫 자리 내림)"
+    },
+    "src/mabinogi_addon/assets/characters/다래/anchors.json": {
+      "tests": [
+        "tests/test_drag_steady.py",
+        "tests/test_dare_video.py"
+      ],
+      "reason": "잡을 때 위로 튀어 오름(사용자 11-30 '다래, 아리아는 잡으면 점프하듯 위로 튀어올라'): scripts/drag_steady — 다래(기본·프릴)·아리아·이안 drag_in 장마다 머리끝을 서기 높이로, drag 반복은 평균만큼(출렁임 유지) anchors 세로값만 고침(그림 그대로), 잡는 동안 머리끝 서기 대비 화면 ±6px. 놓을 때 pet_window._keep_head_on_release로 떨어지는 장 머리끝을 끌기 장 자리에(펫 자리 내림)"
+    },
+    "src/mabinogi_addon/assets/characters/아리아/anchors.json": {
+      "tests": [
+        "tests/test_drag_steady.py",
+        "tests/test_aria_video.py"
+      ],
+      "reason": "잡을 때 위로 튀어 오름(사용자 11-30 '다래, 아리아는 잡으면 점프하듯 위로 튀어올라'): scripts/drag_steady — 다래(기본·프릴)·아리아·이안 drag_in 장마다 머리끝을 서기 높이로, drag 반복은 평균만큼(출렁임 유지) anchors 세로값만 고침(그림 그대로), 잡는 동안 머리끝 서기 대비 화면 ±6px. 놓을 때 pet_window._keep_head_on_release로 떨어지는 장 머리끝을 끌기 장 자리에(펫 자리 내림)"
+    },
+    "src/mabinogi_addon/assets/characters/이안/anchors.json": {
+      "tests": [
+        "tests/test_drag_steady.py",
+        "tests/test_ian_video.py"
+      ],
+      "reason": "잡을 때 위로 튀어 오름(사용자 11-30 '다래, 아리아는 잡으면 점프하듯 위로 튀어올라'): scripts/drag_steady — 다래(기본·프릴)·아리아·이안 drag_in 장마다 머리끝을 서기 높이로, drag 반복은 평균만큼(출렁임 유지) anchors 세로값만 고침(그림 그대로), 잡는 동안 머리끝 서기 대비 화면 ±6px. 놓을 때 pet_window._keep_head_on_release로 떨어지는 장 머리끝을 끌기 장 자리에(펫 자리 내림)"
     }
   }
 }

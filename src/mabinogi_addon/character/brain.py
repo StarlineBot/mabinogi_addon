@@ -1050,6 +1050,10 @@ class Brain:
             self.pos = (x - self._grab[0], y - self._grab[1])
         return events
 
+    def will_fall(self) -> bool:
+        """지금 놓으면 떨어지기(fall)로 가는지 — 끄는 중·게임 밖·바닥 위(펫 창이 놓는 순간 그림 자리를 맞출 때)."""
+        return self._press is not None and self._dragging and not self._front and self.pos[1] < self.floor.y - 1
+
     def release(self, now: float) -> list[tuple]:
         if self._press is None:
             return []

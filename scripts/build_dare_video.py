@@ -207,6 +207,9 @@ def build(src=None, out=None, keep=KEEP, colors: bool = False, label: str = "다
     (dest / "anchors.json").write_text(json.dumps(table, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     stand_h = int(made["stand_0"].shape[0])   # 저장 그림 서 있는 키 — 앱(ui/pet_window)이 여기서 한 번만 줄임
     (dest / "frames.json").write_text(json.dumps({"standH": stand_h, "drawScale": DRAW_SCALE}) + "\n", encoding="utf-8")
+    from mabinogi_addon.character import brain
+    from scripts.drag_steady import steady
+    steady(dest, brain.DARE)   # 잡을 때 위로 튀지 않게(사용자 11-30) — 끌기 장 세로값만(착장도 같은 장 이름)
     print(label, len(made), "anchors", {k: v for k, v in by_prefix.items()})
 
 

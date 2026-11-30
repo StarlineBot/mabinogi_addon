@@ -269,6 +269,7 @@ class PetWindow(QWidget):
         self._shown = None            # 마지막으로 그린 것(프레임·위치·말풍선) — 같으면 다시 안 그림(CPU)
         self._cur_name: str | None = None
         self._scaled: OrderedDict[str, QImage] = OrderedDict()   # 화면 크기로 줄인 장(그때그때 읽는 캐릭터는 최근 것만)
+        self._tops: dict[str, float] = {}   # 장 이름 → 맨 윗 알파 줄(저장 px) — 놓는 순간 머리끝 맞춤
         self._timer = QTimer(self)
         self._timer.setInterval(TICK_MS)
         self._timer.timeout.connect(self.step)
@@ -489,6 +490,33 @@ class PetWindow(QWidget):
         w, h, anchor = meta(name)
         return self._frame_rect(None, (w, h, anchor), self._scale_of(name))
 
+    def _head_y(self, name: str) -> float | None:
+        """그 장을 지금 자리에 그릴 때 머리끝(맨 윗 알파 줄)의 창 안 y — 없으면 None. 장마다 한 번만 잼."""
+        top = self._tops.get(name)
+        if top is None:
+            image = self.frames.get(name)
+            if image is None or image.isNull():
+                return None
+            import numpy as np
+            image = image.convertToFormat(QImage.Format.Format_ARGB32)
+            alpha = np.frombuffer(image.constBits(), np.uint8).reshape(image.height(), image.bytesPerLine())[:, 3:image.width() * 4:4]
+            rows = np.flatnonzero((alpha > 16).any(1))
+            top = self._tops[name] = float(rows[0]) if rows.size else 0.0
+        return self._rect(name).top() + top * self._k() * self._scale_of(name)
+
+    def _keep_head_on_release(self) -> None:
+        """끌다 놓아 떨어질 때: 떨어지는 장(공중 자세라 높이 그려짐)의 머리끝이 지금 끌기 장 머리끝 자리에 오게 펫 자리를 내림 —
+        끌기 장을 서기 높이로 맞춘 뒤(사용자 11-30 '잡으면 위로 튀어올라') 놓는 순간 위로 튀지 않게. 바닥 아래로는 안 감."""
+        if not self.brain.will_fall():
+            return
+        fall = self.brain.profile.anims.get("fall", ((),))[0]
+        now_y = self._head_y(self.brain.frame(self._clock()))
+        fall_y = self._head_y(fall[0]) if fall else None
+        if now_y is None or fall_y is None:
+            return
+        x, y = self.brain.pos
+        self.brain.pos = (x, min(self.brain.floor.y, y + now_y - fall_y))
+
     def _scale_of(self, name: str) -> float:
         table = getattr(self.frames, "draw_scale", None)
         return table.get(name.rsplit("_", 1)[0], 1.0) if table else 1.0
@@ -634,6 +662,7 @@ class PetWindow(QWidget):
     def mouseReleaseEvent(self, event) -> None:  # noqa: N802
         if event.button() != Qt.MouseButton.LeftButton:
             return
+        self._keep_head_on_release()
         events = self.brain.release(self._clock())
         self._place()
         self.update()

@@ -111,6 +111,9 @@ def main() -> None:
     stand_h = int(made["stand_0"].shape[0])
     meta = {"standH": stand_h, **({"drawScale": DRAW_SCALE} if DRAW_SCALE else {})}
     (OUT / "frames.json").write_text(json.dumps(meta) + "\n", encoding="utf-8")
+    from mabinogi_addon.character import brain
+    from scripts.drag_steady import steady
+    steady(OUT, brain.IAN)   # 잡을 때 위로 튀지 않게(사용자 11-30) — 끌기 장 세로값만
     print("이안", len(made), "anchors", sorted({tuple(v) for v in table.values()}))
 
 
