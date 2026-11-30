@@ -67,7 +67,7 @@
         "tests/test_release_notes.py",
         "tests/test_release_notes_trigger.py"
       ],
-      "reason": "v0.63.1 노트 — 시엘 카드 머리 잘림 고침(팩 이름은 보이는 변화 없어 노트 없음) · '게임 중에 캐릭터를 높은 곳에 놓으면 공중에 앉던 문제를 고쳤어요.'"
+      "reason": "v0.63.1 노트 — 시엘 카드 머리 잘림 · '게임 중에 캐릭터를 옮겨 놓으면 떨어진 뒤 가까운 구석으로 가서 앉아요.'"
     },
     "packaging/release_checks.json": {
       "tests": [
@@ -93,13 +93,19 @@
         "tests/test_lena_video.py",
         "tests/test_starline_video.py"
       ],
-      "reason": "게임 중 공중에서 놓으면 떨어져 착지 → 그 x에서 구석 앉기(사용자 11-30 '구석에서 끌어 높은 데 놓으면 아래로 떨어지지 않음'): release가 corner=(놓은 x, 바닥)·fall, will_fall 게임 중에도, 게임 중 착지 대사 없음, home()은 저장 구석 y를 바닥으로(예전 공중 구석)"
+      "reason": "게임 중 놓기(사용자 11-30 '근처 구석으로 가게 해줘'): 놓은 자리를 구석으로 저장하지 않음 — corner 지우고 놓은 x 기준 가까운 화면 끝(_pick_edge), 공중이면 fall → land → 걸어가 앉기, corner_saved 없음, 게임 중 착지 대사 없음 · will_fall 게임 중에도(놓는 순간 튐 보정)"
     },
     "tests/test_drag_steady.py": {
       "tests": [
         "tests/test_drag_steady.py"
       ],
       "reason": "게임 중 놓는 순간 머리끝 튐 6px 안"
+    },
+    "src/mabinogi_addon/ui/character_controller.py": {
+      "tests": [
+        "tests/test_character.py"
+      ],
+      "reason": "예전 저장 구석(config character.corner)을 읽지·저장하지 않음 — 게임 중 앉는 자리는 늘 가까운 끝"
     }
   }
 }

@@ -151,38 +151,64 @@ def test_drag_then_drop_falls_lands_and_gets_up():
     assert b.state in ("stand", "walk")
 
 
-@pytest.mark.parametrize("profile", [br.STARLINE, br.DARE, br.LENA, br.ARIA, br.IAN],
-                         ids=["Starline", "다래", "레나", "아리아", "이안"])
-def test_drop_high_while_game_is_front_falls_and_sits_on_floor(profile):
-    """사용자 11-30 '구석에서 끌어 높은 데 놓으면 아래로 떨어지지 않음': 게임 중에도 공중에서 놓으면 떨어져 착지 → 그 x에서 구석 앉기,
-    새 구석은 (놓은 x, 바닥). 게임 중이라 대사는 없음."""
-    b = br.Brain(br.Floor(0, 1000, 700), rng=random.Random(1), profile=profile)
+def _drop_in_game(profile, at, corner=None):
+    """게임 중 구석에 앉은 펫을 끌어 at에 놓고 12초 — (놓을 때 이벤트, 상태 순서, 마지막 자리, 대사)."""
+    b = br.Brain(br.Floor(0, 1000, 700), corner=corner, rng=random.Random(1), profile=profile)
     b.pos = (500.0, 700.0)
     t, _ = _run(b, 0, 8, True)
-    assert b.state in profile.sitting or b.state in ("crouch", "crouch2")
     x, y = b.pos
     b.press(t, x, y - 100)
-    b.move(t, 120, 200)
-    assert b.will_fall()
+    b.move(t, *at)
     events = b.release(t)
-    assert events == [("corner_saved", 120.0, 700.0)] and b.corner == (120.0, 700.0) and b.state == "fall"
-    states, said = [], []
-    for _ in range(120):
-        t += 0.1
+    states, said = [b.state], []
+    for _ in range(240):
+        t += 0.05
         said += [e for e in b.tick(t, True) if e[0] == "say"]
-        states.append(b.state)
-    order = [s for i, s in enumerate(states) if i == 0 or states[i - 1] != s]
-    assert order[0] == "fall" and "land" in order and b.pos == (120.0, 700.0)
-    assert b.state in profile.sitting or b.state in ("crouch", "crouch2")
+        if b.state != states[-1]:
+            states.append(b.state)
+    return b, events, states, said
+
+
+@pytest.mark.parametrize("profile", [br.STARLINE, br.DARE, br.LENA, br.ARIA, br.IAN],
+                         ids=["Starline", "다래", "레나", "아리아", "이안"])
+def test_drop_high_in_game_falls_then_walks_to_nearest_edge(profile):
+    """사용자 11-30 '근처 구석으로 가게 해줘': 게임 중 공중에서 놓으면 떨어져 착지 → 가까운 화면 끝으로 걸어가 앉기.
+    놓은 자리는 구석으로 저장하지 않음(corner_saved 없음), 게임 중이라 대사 없음."""
+    b, events, states, said = _drop_in_game(profile, (450, 200))
+    assert events == [] and b.corner is None
+    assert states[:3] == ["fall", "land", "stand"] or states[:2] == ["fall", "land"]
+    assert "walk" in states and states.index("walk") < states.index("crouch")
+    assert b.pos == (b.floor.clamp_x(b.floor.left), 700.0) and b.state in profile.sitting
     assert ("say", "dropped") not in said
 
 
-def test_old_corner_saved_in_air_sits_on_floor():
-    """예전(0.56~0.63) 게임 중 공중에서 놓아 저장된 구석 (900, 300) — 다음 게임엔 바닥 (900, 700)에 앉음."""
-    b = br.Brain(br.Floor(0, 1000, 700), corner=(900.0, 300.0), rng=random.Random(1), profile=br.DARE)
-    b.pos = (500.0, 700.0)
-    _run(b, 0, 15, True)
-    assert b.pos == (900.0, 700.0) and b.home() == (900.0, 700.0)
+def test_drop_right_of_middle_goes_to_right_edge_and_floor_drop_walks_too():
+    b, _e, _s, _ = _drop_in_game(br.DARE, (700, 200))
+    assert b.pos == (b.floor.clamp_x(b.floor.right), 700.0)
+    b, events, states, _ = _drop_in_game(br.DARE, (300, 700))   # 바닥에 놓음 — 바로 착지, 왼쪽 끝으로 걸어가 앉기
+    assert events == [] and states[0] == "land" and "fall" not in states and "walk" in states
+    assert b.pos == (b.floor.clamp_x(b.floor.left), 700.0)
+
+
+def test_old_corner_is_cleared_when_dropped_in_game():
+    """예전 저장 구석(450,700)으로 만든 펫도 게임 중 놓으면 그 자리 대신 가까운 끝으로(앱은 저장 구석을 더는 읽지 않음)."""
+    b, _e, _s, _ = _drop_in_game(br.DARE, (450, 200), corner=(450.0, 700.0))
+    assert b.corner is None and b.pos == (b.floor.clamp_x(b.floor.left), 700.0)
+
+
+def test_controller_ignores_old_saved_corner(app, cfg):
+    """config character.corner(예전 0.56~0.63 끌어 놓은 구석)가 남아 있어도 펫은 그 자리를 구석으로 쓰지 않음."""
+    from mabinogi_addon.ui import character_controller as cc
+
+    config.save_voice_pack("조용한 여성")
+    config.save_character(pet=True, corner={"x": 450, "y": 300})
+    ctrl = cc.CharacterController()
+    ctrl.set_enabled(True)
+    try:
+        ctrl.start(datetime.datetime(2026, 11, 30, 13))
+        assert ctrl.window is not None and ctrl.window.brain.corner is None
+    finally:
+        ctrl.shutdown()
 
 
 def test_rubbing_head_pets_and_releasing_completes():
@@ -2670,4 +2696,3 @@ def test_game_in_out_never_walks_into_the_air(corner):
     run(10, True)                      # ④ 다시 게임
     run(10, False)                     # ⑤ 게임 밖
     assert bad == [], bad[:5]
-    assert b.home() == (120.0, 700.0)

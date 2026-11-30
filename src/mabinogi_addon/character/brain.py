@@ -13,7 +13,7 @@
 - 말하기: 서 있을 때 말풍선이 뜨면 글자가 다 나올 때까지 분위기별 그림(보통=입 3단계·설명=손짓·생각=턱에 손·
   기쁨=웃음) → 말 끝 다묾 잠시 → 서 있기. 앉아 있으면 그림 그대로 말풍선만.
 tick·입력은 사건 목록을 돌려준다: ("say", 상황) / ("say_text", 글) / ("click",) / ("pet_done",) /
-("corner_saved", x, y) / ("corner_minute",) — 말풍선·호감도·저장은 창이 처리한다.
+("corner_minute",) — 말풍선·호감도·저장은 창이 처리한다.
 """
 from __future__ import annotations
 
@@ -1063,11 +1063,12 @@ class Brain:
         if self._dragging:
             self._dragging = False
             self._target = None
-            if self._front:  # 게임 중 놓은 x = 새 구석(저장 — 바닥 높이, 사용자 11-30 '높은 데 놓으면 아래로 안 떨어짐')
-                self.corner = (self.pos[0], self.floor.y)
-                events.append(("corner_saved", *self.corner))
+            if self._front:  # 게임 중 놓음 → 떨어져 착지한 뒤 가까운 화면 끝으로 가서 앉기(사용자 11-30 '근처 구석으로 가게 해줘' —
+                # 놓은 자리를 구석으로 저장하지 않음, 공중에 앉지 않음)
+                self.corner = None
+                self._pick_edge()   # 놓은 x 기준 가까운 끝(가운데보다 왼쪽이면 왼쪽 끝)
                 self._goal = "corner"
-                if self.pos[1] < self.floor.y - 1:   # 공중에서 놓음 → 게임 밖처럼 떨어져 착지 → 그 자리에서 구석 앉기
+                if self.pos[1] < self.floor.y - 1:   # 공중에서 놓음 → 게임 밖처럼 떨어져 착지
                     self._vy = 0.0
                     self._go("fall", now)
                 else:

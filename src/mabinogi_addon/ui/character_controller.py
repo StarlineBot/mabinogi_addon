@@ -307,10 +307,9 @@ class CharacterController(QObject):
             return None
         area = QGuiApplication.primaryScreen().availableGeometry()
         floor = Floor(area.left(), area.right(), area.bottom())
-        corner = config.load_pet_corner()
-        if corner is not None and not area.adjusted(-40, -40, 40, 40).contains(*corner):
-            corner = None  # 해상도가 바뀌어 화면 밖이면 기본 구석(바닥 오른쪽 끝)
-        brain = Brain(floor, corner=corner, profile=profile)
+        # 게임 중 앉는 자리는 늘 그때 위치에서 가까운 화면 끝(사용자 11-30 '근처 구석으로') — 예전에 끌어 놓아 저장된
+        # config character.corner는 읽지 않음(남아 있어도 동작에 영향 없음)
+        brain = Brain(floor, profile=profile)
         if self._last_pos is not None:
             brain.pos = (floor.clamp_x(self._last_pos[0]), min(self._last_pos[1], floor.y))
         game = (lambda: self._watcher.is_game_active()) if self._watcher is not None else (lambda: False)
@@ -365,8 +364,6 @@ class CharacterController(QObject):
                     self._save_affinity()
             elif kind == "drag_start":   # 잡힘 — 하던 말 목소리 멈춤(말풍선은 창이 지움, 사용자 11-28)
                 self.voice.stop()
-            elif kind == "corner_saved":
-                config.save_character(corner={"x": round(event[1]), "y": round(event[2])})
 
     def _on_sound(self, _buff_id: str, path) -> None:
         """알림 소리 → 대사 목소리는 멈춤(알림 우선), 그 캐릭터 목소리면 호감도 +1·알아챔·말풍선."""
