@@ -9,7 +9,7 @@ def eyes(a):
 chars=["Starline","레나","다래","이안","아리아"]
 ims={c:ld(A+f"{c}/stand_0.webp") for c in chars}
 # 시엘: 흰 배경 빼기(테두리에서 이어진 밝은 화소)
-c=np.asarray(Image.open("docs/characters/assets/시엘/image.png").convert("RGB")).copy()
+c=np.asarray(Image.open("docs/characters/assets/시엘/시엘_정면_시안1.png").convert("RGB")).copy()
 white=(c.min(2)>235).astype(np.uint8)
 n,l,st,_=cv2.connectedComponentsWithStats(white)
 edge=set(np.unique(np.concatenate([l[0],l[-1],l[:,0],l[:,-1]])))-{0}
