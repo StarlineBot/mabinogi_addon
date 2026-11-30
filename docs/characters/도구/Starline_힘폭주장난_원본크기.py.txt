@@ -1,0 +1,26 @@
+# Starline 대기 '힘 폭주 → 장난이야' (S3) → 원본크기 30장(10fps, 다른 Starline 동작과 같은 배율 규칙: 첫 장 머리 폭을 서기 영상에 맞춤).
+# 1.0~2.6초 몸 밖 검은 연기(좌우·위)를 가장자리로 갈수록 옅게 — 사용자 '이펙트는 적당히 구석 페이드아웃 같은 거 걸어도 될 듯'.
+import sys,os,shutil,numpy as np,cv2
+sys.path.insert(0,"/tmp/claude-0/-home-user-mabinogi-addon/5eadae52-74cf-5bff-9103-5e037310a3e4/scratchpad/orig")
+from vcore import key,scaled,imwrite,OUT,K,HW0,headw
+A="/home/user/mabinogi_addon/docs/characters/assets/Starline/"
+c=cv2.VideoCapture(A+"요청/S3_힘폭주장난/결과.mp4"); R=[]
+while True:
+    ok,f=c.read()
+    if not ok: break
+    R.append(f)
+F=[key(R[min(len(R)-1,round(i*3.2))]) for i in range(30)]   # 96장(4초) → 30장(앱 3초 = 10fps, 원본 시간 그대로 압축)
+# 몸 상자(첫 장) 밖 연기 옅게: 첫 장 인물 상자 좌우 + 여유 20px 밖은 가장자리로 갈수록 0
+m0=F[0][...,3]>128; ys,xs=np.where(m0); L,Rr,T=xs.min()-20,xs.max()+20,ys.min()-10
+H,W=F[0].shape[:2]; xx=np.arange(W,dtype=np.float32); yy=np.arange(H,dtype=np.float32)
+wx=np.clip(np.minimum((xx-(L-60))/60,((Rr+60)-xx)/60),0,1); wx=np.where((xx>=L)&(xx<=Rr),1,wx)
+wy=np.clip((yy-(T-60))/60,0,1); wy=np.where(yy>=T,1,wy)
+w=(wy[:,None]*wx[None,:]).astype(np.float32)
+for a in F: a[...,3]=(a[...,3]*w).astype(np.uint8)
+k=K*HW0/headw(F[0])
+U=np.any([a[...,3]>20 for a in F],axis=0); y_,x_=np.where(U); b=(y_.min(),y_.max()+1,x_.min(),x_.max()+1)
+d=OUT+"15_대기_힘폭주장난/"; shutil.rmtree(d,ignore_errors=True); os.makedirs(d)
+for i,a in enumerate(F): imwrite(d+f"{i:02d}.png",scaled(a[b[0]:b[1],b[2]:b[3]],k))
+st=cv2.imread(OUT+"stand_00.png",cv2.IMREAD_UNCHANGED); a0=cv2.imread(d+"00.png",cv2.IMREAD_UNCHANGED); a9=cv2.imread(d+"29.png",cv2.IMREAD_UNCHANGED)
+h=lambda a: np.ptp(np.where((a[...,3]>128).any(1))[0])
+print("배율",round(k,4),"틀",a0.shape[:2],"키 서기/첫/끝",h(st),h(a0),h(a9))
