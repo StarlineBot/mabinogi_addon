@@ -1,0 +1,25 @@
+import numpy as np, cv2
+from PIL import Image
+exec(open('/tmp/claude-0/-home-user-mabinogi-addon/5eadae52-74cf-5bff-9103-5e037310a3e4/scratchpad/lineup5.py').read().split("order=")[0])
+def legs_squash(a, target_h):
+    m=a[...,3]>128; ys=np.where(m.any(1))[0]; t,b=ys.min(),ys.max()
+    # 허리띠 아래(키의 60% 지점부터)만 세로로 줄임
+    cut=t+int((b-t)*0.60); top=a[:cut]; low=a[cut:b+1]; need=(b-t+1)-target_h
+    newh=max(10,low.shape[0]-need); low2=cv2.resize(low,(a.shape[1],newh),interpolation=cv2.INTER_AREA)
+    return np.vstack([top,low2])
+TARGET=455
+uni=cv2.resize(ciel,None,fx=s*TARGET/headw(ciel_s)[1],fy=s*TARGET/headw(ciel_s)[1],interpolation=cv2.INTER_AREA)
+mix=cv2.resize(ciel,None,fx=s*0.95,fy=s*0.95,interpolation=cv2.INTER_AREA); mix=legs_squash(mix,TARGET)
+for nm,a in (("통째로 줄임",uni),("머리 95%+다리 줄임",mix)): print(nm,"키",headw(a)[1],"머리폭",headw(a)[0])
+def draw(order,ims,path):
+    H=max(v.shape[0] for v in ims.values())+40; GAP=10
+    W=sum(ims[k].shape[1] for k in order)+GAP*(len(order)+1)
+    canvas=np.full((H,W,3),238,np.uint8); x=GAP; base=H-20
+    for k in order:
+        a=ims[k]; m=a[...,3]>128; ys=np.where(m.any(1))[0]; bot=ys.max(); h,w=a.shape[:2]; y0=base-bot
+        al=a[...,3:]/255.0; reg=canvas[y0:y0+h,x:x+w]; canvas[y0:y0+h,x:x+w]=(a[...,:3]*al+reg*(1-al)).astype(np.uint8); x+=w+GAP
+    cv2.line(canvas,(0,base),(W,base),(160,160,160),1); Image.fromarray(canvas).save(path)
+def trim(a):
+    m=a[...,3]>20; xs=np.where(m.any(0))[0]; return a[:,max(0,xs.min()-10):xs.max()+10]
+ims["시엘A"]=trim(uni); ims["시엘B"]=trim(mix)
+draw(["Starline","이안","시엘A","시엘B","레나","아리아","다래"],ims,"/tmp/claude-0/-home-user-mabinogi-addon/5eadae52-74cf-5bff-9103-5e037310a3e4/scratchpad/lineup6.png")
