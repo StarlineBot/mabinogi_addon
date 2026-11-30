@@ -1,0 +1,18 @@
+import os, sys; os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
+from PySide6.QtWidgets import QApplication
+from PySide6.QtGui import QPixmap
+app=QApplication([])
+from mabinogi_addon.ui import character_tab as ct
+mode=sys.argv[1]; out=sys.argv[2]
+if mode=="top":   # 머리 위 여백 없이 칸 위 끝부터 — 잘린 정수리가 카드 테두리에 가려 보이게
+    _d=ct.draw_card_art
+    def d(p,rect,art,fit_height=False):
+        if art.width()==438 and art.height()==547:
+            from PySide6.QtCore import QRectF
+            src_w=min(art.width(), art.height()*rect.width()/rect.height())
+            p.drawPixmap(QRectF(rect.left(),rect.top(),rect.width(),rect.height()),art,QRectF((art.width()-src_w)/2,0,src_w,art.height())); return
+        return _d(p,rect,art,fit_height)
+    ct.draw_card_art=d
+w=ct.CharacterTab(); w.resize(760,1100); w.show(); app.processEvents()
+for c in w.findChildren(ct.CharacterCard):
+    if c.character.key=="시엘": c.grab().save(out); break
