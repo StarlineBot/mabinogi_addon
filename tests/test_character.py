@@ -151,16 +151,38 @@ def test_drag_then_drop_falls_lands_and_gets_up():
     assert b.state in ("stand", "walk")
 
 
-def test_drop_while_game_is_front_saves_new_corner_and_sits_there():
-    b = _brain()
-    t, _ = _run(b, 0, 1.2, True)
+@pytest.mark.parametrize("profile", [br.STARLINE, br.DARE, br.LENA, br.ARIA, br.IAN],
+                         ids=["Starline", "다래", "레나", "아리아", "이안"])
+def test_drop_high_while_game_is_front_falls_and_sits_on_floor(profile):
+    """사용자 11-30 '구석에서 끌어 높은 데 놓으면 아래로 떨어지지 않음': 게임 중에도 공중에서 놓으면 떨어져 착지 → 그 x에서 구석 앉기,
+    새 구석은 (놓은 x, 바닥). 게임 중이라 대사는 없음."""
+    b = br.Brain(br.Floor(0, 1000, 700), rng=random.Random(1), profile=profile)
+    b.pos = (500.0, 700.0)
+    t, _ = _run(b, 0, 8, True)
+    assert b.state in profile.sitting or b.state in ("crouch", "crouch2")
     x, y = b.pos
     b.press(t, x, y - 100)
     b.move(t, 120, 200)
+    assert b.will_fall()
     events = b.release(t)
-    assert events[0] == ("corner_saved", 120.0, 300.0) and b.corner == (120.0, 300.0)
-    _run(b, t, 3, True)
-    assert b.state in br.SITTING and b.pos == (120.0, 300.0)
+    assert events == [("corner_saved", 120.0, 700.0)] and b.corner == (120.0, 700.0) and b.state == "fall"
+    states, said = [], []
+    for _ in range(120):
+        t += 0.1
+        said += [e for e in b.tick(t, True) if e[0] == "say"]
+        states.append(b.state)
+    order = [s for i, s in enumerate(states) if i == 0 or states[i - 1] != s]
+    assert order[0] == "fall" and "land" in order and b.pos == (120.0, 700.0)
+    assert b.state in profile.sitting or b.state in ("crouch", "crouch2")
+    assert ("say", "dropped") not in said
+
+
+def test_old_corner_saved_in_air_sits_on_floor():
+    """예전(0.56~0.63) 게임 중 공중에서 놓아 저장된 구석 (900, 300) — 다음 게임엔 바닥 (900, 700)에 앉음."""
+    b = br.Brain(br.Floor(0, 1000, 700), corner=(900.0, 300.0), rng=random.Random(1), profile=br.DARE)
+    b.pos = (500.0, 700.0)
+    _run(b, 0, 15, True)
+    assert b.pos == (900.0, 700.0) and b.home() == (900.0, 700.0)
 
 
 def test_rubbing_head_pets_and_releasing_completes():
@@ -1187,7 +1209,7 @@ def test_saved_corner_still_wins_over_nearest_edge():
     b = _brain(corner=(400.0, 500.0))
     b.pos = (100.0, 700.0)
     t, _ = _run(b, 0, 6, True)
-    assert b.pos == (400.0, 500.0)
+    assert b.pos == (400.0, 700.0)   # 저장 구석 x가 가까운 화면 끝보다 우선 — 높이는 바닥(사용자 11-30 공중에 앉지 않음)
 
 
 def _head(path):

@@ -671,8 +671,8 @@ class Brain:
 
     def home(self) -> tuple[float, float]:
         """게임 중 앉을 자리 — 끌어서 정한 구석이 있으면 그곳, 없으면 가까운 화면 끝(사용자 11-24 — 왼쪽일 수도)."""
-        if self.corner is not None:
-            return self.corner
+        if self.corner is not None:   # 예전(0.56~0.63) 게임 중 공중에서 놓아 저장된 구석도 바닥에 앉게(y = 바닥)
+            return (self.corner[0], self.floor.y)
         if self._edge is not None:
             return self._edge
         return (self.floor.clamp_x(self.floor.right), self.floor.y)
@@ -889,7 +889,8 @@ class Brain:
             self.pos = (self.pos[0], y)
             if y >= self.floor.y:
                 self._go("land", now)
-                events.append(("say", "dropped"))
+                if not self._front:   # 게임 중엔 대사 없음(게임 중 놓기는 예전처럼 조용히)
+                    events.append(("say", "dropped"))
             return events
         if self.state in TALKING and self.state != "talk_end" and now >= self._talk_until:
             self._go("talk_end", now)  # 글자가 다 나옴 → 입 다묾 잠시
@@ -1051,8 +1052,8 @@ class Brain:
         return events
 
     def will_fall(self) -> bool:
-        """지금 놓으면 떨어지기(fall)로 가는지 — 끄는 중·게임 밖·바닥 위(펫 창이 놓는 순간 그림 자리를 맞출 때)."""
-        return self._press is not None and self._dragging and not self._front and self.pos[1] < self.floor.y - 1
+        """지금 놓으면 떨어지기(fall)로 가는지 — 끄는 중·바닥 위(게임 중에도, 사용자 11-30 — 펫 창이 놓는 순간 그림 자리를 맞출 때)."""
+        return self._press is not None and self._dragging and self.pos[1] < self.floor.y - 1
 
     def release(self, now: float) -> list[tuple]:
         if self._press is None:
@@ -1062,11 +1063,16 @@ class Brain:
         if self._dragging:
             self._dragging = False
             self._target = None
-            if self._front:  # 게임 중 놓은 자리 = 새 구석(저장)
-                self.corner = self.pos
-                events.append(("corner_saved", *self.pos))
+            if self._front:  # 게임 중 놓은 x = 새 구석(저장 — 바닥 높이, 사용자 11-30 '높은 데 놓으면 아래로 안 떨어짐')
+                self.corner = (self.pos[0], self.floor.y)
+                events.append(("corner_saved", *self.corner))
                 self._goal = "corner"
-                self._go("land", now)
+                if self.pos[1] < self.floor.y - 1:   # 공중에서 놓음 → 게임 밖처럼 떨어져 착지 → 그 자리에서 구석 앉기
+                    self._vy = 0.0
+                    self._go("fall", now)
+                else:
+                    self.pos = (self.pos[0], self.floor.y)
+                    self._go("land", now)
             elif self.pos[1] < self.floor.y - 1:
                 self._vy = 0.0
                 self._go("fall", now)

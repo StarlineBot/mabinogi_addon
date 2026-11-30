@@ -42,8 +42,9 @@ def app():
     return QApplication.instance() or QApplication([])
 
 
+@pytest.mark.parametrize("front", [False, True], ids=["게임 밖", "게임 중"])
 @pytest.mark.parametrize("char,profile,outfit", CASES)
-def test_release_keeps_head_in_place(app, char, profile, outfit):
+def test_release_keeps_head_in_place(app, char, profile, outfit, front):
     """놓아 떨어질 때 떨어지는 장(공중 자세라 높이 그려짐)이 위로 튀지 않게 펫 자리를 내림 — 머리끝 차 6px 안."""
     from mabinogi_addon.ui import pet_window as pw
 
@@ -52,10 +53,12 @@ def test_release_keeps_head_in_place(app, char, profile, outfit):
     b.pos = (500.0, 900.0)
     w = pw.PetWindow(b, pw.load_frames(char, profile, outfit), "#888888", clock=lambda: clock[0])
     try:
+        b.tick(clock[0], front)   # 게임 중에도 공중에서 놓으면 떨어짐(사용자 11-30)
         b.press(clock[0], 500, 820)
         for i in range(40):   # 위로 끌어 올리며 4초(들어 올림 한 번 + 반복)
             clock[0] += 0.1
             b.move(clock[0], 500, 820 - 3 * i)
+            b.tick(clock[0], front)
         w._place()
         before = w._head_y(b.frame(clock[0])) + b.pos[1]
         w._keep_head_on_release()

@@ -2,15 +2,21 @@
   "version": "0.63.1",
   "tests": [
     "tests/test_affinity_v2.py",
+    "tests/test_aria_video.py",
     "tests/test_character.py",
     "tests/test_ciel_coming_soon.py",
     "tests/test_config_buffs.py",
+    "tests/test_dare_video.py",
+    "tests/test_drag_steady.py",
     "tests/test_feature_usage.py",
     "tests/test_gen_tts.py",
+    "tests/test_ian_video.py",
+    "tests/test_lena_video.py",
     "tests/test_release_candidate.py",
     "tests/test_release_checks.py",
     "tests/test_release_notes.py",
     "tests/test_release_notes_trigger.py",
+    "tests/test_starline_video.py",
     "tests/test_windows_ci.py"
   ],
   "coverage": {
@@ -54,14 +60,14 @@
       "tests": [
         "tests/test_character.py"
       ],
-      "reason": "이안 팩·옮기기·시엘 팩 못 고름"
+      "reason": "이안 팩·옮기기·시엘 팩 못 고름 · 게임 중 높이 놓기 5명·예전 공중 구석 바닥에 앉기"
     },
     "src/mabinogi_addon/assets/release_notes.md": {
       "tests": [
         "tests/test_release_notes.py",
         "tests/test_release_notes_trigger.py"
       ],
-      "reason": "v0.63.1 노트 — 시엘 카드 머리 잘림 고침(팩 이름은 보이는 변화 없어 노트 없음)"
+      "reason": "v0.63.1 노트 — 시엘 카드 머리 잘림 고침(팩 이름은 보이는 변화 없어 노트 없음) · '게임 중에 캐릭터를 높은 곳에 놓으면 공중에 앉던 문제를 고쳤어요.'"
     },
     "packaging/release_checks.json": {
       "tests": [
@@ -76,6 +82,24 @@
         "tests/test_release_checks.py"
       ],
       "reason": "0.63.1 현재 경계 계약"
+    },
+    "src/mabinogi_addon/character/brain.py": {
+      "tests": [
+        "tests/test_character.py",
+        "tests/test_drag_steady.py",
+        "tests/test_dare_video.py",
+        "tests/test_aria_video.py",
+        "tests/test_ian_video.py",
+        "tests/test_lena_video.py",
+        "tests/test_starline_video.py"
+      ],
+      "reason": "게임 중 공중에서 놓으면 떨어져 착지 → 그 x에서 구석 앉기(사용자 11-30 '구석에서 끌어 높은 데 놓으면 아래로 떨어지지 않음'): release가 corner=(놓은 x, 바닥)·fall, will_fall 게임 중에도, 게임 중 착지 대사 없음, home()은 저장 구석 y를 바닥으로(예전 공중 구석)"
+    },
+    "tests/test_drag_steady.py": {
+      "tests": [
+        "tests/test_drag_steady.py"
+      ],
+      "reason": "게임 중 놓는 순간 머리끝 튐 6px 안"
     }
   }
 }
