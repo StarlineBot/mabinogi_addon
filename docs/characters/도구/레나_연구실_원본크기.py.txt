@@ -1,0 +1,46 @@
+# 레나 연구실 차림 원본크기 — 기본 옷 원본크기(영상/원본크기)와 장마다 같은 상자·배율·틀. 옷만 바꾼 영상(Flow 영상 편집, 24fps)을 원래 영상 장 번호에 맞춰(장 맞춤표) 씀.
+import sys, os, json, shutil, numpy as np, cv2
+SP="/tmp/claude-0/-home-user-mabinogi-addon/5eadae52-74cf-5bff-9103-5e037310a3e4/scratchpad/"
+sys.path.insert(0,SP); import vcheck as V
+def fade(a,n=10):
+    a=a.copy(); h,w=a.shape[:2]; r=np.ones((h,w),np.float32); ramp=np.linspace(0,1,n,endpoint=False)
+    r[:,:n]*=ramp[None,:]; r[:,-n:]*=ramp[::-1][None,:]; r[:n,:]*=ramp[:,None]; a[...,3]=(a[...,3]*r).astype(np.uint8); return a
+def vid(p):
+    c=cv2.VideoCapture(p); F=[]
+    while True:
+        ok,f=c.read()
+        if not ok: break
+        F.append(f)
+    return F
+R="/home/user/mabinogi_addon/docs/characters/assets/레나/"; BASE=R+"영상/원본크기/"; E=R+"의상/연구실 차림/영상편집/"; OUT=R+"의상/연구실 차림/원본크기/"
+shutil.rmtree(OUT,ignore_errors=True); os.makedirs(OUT)
+J=json.load(open(BASE+"배율.json",encoding="utf-8"))
+M={}
+for t in ("lena","lena2","lena3"): M.update({k:(t,v) for k,v in json.load(open(SP+f"mot_{t}_map.json")).items()})
+USE={"01_걷기":"lena","11_마법서덮기":"lena","08_구석에서내려오기":"lena2"}
+for k in ("02_말하기","03_쓰다듬기","04_끌기","05_떨어지기착지","06_구석앉기","07_구석가만히","09_마법펑","10_마법서펼치기"): USE[k]="lena3"
+MAPS={}
+for t in ("lena","lena2","lena3"):
+    for k,v in json.load(open(SP+f"mot_{t}_map.json")).items():
+        if USE.get(k)==t: MAPS[k]=v
+PAIRS=[("L2_걷기","01_걷기"),("L3_말하기","02_말하기"),("L4_쓰다듬기","03_쓰다듬기"),("L5_끌기","04_끌기"),("L6_떨어지기착지","05_떨어지기착지"),("L7_구석앉기","06_구석앉기"),
+       ("L8_구석가만히","07_구석가만히"),("L9_구석에서내려오기","08_구석에서내려오기"),("L10_마법펑","09_마법펑"),("L11_마법서펼치기","10_마법서펼치기"),("L12_마법서덮기","11_마법서덮기")]
+items=[("stand",list(np.load(SP+"lena_stand_fixed.npy")[:30]))]
+for base,act in PAIRS:
+    F=vid(E+"결과/"+act+".mp4"); items.append((base,[F[j] for j in MAPS[act][:30]]))
+rep={"기준":"기본 옷 원본크기와 장마다 같은 상자·배율·틀(바꿔 끼우면 자리 그대로)","장맞춤":{k:MAPS[k] for k in MAPS},"장":{}}
+for name,PFR in items:
+    src=J[name]["원본"]; B=[fade(a) for a in V.load(R+src)]
+    U=np.any([a[...,3]>20 for a in B],axis=0); yy,xx=np.where(U); box=np.array([yy.min(),yy.max()+1,xx.min(),xx.max()+1])
+    sc=PFR[0].shape[0]/B[0].shape[0]
+    d=OUT if name=="stand" else OUT+name+"/"; os.makedirs(d,exist_ok=True); ious=[]
+    for i,f in enumerate(PFR):
+        fn=f"stand_{i:02d}.png" if name=="stand" else f"{i:02d}.png"
+        base=cv2.imdecode(np.fromfile(BASE+("" if name=="stand" else name+"/")+fn,np.uint8),cv2.IMREAD_UNCHANGED); th,tw=J[name]["틀"]; pad=(base.shape[0]-th)//2
+        a=fade(V.key(f),int(round(10*sc))); bb=(box*sc).round().astype(int)
+        g=cv2.resize(a[bb[0]:bb[1],bb[2]:bb[3]],(tw,th),interpolation=cv2.INTER_AREA)
+        o=np.pad(g,((pad,pad),(pad,pad),(0,0))); cv2.imencode(".png",o)[1].tofile(d+fn)
+        ma,mb=o[...,3]>128,base[...,3]>128; ious.append((ma&mb).sum()/max(1,(ma|mb).sum()))
+    rep["장"][name]=dict(장수=len(PFR),틀=list(base.shape[:2]),둘레=int(pad),기본옷과_겹침_최소=round(float(min(ious)),3),평균=round(float(np.mean(ious)),3))
+    print(name,rep["장"][name],flush=True)
+json.dump(rep,open(OUT+"맞춤.json","w",encoding="utf-8"),ensure_ascii=False,indent=1)

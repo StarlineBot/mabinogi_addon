@@ -49,6 +49,17 @@ M = {
   ("호감도 25 마법서 덮기", "chain:호감도 25 마법서 펼치기", "펼쳐 읽던 마법서를 이를 악물고 '탁' 소리가 나게 세게 덮어. 덮은 책이 빛으로 사라지면 끝 장면의 서 있기 자세로."),
   ("착장 50 — 1단계 옷 입은 서 있기 그림", "o50img", ""),
   ("착장 50 — 2단계 서 있기 영상의 옷만 바꾸기", "o50v2v", ""),
+  ("연구실 차림 — 걷기", "o50mot", "01_걷기"),
+  ("연구실 차림 — 말하기", "o50mot", "02_말하기"),
+  ("연구실 차림 — 쓰다듬기", "o50mot", "03_쓰다듬기"),
+  ("연구실 차림 — 끌기", "o50mot", "04_끌기"),
+  ("연구실 차림 — 떨어지기·착지", "o50mot", "05_떨어지기착지"),
+  ("연구실 차림 — 구석 앉기", "o50mot", "06_구석앉기"),
+  ("연구실 차림 — 구석 가만히", "o50mot", "07_구석가만히"),
+  ("연구실 차림 — 구석에서 내려오기", "o50mot", "08_구석에서내려오기"),
+  ("연구실 차림 — 마법 연습 펑", "o50mot", "09_마법펑"),
+  ("연구실 차림 — 마법서 펼치기", "o50mot", "10_마법서펼치기"),
+  ("연구실 차림 — 마법서 덮기", "o50mot", "11_마법서덮기"),
  ],
  "이안": [
   ("키 맞춤 다시", "keyfix", ""),
@@ -69,6 +80,17 @@ M = {
   ("떨어지기·착지 다시(꼿꼿이 착지)", "chain:끌기 다시(꼿꼿이 매달림)", "꼿꼿이 똑바로 떨어져 두 발로 착지, 무릎을 잠깐 굽혀 받고 바로 섬(사용자 11-30 글 — 히어로 랜딩 대신)."),
   ("착장 50 — 1단계 옷 입은 서 있기 그림", "o50img", ""),
   ("착장 50 — 2단계 서 있기 영상의 옷만 바꾸기", "o50v2v", ""),
+  ("넥타이 조끼 — 걷기", "o50mot", "01_걷기"),
+  ("넥타이 조끼 — 시계 보기", "o50mot", "02_시계보기"),
+  ("넥타이 조끼 — 말하기", "o50mot", "03_말하기"),
+  ("넥타이 조끼 — 알림 말하기", "o50mot", "04_알림말하기"),
+  ("넥타이 조끼 — 쓰다듬기", "o50mot", "05_쓰다듬기"),
+  ("넥타이 조끼 — 끌기", "o50mot", "06_끌기"),
+  ("넥타이 조끼 — 떨어지기·착지", "o50mot", "07_떨어지기착지"),
+  ("넥타이 조끼 — 구석 앉기", "o50mot", "08_구석앉기"),
+  ("넥타이 조끼 — 구석에서 일어나기", "o50mot", "09_구석에서일어나기"),
+  ("넥타이 조끼 — 옷매무새", "o50mot", "10_옷매무새"),
+  ("넥타이 조끼 — 차 마시기", "o50mot", "11_차마시기"),
  ],
  "아리아": [
   ("서 있기(반복)", "loop", "웃는 얼굴로 서서 숨 쉬듯 어깨가 아주 살짝 오르내리고, 어깨 앞으로 늘어뜨린 머리 다발이 살랑 흔들리고, 고개를 아주 살짝 기울였다 돌아오며 한 번 눈을 깜빡. 몸은 거의 움직이지 마."),
@@ -93,17 +115,33 @@ M = {
   ("떨어지기·착지 다시(무릎 접고 털썩 앉기)", "chain:끌기 다시(새끼 강아지처럼 대롱 매달림)", "무릎을 가슴까지 접고 치마 누른 채 눈 질끈 감고 떨어져 털썩 앉음 → 눈 뜨고 일어나 치마 털고 활짝 웃음(사용자 11-30 글)."),
   ("착장 50 — 1단계 옷 입은 서 있기 그림", "o50img", ""),
   ("착장 50 — 2단계 서 있기 영상의 옷만 바꾸기", "o50v2v", ""),
+  ("티셔츠 차림 — 걷기", "o50mot", "01_걷기"),
+  ("티셔츠 차림 — 머리 쓰다듬기", "o50mot", "02_머리쓰다듬기"),
+  ("티셔츠 차림 — 놀람", "o50mot", "03_놀람"),
+  ("티셔츠 차림 — 말하기 가", "o50mot", "04_말하기가"),
+  ("티셔츠 차림 — 말하기 나", "o50mot", "05_말하기나"),
+  ("티셔츠 차림 — 기쁨 웃음", "o50mot", "06_기쁨웃음"),
+  ("티셔츠 차림 — 쓰다듬기", "o50mot", "07_쓰다듬기"),
+  ("티셔츠 차림 — 기지개", "o50mot", "08_기지개"),
+  ("티셔츠 차림 — 끌기", "o50mot", "09_끌기"),
+  ("티셔츠 차림 — 떨어지기·착지", "o50mot", "10_떨어지기착지"),
+  ("티셔츠 차림 — 구석 앉기", "o50mot", "11_구석앉기"),
+  ("티셔츠 차림 — 구석에서 일어나기", "o50mot", "12_구석에서일어나기"),
+  ("티셔츠 차림 — 물주기", "o50mot", "13_물주기"),
+  ("티셔츠 차림 — 화관", "o50mot", "14_화관"),
+  ("티셔츠 차림 — 옆으로 앉기", "o50mot", "15_옆으로앉기"),
+  ("티셔츠 차림 — 옆으로 앉기에서 일어나기", "o50mot", "16_옆으로앉기에서일어나기"),
  ],
 }
 RES = json.loads((R / "영상작업_결과.json").read_text(encoding="utf-8")) if (R / "영상작업_결과.json").exists() else {}
 NOTES = {
- "이안": ["- **끌기·떨어지기 다시 만들기**(사용자 11-30 '이안은 뻣뻣한 캐릭터라 목이 잡혀도 굳건히 서서 다리만 대롱, 떨어질 땐 그대로 똑바로 떨어지다 히어로 랜딩처럼 무릎부터 착지해 바로 일어남' — Gemini에선 안 돼 어울리는 타협안을 골랐던 것, Flow는 말을 잘 따라서 처음 의도대로). 순서: 끌기(시작 칸만, 매달린 채 끝남) 통과 → 기획이 끝 장면을 잘라 떨어지기 시작 칸에 넣음 → 떨어지기·착지. 앱의 '떨어지는 중' 한 장은 착지 영상 첫 부분(매달린 자세에서 놓이는 장)으로 씀. 통과하면 착장(옷) 영상도 이 영상으로 옷 바꾸기.", ""],
- "아리아": ["- **끌기·떨어지기 다시 만들기**(사용자 11-30 '다래랑 아리아는 새끼 강아지 목덜미 물고 들고 가듯 대롱 매달린 상태, 떨어질 땐 치마가 들리는 걸 막듯 양손으로 잡고 무릎 모으고 발은 양쪽 — 무릎앉기 착지, 반쯤 일어나 무릎 털고 웃음' — Gemini에선 안 돼 어울리는 타협안을 골랐던 것, Flow는 말을 잘 따라서 처음 의도대로). 순서: 끌기(시작 칸만, 매달린 채 끝남) 통과 → 기획이 끝 장면을 잘라 떨어지기 시작 칸에 넣음 → 떨어지기·착지. 앱의 '떨어지는 중' 한 장은 착지 영상 첫 부분(매달린 자세에서 놓이는 장)으로 씀. 통과하면 착장(옷) 영상도 이 영상으로 옷 바꾸기.", ""],
- "다래": ["- **끌기·떨어지기 다시 만들기**(사용자 11-30 '다래는 새끼 강아지처럼 대롱 매달림, 떨어질 땐 다리가 위로 올라간 채 놀란 얼굴로 엉덩방아 — 다리 벌리고 앉아 눈 비비고 천천히 일어남' — 지금 앱 착지 D16을 바꿈 — Gemini에선 안 돼 어울리는 타협안을 골랐던 것, Flow는 말을 잘 따라서 처음 의도대로). 순서: 끌기(시작 칸만, 매달린 채 끝남) 통과 → 기획이 끝 장면을 잘라 떨어지기 시작 칸에 넣음 → 떨어지기·착지. 앱의 '떨어지는 중' 한 장은 착지 영상 첫 부분(매달린 자세에서 놓이는 장)으로 씀. 통과하면 착장(옷) 영상도 이 영상으로 옷 바꾸기.", 
+ "이안": ["- **착장 50 넥타이 조끼 3단계 — 동작마다 옷만 바꾸기**(서 있기 통과 11-30, 키·다리 원래와 같음). 참고 그림은 모든 동작에 `0_기준옷.png` 하나(서 있기 결과 첫 장). 글은 사용자가 쓴 비율 고정 틀. 순서 아무거나, 여러 개 한 번에 올려도 됨. 끌기·떨어지기는 새 영상(11-30) 그대로 넣음 — 앱도 그 장 번호를 씀.", ""],
+ "아리아": ["- **착장 50 티셔츠 차림 3단계 — 동작마다 옷만 바꾸기**(서 있기 통과 11-30, 키·다리 원래와 같음). 참고 그림은 모든 동작에 `0_기준옷.png` 하나(서 있기 결과 첫 장). 글은 사용자가 쓴 비율 고정 틀. 순서 아무거나, 여러 개 한 번에 올려도 됨. 끌기·떨어지기는 새 영상(11-30) 그대로 넣음 — 앱도 그 장 번호를 씀.", ""],
+ "다래": [
           "- **프릴 잠옷 원피스 — 지금 동작 영상의 옷만 바꾸기**(사용자 11-29 '복장만 바뀌는 거라 기존 애니메이션의 옷만 바꿔 달라는 게 맞다'; 서 있기 실험 D3 통과 — 움직임이 원래 영상과 같음). 방법: labs.google/flow → **Agent 켜기** → 영상 파일 끌어다 넣기 + 참고 그림 넣기 → 회색 상자 붙여 넣고 만들기 → 받은 영상을 `다래/의상/프릴 잠옷 원피스/영상편집/결과/`에 **같은 이름**(예: `01_걷기.mp4`)으로 올리고 \"올렸어\".",
           "- **동작마다 옷이 달라지지 않게**(사용자 11-29 걱정 — 처음 그림을 넣었더니 치마가 짧고 진해짐): ① 참고 그림은 처음 원본 그림이 아니라 **D3 결과 첫 장(`0_기준옷.png` — 무릎 위 치마·짙은 보라)** 하나만 모든 동작에 씀 ② 글에 치마 길이·색을 못 박음 ③ 받은 영상은 기획이 기준 옷과 **옷 색(Lab 차)·치마 밑단 높이(키 대비)**를 재서 다르면 그 동작만 '다시'. 색만 조금 다르면 다시 만들지 않고 기획이 색을 맞춰 고침(치마 길이는 고칠 수 없어 다시).",
           "- 순서는 아무거나 — 한 번에 여러 개 올려도 됨. 영상은 원래 동작을 1280 세로로 맞춘 것(10fps, 3초).", ""],
- "레나": ["- 구석(11-28 사용자): 앉기(올라오기, L7) → 가만히 앉아 있기 반복(L8) → 내려오기(L9). 호감도 75 공중 앉기는 새로 만들지 않음 — 구석 앉기 영상(L7~L9)을 앱에서 머리 하나 높이로 더 띄우고 둥실 흔들어 씀(사용자 11-28 '앉기에서 위로 띄우기만 하면 공중 앉기').",
+ "레나": ["- **착장 50 연구실 차림 3단계 — 동작마다 옷만 바꾸기**(L14 서 있기 통과 11-30). 참고 그림은 모든 동작에 `0_기준옷.png` 하나(서 있기 결과 첫 장, 다리 길이 보정). 글은 사용자가 쓴 비율 고정 틀(2등신·짧은 다리·몸 상자 고정 — 다리가 길어지지 않게). 순서 아무거나, 여러 개 한 번에 올려도 됨.", "- 구석(11-28 사용자): 앉기(올라오기, L7) → 가만히 앉아 있기 반복(L8) → 내려오기(L9). 호감도 75 공중 앉기는 새로 만들지 않음 — 구석 앉기 영상(L7~L9)을 앱에서 머리 하나 높이로 더 띄우고 둥실 흔들어 씀(사용자 11-28 '앉기에서 위로 띄우기만 하면 공중 앉기').",
          "- 마법서(11-28 사용자): 펼친 채 유지(L11)와 탁 덮기(L12)를 따로.", ""],
 }
 V2V_PROMPT = "\n".join([
@@ -191,6 +229,105 @@ OUTFIT50 = {   # 11-30 사용자 '다음 50 작업 — 아리아·이안·레나
  "이안": ("넥타이 조끼", "he", "his", "a white long-sleeved dress shirt, a dark navy suit vest with gold buttons and a small gold badge on the chest, a dark navy necktie, dark grey trousers and dark brown shoes. Keep his wristwatch"),
  "레나": ("연구실 차림", "she", "her", "a white long-sleeved button-up blouse with the sleeves slightly rolled, a navy pleated skirt, black knee socks, brown loafers, and thin gold round glasses. Keep her black lace choker"),
 }
+OUTFIT50_LOCK = {   # 사용자 11-30 레나 서 있기 2판 글을 틀로 — '비율 관련 문구는 다음 작업에도 포함' (다리 길어짐 막기)
+ "레나": ("her", "existing neck accessory", [
+   "A white long-sleeved button-up blouse with slightly rolled sleeves",
+   "A navy pleated skirt scaled to her compact sprite proportions",
+   "Black socks fitted to her original short leg length",
+   "Small brown loafers aligned to the exact shoe position in every frame of the input video",
+   "Thin gold round glasses added to her face (keeping her original eyes and expression clearly visible)"]),
+ "아리아": ("her", "orange hair ribbon, white flower hair pin", [
+   "A cream short-sleeved T-shirt with a small orange flower print on the chest",
+   "A green flared skirt scaled to her compact sprite proportions",
+   "A small brown crossbody bag on a thin strap",
+   "Small white sneakers fitted to her original short leg length, aligned to the exact shoe position in every frame of the input video"]),
+ "이안": ("his", "wristwatch, chest badge", [
+   "A white long-sleeved dress shirt with slightly rolled sleeves",
+   "A dark navy suit vest with gold buttons and a small gold badge on the chest",
+   "A dark navy necktie",
+   "Dark grey trousers fitted to his original short leg length",
+   "Dark brown shoes aligned to the exact shoe position in every frame of the input video"]),
+}
+O50_TIME = {   # 11-30 사용자: 쓰다듬기 글이 안전 필터에 걸려 'chibi/tiny/stubby/blush/tremble/choker'를 빼고 '2D stylized game sprite'로 고쳐 통과 — 모든 착장 글에 적용.
+ # 11-30 레나 1차: 동작이 바뀐 것 — 원본 장을 보고 시간대별로 다시 적음(깨기에서 통한 방식)
+ ("레나", "03_쓰다듬기"): ["Motion timeline (same as the input video):",
+   "- 0.0-0.2s: standing, arms down",
+   "- 0.3-1.3s: closes eyes briefly with a flustered cartoon expression",
+   "- 1.4-1.6s: she turns her head aside with an open mouth ('hmph'), a small puff of breath",
+   "- 1.7-2.3s: she crosses her arms and glances aside",
+   "- 2.4-3.0s: she uncrosses her arms and ends standing with arms down at her sides, calm face",
+   "The last frame must have her arms down at her sides, not crossed."],
+ ("레나", "06_구석앉기"): ["Motion timeline (same as the input video):",
+   "- 0.0-0.3s: standing, arms down",
+   "- 0.3-1.2s: a purple magic circle and sparkles appear under her feet and she floats up a little",
+   "- 1.2-1.8s: she sits down in mid-air on an invisible seat and crosses her legs",
+   "- 1.8-3.0s: seated with her legs crossed and her arms crossed (arms folded across her chest, not hands in her lap)",
+   "The last frame must be seated with crossed legs and crossed arms."],
+ ("레나", "09_마법펑"): ["Motion timeline (same as the input video):",
+   "- 0.0-0.2s: standing, arms down",
+   "- 0.3-0.8s: she holds her hands in front of her chest and gathers a glowing purple magic orb",
+   "- 0.9-1.1s: the orb pops in a puff of dark smoke",
+   "- 1.2-1.7s: her face is smudged with soot, shocked",
+   "- 1.8-2.1s: she shouts angrily",
+   "- 2.2-2.4s: she wipes the soot off her face with the back of her hand",
+   "- 2.5-3.0s: her face and glasses are completely clean, eyes open, and she ends standing with arms down at her sides, annoyed 'hmph' face",
+   "No soot remains in the last second; keep the magic orb and the smoke exactly as in the input video."],
+ ("레나", "02_말하기"): ["Motion timeline (same as the input video):",
+   "- 0.0-0.3s: standing, arms down, then she crosses her arms",
+   "- 0.3-1.1s: arms crossed, talking with an annoyed face",
+   "- 1.2-1.9s: one hand comes up and she wags her raised index finger while talking (the other arm stays crossed)",
+   "- 2.0-2.6s: arms crossed again, talking",
+   "- 2.7-3.0s: she uncrosses her arms and ends standing with arms down at her sides",
+   "Keep her arms crossed whenever they are crossed in the input video — do not change it to hands in front of her chest."],
+ ("레나", "04_끌기"): ["Motion timeline (same as the input video):",
+   "- 0.0-0.4s: standing, arms down, she blinks",
+   "- 0.4-0.7s: she crosses her arms with an annoyed face",
+   "- 0.7-3.0s: arms stay crossed; at 1.2-1.6s and again at 2.4-2.7s she kicks one leg up irritably, exactly as in the input video, then puts it back",
+   "Keep both leg kicks; do not keep her standing still."],
+ ("레나", "05_떨어지기착지"): ["Motion timeline (same as the input video):",
+   "- 0.0-0.4s: arms crossed",
+   "- 0.5-0.8s: her arms fly open and she topples forward",
+   "- 0.9-1.1s: she lands flat on her front on the floor with small impact lines, eyes squeezed shut",
+   "- 1.2-1.5s: lying on the floor, eyes closed",
+   "- 1.6-2.1s: she pushes herself up and stands",
+   "- 2.2-2.7s: she brushes off her clothes with both hands, small grey dust puffs as in the input video",
+   "- 2.8-3.0s: she stands glaring",
+   "Keep the topple forward and the brushing-off motion exactly as in the input video."],
+ ("레나", "07_구석가만히"): ["Motion timeline (same as the input video):",
+   "- 0.0-3.0s: the whole time she stays seated in mid-air on an invisible seat with her legs crossed and her arms crossed. Only her shoulders move slightly as she breathes, the upper foot taps a little, and she blinks once around 1.4s.",
+   "She never stands up and never uncrosses her legs or arms. The last frame is the same seated pose as the first frame."],
+ ("레나", "10_마법서펼치기"): ["Motion timeline (same as the input video):",
+   "- 0.0-0.1s: standing, arms down",
+   "- 0.2-0.5s: she raises both hands in front of her chest and a glowing purple magic circle appears between her hands",
+   "- 0.6-0.9s: the magic book appears in the glow and opens",
+   "- 1.0-3.0s: she holds the open book and reads it, small gold sparkles around the pages",
+   "Keep the purple magic circle, the book and the sparkles exactly as in the input video."],
+}
+def o50_lock(ch, extra="", timeline=()):
+    # 11-30 레나 3/11 뒤 고침: 동작을 맨 앞(가장 먼저 읽히게), 팔·손 자세 고정 줄, 첫·끝 장 자세 고정 줄
+    his, acc, items = OUTFIT50_LOCK[ch]
+    other = [x for x in extra.split("\n") if x] if extra else []
+    tl = list(timeline)
+    motion = (["MOTION FIRST (highest priority) — copy the motion of the input video frame by frame:"] + tl[1:] + [""]) if tl else []
+    return "\n".join([
+        "Video-to-video in-place outfit replacement on a 2D stylized game sprite character. Strictly lock the exact silhouette, pixel-level body bounding box, compact 2-head-tall proportions, large head, short legs, face, expressions, hair, hair accessories, " + acc + ", scale, position, and frame-by-frame motion and timing of the input video.",
+        ""] + motion + [
+        f"Pose lock: in every frame {his} arms, hands, fingers, legs, head tilt and facial expression are exactly the same as in the input video at the same moment. If the arms are crossed in the input, they stay crossed; if a hand is raised, it stays raised. The new sleeves simply follow {his} arms. The first frame and the last frame must show exactly the same pose as the first and last frames of the input video — only the clothes differ.",
+        "",
+        "Replace ONLY the clothing with the outfit design from the attached reference image, scaled and simplified to match the exact compact 2-head-tall sprite proportions of the input video:"]
+        + [f"- {x}" for x in items] + [""] + ([*other, ""] if other else []) + [
+        "Render the new outfit in the exact same 2D stylized sprite art style, line weight, and flat cel shading as the input video. Static locked-off camera, identical framing and scale, plain solid green background, with no objects or effects other than those already in the input video."])
+O50_PROP_CH = {
+ "아리아": {"13_물주기": "Keep the small flower pot, the orange watering can and the water exactly as in the input video (they are part of the motion).",
+           "14_화관": "Keep the wildflowers and the flower crown exactly as in the input video (they are part of the motion).",
+           "09_끌기": "She is lifted off the floor by an invisible point as in the input video; nothing is drawn above her.",
+           "10_떨어지기착지": "Keep her hands holding the front of her skirt and the knees-tucked fall exactly as in the input video."},
+ "이안": {"11_차마시기": "Keep the teacup and saucer exactly as in the input video (they are part of the motion).",
+         "06_끌기": "He is lifted off the floor by an invisible point as in the input video; nothing is drawn above him."},
+}
+O50_PROP = {"09_마법펑": "Keep the small magic light and the soot puff exactly as in the input video (they are part of the motion).",
+            "10_마법서펼치기": "Keep the magic book exactly as in the input video (it is part of the motion).",
+            "11_마법서덮기": "Keep the magic book and its fading light exactly as in the input video (they are part of the motion)."}
 def o50_img(ch):
     name, he, his, desc = OUTFIT50[ch]
     return "\n".join([
@@ -202,7 +339,8 @@ def o50_v2v(ch):
     name, he, his, desc = OUTFIT50[ch]
     return "\n".join([
         "Video-to-video edit of a cartoon mascot. Change only the outfit; everything else stays exactly as in the input video: identity, face, expressions, hair, hair accessories, size, position, camera, and the frame-by-frame motion and timing. Do not add hands, objects or anything new.",
-        f"New outfit, exactly as in the attached image: {desc}. Same design, length and colours as the attached image.",
+        f"New outfit, exactly as in the attached image: {desc}. Same design and colours as the attached image.",
+        f"Use the attached image only for the clothes. {his.capitalize()} body, height, leg length and head size stay exactly as in the input video in every frame — {his} shoes stay at the same height on screen as the input video (do not make the legs longer).",
         "Static camera, identical framing and scale. Plain green background."])
 CODE = {"다래": "D", "레나": "L", "이안": "I", "아리아": "A"}
 SIDE = {"다래": "다래_영상시작_옆모습2.png"}   # 다래 지금 옆모습은 링이 끊김 — 다시 그린 그림 이름(QA 11-28)
@@ -265,7 +403,7 @@ def section(ch):
             where = "Gemini 이미지"
         elif kind in ("keyfix", "sidefix"):
             where = "Gemini 이미지(첨부 2장)"
-        elif kind in ("v2v", "o50v2v"):
+        elif kind in ("v2v", "o50v2v", "o50mot"):
             where = "Flow 영상 편집(Agent)"
         elif kind == "o50img":
             where = "Gemini 이미지(첨부 3장)"
@@ -328,9 +466,17 @@ def section(ch):
             continue
         elif kind == "o50v2v":
             nm = OUTFIT50[ch][0]; d = f"assets/{ch}/의상/{nm}/영상편집"
-            out += ["1단계가 통과하면 기획이 그 그림을 `4_옷입은_서있기.png`로 넣음. Flow → **Agent 켜기** → 영상 파일 끌어다 넣기 + 참고 그림 넣기 → 회색 상자 붙여 넣고 만들기.", "",
+            out += (["> 11-30 레나 1판: 옷은 맞는데 다리가 약 30px(키의 3.5%) 길어져 발이 아래로 내려감 — 참고 그림(1단계 결과)의 긴 다리를 따라감. 글에 '그림은 옷만, 몸·키·다리 길이·신발 높이는 영상 그대로'를 더함(세 캐릭터 모두). 받은 영상은 `결과/0_서있기.mp4`에 덮어쓰기.", ""] if ch == "레나" else []) + ["1단계가 통과하면 기획이 그 그림을 `4_옷입은_서있기.png`로 넣음. Flow → **Agent 켜기** → 영상 파일 끌어다 넣기 + 참고 그림 넣기 → 회색 상자 붙여 넣고 만들기.", "",
                     "| 영상 파일(받아서 끌어다 넣기) | 참고 그림 |", "|---|---|",
-                    f"| [0_기본옷_서있기.mp4](<{d}/0_기본옷_서있기.mp4>) — 지금 앱 서 있기(6초, 같은 동작 2번) | " + (img(d + '/4_옷입은_서있기.png', '옷 입은 서 있기') if (R / d / '4_옷입은_서있기.png').exists() else "(1단계 통과 뒤 기획이 넣음)") + " |", "", "```", o50_v2v(ch), "```", ""]
+                    f"| [0_기본옷_서있기.mp4](<{d}/0_기본옷_서있기.mp4>) — 지금 앱 서 있기(6초, 같은 동작 2번) | " + (img(d + '/4_옷입은_서있기.png', '옷 입은 서 있기') if (R / d / '4_옷입은_서있기.png').exists() else "(1단계 통과 뒤 기획이 넣음)") + " |", "", "```", o50_lock(ch), "```", ""]
+            continue
+        elif kind == "o50mot":
+            nm = OUTFIT50[ch][0]; d = f"assets/{ch}/의상/{nm}/영상편집"
+            if (ch, act) in O50_TIME:
+                out += [f"> 11-30 1차: 옷·비율은 맞는데 동작이 원본과 달라짐(비교 `{ch}/의상/{nm}/영상편집/결과/1차_{act}.png`) — 원본 장을 보고 시간대별 동작 줄을 더함(깨기에서 통한 방식), 11-30 3/11 뒤로 동작을 글 맨 앞에 두고 팔·손 자세 고정·첫/끝 장 자세 고정 줄을 더함(모든 착장 동작 공통). 마지막 줄도 '영상에 있는 효과는 그대로'로 바꿈. 받은 영상은 `결과/{act}.mp4`에 덮어쓰기.", ""]
+            out += ["| 영상 파일(받아서 끌어다 넣기) | 참고 그림(모든 동작 같은 그림) |", "|---|---|",
+                    f"| [{act}.mp4](<{d}/{act}.mp4>) | " + img(f"{d}/0_기준옷.png", "기준 옷") + " |", "", "```", o50_lock(ch, O50_PROP_CH.get(ch, {}).get(act, O50_PROP.get(act, "") if ch == "레나" else ""), O50_TIME.get((ch, act), ())), "```", "",
+                    f"받은 영상은 `{ch}/의상/{nm}/영상편집/결과/{act}.mp4`로(아무 이름이어도 기획이 옮김).", ""]
             continue
         elif kind == "hold_en":
             out += ["Flow → **시작 칸에만** 그림, 끝 칸은 비움(매달린 채 끝남), 길이 4초. 통과하면 기획이 끝 장면을 잘라 떨어지기 시작 칸에 넣음.", "",
