@@ -162,6 +162,7 @@ class Profile:
     rare_extra: str | None = None         # 드문 기본 동작(게임 밖 서 있기에서 3~6분에 한 번, 1바퀴)
     rare_gap: tuple[float, float] = RARE_GAP
     rare_say: tuple[int, str] | None = None   # 드문 동작 그 프레임에서 말풍선 상황(Starline 재채기 4번 '누가 내 욕하나?')
+    idle_say: dict | None = None   # 대기 동작 → (그 장 번호, 말풍선 상황) — 한 번 재생에 한 번, 동작은 끊기지 않음(Starline 힘 폭주 11-30)
     sleep_gap: tuple[float, float] | None = None    # 다래: 구석에 앉아 있는 동안 엎드려 자기 간격(없으면 안 함)
     sleep_hold: tuple[float, float] = SLEEP_HOLD    # 엎드려 숨쉬는 시간
     sit_settle: tuple | None = None       # 앉은 반복 들어갈 때 아래(앉기 끝 높이)에서 서서히 제자리로: (내려 둔 px — 키 190 기준, 초).
@@ -337,6 +338,8 @@ STARLINE = Profile(STARLINE_ANIMS,
                    idle_laps=(1, 1),   # 대기 불꽃·웃음(새 영상 11-28)·턱괴기 셋 중 무작위
                    click_talks=True, walk_speed=STARLINE_WALK_SPEED, talk_sets=STARLINE_TALK, scale=STARLINE_SCALE,
                    rare_extra="sneeze", rare_say=(22, "sneeze"), notice_holds=True,
+                   # 힘 폭주 대사(사용자 11-30): 0.07초/자 — 2번 장(0.2초)에서 시작하면 '라고'(19자 뒤)가 15번 장(표정 풀림 15~17)
+                   idle_say={"rampage": (2, "rampage")},
                    sit_settle=(STARLINE_SIT_DROP, 1.5))
 # 다래 영상판(기획 11-28 — docs/status.md '다래 영상판 원본크기·DEV 넘김', scripts/build_dare_video): 원본크기 30장 0.1초.
 # 그리기 배율은 Starline과 같음 — 화면 px/저장 px = 190 × 1.15 / 524(Starline 서기 상자)이 되게 다래 서기 상자 412에 맞춤
@@ -552,6 +555,7 @@ class Brain:
     _float_from: float = 0.0                             # 일어나기 시작 때 떠 있던 높이                    # 구간 오름 대사를 말하는 중 → 끝나고 서면 바로
     _next_rare: float = 0.0
     _rare_said: bool = False
+    _idle_said: str | None = None   # 이번 대기 동작 재생에서 대사를 이미 띄움(그 상태 이름)
     _sleep_next: float = 0.0         # 다래: 다음 엎드려 자기 시각(구석에 앉으면 정함)
     _sleep_until: float = 0.0
     _extra_until: float = 0.0
@@ -687,6 +691,8 @@ class Brain:
 
     # ---- 내부 -------------------------------------------------------------------------------
     def _go(self, state: str, now: float) -> None:
+        if state != self.state:
+            self._idle_said = None   # 새로 들어가는 대기 동작은 대사를 다시 띄울 수 있음
         if self.profile.sit_float or self.profile.sit_settle:
             afloat = ("sit_loop", "sit_notice")
             if state in afloat and self.state not in afloat:
@@ -936,6 +942,10 @@ class Brain:
                 events.append(("say", "pet_during"))
                 self._pet_during_at = 0.0
 
+        said = (self.profile.idle_say or {}).get(self.state)
+        if said and self._idle_said != self.state and self.frame(now) == self.profile.anims[self.state][0][said[0]]:
+            self._idle_said = self.state
+            events.append(("say", said[1]))
         rare = self.profile.rare_extra
         if rare and self.state == rare and self.profile.rare_say and not self._rare_said:
             index, situation = self.profile.rare_say
@@ -1159,6 +1169,8 @@ class Brain:
             return False
         if self.profile.rare_extra and self.state == self.profile.rare_extra:
             return False   # 드문 동작 중 말풍선(Starline 재채기 '누가 내 욕하나?')은 그림 위에만 — 동작은 끝까지(QA 11-25)
+        if self.state in (self.profile.idle_say or {}):
+            return False   # 대사가 있는 대기 동작(Starline 힘 폭주)도 말풍선은 그림 위에만 — 동작은 끝까지
         self._target = None
         # 그 분위기 그림이 없는 캐릭터(아리아 '생각', 이안 생각·기쁨)는 보통 말하기로
         self._start_talk(now, now + max(0.6, chars * TYPE_SECONDS), mood, chars)

@@ -288,3 +288,31 @@ def test_rampage_idle_starts_and_ends_at_stand_height():
     for i in range(30):
         a = _read(f"rampage_{i}")[..., 3]
         assert a[:, 0].max() <= 128 and a[:, -1].max() <= 128, i
+
+
+def test_rampage_says_line_once_at_frame_2_and_plays_to_the_end():
+    """힘 폭주 대사(사용자 11-30): 말풍선 30자 한도라 사용자 원문 띄어쓰기('주체할수') — 2번 장에서 한 번, 0.07초/자로 '라고'(19자 뒤)가
+    15번 장(표정 풀림 15~17). 말풍선이 떠도 30장 끝까지 → stand, 같은 재생에서 다시 안 나옴."""
+    from mabinogi_addon.character import lines as ln
+
+    data = ln.read(SL / "lines.json")
+    text = data.lines["rampage"][0].text
+    assert text == "큭큭.. 주체할수 없는 힘이..! 라고 할 줄 알았나?"
+    start = SB.idle_say["rampage"][0]
+    assert 15 <= start + text.index("라고") * br.TYPE_SECONDS / 0.1 <= 17
+    b = br.Brain(br.Floor(0, 2000, 700), rng=random.Random(1), profile=SB)
+    b.pos = (1000.0, 700.0)
+    b._next_walk, b._next_idle, b._next_rare, b._next_extra = 1e9, 1e9, 1e9, 1e9
+    b._go("rampage", 0.0)
+    b._extra_until = 3.0
+    t, says, talked = 0.0, [], []
+    while t < 3.5:
+        t += 0.05
+        ev = b.tick(t, False)
+        says += [(round(t, 2), e) for e in ev if e == ("say", "rampage")]
+        if says and not talked:
+            talked.append(b.talk(t, len(text)))   # 창이 말풍선을 띄울 때처럼 — 동작은 안 바뀜
+        if t < 2.9:
+            assert b.state == "rampage", t
+    assert len(says) == 1 and 0.2 <= says[0][0] < 0.35 and talked == [False]
+    assert b.state == "stand"

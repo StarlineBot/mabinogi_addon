@@ -94,7 +94,7 @@
         "tests/test_lena_video.py",
         "tests/test_starline_video.py"
       ],
-      "reason": "게임 중 놓기(사용자 11-30 '근처 구석으로 가게 해줘'): 놓은 자리를 구석으로 저장하지 않음 — corner 지우고 놓은 x 기준 가까운 화면 끝(_pick_edge), 공중이면 fall → land → 걸어가 앉기, corner_saved 없음, 게임 중 착지 대사 없음 · will_fall 게임 중에도(놓는 순간 튐 보정) · Starline 새 대기 '힘 폭주 → 장난이야'(기획 11-30, 사용자 '버그 수정하고 같이'): 15_대기_힘폭주장난 30장 → rampage_0~29, anchors (7,1), idle_variants laugh·chin·rampage(넷 중 무작위)"
+      "reason": "게임 중 놓기(사용자 11-30 '근처 구석으로 가게 해줘'): 놓은 자리를 구석으로 저장하지 않음 — corner 지우고 놓은 x 기준 가까운 화면 끝(_pick_edge), 공중이면 fall → land → 걸어가 앉기, corner_saved 없음, 게임 중 착지 대사 없음 · will_fall 게임 중에도(놓는 순간 튐 보정) · Starline 새 대기 '힘 폭주 → 장난이야'(기획 11-30, 사용자 '버그 수정하고 같이'): 15_대기_힘폭주장난 30장 → rampage_0~29, anchors (7,1), idle_variants laugh·chin·rampage(넷 중 무작위) · 힘 폭주 대사(사용자 11-30): lines.json 'rampage' 한 줄 — 말풍선 30자 한도라 사용자 원문 띄어쓰기 '주체할수'(30자), brain Profile.idle_say {'rampage': (2, 'rampage')} — 2번 장에서 한 번, 동작은 안 끊김(talk가 False), '라고'가 15번 장"
     },
     "tests/test_drag_steady.py": {
       "tests": [
@@ -125,7 +125,14 @@
       "tests": [
         "tests/test_starline_video.py"
       ],
-      "reason": "대기 넷 중 무작위·rampage 키·좌우 끝"
+      "reason": "대기 넷 중 무작위·rampage 키·좌우 끝 · 힘 폭주 대사 2번 장 한 번·끝까지 재생"
+    },
+    "src/mabinogi_addon/assets/characters/Starline/lines.json": {
+      "tests": [
+        "tests/test_starline_video.py",
+        "tests/test_character.py"
+      ],
+      "reason": "힘 폭주 대사(사용자 11-30): lines.json 'rampage' 한 줄 — 말풍선 30자 한도라 사용자 원문 띄어쓰기 '주체할수'(30자), brain Profile.idle_say {'rampage': (2, 'rampage')} — 2번 장에서 한 번, 동작은 안 끊김(talk가 False), '라고'가 15번 장"
     }
   }
 }
