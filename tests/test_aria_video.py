@@ -64,8 +64,7 @@ def test_mapping_matches_plan_table():
     water, wreath = mo.of("아리아")
     assert (water.stage, water.count, water.frame, dict(water.hold)) == (25, 30, 0.1, {25: 1.2})
     assert (wreath.stage, wreath.count, wreath.frame, dict(wreath.hold), wreath.loop) == (75, 30, 0.1, {23: 1.2}, None)
-    assert idx("crouch2") == list(range(23)) and idx("sit_loop2") == [*range(23, 30), *range(28, 23, -1)]
-    assert idx("rise2") == list(range(30)) and AB.anims["rise2"][0][0] == "rise2_0"
+    assert not {"crouch2", "sit_loop2", "sit_notice2", "rise2"} & set(AB.anims)   # 두 번째 자세 뺌(사용자 11-30)
     assert [m.key for m in mo.of("아리아", True)] == ["motion_water", "motion_wreath"]   # 착장은 예전 그대로
 
 
@@ -89,7 +88,7 @@ def test_action_edges_keep_height_and_head_with_stand():
     stand = _read("아리아", "stand_0")
     for name in ("hair_0", "hair_29", "surprise_0", "surprise_29", "pet_0", "pet_29", "stretch_0", "stretch_29",
                  "drag_0", "land_39", "crouch_0", "rise_29", "motion_water_0", "motion_water_29",
-                 "motion_wreath_0", "motion_wreath_29", "crouch2_0", "rise2_29",
+                 "motion_wreath_0", "motion_wreath_29",
                  "talk_a_base_0", "talk_b_base_0", "happy_0"):
         other = _read("아리아", name)
         assert abs(_alpha_h(other) / _alpha_h(stand) - 1) <= 0.03, name
@@ -101,7 +100,7 @@ def test_anchors_put_reference_frames_on_stand_feet():
     anchors = json.loads((AA / "anchors.json").read_text(encoding="utf-8"))
     ref = shape(_read("아리아", "stand_0"), (0, 0))
     for name in ("pet_0", "drag_0", "land_39", "crouch_0", "rise_29", "stretch_0", "motion_water_0", "happy_0",
-                 "motion_wreath_0", "crouch2_0", "rise2_29"):
+                 "motion_wreath_0"):
         got = shape(_read("아리아", name), tuple(anchors.get(name, (0, 0))))
         assert abs(got.foot_y - ref.foot_y) <= 1 and abs(got.foot_x - ref.foot_x) <= 1, (name, got.foot_y, got.foot_x)
 
@@ -136,28 +135,23 @@ def test_stage_75_wreath_back_in_idle_candidates():
     assert mo.unlocked("아리아", 75, frames) == {"motion_water": 1.0, "motion_wreath": 2.0}
 
 
-def test_corner_picks_one_of_two_sitting_poses_and_rises_the_same_way():
-    """구석에 갈 때마다 머리 안기(A12)·옆으로 앉기(A16) 중 무작위, 일어날 때 같은 쪽(A13·A17), 앉아서 알아챔은 그때 장."""
-    seen = {}
-    for seed in range(12):
+def test_corner_has_one_sitting_pose_for_now():
+    """구석은 늘 머리 다발 안기(A12 → A13) — 두 번째 자세(무릎앉기)는 새로 그리는 동안 뺌(사용자 11-30). 앱 자산에도 crouch2·rise2 없음."""
+    assert not list(AA.glob("crouch2_*.webp")) and not list(AA.glob("rise2_*.webp"))
+    anchors = json.loads((AA / "anchors.json").read_text(encoding="utf-8"))
+    assert not [k for k in anchors if k.startswith(("crouch2_", "rise2_"))]
+    for seed in range(8):
         b = br.Brain(br.Floor(0, 1000, 700), rng=random.Random(seed), profile=AB, corner=(900.0, 700.0))
         b.pos = (300.0, 700.0)
         t = 0.0
         while b.state != "sit_loop" and t < 30:
             t += 0.05
             b.tick(t, True)
-        sitting = b.frame(t + 0.5)
-        alt = sitting.startswith("crouch2_")
-        assert sitting.startswith("crouch2_" if alt else "crouch_")
-        b.notify(t + 1.0)
-        held = b.frame(t + 1.05)
-        assert held.startswith("crouch2_" if alt else "crouch_")
+        assert b.frame(t + 0.5).startswith("crouch_")
         while b.state != "rise" and t < 60:
             t += 0.05
             b.tick(t, False)
-        assert b.frame(t + 0.01).startswith("rise2_" if alt else "rise_")
-        seen[alt] = True
-    assert seen == {True: True, False: True}   # 두 자세 모두 나옴
+        assert b.frame(t + 0.01).startswith("rise_")
 
 
 def test_outfits_keep_sheet_pictures_and_profile():

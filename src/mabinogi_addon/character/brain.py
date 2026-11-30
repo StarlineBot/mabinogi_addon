@@ -442,18 +442,15 @@ ARIA_V_ANIMS = {
     "sit_loop": (*_v("crouch", _r("crouch", 19, 29)), True),
     "sit_notice": (("crouch_19",), (1.2,), False),       # 그때 장 그대로(notice_holds)
     "rise": (*_v("rise", range(30)), False),
-    # 구석 두 번째 자세(옆으로 다리 모아 앉기, 기획 11-29): 구석에 갈 때마다 머리 안기와 이 자세 중 무작위, 일어날 때 같은 쪽
-    "crouch2": (*_v("crouch2", range(23)), False),               # 다시 그린 A16(11-29): 0 = 서 있기, 0~22 앉기
-    "sit_loop2": (*_v("crouch2", _r("crouch2", 23, 29)), True),  # 23~29 왕복
-    "sit_notice2": (("crouch2_23",), (1.2,), False),
-    "rise2": (*_v("rise2", range(30)), False),
+    # 구석 두 번째 자세(crouch2·sit_loop2·sit_notice2·rise2)는 뺌(사용자 11-30 '옆으로 앉기가 아니라 무릎앉기라서 폐기하고 새로') —
+    # 새 자세가 들어오면 여기 다시 넣으면 Brain._sit_alt 장치가 그대로 무작위로 고름
 }
 ARIA_V_TALK = (talk_set("talk_a_"), talk_set("talk_b_"))   # 팔 내린 말하기(가)·두 손 모은 말하기(나) — 말 한 번마다 무작위
 ARIA_V_ANIMS.update(_talk_anims(ARIA_V_TALK))
 ARIA = Profile(ARIA_V_ANIMS,
                {"surprise": "stand", "land": "stand", "pet_in": "pet_loop", "pet_out": "stand", "alert": "stand",
                 "crouch": "sit_loop", "sit_notice": "sit_loop", "rise": "stand", "talk_end": "stand", "stretch": "stand",
-                "hairstroke": "stand", "crouch2": "sit_loop2", "sit_notice2": "sit_loop2", "rise2": "stand"},
+                "hairstroke": "stand"},
                ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="hairstroke", idle_laps=(1, 1),
                walk_speed=ARIA_V_WALK_SPEED, talk_sets=ARIA_V_TALK, rare_extra="stretch", notice_holds=True,
                scale=ARIA_V_SCALE)

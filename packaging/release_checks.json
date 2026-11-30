@@ -1,74 +1,49 @@
 {
-  "version": "0.63.1",
+  "version": "0.63.2",
   "tests": [
-    "tests/test_affinity_v2.py",
     "tests/test_aria_video.py",
     "tests/test_character.py",
-    "tests/test_ciel_coming_soon.py",
-    "tests/test_config_buffs.py",
-    "tests/test_dare_video.py",
-    "tests/test_drag_steady.py",
-    "tests/test_feature_usage.py",
-    "tests/test_gen_tts.py",
-    "tests/test_ian_video.py",
-    "tests/test_lena_video.py",
     "tests/test_qa_frame_check.py",
     "tests/test_release_candidate.py",
     "tests/test_release_checks.py",
     "tests/test_release_notes.py",
     "tests/test_release_notes_trigger.py",
-    "tests/test_starline_video.py",
     "tests/test_windows_ci.py"
   ],
   "coverage": {
-    "src/mabinogi_addon/assets/characters/시엘/card.png": {
+    "src/mabinogi_addon/character/brain.py": {
       "tests": [
-        "tests/test_ciel_coming_soon.py",
-        "tests/test_character.py"
-      ],
-      "reason": "시엘 카드 정수리까지 그린 판(0.63.0 사용자 제보 '시엘 머리가 잘렸어', 사용자 'C — 정수리까지'·'좋고') 438×547, 맨 윗줄 불투명 0"
-    },
-    "tests/test_ciel_coming_soon.py": {
-      "tests": [
-        "tests/test_ciel_coming_soon.py"
-      ],
-      "reason": "카드 맨 윗줄 불투명 20화소 이하"
-    },
-    "src/mabinogi_addon/config.py": {
-      "tests": [
+        "tests/test_aria_video.py",
         "tests/test_character.py",
-        "tests/test_config_buffs.py",
-        "tests/test_feature_usage.py"
+        "tests/test_qa_frame_check.py"
       ],
-      "reason": "목소리 팩 voice.v=2 — 예전 '부드러운 남성'·'차분한 남성' → 이안 '차분한 남성' 한 번 옮김(사용자 11-30 이안 차분한 남성·시엘 부드러운 남성)"
+      "reason": "아리아 구석 두 번째 자세(crouch2·sit_loop2·sit_notice2·rise2) 뺌(사용자 11-30 '무릎앉기라 폐기하고 새로', '다음 버전에서 빼기'): brain ARIA_V_ANIMS·next 표, build_aria_video FOLDERS, 앱 webp 60장·anchors. _sit_alt 장치는 남김(2짝 anims 없으면 안 탐)"
     },
-    "src/mabinogi_addon/character/roster.py": {
+    "scripts/build_aria_video.py": {
       "tests": [
-        "tests/test_character.py",
-        "tests/test_ciel_coming_soon.py",
-        "tests/test_affinity_v2.py"
+        "tests/test_aria_video.py",
+        "tests/test_qa_frame_check.py"
       ],
-      "reason": "이안 pack '차분한 남성', 시엘 pack '부드러운 남성'(coming_soon)"
+      "reason": "아리아 구석 두 번째 자세(crouch2·sit_loop2·sit_notice2·rise2) 뺌(사용자 11-30 '무릎앉기라 폐기하고 새로', '다음 버전에서 빼기'): brain ARIA_V_ANIMS·next 표, build_aria_video FOLDERS, 앱 webp 60장·anchors. _sit_alt 장치는 남김(2짝 anims 없으면 안 탐)"
     },
-    "src/mabinogi_addon/ui/notifier.py": {
+    "src/mabinogi_addon/assets/characters/아리아/anchors.json": {
       "tests": [
-        "tests/test_character.py",
-        "tests/test_gen_tts.py"
+        "tests/test_aria_video.py"
       ],
-      "reason": "list_voice_packs가 준비 중 캐릭터 팩(시엘) 뺌"
+      "reason": "crouch2·rise2 항목 지움"
     },
-    "tests/test_character.py": {
+    "tests/test_aria_video.py": {
       "tests": [
-        "tests/test_character.py"
+        "tests/test_aria_video.py"
       ],
-      "reason": "이안 팩·옮기기·시엘 팩 못 고름 · 게임 중 높이 놓기 5명·예전 공중 구석 바닥에 앉기 · 게임 안팎 오가기 내내 바닥(보충 제보)"
+      "reason": "아리아 구석 한 자세·자산 없음"
     },
     "src/mabinogi_addon/assets/release_notes.md": {
       "tests": [
         "tests/test_release_notes.py",
         "tests/test_release_notes_trigger.py"
       ],
-      "reason": "v0.63.1 노트 — 시엘 카드 머리 잘림 · '게임 중에 캐릭터를 옮겨 놓으면 떨어진 뒤 가까운 구석으로 가서 앉아요.' · 'Starline에게 새 대기 동작이 생겼어요.'"
+      "reason": "v0.63.2 노트"
     },
     "packaging/release_checks.json": {
       "tests": [
@@ -76,63 +51,13 @@
         "tests/test_release_candidate.py",
         "tests/test_windows_ci.py"
       ],
-      "reason": "0.63.1 검사 경계"
+      "reason": "0.63.2 검사 경계"
     },
     "tests/test_release_checks.py": {
       "tests": [
         "tests/test_release_checks.py"
       ],
-      "reason": "0.63.1 현재 경계 계약"
-    },
-    "src/mabinogi_addon/character/brain.py": {
-      "tests": [
-        "tests/test_aria_video.py",
-        "tests/test_character.py",
-        "tests/test_dare_video.py",
-        "tests/test_drag_steady.py",
-        "tests/test_ian_video.py",
-        "tests/test_lena_video.py",
-        "tests/test_starline_video.py"
-      ],
-      "reason": "게임 중 놓기(사용자 11-30 '근처 구석으로 가게 해줘'): 놓은 자리를 구석으로 저장하지 않음 — corner 지우고 놓은 x 기준 가까운 화면 끝(_pick_edge), 공중이면 fall → land → 걸어가 앉기, corner_saved 없음, 게임 중 착지 대사 없음 · will_fall 게임 중에도(놓는 순간 튐 보정) · Starline 새 대기 '힘 폭주 → 장난이야'(기획 11-30, 사용자 '버그 수정하고 같이'): 15_대기_힘폭주장난 30장 → rampage_0~29, anchors (7,1), idle_variants laugh·chin·rampage(넷 중 무작위) · 힘 폭주 대사(사용자 11-30): lines.json 'rampage' 한 줄 — 말풍선 30자 한도라 사용자 원문 띄어쓰기 '주체할수'(30자), brain Profile.idle_say {'rampage': (2, 'rampage')} — 2번 장에서 한 번, 동작은 안 끊김(talk가 False), '라고'가 15번 장"
-    },
-    "tests/test_drag_steady.py": {
-      "tests": [
-        "tests/test_drag_steady.py"
-      ],
-      "reason": "게임 중 놓는 순간 머리끝 튐 6px 안"
-    },
-    "src/mabinogi_addon/ui/character_controller.py": {
-      "tests": [
-        "tests/test_character.py"
-      ],
-      "reason": "예전 저장 구석(config character.corner)을 읽지·저장하지 않음 — 게임 중 앉는 자리는 늘 가까운 끝"
-    },
-    "scripts/build_starline_video.py": {
-      "tests": [
-        "tests/test_starline_video.py",
-        "tests/test_qa_frame_check.py"
-      ],
-      "reason": "Starline 새 대기 '힘 폭주 → 장난이야'(기획 11-30, 사용자 '버그 수정하고 같이'): 15_대기_힘폭주장난 30장 → rampage_0~29, anchors (7,1), idle_variants laugh·chin·rampage(넷 중 무작위)"
-    },
-    "src/mabinogi_addon/assets/characters/Starline/anchors.json": {
-      "tests": [
-        "tests/test_starline_video.py"
-      ],
-      "reason": "rampage 놓는 자리"
-    },
-    "tests/test_starline_video.py": {
-      "tests": [
-        "tests/test_starline_video.py"
-      ],
-      "reason": "대기 넷 중 무작위·rampage 키·좌우 끝 · 힘 폭주 대사 2번 장 한 번·끝까지 재생"
-    },
-    "src/mabinogi_addon/assets/characters/Starline/lines.json": {
-      "tests": [
-        "tests/test_starline_video.py",
-        "tests/test_character.py"
-      ],
-      "reason": "힘 폭주 대사(사용자 11-30): lines.json 'rampage' 한 줄 — 말풍선 30자 한도라 사용자 원문 띄어쓰기 '주체할수'(30자), brain Profile.idle_say {'rampage': (2, 'rampage')} — 2번 장에서 한 번, 동작은 안 끊김(talk가 False), '라고'가 15번 장"
+      "reason": "0.63.2 현재 경계 계약"
     }
   }
 }
