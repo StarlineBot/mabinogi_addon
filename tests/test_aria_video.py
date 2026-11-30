@@ -62,8 +62,8 @@ def test_mapping_matches_plan_table():
     assert AB.notice_holds and AB.idle_extra == "hairstroke" and AB.rare_extra == "stretch"
     assert [s["base"] for s in AB.talk_sets] == ["talk_a_base_0", "talk_b_base_0"]
     water, wreath = mo.of("아리아")
-    assert (water.stage, water.count, water.frame, dict(water.hold)) == (25, 30, 0.1, {25: 1.2})
-    assert (wreath.stage, wreath.count, wreath.frame, dict(wreath.hold), wreath.loop) == (75, 30, 0.1, {23: 1.2}, None)
+    assert (water.stage, water.count, water.frame, dict(water.hold)) == (25, 30, 0.1, {23: 2.0})
+    assert (wreath.stage, wreath.count, wreath.frame, dict(wreath.hold), wreath.loop) == (75, 30, 0.1, {23: 2.0}, None)
     assert not {"crouch2", "sit_loop2", "sit_notice2", "rise2"} & set(AB.anims)   # 두 번째 자세 뺌(사용자 11-30)
     assert [m.key for m in mo.of("아리아", True)] == ["motion_water", "motion_wreath"]   # 착장은 예전 그대로
 

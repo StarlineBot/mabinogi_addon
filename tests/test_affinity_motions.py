@@ -276,20 +276,20 @@ def test_grimoire_clench_and_slam_frames_hold():
 
 
 def test_water_holds_showing_can_and_pot():
-    """사용자 11-26: 아리아 물주기 — 순서는 그대로, 6번(화분·물뿌리개 들어 보이기)만 1.2초 머묾."""
-    video = mo.MOTIONS["아리아"][0]   # 영상판(11-29): 30장 0.1초, 화분 들어 보이는 25번 1.2초
+    """사용자 11-26·11-30: 아리아 물주기 — 순서는 그대로, 화분 들어 보이는 장만 2.0초 머묾(모든 옷 공통)."""
+    video = mo.MOTIONS["아리아"][0]   # 영상판(11-29): 30장 0.1초, 화분 들어 보이는 23번 2.0초(11-30 — 25번은 화분 치운 장)
     vseq = video.sequence(random.Random(1))
-    assert len(vseq) == 30 and {n: d for n, d in vseq if d != 0.1} == {"motion_water_25": 1.2}
+    assert len(vseq) == 30 and {n: d for n, d in vseq if d != 0.1} == {"motion_water_23": 2.0}
     water = mo.SHEET_MOTIONS["아리아"][0]   # 착장(예전 시트)
     seq = water.sequence(random.Random(1))
-    assert {n: d for n, d in seq if d != mo.FRAME} == {"motion_water_6": 1.2}
-    assert seq[0][0] == "motion_water_0" and seq[-2] == ("motion_water_6", 1.2)
+    assert {n: d for n, d in seq if d != mo.FRAME} == {"motion_water_6": 2.0}
+    assert seq[0][0] == "motion_water_0" and seq[-2] == ("motion_water_6", 2.0)
 
 
 def test_wreath_worn_frame_holds():
     """사용자 11-26(후보 #342): 아리아 화관 — 화관 쓰고 두 팔 든 5번을 2.0초 보여 줌(모든 옷 공통)."""
-    video = mo.MOTIONS["아리아"][1]   # 영상판 화관 2차(11-29): 30장 0.1초, 화관 쓰고 웃는 23번 1.2초
-    assert {n: d for n, d in video.sequence(random.Random(1)) if d != 0.1} == {"motion_wreath_23": 1.2}
+    video = mo.MOTIONS["아리아"][1]   # 영상판 화관 2차(11-29): 30장 0.1초, 화관 쓰고 웃는 23번 2.0초(11-30)
+    assert {n: d for n, d in video.sequence(random.Random(1)) if d != 0.1} == {"motion_wreath_23": 2.0}
     wreath = mo.SHEET_MOTIONS["아리아"][1]   # 착장(예전 시트)
     seq = wreath.sequence(random.Random(1))
     assert {n: d for n, d in seq if d != mo.FRAME} == {"motion_wreath_5": 2.0}

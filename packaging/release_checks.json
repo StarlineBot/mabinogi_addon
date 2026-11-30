@@ -1,6 +1,7 @@
 {
   "version": "0.63.2",
   "tests": [
+    "tests/test_affinity_motions.py",
     "tests/test_aria_video.py",
     "tests/test_character.py",
     "tests/test_qa_frame_check.py",
@@ -36,14 +37,14 @@
       "tests": [
         "tests/test_aria_video.py"
       ],
-      "reason": "아리아 구석 한 자세·자산 없음"
+      "reason": "아리아 구석 한 자세·자산 없음 · 물주기·화관 hold 2.0초"
     },
     "src/mabinogi_addon/assets/release_notes.md": {
       "tests": [
         "tests/test_release_notes.py",
         "tests/test_release_notes_trigger.py"
       ],
-      "reason": "v0.63.2 노트"
+      "reason": "v0.63.2 노트(구석 자세·물주기/화관)"
     },
     "packaging/release_checks.json": {
       "tests": [
@@ -58,6 +59,19 @@
         "tests/test_release_checks.py"
       ],
       "reason": "0.63.2 현재 경계 계약"
+    },
+    "src/mabinogi_addon/character/motions.py": {
+      "tests": [
+        "tests/test_affinity_motions.py",
+        "tests/test_aria_video.py"
+      ],
+      "reason": "아리아 물주기·화관 끝 장면 2.0초(사용자 11-30 '화관은 마지막에 화관 쓰고 좀 지속되게, 물주기도 마지막에 화분 든 게 보일 수 있게', 기본옷·착장 공통): 영상판 물주기 머무는 장 25→23(화분 든 장)·화관 23 1.2→2.0초, 시트 물주기 6번 1.2→2.0초"
+    },
+    "tests/test_affinity_motions.py": {
+      "tests": [
+        "tests/test_affinity_motions.py"
+      ],
+      "reason": "물주기·화관 머무는 장·시간"
     }
   }
 }
