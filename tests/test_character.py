@@ -992,7 +992,7 @@ def test_ian_roster_card_frames_and_heights():
     import cv2
     from mabinogi_addon.image_io import imread
 
-    ian = roster.by_pack("부드러운 남성")   # 11-25 사용자 녹음 팩(저장 키는 예전 '차분한 남성')
+    ian = roster.by_pack("차분한 남성")   # 사용자 녹음 팩(11-30 이름 '차분한 남성', 저장 키와 같음)
     assert (ian.name, ian.known, ian.has_pet, ian.color) == ("이안", True, True, "#3B5B9A")
     assert (ASSETS / ian.card).is_file() and [c.name for c in roster.ROSTER][3] == "이안"
     names = {n for frames, _t, _l in br.IAN_SHEET.anims.values() for n in frames}
@@ -1014,7 +1014,7 @@ def test_ian_lines_have_alerts_stage_lines_and_watch_click():
     assert data.character == "이안" and "click_sleep" not in data.lines
     assert set(ln.SITUATIONS) - {"click_sleep"} <= set(data.lines) and "idle_extra_click" in data.lines
     from mabinogi_addon.ui.notifier import alert_files
-    sounds = alert_files(paths.resource_dir() / "sounds" / "부드러운 남성") - {"파티 알림.mp3"}
+    sounds = alert_files(paths.resource_dir() / "sounds" / "차분한 남성") - {"파티 알림.mp3"}
     assert len(data.alerts) == 14 and sounds <= set(data.alerts)   # 11 + 투아림 2차 말풍선(11-24, 녹음은 나중)   # + 이안 인사·인사2 말풍선(11-27)
     staged = [line for items in data.lines.values() for line in items if line.stage > 0]
     assert len(staged) == 24 and [line.stage for line in data.lines["stage_up"]] == [25, 50, 75, 100]
@@ -2262,29 +2262,56 @@ def test_aria_tshirt_props_kept_and_pet_swaps(app):
     assert names <= set(shirt) and shirt["stand_0"].size() == QImage(str(TSHIRT / "stand_0.png")).size()
 
 
-# ---- 11-25 이안 새 목소리(부드러운 남성)·예전 팩은 이름 없는 후보 '자연스러운 남성'(기획 c57120b6) ----
-def test_ian_voice_pack_is_soft_male_and_keeps_saved_state(cfg):
-    """이안 카드 팩 = 부드러운 남성(인사 1·2), 저장 키는 예전 '차분한 남성' 그대로 — 예전 설정 'voice.pack=차분한 남성'은
-    이안으로 이어지고 호감도·옷도 같은 키로 읽힘."""
+# ---- 이안 목소리 팩 '차분한 남성'·시엘 '부드러운 남성'(사용자 11-30) — 예전 저장 값은 한 번만 옮김 ----
+def test_ian_voice_pack_is_calm_male_and_keeps_saved_state(cfg):
+    """이안 카드 팩 = 차분한 남성(인사 1·2), 저장 키도 '차분한 남성' — 호감도·옷이 같은 키로 이어짐."""
     import json
 
     from mabinogi_addon.ui import notifier
 
     ian = next(c for c in roster.ROSTER if c.name == "이안")
-    assert (ian.key, ian.pack) == ("차분한 남성", "부드러운 남성")
-    pack_dir = paths.resource_dir() / "sounds" / "부드러운 남성"
+    assert (ian.key, ian.pack) == ("차분한 남성", "차분한 남성")
+    pack_dir = paths.resource_dir() / "sounds" / "차분한 남성"
     assert {p.name for p in pack_dir.glob("인사*.mp3")} >= {"인사.mp3", "인사2.mp3"}
-    picks = {notifier.greeting_path("부드러운 남성", random.Random(seed)).name for seed in range(20)}
+    picks = {notifier.greeting_path("차분한 남성", random.Random(seed)).name for seed in range(20)}
     assert picks == {p.name for p in pack_dir.glob("인사*.mp3")}
     cfg.write_text(json.dumps({"voice": {"pack": "차분한 남성"},
                                "character": {"affinity": {"차분한 남성": {"value": 60, "cleared": 2}},
                                              "outfit": {"차분한 남성": "vest_tie"}}}), encoding="utf-8")
-    assert config.load_voice_pack() == "부드러운 남성" and roster.by_pack(config.load_voice_pack()) is ian
+    assert config.load_voice_pack() == "차분한 남성" and roster.by_pack(config.load_voice_pack()) is ian
     assert config.load_affinity(ian.key)["value"] == 60 and config.load_outfit(ian.key) == "vest_tie"
 
 
+@pytest.mark.parametrize("saved,want", [
+    ({"pack": "부드러운 남성"}, "차분한 남성"),            # 11-25~11-30 이안을 고른 사용자 → 이안 그대로
+    ({"pack": "차분한 남성"}, "차분한 남성"),              # 11-25 전(TTS 시절) 이안
+    ({"pack": "부드러운 남성", "v": 2}, "부드러운 남성"),    # 옮긴 뒤의 '부드러운 남성'은 시엘 팩 그대로(이안으로 안 바뀜)
+    ({"pack": "조용한 여성"}, "조용한 여성"), ({"pack": ""}, "")])
+def test_voice_pack_moved_once_to_v2(cfg, saved, want):
+    import json
+    cfg.write_text(json.dumps({"voice": saved}), encoding="utf-8")
+    assert config.load_voice_pack() == want
+    stored = json.loads(cfg.read_text(encoding="utf-8"))["voice"]
+    if saved["pack"]:
+        assert stored == {"pack": want, "v": config.VOICE_VERSION}   # 한 번 옮기면 v=2로 저장 — 다음엔 그대로 읽음
+    assert config.load_voice_pack() == want
+    config.save_voice_pack("부드러운 남성")
+    assert json.loads(cfg.read_text(encoding="utf-8"))["voice"] == {"pack": "부드러운 남성", "v": 2}
+    assert config.load_voice_pack() == "부드러운 남성"
+
+
+def test_ciel_pack_has_recordings_but_cannot_be_chosen():
+    """시엘 팩 '부드러운 남성'(녹음 14개 — 알림 12·인사 2): 설정 목록·by_pack 어디에도 안 걸림(준비 중)."""
+    from mabinogi_addon.ui import notifier
+
+    pack_dir = paths.resource_dir() / "sounds" / "부드러운 남성"
+    assert len(list(pack_dir.glob("*.mp3"))) == 14 and (pack_dir / "인사.mp3").is_file()
+    assert roster.CIEL.pack == "부드러운 남성" and roster.by_pack("부드러운 남성") is None
+    assert "부드러운 남성" not in notifier.list_voice_packs() and "차분한 남성" in notifier.list_voice_packs()
+
+
 def test_natural_male_candidate_silhouette_and_pack(app, cfg, monkeypatch):
-    """자연스러운 남성: 실루엣·??? 카드(자연스러운 여성 다음), 인사 녹음 없음(투아림 녹음으로 대신), 팩 목록에 '차분한 남성' 없음."""
+    """자연스러운 남성: 실루엣·??? 카드(자연스러운 여성 다음), 인사 녹음 없음(투아림 녹음으로 대신)."""
     from mabinogi_addon.ui import character_tab as ct
     from mabinogi_addon.ui import notifier
 
@@ -2296,7 +2323,7 @@ def test_natural_male_candidate_silhouette_and_pack(app, cfg, monkeypatch):
     assert not list(pack_dir.glob("인사*.mp3")) and len(list(pack_dir.glob("*.mp3"))) == 13
     assert notifier.greeting_path("자연스러운 남성").name == notifier.SAMPLE_FILE
     packs = notifier.list_voice_packs()
-    assert "차분한 남성" not in packs and {"부드러운 남성", "자연스러운 남성"} <= set(packs)
+    assert "부드러운 남성" not in packs and {"차분한 남성", "자연스러운 남성"} <= set(packs)   # 시엘 팩(준비 중)은 목록에 없음
     played = []
     monkeypatch.setattr(ct.CharacterTab, "_play_sample", lambda self, pack: played.append(pack))
     tab = ct.CharacterTab()
@@ -2406,7 +2433,7 @@ def test_every_pack_sound_has_a_bubble():
 
 
 @pytest.mark.parametrize("pack,text", [("장난스러운 남성", "…응? 날 부른 건가? 크크"), ("부드러운 여성", "헤헤, 불러 줘서 고마워~"),
-                                       ("부드러운 남성", "일정 관리는 맡겨 주십시오.")])
+                                       ("차분한 남성", "일정 관리는 맡겨 주십시오.")])
 def test_greeting_preview_shows_bubble(app, tmp_path, monkeypatch, pack, text):
     """동행 탭 카드 인사(미리듣기) → 알아챔 그림과 함께 말풍선(녹음 문장)."""
     from mabinogi_addon.ui import character_controller as cc

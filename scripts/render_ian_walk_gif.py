@@ -19,7 +19,7 @@ from scripts.render_pet_gif import FPS, H, OUT, TASKBAR, W, Clock, compose  # no
 
 def main() -> None:
     QApplication.instance() or QApplication([])
-    ian = roster.by_pack("부드러운 남성")
+    ian = roster.by_pack("차분한 남성")
     shots = []
     for outfit in ("", "vest_tie"):
         clock = Clock()
