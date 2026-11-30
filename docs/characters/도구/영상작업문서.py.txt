@@ -98,14 +98,34 @@ V2V_PROMPT = "\n".join([
     "- 배경은 초록 단색 그대로",
 ])
 V2V_EXTRA = {
-    "08_깨기": "- 자세·손 위치도 영상 그대로 — 눈을 비비던 손을 내리고 끝에 일어나 서서 두 팔을 옆으로 내린 자세로 끝나(쪼그린 채 끝내지 마)",
-    "09_엎드려깨기": "- 자세·손 위치도 영상 그대로 — 눈 비빌 때 손은 눈에, 끝에 일어나 서서 두 팔을 옆으로 내린 자세로 끝나(주먹 쥐고 들지 마)",   # 11-29 1차 결과에서 표정이 바뀐 동작 — 그 부분만 글에 더함
     "02_놀람": "- 표정도 영상 그대로 — 놀라서 눈을 크게 뜨고 입을 동그랗게 벌린 얼굴(웃는 입으로 바꾸지 마)",
     "05_떨어지기착지": "- 키·다리 길이·머리 높이도 끝까지 영상 그대로 — 마지막에 서 있을 때 키가 커지거나 다리가 길어지지 않게, 눈물은 그리지 마",
     "07_엎드려자기": "- 표정도 영상 그대로 — 처음부터 눈을 감은 채 졸고 있어(눈을 뜨지 마)",
 }
-V2V_NOTE = {"08_깨기": "> 1차 결과(`결과/08_깨기.mp4`)는 윤곽은 같은데 **끝에 일어나지 않고 쪼그린 채 눈을 비비며 끝남**(원본은 26장부터 일어나 섬) — 서 있기로 넘어갈 때 튐. 비교 `결과/깨기_자세다름.png`. 위 글 끝에서 둘째 줄을 더함. 받은 영상은 `결과/08_깨기.mp4`에 덮어쓰기.",
- "09_엎드려깨기": "> 1차 결과(`결과/09_엎드려깨기.mp4`)는 일어나는 높이는 같은데 **눈 비비는 대신 주먹을 쥐고 들고, 끝도 주먹 든 자세**(원본은 팔 내리고 섬) — 서 있기로 넘어갈 때 튐. 비교 `결과/깨기_자세다름.png`. 위 글 끝에서 둘째 줄을 더함. 받은 영상은 `결과/09_엎드려깨기.mp4`에 덮어쓰기.","05_떨어지기착지": "> 영상 파일은 새 원본 착지(D16 통과)로 바뀜. 직전 결과(`결과/05_떨어지기착지_새원본.mp4`)는 0~3초가 원본과 같은데(겹침 0.97~0.99) 마지막 0.8초 키가 약 7% 커짐(다리가 길어짐) → 서 있기로 넘어갈 때 튐. 위 글 끝에서 둘째 줄을 더함. 받은 영상은 `결과/05_떨어지기착지.mp4`로."}
+V2V_EN = {   # 11-30 사용자가 붙여 준 Flow 요령(영문·표정/동작 시간대별로 다시 적기·카메라 고정) — 1차에서 동작이 틀어진 둘에 적용
+    "08_깨기": "\n".join(["Video-to-video edit. Keep the exact same character identity, chibi proportions, face, facial expressions, hair, horns, wings, halo ring above the head, X-shaped hair pin, size, position and frame-by-frame motion from the input video. Only replace the outfit.",
+    "New outfit (exactly as in the attached image): a near-black dark purple dress with a lavender frilled collar, lavender ribbon, lavender frilled cuffs and hem, a small gold cross necklace, white socks and black ribbon slippers. The skirt ends above the knees so the white socks show. Same length and same colours as the attached image.",
+    "Re-state the motion exactly as in the input video:",
+    "- 0.0-0.6s: sitting on the floor hugging her knees, eyes closed, dozing",
+    "- 0.6-1.2s: slowly opens her eyes and raises both hands to her face",
+    "- 1.2-2.4s: still crouching, rubs both eyes with both fists; yawns with an open mouth around 1.8-2.0s",
+    "- 2.4-2.6s: lowers both hands, eyes open, still crouching",
+    "- 2.6-3.0s: stands up and ends standing straight with both arms down at her sides, sleepy half-open eyes (do not stay crouched)",
+    "Static locked-off camera, identical framing and scale throughout. Keep the plain green background.",
+    ]),
+    "09_엎드려깨기": "\n".join(["Video-to-video edit. Keep the exact same character identity, chibi proportions, face, facial expressions, hair, horns, wings, halo ring above the head, X-shaped hair pin, size, position and frame-by-frame motion from the input video. Only replace the outfit.",
+    "New outfit (exactly as in the attached image): a near-black dark purple dress with a lavender frilled collar, lavender ribbon, lavender frilled cuffs and hem, a small gold cross necklace, white socks and black ribbon slippers. The skirt ends above the knees so the white socks show. Same length and same colours as the attached image.",
+    "Re-state the motion exactly as in the input video:",
+    "- 0.0-0.5s: lying face down on the floor, asleep",
+    "- 0.5-1.0s: pushes herself up with her arms into a kneeling sit",
+    "- 1.0-2.3s: kneeling, rubs both eyes with both fists (hands on her eyes, not raised fists); yawns with an open mouth around 2.0s",
+    "- 2.3-2.5s: lowers both hands, eyes open, still kneeling",
+    "- 2.5-3.0s: stands up and ends standing straight with both arms down at her sides (no raised fists)",
+    "Static locked-off camera, identical framing and scale throughout. Keep the plain green background.",
+    ]),
+}
+V2V_NOTE = {"08_깨기": "> 1차 결과(`결과/08_깨기.mp4`)는 윤곽은 같은데 **끝에 일어나지 않고 쪼그린 채 눈을 비비며 끝남**(원본은 26장부터 일어나 섬) — 서 있기로 넘어갈 때 튐. 비교 `결과/깨기_자세다름.png`. 이번 글은 **영문**(Flow가 영문을 더 잘 따른다는 요령) + 원본 동작을 시간대별로 다시 적음. 받은 영상은 `결과/08_깨기.mp4`에 덮어쓰기.",
+ "09_엎드려깨기": "> 1차 결과(`결과/09_엎드려깨기.mp4`)는 일어나는 높이는 같은데 **눈 비비는 대신 주먹을 쥐고 들고, 끝도 주먹 든 자세**(원본은 팔 내리고 섬) — 서 있기로 넘어갈 때 튐. 비교 `결과/깨기_자세다름.png`. 이번 글은 **영문** + 원본 동작을 시간대별로 다시 적음. 받은 영상은 `결과/09_엎드려깨기.mp4`에 덮어쓰기.","05_떨어지기착지": "> 영상 파일은 새 원본 착지(D16 통과)로 바뀜. 직전 결과(`결과/05_떨어지기착지_새원본.mp4`)는 0~3초가 원본과 같은데(겹침 0.97~0.99) 마지막 0.8초 키가 약 7% 커짐(다리가 길어짐) → 서 있기로 넘어갈 때 튐. 위 글 끝에서 둘째 줄을 더함. 받은 영상은 `결과/05_떨어지기착지.mp4`로."}
 CODE = {"다래": "D", "레나": "L", "이안": "I", "아리아": "A"}
 SIDE = {"다래": "다래_영상시작_옆모습2.png"}   # 다래 지금 옆모습은 링이 끊김 — 다시 그린 그림 이름(QA 11-28)
 
@@ -181,7 +201,8 @@ def section(ch):
             vdir = "assets/다래/의상/프릴 잠옷 원피스/영상편집"
             out += ["| 영상 파일(받아서 끌어다 넣기) | 참고 그림(모든 동작 같은 그림) |", "|---|---|",
                     f"| [{act}.mp4](<{vdir}/{act}.mp4>) | " + img(f"{vdir}/0_기준옷.png", "기준 옷") + " |", "", "```", V2V_PROMPT.replace("\n- 배경은", ("\n" + V2V_EXTRA[act] if act in V2V_EXTRA else "") + "\n- 배경은"), "```", ""]
-            if act in V2V_EXTRA: out[-4:-4] = [V2V_NOTE.get(act, f"> 1차 결과는 옷·움직임은 맞는데 표정이 바뀜(`결과/표정바뀐곳.png`) — 위 글 끝에서 둘째 줄을 더함. 받은 영상은 `결과/{act}.mp4`에 덮어쓰기."), ""]
+            if act in V2V_EN: out[-3] = V2V_EN[act]
+            if act in V2V_EXTRA or act in V2V_EN: out[-4:-4] = [V2V_NOTE.get(act, f"> 1차 결과는 옷·움직임은 맞는데 표정이 바뀜(`결과/표정바뀐곳.png`) — 위 글 끝에서 둘째 줄을 더함. 받은 영상은 `결과/{act}.mp4`에 덮어쓰기."), ""]
             continue
         if kind == "sidefix":
             out += ["**먼저 이것부터**(사용자 11-28 '걷기 새로 그려야겠어 링이 완전하게 — 배포는 지금 것으로') — 지금 옆모습 그림부터 링이 날개에서 뿔에 닿는 곳에서 끊겨 있어 걷기 영상도 그대로 따라 그려짐. 링만 고친 옆모습을 먼저 받고, 그 그림으로 걷기를 다시 만듭니다.", "",
