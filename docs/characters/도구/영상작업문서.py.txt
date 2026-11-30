@@ -202,7 +202,8 @@ def o50_v2v(ch):
     name, he, his, desc = OUTFIT50[ch]
     return "\n".join([
         "Video-to-video edit of a cartoon mascot. Change only the outfit; everything else stays exactly as in the input video: identity, face, expressions, hair, hair accessories, size, position, camera, and the frame-by-frame motion and timing. Do not add hands, objects or anything new.",
-        f"New outfit, exactly as in the attached image: {desc}. Same design, length and colours as the attached image.",
+        f"New outfit, exactly as in the attached image: {desc}. Same design and colours as the attached image.",
+        f"Use the attached image only for the clothes. {his.capitalize()} body, height, leg length and head size stay exactly as in the input video in every frame — {his} shoes stay at the same height on screen as the input video (do not make the legs longer).",
         "Static camera, identical framing and scale. Plain green background."])
 CODE = {"다래": "D", "레나": "L", "이안": "I", "아리아": "A"}
 SIDE = {"다래": "다래_영상시작_옆모습2.png"}   # 다래 지금 옆모습은 링이 끊김 — 다시 그린 그림 이름(QA 11-28)
@@ -328,7 +329,7 @@ def section(ch):
             continue
         elif kind == "o50v2v":
             nm = OUTFIT50[ch][0]; d = f"assets/{ch}/의상/{nm}/영상편집"
-            out += ["1단계가 통과하면 기획이 그 그림을 `4_옷입은_서있기.png`로 넣음. Flow → **Agent 켜기** → 영상 파일 끌어다 넣기 + 참고 그림 넣기 → 회색 상자 붙여 넣고 만들기.", "",
+            out += (["> 11-30 레나 1판: 옷은 맞는데 다리가 약 30px(키의 3.5%) 길어져 발이 아래로 내려감 — 참고 그림(1단계 결과)의 긴 다리를 따라감. 글에 '그림은 옷만, 몸·키·다리 길이·신발 높이는 영상 그대로'를 더함(세 캐릭터 모두). 받은 영상은 `결과/0_서있기.mp4`에 덮어쓰기.", ""] if ch == "레나" else []) + ["1단계가 통과하면 기획이 그 그림을 `4_옷입은_서있기.png`로 넣음. Flow → **Agent 켜기** → 영상 파일 끌어다 넣기 + 참고 그림 넣기 → 회색 상자 붙여 넣고 만들기.", "",
                     "| 영상 파일(받아서 끌어다 넣기) | 참고 그림 |", "|---|---|",
                     f"| [0_기본옷_서있기.mp4](<{d}/0_기본옷_서있기.mp4>) — 지금 앱 서 있기(6초, 같은 동작 2번) | " + (img(d + '/4_옷입은_서있기.png', '옷 입은 서 있기') if (R / d / '4_옷입은_서있기.png').exists() else "(1단계 통과 뒤 기획이 넣음)") + " |", "", "```", o50_v2v(ch), "```", ""]
             continue
