@@ -43,6 +43,10 @@ def test_card_art_is_upper_body_at_card_ratio(app):
     from PySide6.QtGui import QPixmap
     art = QPixmap(str(paths.resource_dir() / "characters" / roster.CIEL.card))
     assert (art.width(), art.height()) == (438, 547)   # 상반신을 폭 438로, 카드 칸 4:5에 맞춰 아래를 자름(늘이지 않음)
+    # 0.63.1(사용자 제보 '시엘 머리가 잘렸어'): 정수리까지 그린 판 — 맨 윗줄 불투명 20화소 이하(옛 판 269~277)
+    image = art.toImage()
+    top = sum(1 for x in range(image.width()) if image.pixelColor(x, 0).alpha() > 200)
+    assert top <= 20, top
 
 
 def _release(widget):

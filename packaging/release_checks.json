@@ -1,17 +1,12 @@
 {
-  "version": "0.63.0",
+  "version": "0.63.1",
   "tests": [
     "tests/test_affinity_v2.py",
-    "tests/test_aria_video.py",
     "tests/test_character.py",
     "tests/test_ciel_coming_soon.py",
-    "tests/test_dare_video.py",
-    "tests/test_drag_steady.py",
-    "tests/test_ian_video.py",
-    "tests/test_lena_video.py",
-    "tests/test_outfit_v2_frames.py",
-    "tests/test_pet_window_probe.py",
-    "tests/test_qa_frame_check.py",
+    "tests/test_config_buffs.py",
+    "tests/test_feature_usage.py",
+    "tests/test_gen_tts.py",
     "tests/test_release_candidate.py",
     "tests/test_release_checks.py",
     "tests/test_release_notes.py",
@@ -19,172 +14,68 @@
     "tests/test_windows_ci.py"
   ],
   "coverage": {
-    "scripts/build_lena_video.py": {
+    "src/mabinogi_addon/assets/characters/시엘/card.png": {
       "tests": [
-        "tests/test_lena_video.py",
-        "tests/test_qa_frame_check.py"
+        "tests/test_ciel_coming_soon.py",
+        "tests/test_character.py"
       ],
-      "reason": "레나 연구실 차림 영상판(기획 11-30, 다래 프릴 잠옷과 같은 방식): build_lena_video.build(LAB_SRC, LAB_OUT, colors=True) 318장, 옛 시트 장 지움(card.png만), 빠진 장 0, 머리·피부 폴더마다 서기에. 말하기 TALK_OVERRIDE(lab): m2 15(11은 눈 감음)·emph/alert 20(13은 머리끝이 발 높이)"
+      "reason": "시엘 카드 정수리까지 그린 판(0.63.0 사용자 제보 '시엘 머리가 잘렸어', 사용자 'C — 정수리까지'·'좋고') 438×547, 맨 윗줄 불투명 0"
     },
-    "scripts/qa_frame_check.py": {
+    "tests/test_ciel_coming_soon.py": {
       "tests": [
-        "tests/test_qa_frame_check.py",
-        "tests/test_lena_video.py"
+        "tests/test_ciel_coming_soon.py"
       ],
-      "reason": "레나 영상판 착장 원본 비교(lab, 말하기 고르기 장 착장별)"
+      "reason": "카드 맨 윗줄 불투명 20화소 이하"
     },
-    "scripts/build_outfit_frames.py": {
+    "src/mabinogi_addon/config.py": {
       "tests": [
-        "tests/test_outfit_v2_frames.py"
+        "tests/test_character.py",
+        "tests/test_config_buffs.py",
+        "tests/test_feature_usage.py"
       ],
-      "reason": "레나 lab 시트 빌드 뺌(영상판으로)"
+      "reason": "목소리 팩 voice.v=2 — 예전 '부드러운 남성'·'차분한 남성' → 이안 '차분한 남성' 한 번 옮김(사용자 11-30 이안 차분한 남성·시엘 부드러운 남성)"
     },
-    "src/mabinogi_addon/assets/characters/레나/outfits/lab/anchors.json": {
+    "src/mabinogi_addon/character/roster.py": {
       "tests": [
-        "tests/test_lena_video.py"
+        "tests/test_character.py",
+        "tests/test_ciel_coming_soon.py",
+        "tests/test_affinity_v2.py"
       ],
-      "reason": "연구실 차림 놓는 자리"
+      "reason": "이안 pack '차분한 남성', 시엘 pack '부드러운 남성'(coming_soon)"
     },
-    "tests/test_lena_video.py": {
+    "src/mabinogi_addon/ui/notifier.py": {
       "tests": [
-        "tests/test_lena_video.py"
+        "tests/test_character.py",
+        "tests/test_gen_tts.py"
       ],
-      "reason": "lab 영상판 장 빠짐 0·로더·말하기 고르기·머리색"
+      "reason": "list_voice_packs가 준비 중 캐릭터 팩(시엘) 뺌"
     },
-    "tests/test_outfit_v2_frames.py": {
+    "tests/test_character.py": {
       "tests": [
-        "tests/test_outfit_v2_frames.py"
+        "tests/test_character.py"
       ],
-      "reason": "lab은 시트 착장 표·걷기 얼굴 테스트에서 뺌"
+      "reason": "이안 팩·옮기기·시엘 팩 못 고름"
     },
     "src/mabinogi_addon/assets/release_notes.md": {
       "tests": [
         "tests/test_release_notes.py",
         "tests/test_release_notes_trigger.py"
       ],
-      "reason": "v0.63.0 노트 — 시엘 모습 공개(시기 약속 없음, 사용자 11-30), 못 여는 착장(lab) 줄 없음(노트 규칙 11-30) · 조용히 다듬은 것 '어색했던 모션을 수정했어요'(잡을 때 튐) · '캐릭터가 다른 창 뒤로 숨어 사라지던 문제를 고쳤어요.'"
+      "reason": "v0.63.1 노트 — 시엘 카드 머리 잘림 고침(팩 이름은 보이는 변화 없어 노트 없음)"
     },
     "packaging/release_checks.json": {
       "tests": [
-        "tests/test_release_candidate.py",
         "tests/test_release_checks.py",
+        "tests/test_release_candidate.py",
         "tests/test_windows_ci.py"
       ],
-      "reason": "0.63.0 검사 경계"
+      "reason": "0.63.1 검사 경계"
     },
     "tests/test_release_checks.py": {
       "tests": [
         "tests/test_release_checks.py"
       ],
-      "reason": "0.63.0 현재 경계 계약"
-    },
-    "src/mabinogi_addon/character/roster.py": {
-      "tests": [
-        "tests/test_ciel_coming_soon.py",
-        "tests/test_character.py",
-        "tests/test_affinity_v2.py"
-      ],
-      "reason": "시엘 '준비 중' 카드(기획 11-30, 사용자 '컨셉 이미지만 공개하고 선택 안 되게끔'·'상반신만'·B안): roster.CIEL(coming_soon, 아리아 뒤, 팩 없음) — by_pack·호감도 줄어들기는 playable()만. 카드: 늘 검정 덮개 150, 이름은 그대로, 바 자리 '준비 중' 칸(#111, 다크는 테두리 한 줄), 누름·올림·서랍·적용·편집기 없음, 금지 커서·툴팁 '준비 중이에요'. 그림 시엘_상반신.webp → 438×547(카드 4:5, 아래 자름)"
-    },
-    "src/mabinogi_addon/ui/character_tab.py": {
-      "tests": [
-        "tests/test_ciel_coming_soon.py",
-        "tests/test_character.py"
-      ],
-      "reason": "시엘 '준비 중' 카드(기획 11-30, 사용자 '컨셉 이미지만 공개하고 선택 안 되게끔'·'상반신만'·B안): roster.CIEL(coming_soon, 아리아 뒤, 팩 없음) — by_pack·호감도 줄어들기는 playable()만. 카드: 늘 검정 덮개 150, 이름은 그대로, 바 자리 '준비 중' 칸(#111, 다크는 테두리 한 줄), 누름·올림·서랍·적용·편집기 없음, 금지 커서·툴팁 '준비 중이에요'. 그림 시엘_상반신.webp → 438×547(카드 4:5, 아래 자름)"
-    },
-    "src/mabinogi_addon/ui/character_controller.py": {
-      "tests": [
-        "tests/test_ciel_coming_soon.py",
-        "tests/test_character.py",
-        "tests/test_affinity_v2.py"
-      ],
-      "reason": "_decay_all은 고를 수 있는 캐릭터만(roster.playable)"
-    },
-    "src/mabinogi_addon/assets/characters/시엘/card.png": {
-      "tests": [
-        "tests/test_ciel_coming_soon.py",
-        "tests/test_character.py"
-      ],
-      "reason": "시엘 상반신 카드 438×547"
-    },
-    "tests/test_character.py": {
-      "tests": [
-        "tests/test_character.py"
-      ],
-      "reason": "카드 순서·개수에 시엘"
-    },
-    "scripts/drag_steady.py": {
-      "tests": [
-        "tests/test_drag_steady.py"
-      ],
-      "reason": "잡을 때 위로 튀어 오름(사용자 11-30 '다래, 아리아는 잡으면 점프하듯 위로 튀어올라'): scripts/drag_steady — 다래(기본·프릴)·아리아·이안 drag_in 장마다 머리끝을 서기 높이로, drag 반복은 평균만큼(출렁임 유지) anchors 세로값만 고침(그림 그대로), 잡는 동안 머리끝 서기 대비 화면 ±6px. 놓을 때 pet_window._keep_head_on_release로 떨어지는 장 머리끝을 끌기 장 자리에(펫 자리 내림)"
-    },
-    "src/mabinogi_addon/ui/pet_window.py": {
-      "tests": [
-        "tests/test_character.py",
-        "tests/test_drag_steady.py",
-        "tests/test_pet_window_probe.py"
-      ],
-      "reason": "잡을 때 위로 튀어 오름(사용자 11-30 '다래, 아리아는 잡으면 점프하듯 위로 튀어올라'): scripts/drag_steady — 다래(기본·프릴)·아리아·이안 drag_in 장마다 머리끝을 서기 높이로, drag 반복은 평균만큼(출렁임 유지) anchors 세로값만 고침(그림 그대로), 잡는 동안 머리끝 서기 대비 화면 ±6px. 놓을 때 pet_window._keep_head_on_release로 떨어지는 장 머리끝을 끌기 장 자리에(펫 자리 내림) · 펫 창이 보통 창 아래로 밀림(QA 11-30 문의 90be82 — TOPMOST 비트는 켜졌는데 탐색기·Gemini 아래): '가려짐' 감시(1초)에서 위에 TOPMOST 아닌 창이 있으면 zorder.bring_to_front(SetWindowPos HWND_TOPMOST, 포커스 안 뺏음), 포그라운드 바뀔 때마다 미리 한 번, 'why=다시 맨 위로' 10초에 한 번 묶어 기록, 작업 표시줄 등 항상 위 창만 위면 그대로"
-    },
-    "src/mabinogi_addon/character/brain.py": {
-      "tests": [
-        "tests/test_drag_steady.py",
-        "tests/test_character.py",
-        "tests/test_dare_video.py",
-        "tests/test_aria_video.py",
-        "tests/test_ian_video.py"
-      ],
-      "reason": "잡을 때 위로 튀어 오름(사용자 11-30 '다래, 아리아는 잡으면 점프하듯 위로 튀어올라'): scripts/drag_steady — 다래(기본·프릴)·아리아·이안 drag_in 장마다 머리끝을 서기 높이로, drag 반복은 평균만큼(출렁임 유지) anchors 세로값만 고침(그림 그대로), 잡는 동안 머리끝 서기 대비 화면 ±6px. 놓을 때 pet_window._keep_head_on_release로 떨어지는 장 머리끝을 끌기 장 자리에(펫 자리 내림)"
-    },
-    "scripts/build_dare_video.py": {
-      "tests": [
-        "tests/test_drag_steady.py",
-        "tests/test_dare_video.py"
-      ],
-      "reason": "잡을 때 위로 튀어 오름(사용자 11-30 '다래, 아리아는 잡으면 점프하듯 위로 튀어올라'): scripts/drag_steady — 다래(기본·프릴)·아리아·이안 drag_in 장마다 머리끝을 서기 높이로, drag 반복은 평균만큼(출렁임 유지) anchors 세로값만 고침(그림 그대로), 잡는 동안 머리끝 서기 대비 화면 ±6px. 놓을 때 pet_window._keep_head_on_release로 떨어지는 장 머리끝을 끌기 장 자리에(펫 자리 내림)"
-    },
-    "scripts/build_aria_video.py": {
-      "tests": [
-        "tests/test_drag_steady.py",
-        "tests/test_aria_video.py"
-      ],
-      "reason": "잡을 때 위로 튀어 오름(사용자 11-30 '다래, 아리아는 잡으면 점프하듯 위로 튀어올라'): scripts/drag_steady — 다래(기본·프릴)·아리아·이안 drag_in 장마다 머리끝을 서기 높이로, drag 반복은 평균만큼(출렁임 유지) anchors 세로값만 고침(그림 그대로), 잡는 동안 머리끝 서기 대비 화면 ±6px. 놓을 때 pet_window._keep_head_on_release로 떨어지는 장 머리끝을 끌기 장 자리에(펫 자리 내림)"
-    },
-    "scripts/build_ian_video.py": {
-      "tests": [
-        "tests/test_drag_steady.py",
-        "tests/test_ian_video.py"
-      ],
-      "reason": "잡을 때 위로 튀어 오름(사용자 11-30 '다래, 아리아는 잡으면 점프하듯 위로 튀어올라'): scripts/drag_steady — 다래(기본·프릴)·아리아·이안 drag_in 장마다 머리끝을 서기 높이로, drag 반복은 평균만큼(출렁임 유지) anchors 세로값만 고침(그림 그대로), 잡는 동안 머리끝 서기 대비 화면 ±6px. 놓을 때 pet_window._keep_head_on_release로 떨어지는 장 머리끝을 끌기 장 자리에(펫 자리 내림)"
-    },
-    "src/mabinogi_addon/assets/characters/다래/anchors.json": {
-      "tests": [
-        "tests/test_drag_steady.py",
-        "tests/test_dare_video.py"
-      ],
-      "reason": "잡을 때 위로 튀어 오름(사용자 11-30 '다래, 아리아는 잡으면 점프하듯 위로 튀어올라'): scripts/drag_steady — 다래(기본·프릴)·아리아·이안 drag_in 장마다 머리끝을 서기 높이로, drag 반복은 평균만큼(출렁임 유지) anchors 세로값만 고침(그림 그대로), 잡는 동안 머리끝 서기 대비 화면 ±6px. 놓을 때 pet_window._keep_head_on_release로 떨어지는 장 머리끝을 끌기 장 자리에(펫 자리 내림)"
-    },
-    "src/mabinogi_addon/assets/characters/아리아/anchors.json": {
-      "tests": [
-        "tests/test_drag_steady.py",
-        "tests/test_aria_video.py"
-      ],
-      "reason": "잡을 때 위로 튀어 오름(사용자 11-30 '다래, 아리아는 잡으면 점프하듯 위로 튀어올라'): scripts/drag_steady — 다래(기본·프릴)·아리아·이안 drag_in 장마다 머리끝을 서기 높이로, drag 반복은 평균만큼(출렁임 유지) anchors 세로값만 고침(그림 그대로), 잡는 동안 머리끝 서기 대비 화면 ±6px. 놓을 때 pet_window._keep_head_on_release로 떨어지는 장 머리끝을 끌기 장 자리에(펫 자리 내림)"
-    },
-    "src/mabinogi_addon/assets/characters/이안/anchors.json": {
-      "tests": [
-        "tests/test_drag_steady.py",
-        "tests/test_ian_video.py"
-      ],
-      "reason": "잡을 때 위로 튀어 오름(사용자 11-30 '다래, 아리아는 잡으면 점프하듯 위로 튀어올라'): scripts/drag_steady — 다래(기본·프릴)·아리아·이안 drag_in 장마다 머리끝을 서기 높이로, drag 반복은 평균만큼(출렁임 유지) anchors 세로값만 고침(그림 그대로), 잡는 동안 머리끝 서기 대비 화면 ±6px. 놓을 때 pet_window._keep_head_on_release로 떨어지는 장 머리끝을 끌기 장 자리에(펫 자리 내림)"
-    },
-    "tests/test_pet_window_probe.py": {
-      "tests": [
-        "tests/test_pet_window_probe.py"
-      ],
-      "reason": "다시 맨 위로 테스트 3개"
+      "reason": "0.63.1 현재 경계 계약"
     }
   }
 }
