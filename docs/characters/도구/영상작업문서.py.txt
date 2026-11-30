@@ -3,7 +3,7 @@ from pathlib import Path
 R = Path(__file__).resolve().parents[1]
 
 KEEP = {
- "다래": "얼굴·졸린 눈 모양·머리핀(X 모양)·뿔·날개·파란 보석·머리 위 닫힌 링·머리 크기·체형·옷·색·그림체는 시작 장면 그대로 — 중간에 바꾸지 마",
+ "다래": "얼굴·졸린 눈 모양·머리핀(X 모양)·뿔·머리 위 닫힌 링과 링에 달린 작은 날개·파란 보석(등에는 날개 없음)·머리 크기·체형·옷·색·그림체는 시작 장면 그대로 — 중간에 바꾸지 마",
  "레나": "얼굴·화난 눈매·빨간 눈·땋은 옆머리·검은 레이스 초커·머리 크기·체형·옷·색·그림체는 시작 장면 그대로 — 중간에 바꾸지 마",
  "이안": "얼굴·무표정·머리 모양·손목시계·가슴 배지·머리 크기·체형·정장·색·그림체는 시작 장면 그대로 — 중간에 바꾸지 마",
  "아리아": "얼굴·눈 모양·복숭아빛 분홍 머리·주황 리본·흰 꽃 핀·머리 크기·체형·옷·색·그림체는 시작 장면 그대로 — 중간에 바꾸지 마",
@@ -100,7 +100,7 @@ NOTES = {
 }
 V2V_PROMPT = "\n".join([
     "이 영상에서 캐릭터의 옷만 첨부 그림의 프릴 잠옷 원피스로 바꿔줘.",
-    "- 움직임·타이밍·자세·얼굴·눈·머리카락·뿔·날개·머리 위 링·X 머리핀·크기·위치·카메라는 영상 그대로 — 다시 그리거나 움직임을 바꾸지 마",
+    "- 움직임·타이밍·자세·얼굴·눈·머리카락·뿔·머리 위 링과 링에 달린 작은 날개(등에는 날개 없음)·X 머리핀·크기·위치·카메라는 영상 그대로 — 다시 그리거나 움직임을 바꾸지 마",
     "- 옷은 첨부 그림과 똑같이: 거의 검정에 가까운 짙은 보라 원피스, 연보라 프릴 깃·리본·소매 끝·밑단, 금색 목걸이(모양도 첨부 그림 그대로), 흰 양말에 검은 리본 털 슬리퍼",
     "- 치마 길이도 첨부 그림과 똑같이 — 밑단이 무릎 위에서 끝나고 흰 양말이 보이게(더 길거나 짧게 바꾸지 마), 옷 색을 더 밝거나 어둡게 바꾸지 마",
     "- 배경은 초록 단색 그대로",
@@ -113,17 +113,17 @@ V2V_EXTRA = {
 DRAG_EN = {   # 11-30 사용자 '어깨가 거의 그대로' — 한글 글은 '거의 움직이지 마'·'체형·옷 바꾸지 마'가 들어 올림을 막음 → 영문·시간대별, 들리는 순간과 보이는 결과(옷깃·어깨·발)를 적음
  "다래": "\n".join([
   "Animate the attached character. Static locked-off camera, same framing and same character scale (do not zoom in), keep her whole body and hair inside the frame with margin.",
-  "Keep the same face, sleepy eyes, X-shaped hair pin, horns, wings, blue gem, closed halo ring above the head, outfit design and colours, and art style. Plain green background.",
+  "Keep the same face, sleepy eyes, X-shaped hair pin, horns, the closed halo ring floating above her head with its two small black wings and blue gem (the wings belong to the halo; she has NO wings on her back), outfit design and colours, and art style. Do not add any new wings, capes or accessories. Plain green background.",
   "Timeline:",
-  "- 0.0-0.6s: an invisible hand pinches the back of her collar and lifts her up, like a mother dog carrying a puppy by the scruff. The back of the collar is pulled up into a peak behind her neck, her shoulders hunch up to her ears, her head tilts slightly forward, and her whole body rises about half a head so her feet leave the floor.",
-  "- 0.6-4.0s: she hangs limp from the collar: arms hang straight down at her sides, legs dangle with toes pointing down, and her body sways gently left and right like a pendulum. Sleepy, resigned face; she blinks slowly once or twice.",
+  "- 0.0-0.6s: an invisible hand pinches the back of her collar and lifts her up, like a mother dog carrying a puppy by the scruff. The back of her dress collar is pulled up behind her neck so the whole dress hangs from that point, her head tilts slightly forward, and her whole body rises about half a head so her feet clearly leave the floor (a visible gap of green under her shoes).",
+  "- 0.6-4.0s: she hangs limp from the collar: her arms hang straight down a little away from her body like a rag doll, her legs hang loose and slightly apart with toes pointing down, the dress hem rises a little so more of her legs show, and her body sways gently left and right like a pendulum. Sleepy, resigned face; she blinks slowly once or twice.",
   "She does not cross her arms, does not grab anything and does not struggle. She stays lifted until the end (do not put her back down)."]),
  "아리아": "\n".join([
   "Animate the attached character. Static locked-off camera, same framing and same character scale (do not zoom in), keep her whole body and hair inside the frame with margin.",
   "Keep the same face, peach-pink hair, orange ribbon, white flower pin, outfit design and colours, and art style. Plain green background.",
   "Timeline:",
-  "- 0.0-0.6s: an invisible hand pinches the back of her collar and lifts her up, like a mother dog carrying a puppy by the scruff. The back of the collar is pulled up into a peak behind her neck, her shoulders hunch up to her ears, her head tilts slightly forward, and her whole body rises about half a head so her feet leave the floor.",
-  "- 0.6-4.0s: she hangs limp from the collar: arms hang straight down at her sides, legs dangle with toes pointing down, and her body sways gently left and right like a pendulum. A slightly troubled smile; now and then she wiggles her toes.",
+  "- 0.0-0.6s: an invisible hand pinches the back of her collar and lifts her up, like a mother dog carrying a puppy by the scruff. The back of her dress collar is pulled up behind her neck so the whole dress hangs from that point, her head tilts slightly forward, and her whole body rises about half a head so her feet clearly leave the floor (a visible gap of green under her shoes).",
+  "- 0.6-4.0s: she hangs limp from the collar: her arms hang straight down a little away from her body like a rag doll, her legs hang loose and slightly apart with toes pointing down, the dress hem rises a little so more of her legs show, and her body sways gently left and right like a pendulum. A slightly troubled smile; now and then she wiggles her toes.",
   "She does not cross her arms, does not grab anything and does not struggle. She stays lifted until the end (do not put her back down)."]),
  "이안": "\n".join([
   "Animate the attached character. Static locked-off camera, same framing and same character scale (do not zoom in), keep his whole body inside the frame with margin.",
@@ -134,7 +134,7 @@ DRAG_EN = {   # 11-30 사용자 '어깨가 거의 그대로' — 한글 글은 '
   "He does not cross his arms, does not grab anything and does not struggle. He stays lifted until the end (do not put him back down)."]),
 }
 V2V_EN = {   # 11-30 사용자가 붙여 준 Flow 요령(영문·표정/동작 시간대별로 다시 적기·카메라 고정) — 1차에서 동작이 틀어진 둘에 적용
-    "08_깨기": "\n".join(["Video-to-video edit. Keep the exact same character identity, chibi proportions, face, facial expressions, hair, horns, wings, halo ring above the head, X-shaped hair pin, size, position and frame-by-frame motion from the input video. Only replace the outfit.",
+    "08_깨기": "\n".join(["Video-to-video edit. Keep the exact same character identity, chibi proportions, face, facial expressions, hair, horns, the halo ring above the head with its two small wings (no wings on the back), X-shaped hair pin, size, position and frame-by-frame motion from the input video. Only replace the outfit.",
     "New outfit (exactly as in the attached image): a near-black dark purple dress with a lavender frilled collar, lavender ribbon, lavender frilled cuffs and hem, a small gold cross necklace, white socks and black ribbon slippers. The skirt ends above the knees so the white socks show. Same length and same colours as the attached image.",
     "Re-state the motion exactly as in the input video:",
     "- 0.0-0.6s: sitting on the floor hugging her knees, eyes closed, dozing",
@@ -144,7 +144,7 @@ V2V_EN = {   # 11-30 사용자가 붙여 준 Flow 요령(영문·표정/동작 �
     "- 2.6-3.0s: stands up and ends standing straight with both arms down at her sides, sleepy half-open eyes (do not stay crouched)",
     "Static locked-off camera, identical framing and scale throughout. Keep the plain green background.",
     ]),
-    "09_엎드려깨기": "\n".join(["Video-to-video edit. Keep the exact same character identity, chibi proportions, face, facial expressions, hair, horns, wings, halo ring above the head, X-shaped hair pin, size, position and frame-by-frame motion from the input video. Only replace the outfit.",
+    "09_엎드려깨기": "\n".join(["Video-to-video edit. Keep the exact same character identity, chibi proportions, face, facial expressions, hair, horns, the halo ring above the head with its two small wings (no wings on the back), X-shaped hair pin, size, position and frame-by-frame motion from the input video. Only replace the outfit.",
     "New outfit (exactly as in the attached image): a near-black dark purple dress with a lavender frilled collar, lavender ribbon, lavender frilled cuffs and hem, a small gold cross necklace, white socks and black ribbon slippers. The skirt ends above the knees so the white socks show. Same length and same colours as the attached image.",
     "Re-state the motion exactly as in the input video:",
     "- 0.0-0.5s: lying face down on the floor, asleep",
@@ -271,7 +271,7 @@ def section(ch):
                     f"| {img(start,'시작')} | {img(start,'끝')} |", "", "```", body(ch, HEAD_BACK, act), "```", ""]
         elif kind == "hold_en":
             out += ["Flow → **시작 칸에만** 그림, 끝 칸은 비움(매달린 채 끝남), 길이 4초. 통과하면 기획이 끝 장면을 잘라 떨어지기 시작 칸에 넣음.", "",
-                    "> 11-30 고침: 한글 글은 '화면 가운데에서 거의 움직이지 마'와 '체형·옷 바꾸지 마'가 들어 올림(어깨·옷깃이 올라감)을 막는 쪽으로 읽혀 어깨가 그대로였음(사용자 '다 어깨가 거의 그대로'). 영문으로, 들어 올리는 순간(0~0.6초)과 눈에 보이는 결과(옷깃이 뾰족하게 당겨짐·어깨가 귀까지·발이 뜸)를 시간대별로 적음.", "",
+                    "> 11-30 고침 2: 영문 1판도 어깨는 그대로, 몸은 조금 매달린 듯한데 **등에 날개가 돋음**(사용자) — 'wings'를 등 날개로 읽음 → 날개는 '링에 달린 작은 두 날개, 등에는 날개 없음'으로 못 박고 새 날개·망토 금지. 어깨 들썩은 뺌(이 그림체는 큰 머리·머리카락에 목·어깨가 가려 거의 안 보임) — 대신 보이는 신호: 옷깃에서 옷 전체가 매달림·신발 아래 초록 틈·팔이 헝겊 인형처럼 몸에서 조금 떨어져 늘어짐·다리 살짝 벌어져 발끝 아래·치맛단이 조금 올라감.", "", "> 11-30 고침 1: 한글 글은 '화면 가운데에서 거의 움직이지 마'와 '체형·옷 바꾸지 마'가 들어 올림(어깨·옷깃이 올라감)을 막는 쪽으로 읽혀 어깨가 그대로였음(사용자 '다 어깨가 거의 그대로'). 영문으로, 들어 올리는 순간(0~0.6초)과 눈에 보이는 결과(옷깃이 뾰족하게 당겨짐·어깨가 귀까지·발이 뜸)를 시간대별로 적음.", "",
                     "| 시작 칸에 | 끝 칸에 |", "|---|---|", f"| {img(start,'시작')} | (비움) |", "", "```", DRAG_EN[ch], "```", ""]
         elif kind == "hold":
             out += ["Flow → **시작 칸에만** 그림, 끝 칸은 비움(자세를 유지한 채 끝남). 통과하면 기획이 끝 장면을 잘라 다음 작업 시작 그림으로 넣음.", "",
