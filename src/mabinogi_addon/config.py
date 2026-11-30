@@ -590,22 +590,30 @@ def save_party_alert_sound(on: bool, path: Path = LOCAL_CONFIG_PATH) -> None:
     _write_local_config(data, path)
 
 
-# 이름이 바뀐 목소리 팩(예전 저장 값 → 지금 팩). 11-25: 이안 '차분한 남성'(TTS) → '부드러운 남성'(녹음),
-# 예전 TTS 팩은 '자연스러운 남성'(이름 없는 후보)이 됨 — 이안을 고른 사용자는 이안으로 이어짐
-VOICE_PACK_RENAMED = {"차분한 남성": "부드러운 남성"}
+# 목소리 팩 저장 형식 판. 11-30(사용자 '이안을 차분한 남성, 시엘을 부드러운 남성으로'): 이안 녹음 팩 '부드러운 남성' → '차분한 남성',
+# '부드러운 남성'은 시엘 팩이 됨. 판 표시(voice.v)가 없는 예전 값은 이안을 고른 것('부드러운 남성' — 11-25~11-30,
+# '차분한 남성' — 11-25 전 TTS 시절)이라 한 번만 '차분한 남성'으로 옮겨 v=2와 함께 저장 — 그 뒤 '부드러운 남성'은 시엘 그대로.
+VOICE_VERSION = 2
+_VOICE_BEFORE_V2 = {"부드러운 남성": "차분한 남성"}
 
 
 def load_voice_pack(path: Path = LOCAL_CONFIG_PATH) -> str:
-    """알림 목소리 팩 폴더 이름. 빈 문자열이면 기본(녹음본)."""
+    """알림 목소리 팩 폴더 이름. 빈 문자열이면 기본(녹음본). 예전 판 값이면 옮겨 저장(한 번)."""
     v = _read_local_config(path).get("voice")
     pack = v.get("pack") if isinstance(v, dict) else None
     pack = pack if isinstance(pack, str) else ""
-    return VOICE_PACK_RENAMED.get(pack, pack)
+    if pack and not (isinstance(v, dict) and v.get("v") == VOICE_VERSION):
+        pack = _VOICE_BEFORE_V2.get(pack, pack)
+        try:
+            save_voice_pack(pack, path)
+        except OSError:
+            pass
+    return pack
 
 
 def save_voice_pack(pack: str, path: Path = LOCAL_CONFIG_PATH) -> None:
     data = _read_local_config(path)
-    data["voice"] = {"pack": pack or ""}
+    data["voice"] = {"pack": pack or "", "v": VOICE_VERSION}
     _write_local_config(data, path)
 
 
