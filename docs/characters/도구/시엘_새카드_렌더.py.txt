@@ -1,0 +1,12 @@
+import os; os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
+from PySide6.QtWidgets import QApplication
+from PySide6.QtGui import QPixmap
+app=QApplication([])
+from mabinogi_addon.ui import character_tab as ct
+S='/tmp/claude-0/-home-user-mabinogi-addon/5eadae52-74cf-5bff-9103-5e037310a3e4/scratchpad/'
+_cp=ct.card_pixmap
+for tag in ("old","new"):
+    if tag=="new": ct.card_pixmap=lambda c,o=ct.outfits.BASE: QPixmap(S+"ciel_card_new.png") if c.name=="시엘" else _cp(c,o)
+    w=ct.CharacterTab(); w.resize(760,1100); w.show(); app.processEvents()
+    for c in w.findChildren(ct.CharacterCard):
+        if c.character.name in ("시엘","아리아"): c.grab().save(S+f"cc_{tag}_{c.character.name}.png")
