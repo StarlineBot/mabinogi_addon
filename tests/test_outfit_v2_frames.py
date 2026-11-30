@@ -1,5 +1,5 @@
 """프레임표 v2 착장 펫 SD(기획 11-26, docs/characters/새옷_전체프레임_한번에.md) — 호감도 50 레나 '연구실 차림'(lab)·다래 '프릴 잠옷 원피스'
-(frill_pajama), 호감도 100 이안 '길드 고위 정복'·아리아 '가벼운 여름 드레스'·다래 '하얀 오프숄더'·레나 '빨간 원피스'.
+(프릴 잠옷은 11-30부터 영상판 — tests/test_dare_video), 호감도 100 이안 '길드 고위 정복'·아리아 '가벼운 여름 드레스'·다래 '하얀 오프숄더'·레나 '빨간 원피스'.
 
 프레임표 v2(3×4) + 바뀐 옷, 칸마다 머리(위 42%) 맞춤. 기본 캐릭터와 같은 프레임 이름 전부 + 모션 2개(8장씩).
 """
@@ -25,7 +25,6 @@ def _base(char):
     return SHEET_BASE.get(char, CHARS / char)
 OUTFITS = {   # (캐릭터, 옷) → (펫 프로필, 모션 이름 두 개, 색 기준)
     ("레나", "lab"): (br.LENA_SHEET, ("motion_grimoire", "motion_float_sit"), "stand_0"),
-    ("다래", "frill_pajama"): (br.DARE_SHEET, ("motion_sheep_doll", "motion_bubbles"), "stand_0"),
     ("이안", "guild_uniform"): (br.IAN_SHEET, ("motion_tidy", ("motion_tea", 6)), "stand_1"),   # 차 6장(조끼와 같음)
     ("아리아", "summer_dress"): (br.ARIA_SHEET, ("motion_water", "motion_wreath"), "stand_0"),
     ("다래", "white_offshoulder"): (br.DARE_SHEET, ("motion_sheep_doll", "motion_bubbles"), "stand_0"),
@@ -195,7 +194,7 @@ def test_dare_pet_halo_width_steady(outfit):
     assert (max(widths) - min(widths)) / min(widths) <= 0.03, widths
 
 
-@pytest.mark.parametrize("outfit", ["frill_pajama", "white_offshoulder"])
+@pytest.mark.parametrize("outfit", ["white_offshoulder"])   # 프릴 잠옷은 영상판(기본 옷 영상과 같은 장, test_dare_video)
 def test_dare_drag_halo_width_steady(outfit):
     """QA 11-26 다래 오프숄더 잡아 들기 크기 들쭉날쭉(후광 폭 142→163): 끌기 묶음 안 후광 폭 범위 ≤ 3%,
     후광 폭 ÷ 서 있기 후광 폭이 기본 다래 같은 칸과 ±3%."""

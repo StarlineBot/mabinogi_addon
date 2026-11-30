@@ -55,8 +55,8 @@ def test_mapping_matches_plan_table():
     assert idx("surprise") == idx("alert") == list(range(30))
     assert idx("pet_in") == [0, 1, 2, 3] and idx("pet_out") == list(range(22, 30))
     assert idx("pet_loop") == [*range(4, 22), *range(20, 4, -1)]   # 4→21→5 왕복
-    assert idx("drag") == [*range(30), *range(28, 0, -1)]
-    assert DB.anims["fall"][0] == ("land_5",) and idx("land") == list(range(6, 40))   # D16 새 착지(11-29, 40장)
+    assert idx("drag_in") == list(range(14)) and idx("drag") == list(range(14, 34))   # D17 새 끌기(11-30): 들려 올라감 한 번 → 매달림 반복
+    assert DB.anims["fall"][0] == ("land_8",) and idx("land") == list(range(9, 40))   # D18 새 착지(11-30, 40장)
     assert idx("crouch") == list(range(21)) and idx("sit_loop") == list(range(21, 28))
     assert idx("sleep_down") == list(range(20)) and idx("sleep_loop") == list(range(20, 28))
     assert DB.anims["sleep_up"][0][0].startswith("sleepup_") and idx("sleep_up") == list(range(30))
@@ -180,20 +180,59 @@ def test_lying_down_wakes_standing_then_crouches_again_in_game():
 
 
 def test_outfits_keep_sheet_pictures_and_profile():
-    """착장(프릴 잠옷·오프숄더)은 영상판 그림이 없어 예전 시트 한 벌 — 그 옷 폴더 그림만, 예전 크기·시트 프로필·8장 모션."""
+    """예전 시트 착장(오프숄더)은 그 옷 폴더 그림만, 예전 크기·시트 프로필·8장 모션."""
     _app()
     from mabinogi_addon.ui import pet_window as pw
 
     assert br.profile_for("다래") is DB and br.profile_for("다래", True) is br.DARE_SHEET
     assert br.profile_for("이안", True) is br.IAN_SHEET and br.profile_for("이안") is br.IAN
-    for outfit in ("frill_pajama", "white_offshoulder"):
-        assert pw.dressed("다래", outfit)
-        frames = pw.load_frames("다래", outfit=outfit)
-        assert isinstance(frames, dict) and not hasattr(frames, "frame_h")   # 예전 기준 키(FRAME_DIR_H)
-        names = {n for f, _t, _l in br.DARE_SHEET.anims.values() for n in f}
-        assert names <= set(frames) and "motion_sheep_doll_7" in frames and "motion_sheep_doll_8" not in frames
+    assert pw.dressed("다래", "white_offshoulder") and not pw.video_outfit("다래", "white_offshoulder")
+    frames = pw.load_frames("다래", outfit="white_offshoulder")
+    assert isinstance(frames, dict) and not hasattr(frames, "frame_h")   # 예전 기준 키(FRAME_DIR_H)
+    names = {n for f, _t, _l in br.DARE_SHEET.anims.values() for n in f}
+    assert names <= set(frames) and "motion_sheep_doll_7" in frames and "motion_sheep_doll_8" not in frames
     base = pw.load_frames("다래")
     assert isinstance(base, pw.LazyFrames) and base.frame_h == 412 and set(base) == _used()
+
+
+def test_frill_pajama_is_video_outfit_with_every_base_frame():
+    """기획 11-30(사용자 '기존 애니메이션을 옷만 바꿔'): 프릴 잠옷 = 기본 옷 영상과 같은 장 이름·놓는 규칙의 한 벌.
+    기본 다래 장 중 프릴에 없는 것 0(있으면 펫 창이 그 장만 기본 옷 — 동작 중 옷이 바뀜), 예전 시트 장·PNG는 card.png만."""
+    _app()
+    from mabinogi_addon import paths
+    from mabinogi_addon.ui import pet_window as pw
+
+    root = paths.resource_dir() / "characters" / "다래"
+    frill = root / "outfits" / "frill_pajama"
+    assert pw.video_outfit("다래", "frill_pajama") and not pw.dressed("다래", "frill_pajama")
+    base_names = {p.stem for p in root.glob("*.webp")}
+    assert base_names - {p.stem for p in frill.glob("*.webp")} == set()
+    assert {p.stem for p in frill.glob("*.webp")} == base_names
+    assert sorted(p.name for p in frill.glob("*.png")) == ["card.png"]
+    frames = pw.load_frames("다래", outfit="frill_pajama")
+    assert isinstance(frames, pw.LazyFrames) and frames.frame_h == 412 and set(frames) == _used()
+    assert all(frames._paths[n].parent == frill for n in frames._paths)   # 기본 옷 장과 섞지 않음
+    assert br.profile_for("다래", pw.dressed("다래", "frill_pajama")) is DB   # 컨트롤러와 같은 규칙 — 영상판 프로필
+
+
+def test_frill_pajama_hair_matches_stand_and_qa_passes():
+    """동작 폴더마다 머리색을 프릴 서 있기에 맞춤(목표 ΔE < 3), qa_frame_check(틀 끝·이음·원본과 다름) 통과."""
+    import cv2
+    import numpy as np
+
+    from scripts import build_dare_video as d
+    from scripts.color_parts import PARTS
+    from scripts.qa_frame_check import check
+    from scripts.sheet_colors import report
+
+    frill = d.FRILL_OUT
+    read = lambda n: cv2.imdecode(np.fromfile(str(frill / f"{n}.webp"), np.uint8), cv2.IMREAD_UNCHANGED)   # noqa: E731
+    stand = read("stand_0")
+    firsts = [f"{k}_{v[1][0]}" for k, v in d.FOLDERS.items()] + ["talk_base_0"]
+    for name in firsts:
+        delta = report({name: read(name)}, stand, PARTS["다래"])[name][0]
+        assert delta is None or delta < 3, (name, delta)
+    assert check("다래", "frill_pajama") == []
 
 
 def test_lazy_frames_memory_like_starline():

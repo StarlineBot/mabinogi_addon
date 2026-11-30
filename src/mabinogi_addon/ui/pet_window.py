@@ -123,9 +123,21 @@ def frame_file(folder, name: str):
     return None
 
 
+def _outfit_dir(folder: str, outfit: str):
+    path = paths.resource_dir() / "characters" / folder / "outfits" / outfit if outfit else None
+    return path if path is not None and path.is_dir() else None
+
+
+def video_outfit(folder: str, outfit: str) -> bool:
+    """착장 폴더가 영상판 한 벌인지(frames.json에 standH — 기본 옷 영상과 같은 장 이름·놓는 자리, 다래 프릴 잠옷 기획 11-30)."""
+    path = _outfit_dir(folder, outfit)
+    return path is not None and _frame_h(path) > 0
+
+
 def dressed(folder: str, outfit: str) -> bool:
-    """착장 폴더 그림을 입는지(그 옷 폴더가 있음) — 영상판 캐릭터(다래)는 그때 예전 시트 프로필·모션(brain.profile_for)."""
-    return bool(outfit) and (paths.resource_dir() / "characters" / folder / "outfits" / outfit).is_dir()
+    """예전 시트 착장 그림을 입는지(그 옷 폴더가 있고 영상판 한 벌이 아님) — 영상판 캐릭터(다래)는 그때 예전 시트 프로필·모션
+    (brain.profile_for). 영상판 착장(video_outfit)은 기본 옷과 같은 영상 프로필·모션에 그 옷 폴더 그림."""
+    return _outfit_dir(folder, outfit) is not None and not video_outfit(folder, outfit)
 
 
 def load_frames(folder: str, profile: brain_mod.Profile | None = None, outfit: str = "") -> Mapping[str, QImage]:
@@ -137,6 +149,8 @@ def load_frames(folder: str, profile: brain_mod.Profile | None = None, outfit: s
     dressed_dir = base / "outfits" / outfit if wearing else None   # SD 없는 옷 = 기본 그대로
     if wearing and folder in brain_mod.SHEET_PROFILES:
         base, dressed_dir = dressed_dir, None   # 크기(frames.json)·놓는 자리(anchors.json)도 옷 폴더 것(없음 = 예전 기준)
+    elif video_outfit(folder, outfit):
+        base = base / "outfits" / outfit   # 영상판 착장: 장 이름·크기·놓는 자리 모두 옷 폴더(기본 옷 장과 섞지 않음)
     profile = profile or brain_mod.profile_for(folder, wearing)
     out = {}
     names = {name for frames, _times, _loop in profile.anims.values() for name in frames}

@@ -104,15 +104,24 @@ def block_diff(a: np.ndarray, b: np.ndarray) -> tuple[float, tuple[int, int]]:
     return float(blocks[i]), (int(i[1] * BLOCK), int(i[0] * BLOCK))
 
 
-def source_map(folder: str) -> dict[str, Path]:
-    """앱 장 이름 → 기획 원본 파일(빌드 스크립트 표 그대로). Starline·다래 영상판."""
+def _stand_h(directory: Path) -> float:
+    try:
+        value = json.loads((directory / "frames.json").read_text(encoding="utf-8")).get("standH", 0)
+    except (OSError, ValueError, AttributeError):
+        return 0.0
+    return float(value) if isinstance(value, (int, float)) else 0.0
+
+
+def source_map(folder: str, outfit: str = "") -> dict[str, Path]:
+    """앱 장 이름 → 기획 원본 파일(빌드 스크립트 표 그대로). Starline·다래 영상판, 다래 영상판 착장(frill_pajama)."""
     if folder == "다래":
         from scripts import build_dare_video as d
-        out = {f"stand_{i}": d.SRC / f"stand_{i:02d}.png" for i in range(30)}
+        src = {"frill_pajama": d.FRILL_SRC}.get(outfit, d.SRC)
+        out = {f"stand_{i}": src / f"stand_{i:02d}.png" for i in range(30)}
         for prefix, (sub, indices, _ref) in d.FOLDERS.items():
-            out.update({f"{prefix}_{i}": d.SRC / sub / f"{i:02d}.png" for i in indices})
-        out.update({f"talk_{k}_0": d.SRC / d.TALK / f"{i:02d}.png" for k, i in d.TALK_PICK.items()})
-        out["talk_base_0"] = d.SRC / d.TALK / f"{d.TALK_BODY:02d}.png"
+            out.update({f"{prefix}_{i}": src / sub / f"{i:02d}.png" for i in indices})
+        out.update({f"talk_{k}_0": src / d.TALK / f"{i:02d}.png" for k, i in d.TALK_PICK.items()})
+        out["talk_base_0"] = src / d.TALK / f"{d.TALK_BODY:02d}.png"
         return {k: v for k, v in out.items() if v.is_file()}
     if folder == "이안":
         from scripts import build_ian_video as e
@@ -187,8 +196,9 @@ def check(folder: str, outfit: str = "", source: Path | None = None, base: str |
 
     base_dir = CHARS / folder
     look = [base_dir / "outfits" / outfit, base_dir] if outfit else [base_dir]
-    sheet_outfit = bool(outfit) and folder in br.SHEET_PROFILES   # 영상판 다래 착장 = 옷 폴더 한 벌(예전 시트 프로필·크기)
-    if sheet_outfit:
+    video_outfit = bool(outfit) and _stand_h(base_dir / "outfits" / outfit) > 0   # 영상판 착장(다래 프릴 잠옷 11-30) — 기본 옷 프로필·모션
+    sheet_outfit = bool(outfit) and folder in br.SHEET_PROFILES and not video_outfit   # 예전 시트 착장 = 옷 폴더 한 벌(예전 시트 프로필·크기)
+    if sheet_outfit or video_outfit:
         base_dir = base_dir / "outfits" / outfit
         look = [base_dir]
     profile = br.profile_for(folder, sheet_outfit)
@@ -301,8 +311,8 @@ def check(folder: str, outfit: str = "", source: Path | None = None, base: str |
         for name in dict.fromkeys(seqs["sit_loop2"]):
             compare("sit_loop2(아무 장)→rise2", name, seqs["rise2"][0], False)
 
-    if source is not None or (folder in ("Starline", "다래", "레나", "아리아", "이안") and not outfit):
-        pairs = source_map(folder)
+    if source is not None or (folder in ("Starline", "다래", "레나", "아리아", "이안") and (not outfit or video_outfit)):
+        pairs = source_map(folder, outfit if video_outfit else "")
         for name, src in sorted(pairs.items()):
             got = get(name)
             original = read(src)

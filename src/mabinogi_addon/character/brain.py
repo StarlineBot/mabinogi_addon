@@ -358,9 +358,10 @@ DARE_ANIMS = {
     "pet_in": (*_v("pet", range(4)), False),
     "pet_loop": (*_v("pet", _r("pet", 4, 21)), True),
     "pet_out": (*_v("pet", range(22, 30)), False),
-    "drag": (*_v("drag", _r("drag", 0, 29)), True),
-    "fall": (("land_5",), (1.0,), True),               # D16 새 착지(11-29): 5 = 공중 자세
-    "land": (*_v("land", range(6, 40)), False),        # 털썩 앉음 → 눈 비빔 → 바닥 짚고 일어남(34장 3.4초)
+    "drag_in": (*_v("drag", range(14)), False),        # D17 새 끌기(11-30): 옷깃에 들려 올라가 자리 잡음(한 번) → drag
+    "drag": (*_v("drag", range(14, 34)), True),        # 옷깃에 대롱대롱 매달려 좌우 흔들림 반복(끝→처음 차 19.6 < 이웃 21.2)
+    "fall": (("land_8",), (1.0,), True),               # D18 새 착지(11-30): 다리 들고 놀라 떨어지는 장
+    "land": (*_v("land", range(9, 40)), False),        # 엉덩방아 → 앉아 눈 비빔 → 일어남(31장 3.1초)
     "crouch": (*_v("crouch", range(21)), False),
     "sit_loop": (*_v("crouch", range(21, 28)), True),   # 구석에서 꾸벅 졸기 반복(Zzz·클릭하면 깨기)
     "sit_notice": (("crouch_21",), (1.2,), False),      # 앉아서 알림 = 그때 장 그대로(notice_holds), 말풍선만
