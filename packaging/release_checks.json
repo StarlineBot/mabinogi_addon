@@ -2,6 +2,7 @@
   "version": "0.62.0",
   "tests": [
     "tests/test_affinity_motions.py",
+    "tests/test_aria_video.py",
     "tests/test_character.py",
     "tests/test_dare_video.py",
     "tests/test_ian_video.py",
@@ -92,12 +93,13 @@
     "src/mabinogi_addon/character/brain.py": {
       "tests": [
         "tests/test_affinity_motions.py",
+        "tests/test_aria_video.py",
         "tests/test_character.py",
         "tests/test_dare_video.py",
         "tests/test_ian_video.py",
         "tests/test_qa_frame_check.py"
       ],
-      "reason": "DARE drag_in 0~13 → drag 14~33 반복, fall land_8, land 9~39 · D17·D18 새 끌기·착지(기획 11-30, 사용자 '처음 의도대로 다시'): 기본·프릴 3_끌기 0~33(0~13 들려 올라감, 14~33 반복)·4_착지 8~39(8 = 떨어지는 장, 기준 39). 틀 끝 0, drag_0·land_39↔stand 키 0%·+0.2%(둘 다) · 이안 I13·I14 새 끌기·착지(기획 11-30, 사용자 '목 잡혀도 굳건히, 다리만 대롱·떨어질 땐 꼿꼿이'): drag_in 0~21 → drag 22~38 반복, fall land_9, land 10~39(기준 39). 틀 끝 0, drag_0↔stand +0.2%·land_39 0%, qa 이안 통과"
+      "reason": "DARE drag_in 0~13 → drag 14~33 반복, fall land_8, land 9~39 · D17·D18 새 끌기·착지(기획 11-30, 사용자 '처음 의도대로 다시'): 기본·프릴 3_끌기 0~33(0~13 들려 올라감, 14~33 반복)·4_착지 8~39(8 = 떨어지는 장, 기준 39). 틀 끝 0, drag_0·land_39↔stand 키 0%·+0.2%(둘 다) · 이안 I13·I14 새 끌기·착지(기획 11-30, 사용자 '목 잡혀도 굳건히, 다리만 대롱·떨어질 땐 꼿꼿이'): drag_in 0~21 → drag 22~38 반복, fall land_9, land 10~39(기준 39). 틀 끝 0, drag_0↔stand +0.2%·land_39 0%, qa 이안 통과 · 아리아 A18·A19 새 끌기·착지(기획 11-30, 사용자 '새끼 강아지처럼 대롱·치마 누르고 무릎 모음'): drag_in 0~16 → drag 17~30 반복, fall land_10, land 11~39(기준 39). 틀 끝 0, drag_0↔stand +0.3%·land_39 0%, qa 아리아 통과"
     },
     "src/mabinogi_addon/assets/characters/다래/anchors.json": {
       "tests": [
@@ -123,6 +125,25 @@
         "tests/test_ian_video.py"
       ],
       "reason": "이안 끌기·착지 매핑·잡기 타이밍"
+    },
+    "scripts/build_aria_video.py": {
+      "tests": [
+        "tests/test_aria_video.py",
+        "tests/test_qa_frame_check.py"
+      ],
+      "reason": "아리아 A18·A19 새 끌기·착지(기획 11-30, 사용자 '새끼 강아지처럼 대롱·치마 누르고 무릎 모음'): drag_in 0~16 → drag 17~30 반복, fall land_10, land 11~39(기준 39). 틀 끝 0, drag_0↔stand +0.3%·land_39 0%, qa 아리아 통과"
+    },
+    "src/mabinogi_addon/assets/characters/아리아/anchors.json": {
+      "tests": [
+        "tests/test_aria_video.py"
+      ],
+      "reason": "아리아 새 끌기·착지 놓는 자리"
+    },
+    "tests/test_aria_video.py": {
+      "tests": [
+        "tests/test_aria_video.py"
+      ],
+      "reason": "아리아 끌기·착지 매핑·잡기 타이밍"
     }
   }
 }

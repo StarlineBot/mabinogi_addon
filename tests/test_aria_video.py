@@ -56,8 +56,8 @@ def test_mapping_matches_plan_table():
     assert AB.anims["alert"][:2] == (("pet_3",), (1.5,))
     assert idx("pet_in") == list(range(11)) and idx("pet_loop") == [*range(11, 19), *range(17, 11, -1)]
     assert idx("pet_out") == list(range(19, 30))
-    assert idx("drag_in") == list(range(9)) and idx("drag") == [*range(13, 22), *range(20, 13, -1)]
-    assert AB.anims["fall"][0] == ("land_2",) and idx("land") == list(range(3, 30)) and "getup" not in AB.anims
+    assert idx("drag_in") == list(range(17)) and idx("drag") == list(range(17, 31))   # 새 끌기(11-30)
+    assert AB.anims["fall"][0] == ("land_10",) and idx("land") == list(range(11, 40)) and "getup" not in AB.anims
     assert idx("crouch") == list(range(19)) and idx("sit_loop") == [*range(19, 30), *range(28, 19, -1)]
     assert AB.notice_holds and AB.idle_extra == "hairstroke" and AB.rare_extra == "stretch"
     assert [s["base"] for s in AB.talk_sets] == ["talk_a_base_0", "talk_b_base_0"]
@@ -88,7 +88,7 @@ def test_action_edges_keep_height_and_head_with_stand():
 
     stand = _read("아리아", "stand_0")
     for name in ("hair_0", "hair_29", "surprise_0", "surprise_29", "pet_0", "pet_29", "stretch_0", "stretch_29",
-                 "drag_0", "land_29", "crouch_0", "rise_29", "motion_water_0", "motion_water_29",
+                 "drag_0", "land_39", "crouch_0", "rise_29", "motion_water_0", "motion_water_29",
                  "motion_wreath_0", "motion_wreath_29", "crouch2_0", "rise2_29",
                  "talk_a_base_0", "talk_b_base_0", "happy_0"):
         other = _read("아리아", name)
@@ -100,7 +100,7 @@ def test_anchors_put_reference_frames_on_stand_feet():
     from scripts.qa_frame_check import shape
     anchors = json.loads((AA / "anchors.json").read_text(encoding="utf-8"))
     ref = shape(_read("아리아", "stand_0"), (0, 0))
-    for name in ("pet_0", "drag_0", "land_29", "crouch_0", "rise_29", "stretch_0", "motion_water_0", "happy_0",
+    for name in ("pet_0", "drag_0", "land_39", "crouch_0", "rise_29", "stretch_0", "motion_water_0", "happy_0",
                  "motion_wreath_0", "crouch2_0", "rise2_29"):
         got = shape(_read("아리아", name), tuple(anchors.get(name, (0, 0))))
         assert abs(got.foot_y - ref.foot_y) <= 1 and abs(got.foot_x - ref.foot_x) <= 1, (name, got.foot_y, got.foot_x)
@@ -118,13 +118,13 @@ def test_talk_mouth_only_frames_keep_one_body():
             assert diff.any() and ys.min() >= y and ys.max() < y + h and xs.min() >= x and xs.max() < x + w, (prefix, key)
 
 
-def test_grab_plays_hang_start_once_then_struggles_back_and_forth():
+def test_grab_plays_lift_once_then_dangles():
     b = br.Brain(br.Floor(0, 1000, 700), rng=random.Random(3), profile=AB)
     b.pos = (300.0, 700.0)
     b.press(1.0, 300, 600)
     b.move(1.1, 340, 560)
-    assert [b.frame(1.1 + i * 0.1 + 0.01) for i in range(9)] == [f"drag_{i}" for i in range(9)]
-    assert b.frame(1.1 + 0.9 + 0.01) == "drag_13"
+    assert [b.frame(1.1 + i * 0.1 + 0.01) for i in range(17)] == [f"drag_{i}" for i in range(17)]
+    assert b.frame(1.1 + 1.7 + 0.01) == "drag_17"
 
 
 def test_stage_75_wreath_back_in_idle_candidates():

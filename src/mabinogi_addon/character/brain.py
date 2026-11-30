@@ -429,10 +429,10 @@ ARIA_V_ANIMS = {
     "pet_loop": (*_v("pet", _r("pet", 11, 18)), True),    # 눈 감고 고개 기울이기 왕복
     "pet_out": (*_v("pet", range(19, 30)), False),
     "stretch": (*_v("stretch", range(30)), False),       # 가끔 기지개(드문 동작)
-    "drag_in": (*_v("drag", range(9)), False),           # 잡히면 한 번 → drag
-    "drag": (*_v("drag", _r("drag", 13, 21)), True),      # 매달려 버둥 왕복
-    "fall": (("land_2",), (1.0,), True),
-    "land": (*_v("land", range(3, 30)), False),          # 엉덩방아 → 앉음 → 일어남(예전 getup 포함)
+    "drag_in": (*_v("drag", range(17)), False),          # 새 끌기(11-30): 곧게 떠올라 팔 붙여 늘어짐 한 번 → drag
+    "drag": (*_v("drag", range(17, 31)), True),           # 공중에서 대롱대롱 반복(끝→처음 차 18.9 < 이웃 27.8)
+    "fall": (("land_10",), (1.0,), True),                # 새 착지(11-30): 무릎 접고 치마 누른 채 떨어지는 장
+    "land": (*_v("land", range(11, 40)), False),         # 털썩 앉음 → 눈 뜨고 일어나며 치마 털고 웃음(29장 2.9초)
     "crouch": (*_v("crouch", range(19)), False),         # 쪼그려 앉아 머리 다발 안기
     "sit_loop": (*_v("crouch", _r("crouch", 19, 29)), True),
     "sit_notice": (("crouch_19",), (1.2,), False),       # 그때 장 그대로(notice_holds)
