@@ -18,7 +18,7 @@ OUT=PF+"원본크기/"; ONLY=os.environ.get("ONLY")
 if not ONLY: shutil.rmtree(OUT,ignore_errors=True)
 os.makedirs(OUT,exist_ok=True)
 J=json.load(open(BASE+"배율.json",encoding="utf-8")); MAP=json.load(open(SP+"v2v_map.json"))
-OVR={"08_깨기":("frz4","frz4/08_깨기_map.json")}
+OVR={"08_깨기":("frz4","frz4/08_깨기_map.json"),"09_엎드려깨기":("frz5","frz5/09_엎드려깨기_map.json")}
 def mapped(name):
     if name in OVR:
         d,mj=OVR[name]; F=vid(glob.glob(SP+f"{d}/{name}_*.mp4")[0]); return [F[j] for j in json.load(open(SP+mj))[:30]]
