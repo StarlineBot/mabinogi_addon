@@ -1,0 +1,51 @@
+# 다래 끌기(D17)·떨어지기 착지(D18) 새 원본 → 10fps 40장 원본크기(기존 배율 규칙, 줄인 뒤 투명 8px). D18은 양옆으로 퍼져 잘리는 먼지를 가장자리로 갈수록·시간 따라 옅게.
+import sys, os, json, shutil, numpy as np, cv2
+SP="/tmp/claude-0/-home-user-mabinogi-addon/5eadae52-74cf-5bff-9103-5e037310a3e4/scratchpad/"; sys.path.insert(0,SP); import vcheck as V
+PAD=8
+def fade(a):
+    a=a.copy(); h,w=a.shape[:2]; r=np.ones((h,w),np.float32); n=10; ramp=np.linspace(0,1,n,endpoint=False)
+    r[:,:n]*=ramp[None,:]; r[:,-n:]*=ramp[::-1][None,:]; r[:n,:]*=ramp[:,None]; a[...,3]=(a[...,3]*r).astype(np.uint8); return a
+def hgt(a): ys=np.where((a[...,3]>128).any(1))[0]; return ys.max()-ys.min()+1
+R="/home/user/mabinogi_addon/docs/characters/assets/다래/"; OUT=R+"영상/원본크기/"
+j=json.load(open(OUT+"배율.json",encoding="utf-8")); K=j["k_서있기"]
+ST=[fade(a) for a in V.load(R+"영상/0_서있기.gif")]
+def dust_fade(A):
+    # 먼지 띠(y≥860)에서 몸 밖(x<112, x>611) 알파를 가장자리 쪽으로 0까지, 33→39장(24fps) 동안 시간 따라 0까지
+    xs=np.arange(720,dtype=np.float32); L,Rr,E=112,611,20
+    w=np.clip(np.minimum((xs-E)/(L-E),(719-E-xs)/(719-E-Rr)),0,1)
+    out=[]
+    for t,a in enumerate(A):
+        a=a.copy()
+        if 26<=t<=40:
+            tf=1.0 if t<=33 else max(0.0,1-(t-33)/6)
+            ww=np.where((xs>=L)&(xs<=Rr),1.0,w*tf)
+            al=a[860:,:,3].astype(np.float32)*ww[None,:]; a[860:,:,3]=al.astype(np.uint8)
+        out.append(a)
+    return out
+def build(name, src, ref, pre=None, memo=""):
+    A=V.load(R+src)
+    if pre: A=pre(A)
+    idx=[min(len(A)-1,round(i*2.4)) for i in range(40)]; F=[fade(A[i]) for i in idx]
+    s=hgt(ST[0])/hgt(F[ref]); k=K*s
+    U=np.any([a[...,3]>20 for a in F],axis=0); yy,xx=np.where(U); box=(yy.min(),yy.max()+1,xx.min(),xx.max()+1)
+    d=OUT+name+"/"; shutil.rmtree(d,ignore_errors=True); os.makedirs(d)
+    for i,a in enumerate(F):
+        g=cv2.resize(a[box[0]:box[1],box[2]:box[3]],None,fx=k,fy=k,interpolation=cv2.INTER_AREA)
+        cv2.imencode(".png",np.pad(g,((PAD,PAD),(PAD,PAD),(0,0))))[1].tofile(d+f"{i:02d}.png")
+    j[name]=dict(원본=src,배율=round(float(k),4),머리보정=round(float(s),3),틀=list(g.shape[:2]),장수=len(F),메모=memo)
+    touch=[i for i,a in enumerate(F) if (a[...,3][:,[0,-1]]>128).any() or (a[...,3][[0,-1],:]>128).any()]
+    print(name,j[name],"영상 테두리 닿은 장",touch)
+    return F
+FD=build("3_끌기","요청/D17_끌기다시/결과.mp4",0,memo="11-30 끌기 다시(D17) — 옷깃이 당겨져 축 늘어져 매달림. 24fps→10fps(i×2.4). 00~12 들려 올라감, 13~39 좌우 흔들림(반복 구간은 아래 '반복')")
+FL=build("4_착지","요청/D18_착지다시2/결과.mp4",-1,pre=dust_fade,memo="11-30 착지 다시(D18) — 다리 들린 채 놀라 엉덩방아→다리 벌리고 앉아 눈 비빔→일어남. 00 = 끌기 끝 장(매달림), 01~07 위로 살짝 튀었다(앱 안 씀), 08 = 떨어지는 중(다리 들림), 09~39 착지. 먼지가 양옆 끝에 닿는 12~16장은 몸 밖 먼지를 가장자리로 갈수록·시간 따라 옅게")
+# 끌기 흔들림 반복 구간: 13~39 중 끝→처음 차가 가장 작은 i..j(길이 ≥ 12장)
+def diff(a,b): 
+    u=(a[...,3]>128)|(b[...,3]>128); return np.abs(a[...,:3].astype(int)-b[...,:3].astype(int)).mean(2)[u].mean()
+best=min(((diff(FD[jj],FD[ii]),ii,jj) for ii in range(13,28) for jj in range(ii+12,40)))
+nb=np.mean([diff(FD[t],FD[t+1]) for t in range(13,39)])
+j["3_끌기"]["반복"]=f"{best[1]}~{best[2]}(끝→처음 차 {best[0]:.1f}, 이웃 장 평균 {nb:.1f})"
+print("끌기 반복",j["3_끌기"]["반복"])
+json.dump(j,open(OUT+"배율.json","w",encoding="utf-8"),ensure_ascii=False,indent=1)
+sh=hgt(cv2.imdecode(np.fromfile(OUT+"stand_00.png",np.uint8),-1))
+for n,f in (("3_끌기/00.png","끌기 첫 장"),("4_착지/39.png","착지 끝 장")):
+    a=cv2.imdecode(np.fromfile(OUT+n,np.uint8),-1); print(f,"키",hgt(a),"서기",sh,round(hgt(a)/sh,4))

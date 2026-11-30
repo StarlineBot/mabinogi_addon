@@ -30,6 +30,8 @@ M = {
   ("떨어지기·착지 원본 다시(엉덩방아·바닥선)", "fe", "시작 장면은 공중에서 떨어지는 중이야. 곧바로 엉덩이부터 바닥에 털썩 떨어져 두 다리를 앞으로 뻗고 주저앉아 — 앉으면 머리가 서 있을 때보다 확 낮아져(키의 4분의 1쯤). 바닥에 닿는 순간 작은 먼지가 퍼지고 머리카락이 출렁여. 앉은 채로 두 손으로 눈을 비비며 잠깐 멍하니 있다가, 두 손으로 바닥을 짚고 천천히 일어나 끝 장면의 서 있기 자세가 되면서 끝나."),
   ("끌기 다시(새끼 강아지처럼 대롱 매달림)", "hold_en", "보이지 않는 손이 옷 뒷덜미(목 뒤 옷깃)를 집어 들어 올린 것처럼 — 어미 개가 새끼 강아지 목덜미를 물고 들고 가듯 — 발끝이 바닥에서 떠서 대롱대롱 매달려 있어. 어깨가 귀 쪽으로 살짝 올라가고, 두 팔과 두 다리는 힘이 빠진 채 아래로 축 늘어져 매달린 몸과 함께 좌우로 아주 조금 흔들려. 팔짱을 끼거나 손으로 무엇을 잡지 말고, 버둥거리지 마. 졸린 눈으로 체념한 듯 가만히 매달려 있다가 가끔 눈을 끔뻑여. 매달린 채로 계속."),
   ("떨어지기·착지 다시(다리 들린 엉덩방아)", "chain:끌기 다시(새끼 강아지처럼 대롱 매달림)", "매달려 있다가 놓여서, 깜짝 놀란 얼굴로 두 다리가 위로 들린 채 엉덩이부터 떨어져 바닥에 털썩 엉덩방아를 찧어. 바닥에 닿는 순간 작은 먼지가 퍼지고, 두 다리를 벌린 채 앉아 있어. 앉은 채로 두 손으로 눈을 비비다가, 두 손으로 바닥을 짚고 천천히 일어나 끝 장면의 서 있기 자세가 되면서 끝나."),
+  ("프릴 잠옷 — 끌기 다시(D17 영상)", "v2v", "13_끌기다시"),
+  ("프릴 잠옷 — 떨어지기·착지 다시(D18 영상)", "v2v", "14_착지다시"),
  ],
  "레나": [
   ("서 있기(반복)", "loop", "화난 표정 그대로 제자리에 서서 숨 쉬듯 어깨가 아주 살짝 오르내리고, 긴 머리카락 끝이 살랑 흔들리고, 중간에 한 번 눈을 깜빡. 몸·팔·발은 거의 움직이지 마."),
@@ -133,7 +135,27 @@ DRAG_EN = {   # 11-30 사용자 '어깨가 거의 그대로' — 한글 글은 '
   "- 0.6-4.0s: He hangs suspended in mid-air from the peaked apex of his back collar, still stiff and upright at attention, expressionless. Only his legs dangle loosely below him and swing a little left and right; his torso, arms and head do not move. He remains like this until the end.",
  ]),
 }
-V2V_EN = {   # 11-30 사용자가 붙여 준 Flow 요령(영문·표정/동작 시간대별로 다시 적기·카메라 고정) — 1차에서 동작이 틀어진 둘에 적용
+V2V_EN = {
+    "13_끌기다시": "\n".join(["Video-to-video edit. Keep the exact same character identity, chibi proportions, face, facial expressions, hair, horns, the halo ring above the head with its small ornament and blue gem, X-shaped hair pin, size, position and frame-by-frame motion from the input video. Only replace the outfit. Do not add hands, claws, objects or anything growing from her back.",
+    "New outfit (exactly as in the attached image): a near-black dark purple dress with a lavender frilled collar, lavender ribbon, lavender frilled cuffs and hem, a small gold cross necklace, white socks and black ribbon slippers. The skirt ends above the knees so the white socks show. Same length and same colours as the attached image.",
+    "Re-state the motion exactly as in the input video:",
+    "- 0.0-0.5s: standing, then her body goes limp and the back of her collar is pulled straight up to an invisible point, taking her off the floor (green gap under her shoes)",
+    "- 0.5-1.2s: she settles hanging from the collar, shoulders shrugged up to her cheeks, arms tucked close with hands dangling at chest level, legs hanging straight down",
+    "- 1.2-4.0s: she keeps hanging limp and sways gently left and right like a pendulum; sleepy, resigned face, slow blinks",
+    "Static locked-off camera, identical framing and scale throughout. Keep the plain green background.",
+    ]),
+    "14_착지다시": "\n".join(["Video-to-video edit. Keep the exact same character identity, chibi proportions, face, facial expressions, hair, horns, the halo ring above the head with its small ornament and blue gem, X-shaped hair pin, size, position and frame-by-frame motion from the input video. Only replace the outfit. Do not add hands, claws, objects or anything growing from her back.",
+    "New outfit (exactly as in the attached image): a near-black dark purple dress with a lavender frilled collar, lavender ribbon, lavender frilled cuffs and hem, a small gold cross necklace, white socks and black ribbon slippers. The skirt ends above the knees so the white socks show. Same length and same colours as the attached image.",
+    "Re-state the motion exactly as in the input video:",
+    "- 0.0-0.5s: hanging limp from the collar, then she pops up a little",
+    "- 0.5-1.1s: she falls with both legs raised and a surprised open mouth",
+    "- 1.1-1.3s: she lands on her bottom with her legs spread apart; small grey dust puffs spread to both sides exactly like the input",
+    "- 1.3-2.9s: sitting with legs spread, she rubs both eyes with both fists, then rests with eyes closed",
+    "- 2.9-3.5s: she pushes off the floor and stands up",
+    "- 3.5-4.0s: standing straight with both arms down at her sides",
+    "Static locked-off camera, identical framing and scale throughout. Keep the plain green background.",
+    ]),
+    # 11-30 사용자가 붙여 준 Flow 요령(영문·표정/동작 시간대별로 다시 적기·카메라 고정) — 1차에서 동작이 틀어진 둘에 적용
     "08_깨기": "\n".join(["Video-to-video edit. Keep the exact same character identity, chibi proportions, face, facial expressions, hair, horns, the halo ring above the head with its two small wings (no wings on the back), X-shaped hair pin, size, position and frame-by-frame motion from the input video. Only replace the outfit.",
     "New outfit (exactly as in the attached image): a near-black dark purple dress with a lavender frilled collar, lavender ribbon, lavender frilled cuffs and hem, a small gold cross necklace, white socks and black ribbon slippers. The skirt ends above the knees so the white socks show. Same length and same colours as the attached image.",
     "Re-state the motion exactly as in the input video:",
@@ -155,7 +177,7 @@ V2V_EN = {   # 11-30 사용자가 붙여 준 Flow 요령(영문·표정/동작 �
     "Static locked-off camera, identical framing and scale throughout. Keep the plain green background.",
     ]),
 }
-V2V_NOTE = {"08_깨기": "> 1차 결과(`결과/08_깨기.mp4`)는 윤곽은 같은데 **끝에 일어나지 않고 쪼그린 채 눈을 비비며 끝남**(원본은 26장부터 일어나 섬) — 서 있기로 넘어갈 때 튐. 비교 `결과/깨기_자세다름.png`. 이번 글은 **영문**(Flow가 영문을 더 잘 따른다는 요령) + 원본 동작을 시간대별로 다시 적음. 받은 영상은 `결과/08_깨기.mp4`에 덮어쓰기.",
+V2V_NOTE = {"13_끌기다시": "> 새 끌기(D17, 11-30 통과)의 옷 바꾸기. 영문 + 시간대별(깨기에서 통한 방식). 받은 영상은 `결과/13_끌기다시.mp4`로.", "14_착지다시": "> 새 떨어지기·착지(D18, 11-30 통과 — 양옆 먼지는 기획이 가장자리로 갈수록 옅게 처리)의 옷 바꾸기. 받은 영상은 `결과/14_착지다시.mp4`로.","08_깨기": "> 1차 결과(`결과/08_깨기.mp4`)는 윤곽은 같은데 **끝에 일어나지 않고 쪼그린 채 눈을 비비며 끝남**(원본은 26장부터 일어나 섬) — 서 있기로 넘어갈 때 튐. 비교 `결과/깨기_자세다름.png`. 이번 글은 **영문**(Flow가 영문을 더 잘 따른다는 요령) + 원본 동작을 시간대별로 다시 적음. 받은 영상은 `결과/08_깨기.mp4`에 덮어쓰기.",
  "09_엎드려깨기": "> 1차 결과(`결과/09_엎드려깨기.mp4`)는 일어나는 높이는 같은데 **눈 비비는 대신 주먹을 쥐고 들고, 끝도 주먹 든 자세**(원본은 팔 내리고 섬) — 서 있기로 넘어갈 때 튐. 비교 `결과/깨기_자세다름.png`. 이번 글은 **영문** + 원본 동작을 시간대별로 다시 적음. 받은 영상은 `결과/09_엎드려깨기.mp4`에 덮어쓰기.","05_떨어지기착지": "> 영상 파일은 새 원본 착지(D16 통과)로 바뀜. 직전 결과(`결과/05_떨어지기착지_새원본.mp4`)는 0~3초가 원본과 같은데(겹침 0.97~0.99) 마지막 0.8초 키가 약 7% 커짐(다리가 길어짐) → 서 있기로 넘어갈 때 튐. 위 글 끝에서 둘째 줄을 더함. 받은 영상은 `결과/05_떨어지기착지.mp4`로."}
 CODE = {"다래": "D", "레나": "L", "이안": "I", "아리아": "A"}
 SIDE = {"다래": "다래_영상시작_옆모습2.png"}   # 다래 지금 옆모습은 링이 끊김 — 다시 그린 그림 이름(QA 11-28)
