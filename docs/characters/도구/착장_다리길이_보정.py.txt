@@ -1,0 +1,20 @@
+import json
+exec(open('/tmp/claude-0/-home-user-mabinogi-addon/5eadae52-74cf-5bff-9103-5e037310a3e4/scratchpad/v2vchk.py').read().split("ref=cv2.imread")[0])
+D='docs/characters/assets/레나/의상/연구실 차림/영상편집/'
+O,_=frames(D+'0_기본옷_서있기.mp4'); R,_=frames(D+'결과/0_서있기.mp4'); js=json.load(open('/tmp/claude-0/-home-user-mabinogi-addon/5eadae52-74cf-5bff-9103-5e037310a3e4/scratchpad/o50_map.json'))
+def hem(f):
+    lab=cv2.cvtColor(f,cv2.COLOR_BGR2LAB).astype(int); navy=(lab[...,0]<90)&(lab[...,2]<118)&(mask(f)>0)
+    ys=np.where(navy[700:1100,250:470].sum(1)>40)[0]; return 700+ys.max()
+out=[]; ex=[]
+for i in range(60):
+    r=R[js[i]].copy(); o=O[i]; fo=box(mask(o))[3]; fr=box(mask(r))[3]; h=hem(r)+6
+    a=h; b=fr+3; nb=fo+3
+    seg=r[a:b]; segn=cv2.resize(seg,(720,nb-a),interpolation=cv2.INTER_AREA)
+    new=r.copy(); new[a:]= (16,224,8); new[a:nb]=segn
+    out.append(new)
+    if i%15==0: ex.append((i,a,fr,fo))
+print(ex)
+c=lambda f: f[700:1130,150:570]
+cv2.imwrite('/tmp/claude-0/-home-user-mabinogi-addon/5eadae52-74cf-5bff-9103-5e037310a3e4/scratchpad/legfix.png',np.hstack([c(O[0]),c(R[js[0]]),c(out[0]),c(O[30]),c(out[30])]))
+np.save('/tmp/claude-0/-home-user-mabinogi-addon/5eadae52-74cf-5bff-9103-5e037310a3e4/scratchpad/lena_stand_fixed.npy',np.stack(out))
+print([ (box(mask(out[i]))[3], box(mask(O[i]))[3]) for i in (0,20,40)])

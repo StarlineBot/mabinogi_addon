@@ -49,6 +49,17 @@ M = {
   ("호감도 25 마법서 덮기", "chain:호감도 25 마법서 펼치기", "펼쳐 읽던 마법서를 이를 악물고 '탁' 소리가 나게 세게 덮어. 덮은 책이 빛으로 사라지면 끝 장면의 서 있기 자세로."),
   ("착장 50 — 1단계 옷 입은 서 있기 그림", "o50img", ""),
   ("착장 50 — 2단계 서 있기 영상의 옷만 바꾸기", "o50v2v", ""),
+  ("연구실 차림 — 걷기", "o50mot", "01_걷기"),
+  ("연구실 차림 — 말하기", "o50mot", "02_말하기"),
+  ("연구실 차림 — 쓰다듬기", "o50mot", "03_쓰다듬기"),
+  ("연구실 차림 — 끌기", "o50mot", "04_끌기"),
+  ("연구실 차림 — 떨어지기·착지", "o50mot", "05_떨어지기착지"),
+  ("연구실 차림 — 구석 앉기", "o50mot", "06_구석앉기"),
+  ("연구실 차림 — 구석 가만히", "o50mot", "07_구석가만히"),
+  ("연구실 차림 — 구석에서 내려오기", "o50mot", "08_구석에서내려오기"),
+  ("연구실 차림 — 마법 연습 펑", "o50mot", "09_마법펑"),
+  ("연구실 차림 — 마법서 펼치기", "o50mot", "10_마법서펼치기"),
+  ("연구실 차림 — 마법서 덮기", "o50mot", "11_마법서덮기"),
  ],
  "이안": [
   ("키 맞춤 다시", "keyfix", ""),
@@ -103,7 +114,7 @@ NOTES = {
           "- **프릴 잠옷 원피스 — 지금 동작 영상의 옷만 바꾸기**(사용자 11-29 '복장만 바뀌는 거라 기존 애니메이션의 옷만 바꿔 달라는 게 맞다'; 서 있기 실험 D3 통과 — 움직임이 원래 영상과 같음). 방법: labs.google/flow → **Agent 켜기** → 영상 파일 끌어다 넣기 + 참고 그림 넣기 → 회색 상자 붙여 넣고 만들기 → 받은 영상을 `다래/의상/프릴 잠옷 원피스/영상편집/결과/`에 **같은 이름**(예: `01_걷기.mp4`)으로 올리고 \"올렸어\".",
           "- **동작마다 옷이 달라지지 않게**(사용자 11-29 걱정 — 처음 그림을 넣었더니 치마가 짧고 진해짐): ① 참고 그림은 처음 원본 그림이 아니라 **D3 결과 첫 장(`0_기준옷.png` — 무릎 위 치마·짙은 보라)** 하나만 모든 동작에 씀 ② 글에 치마 길이·색을 못 박음 ③ 받은 영상은 기획이 기준 옷과 **옷 색(Lab 차)·치마 밑단 높이(키 대비)**를 재서 다르면 그 동작만 '다시'. 색만 조금 다르면 다시 만들지 않고 기획이 색을 맞춰 고침(치마 길이는 고칠 수 없어 다시).",
           "- 순서는 아무거나 — 한 번에 여러 개 올려도 됨. 영상은 원래 동작을 1280 세로로 맞춘 것(10fps, 3초).", ""],
- "레나": ["- 구석(11-28 사용자): 앉기(올라오기, L7) → 가만히 앉아 있기 반복(L8) → 내려오기(L9). 호감도 75 공중 앉기는 새로 만들지 않음 — 구석 앉기 영상(L7~L9)을 앱에서 머리 하나 높이로 더 띄우고 둥실 흔들어 씀(사용자 11-28 '앉기에서 위로 띄우기만 하면 공중 앉기').",
+ "레나": ["- **착장 50 연구실 차림 3단계 — 동작마다 옷만 바꾸기**(L14 서 있기 통과 11-30). 참고 그림은 모든 동작에 `0_기준옷.png` 하나(서 있기 결과 첫 장, 다리 길이 보정). 글은 사용자가 쓴 비율 고정 틀(2등신·짧은 다리·몸 상자 고정 — 다리가 길어지지 않게). 순서 아무거나, 여러 개 한 번에 올려도 됨.", "- 구석(11-28 사용자): 앉기(올라오기, L7) → 가만히 앉아 있기 반복(L8) → 내려오기(L9). 호감도 75 공중 앉기는 새로 만들지 않음 — 구석 앉기 영상(L7~L9)을 앱에서 머리 하나 높이로 더 띄우고 둥실 흔들어 씀(사용자 11-28 '앉기에서 위로 띄우기만 하면 공중 앉기').",
          "- 마법서(11-28 사용자): 펼친 채 유지(L11)와 탁 덮기(L12)를 따로.", ""],
 }
 V2V_PROMPT = "\n".join([
@@ -191,6 +202,36 @@ OUTFIT50 = {   # 11-30 사용자 '다음 50 작업 — 아리아·이안·레나
  "이안": ("넥타이 조끼", "he", "his", "a white long-sleeved dress shirt, a dark navy suit vest with gold buttons and a small gold badge on the chest, a dark navy necktie, dark grey trousers and dark brown shoes. Keep his wristwatch"),
  "레나": ("연구실 차림", "she", "her", "a white long-sleeved button-up blouse with the sleeves slightly rolled, a navy pleated skirt, black knee socks, brown loafers, and thin gold round glasses. Keep her black lace choker"),
 }
+OUTFIT50_LOCK = {   # 사용자 11-30 레나 서 있기 2판 글을 틀로 — '비율 관련 문구는 다음 작업에도 포함' (다리 길어짐 막기)
+ "레나": ("her", "black lace choker", [
+   "A white long-sleeved button-up blouse with slightly rolled sleeves",
+   "A short navy pleated skirt fitted tightly to her tiny chibi torso",
+   "Short black socks fitted to her short stubby chibi legs (keeping her exact original short leg length)",
+   "Small brown loafers aligned to the exact shoe position in every frame of the input video",
+   "Thin gold round glasses added to her face (keeping her original eyes and expression clearly visible)"]),
+ "아리아": ("her", "orange hair ribbon, white flower hair pin", [
+   "A cream short-sleeved T-shirt with a small orange flower print on the chest",
+   "A green flared skirt fitted to her tiny chibi torso",
+   "A small brown crossbody bag on a thin strap",
+   "Small white sneakers fitted to her short stubby chibi legs (keeping her exact original short leg length), aligned to the exact shoe position in every frame of the input video"]),
+ "이안": ("his", "wristwatch, chest badge", [
+   "A white long-sleeved dress shirt with slightly rolled sleeves",
+   "A dark navy suit vest with gold buttons and a small gold badge on the chest",
+   "A dark navy necktie",
+   "Dark grey trousers fitted to his short chibi legs (keeping his exact original leg length)",
+   "Dark brown shoes aligned to the exact shoe position in every frame of the input video"]),
+}
+def o50_lock(ch, extra=""):
+    his, acc, items = OUTFIT50_LOCK[ch]
+    return "\n".join([
+        "Video-to-video in-place outfit replacement on a 2-head-tall chibi SD character. Strictly lock the exact silhouette, pixel-level body bounding box, compact 2-head-tall proportions, large head, short stubby legs, face, expressions, hair, hair accessories, " + acc + ", scale, position, and frame-by-frame motion and timing of the input video.",
+        "",
+        "Replace ONLY the clothing with the outfit design from the attached reference image, compressed and simplified to fit the exact tiny chibi body of the input video:"]
+        + [f"- {x}" for x in items] + [""] + ([extra, ""] if extra else []) + [
+        "Render the new outfit in the exact same 2D chibi SD art style, line weight, and flat cel shading as the input video. Static locked-off camera, identical framing and scale, plain solid green background, with no added objects or effects."])
+O50_PROP = {"09_마법펑": "Keep the small magic light and the soot puff exactly as in the input video (they are part of the motion).",
+            "10_마법서펼치기": "Keep the magic book exactly as in the input video (it is part of the motion).",
+            "11_마법서덮기": "Keep the magic book and its fading light exactly as in the input video (they are part of the motion)."}
 def o50_img(ch):
     name, he, his, desc = OUTFIT50[ch]
     return "\n".join([
@@ -266,7 +307,7 @@ def section(ch):
             where = "Gemini 이미지"
         elif kind in ("keyfix", "sidefix"):
             where = "Gemini 이미지(첨부 2장)"
-        elif kind in ("v2v", "o50v2v"):
+        elif kind in ("v2v", "o50v2v", "o50mot"):
             where = "Flow 영상 편집(Agent)"
         elif kind == "o50img":
             where = "Gemini 이미지(첨부 3장)"
@@ -331,7 +372,13 @@ def section(ch):
             nm = OUTFIT50[ch][0]; d = f"assets/{ch}/의상/{nm}/영상편집"
             out += (["> 11-30 레나 1판: 옷은 맞는데 다리가 약 30px(키의 3.5%) 길어져 발이 아래로 내려감 — 참고 그림(1단계 결과)의 긴 다리를 따라감. 글에 '그림은 옷만, 몸·키·다리 길이·신발 높이는 영상 그대로'를 더함(세 캐릭터 모두). 받은 영상은 `결과/0_서있기.mp4`에 덮어쓰기.", ""] if ch == "레나" else []) + ["1단계가 통과하면 기획이 그 그림을 `4_옷입은_서있기.png`로 넣음. Flow → **Agent 켜기** → 영상 파일 끌어다 넣기 + 참고 그림 넣기 → 회색 상자 붙여 넣고 만들기.", "",
                     "| 영상 파일(받아서 끌어다 넣기) | 참고 그림 |", "|---|---|",
-                    f"| [0_기본옷_서있기.mp4](<{d}/0_기본옷_서있기.mp4>) — 지금 앱 서 있기(6초, 같은 동작 2번) | " + (img(d + '/4_옷입은_서있기.png', '옷 입은 서 있기') if (R / d / '4_옷입은_서있기.png').exists() else "(1단계 통과 뒤 기획이 넣음)") + " |", "", "```", o50_v2v(ch), "```", ""]
+                    f"| [0_기본옷_서있기.mp4](<{d}/0_기본옷_서있기.mp4>) — 지금 앱 서 있기(6초, 같은 동작 2번) | " + (img(d + '/4_옷입은_서있기.png', '옷 입은 서 있기') if (R / d / '4_옷입은_서있기.png').exists() else "(1단계 통과 뒤 기획이 넣음)") + " |", "", "```", o50_lock(ch), "```", ""]
+            continue
+        elif kind == "o50mot":
+            nm = OUTFIT50[ch][0]; d = f"assets/{ch}/의상/{nm}/영상편집"
+            out += ["| 영상 파일(받아서 끌어다 넣기) | 참고 그림(모든 동작 같은 그림) |", "|---|---|",
+                    f"| [{act}.mp4](<{d}/{act}.mp4>) | " + img(f"{d}/0_기준옷.png", "기준 옷") + " |", "", "```", o50_lock(ch, O50_PROP.get(act, "")), "```", "",
+                    f"받은 영상은 `{ch}/의상/{nm}/영상편집/결과/{act}.mp4`로(아무 이름이어도 기획이 옮김).", ""]
             continue
         elif kind == "hold_en":
             out += ["Flow → **시작 칸에만** 그림, 끝 칸은 비움(매달린 채 끝남), 길이 4초. 통과하면 기획이 끝 장면을 잘라 떨어지기 시작 칸에 넣음.", "",
