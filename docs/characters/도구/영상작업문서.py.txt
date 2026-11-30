@@ -3,7 +3,7 @@ from pathlib import Path
 R = Path(__file__).resolve().parents[1]
 
 KEEP = {
- "다래": "얼굴·졸린 눈 모양·머리핀(X 모양)·뿔·머리 위 닫힌 링과 링에 달린 작은 날개·파란 보석(등에는 날개 없음)·머리 크기·체형·옷·색·그림체는 시작 장면 그대로 — 중간에 바꾸지 마",
+ "다래": "얼굴·졸린 눈 모양·머리핀(X 모양)·뿔·머리 위 닫힌 링(장식·파란 보석 포함)·치마 뒤 흰 천 자락 두 개(옷의 일부 — 펼치거나 키우지 마, 등에서 아무것도 돋아나지 않게)·머리 크기·체형·옷·색·그림체는 시작 장면 그대로 — 중간에 바꾸지 마",
  "레나": "얼굴·화난 눈매·빨간 눈·땋은 옆머리·검은 레이스 초커·머리 크기·체형·옷·색·그림체는 시작 장면 그대로 — 중간에 바꾸지 마",
  "이안": "얼굴·무표정·머리 모양·손목시계·가슴 배지·머리 크기·체형·정장·색·그림체는 시작 장면 그대로 — 중간에 바꾸지 마",
  "아리아": "얼굴·눈 모양·복숭아빛 분홍 머리·주황 리본·흰 꽃 핀·머리 크기·체형·옷·색·그림체는 시작 장면 그대로 — 중간에 바꾸지 마",
@@ -113,7 +113,7 @@ V2V_EXTRA = {
 DRAG_EN = {   # 11-30 사용자 '어깨가 거의 그대로' — 한글 글은 '거의 움직이지 마'·'체형·옷 바꾸지 마'가 들어 올림을 막음 → 영문·시간대별, 들리는 순간과 보이는 결과(옷깃·어깨·발)를 적음
  "다래": "\n".join([
   "Animate the attached character. Static locked-off camera, same framing and same character scale (do not zoom in), keep her whole body and hair inside the frame with margin.",
-  "Keep the same face, sleepy eyes, X-shaped hair pin, horns, the closed halo ring floating above her head with its two small black wings and blue gem (the wings belong to the halo; she has NO wings on her back), outfit design and colours, and art style. Do not add any new wings, capes or accessories. Plain green background.",
+  "Keep the same face, sleepy eyes, X-shaped hair pin, horns, the closed halo ring floating above her head with its small ornament and blue gem exactly as in the image, outfit design and colours, and art style. The two white pointed fabric tails hanging behind her skirt are part of the dress: they are cloth, they hang straight down and sway like fabric, and they never spread open or grow. Nothing grows from her back. Do not add any new accessories. Plain green background.",
   "Timeline:",
   "- 0.0-0.6s: an invisible hand pinches the back of her collar and lifts her up, like a mother dog carrying a puppy by the scruff. The back of her dress collar is pulled up behind her neck so the whole dress hangs from that point, her head tilts slightly forward, and her whole body rises about half a head so her feet clearly leave the floor (a visible gap of green under her shoes).",
   "- 0.6-4.0s: she hangs limp from the collar: her arms hang straight down a little away from her body like a rag doll, her legs hang loose and slightly apart with toes pointing down, the dress hem rises a little so more of her legs show, and her body sways gently left and right like a pendulum. Sleepy, resigned face; she blinks slowly once or twice.",
@@ -271,7 +271,7 @@ def section(ch):
                     f"| {img(start,'시작')} | {img(start,'끝')} |", "", "```", body(ch, HEAD_BACK, act), "```", ""]
         elif kind == "hold_en":
             out += ["Flow → **시작 칸에만** 그림, 끝 칸은 비움(매달린 채 끝남), 길이 4초. 통과하면 기획이 끝 장면을 잘라 떨어지기 시작 칸에 넣음.", "",
-                    "> 11-30 고침 2: 영문 1판도 어깨는 그대로, 몸은 조금 매달린 듯한데 **등에 날개가 돋음**(사용자) — 'wings'를 등 날개로 읽음 → 날개는 '링에 달린 작은 두 날개, 등에는 날개 없음'으로 못 박고 새 날개·망토 금지. 어깨 들썩은 뺌(이 그림체는 큰 머리·머리카락에 목·어깨가 가려 거의 안 보임) — 대신 보이는 신호: 옷깃에서 옷 전체가 매달림·신발 아래 초록 틈·팔이 헝겊 인형처럼 몸에서 조금 떨어져 늘어짐·다리 살짝 벌어져 발끝 아래·치맛단이 조금 올라감.", "", "> 11-30 고침 1: 한글 글은 '화면 가운데에서 거의 움직이지 마'와 '체형·옷 바꾸지 마'가 들어 올림(어깨·옷깃이 올라감)을 막는 쪽으로 읽혀 어깨가 그대로였음(사용자 '다 어깨가 거의 그대로'). 영문으로, 들어 올리는 순간(0~0.6초)과 눈에 보이는 결과(옷깃이 뾰족하게 당겨짐·어깨가 귀까지·발이 뜸)를 시간대별로 적음.", "",
+                    "> 11-30 고침 3: 날개가 계속 나옴(사용자 'Gemini는 천사 날개, Flow는 악마 날개, 세 번 돌려도 다 날개') — 글에서 '날개'라는 말을 빼고, 치마 뒤로 늘어진 **흰 뾰족한 천 자락 두 개**(서 있는 그림 발목 옆)를 '옷의 일부인 천 — 아래로 늘어져 천처럼 흔들릴 뿐 펼치거나 커지지 않음'으로 적음. 몸이 들리면 이 천 자락이 등 뒤 날개처럼 펼쳐지는 것으로 보임(천사·악마 콘셉트의 뿔·링과 겹쳐).", "", "> 11-30 고침 2: 영문 1판도 어깨는 그대로, 몸은 조금 매달린 듯한데 **등에 날개가 돋음**(사용자) — 'wings'를 등 날개로 읽음 → 날개는 '링에 달린 작은 두 날개, 등에는 날개 없음'으로 못 박고 새 날개·망토 금지. 어깨 들썩은 뺌(이 그림체는 큰 머리·머리카락에 목·어깨가 가려 거의 안 보임) — 대신 보이는 신호: 옷깃에서 옷 전체가 매달림·신발 아래 초록 틈·팔이 헝겊 인형처럼 몸에서 조금 떨어져 늘어짐·다리 살짝 벌어져 발끝 아래·치맛단이 조금 올라감.", "", "> 11-30 고침 1: 한글 글은 '화면 가운데에서 거의 움직이지 마'와 '체형·옷 바꾸지 마'가 들어 올림(어깨·옷깃이 올라감)을 막는 쪽으로 읽혀 어깨가 그대로였음(사용자 '다 어깨가 거의 그대로'). 영문으로, 들어 올리는 순간(0~0.6초)과 눈에 보이는 결과(옷깃이 뾰족하게 당겨짐·어깨가 귀까지·발이 뜸)를 시간대별로 적음.", "",
                     "| 시작 칸에 | 끝 칸에 |", "|---|---|", f"| {img(start,'시작')} | (비움) |", "", "```", DRAG_EN[ch], "```", ""]
         elif kind == "hold":
             out += ["Flow → **시작 칸에만** 그림, 끝 칸은 비움(자세를 유지한 채 끝남). 통과하면 기획이 끝 장면을 잘라 다음 작업 시작 그림으로 넣음.", "",
