@@ -1,0 +1,36 @@
+import numpy as np, cv2
+from PIL import Image
+A="src/mabinogi_addon/assets/characters/"
+def ld(p): return np.asarray(Image.open(p).convert("RGBA"))
+def headw(a):
+    m=a[...,3]>128; ys=np.where(m.any(1))[0]; t,b=ys.min(),ys.max()
+    band=m[t+int((b-t)*.30):t+int((b-t)*.38)]; xs=np.where(band.any(0))[0]; return xs.max()-xs.min(), b-t
+ims={c:ld(A+f"{c}/stand_0.webp") for c in ["Starline","레나","다래","이안","아리아"]}
+f=np.asarray(Image.open("docs/characters/assets/시엘/시엘_정면_단순화.png").convert("RGB")).astype(np.float32)
+r,g,b=f[...,0],f[...,1],f[...,2]; al=np.clip(1-((g-np.maximum(r,b))-25)/70,0,1)
+m=(al>0.5).astype(np.uint8); m[int(f.shape[0]*0.93):,int(f.shape[1]*0.85):]=0
+n,l,st,_=cv2.connectedComponentsWithStats(m); k=1+np.argmax(st[1:,4]); keep=(l==k)
+al=al*keep; g2=np.minimum(g,np.maximum(r,b)+8)
+ciel=np.dstack([r,g2,b,al*255]).clip(0,255).astype(np.uint8)
+hc,kc=headw(ciel); print("시엘 머리폭",hc,"키",kc,"키/머리",round(kc/hc,2))
+for c,a in ims.items(): h,k_=headw(a); print(c,"키/머리",round(k_/h,2))
+def legs_squash(a, target_h, cutf=0.60):
+    m=a[...,3]>128; ys=np.where(m.any(1))[0]; t,b=ys.min(),ys.max()
+    cut=t+int((b-t)*cutf); top=a[:cut]; low=a[cut:b+1]; need=(b-t+1)-target_h
+    low2=cv2.resize(low,(a.shape[1],max(10,low.shape[0]-need)),interpolation=cv2.INTER_AREA); return np.vstack([top,low2])
+s=ims["이안"].shape and headw(ims["이안"])[0]/hc
+nat=cv2.resize(ciel,None,fx=s,fy=s,interpolation=cv2.INTER_AREA); print("머리=이안 키",headw(nat)[1])
+short=legs_squash(nat,390); print("아리아 키로(다리 줄임) 키",headw(short)[1],"머리",headw(short)[0])
+def trim(a):
+    mm=a[...,3]>20; xs=np.where(mm.any(0))[0]; ys=np.where(mm.any(1))[0]; return a[max(0,ys.min()-5):ys.max()+3,max(0,xs.min()-10):xs.max()+10]
+ims["시엘(머리=이안)"]=trim(nat); ims["시엘(아리아 키)"]=trim(short)
+ims={k:trim(v) for k,v in ims.items()}
+order=["Starline","이안","시엘(머리=이안)","레나","시엘(아리아 키)","아리아","다래"]
+H=max(v.shape[0] for v in ims.values())+40; GAP=12
+W=sum(ims[k].shape[1] for k in order)+GAP*(len(order)+1)
+canvas=np.full((H,W,3),238,np.uint8); x=GAP; base=H-20
+for k in order:
+    a=ims[k]; mm=a[...,3]>128; ys=np.where(mm.any(1))[0]; bot=ys.max(); h,w=a.shape[:2]; y0=base-bot
+    a_=a[...,3:]/255.0; reg=canvas[y0:y0+h,x:x+w]; canvas[y0:y0+h,x:x+w]=(a[...,:3]*a_+reg*(1-a_)).astype(np.uint8); x+=w+GAP
+cv2.line(canvas,(0,base),(W,base),(160,160,160),1)
+Image.fromarray(canvas).save("docs/characters/assets/시엘/줄세우기_단순화.png"); print(canvas.shape)
