@@ -227,3 +227,85 @@ def test_controller_logs_old_window_before_recreating_or_turning_off(caplog):
         assert len(_lines(caplog, "끔")) == 1 and ctrl.window is None
     finally:
         config.load_pet_on = orig
+
+
+class StackApi(FakeApi):
+    """EnumWindows 위 창마다 TOPMOST 비트를 따로(보통 창 = 0, 작업 표시줄 = TOPMOST)."""
+    def __init__(self, above, **kw):
+        super().__init__(**kw)
+        self.above = above                      # hwnd → topmost(bool)
+        self.order = [*above, 1001]
+
+    def GetWindowLong(self, hwnd, index):  # noqa: N802
+        if hwnd in self.above:
+            return 0x00000008 if self.above[hwnd] else 0
+        return self.ex
+
+    def GetClassName(self, hwnd):  # noqa: N802
+        return {4004: "CabinetWClass", 5005: "Shell_TrayWnd"}.get(hwnd, super().GetClassName(hwnd))
+
+
+def _raise_window(api, clock, calls):
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+    QApplication.instance() or QApplication([])
+    from mabinogi_addon.ui import pet_window as pw
+    b = br.Brain(br.Floor(0, 1000, 700), rng=random.Random(1), profile=br.ARIA)
+    b.pos = (300.0, 700.0)
+    b._next_walk = 1e9
+    w = pw.PetWindow(b, pw.load_frames("아리아", br.ARIA), "#888888", game_front=lambda: False,
+                     clock=lambda: clock[0], probe_api=api, raise_front=lambda: calls.append(clock[0]))
+    w.start()
+    w.show()
+    w.step()
+    calls.clear()
+    return w
+
+
+def test_pushed_below_normal_window_is_raised_and_logged(caplog):
+    """QA 11-30 문의 90be82: TOPMOST인데 탐색기(보통 창) 아래로 밀려 가운데에 남의 창 → 바로 다시 맨 위로(1초 감시),
+    기록은 'why=다시 맨 위로' 10초에 한 번(그사이 횟수 묶음)."""
+    caplog.set_level(logging.INFO, logger="mabinogi_addon.ui.pet_window")
+    api, clock, calls = StackApi({4004: False}, hit=4004), [100.0], []
+    w = _raise_window(api, clock, calls)
+    try:
+        for _ in range(30):   # 1.5초
+            clock[0] += 0.05
+            w.step()
+        assert len(calls) >= 1
+        lines = [r.getMessage() for r in caplog.records if "why=다시 맨 위로" in r.getMessage()]
+        assert len(lines) == 1 and "pushed_by=" in lines[0] and lines[0].endswith("|CabinetWClass") and "count=1" in lines[0]
+    finally:
+        w.close()
+
+
+def test_only_topmost_windows_above_is_left_alone():
+    """위에 작업 표시줄(항상 위)만 있으면 정상 — 올리지 않음."""
+    api, clock, calls = StackApi({5005: True}, hit=5005), [100.0], []
+    w = _raise_window(api, clock, calls)
+    try:
+        for _ in range(60):
+            clock[0] += 0.05
+            w.step()
+        assert calls == []
+    finally:
+        w.close()
+
+
+def test_foreground_change_raises_once():
+    """포그라운드 창이 바뀔 때마다 미리 한 번(가운데는 우리 창 — 가려짐 아님)."""
+    api, clock, calls = StackApi({}, hit=1001), [100.0], []
+    w = _raise_window(api, clock, calls)
+    api.hit = int(w.winId())
+    try:
+        for _ in range(10):
+            clock[0] += 0.05
+            w.step()
+        assert calls == []
+        api.fg = (2002, "새 탭 - Chrome")
+        for _ in range(10):
+            clock[0] += 0.05
+            w.step()
+        assert len(calls) == 1
+    finally:
+        w.close()

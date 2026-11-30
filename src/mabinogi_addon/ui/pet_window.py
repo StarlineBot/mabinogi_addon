@@ -228,7 +228,8 @@ class PetWindow(QWidget):
 
     def __init__(self, brain: brain_mod.Brain, frames: Mapping[str, QImage], tint: str,
                  game_front=lambda: False, clock=time.monotonic, parent: QWidget | None = None,
-                 outline: str | None = None, blocked=lambda: (), foreground=None, probe_api=None) -> None:
+                 outline: str | None = None, blocked=lambda: (), foreground=None, probe_api=None,
+                 raise_front=None) -> None:
         super().__init__(parent, Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint
                          | Qt.WindowType.Tool | Qt.WindowType.WindowDoesNotAcceptFocus)
         from . import overlay_capture
@@ -254,6 +255,11 @@ class PetWindow(QWidget):
         self._probe_api = probe_api     # 진단용 win32(테스트는 가짜) — 없으면 진짜(맥/리눅스는 없음)
         self._foreground = foreground or (lambda: pet_window_probe.foreground(self._probe_api))   # (hwnd, 제목, pid)
         self._fg_key: tuple | None = None
+        # 맨 위 층으로 다시 올리기(QA 11-30 문의 90be82 — TOPMOST 비트는 켜졌는데 보통 창 아래로 밀려 '안 보임').
+        # Windows만 SetWindowPos(HWND_TOPMOST, 포커스 안 뺏음 — system/zorder), 그 밖·테스트는 넘겨받은 함수.
+        self._raise_front = raise_front or self._bring_to_front
+        self._raised = 0              # 마지막 기록 뒤 다시 올린 횟수(기록은 10초에 한 번으로 묶음)
+        self._raised_logged = -1e9
         self._fg_checked = -1e9
         self._cover_checked = -1e9
         self._cover_logged = -1e9
@@ -374,6 +380,8 @@ class PetWindow(QWidget):
                 self._fg_before, self._fg_now = self._fg_now, now_text
                 if not first:
                     self._probes = [(now + d, d, "포그라운드") for d in PROBE_AFTER]
+                    if self._timer.isActive() and self.isVisible():   # 포그라운드가 바뀔 때마다 미리 한 번(밀려나기 전에)
+                        self._raise_front()
         if self._front != self._probe_front:
             first = self._probe_front is None
             self._probe_front = self._front
@@ -404,6 +412,41 @@ class PetWindow(QWidget):
                 self._cover_logged = now
                 self._log_probe("가려짐", 0.0, above=True)
             self._covered = covered
+            if covered:
+                self._raise_if_demoted(now, hit)
+
+    def _raise_if_demoted(self, now: float, before: dict) -> None:
+        """펫이 가려졌고 위에 '항상 위'가 아닌 보통 창이 있으면(= 맨 위 층에서 밀려남) 다시 맨 위로. 작업 표시줄·다른 앱의
+        항상 위 창만 위에 있으면 그대로(정상). 기록은 'why=다시 맨 위로' — 이어지면 10초에 한 번, 그사이 횟수를 묶어서."""
+        from ..system import pet_window_probe
+        dpr = self.devicePixelRatioF() or 1.0
+        g = self.geometry()
+        rect = (round(g.x() * dpr), round(g.y() * dpr), round((g.x() + g.width()) * dpr), round((g.y() + g.height()) * dpr))
+        try:
+            above = pet_window_probe.windows_above(int(self.internalWinId() or 0), rect, self._probe_api)
+        except Exception:  # noqa: BLE001
+            return
+        normal = [w for w in above if isinstance(w, dict) and "topmost" in w and not w["topmost"]]
+        if not normal:
+            return
+        self._raise_front()
+        self._raised += 1
+        if now - self._raised_logged >= COVER_REPEAT:
+            self._raised_logged = now
+            try:
+                after = pet_window_probe.probe(int(self.internalWinId() or 0), self._center_point(), self._probe_api)
+            except Exception:  # noqa: BLE001
+                after = {}
+            first = normal[0]
+            _log.info("[펫 창] why=다시 맨 위로 count=%d before=%s after=%s pushed_by=%s|%s",
+                      self._raised, before, after.get("at_center"), first.get("exe"), first.get("class"))
+            self._raised = 0
+
+    def _bring_to_front(self) -> None:
+        import sys
+        if sys.platform == "win32":
+            from ..system import zorder
+            zorder.bring_to_front(self)
 
     def _probe_screen(self):
         """창 가운데가 있는 모니터 — QWidget.screen()은 한 번도 안 뜬 창에서 네이티브 창을 건드려 그 뒤 새 창을 만들 때 오프스크린 Qt가

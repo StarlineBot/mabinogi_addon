@@ -62,7 +62,7 @@
         "tests/test_release_notes.py",
         "tests/test_release_notes_trigger.py"
       ],
-      "reason": "v0.63.0 노트 — 시엘 모습 공개(시기 약속 없음, 사용자 11-30), 못 여는 착장(lab) 줄 없음(노트 규칙 11-30) · 조용히 다듬은 것 '어색했던 모션을 수정했어요'(잡을 때 튐)"
+      "reason": "v0.63.0 노트 — 시엘 모습 공개(시기 약속 없음, 사용자 11-30), 못 여는 착장(lab) 줄 없음(노트 규칙 11-30) · 조용히 다듬은 것 '어색했던 모션을 수정했어요'(잡을 때 튐) · '캐릭터가 다른 창 뒤로 숨어 사라지던 문제를 고쳤어요.'"
     },
     "packaging/release_checks.json": {
       "tests": [
@@ -122,11 +122,11 @@
     },
     "src/mabinogi_addon/ui/pet_window.py": {
       "tests": [
-        "tests/test_drag_steady.py",
         "tests/test_character.py",
+        "tests/test_drag_steady.py",
         "tests/test_pet_window_probe.py"
       ],
-      "reason": "잡을 때 위로 튀어 오름(사용자 11-30 '다래, 아리아는 잡으면 점프하듯 위로 튀어올라'): scripts/drag_steady — 다래(기본·프릴)·아리아·이안 drag_in 장마다 머리끝을 서기 높이로, drag 반복은 평균만큼(출렁임 유지) anchors 세로값만 고침(그림 그대로), 잡는 동안 머리끝 서기 대비 화면 ±6px. 놓을 때 pet_window._keep_head_on_release로 떨어지는 장 머리끝을 끌기 장 자리에(펫 자리 내림)"
+      "reason": "잡을 때 위로 튀어 오름(사용자 11-30 '다래, 아리아는 잡으면 점프하듯 위로 튀어올라'): scripts/drag_steady — 다래(기본·프릴)·아리아·이안 drag_in 장마다 머리끝을 서기 높이로, drag 반복은 평균만큼(출렁임 유지) anchors 세로값만 고침(그림 그대로), 잡는 동안 머리끝 서기 대비 화면 ±6px. 놓을 때 pet_window._keep_head_on_release로 떨어지는 장 머리끝을 끌기 장 자리에(펫 자리 내림) · 펫 창이 보통 창 아래로 밀림(QA 11-30 문의 90be82 — TOPMOST 비트는 켜졌는데 탐색기·Gemini 아래): '가려짐' 감시(1초)에서 위에 TOPMOST 아닌 창이 있으면 zorder.bring_to_front(SetWindowPos HWND_TOPMOST, 포커스 안 뺏음), 포그라운드 바뀔 때마다 미리 한 번, 'why=다시 맨 위로' 10초에 한 번 묶어 기록, 작업 표시줄 등 항상 위 창만 위면 그대로"
     },
     "src/mabinogi_addon/character/brain.py": {
       "tests": [
@@ -179,6 +179,12 @@
         "tests/test_ian_video.py"
       ],
       "reason": "잡을 때 위로 튀어 오름(사용자 11-30 '다래, 아리아는 잡으면 점프하듯 위로 튀어올라'): scripts/drag_steady — 다래(기본·프릴)·아리아·이안 drag_in 장마다 머리끝을 서기 높이로, drag 반복은 평균만큼(출렁임 유지) anchors 세로값만 고침(그림 그대로), 잡는 동안 머리끝 서기 대비 화면 ±6px. 놓을 때 pet_window._keep_head_on_release로 떨어지는 장 머리끝을 끌기 장 자리에(펫 자리 내림)"
+    },
+    "tests/test_pet_window_probe.py": {
+      "tests": [
+        "tests/test_pet_window_probe.py"
+      ],
+      "reason": "다시 맨 위로 테스트 3개"
     }
   }
 }
