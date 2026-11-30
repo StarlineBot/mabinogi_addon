@@ -53,8 +53,8 @@ def test_mapping_matches_plan_table():
     assert idx("stand") == list(range(30)) and idx("walk") == list(range(10, 22))
     assert idx("watch") == idx("alert") == idx("rise") == list(range(30))
     assert idx("pet_in") == list(range(7)) and idx("pet_loop") == list(range(7, 26)) and idx("pet_out") == list(range(26, 30))
-    assert idx("drag_in") == list(range(13)) and idx("drag") == list(range(18, 29))
-    assert LB.anims["fall"][0] == ("land_8",) and idx("land") == list(range(9, 30))
+    assert idx("drag_in") == list(range(22)) and idx("drag") == list(range(22, 39))   # 새 끌기(11-30)
+    assert LB.anims["fall"][0] == ("land_9",) and idx("land") == list(range(10, 40))   # 새 착지(11-30)
     assert idx("crouch") == list(range(23)) and idx("sit_loop") == [*range(23, 30), *range(28, 23, -1)]
     assert not LB.walk_faces_left and LB.notice_holds and LB.click_talks and LB.idle_extra == "watch"
     tidy, tea = mo.of("이안")
@@ -106,7 +106,7 @@ def test_action_edges_keep_height_and_head_with_stand():
         return tight[:round(tight.shape[0] * 0.35)]
 
     stand = _read("이안", "stand_0")
-    for name in ("watch_0", "watch_29", "alert_0", "alert_29", "pet_0", "pet_29", "drag_0", "land_29", "crouch_0",
+    for name in ("watch_0", "watch_29", "alert_0", "alert_29", "pet_0", "pet_29", "drag_0", "land_39", "crouch_0",
                  "rise_29", "motion_tidy_0", "motion_tidy_29", "motion_tea_0", "motion_tea_29", "talk_base_0", "talk_end2_0"):
         other = _read("이안", name)
         assert abs(_alpha_h(other) / _alpha_h(stand) - 1) <= 0.03, name
@@ -117,10 +117,10 @@ def test_anchors_put_reference_frames_on_stand_feet():
     from scripts.qa_frame_check import shape
     anchors = json.loads((LA / "anchors.json").read_text(encoding="utf-8"))
     ref = shape(_read("이안", "stand_0"), (0, 0))
-    for name in ("watch_0", "alert_0", "pet_0", "drag_0", "land_29", "crouch_0", "rise_29", "motion_tidy_0", "motion_tea_0"):
+    for name in ("watch_0", "alert_0", "pet_0", "drag_0", "land_39", "crouch_0", "rise_29", "motion_tidy_0", "motion_tea_0"):
         got = shape(_read("이안", name), tuple(anchors.get(name, (0, 0))))
         assert abs(got.foot_y - ref.foot_y) <= 1 and abs(got.foot_x - ref.foot_x) <= 1, (name, got.foot_y, got.foot_x)
-    assert len({tuple(anchors.get(f"land_{i}", (0, 0))) for i in range(8, 30)}) == 1   # 상자째(쪼그린 장도 같은 오프셋)
+    assert len({tuple(anchors.get(f"land_{i}", (0, 0))) for i in range(9, 40)}) == 1   # 상자째(쪼그린 장도 같은 오프셋)
 
 
 def test_talk_mouth_only_frames_keep_one_body():
@@ -143,8 +143,8 @@ def test_grab_lifts_once_then_loops():
     b.pos = (300.0, 700.0)
     b.press(1.0, 300, 600)
     b.move(1.1, 340, 560)
-    assert [b.frame(1.1 + i * 0.1 + 0.01) for i in range(13)] == [f"drag_{i}" for i in range(13)]
-    assert b.frame(1.1 + 1.3 + 0.01) == "drag_18" and b.frame(1.1 + 1.3 + 1.1 + 0.01) == "drag_18"
+    assert [b.frame(1.1 + i * 0.1 + 0.01) for i in range(22)] == [f"drag_{i}" for i in range(22)]
+    assert b.frame(1.1 + 2.2 + 0.01) == "drag_22" and b.frame(1.1 + 2.2 + 1.7 + 0.01) == "drag_22"
 
 
 def test_outfits_keep_sheet_pictures_and_profile():

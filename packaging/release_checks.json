@@ -4,6 +4,7 @@
     "tests/test_affinity_motions.py",
     "tests/test_character.py",
     "tests/test_dare_video.py",
+    "tests/test_ian_video.py",
     "tests/test_outfit_v2_frames.py",
     "tests/test_pet_window_probe.py",
     "tests/test_qa_frame_check.py",
@@ -90,18 +91,38 @@
     },
     "src/mabinogi_addon/character/brain.py": {
       "tests": [
-        "tests/test_dare_video.py",
-        "tests/test_character.py",
         "tests/test_affinity_motions.py",
+        "tests/test_character.py",
+        "tests/test_dare_video.py",
+        "tests/test_ian_video.py",
         "tests/test_qa_frame_check.py"
       ],
-      "reason": "DARE drag_in 0~13 → drag 14~33 반복, fall land_8, land 9~39 · D17·D18 새 끌기·착지(기획 11-30, 사용자 '처음 의도대로 다시'): 기본·프릴 3_끌기 0~33(0~13 들려 올라감, 14~33 반복)·4_착지 8~39(8 = 떨어지는 장, 기준 39). 틀 끝 0, drag_0·land_39↔stand 키 0%·+0.2%(둘 다)"
+      "reason": "DARE drag_in 0~13 → drag 14~33 반복, fall land_8, land 9~39 · D17·D18 새 끌기·착지(기획 11-30, 사용자 '처음 의도대로 다시'): 기본·프릴 3_끌기 0~33(0~13 들려 올라감, 14~33 반복)·4_착지 8~39(8 = 떨어지는 장, 기준 39). 틀 끝 0, drag_0·land_39↔stand 키 0%·+0.2%(둘 다) · 이안 I13·I14 새 끌기·착지(기획 11-30, 사용자 '목 잡혀도 굳건히, 다리만 대롱·떨어질 땐 꼿꼿이'): drag_in 0~21 → drag 22~38 반복, fall land_9, land 10~39(기준 39). 틀 끝 0, drag_0↔stand +0.2%·land_39 0%, qa 이안 통과"
     },
     "src/mabinogi_addon/assets/characters/다래/anchors.json": {
       "tests": [
         "tests/test_dare_video.py"
       ],
       "reason": "새 끌기·착지 놓는 자리"
+    },
+    "scripts/build_ian_video.py": {
+      "tests": [
+        "tests/test_ian_video.py",
+        "tests/test_qa_frame_check.py"
+      ],
+      "reason": "이안 I13·I14 새 끌기·착지(기획 11-30, 사용자 '목 잡혀도 굳건히, 다리만 대롱·떨어질 땐 꼿꼿이'): drag_in 0~21 → drag 22~38 반복, fall land_9, land 10~39(기준 39). 틀 끝 0, drag_0↔stand +0.2%·land_39 0%, qa 이안 통과"
+    },
+    "src/mabinogi_addon/assets/characters/이안/anchors.json": {
+      "tests": [
+        "tests/test_ian_video.py"
+      ],
+      "reason": "이안 새 끌기·착지 놓는 자리"
+    },
+    "tests/test_ian_video.py": {
+      "tests": [
+        "tests/test_ian_video.py"
+      ],
+      "reason": "이안 끌기·착지 매핑·잡기 타이밍"
     }
   }
 }

@@ -467,10 +467,10 @@ IAN_V_ANIMS = {
     "pet_in": (*_v("pet", range(7)), False),
     "pet_loop": (*_v("pet", range(7, 26)), True),
     "pet_out": (*_v("pet", range(26, 30)), False),
-    "drag_in": (*_v("drag", range(13)), False),         # 들려 올라감 한 번 → drag
-    "drag": (*_v("drag", range(18, 29)), True),
-    "fall": (("land_8",), (1.0,), True),
-    "land": (*_v("land", range(9, 30)), False),         # 쪼그려 착지 → 일어남
+    "drag_in": (*_v("drag", range(22)), False),         # 새 끌기(11-30): 목덜미 잡혀 들림 한 번 → drag
+    "drag": (*_v("drag", range(22, 39)), True),          # 상체 꼿꼿·다리만 대롱 반복(끝→처음 차 10.2 < 이웃 16.5)
+    "fall": (("land_9",), (1.0,), True),                 # 새 착지(11-30): 꼿꼿이 떨어지는 장
+    "land": (*_v("land", range(10, 40)), False),         # 두 발 착지 → 무릎 받고 바로 섬(30장 3.0초)
     "crouch": (*_v("crouch", range(23)), False),
     "sit_loop": (*_v("crouch", _r("crouch", 23, 29)), True),
     "sit_notice": (("crouch_23",), (1.2,), False),      # 그때 장 그대로(notice_holds)
