@@ -28,6 +28,9 @@ FLOAT = 6        # 적용 대기 떠오름
 HEAD_ROOM = 20   # 머리 위 여백(그림을 아래로)
 ART_RADIUS = 13  # 그림 둥근 모서리(테두리 안쪽)
 DIM_ALPHA = 64   # 쓰지 않는 카드 25% 어둡게
+SOON_ALPHA = 150   # 준비 중 카드(시엘) 덮개 — 약 60%, 마우스·서랍과 무관하게 늘(기획 11-30 B안)
+SOON_BOX = "#111111"
+SOON_TEXT = "#d0d4da"
 PLATE_W, PLATE_H = 76, 22
 DRAWER_DELAY_MS = 300   # 카드에 0.3초 머물면 서랍(지나가는 마우스에 번쩍이지 않게)
 DRAWER_GAP = 16         # 카드와 서랍 사이(테두리 장식이 넘치는 만큼)
@@ -105,6 +108,7 @@ class CharacterCard(QWidget):
     def __init__(self, character: roster.Character, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.character = character
+        self.soon = character.coming_soon   # 준비 중(시엘): 덮개·'준비 중' 칸, 누르거나 올려도 아무 일 없음
         self.outfit = outfits.BASE
         self._art = card_pixmap(character)
         self.frame = card_frame(character)
@@ -135,8 +139,9 @@ class CharacterCard(QWidget):
         self.apply_button.hide()
         self._place_button()
         self.setFixedSize(self.sizeHint())
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setToolTip(f"{character.name if character.known else '아직 이름이 없는 캐릭터'} — 목소리: {character.pack}")
+        self.setCursor(Qt.CursorShape.ForbiddenCursor if self.soon else Qt.CursorShape.PointingHandCursor)
+        self.setToolTip("준비 중이에요" if self.soon else
+                        f"{character.name if character.known else '아직 이름이 없는 캐릭터'} — 목소리: {character.pack}")
         self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
 
     # ---- 자리 ----
@@ -156,6 +161,8 @@ class CharacterCard(QWidget):
                                      - NAME_LIFT.get(roster.folder(self.character), 0)))
 
     def bright(self) -> bool:
+        if self.soon:
+            return False   # 준비 중은 늘 덮개(밝아지지 않음)
         return self._selected or self._pending or self._hover or self.keep_bright
 
     def set_keep_bright(self, on: bool) -> None:
@@ -178,18 +185,25 @@ class CharacterCard(QWidget):
         return self._affinity
 
     def enterEvent(self, event) -> None:  # noqa: N802
+        if self.soon:   # 서랍·밝아짐 없음
+            super().enterEvent(event)
+            return
         self._hover = True
         self._changed()
         self.hovered.emit(self)
         super().enterEvent(event)
 
     def leaveEvent(self, event) -> None:  # noqa: N802
+        if self.soon:
+            super().leaveEvent(event)
+            return
         self._hover = False
         self._changed()
         self.left.emit(self)
         super().leaveEvent(event)
 
     def set_selected(self, on: bool) -> None:
+        on = bool(on) and not self.soon
         if on != self._selected:
             self._selected = on
             if on:
@@ -206,7 +220,7 @@ class CharacterCard(QWidget):
 
     def set_pending(self, on: bool) -> None:
         """'이 캐릭터로 적용' 대기(쓰는 중인 카드는 대기가 되지 않음)."""
-        on = bool(on) and not self._selected
+        on = bool(on) and not self._selected and not self.soon
         if on != self._pending:
             self._pending = on
             self._place_button()
@@ -227,7 +241,8 @@ class CharacterCard(QWidget):
         return self._details
 
     def mouseReleaseEvent(self, event) -> None:  # noqa: N802
-        if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.position().toPoint()):
+        if (event.button() == Qt.MouseButton.LeftButton and not self.soon
+                and self.rect().contains(event.position().toPoint())):
             self.clicked.emit(self.character)
         super().mouseReleaseEvent(event)
 
@@ -247,16 +262,33 @@ class CharacterCard(QWidget):
         p.save()
         p.setClipPath(clip)
         self._paint_art(p, card)
-        if not self.bright():   # 쓰지 않는 카드 25% 어둡게(카드 그림에만)
+        if self.soon:   # 준비 중 — 그림 위 늘 검정 덮개(약 60%)
+            p.fillRect(card, QColor(0, 0, 0, SOON_ALPHA))
+        elif not self.bright():   # 쓰지 않는 카드 25% 어둡게(카드 그림에만)
             p.fillRect(card, QColor(0, 0, 0, DIM_ALPHA))
         p.restore()
         if self.frame is None:   # 테두리 그림이 없는 카드(???)는 얇은 선
             p.setPen(QPen(self.palette().color(QPalette.ColorRole.Mid), 1))
             p.setBrush(Qt.BrushStyle.NoBrush)
             p.drawRoundedRect(card, ART_RADIUS, ART_RADIUS)
-        if self._details:
+        if self.soon:
+            self._paint_soon(p)
+        elif self._details:
             self._paint_bar(p)
         p.end()
+
+    def _paint_soon(self, p: QPainter) -> None:
+        """호감도 ♥ 바·퀘스트 줄 자리에 검은 둥근 칸 + 가운데 '준비 중'(다크 테마에선 칸 테두리 한 줄로 바탕과 구분)."""
+        box = QRectF(1.5, PAD_TOP + CARD_H + PAD_BOTTOM, CARD_W - 3, BAR_H + QUEST_H)
+        p.setPen(QPen(self.palette().color(QPalette.ColorRole.Mid), 1) if _dark() else Qt.PenStyle.NoPen)
+        p.setBrush(QColor(SOON_BOX))
+        p.drawRoundedRect(box, 6, 6)
+        font = QFont(self.font())
+        font.setPixelSize(13)
+        font.setWeight(QFont.Weight.Bold)
+        p.setFont(font)
+        p.setPen(QColor(SOON_TEXT))
+        p.drawText(box, int(Qt.AlignmentFlag.AlignCenter), "준비 중")
 
     def _paint_art(self, p: QPainter, card: QRectF) -> None:
         art = self._art
@@ -308,7 +340,7 @@ class CharacterCard(QWidget):
         path.translate(card.center().x() - box.center().x(), card.bottom() - 14 - self.name_lift() - box.bottom())
         # 이름: 캐릭터 색 + 캐릭터 외곽선(기본 흰색, Starline 금). 미정(???)은 흰 글자 + 어두운 테두리(시안 charsel_*)
         edge = self.character.outline if self.character.known else "#3a3d44"
-        dim = not self.bright()
+        dim = not self.bright() and not self.soon   # 준비 중 이름은 덮개 위에 그대로(시안 B)
         edge_col = QColor(edge)
         fill_col = QColor(self.character.color if self.character.known else "#ffffff")
         if dim:   # 이름도 카드와 같이 25% 어둡게
@@ -348,7 +380,7 @@ class CharacterCard(QWidget):
 
     def sizeHint(self) -> QSize:  # noqa: N802
         base = PAD_TOP + CARD_H + PAD_BOTTOM
-        return QSize(CARD_W, base + BAR_H + QUEST_H + 4 if self._details else base)
+        return QSize(CARD_W, base + BAR_H + QUEST_H + 4 if self._details or self.soon else base)
 
 
 class CardFrameLayer(QWidget):
@@ -684,7 +716,7 @@ class CharacterTab(QWidget):
         self._creator = bool(on)
         for card, editor in zip(self.cards, self.editors):
             card.set_details_visible(True)
-            editor.setVisible(self._creator)
+            editor.setVisible(self._creator and not card.soon)   # 준비 중(시엘)은 호감도 편집 없음
         self._refresh_motion_buttons()
 
     def _refresh_motion_buttons(self) -> None:
@@ -723,6 +755,8 @@ class CharacterTab(QWidget):
             card.set_pending(False)
         rules = Rules.from_dict(config.load_affinity_rules())
         for card, editor in zip(self.cards, self.editors):
+            if card.soon:   # 준비 중 — 선택·옷·호감도 없음
+                continue
             card.set_selected(card.character.pack == pack)
             card.set_outfit(outfits.wearing(roster.folder(card.character), config.load_outfit(card.character.key)))
             affinity = Affinity.load(config.load_affinity(card.character.key), rules)
@@ -799,6 +833,8 @@ class CharacterTab(QWidget):
 
     def preview(self, character: roster.Character) -> None:
         """카드 누름 → 그 캐릭터 인사만 듣기(선택은 그대로). 쓰는 중이 아니면 그 카드에 '이 캐릭터로 적용'(한 번에 하나)."""
+        if character.coming_soon:   # 준비 중(시엘) — 인사·적용 없음
+            return
         self._play_sample(character.pack)
         current = config.load_voice_pack()
         for card in self.cards:
@@ -813,6 +849,8 @@ class CharacterTab(QWidget):
 
     def choose(self, character: roster.Character) -> None:
         """'이 캐릭터로 적용' → 알림 목소리 팩 저장(인사는 이미 들었으므로 다시 안 틂). 떠나는 캐릭터는 −3(하루 한 번)."""
+        if character.coming_soon:
+            return
         leaving = roster.by_pack(config.load_voice_pack())
         if leaving is not None and leaving.pack != character.pack:
             from .character_controller import today

@@ -118,7 +118,7 @@ class CharacterController(QObject):
         if missed <= 0:
             return
         rules = Rules.from_dict(config.load_affinity_rules())
-        for character in roster.ROSTER:
+        for character in roster.playable():
             raw = config.load_affinity(character.key)
             if raw:
                 affinity = Affinity.load(raw, rules)

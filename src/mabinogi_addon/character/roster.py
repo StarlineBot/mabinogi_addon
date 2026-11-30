@@ -20,6 +20,7 @@ class Character:
     known: bool       # False면 실루엣을 테마 회색으로 칠해 씀
     has_pet: bool     # 화면을 돌아다니는 SD 펫 그림이 있는지(알파는 다래만)
     outline: str = "#FFFFFF"   # 이름 글자 외곽선·말풍선 바깥선(Starline 금 — 진한 메인색이 어두운 배경에 묻히지 않게)
+    coming_soon: bool = False  # 준비 중(카드만 보여 줌 — 고를 수 없음, 목소리 팩·호감도·옷 없음)
 
 
 DARE = Character("조용한 여성", "다래", "조용한 여성", "#B48CE6", "다래/card.png", True, True)
@@ -35,13 +36,22 @@ _NATURAL_M = Character("자연스러운 남성", UNKNOWN_NAME, "자연스러운 
 _STARLINE = Character("장난스러운 남성", "Starline", "장난스러운 남성", "#3A0729", "Starline/card.png", True, True,
                       outline="#D8AA5E")
 
-# 카드 순서(사용자 11-24): Starline → 레나 → 다래 → 이안 → 아리아 → 나머지(자연스러운 여성 → 남성). 저장 키는 순서와 무관.
-ROSTER: tuple[Character, ...] = (_STARLINE, _LENA, DARE, _IAN, _ARIA, _NATURAL, _NATURAL_M)
+# 시엘(기획 11-30, 사용자 '컨셉 이미지만 공개하고 선택 안 되게' B안): 상반신 카드만, 덮개·'준비 중' — 목소리 팩 없음
+CIEL = Character("시엘", "시엘", "", "#8FB8DE", "시엘/card.png", True, False, coming_soon=True)
+
+# 카드 순서(사용자 11-24, 시엘 11-30): Starline → 레나 → 다래 → 이안 → 아리아 → 시엘 → 나머지(자연스러운 여성 → 남성).
+# 저장 키는 순서와 무관.
+ROSTER: tuple[Character, ...] = (_STARLINE, _LENA, DARE, _IAN, _ARIA, CIEL, _NATURAL, _NATURAL_M)
+
+
+def playable() -> tuple[Character, ...]:
+    """고를 수 있는 캐릭터(준비 중 빼고) — 목소리 팩·호감도·옷이 있는 쪽."""
+    return tuple(c for c in ROSTER if not c.coming_soon)
 
 
 def by_pack(pack: str) -> Character | None:
-    """그 목소리 팩의 캐릭터(없으면 None — 기본 녹음 등)."""
-    return next((c for c in ROSTER if c.pack == pack), None)
+    """그 목소리 팩의 캐릭터(없으면 None — 기본 녹음 등). 준비 중 캐릭터는 팩이 없어 걸리지 않음."""
+    return next((c for c in playable() if c.pack == pack), None)
 
 
 def folder(character: Character) -> str:
