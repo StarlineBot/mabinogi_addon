@@ -1,0 +1,17 @@
+import numpy as np, cv2
+from PIL import Image
+S='/tmp/claude-0/-home-user-mabinogi-addon/5eadae52-74cf-5bff-9103-5e037310a3e4/scratchpad/'
+a=np.asarray(Image.open('docs/characters/assets/시엘/시엘_영상시작_정면.png').convert('RGB')).copy()
+lab=cv2.cvtColor(a,cv2.COLOR_RGB2LAB).astype(int); L=lab[...,0]
+hsv=cv2.cvtColor(a,cv2.COLOR_RGB2HSV).astype(int)
+navy=(hsv[...,0]>100)&(hsv[...,0]<130)&(hsv[...,1]>60)&(L<110)&(L>20)
+def recolor(region,name):
+    out=a.copy().astype(np.float32)
+    m=navy.copy(); m[:region[0]]=False; m[region[1]:]=False
+    # 남색 명암을 흰색 명암으로: 밝은 면 ≈ (236,238,244), 그림자 ≈ (196,202,216)
+    t=np.clip((L-35)/45.0,0,1)[...,None]
+    white=np.array([196,202,216])*(1-t)+np.array([240,242,248])*t
+    out[m]=white[m]
+    Image.fromarray(out.astype(np.uint8)).save(S+name); return out.astype(np.uint8)
+# 벨트 아래(약 y 760)부터 = 바지
+pants=recolor((833,1030),'ciel_whitepants.png')
