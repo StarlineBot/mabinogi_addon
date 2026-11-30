@@ -1,0 +1,38 @@
+import numpy as np, cv2
+from PIL import Image
+A="src/mabinogi_addon/assets/characters/"
+def ld(p): return np.asarray(Image.open(p).convert("RGBA"))
+def eyes(a):
+    # 눈 사이 거리: 얼굴 높이대(위 15~45%)에서 가장 진한 두 덩어리 중심 거리 — 머리 크기 자
+    m=a[...,3]>128; ys,xs=np.where(m); t,b=ys.min(),ys.max(); h=b-t
+    return t,b,xs.min(),xs.max()
+chars=["Starline","레나","다래","이안","아리아"]
+ims={c:ld(A+f"{c}/stand_0.webp") for c in chars}
+# 시엘: 흰 배경 빼기(테두리에서 이어진 밝은 화소)
+c=np.asarray(Image.open("docs/characters/assets/시엘/image.png").convert("RGB")).copy()
+white=(c.min(2)>235).astype(np.uint8)
+n,l,st,_=cv2.connectedComponentsWithStats(white)
+edge=set(np.unique(np.concatenate([l[0],l[-1],l[:,0],l[:,-1]])))-{0}
+bg=np.isin(l,list(edge)); al=(~bg).astype(np.uint8)*255; al=cv2.GaussianBlur(al,(3,3),0)
+ciel=np.dstack([c,al])
+# 머리 폭(위 30~38% 띠)으로 크기 맞춤 — 앱이 머리 폭으로 맞추는 것과 같은 자
+def headw(a):
+    m=a[...,3]>128; ys=np.where(m.any(1))[0]; t,b=ys.min(),ys.max()
+    band=m[t+int((b-t)*.30):t+int((b-t)*.38)]; xs=np.where(band.any(0))[0]; return xs.max()-xs.min(), b-t
+hw={k:headw(v) for k,v in ims.items()}
+for k,v in hw.items(): print(k,"머리폭",v[0],"키",v[1])
+hc,kc=headw(ciel); print("시엘 원본 머리폭",hc,"키",kc)
+# 기준: 이안 머리 폭(같은 남자 — 사람 머리 크기)
+s=hw["이안"][0]/hc; ciel_s=cv2.resize(ciel,None,fx=s,fy=s,interpolation=cv2.INTER_AREA)
+print("시엘 맞춘 배율",round(s,3),"키",headw(ciel_s)[1])
+order=["Starline","이안","시엘","레나","아리아","다래"]
+ims["시엘"]=ciel_s
+H=max(v.shape[0] for v in ims.values())+40; GAP=10
+W=sum(ims[k].shape[1] for k in order)+GAP*(len(order)+1)
+canvas=np.full((H,W,3),238,np.uint8); x=GAP; base=H-20
+for k in order:
+    a=ims[k]; m=a[...,3]>128; ys=np.where(m.any(1))[0]; bot=ys.max(); h,w=a.shape[:2]; y0=base-bot
+    al=a[...,3:]/255.0; reg=canvas[y0:y0+h,x:x+w]; canvas[y0:y0+h,x:x+w]=(a[...,:3]*al+reg*(1-al)).astype(np.uint8)
+    x+=w+GAP
+cv2.line(canvas,(0,base),(W,base),(160,160,160),1)
+Image.fromarray(canvas).save("/tmp/claude-0/-home-user-mabinogi-addon/5eadae52-74cf-5bff-9103-5e037310a3e4/scratchpad/lineup5.png"); print(canvas.shape)
