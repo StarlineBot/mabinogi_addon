@@ -32,7 +32,7 @@ ASSETS = ROOT / "docs" / "characters" / "assets"
 APP_ROOT = ROOT / "src" / "mabinogi_addon" / "assets" / "characters"
 # (캐릭터 폴더, 옷 key) → (옷 이름 폴더, 색 기준 프레임)
 OUTFITS = {("이안", "vest_tie"): ("넥타이 조끼", "stand_1"), ("아리아", "tshirt"): ("티셔츠 차림", "stand_0"),
-           ("레나", "lab"): ("연구실 차림", "stand_0"), ("다래", "frill_pajama"): ("프릴 잠옷 원피스", "stand_0"),
+           ("레나", "lab"): ("연구실 차림", "stand_0"),   # 다래 프릴 잠옷은 영상판(scripts/build_dare_video, 기획 11-30)
            ("이안", "guild_uniform"): ("길드 고위 정복", "stand_1"), ("아리아", "summer_dress"): ("가벼운 여름 드레스", "stand_0"),
            ("다래", "white_offshoulder"): ("하얀 오프숄더 프릴 원피스", "stand_0"), ("레나", "red_dress"): ("빨간 원피스", "stand_0")}
 # 옷마다 템플릿(폴더, 열, 행, 시트 크기, 칸마다 머리 맞춤). 기본 = 옛 전체프레임(4×4, 960×1320), 키 비율만.
@@ -40,7 +40,6 @@ OUTFITS = {("이안", "vest_tie"): ("넥타이 조끼", "stand_1"), ("아리아"
 # 머리가 끌기·일어나기·웅크리기에서 크고 걷기 몇 장에서 작아, 칸마다 위 42% 실루엣으로 템플릿 머리에 맞춤(QA 11-25 규칙).
 DEFAULT_TEMPLATE = ("전체프레임", 4, 4, (960, 1320), False)
 TEMPLATES = {("레나", "lab"): ("전체프레임_v2", 3, 4, (930, 1320), True),
-             ("다래", "frill_pajama"): ("전체프레임_v2", 3, 4, (930, 1320), True),
              # 호감도 100 옷 4벌(기획 11-26) — 다래·레나 일부 시트는 1053×1496으로 와서 템플릿 크기로 줄여 자름(cells_of size)
              ("이안", "guild_uniform"): ("전체프레임_v2", 4, 4, (960, 1320), True),
              ("아리아", "summer_dress"): ("전체프레임_v2", 4, 4, (996, 1320), "median"),   # 밀짚모자 — 머리 배율 중앙값으로 나눔

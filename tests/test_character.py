@@ -98,7 +98,7 @@ def _run(b, t0, seconds, front, step=0.05):
 def test_every_animation_frame_exists_in_assets():
     """예전 시트 다래 그림은 착장 폴더마다 한 벌(기본 옷은 영상판 — test_dare_video)."""
     names = {n for frames, _t, _l in br.ANIMS.values() for n in frames}
-    for outfit in ("frill_pajama", "white_offshoulder"):
+    for outfit in ("white_offshoulder",):   # 프릴 잠옷은 영상판(11-30, test_dare_video)
         missing = [n for n in names if not (ASSETS / "다래" / "outfits" / outfit / f"{n}.png").exists()]
         assert not missing, outfit
 
@@ -355,7 +355,7 @@ def test_pet_window_is_excluded_from_capture_and_takes_no_focus(app, monkeypatch
     monkeypatch.setattr(capture_exclusion, "available", lambda: True)
     monkeypatch.setattr(capture_exclusion, "set_excluded", lambda hwnd, on: calls.append(on) or True)
     assert "PetWindow" in overlay_capture.OVERLAYS
-    w = PetWindow(_brain(), load_frames("다래", br.DARE_SHEET, "frill_pajama"), roster.DARE.color)
+    w = PetWindow(_brain(), load_frames("다래", br.DARE_SHEET, "white_offshoulder"), roster.DARE.color)
     try:
         assert overlay_capture.is_overlay(w)
         w.show()
@@ -373,10 +373,13 @@ def test_pet_window_draws_figure_190px_and_follows_feet(app):
 
     clock = [5.0]
     b = _brain()
-    w = PetWindow(b, load_frames("다래", br.DARE_SHEET, "frill_pajama"), roster.DARE.color, clock=lambda: clock[0])
+    w = PetWindow(b, load_frames("다래", br.DARE_SHEET, "white_offshoulder"), roster.DARE.color, clock=lambda: clock[0])
     try:
         w.grab()
-        assert abs(w._sprite.height() - br.FIGURE_H) <= 1  # 서 있을 때 키 190(착장 그림 키 284~285)
+        from mabinogi_addon.ui.pet_window import FRAME_DIR_H
+        stand_h = _img_of(ASSETS / "다래" / "outfits" / "white_offshoulder" / "stand_0.png").shape[0]
+        # 시트 그림은 기준 키 FRAME_DIR_H(285)를 190으로 — 오프숄더 서 있기는 그림 키만큼(프릴 잠옷 시트는 11-30 영상판으로 바뀜)
+        assert abs(w._sprite.height() - br.FIGURE_H * stand_h / FRAME_DIR_H) <= 1
         assert (w.x() + w.width() / 2, w.y() + WIN_H - FOOT) == b.pos
         w.say(ln.Line("응… 안녕.", "happy"))
         assert w.bubble() == "응… 안녕." and w.bubble_shown() == "응"  # 한 글자씩
@@ -947,7 +950,7 @@ def test_talking_picture_lasts_as_long_as_the_voice(app):
 
     clock = [10.0]
     b = _brain()
-    w = PetWindow(b, load_frames("다래", br.DARE_SHEET, "frill_pajama"), roster.DARE.color, clock=lambda: clock[0])
+    w = PetWindow(b, load_frames("다래", br.DARE_SHEET, "white_offshoulder"), roster.DARE.color, clock=lambda: clock[0])
     try:
         w.say(ln.Line("응… 안녕."))  # 6글자 → 글자 기준 약 0.4초
         w.hold_talk(2.5)  # 가짜 소리 길이 2.5초
@@ -2354,8 +2357,8 @@ def test_silhouette_card_preview_uses_its_own_pack_not_selected_one(monkeypatch)
 
 
 def test_dare_outfit_stand_keeps_sheet_height():
-    """다래 착장은 예전 시트 그림 그대로(기본 옷만 영상판, 기획 11-28) — 예전 앱 크기(서 있기 키 약 285, 영상판 412 아님)."""
-    for outfit in ("frill_pajama", "white_offshoulder"):
+    """다래 시트 착장(오프숄더)은 예전 시트 그림 그대로 — 예전 앱 크기(서 있기 키 약 285, 영상판 412 아님). 프릴 잠옷은 11-30 영상판."""
+    for outfit in ("white_offshoulder",):
         assert 270 <= _img_of(ASSETS / "다래" / "outfits" / outfit / "stand_0.png").shape[0] <= 290
 
 

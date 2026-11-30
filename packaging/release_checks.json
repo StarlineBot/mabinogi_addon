@@ -1,9 +1,11 @@
 {
-  "version": "0.61.3",
+  "version": "0.62.0",
   "tests": [
     "tests/test_affinity_motions.py",
     "tests/test_character.py",
     "tests/test_dare_video.py",
+    "tests/test_outfit_v2_frames.py",
+    "tests/test_pet_window_probe.py",
     "tests/test_qa_frame_check.py",
     "tests/test_release_candidate.py",
     "tests/test_release_checks.py",
@@ -12,40 +14,65 @@
     "tests/test_windows_ci.py"
   ],
   "coverage": {
-    "src/mabinogi_addon/character/brain.py": {
-      "tests": [
-        "tests/test_dare_video.py",
-        "tests/test_character.py",
-        "tests/test_affinity_motions.py",
-        "tests/test_qa_frame_check.py"
-      ],
-      "reason": "다래 D16 새 착지(기획 11-29, 사용자 '원본부터 고치고'→'나머진 괜찮아'): 4_착지 40장, fall land_5·land 6~39(34장 3.4초)·기준 장 39 → stand. 틀 끝 0, land 39↔stand 키 +0.25%, qa 다래 통과"
-    },
     "scripts/build_dare_video.py": {
       "tests": [
         "tests/test_dare_video.py",
         "tests/test_qa_frame_check.py"
       ],
-      "reason": "land 소스 장 5~39·기준 39 — 다래 D16 새 착지(기획 11-29, 사용자 '원본부터 고치고'→'나머진 괜찮아'): 4_착지 40장, fall land_5·land 6~39(34장 3.4초)·기준 장 39 → stand. 틀 끝 0, land 39↔stand 키 +0.25%, qa 다래 통과"
+      "reason": "build(src, out, keep, colors)·recolor·FRILL_SRC/OUT — 다래 프릴 잠옷 영상판(기획 11-30, 사용자 '기존 애니메이션을 옷만 바꿔'·'12개 다 모이면 한 번에'): 의상/프릴 잠옷 원피스/원본크기 → outfits/frill_pajama를 기본 옷과 같은 규칙(FOLDERS·기준 장·anchors·DRAW_SCALE·말하기 입 합성)으로, 동작 폴더마다 머리색을 프릴 서 있기에(시트 색 맞추기, 폴더 첫 장 차이를 폴더 전체에 — ΔE 1.3~3.2 → 0~1.4). 옛 시트 장 지움(card.png만). 기본 다래 장 중 빠진 것 0"
     },
-    "src/mabinogi_addon/assets/characters/다래/anchors.json": {
+    "src/mabinogi_addon/ui/pet_window.py": {
+      "tests": [
+        "tests/test_dare_video.py",
+        "tests/test_character.py",
+        "tests/test_pet_window_probe.py",
+        "tests/test_affinity_motions.py"
+      ],
+      "reason": "video_outfit(frames.json standH 있는 옷 폴더) — dressed()는 예전 시트 착장만, 영상판 착장은 기본 영상 프로필·모션에 옷 폴더 그림(장 이름·크기·놓는 자리 모두 옷 폴더)"
+    },
+    "scripts/qa_frame_check.py": {
+      "tests": [
+        "tests/test_qa_frame_check.py",
+        "tests/test_dare_video.py"
+      ],
+      "reason": "영상판 착장 검사(기본 프로필·옷 폴더·원본과 다름 = 착장 원본크기)"
+    },
+    "scripts/build_outfit_frames.py": {
+      "tests": [
+        "tests/test_outfit_v2_frames.py"
+      ],
+      "reason": "다래 frill_pajama 시트 빌드 뺌(영상판으로)"
+    },
+    "src/mabinogi_addon/assets/characters/다래/outfits/frill_pajama/anchors.json": {
       "tests": [
         "tests/test_dare_video.py"
       ],
-      "reason": "새 착지 놓는 자리"
+      "reason": "프릴 놓는 자리"
     },
     "tests/test_dare_video.py": {
       "tests": [
         "tests/test_dare_video.py"
       ],
-      "reason": "착지 매핑 5·6~39, 끝 장 land_39"
+      "reason": "프릴 영상판 장 빠짐 0·로더·색·qa"
+    },
+    "tests/test_character.py": {
+      "tests": [
+        "tests/test_character.py"
+      ],
+      "reason": "시트 착장 테스트를 오프숄더로"
+    },
+    "tests/test_outfit_v2_frames.py": {
+      "tests": [
+        "tests/test_outfit_v2_frames.py"
+      ],
+      "reason": "프릴은 시트 착장 표에서 뺌"
     },
     "src/mabinogi_addon/assets/release_notes.md": {
       "tests": [
         "tests/test_release_notes.py",
         "tests/test_release_notes_trigger.py"
       ],
-      "reason": "v0.61.3 노트"
+      "reason": "v0.62.0 노트"
     },
     "packaging/release_checks.json": {
       "tests": [
@@ -53,13 +80,13 @@
         "tests/test_release_candidate.py",
         "tests/test_windows_ci.py"
       ],
-      "reason": "0.61.3 검사 경계"
+      "reason": "0.62.0 검사 경계"
     },
     "tests/test_release_checks.py": {
       "tests": [
         "tests/test_release_checks.py"
       ],
-      "reason": "0.61.3 현재 경계 계약"
+      "reason": "0.62.0 현재 경계 계약"
     }
   }
 }
