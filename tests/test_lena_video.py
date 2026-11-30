@@ -151,13 +151,48 @@ def test_outfits_keep_sheet_pictures_and_profile():
 
     assert br.profile_for("레나") is LB and br.profile_for("레나", True) is br.LENA_SHEET
     assert br.LENA_SHEET.scale == 0.95 and br.LENA_SHEET.pet_shake   # 착장은 예전 그대로
-    for outfit in ("lab", "red_dress"):
+    for outfit in ("red_dress",):   # 연구실 차림은 영상판(11-30, 아래 테스트)
         frames = pw.load_frames("레나", outfit=outfit)
         assert isinstance(frames, dict)
         names = {n for f, _t, _l in br.LENA_SHEET.anims.values() for n in f}
         assert names <= set(frames) and "motion_grimoire_7" in frames and "motion_grimoire_8" not in frames
     base = pw.load_frames("레나")
     assert isinstance(base, pw.LazyFrames) and base.frame_h == br.LENA_STAND_H and set(base) == _used()
+
+
+def test_lab_is_video_outfit_with_every_base_frame():
+    """기획 11-30(다래 프릴 잠옷과 같은 방식): 연구실 차림 = 기본 옷 영상과 같은 장 이름·놓는 규칙의 한 벌.
+    기본 레나 장 중 빠진 것 0, 예전 시트 장·PNG는 card.png만, 기본 영상 프로필."""
+    _app()
+    from mabinogi_addon import paths
+    from mabinogi_addon.ui import pet_window as pw
+
+    root = paths.resource_dir() / "characters" / "레나"
+    lab = root / "outfits" / "lab"
+    assert pw.video_outfit("레나", "lab") and not pw.dressed("레나", "lab")
+    assert {p.stem for p in lab.glob("*.webp")} == {p.stem for p in root.glob("*.webp")}
+    assert sorted(p.name for p in lab.glob("*.png")) == ["card.png"]
+    frames = pw.load_frames("레나", outfit="lab")
+    assert isinstance(frames, pw.LazyFrames) and set(frames) == _used()
+    assert all(frames._paths[n].parent == lab for n in frames._paths)
+    assert br.profile_for("레나", pw.dressed("레나", "lab")) is LB
+
+
+def test_lab_talk_picks_and_hair_color():
+    """연구실 차림 말하기: 큰 입 m2 = 눈 뜬 15번(11번은 눈 감아 눈 줄 맞춤이 틀림), 강조·알림 = 20번(13번은 머리끝이 발 높이) —
+    머리색은 동작 폴더마다 서기에(ΔE < 3)."""
+    from scripts import build_lena_video as e
+    from scripts.color_parts import PARTS
+    from scripts.sheet_colors import report
+
+    mouth, pick = e._talk_table(e.LAB_SRC)
+    assert mouth == {"m1": 21, "m2": 15} and pick["emph"] == pick["alert"] == 20
+    assert e._talk_table(e.SRC) == (e.TALK_MOUTH, e.TALK_PICK)   # 기본 옷은 그대로
+    read = lambda n: cv2.imdecode(np.fromfile(str(e.LAB_OUT / f"{n}.webp"), np.uint8), cv2.IMREAD_UNCHANGED)   # noqa: E731
+    stand = read("stand_0")
+    for name in [f"{k}_{v[1][0]}" for k, v in e.FOLDERS.items()] + ["talk_base_0", "motion_grimoire_0"]:
+        hair = report({name: read(name)}, stand, PARTS["레나"])[name][0]
+        assert hair is None or hair < 3, (name, hair)
 
 
 def test_lazy_frames_memory_like_starline():

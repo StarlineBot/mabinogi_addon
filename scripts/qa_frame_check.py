@@ -113,7 +113,7 @@ def _stand_h(directory: Path) -> float:
 
 
 def source_map(folder: str, outfit: str = "") -> dict[str, Path]:
-    """앱 장 이름 → 기획 원본 파일(빌드 스크립트 표 그대로). Starline·다래 영상판, 다래 영상판 착장(frill_pajama)."""
+    """앱 장 이름 → 기획 원본 파일(빌드 스크립트 표 그대로). Starline·다래 영상판, 영상판 착장(다래 frill_pajama·레나 lab)."""
     if folder == "다래":
         from scripts import build_dare_video as d
         src = {"frill_pajama": d.FRILL_SRC}.get(outfit, d.SRC)
@@ -142,13 +142,14 @@ def source_map(folder: str, outfit: str = "") -> dict[str, Path]:
         return {k: v for k, v in out.items() if v.is_file()}
     if folder == "레나":
         from scripts import build_lena_video as e
-        out = {f"stand_{i}": e.SRC / f"stand_{i:02d}.png" for i in range(30)}
+        src = {"lab": e.LAB_SRC}.get(outfit, e.SRC)
+        out = {f"stand_{i}": src / f"stand_{i:02d}.png" for i in range(30)}
         for prefix, (sub, indices, _ref) in e.FOLDERS.items():
-            out.update({f"{prefix}_{i}": e.SRC / sub / f"{i:02d}.png" for i in indices})
+            out.update({f"{prefix}_{i}": src / sub / f"{i:02d}.png" for i in indices})
         for part, (sub, _ref) in enumerate(e.GRIMOIRE):
-            out.update({f"motion_grimoire_{part * 30 + i}": e.SRC / sub / f"{i:02d}.png" for i in range(30)})
-        out.update({f"talk_{k}_0": e.SRC / e.TALK / f"{i:02d}.png" for k, i in e.TALK_PICK.items()})
-        out["talk_base_0"] = e.SRC / e.TALK / f"{e.TALK_BODY:02d}.png"
+            out.update({f"motion_grimoire_{part * 30 + i}": src / sub / f"{i:02d}.png" for i in range(30)})
+        out.update({f"talk_{k}_0": src / e.TALK / f"{i:02d}.png" for k, i in e._talk_table(src)[1].items()})
+        out["talk_base_0"] = src / e.TALK / f"{e.TALK_BODY:02d}.png"
         return {k: v for k, v in out.items() if v.is_file()}
     if folder != "Starline":
         return {}

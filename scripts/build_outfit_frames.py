@@ -32,21 +32,21 @@ ASSETS = ROOT / "docs" / "characters" / "assets"
 APP_ROOT = ROOT / "src" / "mabinogi_addon" / "assets" / "characters"
 # (캐릭터 폴더, 옷 key) → (옷 이름 폴더, 색 기준 프레임)
 OUTFITS = {("이안", "vest_tie"): ("넥타이 조끼", "stand_1"), ("아리아", "tshirt"): ("티셔츠 차림", "stand_0"),
-           ("레나", "lab"): ("연구실 차림", "stand_0"),   # 다래 프릴 잠옷은 영상판(scripts/build_dare_video, 기획 11-30)
+           # 다래 프릴 잠옷·레나 연구실 차림은 영상판(scripts/build_dare_video·build_lena_video, 기획 11-30)
            ("이안", "guild_uniform"): ("길드 고위 정복", "stand_1"), ("아리아", "summer_dress"): ("가벼운 여름 드레스", "stand_0"),
            ("다래", "white_offshoulder"): ("하얀 오프숄더 프릴 원피스", "stand_0"), ("레나", "red_dress"): ("빨간 원피스", "stand_0")}
 # 옷마다 템플릿(폴더, 열, 행, 시트 크기, 칸마다 머리 맞춤). 기본 = 옛 전체프레임(4×4, 960×1320), 키 비율만.
 # 레나 연구실 차림(기획 11-26): 프레임표 v2(3×4, 930×1320, 테두리 없음, 새 걷기 8장 포함) — 옷 칸 키가 +1~5%로 들쭉날쭉하고
 # 머리가 끌기·일어나기·웅크리기에서 크고 걷기 몇 장에서 작아, 칸마다 위 42% 실루엣으로 템플릿 머리에 맞춤(QA 11-25 규칙).
 DEFAULT_TEMPLATE = ("전체프레임", 4, 4, (960, 1320), False)
-TEMPLATES = {("레나", "lab"): ("전체프레임_v2", 3, 4, (930, 1320), True),
+TEMPLATES = {
              # 호감도 100 옷 4벌(기획 11-26) — 다래·레나 일부 시트는 1053×1496으로 와서 템플릿 크기로 줄여 자름(cells_of size)
              ("이안", "guild_uniform"): ("전체프레임_v2", 4, 4, (960, 1320), True),
              ("아리아", "summer_dress"): ("전체프레임_v2", 4, 4, (996, 1320), "median"),   # 밀짚모자 — 머리 배율 중앙값으로 나눔
              ("다래", "white_offshoulder"): ("전체프레임_v2", 3, 4, (930, 1320), True),
              ("레나", "red_dress"): ("전체프레임_v2", 3, 4, (930, 1320), True)}
 HEAD = 0.42
-FACE_FIX = {("레나", "lab"): ("walk",)}
+FACE_FIX: dict = {}   # 레나 연구실 걷기 얼굴 붙이기는 영상판(11-30)으로 필요 없어짐
 HALO_FIT = {"다래": ("drag",)}
 # 다래 하얀 오프숄더 drag_0만 다리 편 서 있는 자세로 그려져(키 282 vs 249~258, 몸통 폭 198 vs 179~191) 잡을 때 몸이 커짐 →
 # 이번 배포는 drag_1 그림으로 대신(반복 = drag_1, drag_1, drag_2, drag_3, fall도 drag_1). 새 drag_0은 사용자에게 물어 따로.

@@ -47,32 +47,64 @@ EYES_BOX = (102, 128, 96, 26)   # 얼굴 맞춤 기준(눈 줄)
 DRAW_SCALE: dict = {}
 
 
-def _src(folder: str, index: int) -> np.ndarray:
-    image = imread(SRC / folder / f"{index:02d}.png", cv2.IMREAD_UNCHANGED)
+def _src(folder: str, index: int, src=None) -> np.ndarray:
+    image = imread((src or SRC) / folder / f"{index:02d}.png", cv2.IMREAD_UNCHANGED)
     if image is None:
         raise SystemExit(f"{folder}/{index:02d}.png가 없어요")
     return image
 
 
-def frames() -> dict[str, np.ndarray]:
-    out: dict[str, np.ndarray] = {f"stand_{i}": imread(SRC / f"stand_{i:02d}.png", cv2.IMREAD_UNCHANGED) for i in range(30)}
+def _talk_table(src) -> tuple[dict, dict]:
+    """(입 합성 장, 고르기 장) — 착장 원본이 기본 옷과 다른 장만 바꿈(TALK_OVERRIDE)."""
+    over = TALK_OVERRIDE.get(src, {})
+    return ({k: over.get(k, v) for k, v in TALK_MOUTH.items()}, {k: over.get(k, v) for k, v in TALK_PICK.items()})
+
+
+def _sources(src) -> dict[str, list[tuple[str, np.ndarray]]]:
+    """색 맞추기 무리(동작 폴더) → [(앱 장 이름, 원본 그림)] — 말하기는 몸·입·고르기 원본(입 합성 전)."""
+    out = {"stand": [(f"stand_{i}", imread(src / f"stand_{i:02d}.png", cv2.IMREAD_UNCHANGED)) for i in range(30)]}
     for prefix, (folder, indices, _ref) in FOLDERS.items():
-        out.update({f"{prefix}_{i}": _src(folder, i) for i in indices})
+        out[prefix] = [(f"{prefix}_{i}", _src(folder, i, src)) for i in indices]
     for part, (folder, _ref) in enumerate(GRIMOIRE):
-        out.update({f"motion_grimoire_{part * 30 + i}": _src(folder, i) for i in range(30)})
-    body = _src(TALK, TALK_BODY)
+        out[f"grimoire{part}"] = [(f"motion_grimoire_{part * 30 + i}", _src(folder, i, src)) for i in range(30)]
+    mouth, pick = _talk_table(src)
+    talk = sorted({TALK_BODY, *mouth.values(), *pick.values()})
+    out["talk"] = [(f"@talk{i}", _src(TALK, i, src)) for i in talk]
+    return out
+
+
+def recolor(sources: dict) -> dict:
+    """동작 폴더마다 머리·피부를 서 있기(stand_00)에 맞춤(시트 색 맞추기, 부위 color_parts '레나', 옷은 그대로) —
+    폴더 첫 장에서 잰 차이를 그 폴더 모든 장에 같게(다래 프릴 잠옷과 같은 규칙, scripts/build_dare_video.recolor)."""
+    from scripts.color_parts import PARTS
+    from scripts.sheet_colors import harmonize
+    stand = sources["stand"][0][1]
+    frames = {k: [im for _n, im in v] for k, v in sources.items()}
+    groups = {(k, i): (k, 0) for k, v in frames.items() for i in range(1, len(v))}
+    fixed = harmonize(frames, stand, PARTS["레나"], groups)
+    return {k: [(n, im) for (n, _old), im in zip(sources[k], fixed[k])] for k in sources}
+
+
+def frames(src=None, colors: bool = False) -> dict[str, np.ndarray]:
+    sources = _sources(src or SRC)
+    if colors:
+        sources = recolor(sources)
+    out: dict[str, np.ndarray] = {n: im for k, items in sources.items() if k != "talk" for n, im in items}
+    talk = {int(n[5:]): im for n, im in sources["talk"]}
+    mouth, pick = _talk_table(src or SRC)
+    body = talk[TALK_BODY]
     out["talk_base_0"] = body
     out["talk_blink_0"] = body   # 말하며 깜빡이는 장 없음 — base 그대로(Starline·다래와 같음)
-    for key, index in TALK_MOUTH.items():
-        out[f"talk_{key}_0"] = mouth_on(body, _src(TALK, index), MOUTH_BOX, EYES_BOX)
-    out.update({f"talk_{key}_0": _src(TALK, index) for key, index in TALK_PICK.items()})
+    for key, index in mouth.items():
+        out[f"talk_{key}_0"] = mouth_on(body, talk[index], MOUTH_BOX, EYES_BOX)
+    out.update({f"talk_{key}_0": talk[index] for key, index in pick.items()})
     missing = [n for n, im in out.items() if im is None]
     if missing:
         raise SystemExit(f"소스가 없어요: {missing}")
     return out
 
 
-def anchors(made: dict[str, np.ndarray]) -> dict[str, tuple[int, int]]:
+def anchors(made: dict[str, np.ndarray], src=None) -> dict[str, tuple[int, int]]:
     """장 이름 → 놓는 오프셋(저장 px)."""
     sy, sx = foot(made["stand_0"])
 
@@ -83,13 +115,14 @@ def anchors(made: dict[str, np.ndarray]) -> dict[str, tuple[int, int]]:
     by_prefix: dict[str, tuple[int, int]] = {}
     for prefix, (folder, indices, ref) in FOLDERS.items():
         if isinstance(ref, int):
-            by_prefix[prefix] = to_stand(_src(folder, ref))
+            by_prefix[prefix] = to_stand(_src(folder, ref, src))
         elif ref is None:   # 걷기: 기준 장 없음 — 발 평균을 서 있기 발 자리에
-            feet = [foot(_src(folder, i)) for i in indices]
+            feet = [foot(_src(folder, i, src)) for i in indices]
             fy, fx = float(np.mean([f[0] for f in feet])), float(np.mean([f[1] for f in feet]))
             by_prefix[prefix] = (round(sx - fx), round(fy - sy))
-    by_prefix["sit"] = _overlap_anchor(_src(FOLDERS["sit"][0], 0), _src(FOLDERS["crouch"][0], CROUCH_END), by_prefix["crouch"])
-    talk = to_stand(_src(TALK, TALK_ANCHOR))
+    by_prefix["sit"] = _overlap_anchor(_src(FOLDERS["sit"][0], 0, src), _src(FOLDERS["crouch"][0], CROUCH_END, src),
+                                       by_prefix["crouch"])
+    talk = to_stand(_src(TALK, TALK_ANCHOR, src))
     out: dict[str, tuple[int, int]] = {}
     for name in made:
         prefix = name.rsplit("_", 1)[0]
@@ -98,29 +131,44 @@ def anchors(made: dict[str, np.ndarray]) -> dict[str, tuple[int, int]]:
         elif prefix in by_prefix:
             out[name] = by_prefix[prefix]
     for part, (folder, ref) in enumerate(GRIMOIRE):
-        offset = to_stand(_src(folder, ref))
+        offset = to_stand(_src(folder, ref, src))
         for i in range(30):
             out[f"motion_grimoire_{part * 30 + i}"] = offset
     return out
 
 
-def main() -> None:
-    made = frames()
-    for old in [*OUT.glob("*.png"), *OUT.glob("*.webp")]:
-        if old.name not in KEEP:
+def build(src=None, out=None, keep=KEEP, colors: bool = False, label: str = "레나") -> None:
+    """src(원본크기 폴더) → out(앱 폴더). 기본 옷: build(), 착장: build(LAB_SRC, LAB_OUT, {"card.png"}, colors=True)."""
+    src, dest = src or SRC, out or OUT
+    made = frames(src, colors)
+    for old in [*dest.glob("*.png"), *dest.glob("*.webp")]:
+        if old.name not in keep:
             old.unlink()
     for name, image in sorted(made.items()):
         quality = 101 if name.startswith("talk_") else WEBP_QUALITY   # 말하기는 무손실(입만 바뀌는 장끼리 몸 픽셀 같게)
         ok, data = cv2.imencode(".webp", image, [cv2.IMWRITE_WEBP_QUALITY, quality])
         if not ok:
             raise SystemExit(f"{name} WebP로 못 바꿨어요")
-        (OUT / f"{name}.webp").write_bytes(data.tobytes())
-    table = {name: list(v) for name, v in sorted(anchors(made).items()) if v != (0, 0)}
-    (OUT / "anchors.json").write_text(json.dumps(table, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        (dest / f"{name}.webp").write_bytes(data.tobytes())
+    table = {name: list(v) for name, v in sorted(anchors(made, src).items()) if v != (0, 0)}
+    (dest / "anchors.json").write_text(json.dumps(table, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     stand_h = int(made["stand_0"].shape[0])
     meta = {"standH": stand_h, **({"drawScale": DRAW_SCALE} if DRAW_SCALE else {})}
-    (OUT / "frames.json").write_text(json.dumps(meta) + "\n", encoding="utf-8")
-    print("레나", len(made), "anchors", sorted({tuple(v) for v in table.values()}))
+    (dest / "frames.json").write_text(json.dumps(meta) + "\n", encoding="utf-8")
+    print(label, len(made), "anchors", sorted({tuple(v) for v in table.values()}))
+
+
+# 착장 '연구실 차림'(기획 11-30, 다래 프릴 잠옷과 같은 방식 — 기본 옷 영상의 옷만 바꿈): 같은 폴더 구조·틀·인물 자리
+LAB_SRC = ASSETS / "레나" / "의상" / "연구실 차림" / "원본크기"
+LAB_OUT = OUT / "outfits" / "lab"
+# 착장 원본에서 기본 옷과 다른 말하기 장(원본 폴더 → {이름: 장 번호}). 연구실 차림: 11번은 눈을 감아 눈 줄 맞춤이 12px 틀림 →
+# 큰 입은 눈 뜬 15번, 13번은 오른쪽 머리끝이 발 높이까지 내려와 발 띠가 9px 옆으로 잡힘 → 강조·알림은 검지 세운 20번(발 같음)
+TALK_OVERRIDE = {LAB_SRC: {"m2": 15, "emph": 20, "alert": 20}}
+
+
+def main() -> None:
+    build()
+    build(LAB_SRC, LAB_OUT, {"card.png"}, colors=True, label="레나 연구실 차림")
 
 
 if __name__ == "__main__":

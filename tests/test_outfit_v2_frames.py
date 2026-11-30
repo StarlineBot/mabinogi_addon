@@ -24,7 +24,6 @@ SHEET_BASE = {"다래": Path(__file__).resolve().parents[1] / "docs/characters/a
 def _base(char):
     return SHEET_BASE.get(char, CHARS / char)
 OUTFITS = {   # (캐릭터, 옷) → (펫 프로필, 모션 이름 두 개, 색 기준)
-    ("레나", "lab"): (br.LENA_SHEET, ("motion_grimoire", "motion_float_sit"), "stand_0"),
     ("이안", "guild_uniform"): (br.IAN_SHEET, ("motion_tidy", ("motion_tea", 6)), "stand_1"),   # 차 6장(조끼와 같음)
     ("아리아", "summer_dress"): (br.ARIA_SHEET, ("motion_water", "motion_wreath"), "stand_0"),
     ("다래", "white_offshoulder"): (br.DARE_SHEET, ("motion_sheep_doll", "motion_bubbles"), "stand_0"),
@@ -175,16 +174,6 @@ def test_walk_height_range_within_two_percent(char, outfit):
     assert (max(heights) - min(heights)) / min(heights) <= 0.021, heights
 
 
-def test_lena_lab_walk_face_taken_from_base_walk():
-    """QA 11-26: 레나 연구실 차림 걷기 얼굴 옆선 — 기본 걷기 얼굴을 옮겨 붙임(scripts/outfit_face_fix). 고치기 전 피부 모양 IoU
-    0.70~0.77 → 기준 장 0.78(귀는 옷 그림 것이라 1이 아님)."""
-    from scripts.outfit_face_fix import align
-    ious = [align(_read(_base("레나") / f"walk_{i}.png"), _read(CHARS / "레나" / "outfits" / "lab" / f"walk_{i}.png"))[1]
-            for i in range(8)]
-    # 머리는 walk_0 한 장을 모든 장에 붙임(아래 테스트) — 기준 장은 기본 walk_0 얼굴, 나머지는 기본 걷기 장마다의 얼굴과 조금 다름
-    assert ious[0] >= 0.78 and min(ious) >= 0.74, ious
-
-
 @pytest.mark.parametrize("outfit", ["white_offshoulder"])
 def test_dare_pet_halo_width_steady(outfit):
     """다래 오프숄더(다시 그림) 쓰다듬기 크기: 후광 폭 범위 ≤ 3% — 키가 자세로 285~301이라 후광으로 봄.
@@ -206,20 +195,6 @@ def test_dare_drag_halo_width_steady(outfit):
         mine = w / halo_width(_read(dressed / "stand_0.png"))
         ref = halo_width(_read(base / f"drag_{i}.png")) / halo_width(_read(base / "stand_0.png"))
         assert abs(mine / ref - 1) <= 0.03, (i, mine, ref)
-
-
-def test_lena_lab_walk_head_is_one_drawing():
-    """QA 11-26 '레나 lab 걷기 머리가 자글자글': 머리(정수리 ~ 턱 아래)는 walk_0 한 장을 장마다 정렬해 붙임 — 다시 붙여도
-    머리 영역이 거의 그대로(평균 |ΔL| ≤ 2)."""
-    from scripts.outfit_face_fix import CUT, FEATHER, unify_head
-    frames = [_read(CHARS / "레나" / "outfits" / "lab" / f"walk_{i}.png") for i in range(8)]
-    again = unify_head(frames)
-    for i, (a, b) in enumerate(zip(frames, again)):
-        top = round(a.shape[0] * CUT) - FEATHER
-        la = cv2.cvtColor(np.ascontiguousarray(a[:top, :, :3]), cv2.COLOR_BGR2LAB)[..., 0].astype(float)
-        lb = cv2.cvtColor(np.ascontiguousarray(b[:top, :, :3]), cv2.COLOR_BGR2LAB)[..., 0].astype(float)
-        solid = (a[:top, :, 3] > 200) & (b[:top, :, 3] > 200)
-        assert np.abs(la - lb)[solid].mean() * 100 / 255 <= 2, i
 
 
 def test_dare_offshoulder_drag_body_width_close_to_base():

@@ -70,19 +70,17 @@ def test_current_plan_maps_every_selected_file_to_changed_code_or_shared_contrac
 
 
 def test_current_release_keeps_feature_boundaries_and_delivery_contracts():
-    """0.62.0: 다래 프릴 잠옷 영상판 + 배포 계약. (릴리즈마다 경계를 바꾼다 — 누적하지 않음)"""
+    """0.63.0: 레나 연구실 차림 영상판 + 배포 계약. (릴리즈마다 경계를 바꾼다 — 누적하지 않음)"""
     root = Path(__file__).resolve().parents[1]
     plan = json.loads((root / 'packaging/release_checks.json').read_text(encoding='utf-8'))
     paths = set(plan['tests'])
     assert {
-        'tests/test_dare_video.py', 'tests/test_release_checks.py', 'tests/test_release_candidate.py',
+        'tests/test_lena_video.py', 'tests/test_release_checks.py', 'tests/test_release_candidate.py',
         'tests/test_windows_ci.py',
     } <= paths
     assert {
-        'scripts/build_dare_video.py', 'src/mabinogi_addon/ui/pet_window.py',
-        'src/mabinogi_addon/assets/release_notes.md', 'packaging/release_checks.json',
+        'scripts/build_lena_video.py', 'src/mabinogi_addon/assets/release_notes.md', 'packaging/release_checks.json',
     } <= set(plan['coverage'])
-    assert (root / 'src/mabinogi_addon/assets/characters/다래/outfits/frill_pajama/land_39.webp').is_file()
     # The separate development entry must continue collecting the whole suite.
     regression = (root / '.github/workflows/regression.yml').read_text(encoding='utf-8')
     assert 'scripts.run_regressions' in regression
