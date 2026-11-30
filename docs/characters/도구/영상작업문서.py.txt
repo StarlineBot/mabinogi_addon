@@ -47,6 +47,8 @@ M = {
   ("마법 연습 펑(가끔)", "back", "손끝에 작은 마법 빛을 모으다가 '펑' 하고 작게 터져 얼굴에 검댕이 묻고, 버럭 화를 내다 손등으로 얼굴을 닦아 검댕이 다 지워지면 '흥' 하고 끝 장면의 서 있기 자세로."),
   ("호감도 25 마법서 펼치기", "hold", "공중에서 마법서를 꺼내 두 손으로 펼쳐 들고 읽어. 펼쳐 든 채로 계속."),
   ("호감도 25 마법서 덮기", "chain:호감도 25 마법서 펼치기", "펼쳐 읽던 마법서를 이를 악물고 '탁' 소리가 나게 세게 덮어. 덮은 책이 빛으로 사라지면 끝 장면의 서 있기 자세로."),
+  ("착장 50 — 1단계 옷 입은 서 있기 그림", "o50img", ""),
+  ("착장 50 — 2단계 서 있기 영상의 옷만 바꾸기", "o50v2v", ""),
  ],
  "이안": [
   ("키 맞춤 다시", "keyfix", ""),
@@ -65,6 +67,8 @@ M = {
   ("호감도 75 차 마시기", "back", "받침에 올린 찻잔을 꺼내 들고 김이 나는 차를 한 모금 조용히 마신 뒤, 찻잔을 치우고 끝 장면의 서 있기 자세로."),
   ("끌기 다시(꼿꼿이 매달림)", "hold_en", "보이지 않는 손이 옷 뒷덜미(목 뒤 옷깃)를 집어 들어 올렸지만, 몸은 차렷 자세 그대로 꼿꼿하고 굳건해 — 두 팔은 몸 옆에 붙이고 무표정 그대로. 발끝만 바닥에서 떠서 두 다리만 대롱대롱 흔들려. 몸통·팔·머리는 움직이지 마. 매달린 채로 계속."),
   ("떨어지기·착지 다시(꼿꼿이 착지)", "chain:끌기 다시(꼿꼿이 매달림)", "꼿꼿이 똑바로 떨어져 두 발로 착지, 무릎을 잠깐 굽혀 받고 바로 섬(사용자 11-30 글 — 히어로 랜딩 대신)."),
+  ("착장 50 — 1단계 옷 입은 서 있기 그림", "o50img", ""),
+  ("착장 50 — 2단계 서 있기 영상의 옷만 바꾸기", "o50v2v", ""),
  ],
  "아리아": [
   ("서 있기(반복)", "loop", "웃는 얼굴로 서서 숨 쉬듯 어깨가 아주 살짝 오르내리고, 어깨 앞으로 늘어뜨린 머리 다발이 살랑 흔들리고, 고개를 아주 살짝 기울였다 돌아오며 한 번 눈을 깜빡. 몸은 거의 움직이지 마."),
@@ -87,6 +91,8 @@ M = {
   ("옆으로 앉은 자세에서 일어나기", "chain:옆으로 다리 모아 앉기", "옆으로 다리를 모아 앉아 있다가, 한 손으로 바닥을 짚고 다리를 펴며 사뿐히 일어나 치마를 가볍게 털고, 끝 장면의 서 있기 자세로 돌아와."),
   ("끌기 다시(새끼 강아지처럼 대롱 매달림)", "hold_en", "보이지 않는 손이 옷 뒷덜미(목 뒤 옷깃)를 집어 들어 올린 것처럼 — 어미 개가 새끼 강아지 목덜미를 물고 들고 가듯 — 발끝이 바닥에서 떠서 대롱대롱 매달려 있어. 어깨가 귀 쪽으로 살짝 올라가고, 두 팔과 두 다리는 힘이 빠진 채 아래로 축 늘어져 매달린 몸과 함께 좌우로 아주 조금 흔들려. 팔짱을 끼거나 손으로 무엇을 잡지 말고, 버둥거리지 마. 살짝 곤란한 듯 웃는 얼굴로 매달려 있다가 가끔 발끝을 까딱여. 매달린 채로 계속."),
   ("떨어지기·착지 다시(무릎 접고 털썩 앉기)", "chain:끌기 다시(새끼 강아지처럼 대롱 매달림)", "무릎을 가슴까지 접고 치마 누른 채 눈 질끈 감고 떨어져 털썩 앉음 → 눈 뜨고 일어나 치마 털고 활짝 웃음(사용자 11-30 글)."),
+  ("착장 50 — 1단계 옷 입은 서 있기 그림", "o50img", ""),
+  ("착장 50 — 2단계 서 있기 영상의 옷만 바꾸기", "o50v2v", ""),
  ],
 }
 RES = json.loads((R / "영상작업_결과.json").read_text(encoding="utf-8")) if (R / "영상작업_결과.json").exists() else {}
@@ -180,6 +186,24 @@ V2V_EN = {
 }
 V2V_NOTE = {"13_끌기다시": "> 새 끌기(D17, 11-30 통과)의 옷 바꾸기. 영문 + 시간대별(깨기에서 통한 방식). 받은 영상은 `결과/13_끌기다시.mp4`로.", "14_착지다시": "> 11-30 2판(정책 표현 뺀 글)은 통과됐지만 ① 20~24장 눈물이 생기고 눈 비비는 손이 눈에 없음 ② 일어선 35~39장 키가 472로 서 있기 405보다 16% 큼(링 폭은 같음 — 몸이 길어짐) → 글에 '주먹은 눈 위에, 눈물 없음'·'키와 몸 비율은 끝까지 원본 그대로, 일어설 때 커지지 않게'를 더함. 받은 영상은 `결과/14_착지다시.mp4`에 덮어쓰기.\n> 11-30 1판은 Flow가 '미성년자 관련 정책 위반 가능'으로 거절(크레딧 환불) — 아이 같은 캐릭터에 '치마가 무릎 위·흰 양말 보이게'·'엉덩이로 착지'·'다리 들고/벌린 채'가 겹쳐 잘못 걸린 것으로 봄 → 다리·치마·엉덩이 말을 빼고(영상 편집은 원본 움직임을 따라가므로 동작은 그대로) 옷은 '긴소매 원피스, 길이·색은 첨부 그대로'로. 새 떨어지기·착지(D18, 11-30 통과 — 양옆 먼지는 기획이 가장자리로 갈수록 옅게 처리)의 옷 바꾸기. 받은 영상은 `결과/14_착지다시.mp4`로.","08_깨기": "> 1차 결과(`결과/08_깨기.mp4`)는 윤곽은 같은데 **끝에 일어나지 않고 쪼그린 채 눈을 비비며 끝남**(원본은 26장부터 일어나 섬) — 서 있기로 넘어갈 때 튐. 비교 `결과/깨기_자세다름.png`. 이번 글은 **영문**(Flow가 영문을 더 잘 따른다는 요령) + 원본 동작을 시간대별로 다시 적음. 받은 영상은 `결과/08_깨기.mp4`에 덮어쓰기.",
  "09_엎드려깨기": "> 1차 결과(`결과/09_엎드려깨기.mp4`)는 일어나는 높이는 같은데 **눈 비비는 대신 주먹을 쥐고 들고, 끝도 주먹 든 자세**(원본은 팔 내리고 섬) — 서 있기로 넘어갈 때 튐. 비교 `결과/깨기_자세다름.png`. 이번 글은 **영문** + 원본 동작을 시간대별로 다시 적음. 받은 영상은 `결과/09_엎드려깨기.mp4`에 덮어쓰기.","05_떨어지기착지": "> 영상 파일은 새 원본 착지(D16 통과)로 바뀜. 직전 결과(`결과/05_떨어지기착지_새원본.mp4`)는 0~3초가 원본과 같은데(겹침 0.97~0.99) 마지막 0.8초 키가 약 7% 커짐(다리가 길어짐) → 서 있기로 넘어갈 때 튐. 위 글 끝에서 둘째 줄을 더함. 받은 영상은 `결과/05_떨어지기착지.mp4`로."}
+OUTFIT50 = {   # 11-30 사용자 '다음 50 작업 — 아리아·이안·레나 준비' — 다래 프릴 잠옷과 같은 3단계(그림 → 서 있기 영상 → 동작마다)
+ "아리아": ("티셔츠 차림", "she", "her", "a cream short-sleeved T-shirt with a small orange flower print on the chest, a green flared knee-length skirt, a brown leather crossbody bag on a thin strap, and white sneakers. Keep her orange hair ribbon and white flower hair pin"),
+ "이안": ("넥타이 조끼", "he", "his", "a white long-sleeved dress shirt, a dark navy suit vest with gold buttons and a small gold badge on the chest, a dark navy necktie, dark grey trousers and dark brown shoes. Keep his wristwatch"),
+ "레나": ("연구실 차림", "she", "her", "a white long-sleeved button-up blouse with the sleeves slightly rolled, a navy pleated skirt, black knee socks, brown loafers, and thin gold round glasses. Keep her black lace choker"),
+}
+def o50_img(ch):
+    name, he, his, desc = OUTFIT50[ch]
+    return "\n".join([
+        f"Edit the first attached image. Keep the character exactly as {he} is — same chibi SD proportions, face, expression, hair, pose, size, position and art style — and change only {his} outfit.",
+        f"New outfit (the second and third attached images are a reference for the outfit design only; ignore their art style, body proportions, pose, props and background): {desc}.",
+        f"Draw the outfit in the same chibi SD art style and line work as the first image. Do not add any props or new objects.",
+        "Keep the plain green background and the same image size and aspect ratio as the first image."])
+def o50_v2v(ch):
+    name, he, his, desc = OUTFIT50[ch]
+    return "\n".join([
+        "Video-to-video edit of a cartoon mascot. Change only the outfit; everything else stays exactly as in the input video: identity, face, expressions, hair, hair accessories, size, position, camera, and the frame-by-frame motion and timing. Do not add hands, objects or anything new.",
+        f"New outfit, exactly as in the attached image: {desc}. Same design, length and colours as the attached image.",
+        "Static camera, identical framing and scale. Plain green background."])
 CODE = {"다래": "D", "레나": "L", "이안": "I", "아리아": "A"}
 SIDE = {"다래": "다래_영상시작_옆모습2.png"}   # 다래 지금 옆모습은 링이 끊김 — 다시 그린 그림 이름(QA 11-28)
 
@@ -241,8 +265,10 @@ def section(ch):
             where = "Gemini 이미지"
         elif kind in ("keyfix", "sidefix"):
             where = "Gemini 이미지(첨부 2장)"
-        elif kind == "v2v":
+        elif kind in ("v2v", "o50v2v"):
             where = "Flow 영상 편집(Agent)"
+        elif kind == "o50img":
+            where = "Gemini 이미지(첨부 3장)"
         else:
             where = "Flow"
         if passed(tid):
@@ -292,6 +318,20 @@ def section(ch):
         elif kind == "back":
             out += ["Flow → 시작 칸·끝 칸에 **같은 서 있기 그림**(동작 뒤 서 있기로 돌아옴).", "", "| 시작 칸에 | 끝 칸에 |", "|---|---|",
                     f"| {img(start,'시작')} | {img(start,'끝')} |", "", "```", body(ch, HEAD_BACK, act), "```", ""]
+        elif kind == "o50img":
+            nm = OUTFIT50[ch][0]; d = f"assets/{ch}/의상/{nm}/영상편집"
+            where = "Gemini 이미지(첨부 3장)"
+            out += [f"**착장 50 '{nm}'**(사용자 11-30 '다음 50 작업 준비') — 다래 프릴 잠옷과 같은 순서: ① 지금 서 있기 영상 첫 장에 옷만 입힌 그림 → ② 그 그림을 참고로 서 있기 영상의 옷만 바꾸기 → ③ 통과하면 기획이 ②의 첫 장을 '기준 옷'으로 잘라 동작마다 옷 바꾸기 작업을 이어서 넣음. 참고 그림은 예전 그림체 — 옷 모양만 참고하고 그림체는 첫 번째 첨부 그대로.", "",
+                    "Gemini 앱 → 이미지 만들기(영상 아님) → 그림 3장 첨부(순서대로).", "", "| 첫 번째(편집할 그림) | 두 번째(옷 참고 상반신) | 세 번째(옷 참고 전신) |", "|---|---|---|",
+                    f"| {img(d + '/1_편집할그림.png', '편집할 그림')} | {img(d + '/2_옷참고_상반신.png', '상반신')} | {img(d + '/3_옷참고_전신.png', '전신')} |", "", "```", o50_img(ch), "```", "",
+                    f"받은 그림은 `{ch}/의상/{nm}/영상편집/`에 아무 이름으로 올리고 \"올렸어\".", ""]
+            continue
+        elif kind == "o50v2v":
+            nm = OUTFIT50[ch][0]; d = f"assets/{ch}/의상/{nm}/영상편집"
+            out += ["1단계가 통과하면 기획이 그 그림을 `4_옷입은_서있기.png`로 넣음. Flow → **Agent 켜기** → 영상 파일 끌어다 넣기 + 참고 그림 넣기 → 회색 상자 붙여 넣고 만들기.", "",
+                    "| 영상 파일(받아서 끌어다 넣기) | 참고 그림 |", "|---|---|",
+                    f"| [0_기본옷_서있기.mp4](<{d}/0_기본옷_서있기.mp4>) — 지금 앱 서 있기(6초, 같은 동작 2번) | " + (img(d + '/4_옷입은_서있기.png', '옷 입은 서 있기') if (R / d / '4_옷입은_서있기.png').exists() else "(1단계 통과 뒤 기획이 넣음)") + " |", "", "```", o50_v2v(ch), "```", ""]
+            continue
         elif kind == "hold_en":
             out += ["Flow → **시작 칸에만** 그림, 끝 칸은 비움(매달린 채 끝남), 길이 4초. 통과하면 기획이 끝 장면을 잘라 떨어지기 시작 칸에 넣음.", "",
                     "> 글은 사용자가 직접 쓴 것(11-30). 다래는 '옷깃 끝이 보이지 않는 점으로 당겨짐'으로 통과했지만, 이안·아리아는 그 글에서 머리 뒤(뒷깃·머리카락)가 늘어나 '곧게 떠올라 그 높이에 머묾 + 머리·장식·뒷깃 모양 그대로 + 머리 위·뒤는 빈 초록'으로 바꿈. 공통: 처음부터 힘 빠짐(웅크리기·점프 없음), 다른 것 없이 캐릭터만.", "",
