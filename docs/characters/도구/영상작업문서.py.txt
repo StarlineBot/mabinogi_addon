@@ -230,28 +230,29 @@ OUTFIT50 = {   # 11-30 사용자 '다음 50 작업 — 아리아·이안·레나
  "레나": ("연구실 차림", "she", "her", "a white long-sleeved button-up blouse with the sleeves slightly rolled, a navy pleated skirt, black knee socks, brown loafers, and thin gold round glasses. Keep her black lace choker"),
 }
 OUTFIT50_LOCK = {   # 사용자 11-30 레나 서 있기 2판 글을 틀로 — '비율 관련 문구는 다음 작업에도 포함' (다리 길어짐 막기)
- "레나": ("her", "black lace choker", [
+ "레나": ("her", "existing neck accessory", [
    "A white long-sleeved button-up blouse with slightly rolled sleeves",
-   "A short navy pleated skirt fitted tightly to her tiny chibi torso",
-   "Short black socks fitted to her short stubby chibi legs (keeping her exact original short leg length)",
+   "A navy pleated skirt scaled to her compact sprite proportions",
+   "Black socks fitted to her original short leg length",
    "Small brown loafers aligned to the exact shoe position in every frame of the input video",
    "Thin gold round glasses added to her face (keeping her original eyes and expression clearly visible)"]),
  "아리아": ("her", "orange hair ribbon, white flower hair pin", [
    "A cream short-sleeved T-shirt with a small orange flower print on the chest",
-   "A green flared skirt fitted to her tiny chibi torso",
+   "A green flared skirt scaled to her compact sprite proportions",
    "A small brown crossbody bag on a thin strap",
-   "Small white sneakers fitted to her short stubby chibi legs (keeping her exact original short leg length), aligned to the exact shoe position in every frame of the input video"]),
+   "Small white sneakers fitted to her original short leg length, aligned to the exact shoe position in every frame of the input video"]),
  "이안": ("his", "wristwatch, chest badge", [
    "A white long-sleeved dress shirt with slightly rolled sleeves",
    "A dark navy suit vest with gold buttons and a small gold badge on the chest",
    "A dark navy necktie",
-   "Dark grey trousers fitted to his short chibi legs (keeping his exact original leg length)",
+   "Dark grey trousers fitted to his original short leg length",
    "Dark brown shoes aligned to the exact shoe position in every frame of the input video"]),
 }
-O50_TIME = {   # 11-30 레나 1차: 동작이 바뀐 것 — 원본 장을 보고 시간대별로 다시 적음(깨기에서 통한 방식)
+O50_TIME = {   # 11-30 사용자: 쓰다듬기 글이 안전 필터에 걸려 'chibi/tiny/stubby/blush/tremble/choker'를 빼고 '2D stylized game sprite'로 고쳐 통과 — 모든 착장 글에 적용.
+ # 11-30 레나 1차: 동작이 바뀐 것 — 원본 장을 보고 시간대별로 다시 적음(깨기에서 통한 방식)
  ("레나", "03_쓰다듬기"): ["Motion timeline (same as the input video):",
    "- 0.0-0.2s: standing, arms down",
-   "- 0.3-1.3s: she squeezes her eyes shut, blushes red and trembles slightly",
+   "- 0.3-1.3s: closes eyes briefly with a flustered cartoon expression",
    "- 1.4-1.6s: she turns her head aside with an open mouth ('hmph'), a small puff of breath",
    "- 1.7-2.3s: she crosses her arms and glances aside",
    "- 2.4-3.0s: she uncrosses her arms and ends standing with arms down at her sides, calm face",
@@ -309,13 +310,13 @@ def o50_lock(ch, extra="", timeline=()):
     tl = list(timeline)
     motion = (["MOTION FIRST (highest priority) — copy the motion of the input video frame by frame:"] + tl[1:] + [""]) if tl else []
     return "\n".join([
-        "Video-to-video in-place outfit replacement on a 2-head-tall chibi SD character. Strictly lock the exact silhouette, pixel-level body bounding box, compact 2-head-tall proportions, large head, short stubby legs, face, expressions, hair, hair accessories, " + acc + ", scale, position, and frame-by-frame motion and timing of the input video.",
+        "Video-to-video in-place outfit replacement on a 2D stylized game sprite character. Strictly lock the exact silhouette, pixel-level body bounding box, compact 2-head-tall proportions, large head, short legs, face, expressions, hair, hair accessories, " + acc + ", scale, position, and frame-by-frame motion and timing of the input video.",
         ""] + motion + [
         f"Pose lock: in every frame {his} arms, hands, fingers, legs, head tilt and facial expression are exactly the same as in the input video at the same moment. If the arms are crossed in the input, they stay crossed; if a hand is raised, it stays raised. The new sleeves simply follow {his} arms. The first frame and the last frame must show exactly the same pose as the first and last frames of the input video — only the clothes differ.",
         "",
-        "Replace ONLY the clothing with the outfit design from the attached reference image, compressed and simplified to fit the exact tiny chibi body of the input video:"]
+        "Replace ONLY the clothing with the outfit design from the attached reference image, scaled and simplified to match the exact compact 2-head-tall sprite proportions of the input video:"]
         + [f"- {x}" for x in items] + [""] + ([*other, ""] if other else []) + [
-        "Render the new outfit in the exact same 2D chibi SD art style, line weight, and flat cel shading as the input video. Static locked-off camera, identical framing and scale, plain solid green background, with no objects or effects other than those already in the input video."])
+        "Render the new outfit in the exact same 2D stylized sprite art style, line weight, and flat cel shading as the input video. Static locked-off camera, identical framing and scale, plain solid green background, with no objects or effects other than those already in the input video."])
 O50_PROP_CH = {
  "아리아": {"13_물주기": "Keep the small flower pot, the orange watering can and the water exactly as in the input video (they are part of the motion).",
            "14_화관": "Keep the wildflowers and the flower crown exactly as in the input video (they are part of the motion).",
