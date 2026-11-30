@@ -60,7 +60,7 @@
       "tests": [
         "tests/test_character.py"
       ],
-      "reason": "이안 팩·옮기기·시엘 팩 못 고름 · 게임 중 높이 놓기 5명·예전 공중 구석 바닥에 앉기"
+      "reason": "이안 팩·옮기기·시엘 팩 못 고름 · 게임 중 높이 놓기 5명·예전 공중 구석 바닥에 앉기 · 게임 안팎 오가기 내내 바닥(보충 제보)"
     },
     "src/mabinogi_addon/assets/release_notes.md": {
       "tests": [

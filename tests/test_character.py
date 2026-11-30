@@ -2641,3 +2641,33 @@ def test_starline_march_last_call_bubble_matches_recording():
     picker = ln.Picker(ln.read(ASSETS / "Starline" / "lines.json"))
     assert picker.alert(second).text == "행진곡 끊겨도 난 모른다?"
     assert (paths.resource_dir() / "sounds" / "장난스러운 남성" / second).is_file()   # 녹음은 그대로
+
+
+@pytest.mark.parametrize("corner", [None, (120.0, 300.0)], ids=["새로 놓기", "예전 공중 구석"])
+def test_game_in_out_never_walks_into_the_air(corner):
+    """QA 11-30 보충 제보: 게임 중 높이 놓기 → 게임 밖 → 다시 게임 → 게임 밖 동안 펫은 늘 바닥(떨어지는 중 제외),
+    공중 구석으로 걸어 올라가거나 거기서 걸어 내려오지 않음. 예전 공중 구석으로 만든 펫도 같음."""
+    b = br.Brain(br.Floor(0, 1000, 700), corner=corner, rng=random.Random(2), profile=br.STARLINE)
+    b.pos = (850.0, 700.0)
+    t, bad = 0.0, []
+
+    def run(seconds, front):
+        nonlocal t
+        end = t + seconds
+        while t < end:
+            t += 0.05
+            b.tick(t, front)
+            if b.state != "fall" and b.pos[1] != 700.0:
+                bad.append((round(t, 2), b.state, b.pos))
+
+    run(8, True)                       # ① 게임 — 구석에 앉음
+    if corner is None:
+        x, y = b.pos
+        b.press(t, x, y - 100)
+        b.move(t, 120, 200)
+        b.release(t)                   # ② 끌어 높이 놓음 → 떨어져 바닥 구석
+    run(15, False)                     # ③ 게임 밖
+    run(10, True)                      # ④ 다시 게임
+    run(10, False)                     # ⑤ 게임 밖
+    assert bad == [], bad[:5]
+    assert b.home() == (120.0, 700.0)
