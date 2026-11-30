@@ -28,7 +28,7 @@ M = {
   ("프릴 잠옷 — 양 인형", "v2v", "11_양인형"),
   ("프릴 잠옷 — 비눗방울", "v2v", "12_비눗방울"),
   ("떨어지기·착지 원본 다시(엉덩방아·바닥선)", "fe", "시작 장면은 공중에서 떨어지는 중이야. 곧바로 엉덩이부터 바닥에 털썩 떨어져 두 다리를 앞으로 뻗고 주저앉아 — 앉으면 머리가 서 있을 때보다 확 낮아져(키의 4분의 1쯤). 바닥에 닿는 순간 작은 먼지가 퍼지고 머리카락이 출렁여. 앉은 채로 두 손으로 눈을 비비며 잠깐 멍하니 있다가, 두 손으로 바닥을 짚고 천천히 일어나 끝 장면의 서 있기 자세가 되면서 끝나."),
-  ("끌기 다시(새끼 강아지처럼 대롱 매달림)", "hold", "보이지 않는 손이 옷 뒷덜미(목 뒤 옷깃)를 집어 들어 올린 것처럼 — 어미 개가 새끼 강아지 목덜미를 물고 들고 가듯 — 발끝이 바닥에서 떠서 대롱대롱 매달려 있어. 어깨가 귀 쪽으로 살짝 올라가고, 두 팔과 두 다리는 힘이 빠진 채 아래로 축 늘어져 매달린 몸과 함께 좌우로 아주 조금 흔들려. 팔짱을 끼거나 손으로 무엇을 잡지 말고, 버둥거리지 마. 졸린 눈으로 체념한 듯 가만히 매달려 있다가 가끔 눈을 끔뻑여. 매달린 채로 계속."),
+  ("끌기 다시(새끼 강아지처럼 대롱 매달림)", "hold_en", "보이지 않는 손이 옷 뒷덜미(목 뒤 옷깃)를 집어 들어 올린 것처럼 — 어미 개가 새끼 강아지 목덜미를 물고 들고 가듯 — 발끝이 바닥에서 떠서 대롱대롱 매달려 있어. 어깨가 귀 쪽으로 살짝 올라가고, 두 팔과 두 다리는 힘이 빠진 채 아래로 축 늘어져 매달린 몸과 함께 좌우로 아주 조금 흔들려. 팔짱을 끼거나 손으로 무엇을 잡지 말고, 버둥거리지 마. 졸린 눈으로 체념한 듯 가만히 매달려 있다가 가끔 눈을 끔뻑여. 매달린 채로 계속."),
   ("떨어지기·착지 다시(다리 들린 엉덩방아)", "chain:끌기 다시(새끼 강아지처럼 대롱 매달림)", "매달려 있다가 놓여서, 깜짝 놀란 얼굴로 두 다리가 위로 들린 채 엉덩이부터 떨어져 바닥에 털썩 엉덩방아를 찧어. 바닥에 닿는 순간 작은 먼지가 퍼지고, 두 다리를 벌린 채 앉아 있어. 앉은 채로 두 손으로 눈을 비비다가, 두 손으로 바닥을 짚고 천천히 일어나 끝 장면의 서 있기 자세가 되면서 끝나."),
  ],
  "레나": [
@@ -61,7 +61,7 @@ M = {
   ("구석에서 일어나기", "chain:구석 앉기", "일어나 재킷 앞자락을 한 번 당겨 정돈하고 끝 장면의 서 있기 자세로."),
   ("호감도 25 옷매무새", "back", "셔츠 깃과 소매 끝을 손으로 반듯하게 정리하고 재킷 앞자락을 한 번 당겨 정돈한 뒤 끝 장면의 서 있기 자세로."),
   ("호감도 75 차 마시기", "back", "받침에 올린 찻잔을 꺼내 들고 김이 나는 차를 한 모금 조용히 마신 뒤, 찻잔을 치우고 끝 장면의 서 있기 자세로."),
-  ("끌기 다시(꼿꼿이 매달림)", "hold", "보이지 않는 손이 옷 뒷덜미(목 뒤 옷깃)를 집어 들어 올렸지만, 몸은 차렷 자세 그대로 꼿꼿하고 굳건해 — 두 팔은 몸 옆에 붙이고 무표정 그대로. 발끝만 바닥에서 떠서 두 다리만 대롱대롱 흔들려. 몸통·팔·머리는 움직이지 마. 매달린 채로 계속."),
+  ("끌기 다시(꼿꼿이 매달림)", "hold_en", "보이지 않는 손이 옷 뒷덜미(목 뒤 옷깃)를 집어 들어 올렸지만, 몸은 차렷 자세 그대로 꼿꼿하고 굳건해 — 두 팔은 몸 옆에 붙이고 무표정 그대로. 발끝만 바닥에서 떠서 두 다리만 대롱대롱 흔들려. 몸통·팔·머리는 움직이지 마. 매달린 채로 계속."),
   ("떨어지기·착지 다시(히어로 랜딩)", "chain:끌기 다시(꼿꼿이 매달림)", "매달려 있다가 놓여서, 몸은 꼿꼿한 차렷 자세 그대로 똑바로 아래로 떨어지다가, 히어로 랜딩처럼 한쪽 무릎과 한 손 주먹을 바닥에 짚으며 묵직하게 착지해(바닥에 닿는 순간 작은 먼지). 곧바로 일어나 끝 장면의 서 있기 자세로. 무표정 그대로."),
  ],
  "아리아": [
@@ -83,7 +83,7 @@ M = {
   ("호감도 75 화관 엮기", "back", "작은 꽃들로 엮은 화관을 꺼내 두 손으로 머리에 쓰고, 수줍게 웃으며 두 손을 내려 끝 장면의 서 있기 자세로 돌아와. 화관은 벗지 말고 머리에 쓴 채로 끝나(마지막 장면 = 서 있기 자세 + 머리에 화관)."),
   ("옆으로 다리 모아 앉기", "hold", "두 무릎을 모아 다리를 한쪽 옆으로 접고 다소곳이 바닥에 앉아. 앉은 채로 계속."),
   ("옆으로 앉은 자세에서 일어나기", "chain:옆으로 다리 모아 앉기", "옆으로 다리를 모아 앉아 있다가, 한 손으로 바닥을 짚고 다리를 펴며 사뿐히 일어나 치마를 가볍게 털고, 끝 장면의 서 있기 자세로 돌아와."),
-  ("끌기 다시(새끼 강아지처럼 대롱 매달림)", "hold", "보이지 않는 손이 옷 뒷덜미(목 뒤 옷깃)를 집어 들어 올린 것처럼 — 어미 개가 새끼 강아지 목덜미를 물고 들고 가듯 — 발끝이 바닥에서 떠서 대롱대롱 매달려 있어. 어깨가 귀 쪽으로 살짝 올라가고, 두 팔과 두 다리는 힘이 빠진 채 아래로 축 늘어져 매달린 몸과 함께 좌우로 아주 조금 흔들려. 팔짱을 끼거나 손으로 무엇을 잡지 말고, 버둥거리지 마. 살짝 곤란한 듯 웃는 얼굴로 매달려 있다가 가끔 발끝을 까딱여. 매달린 채로 계속."),
+  ("끌기 다시(새끼 강아지처럼 대롱 매달림)", "hold_en", "보이지 않는 손이 옷 뒷덜미(목 뒤 옷깃)를 집어 들어 올린 것처럼 — 어미 개가 새끼 강아지 목덜미를 물고 들고 가듯 — 발끝이 바닥에서 떠서 대롱대롱 매달려 있어. 어깨가 귀 쪽으로 살짝 올라가고, 두 팔과 두 다리는 힘이 빠진 채 아래로 축 늘어져 매달린 몸과 함께 좌우로 아주 조금 흔들려. 팔짱을 끼거나 손으로 무엇을 잡지 말고, 버둥거리지 마. 살짝 곤란한 듯 웃는 얼굴로 매달려 있다가 가끔 발끝을 까딱여. 매달린 채로 계속."),
   ("떨어지기·착지 다시(치마 누르고 무릎앉기)", "chain:끌기 다시(새끼 강아지처럼 대롱 매달림)", "매달려 있다가 놓여서 떨어지는 동안, 치마가 바람에 위로 들리지 않게 두 손으로 치마 앞을 꼭 누르고, 무릎은 붙이고 두 발은 양옆으로 벌어진 채 떨어져 무릎을 꿇은 자세(무릎앉기)로 착지해. 반쯤 일어나며 한 손으로 무릎을 탁탁 털고, 다 일어나 활짝 웃으며 끝 장면의 서 있기 자세로."),
  ],
 }
@@ -109,6 +109,29 @@ V2V_EXTRA = {
     "02_놀람": "- 표정도 영상 그대로 — 놀라서 눈을 크게 뜨고 입을 동그랗게 벌린 얼굴(웃는 입으로 바꾸지 마)",
     "05_떨어지기착지": "- 키·다리 길이·머리 높이도 끝까지 영상 그대로 — 마지막에 서 있을 때 키가 커지거나 다리가 길어지지 않게, 눈물은 그리지 마",
     "07_엎드려자기": "- 표정도 영상 그대로 — 처음부터 눈을 감은 채 졸고 있어(눈을 뜨지 마)",
+}
+DRAG_EN = {   # 11-30 사용자 '어깨가 거의 그대로' — 한글 글은 '거의 움직이지 마'·'체형·옷 바꾸지 마'가 들어 올림을 막음 → 영문·시간대별, 들리는 순간과 보이는 결과(옷깃·어깨·발)를 적음
+ "다래": "\n".join([
+  "Animate the attached character. Static locked-off camera, same framing and same character scale (do not zoom in), keep her whole body and hair inside the frame with margin.",
+  "Keep the same face, sleepy eyes, X-shaped hair pin, horns, wings, blue gem, closed halo ring above the head, outfit design and colours, and art style. Plain green background.",
+  "Timeline:",
+  "- 0.0-0.6s: an invisible hand pinches the back of her collar and lifts her up, like a mother dog carrying a puppy by the scruff. The back of the collar is pulled up into a peak behind her neck, her shoulders hunch up to her ears, her head tilts slightly forward, and her whole body rises about half a head so her feet leave the floor.",
+  "- 0.6-4.0s: she hangs limp from the collar: arms hang straight down at her sides, legs dangle with toes pointing down, and her body sways gently left and right like a pendulum. Sleepy, resigned face; she blinks slowly once or twice.",
+  "She does not cross her arms, does not grab anything and does not struggle. She stays lifted until the end (do not put her back down)."]),
+ "아리아": "\n".join([
+  "Animate the attached character. Static locked-off camera, same framing and same character scale (do not zoom in), keep her whole body and hair inside the frame with margin.",
+  "Keep the same face, peach-pink hair, orange ribbon, white flower pin, outfit design and colours, and art style. Plain green background.",
+  "Timeline:",
+  "- 0.0-0.6s: an invisible hand pinches the back of her collar and lifts her up, like a mother dog carrying a puppy by the scruff. The back of the collar is pulled up into a peak behind her neck, her shoulders hunch up to her ears, her head tilts slightly forward, and her whole body rises about half a head so her feet leave the floor.",
+  "- 0.6-4.0s: she hangs limp from the collar: arms hang straight down at her sides, legs dangle with toes pointing down, and her body sways gently left and right like a pendulum. A slightly troubled smile; now and then she wiggles her toes.",
+  "She does not cross her arms, does not grab anything and does not struggle. She stays lifted until the end (do not put her back down)."]),
+ "이안": "\n".join([
+  "Animate the attached character. Static locked-off camera, same framing and same character scale (do not zoom in), keep his whole body inside the frame with margin.",
+  "Keep the same face, expressionless look, hairstyle, wristwatch, chest badge, suit design and colours, and art style. Plain green background.",
+  "Timeline:",
+  "- 0.0-0.6s: an invisible hand pinches the back of his collar and lifts him up; only the back of the collar pulls up behind his neck. His whole body rises about half a head so his feet leave the floor.",
+  "- 0.6-4.0s: he hangs from the collar but stays stiff and upright at attention: shoulders level (not hunched), arms straight at his sides, torso and head still, expressionless. Only his legs dangle and swing a little below him.",
+  "He does not cross his arms, does not grab anything and does not struggle. He stays lifted until the end (do not put him back down)."]),
 }
 V2V_EN = {   # 11-30 사용자가 붙여 준 Flow 요령(영문·표정/동작 시간대별로 다시 적기·카메라 고정) — 1차에서 동작이 틀어진 둘에 적용
     "08_깨기": "\n".join(["Video-to-video edit. Keep the exact same character identity, chibi proportions, face, facial expressions, hair, horns, wings, halo ring above the head, X-shaped hair pin, size, position and frame-by-frame motion from the input video. Only replace the outfit.",
@@ -246,6 +269,10 @@ def section(ch):
         elif kind == "back":
             out += ["Flow → 시작 칸·끝 칸에 **같은 서 있기 그림**(동작 뒤 서 있기로 돌아옴).", "", "| 시작 칸에 | 끝 칸에 |", "|---|---|",
                     f"| {img(start,'시작')} | {img(start,'끝')} |", "", "```", body(ch, HEAD_BACK, act), "```", ""]
+        elif kind == "hold_en":
+            out += ["Flow → **시작 칸에만** 그림, 끝 칸은 비움(매달린 채 끝남), 길이 4초. 통과하면 기획이 끝 장면을 잘라 떨어지기 시작 칸에 넣음.", "",
+                    "> 11-30 고침: 한글 글은 '화면 가운데에서 거의 움직이지 마'와 '체형·옷 바꾸지 마'가 들어 올림(어깨·옷깃이 올라감)을 막는 쪽으로 읽혀 어깨가 그대로였음(사용자 '다 어깨가 거의 그대로'). 영문으로, 들어 올리는 순간(0~0.6초)과 눈에 보이는 결과(옷깃이 뾰족하게 당겨짐·어깨가 귀까지·발이 뜸)를 시간대별로 적음.", "",
+                    "| 시작 칸에 | 끝 칸에 |", "|---|---|", f"| {img(start,'시작')} | (비움) |", "", "```", DRAG_EN[ch], "```", ""]
         elif kind == "hold":
             out += ["Flow → **시작 칸에만** 그림, 끝 칸은 비움(자세를 유지한 채 끝남). 통과하면 기획이 끝 장면을 잘라 다음 작업 시작 그림으로 넣음.", "",
                     "| 시작 칸에 | 끝 칸에 |", "|---|---|", f"| {img(start,'시작')} | (비움) |", "", "```",
