@@ -1,0 +1,51 @@
+# 아리아 끌기(A18)·떨어지기 착지(A19) 새 원본 → 10fps 40장 원본크기(기존 아리아 배율 규칙 — 서 있기 키로 맞춤, 줄인 뒤 투명 8px). 먼지 없음(dust_fade 안 씀).
+import sys, os, json, shutil, numpy as np, cv2
+SP="/tmp/claude-0/-home-user-mabinogi-addon/5eadae52-74cf-5bff-9103-5e037310a3e4/scratchpad/"; sys.path.insert(0,SP); import vcheck as V
+PAD=8
+def fade(a):
+    a=a.copy(); h,w=a.shape[:2]; r=np.ones((h,w),np.float32); n=10; ramp=np.linspace(0,1,n,endpoint=False)
+    r[:,:n]*=ramp[None,:]; r[:,-n:]*=ramp[::-1][None,:]; r[:n,:]*=ramp[:,None]; a[...,3]=(a[...,3]*r).astype(np.uint8); return a
+def hgt(a): ys=np.where((a[...,3]>128).any(1))[0]; return ys.max()-ys.min()+1
+R="/home/user/mabinogi_addon/docs/characters/assets/아리아/"; OUT=R+"영상/원본크기/"
+j=json.load(open(OUT+"배율.json",encoding="utf-8")); K=j["k_서있기"]
+ST=[fade(a) for a in V.load(R+"요청/A0_서있기/결과.gif")]
+def dust_fade(A):
+    xs=np.arange(720,dtype=np.float32); L,Rr,E=148,575,20
+    w=np.clip(np.minimum((xs-E)/(L-E),(719-E-xs)/(719-E-Rr)),0,1)
+    out=[]
+    for t,a in enumerate(A):
+        a=a.copy()
+        if 34<=t<=72:
+            tf=1.0 if t<=50 else max(0.0,1-(t-50)/12)
+            ww=np.where((xs>=L)&(xs<=Rr),1.0,w*tf)
+            a[950:,:,3]=(a[950:,:,3].astype(np.float32)*ww[None,:]).astype(np.uint8)
+            # 먼지는 초록빛이 남음(반투명 위 초록 번짐) → 띠 안 반투명·몸 밖 화소를 같은 밝기의 회색으로
+            band=a[950:]; al=band[...,3]; outside=~((xs>=L)&(xs<=Rr))[None,:].repeat(band.shape[0],0)
+            bb,gg,rr=[band[...,c].astype(int) for c in range(3)]; sel=(al<235)|outside|(gg-np.maximum(rr,bb)>0)|((np.abs(rr-gg)<22)&(gg>bb+4));   # 이안 옷엔 초록이 없음
+            gry=cv2.cvtColor(band[...,:3],cv2.COLOR_BGR2GRAY)
+            for c in range(3): band[...,c]=np.where(sel,gry,band[...,c])
+        out.append(a)
+    return out
+def build(name, src, ref, pre=None, memo=""):
+    A=V.load(R+src); A=pre(A) if pre else A
+    idx=[min(len(A)-1,round(i*2.4)) for i in range(40)]; F=[fade(A[i]) for i in idx]
+    s=hgt(ST[0])/hgt(F[ref]); k=K*s
+    U=np.any([a[...,3]>20 for a in F],axis=0); yy,xx=np.where(U); box=(yy.min(),yy.max()+1,xx.min(),xx.max()+1)
+    d=OUT+name+"/"; shutil.rmtree(d,ignore_errors=True); os.makedirs(d)
+    for i,a in enumerate(F):
+        g=cv2.resize(a[box[0]:box[1],box[2]:box[3]],None,fx=k,fy=k,interpolation=cv2.INTER_AREA)
+        cv2.imencode(".png",np.pad(g,((PAD,PAD),(PAD,PAD),(0,0))))[1].tofile(d+f"{i:02d}.png")
+    j[name]=dict(원본=src,배율=round(float(k),4),머리보정=round(float(s),3),틀=list(g.shape[:2]),장수=len(F),메모=memo)
+    touch=[i for i,a in enumerate(F) if (a[...,3][:,[0,-1]]>128).any() or (a[...,3][[0,-1],:]>128).any()]
+    print(name,{k2:v for k2,v in j[name].items() if k2!='메모'},"영상 테두리 닿은 장",touch); return F
+FD=build("A18_끌기다시","요청/A18_끌기다시/결과.mp4",0,memo="11-30 끌기 다시(A18, 사용자 글) — 곧게 떠올라 팔 붙여 늘어짐·곤란한 웃음, 공중에서 살짝 출렁. 24fps→10fps(i×2.4). 처음 한 번 + 반복(아래 '반복')")
+FL=build("A19_착지다시","요청/A19_착지다시/결과.mp4",-1,memo="11-30 착지 다시(A19, 사용자 글) — 무릎 모아 가슴까지 접고 치마 누른 채 눈 질끈 감고 떨어져 털썩 앉음 → 잠깐 앉아 있다 눈 뜨고 일어나 치마 털고 활짝 웃음. 00 = 끌기 1.1초 장, 01~08 위로 살짝 뜸(앱 안 씀), 10 = 떨어지는 중(접은 자세), 11~39 착지. 먼지 없음")
+def diff(a,b):
+    u=(a[...,3]>128)|(b[...,3]>128); return np.abs(a[...,:3].astype(int)-b[...,:3].astype(int)).mean(2)[u].mean()
+best=min(((diff(FD[jj],FD[ii]),ii,jj) for ii in range(13,28) for jj in range(ii+10,40)))
+nb=np.mean([diff(FD[t],FD[t+1]) for t in range(13,39)])
+j["A18_끌기다시"]["반복"]=f"{best[1]}~{best[2]}(끝→처음 차 {best[0]:.1f}, 이웃 장 평균 {nb:.1f})"; print("반복",j["A18_끌기다시"]["반복"])
+json.dump(j,open(OUT+"배율.json","w",encoding="utf-8"),ensure_ascii=False,indent=1)
+sh=hgt(cv2.imdecode(np.fromfile(OUT+"stand_00.png",np.uint8),-1))
+for n,f in (("A18_끌기다시/00.png","끌기 첫 장"),("A19_착지다시/39.png","착지 끝 장"),("A19_착지다시/10.png","떨어지는 중")):
+    a=cv2.imdecode(np.fromfile(OUT+n,np.uint8),-1); print(f,"키",hgt(a),"서기",sh,round(hgt(a)/sh,4))
