@@ -1,0 +1,28 @@
+import sys,json,os
+exec(open('/tmp/claude-0/-home-user-mabinogi-addon/5eadae52-74cf-5bff-9103-5e037310a3e4/scratchpad/v2vchk.py').read().split("ref=cv2.imread")[0])
+S='/tmp/claude-0/-home-user-mabinogi-addon/5eadae52-74cf-5bff-9103-5e037310a3e4/scratchpad/'
+D=sys.argv[1]; tag=sys.argv[2]; names=sys.argv[3:]
+def edges(f,m):
+    g=cv2.cvtColor(f,cv2.COLOR_BGR2GRAY); e=cv2.Canny(g,60,140)>0; return e&(cv2.dilate(m.astype(np.uint8),np.ones((3,3)))>0)
+def ef(a,ma,b,mb):
+    ea,eb=edges(a,ma),edges(b,mb); k=np.ones((7,7),np.uint8); da,db=cv2.dilate(ea.astype(np.uint8),k)>0,cv2.dilate(eb.astype(np.uint8),k)>0
+    ys=np.where(ma.any(1))[0]; t,b_=ys.min(),ys.max(); cut=t+int(0.45*(b_-t)); sl=slice(cut,None)
+    p=(ea[sl]&db[sl]).sum()/max(1,ea[sl].sum()); r=(eb[sl]&da[sl]).sum()/max(1,eb[sl].sum()); return 2*p*r/max(1e-6,p+r)
+maps={}
+for name in names:
+    O,ofps=frames(D+name+'.mp4'); R,fps=frames(D+'결과/'+name+'.mp4'); MR=[mask(r)>0 for r in R]
+    n=len(O) if ofps<20 else 40
+    oi=[i if ofps<20 else min(len(O)-1,round(i*2.4)) for i in range(n)]
+    js=[];best=[];heads=[];dys=[];efs=[]
+    for i in range(n):
+        o=O[oi[i]]; mo=mask(o)>0; bo=box(mo.astype(np.uint8)); hy=bo[1]+int(0.45*(bo[3]-bo[1])); c=oi[i]/ofps*fps
+        sc=[(iou(mo,MR[j]),iou(mo[:hy],MR[j][:hy]),j) for j in range(max(0,int(c)-4),min(len(R),int(c)+5))]
+        a,h,j=max(sc); js.append(j); best.append(a); heads.append(h); br=box(MR[j].astype(np.uint8)); dys.append(int(br[3]-bo[3]))
+        efs.append(ef(o,mo,R[j],MR[j]))
+    maps[name]=js
+    low=[i for i in range(n) if best[i]<0.85 or efs[i]<0.55]
+    print(f"{name}: {len(R)}장 {fps:.0f}fps | 윤곽 최소 {min(best):.3f} 평균 {np.mean(best):.3f} | 머리 최소 {min(heads):.3f} | 발 아래 차 {min(dys)}~{max(dys)}px | 아래쪽 선 최소 {min(efs):.2f} 평균 {np.mean(efs):.2f} | 낮은 장 {low[:12]}",flush=True)
+    idx=list(np.linspace(0,n-1,10).astype(int))
+    c=lambda f: cv2.resize(f[120:1200,:],(144,216))
+    cv2.imwrite(S+f'mot_{tag}_{name}.png',np.vstack([np.hstack([c(O[oi[i]]) for i in idx]),np.hstack([c(R[js[i]]) for i in idx])]))
+json.dump(maps,open(S+f'mot_{tag}_map.json','w'))
