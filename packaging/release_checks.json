@@ -153,7 +153,7 @@
       "tests": [
         "tests/test_ciel_video.py"
       ],
-      "reason": "시엘 공개(기획 12-01 f7372595, 사용자 11-30 'SD만 나오면 바로 공개'): 영상판 원본크기 40장 0.1초, brain CIEL(놀람·하늘 올려다보기/작은 새·쓰다듬기·끌기·착지·구석), 호감도 25 왕족식 인사·75 무릎(motions), roster coming_soon 해제(팩 '부드러운 남성'), lines.json, 원격 대사 이름"
+      "reason": "시엘 공개(기획 12-01 f7372595, 사용자 11-30 'SD만 나오면 바로 공개'): 영상판 원본크기 40장 0.1초, brain CIEL(놀람·하늘 올려다보기/작은 새·쓰다듬기·끌기·착지·구석), 호감도 25 왕족식 인사·75 무릎(motions), roster coming_soon 해제(팩 '부드러운 남성'), lines.json, 원격 대사 이름 · 12-01 click_stand '저… 도와드릴 일 있을까요?', 인사2 끝 마침표 빼 30자"
     },
     "src/mabinogi_addon/character/roster.py": {
       "tests": [

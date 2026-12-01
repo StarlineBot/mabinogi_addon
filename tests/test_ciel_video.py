@@ -222,5 +222,6 @@ def test_lines_cover_every_situation_like_ian():
     assert {line.stage for line in ciel.lines["stage_up"]} == {25, 50, 75, 100}
     pack = paths.resource_dir() / "sounds" / "부드러운 남성"
     assert set(raw["alerts"]) == {p.name for p in pack.glob("*.mp3")}
-    # 인사2(31자 '처음 뵙겠습니다. 아, 아니… 시엘이에요. 잘 부탁해요.')는 한 줄 30자 제한에 걸려 말풍선만 빠짐 — 기획에 알림(12-01)
-    assert set(raw["alerts"]) - set(ciel.alerts) <= {"인사2.mp3"}
+    assert set(ciel.alerts) == set(raw["alerts"])   # 인사2는 끝 마침표를 빼 30자(기획 12-01 — 31자면 30자 제한에 걸려 빠짐)
+    assert "저… 도와드릴 일 있을까요?" in [line.text for line in ciel.lines["click_stand"]]   # 카드 인사 목소리와 겹치지 않게(사용자 12-01)
+    assert "네, 여기 있어요. 무슨 일이세요?" not in [line.text for line in ciel.lines["click_stand"]]
