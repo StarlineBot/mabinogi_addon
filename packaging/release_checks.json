@@ -4,11 +4,14 @@
     "tests/test_affinity_motions.py",
     "tests/test_aria_video.py",
     "tests/test_character.py",
+    "tests/test_drag_steady.py",
+    "tests/test_outfit_v2_frames.py",
     "tests/test_qa_frame_check.py",
     "tests/test_release_candidate.py",
     "tests/test_release_checks.py",
     "tests/test_release_notes.py",
     "tests/test_release_notes_trigger.py",
+    "tests/test_walk_v2.py",
     "tests/test_windows_ci.py"
   ],
   "coverage": {
@@ -23,9 +26,10 @@
     "scripts/build_aria_video.py": {
       "tests": [
         "tests/test_aria_video.py",
+        "tests/test_drag_steady.py",
         "tests/test_qa_frame_check.py"
       ],
-      "reason": "아리아 구석 두 번째 자세(crouch2·sit_loop2·sit_notice2·rise2) 뺌(사용자 11-30 '무릎앉기라 폐기하고 새로', '다음 버전에서 빼기'): brain ARIA_V_ANIMS·next 표, build_aria_video FOLDERS, 앱 webp 60장·anchors. _sit_alt 장치는 남김(2짝 anims 없으면 안 탐)"
+      "reason": "아리아 구석 두 번째 자세(crouch2·sit_loop2·sit_notice2·rise2) 뺌(사용자 11-30 '무릎앉기라 폐기하고 새로', '다음 버전에서 빼기'): brain ARIA_V_ANIMS·next 표, build_aria_video FOLDERS, 앱 webp 60장·anchors. _sit_alt 장치는 남김(2짝 anims 없으면 안 탐) · 아리아 착장 50 '티셔츠 차림' 예전 시트판 → 영상판(기획 12-01, QA 11-30 '아리아 50착장까지 한번에', 다래 프릴·레나 연구실 방식): build_aria_video.build(TSHIRT_SRC, TSHIRT_OUT, colors=True), 앱 webp 391장·anchors(drag_steady 포함), 옛 시트 PNG 지움"
     },
     "src/mabinogi_addon/assets/characters/아리아/anchors.json": {
       "tests": [
@@ -37,7 +41,7 @@
       "tests": [
         "tests/test_aria_video.py"
       ],
-      "reason": "아리아 구석 한 자세·자산 없음 · 물주기·화관 hold 2.0초"
+      "reason": "아리아 구석 한 자세·자산 없음 · 물주기·화관 hold 2.0초 · 티셔츠 영상판(장 이름·크기·머리색·qa)"
     },
     "src/mabinogi_addon/assets/release_notes.md": {
       "tests": [
@@ -72,6 +76,57 @@
         "tests/test_affinity_motions.py"
       ],
       "reason": "물주기·화관 머무는 장·시간"
+    },
+    "src/mabinogi_addon/assets/characters/아리아/outfits/tshirt/anchors.json": {
+      "tests": [
+        "tests/test_aria_video.py",
+        "tests/test_drag_steady.py",
+        "tests/test_qa_frame_check.py"
+      ],
+      "reason": "아리아 착장 50 '티셔츠 차림' 예전 시트판 → 영상판(기획 12-01, QA 11-30 '아리아 50착장까지 한번에', 다래 프릴·레나 연구실 방식): build_aria_video.build(TSHIRT_SRC, TSHIRT_OUT, colors=True), 앱 webp 391장·anchors(drag_steady 포함), 옛 시트 PNG 지움"
+    },
+    "scripts/qa_frame_check.py": {
+      "tests": [
+        "tests/test_qa_frame_check.py",
+        "tests/test_aria_video.py"
+      ],
+      "reason": "아리아 tshirt 원본 비교(source_map)"
+    },
+    "scripts/build_outfit_frames.py": {
+      "tests": [
+        "tests/test_outfit_v2_frames.py"
+      ],
+      "reason": "옛 시트 tshirt 빌드 뺌(영상판)"
+    },
+    "scripts/outfit_fixes.py": {
+      "tests": [
+        "tests/test_outfit_v2_frames.py"
+      ],
+      "reason": "여름 드레스 리본 donor를 docs/.../리본_티셔츠(예전 티셔츠 6장 그대로)로"
+    },
+    "tests/test_character.py": {
+      "tests": [
+        "tests/test_character.py"
+      ],
+      "reason": "옛 시트 티셔츠 테스트 뺌"
+    },
+    "tests/test_walk_v2.py": {
+      "tests": [
+        "tests/test_walk_v2.py"
+      ],
+      "reason": "티셔츠 걷기 경우 뺌(영상판)"
+    },
+    "tests/test_outfit_v2_frames.py": {
+      "tests": [
+        "tests/test_outfit_v2_frames.py"
+      ],
+      "reason": "티셔츠 걷기 키 테스트 뺌(영상판)"
+    },
+    "tests/test_drag_steady.py": {
+      "tests": [
+        "tests/test_drag_steady.py"
+      ],
+      "reason": "티셔츠 차림 끌기 경우 추가"
     }
   }
 }
