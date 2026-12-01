@@ -2079,8 +2079,8 @@ def test_card_frames_built_for_known_characters_only(app, cfg):
 
     for c in roster.ROSTER:
         frame = ct.card_frame(c)
-        if not c.known or c.coming_soon or c is roster.CIEL:
-            assert frame is None                       # ??? · 시엘(상반신 카드 그대로 — 테두리 그림 없음) 테두리 없음
+        if not c.known or c.coming_soon:
+            assert frame is None                       # ??? 테두리 없음(시엘은 12-01 은·하늘 테두리)
             continue
         pixmap, rect = frame
         meta = json.loads((ASSETS / roster.folder(c) / "frame.json").read_text(encoding="utf-8"))

@@ -84,9 +84,22 @@ def test_card_can_be_chosen(app, cfg):
 
 
 # ---- 그림 --------------------------------------------------------------------------------------------------------
+def test_card_frame_silver_sky(app):
+    """카드 테두리(기획 12-01, 사용자 '은색 시안 그대로'): 9칸 (158, 294, 1032, 1073, 모서리 40) — 위·아래 가운데 장식이 선 밖이라
+    카드 위로 64.5px·아래로 58.5px 넘침(다른 다섯은 15px 안 — 탭에서 이웃 글을 덮는지는 후보에서 사용자 확인)."""
+    from scripts.build_card_frames import FRAMES
+    from mabinogi_addon.ui import character_tab as ct
+
+    assert FRAMES["시엘"] == (158, 294, 1032, 1073, 40)
+    meta = json.loads((CA / "frame.json").read_text(encoding="utf-8"))
+    assert meta == {"x": -18.0, "y": -64.5, "w": 260.0, "h": 403.0}
+    pixmap, rect = ct.card_frame(roster.CIEL)
+    assert rect.x() == meta["x"] and abs(pixmap.width() / 2 - rect.width()) <= 1
+
+
 def test_every_used_frame_exists_and_nothing_extra():
     on_disk = {p.stem for p in CA.glob("*.webp")}
-    assert {p.stem for p in CA.glob("*.png")} == {"card"}
+    assert {p.stem for p in CA.glob("*.png")} == {"card", "frame"}
     assert _used() == on_disk, (sorted(_used() - on_disk)[:5], sorted(on_disk - _used())[:5])
 
 
