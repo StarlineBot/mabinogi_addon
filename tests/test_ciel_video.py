@@ -86,13 +86,16 @@ def test_card_can_be_chosen(app, cfg):
 # ---- 그림 --------------------------------------------------------------------------------------------------------
 def test_card_frame_silver_sky(app):
     """카드 테두리(기획 12-01, 사용자 '은색 시안 그대로'): 9칸 (158, 294, 1032, 1073, 모서리 40) — 위·아래 가운데 장식이 선 밖이라
-    카드 위로 64.5px·아래로 58.5px 넘침(다른 다섯은 15px 안 — 탭에서 이웃 글을 덮는지는 후보에서 사용자 확인)."""
-    from scripts.build_card_frames import FRAMES
+    카드 위로 64.5px·아래로 58.5px(줄 간격 80 새 배치가 받음). 가로는 사용자 12-01 '좌우 크기만 좀 줄이면'(옆 아리아 테두리와
+    맞닿음) → 원본 111~1078을 카드 폭에(FIT_X) — 좌·우 넘침 6px 이하(이안 2/9.5 수준), 위·아래는 그대로."""
+    from scripts.build_card_frames import FIT_X, FRAMES
     from mabinogi_addon.ui import character_tab as ct
 
-    assert FRAMES["시엘"] == (158, 294, 1032, 1073, 40)
+    assert FRAMES["시엘"] == (158, 294, 1032, 1073, 40) and FIT_X["시엘"] == (111, 1078)
     meta = json.loads((CA / "frame.json").read_text(encoding="utf-8"))
-    assert meta == {"x": -18.0, "y": -64.5, "w": 260.0, "h": 403.0}
+    assert meta["y"] == -64.5 and meta["h"] == 403.0
+    left, right = -meta["x"], meta["x"] + meta["w"] - ct.CARD_W
+    assert 0 < left <= 6 and 0 < right <= 6, (left, right)
     pixmap, rect = ct.card_frame(roster.CIEL)
     assert rect.x() == meta["x"] and abs(pixmap.width() / 2 - rect.width()) <= 1
 

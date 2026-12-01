@@ -181,14 +181,14 @@
         "tests/test_ciel_video.py",
         "tests/test_character.py"
       ],
-      "reason": "시엘 카드 테두리(기획 446ed0a8, 사용자 '은색 시안 그대로'·'지금 수정하는 거까지 후보'): FRAMES 시엘 (158,294,1032,1073,40)"
+      "reason": "시엘 카드 테두리(기획 446ed0a8, 사용자 '은색 시안 그대로'·'지금 수정하는 거까지 후보'): FRAMES 시엘 (158,294,1032,1073,40) · 12-01 사용자 '좌우만 줄이기' FIT_X 시엘 (111,1078) — 좌 5.5·우 6"
     },
     "src/mabinogi_addon/assets/characters/시엘/frame.json": {
       "tests": [
         "tests/test_ciel_video.py",
         "tests/test_character.py"
       ],
-      "reason": "시엘 카드 테두리(기획 446ed0a8, 사용자 '은색 시안 그대로'·'지금 수정하는 거까지 후보'): FRAMES 시엘 (158,294,1032,1073,40)"
+      "reason": "시엘 카드 테두리(기획 446ed0a8, 사용자 '은색 시안 그대로'·'지금 수정하는 거까지 후보'): FRAMES 시엘 (158,294,1032,1073,40) · 가로만 줄인 판"
     },
     "src/mabinogi_addon/assets/characters/시엘/card.png": {
       "tests": [
