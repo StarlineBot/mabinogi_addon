@@ -47,6 +47,7 @@
   `windows.yml` `verify-only` 실행(묻지 않음). 사용자가 후보 확인 뒤 "배포해" → 그 run을 `candidate_run`으로 `publish-existing` 실행.
   사용자에게 `gh` 명령을 넘기지 않는다(권한 오류일 때만 오류 원문과 함께). `validate-and-publish` 금지. 자세히는 AGENTS.md 'QA 통과 후 배포 안내'.
 - 후보 실행 뒤 1~2분 안에 작업 시작(jobs 수)을 확인하고, 대기 중이면 바로 알린다.
+- **배포(publish-existing)를 시작하면 끝날 때까지 감시한다(사용자 지시 12-01).** 'Windows validation'(요청)과 그 뒤 'Publish approved Windows candidate'(실제 게시) 두 실행을 모두 끝까지 지켜보고, 실패하면 사용자가 말하기 전에 로그로 원인을 찾아 조치(일시 오류면 실패 작업 한 번 다시)·보고한다. 끝나면 태그·version.json·받은 exe 크기·sha256까지 확인해 알린다.
 - 새 자산·모듈이 들어간 버전은 Windows 실행 확인 전에 게시를 권하지 않는다(CI는 exe를 실행하지 않음).
 
 ## 개발 환경
