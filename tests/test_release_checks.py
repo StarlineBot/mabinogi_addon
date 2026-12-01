@@ -70,20 +70,16 @@ def test_current_plan_maps_every_selected_file_to_changed_code_or_shared_contrac
 
 
 def test_current_release_keeps_feature_boundaries_and_delivery_contracts():
-    """0.64.0: 시엘 공개(영상판) + 0.63.2 묶음(아리아 구석 자세 뺌·물주기/화관 2.0초·티셔츠 차림 영상판·옆으로 앉기 대기) + 배포 계약. (릴리즈마다 경계를 바꾼다 — 누적하지 않음)"""
+    """0.64.1: 시엘 목소리 다시 녹음(팩 '부드러운 남성' 14개 교체) + 배포 계약. (릴리즈마다 경계를 바꾼다 — 누적하지 않음)"""
     root = Path(__file__).resolve().parents[1]
     plan = json.loads((root / 'packaging/release_checks.json').read_text(encoding='utf-8'))
     paths = set(plan['tests'])
     assert {
-        'tests/test_aria_video.py', 'tests/test_affinity_motions.py', 'tests/test_ciel_video.py', 'tests/test_release_checks.py',
-        'tests/test_release_candidate.py', 'tests/test_windows_ci.py',
+        'tests/test_ciel_video.py', 'tests/test_release_checks.py', 'tests/test_release_candidate.py', 'tests/test_windows_ci.py',
     } <= paths
     assert {
-        'src/mabinogi_addon/character/brain.py', 'scripts/build_aria_video.py', 'scripts/build_ciel_video.py',
-        'src/mabinogi_addon/character/roster.py', 'src/mabinogi_addon/assets/characters/시엘/lines.json',
-        'src/mabinogi_addon/ui/character_tab.py',
-        'src/mabinogi_addon/character/motions.py', 'src/mabinogi_addon/assets/release_notes.md',
-        'src/mabinogi_addon/assets/characters/아리아/outfits/tshirt/anchors.json', 'packaging/release_checks.json',
+        'src/mabinogi_addon/assets/characters/시엘/lines.json', 'src/mabinogi_addon/assets/release_notes.md',
+        'packaging/release_checks.json',
     } <= set(plan['coverage'])
     # The separate development entry must continue collecting the whole suite.
     regression = (root / '.github/workflows/regression.yml').read_text(encoding='utf-8')

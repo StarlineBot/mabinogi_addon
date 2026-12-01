@@ -258,3 +258,18 @@ def test_corner_sit_loop_is_slow_like_starline_and_lena():
     frames, times, loop = CB.anims["sit_loop"]
     assert loop and list(frames) == [f"crouch_{i}" for i in range(28, 40) if i != 34]
     assert set(times) == {0.25} and abs(sum(times) - 2.75) < 1e-9
+
+
+def test_voice_pack_rerecorded_and_no_second_pack():
+    """사용자 12-01 '이안 목소리를 시엘에 — 이안은 그대로 두고 시엘만 교체': 팩 '부드러운 남성' 14개가 새 녹음(이안 화자 Adam),
+    올릴 때 쓴 '부드러운 남성2' 폴더는 없음(남으면 목소리 목록에 새 팩으로 잡힘), 알림 문장과 파일 이름 짝 맞음."""
+    from mabinogi_addon.character import lines
+    from mabinogi_addon.ui import notifier
+
+    sounds = paths.resource_dir() / "sounds"
+    assert not (sounds / "부드러운 남성2").exists() and "부드러운 남성2" not in notifier.list_voice_packs()
+    assert len(list((sounds / "부드러운 남성").glob("*.mp3"))) == 14
+    raw = json.loads((CA / "lines.json").read_text(encoding="utf-8"))
+    assert raw["alerts"]["전장의 서곡 연장2.mp3"] == "전장의 서곡이 끝나 버려요!"
+    parsed = lines.read(CA / "lines.json")
+    assert set(parsed.alerts) == {p.name for p in (sounds / "부드러운 남성").glob("*.mp3")}

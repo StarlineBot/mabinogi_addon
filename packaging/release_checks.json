@@ -1,61 +1,40 @@
 {
-  "version": "0.64.0",
+  "version": "0.64.1",
   "tests": [
-    "tests/test_affinity_motions.py",
-    "tests/test_aria_video.py",
     "tests/test_character.py",
-    "tests/test_character_tab_layout.py",
     "tests/test_ciel_video.py",
-    "tests/test_drag_steady.py",
-    "tests/test_ian_video.py",
-    "tests/test_navigation.py",
-    "tests/test_outfit_v2_frames.py",
-    "tests/test_qa_frame_check.py",
     "tests/test_release_candidate.py",
     "tests/test_release_checks.py",
     "tests/test_release_notes.py",
     "tests/test_release_notes_trigger.py",
-    "tests/test_walk_v2.py",
     "tests/test_windows_ci.py"
   ],
   "coverage": {
-    "src/mabinogi_addon/character/brain.py": {
+    "src/mabinogi_addon/assets/characters/시엘/lines.json": {
       "tests": [
-        "tests/test_aria_video.py",
-        "tests/test_character.py",
+        "tests/test_ciel_video.py"
+      ],
+      "reason": "시엘 목소리 다시 녹음(사용자 12-01 '이안 목소리를 시엘에 — 이안은 그대로 두고 시엘만 교체', 기획 3095f8f2): sounds/부드러운 남성 14개를 이안 화자 Adam 새 녹음으로, 부드러운 남성2 폴더 정리, 시엘 lines 전장의 서곡 연장2 '전장의 서곡이 끝나 버려요!'"
+    },
+    "src/mabinogi_addon/assets/sounds/부드러운 남성/인사.mp3": {
+      "tests": [
         "tests/test_ciel_video.py",
-        "tests/test_ian_video.py",
-        "tests/test_qa_frame_check.py"
+        "tests/test_character.py"
       ],
-      "reason": "아리아 구석 두 번째 자세(crouch2·sit_loop2·sit_notice2·rise2) 뺌(사용자 11-30 '무릎앉기라 폐기하고 새로', '다음 버전에서 빼기'): brain ARIA_V_ANIMS·next 표, build_aria_video FOLDERS, 앱 webp 60장·anchors. _sit_alt 장치는 남김(2짝 anims 없으면 안 탐) · 아리아 새 대기 '옆으로 앉았다 일어나기'(사용자 12-01, 기획 A36·A37 3986e554): brain IDLE_SIT(sidesit·sidesit_loop 4~8초·sidesit_notice·sidesit_rise), 머리 쓰다듬기와 무작위, 앉은 채 클릭은 말풍선만, 게임 오면 바로 일어나 구석, 일어날 때 뜨는 장은 사용자 '오리지널로' 그대로; 빌드 FOLDERS sidesit·sidesit_rise(기본·티셔츠 160장) · 시엘 공개(기획 12-01 f7372595, 사용자 11-30 'SD만 나오면 바로 공개'): 영상판 원본크기 40장 0.1초, brain CIEL(놀람·하늘 올려다보기/작은 새·쓰다듬기·끌기·착지·구석), 호감도 25 왕족식 인사·75 무릎(motions), roster coming_soon 해제(팩 '부드러운 남성'), lines.json, 원격 대사 이름 · 시엘 sit_loop 장 0.25초(한 바퀴 3.0초, 사용자 12-01 '고개가 너무 빨리') · 시엘 sit_loop 34번 뺌(사용자 '오른쪽 끝까지 안 넘어가게')"
+      "reason": "시엘 목소리 다시 녹음(사용자 12-01 '이안 목소리를 시엘에 — 이안은 그대로 두고 시엘만 교체', 기획 3095f8f2): sounds/부드러운 남성 14개를 이안 화자 Adam 새 녹음으로, 부드러운 남성2 폴더 정리, 시엘 lines 전장의 서곡 연장2 '전장의 서곡이 끝나 버려요!'"
     },
-    "scripts/build_aria_video.py": {
+    "tests/test_ciel_video.py": {
       "tests": [
-        "tests/test_aria_video.py",
-        "tests/test_drag_steady.py",
-        "tests/test_qa_frame_check.py"
+        "tests/test_ciel_video.py"
       ],
-      "reason": "아리아 구석 두 번째 자세(crouch2·sit_loop2·sit_notice2·rise2) 뺌(사용자 11-30 '무릎앉기라 폐기하고 새로', '다음 버전에서 빼기'): brain ARIA_V_ANIMS·next 표, build_aria_video FOLDERS, 앱 webp 60장·anchors. _sit_alt 장치는 남김(2짝 anims 없으면 안 탐) · 아리아 착장 50 '티셔츠 차림' 예전 시트판 → 영상판(기획 12-01, QA 11-30 '아리아 50착장까지 한번에', 다래 프릴·레나 연구실 방식): build_aria_video.build(TSHIRT_SRC, TSHIRT_OUT, colors=True), 앱 webp 391장·anchors(drag_steady 포함), 옛 시트 PNG 지움 · 아리아 새 대기 '옆으로 앉았다 일어나기'(사용자 12-01, 기획 A36·A37 3986e554): brain IDLE_SIT(sidesit·sidesit_loop 4~8초·sidesit_notice·sidesit_rise), 머리 쓰다듬기와 무작위, 앉은 채 클릭은 말풍선만, 게임 오면 바로 일어나 구석, 일어날 때 뜨는 장은 사용자 '오리지널로' 그대로; 빌드 FOLDERS sidesit·sidesit_rise(기본·티셔츠 160장)"
-    },
-    "src/mabinogi_addon/assets/characters/아리아/anchors.json": {
-      "tests": [
-        "tests/test_aria_video.py",
-        "tests/test_qa_frame_check.py"
-      ],
-      "reason": "crouch2·rise2 항목 지움 · sidesit·sidesit_rise 놓는 자리"
-    },
-    "tests/test_aria_video.py": {
-      "tests": [
-        "tests/test_aria_video.py"
-      ],
-      "reason": "아리아 구석 한 자세·자산 없음 · 물주기·화관 hold 2.0초 · 티셔츠 영상판(장 이름·크기·머리색·qa) · 옆으로 앉기 대기(무작위·쉬는 시간·클릭·게임·끌기·뜨는 장 유지)"
+      "reason": "새 녹음 팩·문장 짝·부드러운 남성2 없음"
     },
     "src/mabinogi_addon/assets/release_notes.md": {
       "tests": [
         "tests/test_release_notes.py",
         "tests/test_release_notes_trigger.py"
       ],
-      "reason": "v0.64.0 노트(시엘 헤드라인 + 0.63.2 다듬기 세 줄 — v0.63.2 태그 안 씀) · 카드 정리 한 줄"
+      "reason": "v0.64.1 노트"
     },
     "packaging/release_checks.json": {
       "tests": [
@@ -63,154 +42,13 @@
         "tests/test_release_candidate.py",
         "tests/test_windows_ci.py"
       ],
-      "reason": "0.64.0 검사 경계(0.63.2 후보 게시 안 함 — 묶어서)"
+      "reason": "0.64.1 검사 경계"
     },
     "tests/test_release_checks.py": {
       "tests": [
         "tests/test_release_checks.py"
       ],
-      "reason": "0.64.0 현재 경계 계약"
-    },
-    "src/mabinogi_addon/character/motions.py": {
-      "tests": [
-        "tests/test_affinity_motions.py",
-        "tests/test_aria_video.py",
-        "tests/test_ciel_video.py"
-      ],
-      "reason": "아리아 물주기·화관 끝 장면 2.0초(사용자 11-30 '화관은 마지막에 화관 쓰고 좀 지속되게, 물주기도 마지막에 화분 든 게 보일 수 있게', 기본옷·착장 공통): 영상판 물주기 머무는 장 25→23(화분 든 장)·화관 23 1.2→2.0초, 시트 물주기 6번 1.2→2.0초 · 시엘 motion_bow(15번 1.0초)·motion_kneel(20번 2.0초)"
-    },
-    "tests/test_affinity_motions.py": {
-      "tests": [
-        "tests/test_affinity_motions.py"
-      ],
-      "reason": "물주기·화관 머무는 장·시간"
-    },
-    "src/mabinogi_addon/assets/characters/아리아/outfits/tshirt/anchors.json": {
-      "tests": [
-        "tests/test_aria_video.py",
-        "tests/test_drag_steady.py",
-        "tests/test_qa_frame_check.py"
-      ],
-      "reason": "아리아 착장 50 '티셔츠 차림' 예전 시트판 → 영상판(기획 12-01, QA 11-30 '아리아 50착장까지 한번에', 다래 프릴·레나 연구실 방식): build_aria_video.build(TSHIRT_SRC, TSHIRT_OUT, colors=True), 앱 webp 391장·anchors(drag_steady 포함), 옛 시트 PNG 지움 · sidesit·sidesit_rise"
-    },
-    "scripts/qa_frame_check.py": {
-      "tests": [
-        "tests/test_aria_video.py",
-        "tests/test_ciel_video.py",
-        "tests/test_qa_frame_check.py"
-      ],
-      "reason": "아리아 tshirt 원본 비교(source_map) · sidesit_loop 아무 장→sidesit_rise, sidesit_notice는 그때 장 · 시엘 source_map·입 상자"
-    },
-    "scripts/build_outfit_frames.py": {
-      "tests": [
-        "tests/test_outfit_v2_frames.py"
-      ],
-      "reason": "옛 시트 tshirt 빌드 뺌(영상판)"
-    },
-    "scripts/outfit_fixes.py": {
-      "tests": [
-        "tests/test_outfit_v2_frames.py"
-      ],
-      "reason": "여름 드레스 리본 donor를 docs/.../리본_티셔츠(예전 티셔츠 6장 그대로)로"
-    },
-    "tests/test_character.py": {
-      "tests": [
-        "tests/test_character.py"
-      ],
-      "reason": "옛 시트 티셔츠 테스트 뺌 · 시엘 팩 고를 수 있음·카드 테두리 없음"
-    },
-    "tests/test_walk_v2.py": {
-      "tests": [
-        "tests/test_walk_v2.py"
-      ],
-      "reason": "티셔츠 걷기 경우 뺌(영상판)"
-    },
-    "tests/test_outfit_v2_frames.py": {
-      "tests": [
-        "tests/test_outfit_v2_frames.py"
-      ],
-      "reason": "티셔츠 걷기 키 테스트 뺌(영상판)"
-    },
-    "tests/test_drag_steady.py": {
-      "tests": [
-        "tests/test_drag_steady.py"
-      ],
-      "reason": "티셔츠 차림 끌기 경우 추가 · 시엘 끌기"
-    },
-    "scripts/build_ciel_video.py": {
-      "tests": [
-        "tests/test_ciel_video.py",
-        "tests/test_drag_steady.py"
-      ],
-      "reason": "시엘 공개(기획 12-01 f7372595, 사용자 11-30 'SD만 나오면 바로 공개'): 영상판 원본크기 40장 0.1초, brain CIEL(놀람·하늘 올려다보기/작은 새·쓰다듬기·끌기·착지·구석), 호감도 25 왕족식 인사·75 무릎(motions), roster coming_soon 해제(팩 '부드러운 남성'), lines.json, 원격 대사 이름 · crouch 34번 안 씀, KEEP에 frame.png·frame.json"
-    },
-    "src/mabinogi_addon/assets/characters/시엘/anchors.json": {
-      "tests": [
-        "tests/test_ciel_video.py",
-        "tests/test_drag_steady.py"
-      ],
-      "reason": "시엘 공개(기획 12-01 f7372595, 사용자 11-30 'SD만 나오면 바로 공개'): 영상판 원본크기 40장 0.1초, brain CIEL(놀람·하늘 올려다보기/작은 새·쓰다듬기·끌기·착지·구석), 호감도 25 왕족식 인사·75 무릎(motions), roster coming_soon 해제(팩 '부드러운 남성'), lines.json, 원격 대사 이름 · crouch_34 지움"
-    },
-    "src/mabinogi_addon/assets/characters/시엘/lines.json": {
-      "tests": [
-        "tests/test_ciel_video.py"
-      ],
-      "reason": "시엘 공개(기획 12-01 f7372595, 사용자 11-30 'SD만 나오면 바로 공개'): 영상판 원본크기 40장 0.1초, brain CIEL(놀람·하늘 올려다보기/작은 새·쓰다듬기·끌기·착지·구석), 호감도 25 왕족식 인사·75 무릎(motions), roster coming_soon 해제(팩 '부드러운 남성'), lines.json, 원격 대사 이름 · 12-01 click_stand '저… 도와드릴 일 있을까요?', 인사2 끝 마침표 빼 30자"
-    },
-    "src/mabinogi_addon/character/roster.py": {
-      "tests": [
-        "tests/test_ciel_video.py",
-        "tests/test_character.py"
-      ],
-      "reason": "시엘 공개(기획 12-01 f7372595, 사용자 11-30 'SD만 나오면 바로 공개'): 영상판 원본크기 40장 0.1초, brain CIEL(놀람·하늘 올려다보기/작은 새·쓰다듬기·끌기·착지·구석), 호감도 25 왕족식 인사·75 무릎(motions), roster coming_soon 해제(팩 '부드러운 남성'), lines.json, 원격 대사 이름"
-    },
-    "src/mabinogi_addon/ui/character_lines_feed.py": {
-      "tests": [
-        "tests/test_character.py"
-      ],
-      "reason": "시엘 공개(기획 12-01 f7372595, 사용자 11-30 'SD만 나오면 바로 공개'): 영상판 원본크기 40장 0.1초, brain CIEL(놀람·하늘 올려다보기/작은 새·쓰다듬기·끌기·착지·구석), 호감도 25 왕족식 인사·75 무릎(motions), roster coming_soon 해제(팩 '부드러운 남성'), lines.json, 원격 대사 이름"
-    },
-    "tests/test_ciel_video.py": {
-      "tests": [
-        "tests/test_ciel_video.py"
-      ],
-      "reason": "시엘 공개(기획 12-01 f7372595, 사용자 11-30 'SD만 나오면 바로 공개'): 영상판 원본크기 40장 0.1초, brain CIEL(놀람·하늘 올려다보기/작은 새·쓰다듬기·끌기·착지·구석), 호감도 25 왕족식 인사·75 무릎(motions), roster coming_soon 해제(팩 '부드러운 남성'), lines.json, 원격 대사 이름 · 구석 앉기 한 바퀴 ≥ 2.8초"
-    },
-    "scripts/build_card_frames.py": {
-      "tests": [
-        "tests/test_ciel_video.py",
-        "tests/test_character.py"
-      ],
-      "reason": "시엘 카드 테두리(기획 446ed0a8, 사용자 '은색 시안 그대로'·'지금 수정하는 거까지 후보'): FRAMES 시엘 (158,294,1032,1073,40) · 12-01 사용자 '좌우만 줄이기' FIT_X 시엘 (111,1078) — 좌 5.5·우 6"
-    },
-    "src/mabinogi_addon/assets/characters/시엘/frame.json": {
-      "tests": [
-        "tests/test_ciel_video.py",
-        "tests/test_character.py"
-      ],
-      "reason": "시엘 카드 테두리(기획 446ed0a8, 사용자 '은색 시안 그대로'·'지금 수정하는 거까지 후보'): FRAMES 시엘 (158,294,1032,1073,40) · 가로만 줄인 판"
-    },
-    "src/mabinogi_addon/assets/characters/시엘/card.png": {
-      "tests": [
-        "tests/test_ciel_video.py",
-        "tests/test_character.py"
-      ],
-      "reason": "카드 별 표시 조각 지운 판(기획 af688443 card_새판.png 복사)"
-    },
-    "src/mabinogi_addon/ui/character_tab.py": {
-      "tests": [
-        "tests/test_character_tab_layout.py",
-        "tests/test_character.py",
-        "tests/test_navigation.py",
-        "tests/test_ciel_video.py"
-      ],
-      "reason": "동행 탭 새 배치(사용자 12-01, 기획 시안2): 카드 아래 ♥ 바·퀘스트 줄 없앰, 줄 간격 80, 호감도 바는 마우스 올린 카드 안쪽 위(바탕 띠 없이), 준비 중 칸은 카드 안"
-    },
-    "tests/test_character_tab_layout.py": {
-      "tests": [
-        "tests/test_character_tab_layout.py"
-      ],
-      "reason": "동행 탭 새 배치(사용자 12-01, 기획 시안2): 카드 아래 ♥ 바·퀘스트 줄 없앰, 줄 간격 80, 호감도 바는 마우스 올린 카드 안쪽 위(바탕 띠 없이), 준비 중 칸은 카드 안"
+      "reason": "0.64.1 현재 경계 계약"
     }
   }
 }
