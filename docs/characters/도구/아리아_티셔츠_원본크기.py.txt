@@ -1,0 +1,72 @@
+# 아리아 티셔츠 차림 원본크기 — 기본 옷 원본크기(영상/원본크기)와 장마다 같은 상자·배율·틀.
+# 옷만 바꾼 영상(A22~A29·A31~A33)은 장 맞춤표로, 새로 만든 영상(A30 끌기·A34 물주기·A35 화관, 12-01)은 기본 영상 좌표로 옮긴 뒤 장을 골라 맞춤.
+import sys, os, json, shutil, numpy as np, cv2
+SP="/tmp/claude-0/-home-user-mabinogi-addon/5eadae52-74cf-5bff-9103-5e037310a3e4/scratchpad/"
+sys.path.insert(0,SP); import vcheck as V
+def fade(a,n=10):
+    a=a.copy(); h,w=a.shape[:2]; r=np.ones((h,w),np.float32); ramp=np.linspace(0,1,n,endpoint=False)
+    r[:,:n]*=ramp[None,:]; r[:,-n:]*=ramp[::-1][None,:]; r[:n,:]*=ramp[:,None]; a[...,3]=(a[...,3]*r).astype(np.uint8); return a
+def vid(p):
+    c=cv2.VideoCapture(p); F=[]
+    while True:
+        ok,f=c.read()
+        if not ok: break
+        F.append(f)
+    return F
+R="/home/user/mabinogi_addon/docs/characters/assets/아리아/"; BASE=R+"영상/원본크기/"; E=R+"의상/티셔츠 차림/영상편집/"; RES=E+"결과/"; OUT=R+"의상/티셔츠 차림/원본크기/"
+ONLY=os.environ.get("ONLY")
+if not ONLY: shutil.rmtree(OUT,ignore_errors=True)
+os.makedirs(OUT,exist_ok=True)
+J=json.load(open(BASE+"배율.json",encoding="utf-8")); MAP=json.load(open(SP+"mot_a50_map.json"))
+MAP["11_구석앉기"][12:17]=[26,28,36,37,39]   # 사용자 '시작할 때 손이 머리 뒤로' — 24fps 29~35장 빼기
+GREEN=(0,235,0)
+def warp(F,M,size=(720,1280)): return [cv2.warpAffine(f,M,size,flags=cv2.INTER_CUBIC,borderValue=GREEN) for f in F]
+def interp(pts,n):  # (앱 장, 영상 장) 꺾은선 → 장 번호
+    a=np.array(pts,float); return [int(round(np.interp(i,a[:,0],a[:,1]))) for i in range(n)]
+# 새로 만든 영상 → 기본 영상 좌표
+k1=0.7481323372465315; M1inv=np.float32([[1/k1,0,-90.55/k1],[0,1/k1,-270.82/k1]])   # 5_옷입은_서있기_여백 = 0_서있기 × k1 + (90.55, 270.82)
+k2=0.6651075771749299; M2=np.float32([[k2,0,123.06],[0,k2,224.06]])               # 4_떠오르기_끝_매달림 = 반복 영상 × k2 + (123.06, 224.06)
+ST=vid(RES+"0_서있기.mp4")
+def stand(): return [ST[round(i*2.4)] for i in range(30)]
+def v2v(act): F=vid(RES+act+".mp4"); return [F[j] for j in MAP[act]]
+def drag():
+    rise=vid(RES+"09_끌기_떠오르기.mp4"); loop=warp(vid(RES+"09_끌기_반복.mp4"),M2)
+    a=[rise[j] for j in interp([(0,0),(6,24),(16,62)],17)]
+    L=int(os.environ.get("LOOPL","63")); b=[loop[round(k*L/14)%L] for k in range(23)]   # 12-01: 0↔63장 차 8.9 = 이웃 걸음 차(전체 96장을 14장에 넣으면 2.9배 빠름)
+    return a+b   # 0~16 떠오르기, 17~30 반복(14장), 31~39 반복 이어(앱 안 씀)
+def water():
+    F=warp(vid(RES+"13_물주기.mp4"),M1inv); return [F[j] for j in interp([(0,0),(2,10),(5,24),(17,46),(20,56),(23,66),(24,72),(25,80),(29,95)],30)]
+def crown():
+    F=warp(vid(RES+"14_화관.mp4"),M1inv); fr=[F[j].copy() for j in interp([(0,0),(2,6),(12,28),(17,44),(23,64),(24,70),(29,95)],30)]
+    st=ST[0]   # 화관 없는 서 있기 — 25~29장 머리 위 화관 자리만 서서히 서 있기로(기본 옷 화관 25~27 흐려짐과 같게)
+    for i,w in zip(range(25,30),(0.25,0.5,0.75,1,1)):
+        f=fr[i]; d=np.abs(f.astype(int)-st.astype(int)).sum(2)>60
+        m=V.key(f)[...,3]>128; ys=np.where(m.any(1))[0]; top=ys.min(); band=np.zeros_like(d); band[:top+int(0.30*(ys.max()-top))]=True
+        cm=cv2.dilate((d&band).astype(np.uint8),np.ones((15,15),np.uint8)).astype(np.float32); cm=cv2.GaussianBlur(cm,(21,21),0)[...,None]*w
+        fr[i]=(f*(1-cm)+st*cm).astype(np.uint8)
+    return fr
+ITEMS=[("stand",stand),("A2_걷기",lambda:v2v("01_걷기")),("A3_머리쓰다듬기",lambda:v2v("02_머리쓰다듬기")),("A4_놀람",lambda:v2v("03_놀람")),
+       ("A5_말하기가",lambda:v2v("04_말하기가")),("A6_말하기나",lambda:v2v("05_말하기나")),("A7_기쁨웃음",lambda:v2v("06_기쁨웃음")),
+       ("A8_쓰다듬기",lambda:v2v("07_쓰다듬기")),("A9_기지개",lambda:v2v("08_기지개")),("A18_끌기다시",drag),("A19_착지다시",lambda:v2v("10_떨어지기착지")),
+       ("A12_구석앉기",lambda:v2v("11_구석앉기")),("A13_구석에서일어나기",lambda:v2v("12_구석에서일어나기")),("A14_물주기",water),("A15_화관",crown)]
+rep={"기준":"기본 옷 원본크기(영상/원본크기)와 장마다 같은 상자·배율·틀 — 바꿔 끼우면 자리 그대로. A18·A14·A15는 옷 입은 그림으로 새로 만든 영상(동작이 기본 옷과 다름, 사용자 12-01)","장":{}}
+for name,get in ITEMS:
+    if ONLY and name not in ONLY.split(","): continue
+    PFR=get(); src=J[name]["원본"]; B=[fade(a) for a in V.load(R+src)]
+    if src.endswith(".mp4"): B=[B[min(len(B)-1,round(i*2.4))] for i in range(40)]
+    U=np.any([a[...,3]>20 for a in B],axis=0); yy,xx=np.where(U); box=np.array([yy.min(),yy.max()+1,xx.min(),xx.max()+1])
+    sc=PFR[0].shape[0]/B[0].shape[0]
+    d=OUT if name=="stand" else OUT+name+"/"; os.makedirs(d,exist_ok=True); ious=[]; cut=[]
+    for i,f in enumerate(PFR[:len(B)]):
+        fn=f"stand_{i:02d}.png" if name=="stand" else f"{i:02d}.png"
+        base=cv2.imdecode(np.fromfile(BASE+("" if name=="stand" else name+"/")+fn,np.uint8),cv2.IMREAD_UNCHANGED); th,tw=J[name]["틀"]; pad=(base.shape[0]-th)//2
+        raw=V.key(f); bb=(box*sc).round().astype(int)
+        inside=raw[bb[0]:bb[1],bb[2]:bb[3],3]>128; tot=(raw[...,3]>128).sum()
+        if tot-inside.sum()>200: cut.append((i,int(tot-inside.sum())))
+        a=fade(raw,int(round(10*sc)))
+        g=cv2.resize(a[bb[0]:bb[1],bb[2]:bb[3]],(tw,th),interpolation=cv2.INTER_AREA)
+        o=np.pad(g,((pad,pad),(pad,pad),(0,0))); cv2.imencode(".png",o)[1].tofile(d+fn)
+        ma,mb=o[...,3]>128,base[...,3]>128; ious.append((ma&mb).sum()/max(1,(ma|mb).sum()))
+    rep["장"][name]=dict(장수=len(B),틀=list(base.shape[:2]),둘레=int(pad),기본옷과_겹침_최소=round(float(min(ious)),3),평균=round(float(np.mean(ious)),3),상자밖_장=cut[:8])
+    print(name,rep["장"][name],flush=True)
+if not ONLY: json.dump(rep,open(OUT+"맞춤.json","w",encoding="utf-8"),ensure_ascii=False,indent=1)
