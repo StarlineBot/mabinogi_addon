@@ -81,4 +81,16 @@ for name,get in ITEMS:
         ma,mb=o[...,3]>128,base[...,3]>128; ious.append((ma&mb).sum()/max(1,(ma|mb).sum()))
     rep["장"][name]=dict(장수=len(B),틀=list(o.shape[:2]),둘레=int(pad),기본옷과_겹침_최소=round(float(min(ious)),3),평균=round(float(np.mean(ious)),3),상자밖_장=cut[:8])
     print(name,rep["장"][name],flush=True)
+
+# 12-01 사용자 '티셔츠만 5프레임(land_10)을 6프레임(land_20)으로 바꾸면 원래 착장과 같은 떨어지기' — 옷 바꾼 영상은 떨어지는 동안 다리를 폄(10~13).
+# land_20(무릎 접고 치마 누름)을 10~13장 머리 꼭대기 자리로 옮겨 씀(앱 fall = 10, 착지 11~)
+if not ONLY or "A19_착지다시" in ONLY.split(","):
+    T=OUT+"A19_착지다시/"; rd=lambda i: cv2.imdecode(np.fromfile(T+f"{i:02d}.png",np.uint8),-1)
+    def headpos(a):
+        m=a[...,3]>128; ys=np.where(m.any(1))[0]; t,b=ys.min(),ys.max(); xs=np.where(m[t:t+int(0.3*(b-t))].any(0))[0]; return t,(xs.min()+xs.max())/2
+    src=rd(20); st0,sx0=headpos(src); h,w=src.shape[:2]
+    for i in (10,11,12,13):
+        t,x=headpos(rd(i)); o=cv2.warpAffine(src,np.float32([[1,0,x-sx0],[0,1,t-st0]]),(w,h),borderValue=(0,0,0,0))
+        cv2.imencode(".png",o)[1].tofile(T+f"{i:02d}.png")
+    print("A19 10~13 ← 20(무릎 접은 장)")
 if not ONLY: json.dump(rep,open(OUT+"맞춤.json","w",encoding="utf-8"),ensure_ascii=False,indent=1)
