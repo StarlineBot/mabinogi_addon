@@ -97,6 +97,15 @@ def test_card_frame_silver_sky(app):
     assert rect.x() == meta["x"] and abs(pixmap.width() / 2 - rect.width()) <= 1
 
 
+def test_card_has_no_detached_mark(app):
+    """카드 오른쪽 아래 별 표시(몸과 떨어진 26×26 덩어리, 기획 12-01 af688443에서 지움) 없음 — 머리카락 끝 1~9px 조각만 남음."""
+    image = image_io.imread(CA / "card.png", cv2.IMREAD_UNCHANGED)
+    assert image.shape[:2] == (547, 438)
+    n, _labels, stats, _c = cv2.connectedComponentsWithStats((image[..., 3] > 0).astype(np.uint8))
+    areas = sorted(stats[1:, 4])
+    assert len(areas) >= 1 and max(areas[:-1], default=0) < 20, areas[-3:]
+
+
 def test_every_used_frame_exists_and_nothing_extra():
     on_disk = {p.stem for p in CA.glob("*.webp")}
     assert {p.stem for p in CA.glob("*.png")} == {"card", "frame"}

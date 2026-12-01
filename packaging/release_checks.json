@@ -187,6 +187,13 @@
         "tests/test_character.py"
       ],
       "reason": "시엘 카드 테두리(기획 446ed0a8, 사용자 '은색 시안 그대로'·'지금 수정하는 거까지 후보'): FRAMES 시엘 (158,294,1032,1073,40)"
+    },
+    "src/mabinogi_addon/assets/characters/시엘/card.png": {
+      "tests": [
+        "tests/test_ciel_video.py",
+        "tests/test_character.py"
+      ],
+      "reason": "카드 별 표시 조각 지운 판(기획 af688443 card_새판.png 복사)"
     }
   }
 }
