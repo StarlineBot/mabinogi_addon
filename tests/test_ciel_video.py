@@ -86,13 +86,16 @@ def test_card_can_be_chosen(app, cfg):
 # ---- 그림 --------------------------------------------------------------------------------------------------------
 def test_card_frame_silver_sky(app):
     """카드 테두리(기획 12-01, 사용자 '은색 시안 그대로'): 9칸 (158, 294, 1032, 1073, 모서리 40) — 위·아래 가운데 장식이 선 밖이라
-    카드 위로 64.5px·아래로 58.5px 넘침(다른 다섯은 15px 안 — 탭에서 이웃 글을 덮는지는 후보에서 사용자 확인)."""
-    from scripts.build_card_frames import FRAMES
+    카드 위로 64.5px·아래로 58.5px(줄 간격 80 새 배치가 받음). 가로는 사용자 12-01 '좌우 크기만 좀 줄이면'(옆 아리아 테두리와
+    맞닿음) → 원본 111~1078을 카드 폭에(FIT_X) — 좌·우 넘침 6px 이하(이안 2/9.5 수준), 위·아래는 그대로."""
+    from scripts.build_card_frames import FIT_X, FRAMES
     from mabinogi_addon.ui import character_tab as ct
 
-    assert FRAMES["시엘"] == (158, 294, 1032, 1073, 40)
+    assert FRAMES["시엘"] == (158, 294, 1032, 1073, 40) and FIT_X["시엘"] == (111, 1078)
     meta = json.loads((CA / "frame.json").read_text(encoding="utf-8"))
-    assert meta == {"x": -18.0, "y": -64.5, "w": 260.0, "h": 403.0}
+    assert meta["y"] == -64.5 and meta["h"] == 403.0
+    left, right = -meta["x"], meta["x"] + meta["w"] - ct.CARD_W
+    assert 0 < left <= 6 and 0 < right <= 6, (left, right)
     pixmap, rect = ct.card_frame(roster.CIEL)
     assert rect.x() == meta["x"] and abs(pixmap.width() / 2 - rect.width()) <= 1
 
@@ -120,7 +123,7 @@ def test_mapping_matches_plan_table():
     assert idx("pet_in") == list(range(12)) and set(idx("pet_loop")) == set(range(12, 25)) and idx("pet_out") == list(range(25, 40))
     assert idx("drag_in") == list(range(17)) and idx("drag") == list(range(17, 33))
     assert CB.anims["fall"][0] == ("land_12",) and idx("land") == list(range(13, 40))
-    assert idx("crouch") == list(range(28)) and idx("sit_loop") == list(range(28, 40))
+    assert idx("crouch") == list(range(28)) and idx("sit_loop") == [i for i in range(28, 40) if i != 34]
     assert not CB.walk_faces_left and CB.notice_holds and not CB.click_talks
     assert CB.idle_states == ("lookup", "bird") and CB.idle_laps == (1, 1)
     bow, kneel = mo.of("시엘")
@@ -247,3 +250,11 @@ def test_lines_cover_every_situation_like_ian():
     assert set(ciel.alerts) == set(raw["alerts"])   # 인사2는 끝 마침표를 빼 30자(기획 12-01 — 31자면 30자 제한에 걸려 빠짐)
     assert "저… 도와드릴 일 있을까요?" in [line.text for line in ciel.lines["click_stand"]]   # 카드 인사 목소리와 겹치지 않게(사용자 12-01)
     assert "네, 여기 있어요. 무슨 일이세요?" not in [line.text for line in ciel.lines["click_stand"]]
+
+
+def test_corner_sit_loop_is_slow_like_starline_and_lena():
+    """사용자 12-01(후보 46637040643) '시엘 구석 앉기 고개가 너무 빨리 움직여': 장 0.25초. 그다음 '고개 오른쪽 끝까지 안 넘어가게
+    한 프레임만 빼면' — 머리가 가장 오른쪽인 34번만 뺀 11장(2.75초), 나머지 그림·순서 그대로."""
+    frames, times, loop = CB.anims["sit_loop"]
+    assert loop and list(frames) == [f"crouch_{i}" for i in range(28, 40) if i != 34]
+    assert set(times) == {0.25} and abs(sum(times) - 2.75) < 1e-9

@@ -33,6 +33,9 @@ FRAMES = {
     # 시엘(기획 12-01, 사용자 '은색 시안 그대로'): 위·아래 가운데 장식은 선 밖 — 모서리 40, 세로는 양옆 기둥만 늘어남
     "시엘": (158, 294, 1032, 1073, 40),
 }
+# 가로만 다른 사각형에 맞춤(세로는 위 표 그대로): 이름 → (가로 L, 가로 R) 원본 px. 시엘(사용자 12-01 '좌우 크기만 좀 줄이면' — 옆 아리아
+# 테두리와 맞닿음): 바깥 기둥(89~1099)이 카드 밖 6px 안쪽에 들도록 111~1078을 카드 폭에 — 가로만 0.91배, 안쪽 액자 선은 카드 안 약 10px
+FIT_X = {"시엘": (111, 1078)}
 
 
 def nine_slice(src: np.ndarray, box: tuple[int, int, int, int, int], w: int, h: int) -> tuple[np.ndarray, int, int]:
@@ -60,6 +63,11 @@ def build() -> dict[str, dict]:
     for folder, box in FRAMES.items():
         src = imread(SRC / folder / "카드_테두리.png", cv2.IMREAD_UNCHANGED)
         image, ox, oy = nine_slice(src, box, CARD_W * SCALE, CARD_H * SCALE)
+        if folder in FIT_X:   # 가로만 줄임 — 카드 왼쪽 = 원본 가로 L
+            fit_l, fit_r = FIT_X[folder]
+            sx = (box[2] - box[0]) / (fit_r - fit_l)
+            image = cv2.resize(image, (round(image.shape[1] * sx), image.shape[0]), interpolation=cv2.INTER_AREA)
+            ox = round(ox / box[0] * fit_l * sx)
         ys, xs = np.nonzero(image[..., 3] > 0)   # 투명한 바깥은 잘라 냄
         x0, y0, x1, y1 = xs.min(), ys.min(), xs.max() + 1, ys.max() + 1
         image = image[y0:y1, x0:x1]
