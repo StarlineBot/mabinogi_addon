@@ -4,9 +4,11 @@
     "tests/test_affinity_motions.py",
     "tests/test_aria_video.py",
     "tests/test_character.py",
+    "tests/test_character_tab_layout.py",
     "tests/test_ciel_video.py",
     "tests/test_drag_steady.py",
     "tests/test_ian_video.py",
+    "tests/test_navigation.py",
     "tests/test_outfit_v2_frames.py",
     "tests/test_qa_frame_check.py",
     "tests/test_release_candidate.py",
@@ -53,7 +55,7 @@
         "tests/test_release_notes.py",
         "tests/test_release_notes_trigger.py"
       ],
-      "reason": "v0.64.0 노트(시엘 헤드라인 + 0.63.2 다듬기 세 줄 — v0.63.2 태그 안 씀)"
+      "reason": "v0.64.0 노트(시엘 헤드라인 + 0.63.2 다듬기 세 줄 — v0.63.2 태그 안 씀) · 카드 정리 한 줄"
     },
     "packaging/release_checks.json": {
       "tests": [
@@ -194,6 +196,21 @@
         "tests/test_character.py"
       ],
       "reason": "카드 별 표시 조각 지운 판(기획 af688443 card_새판.png 복사)"
+    },
+    "src/mabinogi_addon/ui/character_tab.py": {
+      "tests": [
+        "tests/test_character_tab_layout.py",
+        "tests/test_character.py",
+        "tests/test_navigation.py",
+        "tests/test_ciel_video.py"
+      ],
+      "reason": "동행 탭 새 배치(사용자 12-01, 기획 시안2): 카드 아래 ♥ 바·퀘스트 줄 없앰, 줄 간격 80, 호감도 바는 마우스 올린 카드 안쪽 위(바탕 띠 없이), 준비 중 칸은 카드 안"
+    },
+    "tests/test_character_tab_layout.py": {
+      "tests": [
+        "tests/test_character_tab_layout.py"
+      ],
+      "reason": "동행 탭 새 배치(사용자 12-01, 기획 시안2): 카드 아래 ♥ 바·퀘스트 줄 없앰, 줄 간격 80, 호감도 바는 마우스 올린 카드 안쪽 위(바탕 띠 없이), 준비 중 칸은 카드 안"
     }
   }
 }

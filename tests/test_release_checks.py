@@ -81,6 +81,7 @@ def test_current_release_keeps_feature_boundaries_and_delivery_contracts():
     assert {
         'src/mabinogi_addon/character/brain.py', 'scripts/build_aria_video.py', 'scripts/build_ciel_video.py',
         'src/mabinogi_addon/character/roster.py', 'src/mabinogi_addon/assets/characters/시엘/lines.json',
+        'src/mabinogi_addon/ui/character_tab.py',
         'src/mabinogi_addon/character/motions.py', 'src/mabinogi_addon/assets/release_notes.md',
         'src/mabinogi_addon/assets/characters/아리아/outfits/tshirt/anchors.json', 'packaging/release_checks.json',
     } <= set(plan['coverage'])

@@ -39,8 +39,14 @@ DRAWER_GAP = 16         # 카드와 서랍 사이(테두리 장식이 넘치는 
 CARD_FIT_HEIGHT = {"Starline"}
 NAME_LIFT = {"Starline": 12, "이안": 6, "다래": 4, "아리아": 2, "레나": 0}
 BAR_H = 22
-QUEST_H = 30   # 퀘스트 글 두 줄까지(이름이 들어가면 길어짐)
+QUEST_H = 30   # (예전) 퀘스트 글 두 줄 자리 — 12-01 새 배치로 카드 아래 줄은 없앰
 HEART = "#FF6B9A"
+# 호감도 바(사용자 12-01 '마우스 올렸을 때만, 겉에 테두리 없게'): 카드 그림 안쪽 위, 카드 위에서 이만큼 아래(테두리 위 장식 밑) — 시안2 값
+HOVER_BAR_TOP = {"Starline": 30, "레나": 16, "다래": 30, "이안": 22, "아리아": 18, "시엘": 20}
+HOVER_BAR_DEFAULT_TOP = 16   # 테두리 없는 카드(???)
+HOVER_BAR_LEFT, HOVER_BAR_RIGHT = 20, 24   # 카드 왼쪽·오른쪽 안쪽 px
+HOVER_HEART_PX, HOVER_TRACK_H = 14, 7
+ROW_GAP = 80   # 카드 그림 아래 끝 ~ 다음 줄 그림 위 끝(시엘 위 장식 64.5 + 윗줄 아래 장식 최대 15, 12-01)
 COLUMNS = 3
 APPLY_BOTTOM = 50   # 적용 버튼 아래(이름 자리) — 버튼은 이름 바로 위
 
@@ -160,6 +166,10 @@ class CharacterCard(QWidget):
                                round(card.bottom() - APPLY_BOTTOM - self.apply_button.height()
                                      - NAME_LIFT.get(roster.folder(self.character), 0)))
 
+    def bar_visible(self) -> bool:
+        """호감도 바 — 마우스를 올린 카드에만(어두워진 카드도 올리면 보임, 준비 중 카드는 없음)."""
+        return self._hover and not self.soon
+
     def bright(self) -> bool:
         if self.soon:
             return False   # 준비 중은 늘 덮개(밝아지지 않음)
@@ -272,14 +282,12 @@ class CharacterCard(QWidget):
             p.setBrush(Qt.BrushStyle.NoBrush)
             p.drawRoundedRect(card, ART_RADIUS, ART_RADIUS)
         if self.soon:
-            self._paint_soon(p)
-        elif self._details:
-            self._paint_bar(p)
+            self._paint_soon(p, card)
         p.end()
 
-    def _paint_soon(self, p: QPainter) -> None:
-        """호감도 ♥ 바·퀘스트 줄 자리에 검은 둥근 칸 + 가운데 '준비 중'(다크 테마에선 칸 테두리 한 줄로 바탕과 구분)."""
-        box = QRectF(1.5, PAD_TOP + CARD_H + PAD_BOTTOM, CARD_W - 3, BAR_H + QUEST_H)
+    def _paint_soon(self, p: QPainter, card: QRectF) -> None:
+        """덮개 위 가운데 검은 둥근 칸 + '준비 중'(12-01 새 배치 — 카드 아래 줄이 없어 카드 안으로, 다크 테마는 칸 테두리 한 줄)."""
+        box = QRectF(card.center().x() - 60, card.center().y() - 18, 120, 36)
         p.setPen(QPen(self.palette().color(QPalette.ColorRole.Mid), 1) if _dark() else Qt.PenStyle.NoPen)
         p.setBrush(QColor(SOON_BOX))
         p.drawRoundedRect(box, 6, 6)
@@ -316,6 +324,8 @@ class CharacterCard(QWidget):
         self._paint_name(p, card)
         if self._selected:
             self._paint_plate(p, card)
+        if self.bar_visible():
+            self._paint_bar(p, card)
 
     def _paint_plate(self, p: QPainter, card: QRectF) -> None:
         """`✓ 사용 중` 명판 — 테두리 아래 가운데에 반쯤 걸침(캐릭터 색 바탕, 흰 2px 테두리)."""
@@ -353,34 +363,38 @@ class CharacterCard(QWidget):
         p.setBrush(fill_col)
         p.drawPath(path)
 
-    def _paint_bar(self, p: QPainter) -> None:
-        y = PAD_TOP + CARD_H + PAD_BOTTOM
+    def bar_rect(self, card: QRectF) -> QRectF:
+        """호감도 바 자리(♥ + 트랙) — 카드 안쪽 위, 바탕 띠·상자 없이(12-01 시안2)."""
+        top = HOVER_BAR_TOP.get(roster.folder(self.character), HOVER_BAR_DEFAULT_TOP) if self.frame else HOVER_BAR_DEFAULT_TOP
+        return QRectF(card.left() + HOVER_BAR_LEFT, card.top() + top,
+                      card.width() - HOVER_BAR_LEFT - HOVER_BAR_RIGHT, HOVER_HEART_PX)
+
+    def _paint_bar(self, p: QPainter, card: QRectF) -> None:
+        """♥(14px, 흰 외곽선 1px) + 흰 트랙(높이 7, 둥글게) + 채움(HEART). 퀘스트 글은 이번엔 어디에도 안 보임(데이터는 그대로)."""
+        row = self.bar_rect(card)
         heart_col = QColor(HEART if self.character.known else color("muted"))
         font = QFont(self.font())
-        font.setPixelSize(17)
-        p.setFont(font)
-        p.setPen(heart_col)
-        p.drawText(QRectF(4, y, 22, BAR_H), int(Qt.AlignmentFlag.AlignCenter), "♥")
-        track = QRectF(32, y + BAR_H / 2 - 5, CARD_W - 36, 10)
+        font.setPixelSize(HOVER_HEART_PX + 2)
+        path = QPainterPath()
+        path.addText(QPointF(0, 0), font, "♥")
+        box = path.boundingRect()
+        path.translate(row.left() - box.left(), row.center().y() - box.center().y())
+        p.setPen(QPen(QColor("#ffffff"), 1))
+        p.setBrush(heart_col)
+        p.drawPath(path)
+        left = row.left() + box.width() + 6
+        track = QRectF(left, row.center().y() - HOVER_TRACK_H / 2, row.right() - left, HOVER_TRACK_H)
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(self.palette().color(QPalette.ColorRole.Mid))
-        p.drawRoundedRect(track, 5, 5)
+        p.setBrush(QColor("#ffffff"))
+        p.drawRoundedRect(track, HOVER_TRACK_H / 2, HOVER_TRACK_H / 2)
         if self._affinity > 0:
-            fill = QRectF(track.left(), track.top(), max(10.0, track.width() * self._affinity / MAX_VALUE), track.height())
+            fill = QRectF(track.left(), track.top(), max(HOVER_TRACK_H, track.width() * self._affinity / MAX_VALUE),
+                          track.height())
             p.setBrush(heart_col)
-            p.drawRoundedRect(fill, 5, 5)
-        if self._quest:  # 바 아래 한 줄 — 지금 구간 퀘스트와 진행
-            small = QFont(self.font())
-            small.setPixelSize(11)
-            p.setFont(small)
-            p.setPen(self.palette().color(QPalette.ColorRole.PlaceholderText))
-            p.drawText(QRectF(6, y + BAR_H, CARD_W - 8, QUEST_H),
-                       int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop | Qt.TextFlag.TextWordWrap),
-                       self._quest)
+            p.drawRoundedRect(fill, HOVER_TRACK_H / 2, HOVER_TRACK_H / 2)
 
     def sizeHint(self) -> QSize:  # noqa: N802
-        base = PAD_TOP + CARD_H + PAD_BOTTOM
-        return QSize(CARD_W, base + BAR_H + QUEST_H + 4 if self._details or self.soon else base)
+        return QSize(CARD_W, PAD_TOP + CARD_H + PAD_BOTTOM)   # 카드 아래 ♥ 바·퀘스트 줄 없음(12-01 새 배치)
 
 
 class CardFrameLayer(QWidget):
@@ -677,7 +691,8 @@ class CharacterTab(QWidget):
         grid = QGridLayout()
         grid.setContentsMargins(8, 0, 0, 0)   # 왼쪽 줄 장식(리본·꽃)이 탭 밖으로 안 잘리게
         grid.setHorizontalSpacing(24)
-        grid.setVerticalSpacing(18)
+        # 줄 간격(12-01): 카드 그림 아래 끝 ~ 다음 줄 그림 위 끝 ROW_GAP — 카드 위젯 위·아래 여백(PAD_TOP·PAD_BOTTOM)을 뺀 만큼
+        grid.setVerticalSpacing(ROW_GAP - PAD_TOP - PAD_BOTTOM)
         self.cards: list[CharacterCard] = []
         self.editors: list[AffinityEditor] = []
         for i, character in enumerate(roster.ROSTER):
@@ -697,6 +712,7 @@ class CharacterTab(QWidget):
             self.editors.append(editor)
         grid.setColumnStretch(COLUMNS, 1)
         v.addLayout(grid)
+        v.addSpacing(ROW_GAP - PAD_BOTTOM)   # 마지막 줄 아래 장식(시엘 58px)이 잘리지 않게
         v.addStretch(1)
         v.addWidget(credit_label(VOICE_CREDIT))   # 목소리 출처(ElevenLabs 무료 요금제 표기, 기획 11-26)
         self._preview = None
