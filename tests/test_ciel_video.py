@@ -250,3 +250,11 @@ def test_lines_cover_every_situation_like_ian():
     assert set(ciel.alerts) == set(raw["alerts"])   # 인사2는 끝 마침표를 빼 30자(기획 12-01 — 31자면 30자 제한에 걸려 빠짐)
     assert "저… 도와드릴 일 있을까요?" in [line.text for line in ciel.lines["click_stand"]]   # 카드 인사 목소리와 겹치지 않게(사용자 12-01)
     assert "네, 여기 있어요. 무슨 일이세요?" not in [line.text for line in ciel.lines["click_stand"]]
+
+
+def test_corner_sit_loop_is_slow_like_starline_and_lena():
+    """사용자 12-01(후보 46637040643) '시엘 구석 앉기 고개가 너무 빨리 움직여': 고개를 좌우로 크게 움직이는 12장이라 한 바퀴 3.0초
+    (장 0.25초 — Starline·레나와 같은 길이), 그림·순서 그대로."""
+    frames, times, loop = CB.anims["sit_loop"]
+    assert loop and list(frames) == [f"crouch_{i}" for i in range(28, 40)] and sum(times) >= 2.8
+    assert abs(sum(times) - sum(br.STARLINE.anims["sit_loop"][1])) < 0.05 or abs(sum(times) - 3.0) < 0.05
