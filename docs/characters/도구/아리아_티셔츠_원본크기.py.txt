@@ -34,6 +34,8 @@ def drag():
     a=[rise[j] for j in interp([(0,0),(6,24),(16,62)],17)]
     L=int(os.environ.get("LOOPL","63")); b=[loop[round(k*L/14)%L] for k in range(23)]   # 12-01: 0↔63장 차 8.9 = 이웃 걸음 차(전체 96장을 14장에 넣으면 2.9배 빠름)
     return a+b   # 0~16 떠오르기, 17~30 반복(14장), 31~39 반복 이어(앱 안 씀)
+def sit(act):
+    F=vid(RES+act+".mp4"); return [F[min(len(F)-1,round(i*2.4))] for i in range(40)]
 def water():
     F=warp(vid(RES+"13_물주기.mp4"),M1inv); return [F[j] for j in interp([(0,0),(2,10),(5,24),(17,46),(20,56),(23,66),(24,72),(25,80),(29,95)],30)]
 def crown():
@@ -48,7 +50,8 @@ def crown():
 ITEMS=[("stand",stand),("A2_걷기",lambda:v2v("01_걷기")),("A3_머리쓰다듬기",lambda:v2v("02_머리쓰다듬기")),("A4_놀람",lambda:v2v("03_놀람")),
        ("A5_말하기가",lambda:v2v("04_말하기가")),("A6_말하기나",lambda:v2v("05_말하기나")),("A7_기쁨웃음",lambda:v2v("06_기쁨웃음")),
        ("A8_쓰다듬기",lambda:v2v("07_쓰다듬기")),("A9_기지개",lambda:v2v("08_기지개")),("A18_끌기다시",drag),("A19_착지다시",lambda:v2v("10_떨어지기착지")),
-       ("A12_구석앉기",lambda:v2v("11_구석앉기")),("A13_구석에서일어나기",lambda:v2v("12_구석에서일어나기")),("A14_물주기",water),("A15_화관",crown)]
+       ("A12_구석앉기",lambda:v2v("11_구석앉기")),("A13_구석에서일어나기",lambda:v2v("12_구석에서일어나기")),("A14_물주기",water),("A15_화관",crown),
+       ("A36_옆으로앉기다시",lambda:sit("15_옆으로앉기")),("A37_옆으로앉기다시에서일어나기",lambda:sit("16_옆으로앉기에서일어나기"))]   # 12-01 옆으로 앉기 대기 — 기본 옷과 같은 시작 그림 자리(여백판), 24fps→10fps
 rep={"기준":"기본 옷 원본크기(영상/원본크기)와 장마다 같은 상자·배율·틀 — 바꿔 끼우면 자리 그대로. A18·A14·A15는 옷 입은 그림으로 새로 만든 영상(동작이 기본 옷과 다름, 사용자 12-01)","장":{}}
 for name,get in ITEMS:
     if ONLY and name not in ONLY.split(","): continue
@@ -56,10 +59,16 @@ for name,get in ITEMS:
     if src.endswith(".mp4"): B=[B[min(len(B)-1,round(i*2.4))] for i in range(40)]
     U=np.any([a[...,3]>20 for a in B],axis=0); yy,xx=np.where(U); box=np.array([yy.min(),yy.max()+1,xx.min(),xx.max()+1])
     sc=PFR[0].shape[0]/B[0].shape[0]
+    grow=None
+    if name.startswith(("A36","A37")):   # 12-01: 티셔츠 앉기·일어나기는 다리가 기본 상자 밖으로 나감(16~20장 최대 1832px) → 두 옷 상자를 합쳐 넓힘(배율 같음, 틀만 커짐 — 놓는 자리는 빌드가 발로 다시 계산)
+        T=[V.key(f)[...,3]>20 for f in PFR]; UT=np.any(T,axis=0); ty,tx=np.where(UT)
+        nb=np.array([min(box[0],ty.min()),max(box[1],ty.max()+1),min(box[2],tx.min()),max(box[3],tx.max()+1)])
+        th0,tw0=J[name]["틀"]; kk=th0/(box[1]-box[0]); grow=(nb,kk); box=nb
     d=OUT if name=="stand" else OUT+name+"/"; os.makedirs(d,exist_ok=True); ious=[]; cut=[]
     for i,f in enumerate(PFR[:len(B)]):
         fn=f"stand_{i:02d}.png" if name=="stand" else f"{i:02d}.png"
         base=cv2.imdecode(np.fromfile(BASE+("" if name=="stand" else name+"/")+fn,np.uint8),cv2.IMREAD_UNCHANGED); th,tw=J[name]["틀"]; pad=(base.shape[0]-th)//2
+        if grow: th,tw=int(round((box[1]-box[0])*grow[1])),int(round((box[3]-box[2])*grow[1]))
         raw=V.key(f)
         # 12-01 DEV 반려: 기본 옷 원본크기(아리아_영상_원본크기)는 틀(둘레 0) 안에 원본 10px 투명 여백을 같이 줄여 넣음(인물 키 ≈392) — 같은 여백으로 자름
         ex=0 if pad else 10; bb=((box+np.array([-ex,ex,-ex,ex]))*sc).round().astype(int)+40; raw=np.pad(raw,((40,40),(40,40),(0,0)))
@@ -68,7 +77,8 @@ for name,get in ITEMS:
         a=fade(raw,int(round(10*sc)))
         g=cv2.resize(a[bb[0]:bb[1],bb[2]:bb[3]],(tw,th),interpolation=cv2.INTER_AREA)
         o=np.pad(g,((pad,pad),(pad,pad),(0,0))); cv2.imencode(".png",o)[1].tofile(d+fn)
+        if grow: ious.append(0.0); continue
         ma,mb=o[...,3]>128,base[...,3]>128; ious.append((ma&mb).sum()/max(1,(ma|mb).sum()))
-    rep["장"][name]=dict(장수=len(B),틀=list(base.shape[:2]),둘레=int(pad),기본옷과_겹침_최소=round(float(min(ious)),3),평균=round(float(np.mean(ious)),3),상자밖_장=cut[:8])
+    rep["장"][name]=dict(장수=len(B),틀=list(o.shape[:2]),둘레=int(pad),기본옷과_겹침_최소=round(float(min(ious)),3),평균=round(float(np.mean(ious)),3),상자밖_장=cut[:8])
     print(name,rep["장"][name],flush=True)
 if not ONLY: json.dump(rep,open(OUT+"맞춤.json","w",encoding="utf-8"),ensure_ascii=False,indent=1)
