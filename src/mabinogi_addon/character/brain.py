@@ -135,7 +135,8 @@ def _talk_anims(sets) -> dict:
 DARE_TALK = (talk_set(),)
 ANIMS.update(_talk_anims(DARE_TALK))
 SITTING = ("crouch", "sit_drowsy", "sit_doze", "sit_half", "sit_notice") + SLEEPING
-STANDING = ("stand", "walk", "hairstroke", "watch", "flame", "laugh", "chin", "rampage", "stretch", "magic", "sneeze", "motion")   # 서서 대기 동작(아리아 머리 쓰다듬기·이안 시계 보기)도 서 있는 것
+STANDING = ("stand", "walk", "hairstroke", "watch", "flame", "laugh", "chin", "rampage", "stretch", "magic", "sneeze", "motion",
+            "lookup", "bird")   # 서서 대기 동작(아리아 머리 쓰다듬기·이안 시계 보기)도 서 있는 것
 UPRIGHT = STANDING + TALKING   # 서 있는 자세(클릭 놀람·쓰다듬기·알림 알아챔이 되는 상태)
 # 한 번 도는 동작이 끝나면 다음 동작
 _NEXT = {"surprise": "stand", "land": "getup", "getup": "stand", "pet_in": "pet_loop", "pet_out": "stand",
@@ -495,7 +496,41 @@ IAN = Profile(IAN_V_ANIMS,
               ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="watch", idle_laps=(1, 1),
               click_talks=True, walk_speed=IAN_V_WALK_SPEED, talk_sets=IAN_V_TALK, notice_holds=True,
               scale=IAN_V_SCALE)
-PROFILES = {"다래": DARE, "아리아": ARIA, "이안": IAN, "레나": LENA, "Starline": STARLINE}
+# 시엘 영상판(기획 12-01 — docs/status.md 시엘 '원본크기', scripts/build_ciel_video): 원본크기 40장 0.1초(Flow 24fps → 10fps),
+# 그리기 배율은 다섯과 같은 화면 px/저장 px(서 있기 그림 키 450 — 이안 504보다 작게, 사용자 11-30). 걷기는 오른쪽 보는 옆걸음 32장 —
+# 한 걸음 약 90 저장 px를 약 7.75장에 → 장마다 11.6(Starline 같은 잼 19.2).
+CIEL_STAND_H = 463   # 서 있기 상자 키(둘레 10px 투명 — 그림 키는 450)
+CIEL_V_SCALE = round(STARLINE_SCALE * CIEL_STAND_H / 524, 4)
+CIEL_V_WALK_SPEED = round(STARLINE_WALK_SPEED * 11.6 / 19.2, 1)
+CIEL_V_ANIMS = {
+    "stand": (*_v("stand", range(40)), True),           # 40장 반복(39→0 차 4.4 < 이웃 5.3)
+    "walk": (*_v("walk", range(32)), True),             # 오른쪽 보는 옆걸음(왼쪽으로 갈 때 뒤집음)
+    "lookup": (*_v("lookup", range(40)), False),        # 가끔 하늘 올려다보기(서기 → 서기)
+    "bird": (*_v("bird", range(40)), False),            # 가끔 작은 새가 손가락에 앉았다 감(서기 → 서기)
+    "surprise": (*_v("surprise", range(40)), False),    # 서서 클릭 = 놀람(다래·아리아처럼)
+    "alert": (*_v("alert", range(40)), False),          # 손바닥을 살며시 내밀며 알림
+    "pet_in": (*_v("pet", range(12)), False),           # 깜짝 → 볼 붉힘
+    "pet_loop": (*_v("pet", _r("pet", 12, 24)), True),  # 눈 내리깔고 받는 구간 왕복
+    "pet_out": (*_v("pet", range(25, 40)), False),
+    "drag_in": (*_v("drag", range(17)), False),         # 들려 올라감 한 번 → drag
+    "drag": (*_v("drag", range(17, 33)), True),          # 대롱 반복
+    "fall": (("land_12",), (1.0,), True),                # 무릎 접고 떨어지는 장
+    "land": (*_v("land", range(13, 40)), False),         # 착지 → 섬(27장 2.7초)
+    "crouch": (*_v("crouch", range(28)), False),
+    "sit_loop": (*_v("crouch", range(28, 40)), True),
+    "sit_notice": (("crouch_28",), (1.2,), False),      # 그때 장 그대로(notice_holds)
+    "rise": (*_v("rise", range(40)), False),
+}
+CIEL_V_TALK = ({**talk_set(), "end1": "talk_end1_0", "end2": "talk_end2_0"},)
+CIEL_V_ANIMS.update(_talk_anims(CIEL_V_TALK))
+CIEL = Profile(CIEL_V_ANIMS,
+               {"surprise": "stand", "land": "stand", "pet_in": "pet_loop", "pet_out": "stand", "alert": "stand",
+                "crouch": "sit_loop", "sit_notice": "sit_loop", "rise": "stand", "talk_end": "stand", "lookup": "stand",
+                "bird": "stand"},
+               ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="lookup", idle_variants=("bird",),
+               idle_laps=(1, 1), walk_speed=CIEL_V_WALK_SPEED, talk_sets=CIEL_V_TALK, notice_holds=True,
+               scale=CIEL_V_SCALE)
+PROFILES = {"다래": DARE, "아리아": ARIA, "이안": IAN, "레나": LENA, "Starline": STARLINE, "시엘": CIEL}
 SHEET_PROFILES = {"다래": DARE_SHEET, "레나": LENA_SHEET, "아리아": ARIA_SHEET, "이안": IAN_SHEET}   # 착장(영상판 그림 없음)을 입었을 때
 
 

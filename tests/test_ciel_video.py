@@ -1,0 +1,226 @@
+"""시엘 공개(기획 12-01 — 사용자 11-30 'SD만 나오면 바로 공개', 12-01 '흰바지로'·'25는 왕족식 인사, 75는 무릎'·'작은 새까지'):
+영상판 원본크기 40장 0.1초, 그리기 배율은 다섯과 같음, 목소리 팩 '부드러운 남성', 카드 고를 수 있음(11-30 '준비 중' 해제)."""
+from __future__ import annotations
+
+import json
+import os
+import random
+from pathlib import Path
+
+import cv2
+import numpy as np
+import pytest
+
+from mabinogi_addon import config, image_io, paths
+from mabinogi_addon.character import brain as br
+from mabinogi_addon.character import motions as mo
+from mabinogi_addon.character import roster
+
+CHARS = Path(__file__).resolve().parents[1] / "src/mabinogi_addon/assets/characters"
+CA = CHARS / "시엘"
+CB = br.CIEL
+
+
+def _read(name):
+    image = image_io.imread(CA / f"{name}.webp", cv2.IMREAD_UNCHANGED)
+    assert image is not None, name
+    return image
+
+
+def _alpha_h(image) -> int:
+    rows = np.nonzero((image[..., 3] > 128).any(1))[0]
+    return int(rows[-1] - rows[0])
+
+
+def _used():
+    names = {n for frames, _t, _l in CB.anims.values() for n in frames}
+    return names | {n for m in mo.of("시엘") for n in m.names()}
+
+
+@pytest.fixture
+def app():
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+    return QApplication.instance() or QApplication([])
+
+
+@pytest.fixture
+def cfg(tmp_path, monkeypatch):
+    path = tmp_path / "config.json"
+    monkeypatch.setattr(config, "LOCAL_CONFIG_PATH", path)
+    real_read, real_write = config._read_local_config, config._write_local_config
+    monkeypatch.setattr(config, "_read_local_config", lambda *a, **k: real_read(path))
+    monkeypatch.setattr(config, "_write_local_config", lambda data, *a, **k: real_write(data, path))
+    return path
+
+
+# ---- 고를 수 있는 캐릭터(11-30 '준비 중' 해제) ----------------------------------------------------------------------
+def test_roster_ciel_is_playable_with_soft_male_pack():
+    from mabinogi_addon.ui import notifier
+
+    names = [c.name for c in roster.ROSTER]
+    assert names[:6] == ["Starline", "레나", "다래", "이안", "아리아", "시엘"]   # 카드 순서 그대로
+    ciel = roster.CIEL
+    assert not ciel.coming_soon and ciel.has_pet and ciel in roster.playable()
+    assert (ciel.key, ciel.pack, ciel.color, roster.folder(ciel)) == ("시엘", "부드러운 남성", "#8FB8DE", "시엘")
+    assert roster.by_pack("부드러운 남성") is ciel and roster.by_pack("차분한 남성").name == "이안"
+    assert "부드러운 남성" in notifier.list_voice_packs()
+    assert notifier.greeting_path("부드러운 남성").name in ("인사.mp3", "인사2.mp3")
+
+
+def test_card_can_be_chosen(app, cfg):
+    from mabinogi_addon.ui.character_tab import CharacterTab
+
+    tab = CharacterTab()
+    tab._play_sample = lambda pack: None
+    card = next(c for c in tab.cards if c.character is roster.CIEL)
+    assert not card.soon and card.cursor().shape() != __import__("PySide6.QtCore", fromlist=["Qt"]).Qt.CursorShape.ForbiddenCursor
+    tab.preview(roster.CIEL)
+    card.applied.emit(roster.CIEL)
+    assert config.load_voice_pack() == "부드러운 남성" and card.selected()
+    tab.set_creator(True)
+    assert not tab.editors[tab.cards.index(card)].isHidden()   # 제작자 호감도 편집기도 있음
+    tab.close()
+
+
+# ---- 그림 --------------------------------------------------------------------------------------------------------
+def test_every_used_frame_exists_and_nothing_extra():
+    on_disk = {p.stem for p in CA.glob("*.webp")}
+    assert {p.stem for p in CA.glob("*.png")} == {"card"}
+    assert _used() == on_disk, (sorted(_used() - on_disk)[:5], sorted(on_disk - _used())[:5])
+
+
+def test_mapping_matches_plan_table():
+    def idx(state):
+        return [int(n.rsplit("_", 1)[1]) for n in CB.anims[state][0]]
+    assert idx("stand") == list(range(40)) and idx("walk") == list(range(32))
+    assert idx("lookup") == idx("bird") == idx("surprise") == idx("alert") == idx("rise") == list(range(40))
+    assert idx("pet_in") == list(range(12)) and set(idx("pet_loop")) == set(range(12, 25)) and idx("pet_out") == list(range(25, 40))
+    assert idx("drag_in") == list(range(17)) and idx("drag") == list(range(17, 33))
+    assert CB.anims["fall"][0] == ("land_12",) and idx("land") == list(range(13, 40))
+    assert idx("crouch") == list(range(28)) and idx("sit_loop") == list(range(28, 40))
+    assert not CB.walk_faces_left and CB.notice_holds and not CB.click_talks
+    assert CB.idle_states == ("lookup", "bird") and CB.idle_laps == (1, 1)
+    bow, kneel = mo.of("시엘")
+    assert (bow.stage, bow.key, bow.count, bow.frame, dict(bow.hold)) == (25, "motion_bow", 40, 0.1, {15: 1.0})
+    assert (kneel.stage, kneel.key, kneel.count, kneel.frame, dict(kneel.hold)) == (75, "motion_kneel", 40, 0.1, {20: 2.0})
+
+
+def test_draw_scale_same_as_others_and_smaller_than_ian():
+    stand_h = json.loads((CA / "frames.json").read_text(encoding="utf-8"))["standH"]
+    sl_h = json.loads((CHARS / "Starline" / "frames.json").read_text(encoding="utf-8"))["standH"]
+    assert stand_h == br.CIEL_STAND_H
+    assert abs(br.FIGURE_H / stand_h * CB.scale - br.FIGURE_H / sl_h * br.STARLINE_SCALE) < 1e-3 * br.FIGURE_H / sl_h
+    ian = image_io.imread(CHARS / "이안" / "stand_0.webp", cv2.IMREAD_UNCHANGED)
+    ratio = _alpha_h(_read("stand_0")) / _alpha_h(ian)
+    assert 0.85 <= ratio <= 0.93, ratio   # 그림 키 450 : 이안 504(사용자 11-30 '이안보다 작게')
+
+
+def test_anchors_put_reference_frames_on_stand_feet():
+    from scripts.qa_frame_check import shape
+    anchors = json.loads((CA / "anchors.json").read_text(encoding="utf-8"))
+    ref = shape(_read("stand_0"), (0, 0))
+    for name in ("lookup_0", "bird_0", "alert_0", "surprise_0", "pet_0", "land_39", "crouch_0", "rise_39",
+                 "motion_bow_0", "motion_kneel_0"):
+        got = shape(_read(name), tuple(anchors.get(name, (0, 0))))
+        assert abs(got.foot_y - ref.foot_y) <= 1 and abs(got.foot_x - ref.foot_x) <= 1, (name, got.foot_y, got.foot_x)
+
+
+def test_talk_mouth_only_frames_keep_one_body():
+    from scripts.build_ciel_video import MOUTH_BOX
+    x, y, w, h = MOUTH_BOX
+    base = _read("talk_base_0")
+    for key in ("m1", "m2"):
+        other = _read(f"talk_{key}_0")
+        diff = (np.abs(other.astype(int) - base.astype(int)).max(-1) > 0) & ((base[..., 3] > 0) | (other[..., 3] > 0))
+        ys, xs = np.nonzero(diff)
+        assert diff.any() and ys.min() >= y and ys.max() < y + h and xs.min() >= x and xs.max() < x + w, key
+
+
+def test_qa_frame_check_passes():
+    from scripts.qa_frame_check import check
+    assert check("시엘") == []
+
+
+# ---- 움직임 ------------------------------------------------------------------------------------------------------
+def _brain(seed=3):
+    b = br.Brain(br.Floor(0, 1000, 700), rng=random.Random(seed), profile=CB)
+    b.pos = (300.0, 700.0)
+    b.tick(0.0, False)
+    return b
+
+
+def test_click_surprises_then_stands():
+    b = _brain()
+    b.press(1.0, 300, 600)
+    events = b.release(1.0)
+    assert ("say", "click_stand") in events and b.state == "surprise" and b.frame(1.01) == "surprise_0"
+    t = 1.0
+    while b.state == "surprise" and t < 10:
+        t += 0.05
+        b.tick(t, False)
+    assert b.state == "stand" and 3.9 <= t - 1.0 <= 4.1
+
+
+def test_idle_picks_sky_or_bird_and_click_on_sky_has_own_line():
+    picked = set()
+    for seed in range(30):
+        b = _brain(seed)
+        b._pick_idle(1.0)
+        picked.add(b.state)
+    assert picked == {"lookup", "bird"}
+    b = _brain()
+    b._pick_idle(1.0)
+    b.state = "lookup"
+    b.press(1.2, 300, 600)
+    assert ("say", "idle_extra_click") in b.release(1.2)
+
+
+def test_affinity_motions_hold_deepest_bow_and_kneel(app):
+    from mabinogi_addon.ui import pet_window as pw
+    frames = pw.load_frames("시엘", CB)
+    assert mo.unlocked("시엘", 100, frames) == {"motion_bow": 1.0, "motion_kneel": 1.0}
+    assert mo.unlocked("시엘", 75, frames) == {"motion_bow": 1.0, "motion_kneel": 2.0}
+    bow, kneel = mo.of("시엘")
+    assert {n: d for n, d in bow.sequence(random.Random(1)) if d != 0.1} == {"motion_bow_15": 1.0}
+    assert {n: d for n, d in kneel.sequence(random.Random(1)) if d != 0.1} == {"motion_kneel_20": 2.0}
+
+
+def test_grab_lifts_once_then_loops():
+    b = _brain()
+    b.press(1.0, 300, 600)
+    b.move(1.1, 340, 560)
+    assert [b.frame(1.1 + i * 0.1 + 0.01) for i in range(17)] == [f"drag_{i}" for i in range(17)]
+    assert b.frame(1.1 + 1.7 + 0.01) == "drag_17"
+
+
+def test_lazy_frames_load_and_memory(app):
+    from mabinogi_addon.ui import pet_window as pw
+
+    frames = pw.load_frames("시엘", CB)
+    assert isinstance(frames, pw.LazyFrames) and frames.frame_h == br.CIEL_STAND_H and set(frames) == _used()
+    w = pw.PetWindow(br.Brain(br.Floor(0, 1600, 700), profile=CB), frames, roster.CIEL.color)
+    try:
+        for name in list(frames):
+            assert w._image(name) is not None, name
+        size = sum(frames[n].sizeInBytes() for n in frames.loaded()) + sum(i.sizeInBytes() for i in w._scaled.values())
+        assert len(frames.loaded()) <= len(frames.pinned) + pw.LAZY_KEEP
+        assert size / 2 ** 20 < 40, size / 2 ** 20
+    finally:
+        w.close()
+
+
+# ---- 대사 --------------------------------------------------------------------------------------------------------
+def test_lines_cover_every_situation_like_ian():
+    from mabinogi_addon.character import lines
+
+    ciel = lines.read(paths.resource_dir() / "characters" / "시엘" / "lines.json")
+    ian = lines.read(paths.resource_dir() / "characters" / "이안" / "lines.json")
+    assert ciel.character == "시엘" and set(ciel.lines) == set(ian.lines)
+    raw = json.loads((CA / "lines.json").read_text(encoding="utf-8"))
+    assert sum(len(v) for v in raw["lines"].values()) == sum(len(v) for v in ciel.lines.values())   # 30자 넘어 빠진 줄 없음
+    assert {line.stage for line in ciel.lines["stage_up"]} == {25, 50, 75, 100}
+    pack = paths.resource_dir() / "sounds" / "부드러운 남성"
+    assert set(raw["alerts"]) == {p.name for p in pack.glob("*.mp3")}
+    # 인사2(31자 '처음 뵙겠습니다. 아, 아니… 시엘이에요. 잘 부탁해요.')는 한 줄 30자 제한에 걸려 말풍선만 빠짐 — 기획에 알림(12-01)
+    assert set(raw["alerts"]) - set(ciel.alerts) <= {"인사2.mp3"}

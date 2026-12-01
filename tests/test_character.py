@@ -2079,8 +2079,8 @@ def test_card_frames_built_for_known_characters_only(app, cfg):
 
     for c in roster.ROSTER:
         frame = ct.card_frame(c)
-        if not c.known or c.coming_soon:
-            assert frame is None                       # ??? · 준비 중(시엘) 테두리 없음
+        if not c.known or c.coming_soon or c is roster.CIEL:
+            assert frame is None                       # ??? · 시엘(상반신 카드 그대로 — 테두리 그림 없음) 테두리 없음
             continue
         pixmap, rect = frame
         meta = json.loads((ASSETS / roster.folder(c) / "frame.json").read_text(encoding="utf-8"))
@@ -2309,14 +2309,14 @@ def test_voice_pack_moved_once_to_v2(cfg, saved, want):
     assert config.load_voice_pack() == "부드러운 남성"
 
 
-def test_ciel_pack_has_recordings_but_cannot_be_chosen():
-    """시엘 팩 '부드러운 남성'(녹음 14개 — 알림 12·인사 2): 설정 목록·by_pack 어디에도 안 걸림(준비 중)."""
+def test_ciel_pack_has_recordings_and_is_chosen():
+    """시엘 팩 '부드러운 남성'(녹음 14개 — 알림 12·인사 2): 12-01 공개로 설정 목록·by_pack에 걸림(11-30엔 준비 중)."""
     from mabinogi_addon.ui import notifier
 
     pack_dir = paths.resource_dir() / "sounds" / "부드러운 남성"
     assert len(list(pack_dir.glob("*.mp3"))) == 14 and (pack_dir / "인사.mp3").is_file()
-    assert roster.CIEL.pack == "부드러운 남성" and roster.by_pack("부드러운 남성") is None
-    assert "부드러운 남성" not in notifier.list_voice_packs() and "차분한 남성" in notifier.list_voice_packs()
+    assert roster.CIEL.pack == "부드러운 남성" and roster.by_pack("부드러운 남성") is roster.CIEL
+    assert {"부드러운 남성", "차분한 남성"} <= set(notifier.list_voice_packs())
 
 
 def test_natural_male_candidate_silhouette_and_pack(app, cfg, monkeypatch):
@@ -2332,7 +2332,7 @@ def test_natural_male_candidate_silhouette_and_pack(app, cfg, monkeypatch):
     assert not list(pack_dir.glob("인사*.mp3")) and len(list(pack_dir.glob("*.mp3"))) == 13
     assert notifier.greeting_path("자연스러운 남성").name == notifier.SAMPLE_FILE
     packs = notifier.list_voice_packs()
-    assert "부드러운 남성" not in packs and {"차분한 남성", "자연스러운 남성"} <= set(packs)   # 시엘 팩(준비 중)은 목록에 없음
+    assert {"부드러운 남성", "차분한 남성", "자연스러운 남성"} <= set(packs)   # 시엘 팩도 목록에(12-01 공개)
     played = []
     monkeypatch.setattr(ct.CharacterTab, "_play_sample", lambda self, pack: played.append(pack))
     tab = ct.CharacterTab()

@@ -1,0 +1,125 @@
+"""시엘 영상판 프레임(기획 12-01 — docs/status.md 시엘 '원본크기', 사용자 11-30 'SD만 나오면 바로 공개').
+
+실행: uv run python -m scripts.build_ciel_video
+- 소스: docs/characters/assets/시엘/영상/원본크기/ — 이안·아리아와 같은 원본 px 체계(서 있기 그림 키 450, 상자 463 — 둘레 10px 투명),
+  Flow 24fps → 10fps 40장(i×2.4), 동작 폴더마다 40장이 같은 상자 — 상자째 놓음(다래·레나·아리아·이안과 같은 규칙).
+- 그림은 원본 그대로(WebP 화질 90, 말하기 장만 무손실). 말하기는 손을 가슴에 얹고 입 다문 0번 몸에 작은 입(12번)·큰 입(5번)만.
+- 걷기는 오른쪽 보는 옆모습(다른 다섯과 같음 — 왼쪽으로 갈 때 창이 뒤집음).
+- 놓는 자리(anchors.json): 기준 장 발 = 서 있기 발. 끌기는 drag_steady로 머리끝을 서 있기 높이에.
+- card.png는 그대로(기획 11-30 상반신 카드).
+"""
+from __future__ import annotations
+
+import json
+
+import cv2
+import numpy as np
+
+from scripts.build_dare_frames import imread
+from scripts.build_dare_video import foot, mouth_on
+from scripts.build_outfit_frames import APP_ROOT, ASSETS
+
+SRC = ASSETS / "시엘" / "영상" / "원본크기"
+OUT = APP_ROOT / "시엘"
+KEEP = {"card.png", "lines.json"}
+WEBP_QUALITY = 90
+# 앱 이름 앞부분 → (소스 폴더, 쓸 장 번호, 기준 장 — 그 장 발을 서 있기 발 자리에)
+FOLDERS = {
+    "walk": ("C4_걷기", range(32), None),               # 오른쪽 보는 옆걸음 0~31 반복(31→0 차 5.0 < 이웃 27.3)
+    "surprise": ("C5_놀람", range(40), 0),
+    "alert": ("C7_알림말하기", range(40), 0),           # 손바닥을 살며시 내밀며 알림
+    "lookup": ("C8_하늘올려다보기", range(40), 0),       # 가끔 하늘 올려다보기(서기 → 서기)
+    "bird": ("C16_작은새", range(40), 0),               # 가끔 작은 새(위에서 들어와 손가락에 앉았다 날아감 — 틀 549, 새는 틀 끝에서 흐려짐)
+    "pet": ("C9_쓰다듬기", range(40), 0),
+    "drag": ("C10_끌기", range(33), 0),                 # 0~16 들려 올라감 한 번 → 17~32 대롱 반복(32→17 차 12.0 < 이웃 21.3)
+    "land": ("C11_떨어지기착지", range(12, 40), 39),     # 12 = 무릎 접고 떨어지는 장(0~11 끌기 끝 자세·뜨기 — 안 씀), 13~ 착지 → 섬
+    "crouch": ("C12_구석앉기", range(40), 0),           # 0~27 앉기, 28~39 앉아 있기 반복(39→28 차 10.7 < 이웃 18.2)
+    "rise": ("C13_구석에서일어나기", range(40), 39),
+    "motion_bow": ("C14_호감도25_왕족식인사", range(40), 0),         # 호감도 25 왕족식 인사(가장 깊이 숙인 15번)
+    "motion_kneel": ("C15_호감도75_무릎꿇고손내밀기", range(40), 0),  # 호감도 75 무릎 꿇고 손 내밀기(손 내민 20번)
+}
+TALK = "C6_말하기"
+TALK_ANCHOR = 0
+TALK_BODY = 0                    # 손 가슴에 얹고 입 다문 장 = talk_base(몸)
+TALK_MOUTH = {"m1": 12, "m2": 5}   # 작은 입·큰 입(웃으며 벌림)
+TALK_PICK = {"mid": 3, "emph": 6, "emph2": 10, "end1": 27, "end2": 29}
+MOUTH_BOX = (100, 152, 40, 26)   # (x, y, w, h) 0번 입 둘레(저장 px)
+EYES_BOX = (62, 120, 112, 28)    # 얼굴 맞춤 기준(눈 줄)
+DRAW_SCALE: dict = {}
+
+
+def _src(folder: str, index: int) -> np.ndarray:
+    image = imread(SRC / folder / f"{index:02d}.png", cv2.IMREAD_UNCHANGED)
+    if image is None:
+        raise SystemExit(f"{folder}/{index:02d}.png가 없어요")
+    return image
+
+
+def frames() -> dict[str, np.ndarray]:
+    out: dict[str, np.ndarray] = {f"stand_{i}": imread(SRC / f"stand_{i:02d}.png", cv2.IMREAD_UNCHANGED) for i in range(40)}
+    for prefix, (folder, indices, _ref) in FOLDERS.items():
+        out.update({f"{prefix}_{i}": _src(folder, i) for i in indices})
+    body = _src(TALK, TALK_BODY)
+    out["talk_base_0"] = body
+    out["talk_blink_0"] = body   # 말하며 깜빡이는 장 없음 — base 그대로(이안과 같음)
+    for key, index in TALK_MOUTH.items():
+        out[f"talk_{key}_0"] = mouth_on(body, _src(TALK, index), MOUTH_BOX, EYES_BOX)
+    out.update({f"talk_{key}_0": _src(TALK, index) for key, index in TALK_PICK.items()})
+    missing = [n for n, im in out.items() if im is None]
+    if missing:
+        raise SystemExit(f"소스가 없어요: {missing}")
+    return out
+
+
+def anchors(made: dict[str, np.ndarray]) -> dict[str, tuple[int, int]]:
+    """장 이름 → 놓는 오프셋(저장 px)."""
+    sy, sx = foot(made["stand_0"])
+
+    def to_stand(image: np.ndarray) -> tuple[int, int]:
+        fy, fx = foot(image)
+        return round(sx - fx), round(fy - sy)
+
+    by_prefix: dict[str, tuple[int, int]] = {}
+    for prefix, (folder, indices, ref) in FOLDERS.items():
+        if isinstance(ref, int):
+            by_prefix[prefix] = to_stand(_src(folder, ref))
+        else:   # 걷기: 기준 장 없음 — 발 평균을 서 있기 발 자리에
+            feet = [foot(_src(folder, i)) for i in indices]
+            fy, fx = float(np.mean([f[0] for f in feet])), float(np.mean([f[1] for f in feet]))
+            by_prefix[prefix] = (round(sx - fx), round(fy - sy))
+    talk = to_stand(_src(TALK, TALK_ANCHOR))
+    out: dict[str, tuple[int, int]] = {}
+    for name in made:
+        prefix = name.rsplit("_", 1)[0]
+        if prefix.startswith("talk_"):
+            out[name] = talk
+        elif prefix in by_prefix:
+            out[name] = by_prefix[prefix]
+    return out
+
+
+def main() -> None:
+    made = frames()
+    OUT.mkdir(parents=True, exist_ok=True)
+    for old in [*OUT.glob("*.png"), *OUT.glob("*.webp")]:
+        if old.name not in KEEP:
+            old.unlink()
+    for name, image in sorted(made.items()):
+        quality = 101 if name.startswith("talk_") else WEBP_QUALITY   # 말하기는 무손실(입만 바뀌는 장끼리 몸 픽셀 같게)
+        ok, data = cv2.imencode(".webp", image, [cv2.IMWRITE_WEBP_QUALITY, quality])
+        if not ok:
+            raise SystemExit(f"{name} WebP로 못 바꿨어요")
+        (OUT / f"{name}.webp").write_bytes(data.tobytes())
+    table = {name: list(v) for name, v in sorted(anchors(made).items()) if v != (0, 0)}
+    (OUT / "anchors.json").write_text(json.dumps(table, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    stand_h = int(made["stand_0"].shape[0])
+    meta = {"standH": stand_h, **({"drawScale": DRAW_SCALE} if DRAW_SCALE else {})}
+    (OUT / "frames.json").write_text(json.dumps(meta) + "\n", encoding="utf-8")
+    from mabinogi_addon.character import brain
+    from scripts.drag_steady import steady
+    steady(OUT, brain.CIEL)   # 잡을 때 위로 튀지 않게(사용자 11-30) — 끌기 장 세로값만
+    print("시엘", len(made), "anchors", sorted({tuple(v) for v in table.values()}))
+
+
+if __name__ == "__main__":
+    main()

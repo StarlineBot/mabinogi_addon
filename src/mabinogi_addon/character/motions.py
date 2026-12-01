@@ -63,6 +63,9 @@ MOTIONS: dict[str, tuple[Motion, ...]] = {
                     lift=(55.0, 5.0, 2.4, 30, 30))),
     # 이안 영상판(기획 11-29): 옷매무새·차 마시기 30장 0.1초 한 번
     "이안": (Motion(25, "motion_tidy", 30, None, frame=0.1), Motion(75, "motion_tea", 30, None, frame=0.1)),
+    # 시엘(기획 12-01, 사용자 '25는 왕족식 인사, 75는 무릎'): 40장 0.1초 — 가장 깊이 숙인 15번 1.0초, 무릎 꿇고 손 내민 20번 2.0초
+    "시엘": (Motion(25, "motion_bow", 40, None, hold=((15, 1.0),), frame=0.1),
+            Motion(75, "motion_kneel", 40, None, hold=((20, 2.0),), frame=0.1)),
     "Starline": (Motion(25, "motion_flame_shot", 30, None, hold=((9, 1.0),), frame=0.1),   # 영상판(11-27) 30장 0.1초
                   Motion(75, "motion_hat_magic", 30, None, hold=((7, 1.0),), frame=0.1)),
 }
