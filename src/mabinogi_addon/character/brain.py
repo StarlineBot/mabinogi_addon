@@ -59,7 +59,10 @@ RARE_DEFER = 30.0          # 혼잣말이 곧 나올 차례면 이만큼 미룸
 SLEEP_GAP = (180.0, 360.0)
 SLEEP_HOLD = (20.0, 40.0)
 SLEEPING = ("sleep_down", "sleep_loop", "sleep_up")
-SIT_ALT = ("crouch", "sit_loop", "sit_notice", "rise")   # 두 번째 앉는 자세가 있으면 '2' 짝으로 바꿔 그리는 상태
+SIT_ALT = ("crouch", "sit_loop", "sit_notice", "rise")
+# 서서 하다 바닥에 앉아 쉬는 대기(아리아 옆으로 앉기, 사용자 12-01 '구석 말고 돌아다니다 가끔'): 앉기 → 앉아 있기(반복, Profile.idle_sit 초)
+# → 일어나기 → 서기. 앉아 있는 중 클릭은 그때 장 그대로 말풍선만(sidesit_notice), 게임이 앞으로 오면 바로 일어나 구석으로
+IDLE_SIT = ("sidesit", "sidesit_loop", "sidesit_notice", "sidesit_rise")   # 두 번째 앉는 자세가 있으면 '2' 짝으로 바꿔 그리는 상태
 LONG_HUNT = 7200.0         # 오래 사냥 중(앉아서 2시간마다)
 
 # 동작 → (프레임, 한 장 시간(초)). loop=True면 반복
@@ -163,6 +166,7 @@ class Profile:
     rare_gap: tuple[float, float] = RARE_GAP
     rare_say: tuple[int, str] | None = None   # 드문 동작 그 프레임에서 말풍선 상황(Starline 재채기 4번 '누가 내 욕하나?')
     idle_say: dict | None = None   # 대기 동작 → (그 장 번호, 말풍선 상황) — 한 번 재생에 한 번, 동작은 끊기지 않음(Starline 힘 폭주 11-30)
+    idle_sit: tuple[float, float] | None = None   # 바닥에 앉아 쉬는 대기(IDLE_SIT)의 앉아 있는 시간(초, 무작위) — anims에 sidesit 있을 때
     sleep_gap: tuple[float, float] | None = None    # 다래: 구석에 앉아 있는 동안 엎드려 자기 간격(없으면 안 함)
     sleep_hold: tuple[float, float] = SLEEP_HOLD    # 엎드려 숨쉬는 시간
     sit_settle: tuple | None = None       # 앉은 반복 들어갈 때 아래(앉기 끝 높이)에서 서서히 제자리로: (내려 둔 px — 키 190 기준, 초).
@@ -444,16 +448,21 @@ ARIA_V_ANIMS = {
     "rise": (*_v("rise", range(30)), False),
     # 구석 두 번째 자세(crouch2·sit_loop2·sit_notice2·rise2)는 뺌(사용자 11-30 '옆으로 앉기가 아니라 무릎앉기라서 폐기하고 새로') —
     # 새 자세가 들어오면 여기 다시 넣으면 Brain._sit_alt 장치가 그대로 무작위로 고름
+    # 옆으로 앉기는 구석 대신 대기 동작으로(사용자 12-01, 기획 A36·A37): 머리 쓰다듬기와 둘 중 무작위, 앉아 4~8초 쉬고 일어남
+    "sidesit": (*_v("sidesit", range(31)), False),                    # 서기 → 옆으로 앉음(3.1초)
+    "sidesit_loop": (*_v("sidesit", _r("sidesit", 31, 39)), True),     # 앉은 채 눈 깜빡 왕복
+    "sidesit_notice": (("sidesit_31",), (1.2,), False),               # 앉은 채 클릭 = 그때 장 그대로(말풍선만)
+    "sidesit_rise": (*_v("sidesit_rise", range(40)), False),          # 일어나기(살짝 뿅 뜨는 장 그대로 — 사용자 12-01 '오리지널로')
 }
 ARIA_V_TALK = (talk_set("talk_a_"), talk_set("talk_b_"))   # 팔 내린 말하기(가)·두 손 모은 말하기(나) — 말 한 번마다 무작위
 ARIA_V_ANIMS.update(_talk_anims(ARIA_V_TALK))
 ARIA = Profile(ARIA_V_ANIMS,
                {"surprise": "stand", "land": "stand", "pet_in": "pet_loop", "pet_out": "stand", "alert": "stand",
                 "crouch": "sit_loop", "sit_notice": "sit_loop", "rise": "stand", "talk_end": "stand", "stretch": "stand",
-                "hairstroke": "stand"},
-               ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="hairstroke", idle_laps=(1, 1),
-               walk_speed=ARIA_V_WALK_SPEED, talk_sets=ARIA_V_TALK, rare_extra="stretch", notice_holds=True,
-               scale=ARIA_V_SCALE)
+                "hairstroke": "stand", "sidesit": "sidesit_loop", "sidesit_notice": "sidesit_loop", "sidesit_rise": "stand"},
+               ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="hairstroke", idle_variants=("sidesit",),
+               idle_laps=(1, 1), walk_speed=ARIA_V_WALK_SPEED, talk_sets=ARIA_V_TALK, rare_extra="stretch", notice_holds=True,
+               scale=ARIA_V_SCALE, idle_sit=(4.0, 8.0))
 # 이안 영상판(기획 11-29 — docs/status.md 이안 '이안 영상 전부 받음', scripts/build_ian_video): 원본크기 30장 0.1초, 그리기 배율은
 # 넷과 같은 화면 px/저장 px(이안 전용 배율 없음 — 키 맞춤 1차 그대로라 Starline보다 약간 큼). 걷기는 오른쪽 보는 옆걸음 12장 —
 # 두 발 디딘 장(10·16)의 발 가운데 사이 약 116 저장 px, 한 바퀴 두 걸음 → 장마다 19.3(Starline 같은 잼 19.2).
@@ -580,7 +589,7 @@ class Brain:
                     return name
                 t -= d
             return self._motion_seq[-1][0] if self._motion_seq else self.profile.anims["stand"][0][0]
-        if self.state == "sit_notice" and self._held is not None:
+        if self.state in ("sit_notice", "sidesit_notice") and self._held is not None:
             return self._held
         if self.state == "talk" and self._talk_set is not None:
             return self._talk_frame(now)
@@ -705,6 +714,15 @@ class Brain:
                 return
             elif state != "sit_notice":
                 self._held = None
+        if state == "sidesit_notice" and self.state != "sidesit_notice":   # 바닥에 앉아 쉬다 클릭 — 그때 장 그대로, 끝나면 멈춘 자리부터
+            self._held = self.frame(now)
+            self._loop_phase = now - self._t0 if self.state == "sidesit_loop" else None
+        elif state == "sidesit_loop" and self.state == "sidesit_notice":
+            phase, self._held = self._loop_phase, None
+            self.state, self._t0 = state, now - (phase or 0.0)
+            return
+        elif state == "sidesit_loop" and self.state == "sidesit" and self.profile.idle_sit:
+            self._extra_until = now + self.rng.uniform(*self.profile.idle_sit)   # 앉아 쉬는 시간
         if state == "crouch" and "crouch2" in self.profile.anims:
             self._sit_alt = self.rng.random() < 0.5   # 구석에 갈 때마다 두 자세 중 무작위(일어날 때도 같은 쪽)
         self.state, self._t0 = state, now
@@ -795,7 +813,7 @@ class Brain:
         """모션을 바로 한 번. 서 있을 때만 — 구석·걷기·끌기·말하기 중이면 안 함."""
         motion = self.motions.get(key)
         if (motion is None or self._goal != "roam" or self._dragging
-                or self.state not in ("stand", "motion", *self.profile.idle_states)):
+                or self.state not in ("stand", "motion", *self.profile.idle_states) or self.state in IDLE_SIT):
             return False
         self._motion_seq = motion.sequence(self.rng)
         self.motion_key = key
@@ -899,7 +917,9 @@ class Brain:
             return events
         if self.state in TALKING and self.state != "talk_end" and now >= self._talk_until:
             self._go("talk_end", now)  # 글자가 다 나옴 → 입 다묾 잠시
-        if self.state in self.profile.idle_states and now >= self._extra_until:
+        if self.state == "sidesit_loop" and (now >= self._extra_until or self._goal == "corner"):
+            self._go("sidesit_rise", now)   # 다 쉼(또는 게임이 앞으로 옴) → 일어나기 → 서기(구석은 그 뒤)
+        if self.state in self.profile.idle_states and self.state not in IDLE_SIT and now >= self._extra_until:
             self._go("stand", now)  # 대기 동작(머리 쓰다듬기·시계 보기) 끝 → 서 있기
             self._schedule_extra(now)
         if self.state == "pet_loop" and now - self._last_rub > RUB_STOP:
@@ -1011,7 +1031,7 @@ class Brain:
             self._next_idle = now + self.rng.uniform(*IDLE_LINE)
             quiet = self.state in self.profile.sitting and self.state not in (
                 "crouch", "sit_notice", self.profile.doze_state) + SLEEPING
-            if self.state in STANDING or quiet:
+            if self.state in STANDING or quiet or self.state == "sidesit_loop":
                 events.append(("say", "idle"))
         return events
 
@@ -1106,6 +1126,10 @@ class Brain:
             events.append(("say", "click_sleep"))
         elif self.state in self.profile.sitting:
             self._go("sit_notice", now)
+            events.append(("say", "click_sit"))
+        elif self.state in IDLE_SIT:   # 바닥에 앉아 쉬는 중 — 일어나지 않고 말풍선만(앉아 있기는 그때 장 그대로)
+            if self.state == "sidesit_loop":
+                self._go("sidesit_notice", now)
             events.append(("say", "click_sit"))
         return events
 

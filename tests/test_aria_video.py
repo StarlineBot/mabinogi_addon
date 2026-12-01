@@ -154,6 +154,105 @@ def test_corner_has_one_sitting_pose_for_now():
         assert b.frame(t + 0.01).startswith("rise_")
 
 
+# ---- 새 대기 '옆으로 앉았다 일어나기'(사용자 12-01, 기획 A36·A37 — 구석 말고 돌아다니다 가끔) ----
+def _sitting_aria(seed=1):
+    """서 있는 아리아가 대기 차례에 옆으로 앉기를 고르기까지."""
+    b = br.Brain(br.Floor(0, 1000, 700), rng=random.Random(seed), profile=AB)
+    b.pos = (300.0, 700.0)
+    b.tick(0.0, False)
+    b.rng = random.Random(seed)
+    b.rng.choice = lambda options: "sidesit" if "sidesit" in options else options[0]
+    b._next_walk = 1e9
+    b._next_rare = 1e9
+    b._pick_idle(1.0)
+    return b
+
+
+def _run(b, t, until, front=False, stop=None):
+    while t < until:
+        t += 0.05
+        b.tick(t, front)
+        if stop and stop(b):
+            break
+    return t
+
+
+def test_sidesit_is_idle_variant_with_hairstroke():
+    assert AB.idle_states == ("hairstroke", "sidesit") and AB.idle_sit == (4.0, 8.0)
+    picked = set()
+    for seed in range(30):
+        b = br.Brain(br.Floor(0, 1000, 700), rng=random.Random(seed), profile=AB)
+        b.pos = (300.0, 700.0)
+        b.tick(0.0, False)
+        b._pick_idle(1.0)
+        picked.add(b.state)
+    assert picked == {"hairstroke", "sidesit"}   # 둘 중 무작위(열린 모션이 없을 때)
+
+
+def test_sidesit_sits_rests_then_rises_to_stand_without_walking():
+    """앉기(31장) → 앉아 쉬기 4~8초(31~39 왕복) → 일어나기(40장) → 서기. 그동안 걷지 않음(사용자 11-28 '대기 중엔 끝나고 걷게')."""
+    for seed in range(6):
+        b = _sitting_aria(seed)
+        assert b.state == "sidesit" and b.frame(1.01) == "sidesit_0"
+        t = _run(b, 1.0, 10.0, stop=lambda x: x.state == "sidesit_loop")
+        assert b.state == "sidesit_loop" and 3.0 <= t - 1.0 <= 3.2
+        start = t
+        seen = set()
+        while b.state == "sidesit_loop" and t < 30:
+            seen.add(b.frame(t))
+            t = _run(b, t, t + 0.05)
+        assert 4.0 - 0.06 <= t - start <= 8.0 + 0.06 and seen <= {f"sidesit_{i}" for i in range(31, 40)}
+        assert b.state == "sidesit_rise" and b.frame(t + 0.01) == "sidesit_rise_0"
+        t = _run(b, t, t + 10, stop=lambda x: x.state != "sidesit_rise")
+        assert b.state == "stand" and b.pos == (300.0, 700.0)
+
+
+def test_click_while_sitting_keeps_frame_and_stays_seated():
+    """앉아 쉬는 중 클릭: 그때 장 그대로 click_sit 말풍선, 일어나지 않고 멈춘 자리부터 다시 쉬기. 앉는 중 클릭은 말풍선만."""
+    b = _sitting_aria()
+    b.press(1.5, 300, 600)
+    events = b.release(1.5)
+    assert ("say", "click_sit") in events and b.state == "sidesit"
+    t = _run(b, 1.5, 10.0, stop=lambda x: x.state == "sidesit_loop")
+    t = _run(b, t, t + 0.33)
+    shown = b.frame(t)
+    b.press(t, 300, 600)
+    events = b.release(t)
+    assert ("say", "click_sit") in events and b.state == "sidesit_notice"
+    assert all(b.frame(t + d) == shown for d in (0.0, 0.4, 1.0))
+    assert not b.talk(t + 0.1, 20)   # 앉아 있는 동안 말풍선은 그림 위에만
+    t = _run(b, t, t + 1.3)
+    assert b.state == "sidesit_loop" and b.frame(t) != "stand_0"
+
+
+def test_game_front_rises_then_goes_to_corner_and_drag_works():
+    b = _sitting_aria()
+    t = _run(b, 1.0, 10.0, stop=lambda x: x.state == "sidesit_loop")
+    t = _run(b, t, t + 1.5, front=True, stop=lambda x: x.state == "sidesit_rise")
+    assert b.state == "sidesit_rise"                     # 쉬는 시간이 남았어도 바로 일어남(게임 1초 뒤)
+    t = _run(b, t, t + 30, front=True, stop=lambda x: x.state in ("crouch", "sit_loop"))
+    assert b.state in ("crouch", "sit_loop") and b._near(b.home())
+    b2 = _sitting_aria()
+    t = _run(b2, 1.0, 10.0, stop=lambda x: x.state == "sidesit_loop")
+    b2.press(t, 300, 600)
+    b2.move(t + 0.1, 340, 560)
+    assert b2.state == "drag"
+    assert not b2.play_motion("motion_water", t) and not _sitting_aria().play_motion("motion_water", 1.1)
+
+
+def test_rise_keeps_original_little_hop():
+    """일어나기 중간에 발이 잠깐 뜨는 장은 사용자 결정(12-01 '오리지널로 — 약간 뿅 일어나서 서는 걸로')으로 그대로 둠 —
+    qa_frame_check는 원본 이웃 장 사이 움직임을 그림 자체의 것으로 봐서 발 튐으로 잡지 않음(통과). 그 장이 남아 있는지 고정."""
+    for folder in (AA, AA / "outfits" / "tshirt"):
+        anchors = json.loads((folder / "anchors.json").read_text(encoding="utf-8"))
+        gaps = []
+        for i in range(40):
+            im = image_io.imread(folder / f"sidesit_rise_{i}.webp", cv2.IMREAD_UNCHANGED)
+            rows = np.nonzero((im[..., 3] > 16).any(1))[0]
+            gaps.append(im.shape[0] - 1 - rows[-1] - anchors.get(f"sidesit_rise_{i}", [0, 0])[1])
+        assert max(gaps[12:19]) - gaps[-1] >= 10, (folder.name, gaps)   # 뜨는 장(발 아래 빈 줄이 서기보다 큼)
+
+
 def test_summer_dress_keeps_sheet_pictures_and_profile():
     _app()
     from mabinogi_addon.ui import pet_window as pw

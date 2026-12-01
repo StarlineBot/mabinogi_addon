@@ -70,7 +70,7 @@ def test_current_plan_maps_every_selected_file_to_changed_code_or_shared_contrac
 
 
 def test_current_release_keeps_feature_boundaries_and_delivery_contracts():
-    """0.63.2: 아리아 구석 두 번째 자세 뺌·물주기/화관 끝 장면 2.0초·티셔츠 차림 영상판 + 배포 계약. (릴리즈마다 경계를 바꾼다 — 누적하지 않음)"""
+    """0.63.2: 아리아 구석 두 번째 자세 뺌·물주기/화관 끝 장면 2.0초·티셔츠 차림 영상판·옆으로 앉기 대기 + 배포 계약. (릴리즈마다 경계를 바꾼다 — 누적하지 않음)"""
     root = Path(__file__).resolve().parents[1]
     plan = json.loads((root / 'packaging/release_checks.json').read_text(encoding='utf-8'))
     paths = set(plan['tests'])
