@@ -60,7 +60,9 @@ for name,get in ITEMS:
     for i,f in enumerate(PFR[:len(B)]):
         fn=f"stand_{i:02d}.png" if name=="stand" else f"{i:02d}.png"
         base=cv2.imdecode(np.fromfile(BASE+("" if name=="stand" else name+"/")+fn,np.uint8),cv2.IMREAD_UNCHANGED); th,tw=J[name]["틀"]; pad=(base.shape[0]-th)//2
-        raw=V.key(f); bb=(box*sc).round().astype(int)
+        raw=V.key(f)
+        # 12-01 DEV 반려: 기본 옷 원본크기(아리아_영상_원본크기)는 틀(둘레 0) 안에 원본 10px 투명 여백을 같이 줄여 넣음(인물 키 ≈392) — 같은 여백으로 자름
+        ex=0 if pad else 10; bb=((box+np.array([-ex,ex,-ex,ex]))*sc).round().astype(int)+40; raw=np.pad(raw,((40,40),(40,40),(0,0)))
         inside=raw[bb[0]:bb[1],bb[2]:bb[3],3]>128; tot=(raw[...,3]>128).sum()
         if tot-inside.sum()>200: cut.append((i,int(tot-inside.sum())))
         a=fade(raw,int(round(10*sc)))
