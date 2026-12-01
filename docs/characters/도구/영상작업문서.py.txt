@@ -141,6 +141,18 @@ M = {
   ("서 있기(반복)", "loop", "옅은 미소로 제자리에 서서 숨 쉬듯 어깨가 아주 살짝 오르내리고, 은백 머리카락 끝이 살랑 흔들리고, 중간에 한 번 눈을 깜빡. 가슴에 올린 손과 내린 손은 그대로, 몸·발은 거의 움직이지 마."),
   ("옆모습 그림", "side", ""),
   ("걷기(반복)", "walk", ""),
+  # 12-01 사용자 '조심스럽고 상냥한 성격이 드러날 수 있게 나머지 모션' — 시엘_대사.md 상황별 대사(앗, 깜짝 놀랐어요 / 하늘 보고 있었어요 / 지켜보고 있어요 / 싫진… 않았어요)와 맞춤
+  ("놀람(클릭)", "back", "누가 살짝 부른 것처럼 어깨를 작게 움찔하고 눈을 동그랗게 떴다가, 가슴에 올린 손을 살며시 쥐고 고개를 조금 숙이며 조심스럽게 옅은 미소를 지어. 그다음 끝 장면의 서 있기 자세로."),
+  ("말하기", "back", "옅은 미소로 조용히 말하듯 입을 작게 여러 번 열고 닫아. 가슴에 올린 손은 그대로, 고개를 아주 살짝 기울였다 돌아오고 중간에 한 번 천천히 눈을 깜빡. 마지막엔 끝 장면의 서 있기 자세로."),
+  ("알림 말하기", "back", "내린 손을 가슴 높이까지 조심스럽게 들어 손바닥을 위로 향해 무언가를 살며시 건네듯 앞으로 내밀며, 상냥하게 말하듯 입을 여러 번 열고 닫아. 그다음 손을 천천히 내려 끝 장면의 서 있기 자세로."),
+  ("하늘 올려다보기(대기)", "back", "고개를 천천히 들어 하늘을 올려다보며 바람을 느끼듯 눈을 살짝 가늘게 뜨고 옅게 웃어. 은백 머리카락이 바람에 살랑 흔들려. 그다음 고개를 내려 끝 장면의 서 있기 자세로."),
+  ("쓰다듬기", "back", "누군가 머리를 쓰다듬는 것처럼(쓰다듬는 손은 그리지 마) 깜짝 놀라 어깨를 살짝 움츠렸다가, 볼이 발그레해진 채 시선을 아래로 내리고 수줍게 웃으며 가만히 받아. 그다음 끝 장면의 서 있기 자세로."),
+  ("끌기(매달림)", "hold_en", ""),
+  ("떨어지기·착지", "chain:끌기(매달림)", "놓여서 아래로 떨어지며 눈을 질끈 감고, 두 발로 조심스럽게 착지해 무릎을 살짝 굽혀 균형을 잡아. 안도한 듯 가슴에 손을 얹고 작게 숨을 내쉬며 옅게 웃은 뒤 끝 장면의 서 있기 자세로."),
+  ("구석 앉기", "hold", "조심스럽게 무릎을 모아 쪼그려 앉아 두 팔로 무릎을 가볍게 감싸고, 옅은 미소로 앞을 지켜보듯 앉아 있어. 앉은 채로 가끔 천천히 눈을 깜빡하고 고개를 아주 살짝 기울였다 돌아와. 앉은 채로 계속."),
+  ("구석에서 일어나기", "chain:구석 앉기", "무릎을 감싼 팔을 풀고 천천히 일어나 바지 무릎을 가볍게 털고, 오른손을 가슴에 올린 끝 장면의 서 있기 자세로."),
+  ("호감도 25 별사탕 건네기", "back", "작은 유리병을 꺼내 별사탕 하나를 손바닥에 올리고, 두 손으로 조심스럽게 앞으로 내밀며 수줍게 웃어. 그다음 병을 치우고 끝 장면의 서 있기 자세로."),
+  ("호감도 75 망원경으로 하늘 보기", "back", "작은 금빛 망원경을 꺼내 한쪽 눈에 대고 하늘을 잠깐 올려다본 뒤, 반짝 웃으며 망원경을 앞으로 내밀어 보여 줘. 그다음 망원경을 치우고 끝 장면의 서 있기 자세로."),
  ],
 }
 RES = json.loads((R / "영상작업_결과.json").read_text(encoding="utf-8")) if (R / "영상작업_결과.json").exists() else {}
@@ -189,6 +201,13 @@ DRAG_EN = {   # 11-30 사용자 '어깨가 거의 그대로' — 한글 글은 '
   "- 0.0-0.6s: From the very first frame, with no crouch and no jump, the character rises smoothly and passively straight upward into the air until his shoes hover well above the floor with a clear green gap underneath. His upper body remains completely stiff and upright at attention throughout the lift: shoulders level, arms straight down at his sides, torso and head completely still and unchanged.",
   "- 0.6-4.0s: He remains suspended in mid-air at that fixed height, with empty solid green space above him. His upper body stays stiff, upright at attention, and expressionless—head, torso, and arms do not move. Only his legs hang loosely below him, dangling and swinging gently left and right. He stays like this until the end.",
  ]),   # 사용자 11-30 직접 쓴 글(통과) — 옷깃을 당기는 글은 머리 뒤가 늘어나서 다시 씀
+ "시엘": "\n".join([   # 12-01 아리아·이안 통과 글(곧게 떠오름 — 옷깃 당김·'손' 말 없이)과 같은 틀, 조심스럽고 상냥한 성격으로
+  "Animate the attached SD character on a plain, solid, uniform green background. Static locked-off camera, same framing and character scale, keeping his entire body and hair inside the frame with generous margin. Only the isolated character exists on the pure green background, with pure empty green space above his head and shoulders.",
+  "Strictly preserve his exact face, silver-white hair with bangs partly covering one eye, navy short jacket with gold trim, white vest, white cravat, white sash, white trousers, black shoes, and art style. His hair, collar, and sash keep their exact original shape at all times.",
+  "Timeline:",
+  "- 0.0-0.6s: From the very first frame, with no crouch and no jump, he rises smoothly and passively straight upward off the floor until there is a clear green gap under his shoes. His eyes widen a little in gentle surprise, his shoulders lift slightly, and his right hand stays resting on his chest while his left arm hangs close to his side.",
+  "- 0.6-4.0s: He remains suspended in mid-air at that fixed height with empty solid green space above him. He keeps his right hand politely on his chest, his left arm hangs limply close to his body, and his legs hang loose and straight down, swaying gently left and right together like a pendulum. He gives a slightly troubled, shy smile and blinks slowly once, staying calm and passive until the end.",
+ ]),
 }
 V2V_EN = {
     "13_끌기다시": "\n".join(["Video-to-video edit of a cartoon mascot. Change only the outfit; everything else stays exactly as in the input video: identity, face, expressions, hair, horns, the halo ring with its small ornament and blue gem, X-shaped hair pin, size, position, camera, and the frame-by-frame motion and timing. Do not add hands, objects or anything new.",
@@ -383,6 +402,8 @@ OVR = {
  "A17": {"end": "assets/아리아/아리아_영상시작_정면_여백.png"},
  "D16": {"start": "assets/다래/요청/D16_착지다시/1_시작.png", "end": "assets/다래/요청/D16_착지다시/2_끝.png"},
  "D2": {"start": "assets/다래/요청/4_착지/3_시작_여백.png", "end": "assets/다래/다래_영상시작_정면_여백.png"},
+ "C10": {"start": "assets/시엘/시엘_영상시작_정면_여백.png"},   # 12-01 떠오르는 동작 — 머리 위 여백(이안 자리 그대로면 위 182px뿐)
+ "C11": {"end": "assets/시엘/시엘_영상시작_정면_여백.png"},
 }
 
 
@@ -559,7 +580,7 @@ def section(ch):
             continue
         elif kind == "hold_en":
             out += ["Flow → **시작 칸에만** 그림, 끝 칸은 비움(매달린 채 끝남), 길이 4초. 통과하면 기획이 끝 장면을 잘라 떨어지기 시작 칸에 넣음.", "",
-                    "> 글은 사용자가 직접 쓴 것(11-30). 다래는 '옷깃 끝이 보이지 않는 점으로 당겨짐'으로 통과했지만, 이안·아리아는 그 글에서 머리 뒤(뒷깃·머리카락)가 늘어나 '곧게 떠올라 그 높이에 머묾 + 머리·장식·뒷깃 모양 그대로 + 머리 위·뒤는 빈 초록'으로 바꿈. 공통: 처음부터 힘 빠짐(웅크리기·점프 없음), 다른 것 없이 캐릭터만.", "",
+                    ("> 시엘 글은 기획이 이안·아리아 통과 글(사용자 11-30)과 같은 틀로 씀(12-01) — 성격대로 조용히 당황하고 오른손은 가슴에. 이안·아리아 사례: " if ch == "시엘" else "> 글은 사용자가 직접 쓴 것(11-30). ") + "다래는 '옷깃 끝이 보이지 않는 점으로 당겨짐'으로 통과했지만, 이안·아리아는 그 글에서 머리 뒤(뒷깃·머리카락)가 늘어나 '곧게 떠올라 그 높이에 머묾 + 머리·장식·뒷깃 모양 그대로 + 머리 위·뒤는 빈 초록'으로 바꿈. 공통: 처음부터 힘 빠짐(웅크리기·점프 없음), 다른 것 없이 캐릭터만.", "",
                     "| 시작 칸에 | 끝 칸에 |", "|---|---|", f"| {img(start,'시작')} | (비움) |", ""] + ((["**A판 — 인형뽑기 집게가 보임**(사용자 11-30 '인형뽑기처럼 들어 올린 걸로 하면 날개는 안 나오고 매달린 느낌도 날 듯 — 손으로 들어 올린다·떠오른다 때문인 듯'). 집게가 영상에 남음 → 앱에선 끌 때 집게가 같이 보이고, 착지 첫 장에서 집게가 열리며 빠져야 함.", "", "```", DRAG_EN[ch], "```", "",
                      "**B판 — 같은 인형뽑기 느낌, 집게는 안 그림**(옷깃이 집힌 듯 뾰족하게 당겨짐만). 집게가 남지 않아 앱에 그대로 씀. 다만 '보이지 않는 것에 들림'이라 날개가 다시 나올 수 있음.", "", "```", DRAG_EN[ch + "B"], "```", ""]) if ch + "B" in DRAG_EN else ["```", DRAG_EN[ch], "```", ""])
         elif kind == "hold":
