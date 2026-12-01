@@ -123,7 +123,7 @@ def test_mapping_matches_plan_table():
     assert idx("pet_in") == list(range(12)) and set(idx("pet_loop")) == set(range(12, 25)) and idx("pet_out") == list(range(25, 40))
     assert idx("drag_in") == list(range(17)) and idx("drag") == list(range(17, 33))
     assert CB.anims["fall"][0] == ("land_12",) and idx("land") == list(range(13, 40))
-    assert idx("crouch") == list(range(28)) and idx("sit_loop") == list(range(28, 40))
+    assert idx("crouch") == list(range(28)) and idx("sit_loop") == [i for i in range(28, 40) if i != 34]
     assert not CB.walk_faces_left and CB.notice_holds and not CB.click_talks
     assert CB.idle_states == ("lookup", "bird") and CB.idle_laps == (1, 1)
     bow, kneel = mo.of("시엘")
@@ -253,8 +253,8 @@ def test_lines_cover_every_situation_like_ian():
 
 
 def test_corner_sit_loop_is_slow_like_starline_and_lena():
-    """사용자 12-01(후보 46637040643) '시엘 구석 앉기 고개가 너무 빨리 움직여': 고개를 좌우로 크게 움직이는 12장이라 한 바퀴 3.0초
-    (장 0.25초 — Starline·레나와 같은 길이), 그림·순서 그대로."""
+    """사용자 12-01(후보 46637040643) '시엘 구석 앉기 고개가 너무 빨리 움직여': 장 0.25초. 그다음 '고개 오른쪽 끝까지 안 넘어가게
+    한 프레임만 빼면' — 머리가 가장 오른쪽인 34번만 뺀 11장(2.75초), 나머지 그림·순서 그대로."""
     frames, times, loop = CB.anims["sit_loop"]
-    assert loop and list(frames) == [f"crouch_{i}" for i in range(28, 40)] and sum(times) >= 2.8
-    assert abs(sum(times) - sum(br.STARLINE.anims["sit_loop"][1])) < 0.05 or abs(sum(times) - 3.0) < 0.05
+    assert loop and list(frames) == [f"crouch_{i}" for i in range(28, 40) if i != 34]
+    assert set(times) == {0.25} and abs(sum(times) - 2.75) < 1e-9

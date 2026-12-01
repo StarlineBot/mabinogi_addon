@@ -518,8 +518,8 @@ CIEL_V_ANIMS = {
     "land": (*_v("land", range(13, 40)), False),         # 착지 → 섬(27장 2.7초)
     "crouch": (*_v("crouch", range(28)), False),
     # 앉아 있기: 고개를 좌우로 크게(머리 21 저장 px) 움직이는 장이라 0.1초면 빨라 보임(사용자 12-01 '고개가 너무 빨리 움직여')
-    # → 장 0.25초, 한 바퀴 3.0초(Starline·레나와 같음). 그림·순서 그대로
-    "sit_loop": (tuple(f"crouch_{i}" for i in range(28, 40)), (0.25,) * 12, True),
+    # → 장 0.25초. 고개가 오른쪽 끝까지 가는 34번은 뺌(사용자 12-01 '오른쪽 끝까지 안 넘어가게 한 프레임만 빼면') — 11장 2.75초
+    "sit_loop": (tuple(f"crouch_{i}" for i in range(28, 40) if i != 34), (0.25,) * 11, True),
     "sit_notice": (("crouch_28",), (1.2,), False),      # 그때 장 그대로(notice_holds)
     "rise": (*_v("rise", range(40)), False),
 }

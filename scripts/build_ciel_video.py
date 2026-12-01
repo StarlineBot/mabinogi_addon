@@ -21,7 +21,7 @@ from scripts.build_outfit_frames import APP_ROOT, ASSETS
 
 SRC = ASSETS / "시엘" / "영상" / "원본크기"
 OUT = APP_ROOT / "시엘"
-KEEP = {"card.png", "lines.json"}
+KEEP = {"card.png", "frame.png", "frame.json", "lines.json"}
 WEBP_QUALITY = 90
 # 앱 이름 앞부분 → (소스 폴더, 쓸 장 번호, 기준 장 — 그 장 발을 서 있기 발 자리에)
 FOLDERS = {
@@ -33,7 +33,8 @@ FOLDERS = {
     "pet": ("C9_쓰다듬기", range(40), 0),
     "drag": ("C10_끌기", range(33), 0),                 # 0~16 들려 올라감 한 번 → 17~32 대롱 반복(32→17 차 12.0 < 이웃 21.3)
     "land": ("C11_떨어지기착지", range(12, 40), 39),     # 12 = 무릎 접고 떨어지는 장(0~11 끌기 끝 자세·뜨기 — 안 씀), 13~ 착지 → 섬
-    "crouch": ("C12_구석앉기", range(40), 0),           # 0~27 앉기, 28~39 앉아 있기 반복(39→28 차 10.7 < 이웃 18.2)
+    # 0~27 앉기, 28~39 앉아 있기 반복(39→28 차 10.7 < 이웃 18.2) — 고개가 오른쪽 끝까지 가는 34번은 안 씀(사용자 12-01)
+    "crouch": ("C12_구석앉기", [i for i in range(40) if i != 34], 0),
     "rise": ("C13_구석에서일어나기", range(40), 39),
     "motion_bow": ("C14_호감도25_왕족식인사", range(40), 0),         # 호감도 25 왕족식 인사(가장 깊이 숙인 15번)
     "motion_kneel": ("C15_호감도75_무릎꿇고손내밀기", range(40), 0),  # 호감도 75 무릎 꿇고 손 내밀기(손 내민 20번)
