@@ -345,11 +345,13 @@ def add_hairbow(frame: np.ndarray, donor: np.ndarray, color_ref: np.ndarray) -> 
 
 
 def apply_summer_hairbow(frames: dict, folder: str, _key: str) -> dict:
-    """티셔츠(같은 캐릭터 폴더의 tshirt, 앱 결과물)에서 리본을 옮김 — tshirt가 먼저 빌드됨(OUTFITS 순서)."""
+    """티셔츠 차림(예전 시트판 앱 결과물)에서 리본을 옮김. 티셔츠 차림이 영상판(기획 12-01)으로 바뀌어 앱 폴더엔 그 PNG가 없음 →
+    옮겨 쓰던 6장을 docs/.../가벼운 여름 드레스/리본_티셔츠/에 그대로 둠(다시 빌드해도 같은 결과)."""
     from pathlib import Path
 
     from mabinogi_addon import image_io
-    donor_dir = Path(__file__).resolve().parents[1] / "src/mabinogi_addon/assets/characters" / folder / "outfits" / "tshirt"
+    donor_dir = (Path(__file__).resolve().parents[1] / "docs/characters/assets" / folder / "의상" / "가벼운 여름 드레스"
+                 / "리본_티셔츠")
     out = dict(frames)
     for name in HAIRBOW_FRAMES:
         donor = image_io.imread(donor_dir / f"{HAIRBOW_DONOR.get(name, name)}.png", cv2.IMREAD_UNCHANGED)

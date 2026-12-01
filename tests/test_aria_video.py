@@ -1,5 +1,5 @@
 """아리아 영상판(기획 11-29 — docs/status.md 아리아 '원본크기'): 원본크기 30장 0.1초, 그리기 배율은 Starline·다래·레나와 같음,
-착장은 예전 시트 그림 그대로. 호감도 75 화관 2차 영상·구석 두 번째 자세(옆으로 앉기)도(기획 11-29)."""
+착장 여름 드레스는 예전 시트 그림 그대로, 티셔츠 차림은 영상판(기획 12-01). 호감도 75 화관 2차 영상·구석 두 번째 자세(옆으로 앉기)도(기획 11-29)."""
 from __future__ import annotations
 
 import json
@@ -154,19 +154,53 @@ def test_corner_has_one_sitting_pose_for_now():
         assert b.frame(t + 0.01).startswith("rise_")
 
 
-def test_outfits_keep_sheet_pictures_and_profile():
+def test_summer_dress_keeps_sheet_pictures_and_profile():
     _app()
     from mabinogi_addon.ui import pet_window as pw
 
     assert br.profile_for("아리아") is AB and br.profile_for("아리아", True) is br.ARIA_SHEET
-    for outfit in ("tshirt", "summer_dress"):
-        frames = pw.load_frames("아리아", outfit=outfit)
-        assert isinstance(frames, dict)
-        names = {n for f, _t, _l in br.ARIA_SHEET.anims.values() for n in f}
-        assert names <= set(frames) and "motion_wreath_7" in frames and "motion_water_7" in frames
-        assert mo.unlocked("아리아", 100, frames, True) == {"motion_water": 1.0, "motion_wreath": 1.0}
+    frames = pw.load_frames("아리아", outfit="summer_dress")
+    assert isinstance(frames, dict)
+    names = {n for f, _t, _l in br.ARIA_SHEET.anims.values() for n in f}
+    assert names <= set(frames) and "motion_wreath_7" in frames and "motion_water_7" in frames
+    assert mo.unlocked("아리아", 100, frames, True) == {"motion_water": 1.0, "motion_wreath": 1.0}
     base = pw.load_frames("아리아")
     assert isinstance(base, pw.LazyFrames) and base.frame_h == br.ARIA_STAND_H and set(base) == _used()
+
+
+def test_tshirt_is_video_outfit_with_every_base_frame():
+    """기획 12-01(다래 프릴·레나 연구실과 같은 방식): 티셔츠 차림 = 기본 옷 영상과 같은 장 이름·놓는 규칙의 한 벌.
+    기본 아리아 장 중 빠진 것 0, 예전 시트 장·PNG는 card.png만, 기본 영상 프로필·모션(물주기·화관 23번 2.0초 그대로)."""
+    _app()
+    from mabinogi_addon.ui import pet_window as pw
+
+    shirt = AA / "outfits" / "tshirt"
+    assert pw.video_outfit("아리아", "tshirt") and not pw.dressed("아리아", "tshirt")
+    assert {p.stem for p in shirt.glob("*.webp")} == {p.stem for p in AA.glob("*.webp")}
+    assert sorted(p.name for p in shirt.glob("*.png")) == ["card.png"]
+    frames = pw.load_frames("아리아", outfit="tshirt")
+    assert isinstance(frames, pw.LazyFrames) and set(frames) == _used()
+    assert all(frames._paths[n].parent == shirt for n in frames._paths)
+    assert br.profile_for("아리아", pw.dressed("아리아", "tshirt")) is AB
+    assert mo.unlocked("아리아", 100, frames, False) == {"motion_water": 1.0, "motion_wreath": 1.0}
+
+
+def test_tshirt_same_size_as_base_and_hair_matches_stand():
+    """티셔츠 차림 인물 키가 기본 옷과 같은 장끼리 ±2%(원본크기 둘레가 묶음마다 다르면 서기·착지 사이에서 커졌다 작아짐 — 12-01),
+    머리색은 동작 폴더마다 서기에(ΔE < 3)."""
+    from scripts import build_aria_video as a
+    from scripts.color_parts import PARTS
+    from scripts.sheet_colors import report
+
+    read = lambda d, n: cv2.imdecode(np.fromfile(str(d / f"{n}.webp"), np.uint8), cv2.IMREAD_UNCHANGED)   # noqa: E731
+    refs = ["stand_0", "land_39", "drag_0", "hair_0", "crouch_0", "rise_29", "motion_water_0", "motion_wreath_29", "talk_a_base_0"]
+    for name in refs:
+        k = _alpha_h(read(a.TSHIRT_OUT, name)) / _alpha_h(read(a.OUT, name))
+        assert abs(k - 1) <= 0.02, (name, round(k, 3))
+    stand = read(a.TSHIRT_OUT, "stand_0")
+    for name in [f"{k}_{v[1][0]}" for k, v in a.FOLDERS.items()] + ["talk_a_base_0", "talk_b_base_0"]:
+        hair = report({name: read(a.TSHIRT_OUT, name)}, stand, PARTS["아리아"])[name][0]
+        assert hair is None or hair < 3, (name, hair)
 
 
 def test_lazy_frames_memory_like_starline():
@@ -187,3 +221,4 @@ def test_lazy_frames_memory_like_starline():
 def test_qa_frame_check_passes():
     from scripts.qa_frame_check import check
     assert check("아리아") == []
+    assert check("아리아", "tshirt") == []

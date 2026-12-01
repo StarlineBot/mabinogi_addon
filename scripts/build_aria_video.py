@@ -7,7 +7,9 @@
   나(A6, 두 손 모음) 입 다문 8번 몸에 12·14번 입.
 - 놓는 자리(anchors.json): 기준 장 발 = 서 있기 발.
 - 호감도 75 화관은 2차 영상(A15, 기획 11-29)으로 다시 넣음. 착장은 예전 그대로.
-- 착장(티셔츠·여름 드레스) 그림·card.png·frame.png·frame.json·lines.json은 그대로, 예전 기본 옷 PNG는 지움.
+- 착장 여름 드레스 그림·card.png·frame.png·frame.json·lines.json은 그대로, 예전 기본 옷 PNG는 지움.
+- 착장 '티셔츠 차림'(기획 12-01, 다래 프릴·레나 연구실과 같은 방식): 기본 옷 원본크기와 같은 이름·틀·배율·장 수 →
+  build(TSHIRT_SRC, TSHIRT_OUT, {"card.png"}, colors=True). 끌기·물주기·화관은 옷 입은 그림으로 새로 만든 영상(장 쓰임은 같음).
 """
 from __future__ import annotations
 
@@ -51,31 +53,56 @@ TALKS = {
 DRAW_SCALE: dict = {}
 
 
-def _src(folder: str, index: int) -> np.ndarray:
-    image = imread(SRC / folder / f"{index:02d}.png", cv2.IMREAD_UNCHANGED)
+def _src(folder: str, index: int, src=None) -> np.ndarray:
+    image = imread((src or SRC) / folder / f"{index:02d}.png", cv2.IMREAD_UNCHANGED)
     if image is None:
         raise SystemExit(f"{folder}/{index:02d}.png가 없어요")
     return image
 
 
-def frames() -> dict[str, np.ndarray]:
-    out: dict[str, np.ndarray] = {f"stand_{i}": imread(SRC / f"stand_{i:02d}.png", cv2.IMREAD_UNCHANGED) for i in range(30)}
+def _sources(src) -> dict[str, list[tuple[str, np.ndarray]]]:
+    """색 맞추기 무리(동작 폴더) → [(앱 장 이름, 원본 그림)] — 말하기는 몸·입·고르기 원본(입 합성 전, 이름 '@번호')."""
+    out = {"stand": [(f"stand_{i}", imread(src / f"stand_{i:02d}.png", cv2.IMREAD_UNCHANGED)) for i in range(30)]}
     for prefix, (folder, indices, _ref) in FOLDERS.items():
-        out.update({f"{prefix}_{i}": _src(folder, i) for i in indices})
-    for prefix, (folder, _ref, body_i, mouths, picks, mbox, ebox) in TALKS.items():
-        body = _src(folder, body_i)
+        out[prefix] = [(f"{prefix}_{i}", _src(folder, i, src)) for i in indices]
+    for prefix, (folder, _ref, body_i, mouths, picks, _mbox, _ebox) in TALKS.items():
+        used = sorted({body_i, *mouths.values(), *picks.values()})
+        out[prefix] = [(f"@{i}", _src(folder, i, src)) for i in used]
+    return out
+
+
+def recolor(sources: dict) -> dict:
+    """동작 폴더마다 머리·피부를 서 있기(stand_00)에 맞춤(시트 색 맞추기, 부위 color_parts '아리아', 옷은 그대로) —
+    폴더 첫 장에서 잰 차이를 그 폴더 모든 장에 같게(다래 프릴·레나 연구실과 같은 규칙)."""
+    from scripts.color_parts import PARTS
+    from scripts.sheet_colors import harmonize
+    stand = sources["stand"][0][1]
+    frames = {k: [im for _n, im in v] for k, v in sources.items()}
+    groups = {(k, i): (k, 0) for k, v in frames.items() for i in range(1, len(v))}
+    fixed = harmonize(frames, stand, PARTS["아리아"], groups)
+    return {k: [(n, im) for (n, _old), im in zip(sources[k], fixed[k])] for k in sources}
+
+
+def frames(src=None, colors: bool = False) -> dict[str, np.ndarray]:
+    sources = _sources(src or SRC)
+    if colors:
+        sources = recolor(sources)
+    out: dict[str, np.ndarray] = {n: im for k, items in sources.items() if k not in TALKS for n, im in items}
+    for prefix, (_folder, _ref, body_i, mouths, picks, mbox, ebox) in TALKS.items():
+        talk = {int(n[1:]): im for n, im in sources[prefix]}
+        body = talk[body_i]
         out[f"{prefix}base_0"] = body
         out[f"{prefix}blink_0"] = body   # 말하며 깜빡이는 장 없음 — base 그대로
         for key, index in mouths.items():
-            out[f"{prefix}{key}_0"] = mouth_on(body, _src(folder, index), mbox, ebox)
-        out.update({f"{prefix}{key}_0": _src(folder, index) for key, index in picks.items()})
+            out[f"{prefix}{key}_0"] = mouth_on(body, talk[index], mbox, ebox)
+        out.update({f"{prefix}{key}_0": talk[index] for key, index in picks.items()})
     missing = [n for n, im in out.items() if im is None]
     if missing:
         raise SystemExit(f"소스가 없어요: {missing}")
     return out
 
 
-def anchors(made: dict[str, np.ndarray]) -> dict[str, tuple[int, int]]:
+def anchors(made: dict[str, np.ndarray], src=None) -> dict[str, tuple[int, int]]:
     """장 이름 → 놓는 오프셋(저장 px)."""
     sy, sx = foot(made["stand_0"])
 
@@ -86,13 +113,13 @@ def anchors(made: dict[str, np.ndarray]) -> dict[str, tuple[int, int]]:
     by_prefix: dict[str, tuple[int, int]] = {}
     for prefix, (folder, indices, ref) in FOLDERS.items():
         if isinstance(ref, int):
-            by_prefix[prefix] = to_stand(_src(folder, ref))
+            by_prefix[prefix] = to_stand(_src(folder, ref, src))
         else:   # 걷기: 기준 장 없음 — 발 평균을 서 있기 발 자리에
-            feet = [foot(_src(folder, i)) for i in indices]
+            feet = [foot(_src(folder, i, src)) for i in indices]
             fy, fx = float(np.mean([f[0] for f in feet])), float(np.mean([f[1] for f in feet]))
             by_prefix[prefix] = (round(sx - fx), round(fy - sy))
     for prefix, (folder, ref, *_rest) in TALKS.items():
-        by_prefix[prefix] = to_stand(_src(folder, ref))
+        by_prefix[prefix] = to_stand(_src(folder, ref, src))
     out: dict[str, tuple[int, int]] = {}
     for name in made:
         talk = next((p for p in TALKS if name.startswith(p)), None)
@@ -102,26 +129,38 @@ def anchors(made: dict[str, np.ndarray]) -> dict[str, tuple[int, int]]:
     return out
 
 
-def main() -> None:
-    made = frames()
-    for old in [*OUT.glob("*.png"), *OUT.glob("*.webp")]:
-        if old.name not in KEEP:
+def build(src=None, out=None, keep=KEEP, colors: bool = False, label: str = "아리아") -> None:
+    """src(원본크기 폴더) → out(앱 폴더). 기본 옷: build(), 착장: build(TSHIRT_SRC, TSHIRT_OUT, {"card.png"}, colors=True)."""
+    src, dest = src or SRC, out or OUT
+    made = frames(src, colors)
+    for old in [*dest.glob("*.png"), *dest.glob("*.webp")]:
+        if old.name not in keep:
             old.unlink()
     for name, image in sorted(made.items()):
         quality = 101 if name.startswith("talk_") else WEBP_QUALITY   # 말하기는 무손실(입만 바뀌는 장끼리 몸 픽셀 같게)
         ok, data = cv2.imencode(".webp", image, [cv2.IMWRITE_WEBP_QUALITY, quality])
         if not ok:
             raise SystemExit(f"{name} WebP로 못 바꿨어요")
-        (OUT / f"{name}.webp").write_bytes(data.tobytes())
-    table = {name: list(v) for name, v in sorted(anchors(made).items()) if v != (0, 0)}
-    (OUT / "anchors.json").write_text(json.dumps(table, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        (dest / f"{name}.webp").write_bytes(data.tobytes())
+    table = {name: list(v) for name, v in sorted(anchors(made, src).items()) if v != (0, 0)}
+    (dest / "anchors.json").write_text(json.dumps(table, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     stand_h = int(made["stand_0"].shape[0])
     meta = {"standH": stand_h, **({"drawScale": DRAW_SCALE} if DRAW_SCALE else {})}
-    (OUT / "frames.json").write_text(json.dumps(meta) + "\n", encoding="utf-8")
+    (dest / "frames.json").write_text(json.dumps(meta) + "\n", encoding="utf-8")
     from mabinogi_addon.character import brain
     from scripts.drag_steady import steady
-    steady(OUT, brain.ARIA)   # 잡을 때 위로 튀지 않게(사용자 11-30) — 끌기 장 세로값만
-    print("아리아", len(made), "anchors", sorted({tuple(v) for v in table.values()}))
+    steady(dest, brain.ARIA)   # 잡을 때 위로 튀지 않게(사용자 11-30) — 끌기 장 세로값만(착장도 같은 장 이름)
+    print(label, len(made), "anchors", sorted({tuple(v) for v in table.values()}))
+
+
+# 착장 '티셔츠 차림'(기획 12-01, QA 11-30 '아리아 50착장까지 한번에'): 기본 옷 영상과 같은 폴더 구조·틀·배율·장 수
+TSHIRT_SRC = ASSETS / "아리아" / "의상" / "티셔츠 차림" / "원본크기"
+TSHIRT_OUT = OUT / "outfits" / "tshirt"
+
+
+def main() -> None:
+    build()
+    build(TSHIRT_SRC, TSHIRT_OUT, {"card.png"}, colors=True, label="아리아 티셔츠 차림")
 
 
 if __name__ == "__main__":

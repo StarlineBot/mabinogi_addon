@@ -15,7 +15,7 @@ from mabinogi_addon.character import brain as br
 from scripts.drag_steady import head_lift
 
 CHARS = Path(__file__).resolve().parents[1] / "src/mabinogi_addon/assets/characters"
-CASES = [("다래", br.DARE, ""), ("다래", br.DARE, "frill_pajama"), ("아리아", br.ARIA, ""), ("이안", br.IAN, "")]
+CASES = [("다래", br.DARE, ""), ("다래", br.DARE, "frill_pajama"), ("아리아", br.ARIA, ""), ("아리아", br.ARIA, "tshirt"), ("이안", br.IAN, "")]
 
 
 def _folder(char, outfit):

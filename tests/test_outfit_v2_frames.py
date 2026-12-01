@@ -240,14 +240,6 @@ def test_ian_vest_badge_on_every_front_frame():
     assert BADGE_BOX[2] > 0
 
 
-def test_aria_tshirt_redrawn_walk_height_matches_stand():
-    """기획 11-26 다시 그린 티셔츠 걷기: 키 중앙값 ÷ 그 옷 stand_0 1.00~1.02."""
-    folder = CHARS / "아리아" / "outfits" / "tshirt"
-    heights = sorted(_read(folder / f"walk_{i}.png").shape[0] for i in range(8))
-    ratio = (heights[3] + heights[4]) / 2 / _read(folder / "stand_0.png").shape[0]
-    assert 1.0 <= ratio <= 1.02, ratio
-
-
 def test_aria_summer_dress_talk_ribbon_present():
     """사용자 11-26(후보 #342): 여름 드레스 말하기 때 가슴 아래 주황 리본이 사라짐 → talk_a_mid는 talk_a_emph_0 리본을 붙임
     (scripts/outfit_fixes.add_ribbon). 팔짱 장은 매듭이 팔 뒤·꼬리만 팔 아래로 보이고, talk_happy_0은 손 사이로 매듭이 보이는 게 원래 그림."""

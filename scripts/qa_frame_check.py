@@ -113,7 +113,7 @@ def _stand_h(directory: Path) -> float:
 
 
 def source_map(folder: str, outfit: str = "") -> dict[str, Path]:
-    """앱 장 이름 → 기획 원본 파일(빌드 스크립트 표 그대로). Starline·다래 영상판, 영상판 착장(다래 frill_pajama·레나 lab)."""
+    """앱 장 이름 → 기획 원본 파일(빌드 스크립트 표 그대로). Starline·다래 영상판, 영상판 착장(다래 frill_pajama·레나 lab·아리아 tshirt)."""
     if folder == "다래":
         from scripts import build_dare_video as d
         src = {"frill_pajama": d.FRILL_SRC}.get(outfit, d.SRC)
@@ -133,12 +133,13 @@ def source_map(folder: str, outfit: str = "") -> dict[str, Path]:
         return {k: v for k, v in out.items() if v.is_file()}
     if folder == "아리아":
         from scripts import build_aria_video as a
-        out = {f"stand_{i}": a.SRC / f"stand_{i:02d}.png" for i in range(30)}
+        src = {"tshirt": a.TSHIRT_SRC}.get(outfit, a.SRC)
+        out = {f"stand_{i}": src / f"stand_{i:02d}.png" for i in range(30)}
         for prefix, (sub, indices, _ref) in a.FOLDERS.items():
-            out.update({f"{prefix}_{i}": a.SRC / sub / f"{i:02d}.png" for i in indices})
+            out.update({f"{prefix}_{i}": src / sub / f"{i:02d}.png" for i in indices})
         for prefix, (sub, _ref, body, _m, picks, _mb, _eb) in a.TALKS.items():
-            out[f"{prefix}base_0"] = a.SRC / sub / f"{body:02d}.png"
-            out.update({f"{prefix}{k}_0": a.SRC / sub / f"{i:02d}.png" for k, i in picks.items()})
+            out[f"{prefix}base_0"] = src / sub / f"{body:02d}.png"
+            out.update({f"{prefix}{k}_0": src / sub / f"{i:02d}.png" for k, i in picks.items()})
         return {k: v for k, v in out.items() if v.is_file()}
     if folder == "레나":
         from scripts import build_lena_video as e

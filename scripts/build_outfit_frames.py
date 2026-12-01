@@ -31,8 +31,8 @@ ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "docs" / "characters" / "assets"
 APP_ROOT = ROOT / "src" / "mabinogi_addon" / "assets" / "characters"
 # (캐릭터 폴더, 옷 key) → (옷 이름 폴더, 색 기준 프레임)
-OUTFITS = {("이안", "vest_tie"): ("넥타이 조끼", "stand_1"), ("아리아", "tshirt"): ("티셔츠 차림", "stand_0"),
-           # 다래 프릴 잠옷·레나 연구실 차림은 영상판(scripts/build_dare_video·build_lena_video, 기획 11-30)
+OUTFITS = {("이안", "vest_tie"): ("넥타이 조끼", "stand_1"),
+           # 다래 프릴 잠옷·레나 연구실 차림·아리아 티셔츠 차림은 영상판(scripts/build_dare_video·build_lena_video·build_aria_video, 기획 11-30·12-01)
            ("이안", "guild_uniform"): ("길드 고위 정복", "stand_1"), ("아리아", "summer_dress"): ("가벼운 여름 드레스", "stand_0"),
            ("다래", "white_offshoulder"): ("하얀 오프숄더 프릴 원피스", "stand_0"), ("레나", "red_dress"): ("빨간 원피스", "stand_0")}
 # 옷마다 템플릿(폴더, 열, 행, 시트 크기, 칸마다 머리 맞춤). 기본 = 옛 전체프레임(4×4, 960×1320), 키 비율만.
@@ -54,7 +54,6 @@ FRAME_COPY: dict = {}   # 다래 오프숄더 drag_0 임시 복사는 전체 다
 # 기획이 다시 그려 앱 크기로 맞춘 칸(배경 정리·기본 옷 같은 칸 키 × 머리 맞춤, 11-26) — 템플릿 칸 대신 그대로 넣고 색 맞추기만 같이
 OVERRIDES = {
     ("이안", "guild_uniform"): ("모션별/다시_앱크기", tuple(f"drag_{i}" for i in range(4))),
-    ("아리아", "tshirt"): ("다시_앱크기", None),            # 전체 다시 그림(사용자 확인 11-26) — v2 81장, 옛 79칸·걷기_v2·끌기/착지 덮어쓰기 대신
     ("다래", "white_offshoulder"): ("다시_앱크기", None),   # 전체 다시 그림(사용자 확인 11-26) — 폴더의 75장 전부
     ("아리아", "summer_dress"): ("다시_앱크기", None),      # 전체 다시 그림(사용자 확인 11-26) — 81장, 모자라 기본 같은 장 키 비율로 이미 맞춘 크기
     ("레나", "red_dress"): ("다시_앱크기", None),           # 전체 다시 그림(사용자 확인 11-26) — 65장, 검정 배경은 기획이 뺌
