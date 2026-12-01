@@ -61,6 +61,7 @@ jobs:
       APP_VERSION: ${{ needs.request.outputs.version }}
       OPENCV_FOR_THREADS_NUM: '1'
       QT_QPA_PLATFORM: offscreen
+      UV_LINK_MODE: copy   # venv에 실제 파일(0.64.1: 캐시 링크 상태로 빌드돼 Qt 플러그인이 빠짐)
     steps:
       - uses: actions/checkout@v4
         with:
@@ -167,6 +168,7 @@ jobs:
       APP_VERSION: ${{ needs.request.outputs.version }}
       RELEASE_MODE: ${{ inputs.mode }}
       OPENCV_FOR_THREADS_NUM: '1'
+      UV_LINK_MODE: copy   # venv에 실제 파일 — PySide6 훅이 Qt 플러그인을 모으게(0.64.1 켜지지 않는 exe)
     steps:
       - uses: actions/checkout@v4
         with:
