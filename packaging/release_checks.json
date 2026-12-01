@@ -1,8 +1,8 @@
 {
-  "version": "0.64.1",
+  "version": "0.64.2",
   "tests": [
     "tests/test_character.py",
-    "tests/test_ciel_video.py",
+    "tests/test_character_tab_layout.py",
     "tests/test_release_candidate.py",
     "tests/test_release_checks.py",
     "tests/test_release_notes.py",
@@ -10,31 +10,25 @@
     "tests/test_windows_ci.py"
   ],
   "coverage": {
-    "src/mabinogi_addon/assets/characters/시엘/lines.json": {
+    "src/mabinogi_addon/ui/character_tab.py": {
       "tests": [
-        "tests/test_ciel_video.py"
-      ],
-      "reason": "시엘 목소리 다시 녹음(사용자 12-01 '이안 목소리를 시엘에 — 이안은 그대로 두고 시엘만 교체', 기획 3095f8f2): sounds/부드러운 남성 14개를 이안 화자 Adam 새 녹음으로, 부드러운 남성2 폴더 정리, 시엘 lines 전장의 서곡 연장2 '전장의 서곡이 끝나 버려요!'"
-    },
-    "src/mabinogi_addon/assets/sounds/부드러운 남성/인사.mp3": {
-      "tests": [
-        "tests/test_ciel_video.py",
+        "tests/test_character_tab_layout.py",
         "tests/test_character.py"
       ],
-      "reason": "시엘 목소리 다시 녹음(사용자 12-01 '이안 목소리를 시엘에 — 이안은 그대로 두고 시엘만 교체', 기획 3095f8f2): sounds/부드러운 남성 14개를 이안 화자 Adam 새 녹음으로, 부드러운 남성2 폴더 정리, 시엘 lines 전장의 서곡 연장2 '전장의 서곡이 끝나 버려요!'"
+      "reason": "호감도 바 트랙 둘레 1px(사용자 12-01 '밝은 테마에서 호감도 바가 안 보여 — 바 테두리 선만'): HOVER_TRACK_EDGE 반투명 어두운 회색, 크기·위치·채움 그대로"
     },
-    "tests/test_ciel_video.py": {
+    "tests/test_character_tab_layout.py": {
       "tests": [
-        "tests/test_ciel_video.py"
+        "tests/test_character_tab_layout.py"
       ],
-      "reason": "새 녹음 팩·문장 짝·부드러운 남성2 없음"
+      "reason": "트랙 둘레 선(라이트·어두운) 테스트"
     },
     "src/mabinogi_addon/assets/release_notes.md": {
       "tests": [
         "tests/test_release_notes.py",
         "tests/test_release_notes_trigger.py"
       ],
-      "reason": "v0.64.1 노트"
+      "reason": "v0.64.2 노트"
     },
     "packaging/release_checks.json": {
       "tests": [
@@ -42,13 +36,13 @@
         "tests/test_release_candidate.py",
         "tests/test_windows_ci.py"
       ],
-      "reason": "0.64.1 검사 경계"
+      "reason": "0.64.2 검사 경계"
     },
     "tests/test_release_checks.py": {
       "tests": [
         "tests/test_release_checks.py"
       ],
-      "reason": "0.64.1 현재 경계 계약"
+      "reason": "0.64.2 현재 경계 계약"
     }
   }
 }

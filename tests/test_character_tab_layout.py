@@ -86,3 +86,43 @@ def test_hover_bar_drawn_on_frame_layer(app, cfg):
     cx, cy = int(bar.left() + bar.width() * 0.3), int(bar.center().y())
     assert before.pixelColor(cx, cy) != after.pixelColor(cx, cy)   # 바 채움이 보임
     tab.close()
+
+
+@pytest.mark.parametrize("dark", [False, True], ids=["라이트", "어두운"])
+def test_bar_track_has_edge_line_on_white_card(app, cfg, dark, monkeypatch):
+    """사용자 12-01 '밝은 테마에서 호감도 바가 안 보여 — 바 테두리 선만': 흰 바탕 카드(시엘)에서 빈 트랙(호감도 0) 둘레 1px 선이
+    선을 뺀 그림과 달리 보이고 흰 트랙보다 어두움 — 라이트·어두운 테마 모두. 크기·위치는 그대로."""
+    from PySide6.QtGui import QColor
+
+    from mabinogi_addon.ui import character_tab as ct
+    from mabinogi_addon.ui import theme
+
+    def shot():
+        tab = ct.CharacterTab()
+        tab.resize(900, 1200)
+        tab.show()
+        app.processEvents()
+        card = next(c for c in tab.cards if c.character is roster.CIEL)
+        card.set_affinity(0)
+        card.enterEvent(None)
+        app.processEvents()
+        image = tab.grab().toImage()
+        bar = card.bar_rect(card.card_rect()).translated(card.mapTo(tab, card.rect().topLeft()).toPointF())
+        tab.close()
+        return image, bar
+
+    if dark:
+        theme.apply_theme("custom", {"background": "#1f2125", "accent": "#10a37f", "content": "auto"})
+    try:
+        image, bar = shot()
+        monkeypatch.setattr(ct, "HOVER_TRACK_EDGE", QColor(0, 0, 0, 0))
+        plain, _ = shot()
+    finally:
+        theme.apply_theme("light")
+    x = int(bar.left() + bar.width() * 0.6)
+    track_top = int(bar.center().y() - ct.HOVER_TRACK_H / 2)
+    inside = image.pixelColor(x, track_top + ct.HOVER_TRACK_H // 2)
+    assert inside.lightness() > 240                               # 흰 트랙
+    for y in (track_top - 1, track_top + ct.HOVER_TRACK_H):        # 위·아래 둘레 줄
+        line, without = image.pixelColor(x, y), plain.pixelColor(x, y)
+        assert line != without and inside.lightness() - line.lightness() >= 30, (y, line.name(), without.name())
