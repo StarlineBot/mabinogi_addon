@@ -67,7 +67,7 @@
         "tests/test_release_notes.py",
         "tests/test_release_notes_trigger.py"
       ],
-      "reason": "v0.65.0 노트(0.64.3 섹션 합침 — 게시 전) · 알림 차례로"
+      "reason": "v0.65.0 노트(0.64.3 섹션 합침 — 게시 전) · 알림 차례로 · 에린 시각 인용 줄 뺌"
     },
     "packaging/release_checks.json": {
       "tests": [
@@ -87,20 +87,20 @@
       "tests": [
         "tests/test_erinn_time.py"
       ],
-      "reason": "에린 시각(기획 12-02 — docs/pet-game-awareness-spec.md 1절, 알파 계산만): erinn_time.py, 게임 위 정보 'erinn' 항목(현재 시각 뒤, 기본 꺼짐, 24시간·분까지) · ERINN_OFFSET_SECONDS 45(사용자 12-02 실측 — 게임보다 현실 45초 늦음)"
+      "reason": "에린 시각(기획 12-02 — docs/pet-game-awareness-spec.md 1절, 알파 계산만): erinn_time.py, 게임 위 정보 'erinn' 항목(현재 시각 뒤, 기본 꺼짐, 24시간·분까지) · ERINN_OFFSET_SECONDS 45(사용자 12-02 실측 — 게임보다 현실 45초 늦음) · 사용자 12-02 (나): 게임 위 정보에서 에린 시각 항목 뺌 — 계산(erinn_hm·보정 45초)·is_night만 앱 안에(나중에 대사 낮밤용)"
     },
     "src/mabinogi_addon/ui/optimization_controller.py": {
       "tests": [
         "tests/test_erinn_time.py",
         "tests/test_overlay_clock.py"
       ],
-      "reason": "에린 시각(기획 12-02 — docs/pet-game-awareness-spec.md 1절, 알파 계산만): erinn_time.py, 게임 위 정보 'erinn' 항목(현재 시각 뒤, 기본 꺼짐, 24시간·분까지)"
+      "reason": "사용자 12-02 (나): 게임 위 정보에서 에린 시각 항목 뺌 — 계산(erinn_hm·보정 45초)·is_night만 앱 안에(나중에 대사 낮밤용)"
     },
     "src/mabinogi_addon/ui/optimization_panel.py": {
       "tests": [
         "tests/test_overlay_metrics.py"
       ],
-      "reason": "에린 시각(기획 12-02 — docs/pet-game-awareness-spec.md 1절, 알파 계산만): erinn_time.py, 게임 위 정보 'erinn' 항목(현재 시각 뒤, 기본 꺼짐, 24시간·분까지)"
+      "reason": "사용자 12-02 (나): 게임 위 정보에서 에린 시각 항목 뺌 — 계산(erinn_hm·보정 45초)·is_night만 앱 안에(나중에 대사 낮밤용)"
     },
     "tests/test_erinn_time.py": {
       "tests": [
@@ -112,7 +112,7 @@
       "tests": [
         "tests/test_overlay_metrics.py"
       ],
-      "reason": "표시 항목에 에린 시각"
+      "reason": "사용자 12-02 (나): 게임 위 정보에서 에린 시각 항목 뺌 — 계산(erinn_hm·보정 45초)·is_night만 앱 안에(나중에 대사 낮밤용)"
     },
     "src/mabinogi_addon/character/brain.py": {
       "tests": [
