@@ -70,17 +70,19 @@ def test_current_plan_maps_every_selected_file_to_changed_code_or_shared_contrac
 
 
 def test_current_release_keeps_feature_boundaries_and_delivery_contracts():
-    """0.64.3: 업데이트 안전(시작 전 자기 점검·되돌리기·.old 늦게 정리·exe 실행 점검) + 배포 계약. (릴리즈마다 경계를 바꾼다 — 누적하지 않음)"""
+    """0.65.0: 에린 시각·보스 없으면 게임 중 돌아다니기 + 0.64.3 묶음(업데이트 안전) + 배포 계약. (릴리즈마다 경계를 바꾼다 — 누적하지 않음)"""
     root = Path(__file__).resolve().parents[1]
     plan = json.loads((root / 'packaging/release_checks.json').read_text(encoding='utf-8'))
     paths = set(plan['tests'])
     assert {
-        'tests/test_update_safety.py', 'tests/test_release_checks.py', 'tests/test_release_candidate.py',
+        'tests/test_update_safety.py', 'tests/test_erinn_time.py', 'tests/test_pet_roam_in_game.py',
+        'tests/test_release_checks.py', 'tests/test_release_candidate.py',
         'tests/test_windows_ci.py',
     } <= paths
     assert {
         'src/mabinogi_addon/__init__.py', 'src/mabinogi_addon/system/updater.py', 'src/mabinogi_addon/self_check.py',
-        '.github/workflows/windows.yml', 'src/mabinogi_addon/assets/release_notes.md', 'packaging/release_checks.json',
+        '.github/workflows/windows.yml', 'src/mabinogi_addon/erinn_time.py', 'src/mabinogi_addon/character/brain.py',
+        'src/mabinogi_addon/assets/release_notes.md', 'packaging/release_checks.json',
     } <= set(plan['coverage'])
     # The separate development entry must continue collecting the whole suite.
     regression = (root / '.github/workflows/regression.yml').read_text(encoding='utf-8')

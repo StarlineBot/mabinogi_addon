@@ -955,6 +955,10 @@ class BossTab(QWidget):
         다른 탭(체력바 저체력 알림)이 '보스전 중일 때만' 울리도록 공유하는 신호다."""
         return self._boss_present
 
+    def presence_known(self) -> bool:
+        """존재 신호를 믿을 수 있는지 — 영역이 있고 멈춤이 아닐 때(동행 캐릭터: 모르면 게임 중 늘 구석, 12-02)."""
+        return bool(self._region) and not self._paused
+
     def has_region(self) -> bool:
         """보스 체력바 영역이 등록돼 있는지(블랙박스 전투 녹화의 전제)."""
         return bool(self._region)

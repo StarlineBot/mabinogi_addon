@@ -572,6 +572,12 @@ class Brain:
     _front_since: float = 0.0
     _game_front: bool = False        # 진짜 게임 포그라운드(호감도 구석 시간은 이것만) — _front는 '빈 바닥 없음'도 포함
     _front_by_game: bool = False     # 구석으로 간 까닭이 게임이었나(빈 바닥이 없어서면 게임 대사 안 함)
+    # 보스 체력바(기획 12-02 — docs/pet-game-awareness-spec.md 2절): 창이 틱마다 넣음. None = 모름(보스 영역 없음·감지 꺼짐) → 게임 중
+    # 늘 구석(예전 그대로). False = 게임 중이어도 보스가 없으니 돌아다님, True = 구석. 게임 시작·끝 대사는 보스를 알 때 진짜 게임 전환에
+    boss: bool | None = None
+    _in_game: bool = False           # 게임 시작 대사를 한 뒤(끝 대사 짝) — 진짜 게임 포그라운드 기준
+    _real_front: bool = False
+    _real_since: float = 0.0
     _spans: tuple | None = None      # 빈 바닥(보이는 게임 화면을 뺀 x 구간) — None이면 바닥 전체
     _press: tuple[float, float] | None = None
     _grab: tuple[float, float] = (0.0, 0.0)
@@ -907,9 +913,10 @@ class Brain:
         """blocked: 보이는 게임 화면이 바닥 띠와 겹치는 x 구간(논리 px, 게임이 포그라운드가 아닐 때만 의미)."""
         events: list[tuple] = []
         self._game_front = bool(game_front)
-        spans = floor_space.free_spans(self.floor, blocked) if blocked and not game_front else None
+        corner_game = self._game_front and self.boss is not False   # 보스가 없다고 알면 게임 중에도 돌아다님(12-02)
+        spans = floor_space.free_spans(self.floor, blocked) if blocked and not corner_game else None
         self._spans = tuple(spans) if spans else None   # 빈 바닥이 없으면 아래 '구석에서 졸기'가 맡음
-        game_front = self._game_front or (spans is not None and not spans)   # 설 빈 바닥이 없으면 게임 때처럼 구석에서 졸기
+        game_front = corner_game or (spans is not None and not spans)   # 설 빈 바닥이 없으면 게임 때처럼 구석에서 졸기
         dt = 0.0 if self._last is None else max(0.0, min(0.5, now - self._last))
         self._last = now
         if self._next_idle == 0.0:
@@ -926,8 +933,10 @@ class Brain:
             self._hunt_time = 0.0
             self._pick_edge()
             self._front_by_game = self._game_front
+            if self._front_by_game and self.boss is None:
+                self._in_game = True
             if not self._dragging and self.state in STANDING:
-                if self._front_by_game:
+                if self._front_by_game and self.boss is None:   # 보스를 알면 게임 대사는 아래 진짜 게임 전환에서
                     events.append(("say", "game_enter"))
                 if self.state == "walk":  # 돌아다니던 걸음을 구석 쪽으로 바꿈(빠르기도 다시 정함)
                     self._walk_to(self.home(), now)
@@ -936,10 +945,26 @@ class Brain:
             if self.state in self.profile.sitting:
                 # 엎드려 자던 다래는 눈 비비며 일어나 앉은 뒤(6·7·8) 일어나기
                 self._go("sleep_up" if self.state in ("sleep_down", "sleep_loop") else "rise", now)
-                if self._front_by_game:
+                if self._front_by_game and self.boss is None:
                     events.append(("say", "game_exit"))
+            if self._front_by_game and self.boss is None:
+                self._in_game = False
             self._front_by_game = False
             self._schedule_walk(now)
+        # 게임 시작·끝 대사 = 진짜 게임 포그라운드 전환(보스가 없어 돌아다녀도, 12-02) — 게임 밖에선 창이 보스를 '모름'으로 넘기므로
+        # 돌아다니던 게임(구석 아님)에서 나갈 때도 이쪽이 끝 대사를 맡음
+        if self.boss is not None or (self._in_game and not self._front_by_game):
+            if self._game_front != self._real_front:
+                self._real_front, self._real_since = self._game_front, now
+            if self._real_front and not self._in_game and now - self._real_since >= FRONT_DELAY:
+                self._in_game = True
+                self._hunt_time = 0.0   # 두 시간 사냥 대사는 이번 게임부터
+                if not self._dragging and self.state in STANDING:
+                    events.append(("say", "game_enter"))
+            elif not self._real_front and self._in_game and now - self._real_since >= BACK_DELAY:
+                self._in_game = False
+                if not self._dragging:
+                    events.append(("say", "game_exit"))
 
         if self._dragging:
             return events
@@ -1020,7 +1045,8 @@ class Brain:
             elif self.state not in self.profile.sitting:
                 self._sleep_next = 0.0
 
-        if self.state in self.profile.sitting and self._game_front:   # 호감도는 진짜 게임 중일 때만(빈 바닥 없음은 안 셈)
+        # 호감도 '같이 게임하기'는 진짜 게임 중일 때만(빈 바닥 없음은 안 셈) — 보스가 없어 게임 중 돌아다닐 때도 셈(12-02)
+        if self._game_front and (self.state in self.profile.sitting or self.boss is False) and not self._dragging:
             self._corner_time += dt
             self._hunt_time += dt
             if self._corner_time >= 60.0:  # 1분마다 — 호감도(30분마다 +1·퀘스트 누적 분)는 창 쪽에서

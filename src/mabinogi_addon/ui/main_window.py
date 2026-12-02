@@ -335,7 +335,8 @@ class MainWindow(QMainWindow):
         self.boss_tab.set_presence_consumer(
             lambda: self.stat_bars_tab.has_active_alert()
             or bool(getattr(getattr(self, "blackbox_tools", None), "wants_boss_presence", lambda: False)())
-            or self._debuff_gate_wants_presence())
+            or self._debuff_gate_wants_presence()
+            or bool(getattr(getattr(self, "character_tools", None), "wants_boss_presence", lambda: False)()))
         self.skillbar_tab = SkillbarTab(self._watcher)
         self.settings_tab = SettingsTab(self._watcher)
         from .optimization_controller import OptimizationController
@@ -360,6 +361,9 @@ class MainWindow(QMainWindow):
         from .character_tab import CharacterTab
         self.character_tab = CharacterTab()
         self.character_tools = CharacterController(self._watcher, self)
+        # 게임 중 보스가 없으면 돌아다니기(기획 12-02): 보스 탭 존재 신호 — 영역 없음·멈춤이면 None(예전처럼 구석)
+        self.character_tools.set_boss_source(
+            lambda: self.boss_tab.is_boss_present() if self.boss_tab.presence_known() else None)
         self.character_tab.voice_pack_changed.connect(self._on_voice_pack_changed)
         self.character_tab.voice_pack_changed.connect(self.character_tools.voice_changed)
         self.character_tab.voice_pack_changed.connect(self.settings_tab.sync_voice_choice)

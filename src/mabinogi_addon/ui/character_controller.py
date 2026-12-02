@@ -69,6 +69,7 @@ class CharacterController(QObject):
         self.affinity = self._load_affinity()
         self._stage = self._current_stage()
         self.voice_alert_day = ""     # 캐릭터 목소리 팩으로 알림이 울린 날(featureUsage character_voice, 11-25)
+        self._boss_source = lambda: None   # 보스 체력바 보임(True)·없음(False)·모름(None) — 메인 창이 보스 탭에 연결(12-02)
         from .notifier import on_play
         on_play(self._on_sound)
 
@@ -314,11 +315,35 @@ class CharacterController(QObject):
             brain.pos = (floor.clamp_x(self._last_pos[0]), min(self._last_pos[1], floor.y))
         game = (lambda: self._watcher.is_game_active()) if self._watcher is not None else (lambda: False)
         window = PetWindow(brain, frames, self.character.color, game_front=game, clock=self._clock,
-                           outline=self.character.outline, blocked=self._blocked_fn(floor, profile))
+                           outline=self.character.outline, blocked=self._blocked_fn(floor, profile),
+                           boss=lambda: self._boss_source(), game_blocked=self._skillbar_blocked_fn(floor, profile))
         window.events.connect(self._on_events)
         self._window_for = self.character
         self._apply_motions(window)
         return window
+
+    def set_boss_source(self, fn) -> None:
+        """보스 체력바 신호(기획 12-02 — docs/pet-game-awareness-spec.md 2절): fn() → True 보임·False 없음·None 모름(영역 없음·감지 꺼짐).
+        게임 중 보스가 없으면 펫이 돌아다니고, 보이면 구석, 모르면 예전처럼 늘 구석."""
+        self._boss_source = fn
+
+    def wants_boss_presence(self) -> bool:
+        """펫이 떠 있는 동안 보스 탭이 존재 판정을 돌려야 함(게임 중 돌아다닐지 정하려고)."""
+        return self.window is not None and self.enabled
+
+    def _skillbar_blocked_fn(self, floor, profile):
+        """게임 중 돌아다닐 때 막힌 구간 — 저장된 단축바 자리(skillbar_anchor)가 바닥 띠와 겹치면 그 x 구간만. 모르면 ()
+        (알파: 그 밖의 아래 UI는 막지 않음 — docs/status.md)."""
+        def blocked():
+            from ..detect.skillbar_anchor import source_box_of
+            box = source_box_of(config.load_skillbar().get("anchor"))
+            if box is None:
+                return ()
+            from ..character import brain as brain_mod
+            from ..character import floor_space
+            x, y, w, h = box
+            return floor_space.blocked_spans([(x, y, x + w, y + h)], floor, brain_mod.FIGURE_H * profile.scale)
+        return blocked
 
     def _blocked_fn(self, floor, profile):
         """진짜 창모드(QA 11-26): 게임 창 중 보이는 부분이 바닥 띠와 겹치는 x 구간(논리 px). 모르면 ()."""

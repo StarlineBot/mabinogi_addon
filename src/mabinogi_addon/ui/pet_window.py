@@ -229,7 +229,7 @@ class PetWindow(QWidget):
     def __init__(self, brain: brain_mod.Brain, frames: Mapping[str, QImage], tint: str,
                  game_front=lambda: False, clock=time.monotonic, parent: QWidget | None = None,
                  outline: str | None = None, blocked=lambda: (), foreground=None, probe_api=None,
-                 raise_front=None) -> None:
+                 raise_front=None, boss=lambda: None, game_blocked=lambda: ()) -> None:
         super().__init__(parent, Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint
                          | Qt.WindowType.Tool | Qt.WindowType.WindowDoesNotAcceptFocus)
         from . import overlay_capture
@@ -249,6 +249,10 @@ class PetWindow(QWidget):
         self._front = False
         self._front_checked = -1e9
         self._blocked_fn = blocked      # 보이는 게임 화면이 바닥과 겹치는 x 구간(진짜 창모드, QA 11-26)
+        # 보스 체력바(기획 12-02): True 보임·False 없음·None 모름 — 게임 중 보스가 없으면 돌아다님. 그때 바닥은 게임 창을 빼지 않고
+        # 화면 아래 전체, 단축바 자리를 알면 그 x 구간만 막음(game_blocked)
+        self._boss_fn = boss
+        self._game_blocked_fn = game_blocked
         self._blocked: tuple = ()
         self._blocked_checked = -1e9
         from ..system import pet_window_probe
@@ -335,12 +339,18 @@ class PetWindow(QWidget):
                 self._front = bool(self._game_front())
             except Exception:  # noqa: BLE001 — 판정 실패는 '게임 밖'으로
                 self._front = False
-        if self._front:
-            self._blocked = ()   # 게임 중엔 구석으로 — 창 영역 계산 안 함(CPU)
+        try:
+            boss = self._boss_fn() if self._front else None
+        except Exception:  # noqa: BLE001 — 모르면 예전처럼 구석
+            boss = None
+        self.brain.boss = None if boss is None else bool(boss)
+        if self._front and self.brain.boss is not False:
+            self._blocked = ()   # 게임 중 구석(보스 보임·모름) — 창 영역 계산 안 함(CPU)
         elif now - self._blocked_checked >= BLOCK_CHECK:
             self._blocked_checked = now
+            source = self._game_blocked_fn if self._front else self._blocked_fn   # 게임 중 돌아다님 = 단축바 자리만
             try:
-                self._blocked = tuple(self._blocked_fn() or ())
+                self._blocked = tuple(source() or ())
             except Exception:  # noqa: BLE001 — 판정 실패는 '막힌 곳 없음'(지금 동작 그대로)
                 self._blocked = ()
         events = self.brain.tick(now, self._front, self._blocked)

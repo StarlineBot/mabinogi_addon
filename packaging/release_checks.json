@@ -1,7 +1,14 @@
 {
-  "version": "0.64.3",
+  "version": "0.65.0",
   "tests": [
+    "tests/test_boss_tab.py",
     "tests/test_bundle_plugins.py",
+    "tests/test_character.py",
+    "tests/test_erinn_time.py",
+    "tests/test_overlay_clock.py",
+    "tests/test_overlay_metrics.py",
+    "tests/test_pet_roam_in_game.py",
+    "tests/test_pet_window_probe.py",
     "tests/test_release_candidate.py",
     "tests/test_release_checks.py",
     "tests/test_release_notes.py",
@@ -52,7 +59,7 @@
         "tests/test_release_notes.py",
         "tests/test_release_notes_trigger.py"
       ],
-      "reason": "v0.64.3 노트"
+      "reason": "v0.65.0 노트(0.64.3 섹션 합침 — 게시 전)"
     },
     "packaging/release_checks.json": {
       "tests": [
@@ -60,13 +67,84 @@
         "tests/test_release_candidate.py",
         "tests/test_windows_ci.py"
       ],
-      "reason": "0.64.3 검사 경계"
+      "reason": "0.65.0 검사 경계(0.64.3 묶음 포함)"
     },
     "tests/test_release_checks.py": {
       "tests": [
         "tests/test_release_checks.py"
       ],
-      "reason": "0.64.3 현재 경계 계약"
+      "reason": "0.65.0 현재 경계 계약"
+    },
+    "src/mabinogi_addon/erinn_time.py": {
+      "tests": [
+        "tests/test_erinn_time.py"
+      ],
+      "reason": "에린 시각(기획 12-02 — docs/pet-game-awareness-spec.md 1절, 알파 계산만): erinn_time.py, 게임 위 정보 'erinn' 항목(현재 시각 뒤, 기본 꺼짐, 24시간·분까지)"
+    },
+    "src/mabinogi_addon/ui/optimization_controller.py": {
+      "tests": [
+        "tests/test_erinn_time.py",
+        "tests/test_overlay_clock.py"
+      ],
+      "reason": "에린 시각(기획 12-02 — docs/pet-game-awareness-spec.md 1절, 알파 계산만): erinn_time.py, 게임 위 정보 'erinn' 항목(현재 시각 뒤, 기본 꺼짐, 24시간·분까지)"
+    },
+    "src/mabinogi_addon/ui/optimization_panel.py": {
+      "tests": [
+        "tests/test_overlay_metrics.py"
+      ],
+      "reason": "에린 시각(기획 12-02 — docs/pet-game-awareness-spec.md 1절, 알파 계산만): erinn_time.py, 게임 위 정보 'erinn' 항목(현재 시각 뒤, 기본 꺼짐, 24시간·분까지)"
+    },
+    "tests/test_erinn_time.py": {
+      "tests": [
+        "tests/test_erinn_time.py"
+      ],
+      "reason": "에린 시각(기획 12-02 — docs/pet-game-awareness-spec.md 1절, 알파 계산만): erinn_time.py, 게임 위 정보 'erinn' 항목(현재 시각 뒤, 기본 꺼짐, 24시간·분까지)"
+    },
+    "tests/test_overlay_metrics.py": {
+      "tests": [
+        "tests/test_overlay_metrics.py"
+      ],
+      "reason": "표시 항목에 에린 시각"
+    },
+    "src/mabinogi_addon/character/brain.py": {
+      "tests": [
+        "tests/test_pet_roam_in_game.py",
+        "tests/test_character.py"
+      ],
+      "reason": "보스 없으면 게임 중에도 돌아다니기(기획 12-02 — 2절): brain.boss(None 모름=구석·False 돌아다님·True 구석), 진짜 게임 전환 대사, 같이 게임하기 시간 돌아다닐 때도, 펫 창 바닥 = 단축바 자리만, 보스 탭 presence_known·소비자"
+    },
+    "src/mabinogi_addon/ui/pet_window.py": {
+      "tests": [
+        "tests/test_pet_roam_in_game.py",
+        "tests/test_pet_window_probe.py"
+      ],
+      "reason": "보스 없으면 게임 중에도 돌아다니기(기획 12-02 — 2절): brain.boss(None 모름=구석·False 돌아다님·True 구석), 진짜 게임 전환 대사, 같이 게임하기 시간 돌아다닐 때도, 펫 창 바닥 = 단축바 자리만, 보스 탭 presence_known·소비자"
+    },
+    "src/mabinogi_addon/ui/character_controller.py": {
+      "tests": [
+        "tests/test_pet_roam_in_game.py",
+        "tests/test_character.py"
+      ],
+      "reason": "보스 없으면 게임 중에도 돌아다니기(기획 12-02 — 2절): brain.boss(None 모름=구석·False 돌아다님·True 구석), 진짜 게임 전환 대사, 같이 게임하기 시간 돌아다닐 때도, 펫 창 바닥 = 단축바 자리만, 보스 탭 presence_known·소비자"
+    },
+    "src/mabinogi_addon/ui/boss_tab.py": {
+      "tests": [
+        "tests/test_boss_tab.py",
+        "tests/test_pet_roam_in_game.py"
+      ],
+      "reason": "보스 없으면 게임 중에도 돌아다니기(기획 12-02 — 2절): brain.boss(None 모름=구석·False 돌아다님·True 구석), 진짜 게임 전환 대사, 같이 게임하기 시간 돌아다닐 때도, 펫 창 바닥 = 단축바 자리만, 보스 탭 presence_known·소비자"
+    },
+    "src/mabinogi_addon/ui/main_window.py": {
+      "tests": [
+        "tests/test_pet_roam_in_game.py"
+      ],
+      "reason": "보스 없으면 게임 중에도 돌아다니기(기획 12-02 — 2절): brain.boss(None 모름=구석·False 돌아다님·True 구석), 진짜 게임 전환 대사, 같이 게임하기 시간 돌아다닐 때도, 펫 창 바닥 = 단축바 자리만, 보스 탭 presence_known·소비자"
+    },
+    "tests/test_pet_roam_in_game.py": {
+      "tests": [
+        "tests/test_pet_roam_in_game.py"
+      ],
+      "reason": "보스 없으면 게임 중에도 돌아다니기(기획 12-02 — 2절): brain.boss(None 모름=구석·False 돌아다님·True 구석), 진짜 게임 전환 대사, 같이 게임하기 시간 돌아다닐 때도, 펫 창 바닥 = 단축바 자리만, 보스 탭 presence_known·소비자"
     }
   }
 }
