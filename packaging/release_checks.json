@@ -81,7 +81,7 @@
       "tests": [
         "tests/test_erinn_time.py"
       ],
-      "reason": "에린 시각(기획 12-02 — docs/pet-game-awareness-spec.md 1절, 알파 계산만): erinn_time.py, 게임 위 정보 'erinn' 항목(현재 시각 뒤, 기본 꺼짐, 24시간·분까지)"
+      "reason": "에린 시각(기획 12-02 — docs/pet-game-awareness-spec.md 1절, 알파 계산만): erinn_time.py, 게임 위 정보 'erinn' 항목(현재 시각 뒤, 기본 꺼짐, 24시간·분까지) · ERINN_OFFSET_SECONDS 45(사용자 12-02 실측 — 게임보다 현실 45초 늦음)"
     },
     "src/mabinogi_addon/ui/optimization_controller.py": {
       "tests": [
@@ -100,7 +100,7 @@
       "tests": [
         "tests/test_erinn_time.py"
       ],
-      "reason": "에린 시각(기획 12-02 — docs/pet-game-awareness-spec.md 1절, 알파 계산만): erinn_time.py, 게임 위 정보 'erinn' 항목(현재 시각 뒤, 기본 꺼짐, 24시간·분까지)"
+      "reason": "에린 시각(기획 12-02 — docs/pet-game-awareness-spec.md 1절, 알파 계산만): erinn_time.py, 게임 위 정보 'erinn' 항목(현재 시각 뒤, 기본 꺼짐, 24시간·분까지) · 12-02 실측 고정, 10-30 자료는 보정 0 기준"
     },
     "tests/test_overlay_metrics.py": {
       "tests": [
