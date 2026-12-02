@@ -15,17 +15,19 @@
     "tests/test_release_notes_trigger.py",
     "tests/test_restart_after_apply.py",
     "tests/test_startup_integration.py",
+    "tests/test_startup_timing.py",
     "tests/test_update_safety.py",
     "tests/test_windows_ci.py"
   ],
   "coverage": {
     "src/mabinogi_addon/__init__.py": {
       "tests": [
-        "tests/test_update_safety.py",
+        "tests/test_restart_after_apply.py",
         "tests/test_startup_integration.py",
-        "tests/test_restart_after_apply.py"
+        "tests/test_startup_timing.py",
+        "tests/test_update_safety.py"
       ],
-      "reason": "업데이트 안전(사용자 12-02 '실패하면 패치도 못 받는데 순서가 이상', QA 전달): QApplication 전 자기 점검(runtime_ok) — 깨졌고 방금 업데이트면 .old로 되돌려 다시 실행·그 버전 건너뜀(.skip), 아니면 Windows 메시지로 다시 받기 안내; .old 정리는 메인 창 뒤 10초; --self-check 실행 점검과 CI validate 단계"
+      "reason": "업데이트 안전(사용자 12-02 '실패하면 패치도 못 받는데 순서가 이상', QA 전달): QApplication 전 자기 점검(runtime_ok) — 깨졌고 방금 업데이트면 .old로 되돌려 다시 실행·그 버전 건너뜀(.skip), 아니면 Windows 메시지로 다시 받기 안내; .old 정리는 메인 창 뒤 10초; --self-check 실행 점검과 CI validate 단계 · 시작 단계 시간 한 줄(QA 12-02, 사용자 '집 와서 실행하는데 평소보다 오래 걸렸어'): 프로세스 생성→_main(풀기·검사)→QApplication→메인 창→표시 ms·버전·업데이트 직후·번들 파일 수를 app.log에"
     },
     "src/mabinogi_addon/system/updater.py": {
       "tests": [
@@ -145,6 +147,18 @@
         "tests/test_pet_roam_in_game.py"
       ],
       "reason": "보스 없으면 게임 중에도 돌아다니기(기획 12-02 — 2절): brain.boss(None 모름=구석·False 돌아다님·True 구석), 진짜 게임 전환 대사, 같이 게임하기 시간 돌아다닐 때도, 펫 창 바닥 = 단축바 자리만, 보스 탭 presence_known·소비자"
+    },
+    "src/mabinogi_addon/startup_timing.py": {
+      "tests": [
+        "tests/test_startup_timing.py"
+      ],
+      "reason": "시작 단계 시간 한 줄(QA 12-02, 사용자 '집 와서 실행하는데 평소보다 오래 걸렸어'): 프로세스 생성→_main(풀기·검사)→QApplication→메인 창→표시 ms·버전·업데이트 직후·번들 파일 수를 app.log에"
+    },
+    "tests/test_startup_timing.py": {
+      "tests": [
+        "tests/test_startup_timing.py"
+      ],
+      "reason": "시작 단계 시간 한 줄(QA 12-02, 사용자 '집 와서 실행하는데 평소보다 오래 걸렸어'): 프로세스 생성→_main(풀기·검사)→QApplication→메인 창→표시 ms·버전·업데이트 직후·번들 파일 수를 app.log에"
     }
   }
 }

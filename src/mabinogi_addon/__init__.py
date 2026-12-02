@@ -20,6 +20,11 @@ def _main(startup) -> None:
     import os
     import sys
 
+    from mabinogi_addon.startup_timing import StartupTimer
+
+    timer = StartupTimer()   # 시작 단계 시간(0.65.1 — 프로세스 생성 → 여기까지 = onefile 풀기·백신 검사)
+    timer.mark("main")
+
     from PySide6.QtWidgets import QApplication
 
     # 콘솔(stderr)은 기본 INFO(디버그 켜면 DEBUG). 단 루트는 DEBUG로 두고 핸들러별로
@@ -112,6 +117,7 @@ def _main(startup) -> None:
         return
 
     app = QApplication(sys.argv)
+    timer.mark("qapp")
     app.setApplicationName(config.APP_NAME)
     from mabinogi_addon.ui.dialogs import install_korean_buttons
 
@@ -154,6 +160,7 @@ def _main(startup) -> None:
     if splash is not None:
         splash.step(45)
     window = MainWindow()  # 가장 무거운 단계(카탈로그·엔진·오버레이 구성)
+    timer.mark("window")
     if splash is not None:
         splash.step(95)
     window.start()  # 파티 폴링 등 백그라운드 작업 시작
@@ -162,12 +169,18 @@ def _main(startup) -> None:
         splash.close()  # 창을 띄우기 '전'에 닫는다(뒤에 흰 빈 창이 비치지 않게)
     if not start_in_tray:
         window.show()  # '트레이로 시작'이면 창 없이 트레이만
+    timer.mark("shown")
     # 다시 실행하면 이 창을 앞으로(트레이에 숨어 있어도 — 트레이에서 여는 것과 같은 길). 로딩 중 들어온 요청은 여기서 한 번.
     single.watch(window._show_from_tray)
     # 새 버전이 제대로 떴으니(메인 창까지) 잠시 뒤 지난 업데이트의 <exe>.old·되돌린 <exe>.bad 정리(배포본만, 0.64.3 — 전엔 시작하자마자)
     from PySide6.QtCore import QTimer
 
     QTimer.singleShot(int(updater.CLEANUP_DELAY * 1000), updater.cleanup_old)
+    from mabinogi_addon.startup_timing import bundle_files
+
+    # 시작 시간 한 줄(app.log·문의 묶음) — 번들 파일 세기(약 5천 개)는 창이 뜬 뒤 이벤트 루프에서
+    QTimer.singleShot(0, lambda: timer.log(version=__version__, just_updated=just_updated, tray=start_in_tray,
+                                           files=bundle_files()))
     sys.exit(app.exec())
 
 
