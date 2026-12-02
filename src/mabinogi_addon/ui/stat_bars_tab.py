@@ -386,7 +386,7 @@ class StatBarsTab(QWidget):
             self._reset_visual_alerts()
             return
         self._update_visual_alerts(now, readings)
-        fired = False
+        fired = None   # 이번에 울린 첫 바(생명력·마나·스태미나 순) — 소리는 한 번, 동행 말풍선은 그 바
         for sid in ("hp", "mp", "sta"):
             al = self._bars_cfg[sid]["alert"]
             r = readings.get(sid)
@@ -402,21 +402,23 @@ class StatBarsTab(QWidget):
                 since = self._alert_low_since.setdefault(sid, now)
                 if self._alert_armed[sid] and now - since >= _ALERT_DEBOUNCE:
                     self._alert_armed[sid] = False  # 1회 발동(회복 전까지 재발동 안 함)
-                    fired = True
+                    fired = fired or sid
             else:
                 self._alert_low_since.pop(sid, None)
                 self._alert_armed[sid] = True  # 회복 → 재무장
         if fired and not self._paused and self._alert_sound_on:
-            self._play_alert_sound()
+            self._play_alert_sound(fired)
 
-    def _play_alert_sound(self) -> None:
+    def _play_alert_sound(self, sid: str = "hp") -> None:
         from .notifier import SoundNotifier, sound_path
 
         # 전용 음원(체력바 경고.mp3)이 있으면 쓰고(목소리 팩도 따라감), 없으면 비프.
+        # 알림 id는 바별 low_hp·low_mp·low_sta(같은 파일) — 소리가 실제로 나기 시작할 때 동행 캐릭터가 그 바 말풍선(기획 12-02 5절)
         path = sound_path("체력바 경고.mp3")
+        key = f"low_{sid}"
         if self._alert_player is None and path.exists():
-            self._alert_player = SoundNotifier({"low": path})
-        if self._alert_player is not None and self._alert_player.play("low"):
+            self._alert_player = SoundNotifier({f"low_{s}": path for s in ("hp", "mp", "sta")})
+        if self._alert_player is not None and self._alert_player.play(key):
             return
         from PySide6.QtWidgets import QApplication
 

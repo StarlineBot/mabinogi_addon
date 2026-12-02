@@ -9,21 +9,37 @@
 """
 from __future__ import annotations
 
+import dataclasses
 import datetime
 import logging
 import time
 
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtGui import QGuiApplication
 
 from .. import config, paths
 from ..character import motions, roster
 from ..character.affinity import Affinity, Rules
-from ..character.brain import Brain, Floor, profile_for
-from ..character.lines import Lines, Picker, read
+from ..character.brain import STANDING, Brain, Floor, profile_for
+from ..character.lines import BUFF_SLOT, MAX_CHARS, Lines, Picker, read
 
 _log = logging.getLogger(__name__)
 LONG_AWAY_DAYS = 3
+# 게임 상황 대사(기획 12-02 — docs/pet-game-awareness-spec.md 5절)
+ERINN_GAP = 2 * 3600          # 에린 낮밤 대사: 같은 상황은 현실 2시간에 한 번까지(에린 하루 = 현실 36분이라 자주 옴)
+ERINN_CHECK_MS = 1000         # 에린 시각 확인 주기
+LOW_SITUATIONS = ("low_hp", "low_mp", "low_sta")   # 체력바 경고 알림 id = 말풍선 상황
+
+
+def fill_buff(line, names):
+    """buff_gone 줄의 {buff} 채우기 — 앞 두 이름을 '·'로, 말풍선 30자를 넘으면 첫 이름만."""
+    names = [n for n in names if n]
+    if line is None or not names:
+        return None
+    text = line.text.replace(BUFF_SLOT, "·".join(names[:2]))
+    if len(text) > MAX_CHARS and len(names) > 1:
+        text = line.text.replace(BUFF_SLOT, names[0])
+    return dataclasses.replace(line, text=text)
 
 
 def today(now: datetime.datetime | None = None) -> str:
@@ -70,6 +86,12 @@ class CharacterController(QObject):
         self._stage = self._current_stage()
         self.voice_alert_day = ""     # 캐릭터 목소리 팩으로 알림이 울린 날(featureUsage character_voice, 11-25)
         self._boss_source = lambda: None   # 보스 체력바 보임(True)·없음(False)·모름(None) — 메인 창이 보스 탭에 연결(12-02)
+        self._wall = time.time             # 에린 시각 계산용 현실 시각(테스트에서 바꿈)
+        self._erinn_night: bool | None = None   # 직전 확인 때 에린 밤이었는지(처음엔 모름 — 켜자마자 말하지 않음)
+        self._erinn_said: dict[str, float] = {}  # 상황 → 마지막으로 말한 때(clock)
+        self._erinn_timer = QTimer(self)
+        self._erinn_timer.setInterval(ERINN_CHECK_MS)
+        self._erinn_timer.timeout.connect(self.check_erinn)
         from .notifier import on_play
         on_play(self._on_sound)
 
@@ -87,6 +109,7 @@ class CharacterController(QObject):
 
     def start(self, now: datetime.datetime | None = None) -> None:
         self._started = True
+        self._erinn_timer.start()
         if not self.enabled:
             return
         now = now or datetime.datetime.now()
@@ -164,6 +187,7 @@ class CharacterController(QObject):
     def shutdown(self) -> None:
         if self.enabled and self._started:
             self._save_affinity()  # 구석 분 누적(10분마다 저장) 나머지
+        self._erinn_timer.stop()
         from .notifier import off_play
         off_play(self._on_sound)
         self.voice.stop()
@@ -390,23 +414,70 @@ class CharacterController(QObject):
             elif kind == "drag_start":   # 잡힘 — 하던 말 목소리 멈춤(말풍선은 창이 지움, 사용자 11-28)
                 self.voice.stop()
 
+    # ---- 게임 상황 대사(기획 12-02 — docs/pet-game-awareness-spec.md 5절) ----------------------------
+    def _can_chat(self, now: float) -> bool:
+        """에린 낮밤 대사를 해도 되는 때 — 펫이 보이고 서 있거나 돌아다님(보스 구석·끌리는 중·말하는 중·앉음이면 아님)."""
+        window = self.window
+        if not self.enabled or window is None or not window.isVisible():
+            return False
+        brain = window.brain
+        return (brain.state in STANDING and not brain.dragging() and brain._goal != "corner"
+                and not window.talking(now))
+
+    def check_erinn(self) -> None:
+        """에린 18:00(밤)·06:00(아침)이 되는 순간 한마디 — 같은 상황은 현실 2시간에 한 번, 못 할 때면 건너뜀(미루지 않음)."""
+        if not self.enabled or self.window is None:
+            self._erinn_night = None
+            return
+        from ..erinn_time import erinn_hm, is_night
+
+        night = is_night(erinn_hm(self._wall())[0])
+        before, self._erinn_night = self._erinn_night, night
+        if before is None or before == night:
+            return
+        situation = "erinn_night" if night else "erinn_dawn"
+        now = self._clock()
+        last = self._erinn_said.get(situation)
+        if (last is not None and now - last < ERINN_GAP) or not self._can_chat(now):
+            return
+        line = self._pick(situation)
+        if line is not None:
+            self._erinn_said[situation] = now
+            self._say(line)
+
+    def buff_gone(self, names: list[str]) -> None:
+        """사라짐 경고 버프가 빠져 사라짐 소리가 남 → '{buff} 빠졌어' 말풍선(앉아 있으면 그림은 그대로, 말풍선만)."""
+        if not self.enabled or self.window is None or not self.window.isVisible():
+            return
+        line = fill_buff(self._pick("buff_gone"), names)
+        if line is not None:
+            self._say(line)
+
     def _on_sound(self, _buff_id: str, path) -> None:
         """알림 소리 → 대사 목소리는 멈춤(알림 우선), 그 캐릭터 목소리면 호감도 +1·알아챔·말풍선."""
         self.voice.stop()
         if config.load_voice_pack():   # 기본 목소리가 아닌 팩을 고른 채 알림이 울림 — 사용 기록용(호감도와 무관)
             self.voice_alert_day = today()
-        if not self.enabled or self.character is None or self.affinity is None:
+        if not self.enabled or self.character is None:
             return
+        low = _buff_id if _buff_id in LOW_SITUATIONS else None   # 체력바 경고 — 그 바 말풍선(목소리 팩과 무관, 12-02)
         try:
             pack = path.parent.name
         except AttributeError:
+            pack = None
+        if pack is None or pack != self.character.pack or self.affinity is None:
+            # 기본 녹음 등 다른 목소리(팩에 없는 알림은 기본 녹음으로 대신 남) — 호감도·알아챔 없음
+            if low and self.window is not None and self.window.isVisible():
+                self._say(self._pick(low))
             return
-        if pack != self.character.pack:
-            return  # 기본 녹음 등 다른 목소리(팩에 없는 알림은 기본 녹음으로 대신 남)
         self.affinity.alerted(self._clock(), today())  # 그 캐릭터 목소리 알림 — 행동 점수(25%)
         self._save_affinity()
         if self.window is not None:
             self.window.brain.notify(self._clock())
             picker = self.picker()
             if picker is not None:
-                self.window.say(picker.alert(path.name))
+                line = picker.alert(path.name)   # 그 캐릭터 녹음이면 녹음과 같은 문장 우선
+                if line is None and low:
+                    self._say(self._pick(low))
+                else:
+                    self.window.say(line)

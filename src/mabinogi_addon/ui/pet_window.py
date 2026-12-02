@@ -325,6 +325,12 @@ class PetWindow(QWidget):
     def bubble(self) -> str | None:
         return self._bubble[0] if self._bubble else None
 
+    def talking(self, now: float | None = None) -> bool:
+        """말풍선이 아직 떠 있음(말하는 중)."""
+        if not self._bubble:
+            return False
+        return (self._clock() if now is None else now) < self._bubble[2]
+
     def bubble_shown(self, now: float | None = None) -> str:
         """지금 보이는 만큼의 글(한 글자씩 나옴)."""
         if not self._bubble:

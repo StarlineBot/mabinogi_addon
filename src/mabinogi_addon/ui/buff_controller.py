@@ -198,6 +198,7 @@ class BuffController(QObject):
         self._warn_gone_ids: set[str] = set()  # '사라짐 경고' 켠 버프
         self._gone = GoneWatch(_GONE_CONFIRM_SEC)  # 사라짐 확정 판단(포커스 복귀 유예 포함)
         self._gone_show_until: dict[str, float] = {}  # 확정된 버프 → 경고 표시 종료 시각
+        self.on_gone = None  # 사라짐 소리가 날 때 확정된 버프 id 목록을 받음(동행 캐릭터 말풍선 — 기획 12-02 pet-game-awareness 5절)
         self._engine: BuffEngine | None = None
         self._diag_at: dict[str, float] = {}  # 버프별 마지막 확정 진단 시각(10초에 1번)
         self.gone_png_dir = None  # 테스트에서 바꿈(기본: user_data_dir/logs/buff-gone)
@@ -416,6 +417,11 @@ class BuffController(QObject):
             from .notifier import play_warn_gone_sound
 
             play_warn_gone_sound()  # 여러 개 동시 확정돼도 소리는 한 번
+            if self.on_gone is not None:
+                try:
+                    self.on_gone(list(just_confirmed))
+                except Exception:  # noqa: BLE001 — 말풍선 실패가 경고를 막지 않게
+                    _diag_log.debug("사라짐 말풍선 실패", exc_info=True)
         self._items = self.build_items(entries, now)
         self._overlay.set_items(self._items)
         self._apply_visibility()

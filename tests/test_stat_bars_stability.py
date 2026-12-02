@@ -32,7 +32,7 @@ def pipeline(monkeypatch):
     tab.set_boss_presence_source(lambda: state.boss)
     monkeypatch.setattr(tab, "_grab_rect", lambda *a: state.frame)
     monkeypatch.setattr(tab, "_show_preview", lambda *a: None)
-    monkeypatch.setattr(tab, "_play_alert_sound", lambda: state.sounds.append(state.now))
+    monkeypatch.setattr(tab, "_play_alert_sound", lambda *_a: state.sounds.append(state.now))
     monkeypatch.setattr(stat_bars_tab.time, "monotonic", lambda: state.now)
     try:
         yield tab, state, source

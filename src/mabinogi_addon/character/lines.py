@@ -29,7 +29,10 @@ SITUATIONS = (
     "game_enter", "game_exit", "long_hunt", "hello", "hello_long", "night", "morning", "idle",
     "annoyed_click", "annoyed_pet",
     "came_back",   # 다른 캐릭터로 바꿨다가 돌아옴(호감도 2차 '캐릭터 바꾸기', 11-26)
+    # 게임 상황 대사(기획 12-02 — docs/pet-game-awareness-spec.md 5절): 에린 18:00·06:00, 사라짐 경고 버프 빠짐({buff}), 바 낮음
+    "erinn_night", "erinn_dawn", "buff_gone", "low_hp", "low_mp", "low_sta",
 )
+BUFF_SLOT = "{buff}"
 
 
 def _ok(text) -> bool:
