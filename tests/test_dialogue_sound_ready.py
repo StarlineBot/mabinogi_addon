@@ -35,7 +35,7 @@ def test_same_source_opens_once_then_rewinds(tmp_path):
     a, b = tmp_path / "a.mp3", tmp_path / "b.mp3"
     a.write_bytes(b"x")
     b.write_bytes(b"y")
-    n = notifier.SoundNotifier({"a": a, "b": b})
+    n = notifier.SoundNotifier({"a": a, "b": b}, queued=False)   # 재생기 다시 열기만 봄(알림 줄은 tests/test_alert_queue.py)
     n._player = FakePlayer()
     assert n.prepare("a")
     for _ in range(3):
