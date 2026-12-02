@@ -21,6 +21,7 @@ from PySide6.QtWidgets import QWidget
 
 from .. import paths
 from ..character import brain as brain_mod
+from ..character import floor_space
 
 _log = logging.getLogger(__name__)
 PROBE_AFTER = (0.0, 0.5, 2.0, 5.0)   # 포그라운드·게임 앞/뒤가 바뀐 뒤 펫 창 상태를 남길 때(초) — QA 11-28·29 알트탭 사라짐 조사
@@ -253,6 +254,8 @@ class PetWindow(QWidget):
         # 화면 아래 전체, 단축바 자리를 알면 그 x 구간만 막음(game_blocked)
         self._boss_fn = boss
         self._game_blocked_fn = game_blocked
+        self._boss_seen: bool | None = None   # 게임이 앞일 때 마지막으로 본 보스 상태
+        self._roam_blocked: tuple | None = None
         self._blocked: tuple = ()
         self._blocked_checked = -1e9
         from ..system import pet_window_probe
@@ -343,6 +346,10 @@ class PetWindow(QWidget):
             boss = self._boss_fn() if self._front else None
         except Exception:  # noqa: BLE001 — 모르면 예전처럼 구석
             boss = None
+        if self._front:
+            # 게임이 앞일 때 본 보스 상태를 기억(QA 12-02 후보 실측: 게임을 띄운 채 다른 모니터를 조작하면 게임이 앞이 아니어도 창이
+            # 바닥을 덮어 '빈 바닥 없음' → 구석으로 감). 보스 탭은 게임이 앞이 아니면 판정하지 않아 그 값은 못 씀
+            self._boss_seen = None if boss is None else bool(boss)
         self.brain.boss = None if boss is None else bool(boss)
         if self._front and self.brain.boss is not False:
             self._blocked = ()   # 게임 중 구석(보스 보임·모름) — 창 영역 계산 안 함(CPU)
@@ -353,7 +360,20 @@ class PetWindow(QWidget):
                 self._blocked = tuple(source() or ())
             except Exception:  # noqa: BLE001 — 판정 실패는 '막힌 곳 없음'(지금 동작 그대로)
                 self._blocked = ()
-        events = self.brain.tick(now, self._front, self._blocked)
+            self._roam_blocked = None
+        front, blocked = self._front, self._blocked
+        if (not self._front and self._boss_seen is False and self._blocked
+                and not floor_space.free_spans(self.brain.floor, self._blocked)):
+            # 게임 창이 보이며 바닥을 다 덮음 + 마지막으로 본 보스 없음 → 게임 중 돌아다니기와 같게(바닥 = 단축바 자리만).
+            # 게임 창이 최소화·안 보이면 _blocked가 비어 예전 바탕화면 동작, 기억한 값이 보스 있음·모름이면 예전처럼 구석
+            if self._roam_blocked is None:
+                try:
+                    self._roam_blocked = tuple(self._game_blocked_fn() or ())
+                except Exception:  # noqa: BLE001
+                    self._roam_blocked = ()
+            front, blocked = True, self._roam_blocked
+            self.brain.boss = False
+        events = self.brain.tick(now, front, blocked)
         self._probe_step(now)
         if self._bubble and now >= self._bubble[2]:
             self._bubble = None
