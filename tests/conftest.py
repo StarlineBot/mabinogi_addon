@@ -225,3 +225,14 @@ def _no_dialogue_tips(request, monkeypatch):
     # 도구 화면 처음 열기 기록(17.3)도 끈다 — 화면 이동만으로 설정을 쓰지 않는지 보는 기존 테스트가 많다.
     monkeypatch.setattr(main_window.MainWindow, "_record_tool_opened", lambda self, *a: None)
 
+
+
+@pytest.fixture(autouse=True)
+def _alert_queue_isolated():
+    """알림 소리 전역 줄(ui/notifier, 12-02)이 테스트 사이에 남지 않게 — 가짜 재생기는 끝남 신호가 없어 '재생 중'이 남음."""
+    from mabinogi_addon.ui import notifier
+    notifier._queue.clear()
+    notifier._busy = None
+    yield
+    notifier._queue.clear()
+    notifier._busy = None

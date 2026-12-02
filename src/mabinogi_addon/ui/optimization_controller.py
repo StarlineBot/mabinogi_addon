@@ -20,13 +20,12 @@ from .optimization_panel import OptimizationPanel
 from .frame_overlay import FrameOverlay
 from ..system.perf_metrics import METRICS, PerfSampler
 
-OVERLAY_ITEMS = (*METRICS, 'clock', 'erinn')  # 게임 위 정보 표시 항목(명세 16절: 현재 시각·에린 시각(12-02 알파)은 OS 지표가 아니라 수집하지 않음)
+OVERLAY_ITEMS = (*METRICS, 'clock')  # 게임 위 정보 표시 항목(명세 16절: 현재 시각은 OS 지표가 아니라 수집하지 않음)
 FPS_HOLD = 4.0  # FPS가 이 시간 넘게 계속 없을 때만 '—'(PresentMon 출력이 1~2.7초 묶여 와도 깜빡이지 않게)
 
 
 # 항목마다 '나올 수 있는 최대 값' 견본(값, 단위, 앞글자). 숫자는 고정 칸이라 0으로 충분하다.
 RESERVE = {'fps': ('000', '', ''), 'cpu': ('100', '%', ''), 'gpu': ('100', '%', ''), 'memory': ('00.0', 'GB', '')}
-ERINN_RESERVE = ('00:00', '', '')
 
 
 def clock_reserve(fmt='24', seconds=True) -> tuple[str, str, str]:
@@ -630,9 +629,6 @@ class OptimizationController(QObject):
             value, unit = ('—', '') if memory is None else (f'{memory/1024**3:.1f}', 'GB')
             items.append(('게임 메모리', value, unit, '', RESERVE['memory']))
         if self._metrics.get('clock'): items.append(self._clock_item())
-        if self._metrics.get('erinn'):   # 에린 시각(기획 12-02 알파 — 계산만, 게임처럼 24시간·분까지, 12시간 옵션 적용 안 함)
-            from ..erinn_time import erinn_text
-            items.append(('에린 시각', erinn_text(), '', '', ERINN_RESERVE))
         return items
 
     def _lock(self, locked):

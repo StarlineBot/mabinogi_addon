@@ -306,7 +306,10 @@ class HaloCaptureSection(QWidget):
                 return
             if self._notifier is None:
                 self._notifier = SoundNotifier({'halo':sound}, parent=self, volume=0.8)
-            self._notifier.play('halo')
+            if preview:
+                self._notifier.play('halo', now=True)   # 미리보기 버튼은 알림 줄 밖(바로, 12-02)
+            else:
+                self._notifier.play('halo')
         except Exception:
             # Audio failure must not stop the independent clock or visual warning.
             self._stop_audio()

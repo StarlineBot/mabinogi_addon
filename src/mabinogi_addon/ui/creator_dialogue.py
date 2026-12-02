@@ -358,7 +358,7 @@ class CreatorDialogue(QObject):
             return None
         if self._notifier is None:
             self._notifier = SoundNotifier(
-                {"dialogue": CREATOR_DIALOGUE_SOUND_FILE}, parent=self, volume=0.5
+                {"dialogue": CREATOR_DIALOGUE_SOUND_FILE}, parent=self, volume=0.5, queued=False   # 잡담은 알림 줄 밖(12-02)
             )
             self._notifier.prepare("dialogue")
         return self._notifier

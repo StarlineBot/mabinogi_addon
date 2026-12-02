@@ -144,3 +144,55 @@ def test_boss_source_wiring_in_main_window_source():
     text = (Path(__file__).resolve().parents[1] / "src/mabinogi_addon/ui/main_window.py").read_text(encoding="utf-8")
     assert "self.boss_tab.is_boss_present() if self.boss_tab.presence_known() else None" in text
     assert "wants_boss_presence" in text
+
+
+def _window(state, full_floor=((0.0, 1600.0),)):
+    from PySide6.QtWidgets import QApplication
+    QApplication.instance() or QApplication([])
+    from mabinogi_addon.ui import pet_window as pw
+
+    b = br.Brain(br.Floor(0, 1600, 900), rng=random.Random(2), profile=br.DARE)
+    b.pos = (800.0, 900.0)
+    clock = [0.0]
+    w = pw.PetWindow(b, pw.load_frames("다래", br.DARE), "#B48CE6", game_front=lambda: state["front"],
+                     clock=lambda: clock[0], blocked=lambda: list(state["visible"]), boss=lambda: state["boss"],
+                     game_blocked=lambda: [])
+    return w, b, clock
+
+
+def _steps(w, clock, seconds):
+    seen = set()
+    end = clock[0] + seconds
+    while clock[0] < end:
+        clock[0] += 0.1
+        w.step()
+        seen.add(w.brain.state)
+    return seen
+
+
+@pytest.mark.parametrize("seen_boss,corner", [(False, False), (True, True)], ids=["보스 없음 기억", "보스 있음 기억"])
+def test_game_visible_on_other_monitor_click_follows_last_boss(seen_boss, corner):
+    """QA 12-02 후보 실측: 게임을 맨 위에 띄운 채 다른 모니터를 조작(게임이 앞이 아님)하면 게임 창이 바닥을 다 덮어 '빈 바닥 없음'
+    → 구석으로 가던 것. 게임이 앞일 때 마지막으로 본 보스가 없었으면 계속 돌아다니고, 있었으면 예전처럼 구석."""
+    state = {"front": True, "boss": seen_boss, "visible": [(0.0, 1600.0)]}
+    w, b, clock = _window(state)
+    try:
+        _steps(w, clock, 3.0)
+        state.update(front=False, boss=False)     # 다른 모니터 클릭 — 보스 탭은 게임이 앞이 아니면 '없음'(판정 안 함)
+        seen = _steps(w, clock, 30.0)
+        sat = bool(seen & {"crouch", "sit_loop", "sit_doze", "sit_drowsy", "sit_half"})
+        assert sat == corner, sorted(seen)
+    finally:
+        w.close()
+
+
+def test_game_minimized_keeps_desktop_behaviour():
+    state = {"front": True, "boss": False, "visible": [(0.0, 1600.0)]}
+    w, b, clock = _window(state)
+    try:
+        _steps(w, clock, 3.0)
+        state.update(front=False, visible=[])      # 게임 최소화 — 바닥 막힘 없음(예전 바탕화면)
+        seen = _steps(w, clock, 20.0)
+        assert not seen & {"crouch", "sit_loop"} and b._goal == "roam" and b._spans is None
+    finally:
+        w.close()

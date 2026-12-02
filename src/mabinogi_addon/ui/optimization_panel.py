@@ -166,7 +166,7 @@ class OptimizationPanel(QWidget):
         self.show_frames_status('꺼짐 · 표시 안 함', False)
         row=QHBoxLayout();row.addWidget(QLabel('표시 항목'));self.metric_boxes={}
         items_label=row.itemAt(0).widget()
-        for key, text in (('fps','FPS'),('cpu','게임 CPU'),('gpu','GPU'),('memory','게임 메모리'),('clock','현재 시각'),('erinn','에린 시각')):
+        for key, text in (('fps','FPS'),('cpu','게임 CPU'),('gpu','GPU'),('memory','게임 메모리'),('clock','현재 시각')):
             self.metric_boxes[key]=QCheckBox(text);row.addWidget(self.metric_boxes[key])
         row.addStretch();group.addLayout(row)
         # 명세 16절 2항: 표시 항목 아래 줄 — 시각 형식·초 표시(현재 시각을 켰을 때만 조작)

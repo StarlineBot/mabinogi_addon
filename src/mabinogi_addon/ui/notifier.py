@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import logging
 import random
+import time
 import weakref
 
 from pathlib import Path
@@ -302,8 +303,52 @@ def off_play(listener) -> None:
         _play_listeners.remove(listener)
 
 
+# 알림 소리 전역 줄(QA 12-02 — 사용자 '대사가 겹칠 때 우르르 나오면서…' → '줄 세우기'): 기능마다 따로 있는 SoundNotifier가
+# 같은 순간 울리면 목소리가 겹치고 말풍선이 휙휙 바뀌던 것 → 바로 재생하지 않고 줄에 넣어 하나 끝나면 다음 것. 말풍선·호감도(_announce)는
+# 그 소리가 실제로 재생을 시작할 때. 줄에서 QUEUE_MAX_WAIT초 넘게 기다린 것은 버림(늦은 알림은 의미 없음), 같은 파일은 하나만.
+# 미리듣기("preview")·업데이트·블랙박스 효과음·사라짐 소리는 줄 밖(따로 재생) 그대로.
+QUEUE_MAX_WAIT = 5.0
+QUEUE_STUCK = 15.0     # 재생 중 표시가 끝나지 않을 때(장치 오류 등) 다음으로 넘어가는 한도
+_queue: list = []      # [(notifier, buff_id, path, 넣은 시각)]
+_busy = None           # 지금 줄에서 재생 중인 notifier
+_busy_since = 0.0
+_now = time.monotonic
+
+
+def _queued_paths() -> set[str]:
+    return {str(item[2]) for item in _queue}
+
+
+def _start_next() -> None:
+    """재생 중인 것이 없으면 줄 맨 앞(5초 안에 넣은 것)을 재생한다."""
+    global _busy, _busy_since
+    now = _now()
+    if _busy is not None:   # 끝남 신호(멈춤·끝·오류)를 기다림 — 오지 않으면 QUEUE_STUCK초 뒤 넘어감
+        if now - _busy_since < QUEUE_STUCK:
+            return
+        _busy = None
+    while _queue:
+        notifier, buff_id, path, at = _queue.pop(0)
+        if now - at > QUEUE_MAX_WAIT:
+            logging.getLogger(__name__).info("알림 줄: %s %.1f초 기다려 버림", buff_id, now - at)
+            continue
+        if notifier._start(buff_id, path):
+            _busy, _busy_since = notifier, now
+            return
+
+
+def _finished(notifier) -> None:
+    """재생이 끝남(멈춤·끝·오류) — 다음 알림."""
+    global _busy
+    if _busy is notifier:
+        _busy = None
+    _start_next()
+
+
 def alert_playing() -> bool:
-    """알림 소리(버프·투아림 등 SoundNotifier)가 지금 나오는 중인지 — 캐릭터 대사 목소리는 알림이 우선이라 이때 건너뜀."""
+    """알림 소리(버프·투아림 등 SoundNotifier)가 지금 나오는 중이거나 줄에 있는지 — 캐릭터 대사 목소리는 알림이 우선이라 이때 건너뜀."""
+    if _queue:
+        return True
     for notifier in list(_live):
         player = getattr(notifier, "_player", None)
         try:
@@ -334,9 +379,11 @@ class SoundNotifier(QObject):
         sounds: dict[str, Path],
         parent: QObject | None = None,
         volume: float = 1.0,
+        queued: bool = True,
     ) -> None:
         super().__init__(parent)
         self._sounds = dict(sounds)
+        self._queued = queued   # False면 알림 줄 밖(제작자 잡담 — 누르는 순간 바로, 알림과 따로, 0.48.0)
         self._player = None
         self._audio = None
         self._loaded: str | None = None  # 지금 재생기에 열려 있는 파일(같은 파일이면 다시 열지 않음)
@@ -351,6 +398,23 @@ class SoundNotifier(QObject):
             self._player.setAudioOutput(self._audio)
         except Exception:  # noqa: BLE001 — QtMultimedia/백엔드 없음 → 무음
             self._player = None
+        try:   # 끝남 신호(알림 줄 다음 차례) — 없으면 QUEUE_STUCK초 뒤 넘어감
+            self._player.playbackStateChanged.connect(self._state_changed)
+            self._player.errorOccurred.connect(lambda *_a: _finished(self))
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _state_changed(self, state) -> None:
+        from PySide6.QtMultimedia import QMediaPlayer
+        if state == QMediaPlayer.PlaybackState.StoppedState:
+            _finished(self)
+
+    def _is_playing(self) -> bool:
+        try:
+            from PySide6.QtMultimedia import QMediaPlayer
+            return self._player is not None and self._player.playbackState() == QMediaPlayer.PlaybackState.PlayingState
+        except Exception:  # noqa: BLE001
+            return False
 
     def apply_master_volume(self) -> None:
         if self._audio is not None:
@@ -364,6 +428,7 @@ class SoundNotifier(QObject):
 
     def stop(self) -> None:
         """Stop owned playback before feature revocation or shutdown."""
+        _queue[:] = [item for item in _queue if item[0] is not self]   # 줄에 남은 내 알림도 버림
         if self._player is not None:
             try:
                 self._player.stop()
@@ -391,16 +456,30 @@ class SoundNotifier(QObject):
             self._load(path)
         return True
 
-    def play(self, buff_id: str) -> bool:
-        """해당 버프 사운드 재생. 재생 시도하면 True."""
+    def play(self, buff_id: str, now: bool = False) -> bool:
+        """해당 버프 사운드를 알림 줄에 넣음(재생 중인 알림이 끝나면 차례로). now=True·"preview"(미리듣기 — 누른 사람이 바로
+        들어야 함)·줄 밖 재생기는 바로. 넣었으면(재생했으면) True."""
         if self._player is None:
             return False
         path = self._sounds.get(buff_id)
         if path is None or not path.exists():
             return False
-        _sync_default_device(self._audio)  # 지금 쓰는 출력 장치로 맞춤
-        self._load(path)
-        self._player.play()
+        if now or buff_id == "preview" or not self._queued:   # 미리듣기·잡담은 줄 밖
+            return self._start(buff_id, path)
+        if str(path) not in _queued_paths():   # 같은 파일이 이미 줄에 있으면 하나만
+            _queue.append((self, buff_id, path, _now()))
+        _start_next()
+        return True
+
+    def _start(self, buff_id: str, path: Path) -> bool:
+        """실제 재생 + 말풍선·호감도 알림(소리가 나기 시작할 때)."""
+        try:
+            _sync_default_device(self._audio)  # 지금 쓰는 출력 장치로 맞춤
+            self._load(path)
+            self._player.play()
+        except Exception:  # noqa: BLE001 — 재생 실패는 다음 알림으로
+            logging.getLogger(__name__).info("알림 재생 실패: %s", path, exc_info=True)
+            return False
         _announce(buff_id, path)
         return True
 

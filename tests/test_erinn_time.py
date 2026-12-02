@@ -60,15 +60,14 @@ def test_day_is_2160_real_seconds_and_night():
     assert et.erinn_text(epoch - et.ERINN_OFFSET_SECONDS) == "23:33"  # 분까지, 10분 내림 안 함
 
 
-def test_overlay_item_after_clock_off_by_default_24h(monkeypatch):
-    fake = NS(_metrics=dict(fps=True, cpu=False, gpu=False, memory=False, clock=True, erinn=True))
-    fake._clock_item = lambda: ("현재 시각", "PM", "", "PM", oc.clock_reserve("12", True))
-    monkeypatch.setattr(et, "erinn_text", lambda epoch=None: "23:33")
-    items = oc.OptimizationController.overlay_items(fake, 60, {})
-    assert [i[0] for i in items] == ["FPS", "현재 시각", "에린 시각"]
-    assert items[-1] == ("에린 시각", "23:33", "", "", ("00:00", "", ""))   # 12시간 옵션·앞글자 없음, 폭 고정 견본
-    assert "erinn" in oc.OVERLAY_ITEMS and "erinn" not in oc.METRICS
-    assert {key: key == "fps" for key in oc.OVERLAY_ITEMS}["erinn"] is False   # 기본 꺼짐
+def test_not_shown_in_game_overlay_even_if_saved():
+    """사용자 12-02 (나): 게임 위 정보에 에린 시각 항목 없음 — 계산·밤 판정만 앱 안에(나중에 캐릭터 대사 낮밤용). 게임 기준이 밀리면
+    앱이 스스로 알 수 없어 숫자 표시는 틀린 채로 보이기 때문. 예전에 erinn=True로 저장돼 있어도 무시."""
+    assert "erinn" not in oc.OVERLAY_ITEMS
+    fake = NS(_metrics={**{key: False for key in oc.OVERLAY_ITEMS}, "fps": True, "erinn": True})
+    assert [i[0] for i in oc.OptimizationController.overlay_items(fake, 60, {})] == ["FPS"]
+    saved = {"erinn": True, "fps": True}
+    assert "erinn" not in {key: (saved[key] if type(saved.get(key)) is bool else key == "fps") for key in oc.OVERLAY_ITEMS}
 
 
 def test_offset_matches_user_measurement_12_02():

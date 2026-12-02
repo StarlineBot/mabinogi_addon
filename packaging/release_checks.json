@@ -1,12 +1,18 @@
 {
   "version": "0.65.0",
   "tests": [
+    "tests/test_alert_queue.py",
     "tests/test_boss_tab.py",
     "tests/test_bundle_plugins.py",
     "tests/test_character.py",
+    "tests/test_creator_dialogue.py",
+    "tests/test_dialogue_display_policy.py",
+    "tests/test_dialogue_sound_ready.py",
     "tests/test_erinn_time.py",
+    "tests/test_halo_live.py",
     "tests/test_overlay_clock.py",
     "tests/test_overlay_metrics.py",
+    "tests/test_pet_floor_space.py",
     "tests/test_pet_roam_in_game.py",
     "tests/test_pet_window_probe.py",
     "tests/test_release_candidate.py",
@@ -16,6 +22,7 @@
     "tests/test_restart_after_apply.py",
     "tests/test_startup_integration.py",
     "tests/test_startup_timing.py",
+    "tests/test_test_boundaries.py",
     "tests/test_update_safety.py",
     "tests/test_windows_ci.py"
   ],
@@ -61,7 +68,7 @@
         "tests/test_release_notes.py",
         "tests/test_release_notes_trigger.py"
       ],
-      "reason": "v0.65.0 노트(0.64.3 섹션 합침 — 게시 전)"
+      "reason": "v0.65.0 노트(0.64.3 섹션 합침 — 게시 전) · 알림 차례로 · 에린 시각 인용 줄 뺌"
     },
     "packaging/release_checks.json": {
       "tests": [
@@ -81,20 +88,20 @@
       "tests": [
         "tests/test_erinn_time.py"
       ],
-      "reason": "에린 시각(기획 12-02 — docs/pet-game-awareness-spec.md 1절, 알파 계산만): erinn_time.py, 게임 위 정보 'erinn' 항목(현재 시각 뒤, 기본 꺼짐, 24시간·분까지) · ERINN_OFFSET_SECONDS 45(사용자 12-02 실측 — 게임보다 현실 45초 늦음)"
+      "reason": "에린 시각(기획 12-02 — docs/pet-game-awareness-spec.md 1절, 알파 계산만): erinn_time.py, 게임 위 정보 'erinn' 항목(현재 시각 뒤, 기본 꺼짐, 24시간·분까지) · ERINN_OFFSET_SECONDS 45(사용자 12-02 실측 — 게임보다 현실 45초 늦음) · 사용자 12-02 (나): 게임 위 정보에서 에린 시각 항목 뺌 — 계산(erinn_hm·보정 45초)·is_night만 앱 안에(나중에 대사 낮밤용)"
     },
     "src/mabinogi_addon/ui/optimization_controller.py": {
       "tests": [
         "tests/test_erinn_time.py",
         "tests/test_overlay_clock.py"
       ],
-      "reason": "에린 시각(기획 12-02 — docs/pet-game-awareness-spec.md 1절, 알파 계산만): erinn_time.py, 게임 위 정보 'erinn' 항목(현재 시각 뒤, 기본 꺼짐, 24시간·분까지)"
+      "reason": "사용자 12-02 (나): 게임 위 정보에서 에린 시각 항목 뺌 — 계산(erinn_hm·보정 45초)·is_night만 앱 안에(나중에 대사 낮밤용)"
     },
     "src/mabinogi_addon/ui/optimization_panel.py": {
       "tests": [
         "tests/test_overlay_metrics.py"
       ],
-      "reason": "에린 시각(기획 12-02 — docs/pet-game-awareness-spec.md 1절, 알파 계산만): erinn_time.py, 게임 위 정보 'erinn' 항목(현재 시각 뒤, 기본 꺼짐, 24시간·분까지)"
+      "reason": "사용자 12-02 (나): 게임 위 정보에서 에린 시각 항목 뺌 — 계산(erinn_hm·보정 45초)·is_night만 앱 안에(나중에 대사 낮밤용)"
     },
     "tests/test_erinn_time.py": {
       "tests": [
@@ -106,7 +113,7 @@
       "tests": [
         "tests/test_overlay_metrics.py"
       ],
-      "reason": "표시 항목에 에린 시각"
+      "reason": "사용자 12-02 (나): 게임 위 정보에서 에린 시각 항목 뺌 — 계산(erinn_hm·보정 45초)·is_night만 앱 안에(나중에 대사 낮밤용)"
     },
     "src/mabinogi_addon/character/brain.py": {
       "tests": [
@@ -117,10 +124,11 @@
     },
     "src/mabinogi_addon/ui/pet_window.py": {
       "tests": [
+        "tests/test_pet_floor_space.py",
         "tests/test_pet_roam_in_game.py",
         "tests/test_pet_window_probe.py"
       ],
-      "reason": "보스 없으면 게임 중에도 돌아다니기(기획 12-02 — 2절): brain.boss(None 모름=구석·False 돌아다님·True 구석), 진짜 게임 전환 대사, 같이 게임하기 시간 돌아다닐 때도, 펫 창 바닥 = 단축바 자리만, 보스 탭 presence_known·소비자"
+      "reason": "보스 없으면 게임 중에도 돌아다니기(기획 12-02 — 2절): brain.boss(None 모름=구석·False 돌아다님·True 구석), 진짜 게임 전환 대사, 같이 게임하기 시간 돌아다닐 때도, 펫 창 바닥 = 단축바 자리만, 보스 탭 presence_known·소비자 · 게임이 앞일 때 본 보스 상태 기억 — 게임 창이 바닥을 덮은 채 다른 모니터 조작 시 보스 없음이면 계속 돌아다님(QA 12-02 후보 실측)"
     },
     "src/mabinogi_addon/ui/character_controller.py": {
       "tests": [
@@ -159,6 +167,58 @@
         "tests/test_startup_timing.py"
       ],
       "reason": "시작 단계 시간 한 줄(QA 12-02, 사용자 '집 와서 실행하는데 평소보다 오래 걸렸어'): 프로세스 생성→_main(풀기·검사)→QApplication→메인 창→표시 ms·버전·업데이트 직후·번들 파일 수를 app.log에"
+    },
+    "src/mabinogi_addon/ui/notifier.py": {
+      "tests": [
+        "tests/test_alert_queue.py",
+        "tests/test_dialogue_sound_ready.py",
+        "tests/test_test_boundaries.py"
+      ],
+      "reason": "알림 소리 줄 세우기(QA 12-02, 사용자 '대사가 겹칠 때 우르르' → '줄 세우기'): notifier 전역 줄 — 재생 중 알림이 끝나면 다음, 말풍선은 재생 시작 때, 5초 넘게 기다리면 버림, 같은 파일 하나, 미리듣기(preview·now=True)·잡담(queued=False)은 줄 밖"
+    },
+    "src/mabinogi_addon/ui/creator_dialogue.py": {
+      "tests": [
+        "tests/test_creator_dialogue.py",
+        "tests/test_dialogue_display_policy.py"
+      ],
+      "reason": "알림 소리 줄 세우기(QA 12-02, 사용자 '대사가 겹칠 때 우르르' → '줄 세우기'): notifier 전역 줄 — 재생 중 알림이 끝나면 다음, 말풍선은 재생 시작 때, 5초 넘게 기다리면 버림, 같은 파일 하나, 미리듣기(preview·now=True)·잡담(queued=False)은 줄 밖"
+    },
+    "src/mabinogi_addon/ui/halo_capture_section.py": {
+      "tests": [
+        "tests/test_halo_live.py"
+      ],
+      "reason": "알림 소리 줄 세우기(QA 12-02, 사용자 '대사가 겹칠 때 우르르' → '줄 세우기'): notifier 전역 줄 — 재생 중 알림이 끝나면 다음, 말풍선은 재생 시작 때, 5초 넘게 기다리면 버림, 같은 파일 하나, 미리듣기(preview·now=True)·잡담(queued=False)은 줄 밖"
+    },
+    "src/mabinogi_addon/ui/party_tab.py": {
+      "tests": [
+        "tests/test_alert_queue.py"
+      ],
+      "reason": "알림 소리 줄 세우기(QA 12-02, 사용자 '대사가 겹칠 때 우르르' → '줄 세우기'): notifier 전역 줄 — 재생 중 알림이 끝나면 다음, 말풍선은 재생 시작 때, 5초 넘게 기다리면 버림, 같은 파일 하나, 미리듣기(preview·now=True)·잡담(queued=False)은 줄 밖"
+    },
+    "tests/test_alert_queue.py": {
+      "tests": [
+        "tests/test_alert_queue.py"
+      ],
+      "reason": "알림 소리 줄 세우기(QA 12-02, 사용자 '대사가 겹칠 때 우르르' → '줄 세우기'): notifier 전역 줄 — 재생 중 알림이 끝나면 다음, 말풍선은 재생 시작 때, 5초 넘게 기다리면 버림, 같은 파일 하나, 미리듣기(preview·now=True)·잡담(queued=False)은 줄 밖"
+    },
+    "tests/conftest.py": {
+      "tests": [
+        "tests/test_alert_queue.py",
+        "tests/test_halo_live.py"
+      ],
+      "reason": "알림 소리 줄 세우기(QA 12-02, 사용자 '대사가 겹칠 때 우르르' → '줄 세우기'): notifier 전역 줄 — 재생 중 알림이 끝나면 다음, 말풍선은 재생 시작 때, 5초 넘게 기다리면 버림, 같은 파일 하나, 미리듣기(preview·now=True)·잡담(queued=False)은 줄 밖"
+    },
+    "tests/test_halo_live.py": {
+      "tests": [
+        "tests/test_halo_live.py"
+      ],
+      "reason": "알림 소리 줄 세우기(QA 12-02, 사용자 '대사가 겹칠 때 우르르' → '줄 세우기'): notifier 전역 줄 — 재생 중 알림이 끝나면 다음, 말풍선은 재생 시작 때, 5초 넘게 기다리면 버림, 같은 파일 하나, 미리듣기(preview·now=True)·잡담(queued=False)은 줄 밖"
+    },
+    "tests/test_dialogue_sound_ready.py": {
+      "tests": [
+        "tests/test_dialogue_sound_ready.py"
+      ],
+      "reason": "알림 소리 줄 세우기(QA 12-02, 사용자 '대사가 겹칠 때 우르르' → '줄 세우기'): notifier 전역 줄 — 재생 중 알림이 끝나면 다음, 말풍선은 재생 시작 때, 5초 넘게 기다리면 버림, 같은 파일 하나, 미리듣기(preview·now=True)·잡담(queued=False)은 줄 밖"
     }
   }
 }

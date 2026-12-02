@@ -84,7 +84,7 @@ def recorded_audio(monkeypatch):
             self.calls = []
             self.stopped = False
             players.append(self)
-        def play(self,key):
+        def play(self,key,now=False):   # now = 알림 줄 밖(미리보기, 12-02)
             self.calls.append(key)
             return True
         def stop(self):
