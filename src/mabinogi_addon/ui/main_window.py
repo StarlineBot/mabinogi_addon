@@ -2249,7 +2249,7 @@ class MainWindow(QMainWindow):
         self.buff_controller.set_warn_gone_ids(self._warn_gone_ids())
         # 사라짐 소리 + 동행 캐릭터 말풍선 '{buff} 빠졌어'(기획 12-02 — docs/pet-game-awareness-spec.md 5절)
         self.buff_controller.on_gone = lambda ids: self.character_tools.buff_gone(
-            [self.buff_tab._display_name(bid) for bid in ids])
+            [self.buff_tab.bubble_name(bid) for bid in ids])
         self.buff_controller.set_paused(self._paused)  # 재생성 시 일시정지 상태 유지
         self.buff_controller.set_window_visible(config.load_overlay_windows()[0])
         # 아이콘 생성/소멸을 빠르게 캐치(50ms=20fps). 시간 판독은 엔진이 throttle하고,

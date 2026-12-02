@@ -31,15 +31,20 @@ ERINN_CHECK_MS = 1000         # 에린 시각 확인 주기
 LOW_SITUATIONS = ("low_hp", "low_mp", "low_sta")   # 체력바 경고 알림 id = 말풍선 상황
 
 
+BUFF_FALLBACK = "버프"   # 말풍선에 쓸 이름이 없을 때(한글 이름 없는 기본 버프 — 영어 코드명은 말풍선에 안 씀, QA 12-02)
+
+
 def fill_buff(line, names):
-    """buff_gone 줄의 {buff} 채우기 — 앞 두 이름을 '·'로, 말풍선 30자를 넘으면 첫 이름만."""
-    names = [n for n in names if n]
+    """buff_gone 줄의 {buff} 채우기. names는 말풍선용 이름(쓸 이름이 없으면 None — main_window가 사용자 이름·한글 이름만 줌).
+    쓸 이름 앞 두 개를 '·'로(없으면 '버프'), 30자를 넘으면 첫 이름만 → 그래도 넘으면 '버프'."""
     if line is None or not names:
         return None
-    text = line.text.replace(BUFF_SLOT, "·".join(names[:2]))
-    if len(text) > MAX_CHARS and len(names) > 1:
-        text = line.text.replace(BUFF_SLOT, names[0])
-    return dataclasses.replace(line, text=text)
+    usable = [n for n in names if n]
+    for name in (("·".join(usable[:2]),) if len(usable) > 1 else ()) + tuple(usable[:1]) + (BUFF_FALLBACK,):
+        text = line.text.replace(BUFF_SLOT, name)
+        if len(text) <= MAX_CHARS or name == BUFF_FALLBACK:
+            return dataclasses.replace(line, text=text)
+    return None
 
 
 def today(now: datetime.datetime | None = None) -> str:

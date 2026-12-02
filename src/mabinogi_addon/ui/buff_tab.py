@@ -531,6 +531,15 @@ class BuffTab(QWidget):
             HIGHLIGHT_TITLE, HIGHLIGHT_SUB,
         )
 
+    def bubble_name(self, bid: str) -> str | None:
+        """동행 캐릭터 말풍선에 쓸 이름 — 사용자가 붙인 이름 또는 한글이 든 이름만, 아니면 None(영어 코드명 안 씀, QA 12-02)."""
+        s = self._settings.get(bid)
+        if s is not None and s.name and s.name not in (bid, "-"):
+            return s.name
+        buff = self._catalog.get(bid)
+        name = buff.name if buff else ""
+        return name if any("가" <= c <= "힣" for c in name) else None
+
     def _display_name(self, bid: str) -> str:
         s = self._settings.get(bid)
         if s is not None and s.name:
