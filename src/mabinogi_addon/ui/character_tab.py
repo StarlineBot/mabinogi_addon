@@ -46,6 +46,9 @@ HOVER_BAR_TOP = {"Starline": 30, "레나": 16, "다래": 30, "이안": 22, "아�
 HOVER_BAR_DEFAULT_TOP = 16   # 테두리 없는 카드(???)
 HOVER_BAR_LEFT, HOVER_BAR_RIGHT = 20, 24   # 카드 왼쪽·오른쪽 안쪽 px
 HOVER_HEART_PX, HOVER_TRACK_H = 14, 7
+# 트랙 둘레 1px(사용자 12-01 '밝은 테마에서 호감도 바가 안 보여 — 바 테두리 선만'): 흰 바탕 카드(시엘)·밝은 그림에서도 빈 트랙이 보이게,
+# 어두운 그림·다크 테마에서도 흰 트랙과 대비되는 반투명 어두운 회색
+HOVER_TRACK_EDGE = QColor(0, 0, 0, 110)
 ROW_GAP = 80   # 카드 그림 아래 끝 ~ 다음 줄 그림 위 끝(시엘 위 장식 64.5 + 윗줄 아래 장식 최대 15, 12-01)
 COLUMNS = 3
 APPLY_BOTTOM = 50   # 적용 버튼 아래(이름 자리) — 버튼은 이름 바로 위
@@ -392,6 +395,10 @@ class CharacterCard(QWidget):
                           track.height())
             p.setBrush(heart_col)
             p.drawRoundedRect(fill, HOVER_TRACK_H / 2, HOVER_TRACK_H / 2)
+        edge = track.adjusted(-0.5, -0.5, 0.5, 0.5)   # 바 전체 둘레(빈 부분 포함) 1px
+        p.setPen(QPen(HOVER_TRACK_EDGE, 1))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRoundedRect(edge, edge.height() / 2, edge.height() / 2)
 
     def sizeHint(self) -> QSize:  # noqa: N802
         return QSize(CARD_W, PAD_TOP + CARD_H + PAD_BOTTOM)   # 카드 아래 ♥ 바·퀘스트 줄 없음(12-01 새 배치)

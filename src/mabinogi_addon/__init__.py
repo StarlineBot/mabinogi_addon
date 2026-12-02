@@ -94,12 +94,22 @@ def _main(startup) -> None:
 
     threading.excepthook = _thread_excepthook
 
+    from mabinogi_addon import self_check
+
+    if self_check.ARG in sys.argv[1:]:   # 배포본 실행 점검(CI가 만든 exe를 실제로 띄움, 0.64.3) — 인스턴스·업데이트·창 없음
+        sys.exit(self_check.run())
+
     from mabinogi_addon import config
     from mabinogi_addon.system import updater
     from mabinogi_addon.ui.main_window import MainWindow, app_icon
+    from mabinogi_addon.version import __version__
 
-    just_updated = updater.just_updated()  # .old가 지워지기 전에 본다(업데이트 재실행된 새 프로세스)
-    updater.cleanup_old()  # 지난 업데이트 교체 후 남은 <exe>.old 정리(배포본만)
+    just_updated = updater.just_updated()  # .old(이전 정상 exe)가 있음 = 업데이트로 막 교체돼 다시 실행된 새 프로세스
+    # 0.64.3(사용자 12-02 '실패하면 패치도 못 받는데 순서가 이상'): QApplication 전에 자기 점검 — Qt 플러그인이 빠진 exe는
+    # QApplication에서 qFatal로 죽어 업데이트도 못 받는다(0.64.1). 깨졌으면 방금 업데이트면 .old로 되돌려 다시 띄우고, 아니면
+    # 다시 받기 안내 후 끝낸다. .old 정리는 메인 창이 뜬 뒤로 옮김(아래).
+    if not updater.runtime_ok(__version__):
+        return
 
     app = QApplication(sys.argv)
     app.setApplicationName(config.APP_NAME)
@@ -154,6 +164,10 @@ def _main(startup) -> None:
         window.show()  # '트레이로 시작'이면 창 없이 트레이만
     # 다시 실행하면 이 창을 앞으로(트레이에 숨어 있어도 — 트레이에서 여는 것과 같은 길). 로딩 중 들어온 요청은 여기서 한 번.
     single.watch(window._show_from_tray)
+    # 새 버전이 제대로 떴으니(메인 창까지) 잠시 뒤 지난 업데이트의 <exe>.old·되돌린 <exe>.bad 정리(배포본만, 0.64.3 — 전엔 시작하자마자)
+    from PySide6.QtCore import QTimer
+
+    QTimer.singleShot(int(updater.CLEANUP_DELAY * 1000), updater.cleanup_old)
     sys.exit(app.exec())
 
 

@@ -1,40 +1,58 @@
 {
-  "version": "0.64.1",
+  "version": "0.64.3",
   "tests": [
-    "tests/test_character.py",
-    "tests/test_ciel_video.py",
+    "tests/test_bundle_plugins.py",
     "tests/test_release_candidate.py",
     "tests/test_release_checks.py",
     "tests/test_release_notes.py",
     "tests/test_release_notes_trigger.py",
+    "tests/test_restart_after_apply.py",
+    "tests/test_startup_integration.py",
+    "tests/test_update_safety.py",
     "tests/test_windows_ci.py"
   ],
   "coverage": {
-    "src/mabinogi_addon/assets/characters/시엘/lines.json": {
+    "src/mabinogi_addon/__init__.py": {
       "tests": [
-        "tests/test_ciel_video.py"
+        "tests/test_update_safety.py",
+        "tests/test_startup_integration.py",
+        "tests/test_restart_after_apply.py"
       ],
-      "reason": "시엘 목소리 다시 녹음(사용자 12-01 '이안 목소리를 시엘에 — 이안은 그대로 두고 시엘만 교체', 기획 3095f8f2): sounds/부드러운 남성 14개를 이안 화자 Adam 새 녹음으로, 부드러운 남성2 폴더 정리, 시엘 lines 전장의 서곡 연장2 '전장의 서곡이 끝나 버려요!'"
+      "reason": "업데이트 안전(사용자 12-02 '실패하면 패치도 못 받는데 순서가 이상', QA 전달): QApplication 전 자기 점검(runtime_ok) — 깨졌고 방금 업데이트면 .old로 되돌려 다시 실행·그 버전 건너뜀(.skip), 아니면 Windows 메시지로 다시 받기 안내; .old 정리는 메인 창 뒤 10초; --self-check 실행 점검과 CI validate 단계"
     },
-    "src/mabinogi_addon/assets/sounds/부드러운 남성/인사.mp3": {
+    "src/mabinogi_addon/system/updater.py": {
       "tests": [
-        "tests/test_ciel_video.py",
-        "tests/test_character.py"
+        "tests/test_update_safety.py",
+        "tests/test_restart_after_apply.py"
       ],
-      "reason": "시엘 목소리 다시 녹음(사용자 12-01 '이안 목소리를 시엘에 — 이안은 그대로 두고 시엘만 교체', 기획 3095f8f2): sounds/부드러운 남성 14개를 이안 화자 Adam 새 녹음으로, 부드러운 남성2 폴더 정리, 시엘 lines 전장의 서곡 연장2 '전장의 서곡이 끝나 버려요!'"
+      "reason": "업데이트 안전(사용자 12-02 '실패하면 패치도 못 받는데 순서가 이상', QA 전달): QApplication 전 자기 점검(runtime_ok) — 깨졌고 방금 업데이트면 .old로 되돌려 다시 실행·그 버전 건너뜀(.skip), 아니면 Windows 메시지로 다시 받기 안내; .old 정리는 메인 창 뒤 10초; --self-check 실행 점검과 CI validate 단계"
     },
-    "tests/test_ciel_video.py": {
+    "src/mabinogi_addon/self_check.py": {
       "tests": [
-        "tests/test_ciel_video.py"
+        "tests/test_update_safety.py"
       ],
-      "reason": "새 녹음 팩·문장 짝·부드러운 남성2 없음"
+      "reason": "업데이트 안전(사용자 12-02 '실패하면 패치도 못 받는데 순서가 이상', QA 전달): QApplication 전 자기 점검(runtime_ok) — 깨졌고 방금 업데이트면 .old로 되돌려 다시 실행·그 버전 건너뜀(.skip), 아니면 Windows 메시지로 다시 받기 안내; .old 정리는 메인 창 뒤 10초; --self-check 실행 점검과 CI validate 단계"
+    },
+    ".github/workflows/windows.yml": {
+      "tests": [
+        "tests/test_update_safety.py",
+        "tests/test_windows_ci.py",
+        "tests/test_bundle_plugins.py"
+      ],
+      "reason": "validate에 exe --self-check 실행 단계(봉인 전, 30초)"
+    },
+    "tests/test_update_safety.py": {
+      "tests": [
+        "tests/test_update_safety.py"
+      ],
+      "reason": "업데이트 안전(사용자 12-02 '실패하면 패치도 못 받는데 순서가 이상', QA 전달): QApplication 전 자기 점검(runtime_ok) — 깨졌고 방금 업데이트면 .old로 되돌려 다시 실행·그 버전 건너뜀(.skip), 아니면 Windows 메시지로 다시 받기 안내; .old 정리는 메인 창 뒤 10초; --self-check 실행 점검과 CI validate 단계"
     },
     "src/mabinogi_addon/assets/release_notes.md": {
       "tests": [
         "tests/test_release_notes.py",
         "tests/test_release_notes_trigger.py"
       ],
-      "reason": "v0.64.1 노트"
+      "reason": "v0.64.3 노트"
     },
     "packaging/release_checks.json": {
       "tests": [
@@ -42,13 +60,13 @@
         "tests/test_release_candidate.py",
         "tests/test_windows_ci.py"
       ],
-      "reason": "0.64.1 검사 경계"
+      "reason": "0.64.3 검사 경계"
     },
     "tests/test_release_checks.py": {
       "tests": [
         "tests/test_release_checks.py"
       ],
-      "reason": "0.64.1 현재 경계 계약"
+      "reason": "0.64.3 현재 경계 계약"
     }
   }
 }

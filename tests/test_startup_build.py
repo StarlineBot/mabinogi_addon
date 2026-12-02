@@ -147,9 +147,12 @@ def test_existing_main_build_entry_calls_bundle_preparation_before_pyinstaller(b
         events.append('cookings' if 'scripts.build_cookings' in cmd else 'version')
         return SimpleNamespace(returncode=0)
     monkeypatch.setattr(builder['subprocess'], 'run', run)
+    # 만든 exe 안 Qt 플러그인 검사(0.64.1 켜지지 않는 exe — tests/test_bundle_plugins.py)는 진짜 exe만 읽을 수 있어 여기선 가짜로
+    monkeypatch.setitem(namespace, 'verify_bundle', lambda exe: events.append('verify-bundle'))
+    monkeypatch.setitem(namespace, 'bundled_names', lambda exe: list(namespace['REQUIRED_BUNDLE']))
     builder['main']()
-    # 요리 데이터는 PyInstaller 전에 봇 공개 main에서 다시 만든다(docs/cooking-spec.md 2절)
-    assert events == ['version', 'cookings', 'prepare-native-and-codec', 'pyinstaller']
+    # 요리 데이터는 PyInstaller 전에 봇 공개 main에서 다시 만든다(docs/cooking-spec.md 2절), exe 검사는 빌드 뒤
+    assert events == ['version', 'cookings', 'prepare-native-and-codec', 'pyinstaller', 'verify-bundle']
 
 
 def test_build_keeps_committed_cookings_when_refresh_fails(builder, monkeypatch, capsys):

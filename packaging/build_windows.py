@@ -119,6 +119,36 @@ def refresh_cookings(root: Path) -> bool:
     return True
 
 
+# 0.64.1(사용자 제보 'no Qt platform plugin could be initialized'): CI의 uv가 venv 패키지를 캐시 아카이브로 링크해 둔 채 빌드돼
+# PySide6 훅이 Qt 플러그인 24개를 하나도 못 모은 exe가 나감. 워크플로는 UV_LINK_MODE=copy로 막고, 여기선 만든 exe 안에 꼭 있어야 할
+# 플러그인이 다 있는지 보고 하나라도 없으면 빌드 실패(후보 아티팩트를 만들지 않음).
+REQUIRED_BUNDLE = (
+    "PySide6/plugins/platforms/qwindows.dll",
+    "PySide6/plugins/imageformats/qwebp.dll",
+    "PySide6/plugins/styles/qmodernwindowsstyle.dll",
+    "PySide6/plugins/tls/qschannelbackend.dll",
+    "PySide6/plugins/multimedia/windowsmediaplugin.dll",
+)
+
+
+def missing_bundle(names) -> list[str]:
+    """exe 안 항목 이름들(구분자 / 또는 \\, 대소문자 무관) 중 빠진 필수 항목."""
+    have = {str(name).replace("\\", "/").lower() for name in names}
+    return [need for need in REQUIRED_BUNDLE if need.lower() not in have]
+
+
+def bundled_names(exe: Path) -> list[str]:
+    """onefile exe 안(PyInstaller CArchive) 항목 이름."""
+    from PyInstaller.archive.readers import CArchiveReader
+    return list(CArchiveReader(str(exe)).toc)
+
+
+def verify_bundle(exe: Path) -> None:
+    missing = missing_bundle(bundled_names(exe))
+    if missing:
+        raise RuntimeError(f"exe에 Qt 플러그인이 빠졌어요(켜지지 않는 exe): {missing}")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--version", required=True)
@@ -141,7 +171,9 @@ def main():
     exe = root / "dist" / "mabinogi-addon.exe"
     if not exe.is_file() or exe.stat().st_size == 0:
         raise RuntimeError("PyInstaller did not produce a non-empty exe")
-    print(f"Verified exe: {exe.name} ({exe.stat().st_size} bytes)")
+    verify_bundle(exe)
+    plugins = sum(1 for n in bundled_names(exe) if n.replace("\\", "/").startswith("PySide6/plugins/"))
+    print(f"Verified exe: {exe.name} ({exe.stat().st_size} bytes, Qt plugins {plugins})")
 
 
 if __name__ == "__main__":
