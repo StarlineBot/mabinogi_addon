@@ -1,36 +1,58 @@
 {
-  "version": "0.64.2",
+  "version": "0.64.3",
   "tests": [
     "tests/test_bundle_plugins.py",
-    "tests/test_character.py",
-    "tests/test_character_tab_layout.py",
     "tests/test_release_candidate.py",
     "tests/test_release_checks.py",
     "tests/test_release_notes.py",
     "tests/test_release_notes_trigger.py",
-    "tests/test_startup_build.py",
+    "tests/test_restart_after_apply.py",
+    "tests/test_startup_integration.py",
+    "tests/test_update_safety.py",
     "tests/test_windows_ci.py"
   ],
   "coverage": {
-    "src/mabinogi_addon/ui/character_tab.py": {
+    "src/mabinogi_addon/__init__.py": {
       "tests": [
-        "tests/test_character_tab_layout.py",
-        "tests/test_character.py"
+        "tests/test_update_safety.py",
+        "tests/test_startup_integration.py",
+        "tests/test_restart_after_apply.py"
       ],
-      "reason": "호감도 바 트랙 둘레 1px(사용자 12-01 '밝은 테마에서 호감도 바가 안 보여 — 바 테두리 선만'): HOVER_TRACK_EDGE 반투명 어두운 회색, 크기·위치·채움 그대로"
+      "reason": "업데이트 안전(사용자 12-02 '실패하면 패치도 못 받는데 순서가 이상', QA 전달): QApplication 전 자기 점검(runtime_ok) — 깨졌고 방금 업데이트면 .old로 되돌려 다시 실행·그 버전 건너뜀(.skip), 아니면 Windows 메시지로 다시 받기 안내; .old 정리는 메인 창 뒤 10초; --self-check 실행 점검과 CI validate 단계"
     },
-    "tests/test_character_tab_layout.py": {
+    "src/mabinogi_addon/system/updater.py": {
       "tests": [
-        "tests/test_character_tab_layout.py"
+        "tests/test_update_safety.py",
+        "tests/test_restart_after_apply.py"
       ],
-      "reason": "트랙 둘레 선(라이트·어두운) 테스트"
+      "reason": "업데이트 안전(사용자 12-02 '실패하면 패치도 못 받는데 순서가 이상', QA 전달): QApplication 전 자기 점검(runtime_ok) — 깨졌고 방금 업데이트면 .old로 되돌려 다시 실행·그 버전 건너뜀(.skip), 아니면 Windows 메시지로 다시 받기 안내; .old 정리는 메인 창 뒤 10초; --self-check 실행 점검과 CI validate 단계"
+    },
+    "src/mabinogi_addon/self_check.py": {
+      "tests": [
+        "tests/test_update_safety.py"
+      ],
+      "reason": "업데이트 안전(사용자 12-02 '실패하면 패치도 못 받는데 순서가 이상', QA 전달): QApplication 전 자기 점검(runtime_ok) — 깨졌고 방금 업데이트면 .old로 되돌려 다시 실행·그 버전 건너뜀(.skip), 아니면 Windows 메시지로 다시 받기 안내; .old 정리는 메인 창 뒤 10초; --self-check 실행 점검과 CI validate 단계"
+    },
+    ".github/workflows/windows.yml": {
+      "tests": [
+        "tests/test_update_safety.py",
+        "tests/test_windows_ci.py",
+        "tests/test_bundle_plugins.py"
+      ],
+      "reason": "validate에 exe --self-check 실행 단계(봉인 전, 30초)"
+    },
+    "tests/test_update_safety.py": {
+      "tests": [
+        "tests/test_update_safety.py"
+      ],
+      "reason": "업데이트 안전(사용자 12-02 '실패하면 패치도 못 받는데 순서가 이상', QA 전달): QApplication 전 자기 점검(runtime_ok) — 깨졌고 방금 업데이트면 .old로 되돌려 다시 실행·그 버전 건너뜀(.skip), 아니면 Windows 메시지로 다시 받기 안내; .old 정리는 메인 창 뒤 10초; --self-check 실행 점검과 CI validate 단계"
     },
     "src/mabinogi_addon/assets/release_notes.md": {
       "tests": [
         "tests/test_release_notes.py",
         "tests/test_release_notes_trigger.py"
       ],
-      "reason": "v0.64.2 노트(켜지지 않던 문제·호감도 바)"
+      "reason": "v0.64.3 노트"
     },
     "packaging/release_checks.json": {
       "tests": [
@@ -38,39 +60,13 @@
         "tests/test_release_candidate.py",
         "tests/test_windows_ci.py"
       ],
-      "reason": "0.64.2 검사 경계"
+      "reason": "0.64.3 검사 경계"
     },
     "tests/test_release_checks.py": {
       "tests": [
         "tests/test_release_checks.py"
       ],
-      "reason": "0.64.2 현재 경계 계약"
-    },
-    "packaging/build_windows.py": {
-      "tests": [
-        "tests/test_bundle_plugins.py",
-        "tests/test_startup_build.py"
-      ],
-      "reason": "0.64.1 켜지지 않는 exe(사용자 제보 'no Qt platform plugin', QA: plugins 0개): windows.yml uv sync 잡 UV_LINK_MODE=copy, build_windows가 만든 exe 안 필수 Qt 플러그인 5개 없으면 빌드 실패"
-    },
-    ".github/workflows/windows.yml": {
-      "tests": [
-        "tests/test_bundle_plugins.py",
-        "tests/test_windows_ci.py"
-      ],
-      "reason": "0.64.1 켜지지 않는 exe(사용자 제보 'no Qt platform plugin', QA: plugins 0개): windows.yml uv sync 잡 UV_LINK_MODE=copy, build_windows가 만든 exe 안 필수 Qt 플러그인 5개 없으면 빌드 실패"
-    },
-    "tests/test_bundle_plugins.py": {
-      "tests": [
-        "tests/test_bundle_plugins.py"
-      ],
-      "reason": "0.64.1 켜지지 않는 exe(사용자 제보 'no Qt platform plugin', QA: plugins 0개): windows.yml uv sync 잡 UV_LINK_MODE=copy, build_windows가 만든 exe 안 필수 Qt 플러그인 5개 없으면 빌드 실패"
-    },
-    "tests/test_startup_build.py": {
-      "tests": [
-        "tests/test_startup_build.py"
-      ],
-      "reason": "빌드 흐름에 exe 검사 단계"
+      "reason": "0.64.3 현재 경계 계약"
     }
   }
 }

@@ -113,6 +113,9 @@ def check_latest() -> dict | None:
         _log.info("업데이트 확인 실패(무시): %r", exc)
         return None
     latest = str(data.get("version", "")).strip()
+    if latest and latest == skipped_version():   # 이 PC에서 켜지지 않아 되돌린 버전(0.64.3) — 그다음 버전부터 다시 받음
+        _log.info("새 버전 %s는 이전에 깨져 되돌린 버전이라 건너뜀", latest)
+        return None
     if latest and is_newer(latest, __version__):
         _log.info("새 버전 발견: %s (현재 %s)", latest, __version__)
         return data
@@ -135,16 +138,106 @@ def just_updated() -> bool:
 
 
 def cleanup_old() -> None:
-    """교체 후 남은 ``<exe>.old`` 를 지운다(실행 시작 시 1회 호출)."""
+    """교체 후 남은 ``<exe>.old``(이전 정상 버전)와 ``<exe>.bad``(되돌린 깨진 버전)를 지운다.
+
+    0.64.3(사용자 12-02 '실패하면 패치도 못 받는데 순서가 이상'): 새 버전이 '제대로 뜬 뒤'(메인 창 표시 후 CLEANUP_DELAY초)에만
+    부른다 — 그 전에 지우면 새 exe가 Qt 초기화에서 죽을 때 되돌릴 exe가 없다(0.64.1 사고)."""
     if not paths.is_frozen():
         return
-    old = Path(sys.executable + ".old")
+    for leftover in (Path(sys.executable + ".old"), Path(sys.executable + ".bad")):
+        try:
+            if leftover.exists():
+                leftover.unlink()
+                _log.info("이전 버전 정리: %s", leftover.name)
+        except OSError as exc:
+            _log.info("이전 버전 정리 실패(무시): %r", exc)
+
+
+CLEANUP_DELAY = 10.0   # 메인 창이 뜬 뒤 이만큼 지나 .old 정리(새 버전이 제대로 떴다고 봄)
+DOWNLOAD_PAGE = "https://github.com/StarlineBot/mabinogi_addon-releases/releases/latest"
+SKIP_SUFFIX = ".skip"  # 되돌린 깨진 버전 번호를 적어 두는 파일(<exe>.skip) — 그 버전으로는 다시 업데이트하지 않음
+# exe 안(_MEIPASS)에 꼭 있어야 할 파일 — packaging/build_windows.REQUIRED_BUNDLE과 같은 목록(테스트로 묶음).
+# 0.64.1: 이것들이 빠진 exe는 QApplication에서 qFatal('no Qt platform plugin')로 죽어 업데이트도 못 받음
+REQUIRED_RUNTIME = (
+    "PySide6/plugins/platforms/qwindows.dll",
+    "PySide6/plugins/imageformats/qwebp.dll",
+    "PySide6/plugins/styles/qmodernwindowsstyle.dll",
+    "PySide6/plugins/tls/qschannelbackend.dll",
+    "PySide6/plugins/multimedia/windowsmediaplugin.dll",
+)
+
+
+def missing_runtime(base: Path) -> list[str]:
+    """번들 폴더(base = sys._MEIPASS)에 없는 필수 파일."""
+    return [name for name in REQUIRED_RUNTIME if not (base / name).is_file()]
+
+
+def skipped_version() -> str:
+    """되돌린 깨진 버전 번호(없으면 "")."""
+    if not paths.is_frozen():
+        return ""
     try:
-        if old.exists():
-            old.unlink()
-            _log.info("이전 버전 정리: %s", old.name)
+        return Path(sys.executable + SKIP_SUFFIX).read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+
+
+def rollback_bad_update(bad_version: str) -> bool:
+    """방금 교체된 새 exe가 깨졌을 때 이전 exe(<exe>.old)로 되돌리고 다시 띄운다. 되돌렸으면 True.
+
+    실행 중인 exe는 이름을 바꿀 수 있다(Windows) — 지금 exe → <exe>.bad, <exe>.old → <exe>, 깨진 버전 번호는 <exe>.skip에
+    적어 두어(이 기능이 있는 버전부터) 그 버전으로 다시 업데이트하지 않는다. 다시 띄울 땐 RESTART_ARG로 이번 실행의 업데이트
+    확인을 건너뛴다(옛 버전도 0.46.0부터 이 인자를 앎 — 같은 실행에서 곧바로 다시 받아 되풀이하지 않음)."""
+    if not paths.is_frozen():
+        return False
+    exe = Path(sys.executable)
+    old, bad = Path(str(exe) + ".old"), Path(str(exe) + ".bad")
+    if not old.exists():
+        return False
+    try:
+        _safe_unlink(bad)
+        os.replace(exe, bad)
+        os.replace(old, exe)
     except OSError as exc:
-        _log.info("이전 버전 정리 실패(무시): %r", exc)
+        _log.warning("깨진 업데이트 되돌리기 실패: %r", exc)
+        return False
+    try:
+        Path(str(exe) + SKIP_SUFFIX).write_text(bad_version, encoding="utf-8")
+    except OSError:
+        pass
+    _log.warning("깨진 업데이트(v%s)를 이전 버전으로 되돌림 — 다시 실행", bad_version)
+    try:
+        _relaunch(exe, args=(RESTART_ARG,))
+    except Exception as exc:  # noqa: BLE001 — 되돌리기는 끝났으니 사용자가 다시 켜면 이전 버전이 뜸
+        _log.warning("되돌린 뒤 다시 실행 실패: %r", exc)
+    return True
+
+
+def show_broken_install() -> None:
+    """Qt 없이(플러그인이 없어 Qt 창을 못 띄움) Windows 메시지 상자로 다시 받기를 안내."""
+    text = ("설치 파일이 손상돼 앱을 시작할 수 없어요.\n아래 주소에서 최신 버전을 다시 받아 주세요.\n\n" + DOWNLOAD_PAGE)
+    if sys.platform != "win32":
+        _log.error(text)
+        return
+    try:
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(None, text, "섯다라인 애드온", 0x10)   # MB_ICONERROR
+    except Exception:  # noqa: BLE001
+        _log.error(text)
+
+
+def runtime_ok(version: str) -> bool:
+    """QApplication 전에 자기 점검(배포본만). 필수 파일이 없으면 이전 버전으로 되돌리거나(방금 업데이트) 다시 받기를 안내하고 False."""
+    if not paths.is_frozen():
+        return True
+    missing = missing_runtime(Path(getattr(sys, "_MEIPASS", "")))
+    if not missing:
+        return True
+    _log.error("설치 파일 손상 — 빠진 파일: %s", missing)
+    if just_updated() and rollback_bad_update(version):
+        return False
+    show_broken_install()
+    return False
 
 
 def _enough_disk(need_bytes: int, where: Path) -> bool:
