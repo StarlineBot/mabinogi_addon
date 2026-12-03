@@ -3,6 +3,7 @@
   "tests": [
     "tests/test_alert_queue.py",
     "tests/test_boss_tab.py",
+    "tests/test_buff_favorites_ui.py",
     "tests/test_buff_gone_focus.py",
     "tests/test_bundle_plugins.py",
     "tests/test_character.py",
@@ -290,6 +291,13 @@
         "tests/test_stat_bars_stability.py"
       ],
       "reason": "체력바 경고 알림 id를 바별 low_hp·low_mp·low_sta로(같은 파일·소리 한 번·회복 전까지 한 번 그대로)"
+    },
+    "src/mabinogi_addon/ui/buff_tab.py": {
+      "tests": [
+        "tests/test_pet_game_lines.py",
+        "tests/test_buff_favorites_ui.py"
+      ],
+      "reason": "bubble_name — 동행 말풍선용 버프 이름은 사용자 이름·한글 이름만(영어 코드명이면 None → '버프', QA 12-02 반려)"
     }
   }
 }

@@ -110,6 +110,47 @@ def test_fill_buff_one_two_and_long_names():
     assert fill_buff(line, []) is None and fill_buff(None, ["축복"]) is None
 
 
+@pytest.mark.parametrize("name", CHARACTERS)
+def test_buff_gone_never_shows_code_names_and_fits(name):
+    """QA 12-02 반려: 한글 이름 없는 기본 버프(flame_of_resurrection 등)는 '버프'로 — 하나·둘·한글과 섞임·긴 한글 이름 모두 한글만·30자 안."""
+    from mabinogi_addon.ui.character_controller import BUFF_FALLBACK, fill_buff
+
+    for line in ln.read(ASSETS / name / "lines.json").lines["buff_gone"]:
+        cases = {
+            "하나": ([None], BUFF_FALLBACK),
+            "둘": ([None, None], BUFF_FALLBACK),
+            "한글 먼저": ([None, "축복"], "축복"),
+            "둘 다 한글": (["축복", "방어"], "축복·방어"),
+            "긴 한글": (["가" * 40], BUFF_FALLBACK),
+        }
+        for label, (names, want) in cases.items():
+            text = fill_buff(line, names).text
+            assert text == line.text.replace(ln.BUFF_SLOT, want), (label, text)
+            assert len(text) <= ln.MAX_CHARS and not any("a" <= c.lower() <= "z" for c in text), (label, text)
+
+
+def test_bubble_name_uses_user_or_korean_names_only(app, cfg):
+    from types import SimpleNamespace
+
+    from mabinogi_addon.ui.buff_tab import BuffTab
+
+    tab = BuffTab()
+    try:
+        tab._catalog = {"flame_of_resurrection": SimpleNamespace(name="flame_of_resurrection"),
+                        "magic_speed": SimpleNamespace(name="마법 시전 속도 증가"),
+                        "cat": SimpleNamespace(name="cat")}
+        tab._settings = {"flame_of_resurrection": SimpleNamespace(name="flame_of_resurrection"),
+                         "magic_speed": SimpleNamespace(name=""),
+                         "cat": SimpleNamespace(name="냥이 버프")}
+        assert tab.bubble_name("flame_of_resurrection") is None          # 영어 코드명 → 안 씀('버프'로)
+        assert tab.bubble_name("magic_speed") == "마법 시전 속도 증가"      # 한글 기본 이름
+        assert tab.bubble_name("cat") == "냥이 버프"                       # 사용자가 붙인 이름
+        tab._settings["cat"].name = "-"                                    # 미설정 표시
+        assert tab.bubble_name("cat") is None and tab.bubble_name("없는") is None
+    finally:
+        tab.close()
+
+
 # ---- 에린 낮밤 ----------------------------------------------------------------------------------
 def test_erinn_epoch_helper_matches_module():
     from mabinogi_addon.erinn_time import erinn_hm
@@ -217,7 +258,7 @@ def test_buff_controller_calls_on_gone_with_confirmed_ids_once_with_sound(monkey
     assert block.index("play_warn_gone_sound()") < block.index("self.on_gone(list(just_confirmed))")
     main = (Path(__file__).resolve().parents[1] / "src/mabinogi_addon/ui/main_window.py").read_text(encoding="utf-8")
     assert "self.buff_controller.on_gone = lambda ids: self.character_tools.buff_gone(" in main
-    assert "[self.buff_tab._display_name(bid) for bid in ids]" in main
+    assert "[self.buff_tab.bubble_name(bid) for bid in ids]" in main
 
 
 # ---- 바 낮음 ------------------------------------------------------------------------------------
