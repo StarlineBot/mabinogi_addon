@@ -423,6 +423,8 @@ class CharacterController(QObject):
             elif kind == "pet_done" and self.affinity is not None:
                 result = self.affinity.petted(now, today())
                 self._save_affinity()
+                if result != "annoyed":
+                    self._count("pet")   # 아리아 50·150 — 쓰다듬기 끝까지(하루 2칸까지, 8-3절)
                 if result == "annoyed" and picker is not None and self.window is not None:
                     self._say(self._pick("annoyed_pet"))
             elif kind == "corner_minute" and self.affinity is not None:
@@ -430,6 +432,7 @@ class CharacterController(QObject):
                 got = self.affinity.corner_minute(today())
                 if got or self.affinity.game_minutes % 10 == 0:
                     self._save_affinity()
+                self._corner_quest_minute()
             elif kind == "drag_start":   # 잡힘 — 하던 말 목소리 멈춤(말풍선은 창이 지움, 사용자 11-28)
                 self.voice.stop()
             elif kind == "quest_click":
@@ -455,6 +458,7 @@ class CharacterController(QObject):
             return
         from ..erinn_time import erinn_hm, is_night
 
+        self._count("app_day")   # 이안 50·150 — 앱을 켠 날(하루 한 칸, 8-3절)
         if datetime.datetime.fromtimestamp(self._wall()).hour >= quests.LATE_HOUR:
             self._count("late_night")   # 현실 밤 10시 넘어 함께(다래 50 퀘스트 칸 — 하루 한 번, 받은 뒤만)
         night = is_night(erinn_hm(self._wall())[0])
@@ -548,13 +552,28 @@ class CharacterController(QObject):
     def _picture(self):
         return self.talk.picture
 
+    def _corner_quest_minute(self) -> None:
+        """시엘 50·150 — 게임 중 구석에서 함께 30분 = 1칸(받은 뒤 분을 모아 퀘스트 진행에 저장, 껐다 켜도 이어짐)."""
+        quest = self._quest()
+        if quest is None or "corner_30m" not in dict(quest.goals) or not self.affinity.taken:
+            return
+        minutes = int(self.affinity.progress.get("corner_minutes", 0)) + 1
+        if minutes >= quests.CORNER_MINUTES:
+            minutes = 0
+            self.affinity.progress["corner_minutes"] = 0
+            self._count("corner_30m")
+            return
+        self.affinity.progress["corner_minutes"] = minutes
+        if minutes % 10 == 0:
+            self._save_affinity()
+
     def _count(self, kind: str) -> bool:
         """받은 퀘스트 칸 하나 셈(그 퀘스트에 그 칸이 있을 때만) → 저장·표시."""
         quest = self._quest()
         if quest is None or not quest.goals:
             return False
         if not self.affinity.count(kind, quest.goals, today(datetime.datetime.fromtimestamp(self._wall())),
-                                   daily=kind in quests.DAILY_GOALS):
+                                   daily=quests.DAILY_GOALS.get(kind, 0)):
             return False
         self._save_affinity()
         return True
@@ -631,6 +650,8 @@ class CharacterController(QObject):
                 self._say(self._pick(low))
             return
         self.affinity.alerted(self._clock(), today())  # 그 캐릭터 목소리 알림 — 행동 점수(25%)
+        if not low:
+            self._count("voice_alert")   # 레나 50·150 — 그 캐릭터 목소리 버프 알림 받기(8-3절)
         self._save_affinity()
         if self.window is not None:
             self.window.brain.notify(self._clock())

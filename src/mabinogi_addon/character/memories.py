@@ -26,11 +26,12 @@ class Memory:
 
 
 def memories(folder: str, affinity: Affinity | None) -> list[Memory]:
+    """완료 그림 50 → 25 모션 → 75 모션 → 완료 그림 150."""
     stage = affinity.stage if affinity is not None else 0
     cleared = affinity.cleared if affinity is not None else 0
     out: list[Memory] = []
     for quest in sorted(quests.QUESTS.get(folder, {}).values(), key=lambda q: q.stage):
-        if quest.picture:
+        if quest.picture and quests.ready(folder, quest):
             done = cleared >= STAGES.index(quest.stage)
             out.append(Memory("picture", quest.stage, quest.memory or quest.label(folder),
                               "그림·이야기" if done else f"♥{quest.stage}", done, quest=quest))
@@ -39,7 +40,7 @@ def memories(folder: str, affinity: Affinity | None) -> list[Memory]:
             done = stage >= m.stage
             out.append(Memory("motion", m.stage, motions.title(m), f"♥{m.stage} 모션" if done else f"♥{m.stage}",
                               done, motion=m))
-    return out
+    return sorted(out, key=lambda m: m.stage if not (m.kind == "picture" and m.stage <= 50) else 0)
 
 
 def testable(folder: str, stage: int) -> bool:
@@ -62,6 +63,9 @@ def arrange(raw, folder: str, stage: int, kind: str) -> dict:
     else:
         a.quest = {k: {"last": "", "run": a.rules.quest_days, "done": True} for k in QUEST_KINDS}
         goals = quest.goals if quest is not None else ()
-        chosen = {"offer": (), "progress": goals[:1], "done": goals}[kind]
-        a.progress = {k: n for k, n in chosen}
+        if len(goals) == 1 and kind == "progress":   # 칸 하나짜리 — 한 번 센 상태(1/5)
+            a.progress = {goals[0][0]: 1}
+        else:
+            chosen = {"offer": (), "progress": goals[:1], "done": goals}[kind]
+            a.progress = {k: n for k, n in chosen}
     return a.to_dict()

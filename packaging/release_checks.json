@@ -1,9 +1,14 @@
 {
-  "version": "0.65.1",
+  "version": "0.66.0",
   "tests": [
+    "tests/test_affinity_motions.py",
+    "tests/test_affinity_quests.py",
+    "tests/test_affinity_v2.py",
+    "tests/test_card_menu.py",
     "tests/test_character.py",
-    "tests/test_cooking.py",
+    "tests/test_character_tab_layout.py",
     "tests/test_pet_game_lines.py",
+    "tests/test_quests_more.py",
     "tests/test_release_candidate.py",
     "tests/test_release_checks.py",
     "tests/test_release_notes.py",
@@ -12,32 +17,192 @@
     "tests/test_windows_ci.py"
   ],
   "coverage": {
-    "src/mabinogi_addon/ui/character_controller.py": {
+    "src/mabinogi_addon/character/affinity.py": {
       "tests": [
-        "tests/test_pet_game_lines.py",
+        "tests/test_affinity_v2.py",
+        "tests/test_affinity_quests.py",
+        "tests/test_quests_more.py"
+      ],
+      "reason": "호감도 A안(최대 150·구간 0·25·50·75·150·끝 24/49/74/149 멈춤) + 퀘스트 받기·셈·끝내기(take/count/claim), 칸 하나짜리 진행 수, 하루 n칸(아리아 2)"
+    },
+    "src/mabinogi_addon/character/quests.py": {
+      "tests": [
+        "tests/test_affinity_quests.py",
+        "tests/test_quests_more.py",
+        "tests/test_card_menu.py"
+      ],
+      "reason": "구간 퀘스트 데이터 — 다래 50(8-1) + 나머지 9개(8-3), 옷 그림 없는 단계(시엘) 잠김, 진행 글·카드 글"
+    },
+    "src/mabinogi_addon/character/memories.py": {
+      "tests": [
+        "tests/test_card_menu.py",
+        "tests/test_quests_more.py"
+      ],
+      "reason": "추억 칸(그림 50 → 25·75 모션 → 그림 150)·시험 맞추기(칸 하나짜리 진행 1칸)"
+    },
+    "src/mabinogi_addon/character/motions.py": {
+      "tests": [
+        "tests/test_card_menu.py",
+        "tests/test_affinity_motions.py"
+      ],
+      "reason": "추억 칸 모션 이름·대표 장"
+    },
+    "src/mabinogi_addon/character/roster.py": {
+      "tests": [
+        "tests/test_card_menu.py"
+      ],
+      "reason": "by_key — 시험·추억에서 캐릭터 찾기"
+    },
+    "src/mabinogi_addon/character/outfits.py": {
+      "tests": [
+        "tests/test_affinity_quests.py",
         "tests/test_character.py"
       ],
-      "reason": "요리 대사(기획 12-03 — pet-game-awareness-spec 7절): cooking() — 현실 10분에 한 번, 펫이 보이고 끌리는 중·말하는 중이 아닐 때만(건너뛴 건 미루지 않음, 앉아 있으면 말풍선만)"
-    },
-    "src/mabinogi_addon/ui/cooking_tab.py": {
-      "tests": [
-        "tests/test_pet_game_lines.py",
-        "tests/test_cooking.py"
-      ],
-      "reason": "cooking_opened 신호 — 자동 찾기 결과가 닫힘/찾기 전 → 찾음으로 바뀌는 순간(요리 바를 켰을 때만 돎)"
-    },
-    "src/mabinogi_addon/ui/main_window.py": {
-      "tests": [
-        "tests/test_pet_game_lines.py"
-      ],
-      "reason": "cooking_tab.cooking_opened → character_tools.cooking"
+      "reason": "100 착장 → 150(A안)"
     },
     "src/mabinogi_addon/character/lines.py": {
       "tests": [
+        "tests/test_affinity_quests.py",
         "tests/test_pet_game_lines.py",
+        "tests/test_quests_more.py"
+      ],
+      "reason": "여러 줄 대사(lines 묶음·▼), 퀘스트 대사 stage 선택, 구간 150"
+    },
+    "src/mabinogi_addon/character/brain.py": {
+      "tests": [
+        "tests/test_affinity_quests.py",
         "tests/test_character.py"
       ],
-      "reason": "상황 키 cooking"
+      "reason": "quest_click(펫·머리 위 ! ? 누름)·졸 때 쓰다듬기 doze_pet"
+    },
+    "src/mabinogi_addon/config.py": {
+      "tests": [
+        "tests/test_card_menu.py"
+      ],
+      "reason": "testBackup — 시험 전 호감도·옷 저장(껐다 켜도 되돌리기)"
+    },
+    "src/mabinogi_addon/ui/quest_marks.py": {
+      "tests": [
+        "tests/test_affinity_quests.py"
+      ],
+      "reason": "! · 회색 ? · 노란 ? 그림 표시(펫 머리 위·카드)"
+    },
+    "src/mabinogi_addon/ui/quest_picture.py": {
+      "tests": [
+        "tests/test_affinity_quests.py",
+        "tests/test_quests_more.py"
+      ],
+      "reason": "완료 그림 가운데 3초(크기는 파일에서, 가로 60%·페이드·누르면 닫힘)"
+    },
+    "src/mabinogi_addon/ui/quest_talk.py": {
+      "tests": [
+        "tests/test_affinity_quests.py",
+        "tests/test_card_menu.py",
+        "tests/test_quests_more.py"
+      ],
+      "reason": "퀘스트 대화 흐름(받기 → 진행 → 끝내기·옷·그림·남은 줄), 카드 옆 말풍선 호스트"
+    },
+    "src/mabinogi_addon/ui/pet_window.py": {
+      "tests": [
+        "tests/test_affinity_quests.py",
+        "tests/test_character.py"
+      ],
+      "reason": "말풍선 ▼·진행 글(작은 회색)·머리 위 ! ? 표시·누름"
+    },
+    "src/mabinogi_addon/ui/character_controller.py": {
+      "tests": [
+        "tests/test_affinity_quests.py",
+        "tests/test_quests_more.py",
+        "tests/test_character.py",
+        "tests/test_affinity_motions.py",
+        "tests/test_pet_game_lines.py"
+      ],
+      "reason": "퀘스트 셈 연결 — 에린 밤·밤 10시·졸 때 쓰다듬기·구석 30분(시엘)·앱 켠 날(이안)·쓰다듬기(아리아)·목소리 알림(레나)"
+    },
+    "src/mabinogi_addon/ui/card_menu.py": {
+      "tests": [
+        "tests/test_card_menu.py",
+        "tests/test_character.py",
+        "tests/test_affinity_motions.py"
+      ],
+      "reason": "카드 메뉴 버튼 줄·추억·시험(맞추기 표·그림 50/150 보기·되돌리기·호감도·모션 바로 보기)·부탁 말풍선"
+    },
+    "src/mabinogi_addon/ui/character_tab.py": {
+      "tests": [
+        "tests/test_card_menu.py",
+        "tests/test_character.py",
+        "tests/test_affinity_motions.py",
+        "tests/test_character_tab_layout.py",
+        "tests/test_affinity_quests.py"
+      ],
+      "reason": "카드 ! ? 표시, 호버 0.3초 메뉴(서랍은 옷장으로만), 칸 하나씩, 시험·되돌리기"
+    },
+    "src/mabinogi_addon/ui/main_window.py": {
+      "tests": [
+        "tests/test_card_menu.py"
+      ],
+      "reason": "탭 → 펫 연결(quest_handler·memory_handler·companion_check)"
+    },
+    "src/mabinogi_addon/assets/characters/다래/lines.json": {
+      "tests": [
+        "tests/test_affinity_quests.py",
+        "tests/test_quests_more.py",
+        "tests/test_pet_game_lines.py"
+      ],
+      "reason": "다래 50·150 퀘스트 대사"
+    },
+    "src/mabinogi_addon/assets/characters/레나/lines.json": {
+      "tests": [
+        "tests/test_quests_more.py",
+        "tests/test_pet_game_lines.py"
+      ],
+      "reason": "레나 50·150 퀘스트 대사"
+    },
+    "src/mabinogi_addon/assets/characters/아리아/lines.json": {
+      "tests": [
+        "tests/test_quests_more.py",
+        "tests/test_pet_game_lines.py"
+      ],
+      "reason": "아리아 50·150 퀘스트 대사"
+    },
+    "src/mabinogi_addon/assets/characters/이안/lines.json": {
+      "tests": [
+        "tests/test_quests_more.py",
+        "tests/test_pet_game_lines.py"
+      ],
+      "reason": "이안 50·150 퀘스트 대사"
+    },
+    "src/mabinogi_addon/assets/characters/시엘/lines.json": {
+      "tests": [
+        "tests/test_quests_more.py",
+        "tests/test_pet_game_lines.py"
+      ],
+      "reason": "시엘 50·150 퀘스트 대사"
+    },
+    "src/mabinogi_addon/assets/characters/레나/quest50.webp": {
+      "tests": [
+        "tests/test_quests_more.py"
+      ],
+      "reason": "완료 그림 9장(2432×1368) — 다래 50 포함 10장"
+    },
+    "src/mabinogi_addon/assets/characters/다래/quest50.webp": {
+      "tests": [
+        "tests/test_affinity_quests.py",
+        "tests/test_card_menu.py"
+      ],
+      "reason": "다래 50 완료 그림(다시 그린 판)"
+    },
+    "src/mabinogi_addon/assets/quest_marks/anchors.json": {
+      "tests": [
+        "tests/test_affinity_quests.py"
+      ],
+      "reason": "! ? 그림 꼬리 끝 위치"
+    },
+    "scripts/build_quest_marks.py": {
+      "tests": [
+        "tests/test_quests_more.py"
+      ],
+      "reason": "! ? 그림·완료 그림 10장 만들기(quests.QUESTS 기준)"
     },
     "src/mabinogi_addon/assets/release_notes.md": {
       "tests": [
@@ -45,7 +210,7 @@
         "tests/test_release_checks.py",
         "tests/test_release_notes_trigger.py"
       ],
-      "reason": "v0.65.1 노트 — 요리 한 줄"
+      "reason": "v0.66.0 노트 — 퀘스트·완료 그림·카드 메뉴·옷장 버튼"
     },
     "packaging/release_checks.json": {
       "tests": [
@@ -54,61 +219,7 @@
         "tests/test_windows_ci.py",
         "tests/test_test_boundaries.py"
       ],
-      "reason": "0.65.1 검사 경계 · 후보·Windows CI·테스트 경계 계약"
-    },
-    "tests/test_release_checks.py": {
-      "tests": [
-        "tests/test_release_checks.py"
-      ],
-      "reason": "0.65.1 현재 경계 계약"
-    },
-    "tests/test_pet_game_lines.py": {
-      "tests": [
-        "tests/test_pet_game_lines.py"
-      ],
-      "reason": "요리 대사 테스트(10분 제한·건너뜀·앉음·신호·연결·펫 꺼짐)"
-    },
-    "src/mabinogi_addon/assets/characters/Starline/lines.json": {
-      "tests": [
-        "tests/test_pet_game_lines.py",
-        "tests/test_character.py"
-      ],
-      "reason": "요리 대사 2줄(명세 7절 표)"
-    },
-    "src/mabinogi_addon/assets/characters/다래/lines.json": {
-      "tests": [
-        "tests/test_pet_game_lines.py",
-        "tests/test_character.py"
-      ],
-      "reason": "요리 대사 2줄(명세 7절 표)"
-    },
-    "src/mabinogi_addon/assets/characters/레나/lines.json": {
-      "tests": [
-        "tests/test_pet_game_lines.py",
-        "tests/test_character.py"
-      ],
-      "reason": "요리 대사 2줄(명세 7절 표)"
-    },
-    "src/mabinogi_addon/assets/characters/아리아/lines.json": {
-      "tests": [
-        "tests/test_pet_game_lines.py",
-        "tests/test_character.py"
-      ],
-      "reason": "요리 대사 2줄(명세 7절 표)"
-    },
-    "src/mabinogi_addon/assets/characters/이안/lines.json": {
-      "tests": [
-        "tests/test_pet_game_lines.py",
-        "tests/test_character.py"
-      ],
-      "reason": "요리 대사 2줄(명세 7절 표)"
-    },
-    "src/mabinogi_addon/assets/characters/시엘/lines.json": {
-      "tests": [
-        "tests/test_pet_game_lines.py",
-        "tests/test_character.py"
-      ],
-      "reason": "요리 대사 2줄(명세 7절 표)"
+      "reason": "0.66.0 검사 경계 · 후보·Windows CI·테스트 경계 계약"
     }
   }
 }

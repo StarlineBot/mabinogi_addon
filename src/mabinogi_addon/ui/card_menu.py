@@ -14,7 +14,7 @@ from PySide6.QtGui import QColor, QFont, QFontMetricsF, QImage, QPainter, QPaint
 from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from .. import paths
-from ..character import memories, roster
+from ..character import memories, quests, roster
 from .palette import color
 
 MENU = (("ask", "부탁"), ("memory", "추억"), ("wardrobe", "옷장"), ("test", "시험"))
@@ -30,6 +30,7 @@ MEMORY_CAPTION_H = 36
 NOT_COMPANION = "함께할 때 볼 수 있어요"
 TESTING = "시험 중 — 되돌리기 전까지 실제 호감도 대신 시험 값"
 TEST_COLOR = "#e8892b"
+PICTURE_STAGES = (50, 150)
 TEST_LABELS = {"offer": "받기 전 !", "progress": "진행 중 ?", "done": "완료 직전 ?"}
 BUBBLE_W = 240
 
@@ -351,7 +352,7 @@ class TestPanel(SidePanel):
     """퀘스트 시험 표 + 완료 그림 바로 보기 + 시험 전으로 되돌리기 + 호감도 숫자·구간 버튼 + 모션 바로 보기(제작자 도구 모음)."""
     kind = "test"
     arrange = Signal(str, int, str)    # 캐릭터 key, 구간, 상태
-    picture = Signal(str)
+    picture = Signal(str, int)         # 캐릭터 key, 구간(50·150)
     restore = Signal(str)
     motion = Signal(str)
 
@@ -377,8 +378,12 @@ class TestPanel(SidePanel):
                 self.buttons[(stage, kind)] = button
         self.locked_hint = QLabel()
         self.locked_hint.setStyleSheet("color:#a8adb6; font-size:12px;")
-        self.picture_button = QPushButton("완료 그림 바로 보기")
-        self.picture_button.clicked.connect(lambda: self.card and self.picture.emit(self.card.character.key))
+        self.picture_buttons: dict[int, QPushButton] = {}
+        for stage in PICTURE_STAGES:   # 구간마다 완료 그림 바로 보기(8-3절 — 9개 퀘스트 모두)
+            button = QPushButton(f"♥{stage} 그림 보기")
+            button.clicked.connect(lambda _=False, s=stage: self.card and self.picture.emit(self.card.character.key, s))
+            self.picture_buttons[stage] = button
+        self.picture_button = self.picture_buttons[PICTURE_STAGES[0]]
         self.restore_button = QPushButton("시험 전으로 되돌리기")
         self.restore_button.clicked.connect(lambda: self.card and self.restore.emit(self.card.character.key))
         self.testing = QLabel(TESTING)
@@ -400,7 +405,8 @@ class TestPanel(SidePanel):
         v.addLayout(self.grid)
         v.addWidget(self.locked_hint)
         row = QHBoxLayout()
-        row.addWidget(self.picture_button)
+        for button in self.picture_buttons.values():
+            row.addWidget(button)
         row.addWidget(self.restore_button)
         v.addLayout(row)
         v.addWidget(self.testing)
@@ -416,7 +422,7 @@ class TestPanel(SidePanel):
         if self.card is not None:
             self.arrange.emit(self.card.character.key, stage, kind)
 
-    def open_for(self, card, value: int, testing: bool, has_picture: bool, motion_keys: list[tuple[str, str]],
+    def open_for(self, card, value: int, testing: bool, pictures: set[int], motion_keys: list[tuple[str, str]],
                  companion: bool, animate: bool = True) -> None:
         folder = roster.folder(card.character)
         self.title.setText(f"퀘스트 시험 — {card.character.name}")
@@ -426,9 +432,15 @@ class TestPanel(SidePanel):
             button.setEnabled(ok)
             if not ok and stage not in locked:
                 locked.append(stage)
-        self.locked_hint.setText("·".join(str(s) for s in locked) + "은 퀘스트가 아직 없어 잠김" if locked else "")
+        table = quests.QUESTS.get(folder, {})
+        no_outfit = [st for st in locked if st in table]   # 퀘스트는 있는데 옷 그림이 아직 없음(시엘, 8-3절)
+        none = [st for st in locked if st not in table]
+        parts = ([("·".join(map(str, none)) + "은 퀘스트가 아직 없어 잠김")] if none else []) + \
+                ([("·".join(map(str, no_outfit)) + "은 옷 그림이 아직 없어 잠김")] if no_outfit else [])
+        self.locked_hint.setText(" / ".join(parts))
         self.locked_hint.setVisible(bool(locked))
-        self.picture_button.setEnabled(has_picture)
+        for stage, button in self.picture_buttons.items():
+            button.setEnabled(stage in pictures)
         self.restore_button.setEnabled(testing)
         self.testing.setVisible(testing)
         self.editor.key = card.character.key

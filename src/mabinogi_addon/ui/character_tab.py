@@ -1060,9 +1060,9 @@ class CharacterTab(QWidget):
     # ---- 시험(제작자) ----
     def _open_test(self, card: CharacterCard, animate: bool = True) -> None:
         folder = roster.folder(card.character)
-        has_picture = any(q.picture for q in quests.QUESTS.get(folder, {}).values())
+        pictures = {stage for stage, q in quests.QUESTS.get(folder, {}).items() if q.picture}
         self.test_panel.open_for(card, self._affinity_of(card.character).value, self.testing(card.character.key),
-                                 has_picture, self.motion_keys(card.character), self._companion(card.character), animate)
+                                 pictures, self.motion_keys(card.character), self._companion(card.character), animate)
 
     def testing(self, key: str) -> bool:
         return key in config.load_character_test_backup()
@@ -1098,13 +1098,12 @@ class CharacterTab(QWidget):
         if card is not None and self.test_panel.card is card and self.test_panel.isVisible():
             self._open_test(card, animate=False)
 
-    def show_test_picture(self, key: str) -> None:
-        """완료 그림 바로 보기(대사·옷 없이)."""
+    def show_test_picture(self, key: str, stage: int = 50) -> None:
+        """완료 그림 바로 보기(대사·옷 없이) — 그 구간 퀘스트 그림(옷 그림이 아직 없는 퀘스트도)."""
         from .quest_talk import QuestTalk
         character = roster.by_key(key)
-        quest = next((q for q in sorted(quests.QUESTS.get(roster.folder(character), {}).values(), key=lambda q: q.stage)
-                      if q.picture), None)
-        if quest is None:
+        quest = quests.QUESTS.get(roster.folder(character), {}).get(stage)
+        if quest is None or not quest.picture:
             return
         talk = QuestTalk(_CardTalkHost(self, next(c for c in self.cards if c.character.key == key)))
         if talk.show_picture(quest) == "wait":

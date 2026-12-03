@@ -9,16 +9,25 @@
 - erinn_night — 게임 중 에린의 밤(에린 18:00이 되는 순간 캐릭터가 떠 있고 게임이 앞)
 - late_night — 현실 밤 10시 넘어 함께(앱 켜짐) — 하루 한 번
 - doze_pet — 구석에서 졸 때(Zzz) 쓰다듬기
+- corner_30m — 게임 중 구석에서 함께 30분(시엘, 8-3절)
+- app_day — 앱을 켠 날(서로 다른 날, 연속 아니어도 됨 — 이안)
+- pet — 쓰다듬기 끝까지, 하루 2칸까지(아리아)
+- voice_alert — 그 캐릭터 목소리 버프 알림 받기(레나)
+
+옷 그림(card.png)이 아직 앱에 없는 단계(시엘 50·150)는 퀘스트가 없는 것처럼 — ! 없이 구간 끝에서 멈춤(8-3절).
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
 
+from .. import paths
+from . import outfits
 from .affinity import _has_final
 
-GOAL_KINDS = ("erinn_night", "late_night", "doze_pet")
-DAILY_GOALS = ("late_night",)
+GOAL_KINDS = ("erinn_night", "late_night", "doze_pet", "corner_30m", "app_day", "pet", "voice_alert")
+DAILY_GOALS = {"late_night": 1, "app_day": 1, "pet": 2}   # 하루에 셀 수 있는 칸 수
 LATE_HOUR = 22
+CORNER_MINUTES = 30
 
 
 @dataclass(frozen=True)
@@ -38,11 +47,47 @@ class Quest:
 
 
 FIRST = Quest(25)
+
+
+def _pic(folder: str, stage: int) -> str:
+    return f"characters/{folder}/quest{stage}.webp"
+
+
 QUESTS: dict[str, dict[int, Quest]] = {
     "다래": {25: FIRST,
              50: Quest(50, "다래와 조금 더 친해지기", (("erinn_night", 3), ("late_night", 2), ("doze_pet", 3)),
-                       outfit="frill_pajama", picture="characters/다래/quest50.webp", memory="편한 옷으로")},
+                       outfit="frill_pajama", picture=_pic("다래", 50), memory="편한 옷으로"),
+             150: Quest(150, "다래가 잠 깰 시간 기다리기", (("erinn_night", 10),),
+                        outfit="white_offshoulder", picture=_pic("다래", 150), memory="잠 깬 날")},
+    # 8-3절(사용자 12-03 확정, 이안·아리아 횟수는 형평성 조정 — 이안 2·3일, 아리아 3·5칸) — 시엘 옷 key는 SD 그림이 들어올 때 그 폴더 이름으로(지금은 card.png가 없어 잠김)
+    "시엘": {25: FIRST,
+             50: Quest(50, "시엘과 호흡 맞추기", (("corner_30m", 5),),
+                       outfit="hood_coat", picture=_pic("시엘", 50), memory="임무 복장"),
+             150: Quest(150, "시엘과 함께하는 조용한 시간", (("corner_30m", 10),),
+                        outfit="knit_muffler", picture=_pic("시엘", 150), memory="조용한 휴일")},
+    "이안": {25: FIRST,
+             50: Quest(50, "이안의 일정 기록 점검", (("app_day", 2),),
+                       outfit="vest_tie", picture=_pic("이안", 50), memory="업무 차림"),
+             150: Quest(150, "전담 파트너 최종 점검", (("app_day", 3),),
+                        outfit="guild_uniform", picture=_pic("이안", 150), memory="공식 정복")},
+    "아리아": {25: FIRST,
+               50: Quest(50, "아리아와 여유롭게 시간 보내기", (("pet", 3),),
+                         outfit="tshirt", picture=_pic("아리아", 50), memory="가벼운 차림"),
+               150: Quest(150, "아리아와 함께하는 휴식", (("pet", 5),),
+                          outfit="summer_dress", picture=_pic("아리아", 150), memory="소풍 가는 날")},
+    "레나": {25: FIRST,
+             50: Quest(50, "레나의 패턴 분석 협조", (("voice_alert", 5),),
+                       outfit="lab", picture=_pic("레나", 50), reveal_after=2, memory="분석 시간"),
+             150: Quest(150, "수석 마법사의 특별 점검", (("voice_alert", 10),),
+                        outfit="red_dress", picture=_pic("레나", 150), reveal_after=2, memory="마탑 연회")},
 }
+
+
+def ready(folder: str, quest: Quest) -> bool:
+    """그 퀘스트를 띄울 수 있음 — 끝낼 때 입힐 옷의 카드 그림이 앱에 있어야(없으면 구간 끝에서 멈춤, 8-3절)."""
+    if not quest.outfit:
+        return True
+    return (paths.resource_dir() / "characters" / outfits.asset(folder, quest.outfit, "card.png")).exists()
 
 
 def of(folder: str, stage: int | None) -> Quest | None:
@@ -51,7 +96,8 @@ def of(folder: str, stage: int | None) -> Quest | None:
         return None
     table = QUESTS.get(folder)
     if table is not None:
-        return table.get(stage)
+        quest = table.get(stage)
+        return quest if quest is not None and ready(folder, quest) else None
     return FIRST if stage == 25 else None
 
 

@@ -70,17 +70,18 @@ def test_current_plan_maps_every_selected_file_to_changed_code_or_shared_contrac
 
 
 def test_current_release_keeps_feature_boundaries_and_delivery_contracts():
-    """0.65.1: 요리할 때 동행 한마디(기획 12-03 7절) + 배포 계약. (릴리즈마다 경계를 바꾼다 — 누적하지 않음)"""
+    """0.66.0: 호감도 퀘스트 ! ?·완료 그림 10장·카드 메뉴(기획 12-03 8절·8-1~8-3절) + 배포 계약. (릴리즈마다 경계를 바꾼다 — 누적하지 않음)"""
     root = Path(__file__).resolve().parents[1]
     plan = json.loads((root / 'packaging/release_checks.json').read_text(encoding='utf-8'))
     paths = set(plan['tests'])
     assert {
-        'tests/test_pet_game_lines.py', 'tests/test_cooking.py', 'tests/test_character.py',
+        'tests/test_affinity_quests.py', 'tests/test_quests_more.py', 'tests/test_card_menu.py', 'tests/test_character.py',
         'tests/test_release_checks.py', 'tests/test_release_candidate.py', 'tests/test_windows_ci.py',
     } <= paths
     assert {
-        'src/mabinogi_addon/ui/character_controller.py', 'src/mabinogi_addon/ui/cooking_tab.py',
-        'src/mabinogi_addon/ui/main_window.py', 'src/mabinogi_addon/character/lines.py',
+        'src/mabinogi_addon/character/quests.py', 'src/mabinogi_addon/character/affinity.py',
+        'src/mabinogi_addon/ui/character_controller.py', 'src/mabinogi_addon/ui/card_menu.py',
+        'src/mabinogi_addon/ui/character_tab.py', 'src/mabinogi_addon/ui/quest_talk.py',
         'src/mabinogi_addon/assets/release_notes.md', 'packaging/release_checks.json',
     } <= set(plan['coverage'])
     # The separate development entry must continue collecting the whole suite.

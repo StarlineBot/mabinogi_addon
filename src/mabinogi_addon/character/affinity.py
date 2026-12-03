@@ -227,6 +227,9 @@ class Affinity:
         """진행 글용 (채운 칸, 전체 칸)."""
         if not goals:
             return sum(1 for k in QUEST_KINDS if (self.quest.get(k) or {}).get("done")), len(QUEST_KINDS)
+        if len(goals) == 1:   # 칸 하나짜리(8-3절) — 센 횟수/목표('0/5')
+            kind, count = goals[0]
+            return min(count, self.progress.get(kind, 0)), count
         return sum(1 for kind, count in goals if self.progress.get(kind, 0) >= count), len(goals)
 
     def take(self) -> bool:
@@ -236,14 +239,14 @@ class Affinity:
         self.taken, self.progress, self.progress_day = True, {}, ""
         return True
 
-    def count(self, kind: str, goals: tuple, today: str = "", daily: bool = False) -> bool:
-        """받은 퀘스트 칸 하나 셈(목표에 닿으면 더 안 셈). daily면 하루 한 번만. 셌으면 True."""
+    def count(self, kind: str, goals: tuple, today: str = "", daily: int = 0) -> bool:
+        """받은 퀘스트 칸 하나 셈(목표에 닿으면 더 안 셈). daily면 하루 그 수까지만(True = 1). 셌으면 True."""
         target = dict(goals).get(kind)
         if not self.taken or target is None or self.progress.get(kind, 0) >= target:
             return False
         if daily:
             days = self.progress_day.split(",") if self.progress_day else []
-            if today in days:
+            if days.count(today) >= int(daily):
                 return False
             self.progress_day = ",".join(days + [today])
         self.progress[kind] = self.progress.get(kind, 0) + 1

@@ -80,8 +80,9 @@ def test_quest_flow_offer_take_progress_done_claim_without_auto_clear():
     assert a.cleared == 0 and a.stage == 0 and quests.state(a, "레나") == "done"   # 다 채워도 저절로 안 끝남
     assert a.claim() and a.cleared == 1 and a.value == 25 and a.stage == 25 and not a.taken
     a.value = 49
-    assert quests.state(a, "레나") is None and quests.state(a, "다래") == "offer"   # 50 퀘스트는 다래만
-    assert quests.of("레나", 50) is None and quests.of("레나", 25) is quests.FIRST
+    assert quests.state(a, "레나") == "offer" and quests.state(a, "다래") == "offer"   # 50 퀘스트(8-1·8-3절)
+    assert quests.state(a, "Starline") is None and quests.state(a, "시엘") is None   # Starline 50 없음, 시엘은 옷 그림 없음
+    assert quests.of("Starline", 50) is None and quests.of("레나", 25) is quests.FIRST
 
 
 def test_no_marker_below_ceiling_and_text_lines():
@@ -89,7 +90,7 @@ def test_no_marker_below_ceiling_and_text_lines():
     assert quests.state(a, "다래") is None
     assert quests.card_text(a, "다래", "다래").startswith("퀘스트: 2일 연속")
     b = _at(30, 1)
-    assert quests.card_text(b, "다래", "다래") == "♥ 49에서 다음 이야기" and quests.card_text(b, "레나", "레나") == "다음 이야기는 준비 중이에요"
+    assert quests.card_text(b, "다래", "다래") == "♥ 49에서 다음 이야기" and quests.card_text(b, "Starline", "Starline") == "다음 이야기는 준비 중이에요"
     b.value = 49
     b.take()
     assert quests.progress_text(b, "다래", "다래") == "다래와 조금 더 친해지기 0/3"
