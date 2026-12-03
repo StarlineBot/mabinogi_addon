@@ -237,14 +237,14 @@ def test_character_tab_open_to_everyone_and_affinity_controls_creator_only(windo
     assert [w._tabs.tabText(i) for i in range(w._tabs.count())] == tabs
     assert not w.settings_tab._voice_box.isVisibleTo(w.settings_tab) and w.character_tools.enabled
     tab = w.character_tab
-    assert all(c.details_visible() and not e.isVisibleTo(tab) for c, e in zip(tab.cards, tab.editors))
+    assert all(c.details_visible() and c.menu_button('test') is None for c in tab.cards)   # 조절 칸은 카드 메뉴 시험 칸(8-2절)
     monkeypatch.setattr(feature_access, 'is_creator', lambda: True)
     w.settings_tab.login_changed.emit()
     assert [w._tabs.tabText(i) for i in range(w._tabs.count())] == tabs
-    assert all(c.details_visible() and e.isVisibleTo(tab) for c, e in zip(tab.cards, tab.editors))
+    assert all(c.details_visible() and (c.menu_button('test') is not None) == c.has_menu() for c in tab.cards)
     monkeypatch.setattr(feature_access, 'is_creator', lambda: False)
     w.settings_tab.login_changed.emit()
     assert [w._tabs.tabText(i) for i in range(w._tabs.count())] == tabs and w.character_tools.enabled
-    assert all(c.details_visible() for c in tab.cards) and not any(e.isVisibleTo(tab) for e in tab.editors)
+    assert all(c.details_visible() for c in tab.cards) and not any(c.menu_button('test') for c in tab.cards)
 
 

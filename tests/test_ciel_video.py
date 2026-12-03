@@ -79,7 +79,7 @@ def test_card_can_be_chosen(app, cfg):
     card.applied.emit(roster.CIEL)
     assert config.load_voice_pack() == "부드러운 남성" and card.selected()
     tab.set_creator(True)
-    assert not tab.editors[tab.cards.index(card)].isHidden()   # 제작자 호감도 편집기도 있음
+    assert card.menu_button("test") is not None   # 제작자 호감도 편집기도 있음(카드 메뉴 시험 칸, 8-2절)
     tab.close()
 
 
@@ -244,7 +244,7 @@ def test_lines_cover_every_situation_like_ian():
     assert ciel.character == "시엘" and set(ciel.lines) == set(ian.lines)
     raw = json.loads((CA / "lines.json").read_text(encoding="utf-8"))
     assert sum(len(v) for v in raw["lines"].values()) == sum(len(v) for v in ciel.lines.values())   # 30자 넘어 빠진 줄 없음
-    assert {line.stage for line in ciel.lines["stage_up"]} == {25, 50, 75, 100}
+    assert {line.stage for line in ciel.lines["stage_up"]} == {25, 50, 75, 150}   # A안 — 100 → 150(12-03)
     pack = paths.resource_dir() / "sounds" / "부드러운 남성"
     assert set(raw["alerts"]) == {p.name for p in pack.glob("*.mp3")}
     assert set(ciel.alerts) == set(raw["alerts"])   # 인사2는 끝 마침표를 빼 30자(기획 12-01 — 31자면 30자 제한에 걸려 빠짐)

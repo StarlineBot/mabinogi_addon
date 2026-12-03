@@ -26,6 +26,8 @@ class QuestPicture(QWidget):
                          | Qt.WindowType.Tool | Qt.WindowType.WindowDoesNotAcceptFocus)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+        from . import overlay_capture
+        overlay_capture.watch(self)  # 판독 캡처에서 빼기(게임 위 가운데에 떠도 버프 판독이 그림을 읽지 않게)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         import time
         self._clock = clock or time.monotonic

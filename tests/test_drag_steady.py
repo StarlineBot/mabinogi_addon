@@ -26,7 +26,7 @@ def _folder(char, outfit):
 def test_drag_frames_stay_at_stand_height(char, profile, outfit):
     folder = _folder(char, outfit)
     anchors = {k: tuple(v) for k, v in json.loads((folder / "anchors.json").read_text(encoding="utf-8")).items()}
-    k = br.FIGURE_H * profile.scale / json.loads((folder / "frames.json").read_text())["standH"]   # 저장 px → 화면 px
+    k = br.FIGURE_H * profile.scale / json.loads((folder / "frames.json").read_text(encoding="utf-8"))["standH"]   # 저장 px → 화면 px
     seq = list(profile.anims["drag_in"][0]) + list(profile.anims["drag"][0])
     lifts = [head_lift(folder, anchors, n) * k for n in seq]
     assert max(abs(v) for v in lifts) <= 6, (char, outfit, [round(v) for v in lifts])

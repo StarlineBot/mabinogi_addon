@@ -265,7 +265,7 @@ def test_picture_closes_on_click_and_fades(app):
 
     from mabinogi_addon.ui.quest_picture import QuestPicture
     clock = [0.0]
-    pixmap = QPixmap(str(paths.resource_dir() / "characters" / "다래" / "quest50.webp"))
+    pixmap = QPixmap(str(paths.resource_dir() / quests.QUESTS["다래"][50].picture))
     assert abs(pixmap.width() / pixmap.height() - 16 / 9) < 0.01   # 크기는 파일에서 읽음(그림을 바꿔 껴도 그대로)
     picture = QuestPicture(pixmap, QRect(0, 0, 1600, 900), clock=lambda: clock[0])
     closed = []

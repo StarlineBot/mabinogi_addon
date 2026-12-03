@@ -4,9 +4,16 @@
     "tests/test_affinity_motions.py",
     "tests/test_affinity_quests.py",
     "tests/test_affinity_v2.py",
+    "tests/test_aria_video.py",
     "tests/test_card_menu.py",
     "tests/test_character.py",
     "tests/test_character_tab_layout.py",
+    "tests/test_ciel_video.py",
+    "tests/test_dare_video.py",
+    "tests/test_ian_video.py",
+    "tests/test_lena_video.py",
+    "tests/test_navigation.py",
+    "tests/test_overlay_capture.py",
     "tests/test_pet_game_lines.py",
     "tests/test_quests_more.py",
     "tests/test_release_candidate.py",
@@ -14,6 +21,7 @@
     "tests/test_release_notes.py",
     "tests/test_release_notes_trigger.py",
     "tests/test_test_boundaries.py",
+    "tests/test_unicode_io_contract.py",
     "tests/test_windows_ci.py"
   ],
   "coverage": {
@@ -29,9 +37,14 @@
       "tests": [
         "tests/test_affinity_quests.py",
         "tests/test_quests_more.py",
-        "tests/test_card_menu.py"
+        "tests/test_card_menu.py",
+        "tests/test_aria_video.py",
+        "tests/test_ciel_video.py",
+        "tests/test_dare_video.py",
+        "tests/test_ian_video.py",
+        "tests/test_lena_video.py"
       ],
-      "reason": "구간 퀘스트 데이터 — 다래 50(8-1) + 나머지 9개(8-3), 옷 그림 없는 단계(시엘) 잠김, 진행 글·카드 글"
+      "reason": "구간 퀘스트 데이터 — 다래 50(8-1) + 나머지 9개(8-3), 옷 그림 없는 단계(시엘) 잠김, 진행 글·카드 글 — 완료 그림은 캐릭터 프레임 폴더 밖(영상판 프레임 목록 검사)"
     },
     "src/mabinogi_addon/character/memories.py": {
       "tests": [
@@ -64,7 +77,8 @@
       "tests": [
         "tests/test_affinity_quests.py",
         "tests/test_pet_game_lines.py",
-        "tests/test_quests_more.py"
+        "tests/test_quests_more.py",
+        "tests/test_ciel_video.py"
       ],
       "reason": "여러 줄 대사(lines 묶음·▼), 퀘스트 대사 stage 선택, 구간 150"
     },
@@ -90,7 +104,8 @@
     "src/mabinogi_addon/ui/quest_picture.py": {
       "tests": [
         "tests/test_affinity_quests.py",
-        "tests/test_quests_more.py"
+        "tests/test_quests_more.py",
+        "tests/test_overlay_capture.py"
       ],
       "reason": "완료 그림 가운데 3초(크기는 파일에서, 가로 60%·페이드·누르면 닫힘)"
     },
@@ -133,7 +148,8 @@
         "tests/test_character.py",
         "tests/test_affinity_motions.py",
         "tests/test_character_tab_layout.py",
-        "tests/test_affinity_quests.py"
+        "tests/test_affinity_quests.py",
+        "tests/test_navigation.py"
       ],
       "reason": "카드 ! ? 표시, 호버 0.3초 메뉴(서랍은 옷장으로만), 칸 하나씩, 시험·되돌리기"
     },
@@ -179,19 +195,6 @@
       ],
       "reason": "시엘 50·150 퀘스트 대사"
     },
-    "src/mabinogi_addon/assets/characters/레나/quest50.webp": {
-      "tests": [
-        "tests/test_quests_more.py"
-      ],
-      "reason": "완료 그림 9장(2432×1368) — 다래 50 포함 10장"
-    },
-    "src/mabinogi_addon/assets/characters/다래/quest50.webp": {
-      "tests": [
-        "tests/test_affinity_quests.py",
-        "tests/test_card_menu.py"
-      ],
-      "reason": "다래 50 완료 그림(다시 그린 판)"
-    },
     "src/mabinogi_addon/assets/quest_marks/anchors.json": {
       "tests": [
         "tests/test_affinity_quests.py"
@@ -220,6 +223,31 @@
         "tests/test_test_boundaries.py"
       ],
       "reason": "0.66.0 검사 경계 · 후보·Windows CI·테스트 경계 계약"
+    },
+    "src/mabinogi_addon/assets/quest_pictures/레나/50.webp": {
+      "tests": [
+        "tests/test_quests_more.py"
+      ],
+      "reason": "완료 그림 10장(2432×1368) — 캐릭터 프레임 폴더와 따로 quest_pictures/<캐릭터>/<단계>.webp"
+    },
+    "src/mabinogi_addon/assets/quest_pictures/다래/50.webp": {
+      "tests": [
+        "tests/test_affinity_quests.py",
+        "tests/test_card_menu.py"
+      ],
+      "reason": "다래 50 완료 그림(다시 그린 판)"
+    },
+    "src/mabinogi_addon/ui/overlay_capture.py": {
+      "tests": [
+        "tests/test_overlay_capture.py"
+      ],
+      "reason": "QuestPicture(완료 그림 3초 항상 위 창)를 판독 캡처 제외 목록에"
+    },
+    "tests/test_drag_steady.py": {
+      "tests": [
+        "tests/test_unicode_io_contract.py"
+      ],
+      "reason": "0.64.0부터 main에서 실패하던 인코딩 선언 빠짐(frames.json read_text) 고침"
     }
   }
 }

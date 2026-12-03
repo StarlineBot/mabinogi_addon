@@ -50,7 +50,7 @@ FIRST = Quest(25)
 
 
 def _pic(folder: str, stage: int) -> str:
-    return f"characters/{folder}/quest{stage}.webp"
+    return f"quest_pictures/{folder}/{stage}.webp"   # 캐릭터 프레임 폴더와 따로(프레임 목록 검사에 안 섞이게)
 
 
 QUESTS: dict[str, dict[int, Quest]] = {
