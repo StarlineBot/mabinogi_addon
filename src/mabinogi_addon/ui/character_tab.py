@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (QGridLayout, QHBoxLayout, QPushButton, QSizePolic
                                QWidget)
 
 from .. import config, paths
-from ..character import outfits, roster
+from ..character import outfits, quests, roster
 from ..character.affinity import MAX_VALUE, STAGES, Affinity, Rules
 from .palette import color
 from .widgets import VOICE_CREDIT, FeatureHeader, credit_label, hint_label, switch
@@ -52,6 +52,11 @@ HOVER_TRACK_EDGE = QColor(0, 0, 0, 110)
 ROW_GAP = 80   # 카드 그림 아래 끝 ~ 다음 줄 그림 위 끝(시엘 위 장식 64.5 + 윗줄 아래 장식 최대 15, 12-01)
 COLUMNS = 3
 APPLY_BOTTOM = 50   # 적용 버튼 아래(이름 자리) — 버튼은 이름 바로 위
+# 퀘스트 표시 ! ?(기획 12-03 8절, 시안4): 카드 오른쪽 위, 꼬리가 얼굴 쪽(왼쪽 아래). 꼬리 끝 = 카드 가로 이 비율,
+# 위는 ♥ 바(마우스를 올리면 보임) 바로 아래부터
+MARK_TAIL_X = 0.70
+MARK_TOP_GAP = 4
+MARK_TICK_MS = 83   # 12fps
 
 
 def card_pixmap(character: roster.Character, outfit: str = outfits.BASE) -> QPixmap:
@@ -113,6 +118,7 @@ class CharacterCard(QWidget):
     hovered = Signal(object)   # 마우스가 카드에 들어옴(착장 서랍 — 0.3초 머물면 열림)
     left = Signal(object)      # 마우스가 카드를 나감(서랍 닫을지 확인)
     changed = Signal()         # 테두리 층을 다시 그려야 함(밝기·대기·옷)
+    quest_clicked = Signal(object)   # 오른쪽 위 ! ? 누름(퀘스트 — 펫을 누른 것과 같이)
 
     def __init__(self, character: roster.Character, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -125,6 +131,7 @@ class CharacterCard(QWidget):
         self._selected = False
         self._affinity = 0
         self._quest = ""
+        self._mark: str | None = None   # 퀘스트 표시 'offer'·'progress'·'done'·None
         self._details = True   # ♥ 호감도 바·퀘스트 줄(베타 11-24: 제작자만)
         self._pending = False  # 인사를 들은 뒤 '이 캐릭터로 적용' 대기
         self._hover = False
@@ -223,10 +230,27 @@ class CharacterCard(QWidget):
                 self.set_pending(False)
             self._changed()
 
-    def set_affinity(self, value: int, quest: str = "") -> None:
+    def set_affinity(self, value: int, quest: str = "", mark: str | None = None) -> None:
         self._affinity = max(0, min(MAX_VALUE, int(value)))
         self._quest = quest
+        if mark != self._mark:
+            self._mark = mark
+            self._changed()
         self.update()
+
+    def mark(self) -> str | None:
+        return self._mark
+
+    def mark_rect(self, now: float = 0.0) -> QRectF:
+        """! ? 자리(이 카드 위젯 좌표) — 없으면 빈 사각형."""
+        from .quest_marks import shared
+        marks = shared(self._mark) if not self.soon else None
+        if marks is None:
+            return QRectF()
+        card = self.card_rect()
+        top = self.bar_rect(card).bottom() + MARK_TOP_GAP
+        probe = marks.rect(QPointF(0, 0), now)   # 꼬리 끝 기준 그림 자리 → 위 끝을 top에
+        return marks.rect(QPointF(card.left() + card.width() * MARK_TAIL_X, top - probe.top()), now)
 
     def selected(self) -> bool:
         return self._selected
@@ -254,6 +278,10 @@ class CharacterCard(QWidget):
         return self._details
 
     def mouseReleaseEvent(self, event) -> None:  # noqa: N802
+        if (event.button() == Qt.MouseButton.LeftButton and self._mark is not None
+                and self.mark_rect().contains(event.position())):
+            self.quest_clicked.emit(self.character)
+            return
         if (event.button() == Qt.MouseButton.LeftButton and not self.soon
                 and self.rect().contains(event.position().toPoint())):
             self.clicked.emit(self.character)
@@ -329,6 +357,15 @@ class CharacterCard(QWidget):
             self._paint_plate(p, card)
         if self.bar_visible():
             self._paint_bar(p, card)
+        if self._mark is not None and not self.soon:
+            import time
+
+            from .quest_marks import shared
+            marks = shared(self._mark)
+            if marks is not None:
+                now = time.monotonic()
+                rect = self.mark_rect(now).translated(origin)
+                p.drawImage(rect, marks._frames[marks.index(now)])
 
     def _paint_plate(self, p: QPainter, card: QRectF) -> None:
         """`✓ 사용 중` 명판 — 테두리 아래 가운데에 반쯤 걸침(캐릭터 색 바탕, 흰 2px 테두리)."""
@@ -710,6 +747,7 @@ class CharacterTab(QWidget):
             card.applied.connect(self.choose)    # 카드 안 '이 캐릭터로 적용' → 선택
             card.hovered.connect(self._hover_card)
             card.left.connect(self._leave_card)
+            card.quest_clicked.connect(self._quest_clicked)
             editor = AffinityEditor(character.key)
             editor.edited.connect(self.set_affinity)
             cell.addWidget(card)
@@ -731,6 +769,10 @@ class CharacterTab(QWidget):
         self._hover_target: CharacterCard | None = None
         self.drawer = OutfitDrawer(self)
         self.drawer.chosen.connect(self.wear)
+        self.quest_handler = None   # 메인 창이 넣음: key → 펫이 받았으면 True(컨트롤러 card_quest)
+        self._mark_timer = QTimer(self)   # ! ? 움직임 — 표시가 있는 카드가 있고 탭이 보일 때만
+        self._mark_timer.setInterval(MARK_TICK_MS)
+        self._mark_timer.timeout.connect(self.frames.update)
         self.set_creator(False)
         self.refresh()
 
@@ -783,8 +825,11 @@ class CharacterTab(QWidget):
             card.set_selected(card.character.pack == pack)
             card.set_outfit(outfits.wearing(roster.folder(card.character), config.load_outfit(card.character.key)))
             affinity = Affinity.load(config.load_affinity(card.character.key), rules)
-            card.set_affinity(affinity.value, affinity.quest_text(card.character.name))
+            folder = roster.folder(card.character)
+            card.set_affinity(affinity.value, quests.card_text(affinity, folder, card.character.name),
+                              quests.state(affinity, folder) if card.character.has_pet else None)
             editor.show_value(affinity.value)
+        self._sync_mark_timer()
         chosen = roster.by_pack(pack)
         if chosen is None:
             text = "카드를 누르면 인사를 들어 볼 수 있고, '이 캐릭터로 적용'을 누르면 그 목소리로 알림을 말해 줘요. 지금은 기본 녹음 목소리예요."
@@ -804,6 +849,23 @@ class CharacterTab(QWidget):
         config.save_character(affinity=(key, affinity.to_dict()))
         self.refresh()
         self.affinity_edited.emit()
+
+    def _sync_mark_timer(self) -> None:
+        on = self.isVisible() and any(c.mark() is not None for c in self.cards)
+        if on and not self._mark_timer.isActive():
+            self._mark_timer.start()
+        elif not on:
+            self._mark_timer.stop()
+
+    def showEvent(self, event) -> None:  # noqa: N802
+        super().showEvent(event)
+        self._sync_mark_timer()
+
+    def _quest_clicked(self, character: roster.Character) -> None:
+        """카드 ! ? 누름 — 그 캐릭터가 화면에 떠 있으면 펫이 이야기, 아니면 안내."""
+        if self.quest_handler is not None and self.quest_handler(character.key):
+            return
+        QToolTip.showText(QCursor.pos(), "이 캐릭터로 적용하고 '화면에 캐릭터 띄우기'를 켠 뒤, 화면의 캐릭터를 눌러 보세요.", self)
 
     def resizeEvent(self, event) -> None:  # noqa: N802
         self.frames.setGeometry(self.rect())
@@ -908,6 +970,7 @@ class CharacterTab(QWidget):
         for card in self.cards:
             card.set_pending(False)
         self.drawer.close_drawer()
+        self._mark_timer.stop()
         super().hideEvent(event)
 
     def _on_pet(self, on: bool) -> None:

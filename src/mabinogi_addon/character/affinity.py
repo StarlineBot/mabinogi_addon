@@ -1,13 +1,14 @@
 """호감도 2차 규칙(명세 3-2절 '하루 점수'·'구간 퀘스트'·'줄어들기'·'캐릭터 바꾸기', 사용자 11-25·11-26 게이지 배포 확정).
 
-0~100, **하루 최대 10**(자정 = 이 PC 날짜 초기화). 오를 때 따로 표시하지 않음 — 동행 탭 숫자만 바뀌고 구간 오름만 연출.
+0~150(A안 12-03, 구간 0·25·50·75·150), **하루 최대 10**(자정 = 이 PC 날짜 초기화). 오를 때 따로 표시하지 않음 — 동행 탭 숫자만 바뀌고 구간 오름만 연출.
 ① 같이 게임하기(게임 중 구석에서 함께) 30분마다 +1, 하루 최대 4.
 ② 행동(앱 켜기·클릭·쓰다듬기·말풍선 대사·그 캐릭터 목소리 알림)마다 확률 25%로 +1, 한 번 오르면 5분간 안 오름, 하루 최대 6.
 ③ 너무 자주 누르기(10초 안 5번)·오늘 쓰다듬기 3번을 채운 뒤 또 → −1 + 짜증 대사(1분에 한 번).
 
-구간 퀘스트: 점수가 차도 퀘스트 전엔 구간 끝(24·49·74·99)에서 멈춤(퀘스트 진행은 미리 셈).
+구간 퀘스트: 점수가 차도 퀘스트 전엔 구간 끝(24·49·74·149)에서 멈춤(퀘스트 진행은 미리 셈).
   25 = 세 개 다 — 2일 연속 쓰다듬기 · 2일 연속 찔러 보기(클릭) · 2일 연속 같이 게임하기(그날 30분 이상).
-  50·75·100 퀘스트는 아직 없음(배포 순서 11-26) → 49에서 멈춤. 제작자가 직접 올린 값은 끌어내리지 않음.
+  50 퀘스트는 다래만(12-03, character/quests.py) — 퀘스트가 없는 구간은 그 끝에서 멈춤. 제작자가 직접 올린 값은 끌어내리지 않음.
+  받기(12-03 8절): 구간 끝에서 ! → 누르면 받음(take) → 채우면 노란 ? → 눌러야 끝(claim: 구간 열고 값 = 구간 시작). 저절로 끝나지 않음.
 구간(stage) = 깬 퀘스트 구간까지 중 값이 닿은 곳(25 퀘스트를 깨고 값이 25가 되는 순간 25 — 구간 대사·모션은 이 값으로 연다).
 줄어들기: 앱을 3일 넘게 안 켜면 4일째부터 하루 −1. 캐릭터 바꾸기: `이 캐릭터로 적용`으로 떠나는 캐릭터 −3(하루 한 번).
 바닥 = 퀘스트를 깬 구간(25 깼으면 25 아래로 안 내려감, 안 깼으면 0) — 바닥보다 이미 낮으면 그대로(올리지 않음).
@@ -20,11 +21,12 @@ import random
 from collections import deque
 from dataclasses import dataclass, field, fields
 
-MAX_VALUE = 100
+# A안(사용자 12-03 — docs/pet-game-awareness-spec.md 8절): 오르는 규칙은 그대로, 최대 150 — 구간 0·25·50·75·150(100 해금이 150으로)
+MAX_VALUE = 150
 # 호감도 쌓기 스위치 — 11-26 게이지 배포로 켬(베타 동안은 False였음). False면 점수·퀘스트·줄어들기가 모두 멈춤.
 GROWTH = True
-STAGES = (0, 25, 50, 75, 100)
-SEGMENT = 25
+STAGES = (0, 25, 50, 75, 150)
+SEGMENT = 25    # 첫 구간(25 퀘스트 이전 판단용) — 구간 사이 폭은 STAGES 표로
 QUEST_KINDS = ("pet", "click", "game")     # 25 퀘스트 세 가지(2일 연속)
 ACTIONS = ("launch", "click", "pet", "speech", "alert")   # 확률로 오르는 행동
 AVAILABLE_QUESTS = 1                       # 지금 있는 구간 퀘스트 수(25만) — 그 위 구간은 준비 중
@@ -109,6 +111,9 @@ class Affinity:
     game_minutes: int = 0                             # 오늘 같이 게임한 분
     pets_today: int = 0                               # 오늘 쓰다듬기 횟수(3번 넘으면 짜증)
     quest: dict = field(default_factory=dict)         # 25 퀘스트: 종류 → {"last": 날짜, "run": 연속 날, "done": bool}
+    taken: bool = False                               # 다음 구간 퀘스트를 받음(! 누름, 8절) — 받은 뒤엔 ? 표시
+    progress: dict = field(default_factory=dict)      # 받은 뒤부터 세는 퀘스트 칸(다래 50 등) — 종류 → 횟수
+    progress_day: str = ""                            # 하루 한 번 세는 칸의 마지막 날(밤 10시 넘어 함께)
     left_day: str = ""                                # 떠나서 −3 깎인 날(하루 한 번)
     sulky: bool = False                               # 떠났다가 다시 돌아오면 서운함 한 줄
     last_action: float = -1e18                        # 행동으로 오른 때(이 실행 안에서만 — 5분 쿨다운)
@@ -147,29 +152,43 @@ class Affinity:
                 a.day = ""
             if a.value >= SEGMENT:
                 a.cleared = max(a.cleared, 1)
+            a.taken = raw.get("taken") is True and a.cleared < len(STAGES) - 1
+            prog = raw.get("questProgress")
+            if a.taken and isinstance(prog, dict):
+                a.progress = {k: _int(v) for k, v in prog.items() if isinstance(k, str)}
+                a.progress_day = _str(raw.get("questDay"))
         return a
 
     def to_dict(self) -> dict:
         return {"rules": 2, "value": self.value, "cleared": self.cleared, "day": self.day, "gained": self.gained,
                 "gamePoints": self.game_points, "actionPoints": self.action_points, "gameMinutes": self.game_minutes,
                 "petsToday": self.pets_today, "quest": {k: dict(v) for k, v in self.quest.items()},
-                "leftDay": self.left_day, "sulky": self.sulky}
+                "leftDay": self.left_day, "sulky": self.sulky, "taken": self.taken,
+                "questProgress": dict(self.progress), "questDay": self.progress_day}
 
     # ---- 구간·퀘스트 ---------------------------------------------------------------------------
     @property
     def stage(self) -> int:
         """열린 구간 — 깬 퀘스트 구간까지 중 값이 닿은 곳."""
-        return SEGMENT * min(self.cleared, self.value // SEGMENT)
+        return max(s for s in STAGES[:self.cleared + 1] if s <= self.value)
 
     def ceiling(self) -> int:
-        """지금 멈추는 값 — 다음 구간 퀘스트를 깨기 전엔 그 구간 끝 바로 아래(24·49·74·99)."""
+        """지금 멈추는 값 — 다음 구간 퀘스트를 깨기 전엔 그 구간 끝 바로 아래(24·49·74·149)."""
         if self.cleared >= len(STAGES) - 1:
             return MAX_VALUE
-        return (self.cleared + 1) * SEGMENT - 1
+        return STAGES[self.cleared + 1] - 1
 
     def floor(self) -> int:
         """줄어들기·바꾸기·반복 −1의 바닥 — 퀘스트를 깬 구간."""
-        return SEGMENT * self.cleared
+        return STAGES[min(self.cleared, len(STAGES) - 1)]
+
+    def next_stage(self) -> int | None:
+        """다음에 열 구간(25·50·75·150), 다 열었으면 None."""
+        return STAGES[self.cleared + 1] if self.cleared < len(STAGES) - 1 else None
+
+    def at_ceiling(self) -> bool:
+        """구간 끝에서 멈춤(다음 구간 퀘스트를 받아 끝내야 오름)."""
+        return self.next_stage() is not None and self.value >= self.ceiling()
 
     def quest_run(self, kind: str) -> int:
         item = self.quest.get(kind) or {}
@@ -195,13 +214,55 @@ class Affinity:
         self._settle()
 
     def _settle(self) -> None:
-        if self.cleared == 0 and all((self.quest.get(k) or {}).get("done") for k in QUEST_KINDS):
-            self.cleared = 1
+        """25 퀘스트 셈은 미리 하지만 저절로 끝나지 않음(8절 — 노란 ?를 눌러 받기)."""
+
+    # ---- 퀘스트 받기(8절) -----------------------------------------------------------------------
+    def quest_complete(self, goals: tuple = ()) -> bool:
+        """다음 구간 퀘스트 조건을 다 채웠는지. goals 없음 = 25 퀘스트(2일 연속 세 가지), 있으면 받은 뒤 센 칸."""
+        if not goals:
+            return all((self.quest.get(k) or {}).get("done") for k in QUEST_KINDS)
+        return all(self.progress.get(kind, 0) >= count for kind, count in goals)
+
+    def quest_count(self, goals: tuple = ()) -> tuple[int, int]:
+        """진행 글용 (채운 칸, 전체 칸)."""
+        if not goals:
+            return sum(1 for k in QUEST_KINDS if (self.quest.get(k) or {}).get("done")), len(QUEST_KINDS)
+        return sum(1 for kind, count in goals if self.progress.get(kind, 0) >= count), len(goals)
+
+    def take(self) -> bool:
+        """! 누름 — 다음 구간 퀘스트를 받음(받은 뒤부터 칸을 셈). 받았으면 True."""
+        if self.taken or not self.at_ceiling():
+            return False
+        self.taken, self.progress, self.progress_day = True, {}, ""
+        return True
+
+    def count(self, kind: str, goals: tuple, today: str = "", daily: bool = False) -> bool:
+        """받은 퀘스트 칸 하나 셈(목표에 닿으면 더 안 셈). daily면 하루 한 번만. 셌으면 True."""
+        target = dict(goals).get(kind)
+        if not self.taken or target is None or self.progress.get(kind, 0) >= target:
+            return False
+        if daily:
+            days = self.progress_day.split(",") if self.progress_day else []
+            if today in days:
+                return False
+            self.progress_day = ",".join(days + [today])
+        self.progress[kind] = self.progress.get(kind, 0) + 1
+        return True
+
+    def claim(self, goals: tuple = ()) -> bool:
+        """노란 ? 누름 — 퀘스트 끝: 구간을 열고 값을 그 구간 시작으로(구간 오름). 끝냈으면 True."""
+        if not self.taken or not self.quest_complete(goals) or self.next_stage() is None:
+            return False
+        self.cleared += 1
+        self.value = max(self.value, STAGES[self.cleared])
+        self.taken, self.progress, self.progress_day = False, {}, ""
+        return True
 
     def set_value(self, value: int) -> None:
-        """제작자가 바로 바꿈 — 그 값까지의 구간 퀘스트는 깬 것으로(50 → 25·50 깸)."""
+        """제작자가 바로 바꿈 — 그 값까지의 구간 퀘스트는 깬 것으로(50 → 25·50 깸), 받은 퀘스트는 새로."""
         self.value = max(0, min(MAX_VALUE, int(value)))
-        self.cleared = min(len(STAGES) - 1, self.value // SEGMENT)
+        self.cleared = max(i for i, s in enumerate(STAGES) if s <= self.value)
+        self.taken, self.progress, self.progress_day = False, {}, ""
 
     # ---- 하루 ------------------------------------------------------------------------------
     def _roll(self, today: str) -> None:

@@ -8,9 +8,11 @@
 한 줄은 말풍선 두 줄(약 30자) 안 — 넘으면 그 줄만 버린다. 모르는 상황 이름도 받아 둔다(앞으로 늘릴 자리).
 분위기(사용자 11-24 말하기): normal(보통 — 입 3단계)·explain(설명 — 손짓·가리키기)·think(생각 — 턱에 손)·happy(기쁨 — 웃음).
 없거나 모르는 값이면 normal.
-schemaVersion 2(호감도 구간 대사, 사용자 11-24): 줄 객체에 선택 키 `stage`(0/25/50/75/100, 없거나 잘못되면 0)와
+schemaVersion 2(호감도 구간 대사, 사용자 11-24): 줄 객체에 선택 키 `stage`(0/25/50/75/150 — A안 12-03, 없거나 잘못되면 0)와
 `voice`(팩 폴더 기준 상대 경로 예 "대사/구간_25.mp3" — 지금은 보관만, 재생은 녹음 뒤). 1도 그대로 읽는다.
 고르기: 지금 구간 이하 stage 줄만 후보, 지금 구간과 같은 stage(>0) 줄은 2배 자주. 구간이 오르는 순간은 `stage_up`.
+여러 줄 대사(퀘스트 8절, 12-03): 줄 객체에 `"lines": ["첫 줄", "다음 줄", …]`(각 30자 안) — 누르면 다음 줄. 하나라도 길면 그 묶음을 버림.
+퀘스트 대사 quest_offer·quest_progress·quest_thanks는 stage가 그 구간인 줄만(Picker.quest).
 """
 from __future__ import annotations
 
@@ -22,7 +24,7 @@ from pathlib import Path
 MAX_BYTES = 128 * 1024
 MAX_CHARS = 30
 MOODS = ("normal", "explain", "think", "happy")
-STAGES = (0, 25, 50, 75, 100)
+STAGES = (0, 25, 50, 75, 150)
 SCHEMAS = (1, 2)
 SITUATIONS = (
     "click_stand", "click_sit", "click_sleep", "pet_start", "pet_during", "pet_end", "drag", "dropped",
@@ -33,6 +35,7 @@ SITUATIONS = (
     "erinn_night", "erinn_dawn", "buff_gone", "low_hp", "low_mp", "low_sta",
     "cooking",     # 요리창이 열림(기획 12-03 — 7절)
 )
+QUEST_SITUATIONS = ("quest_offer", "quest_progress", "quest_thanks")   # 구간 퀘스트(8절) — 25는 모든 캐릭터
 BUFF_SLOT = "{buff}"
 
 
@@ -47,6 +50,7 @@ class Line:
     mood: str = "normal"
     stage: int = 0              # 이 구간부터 나옴
     voice: str | None = None    # 목소리 파일(팩 폴더 기준) — 보관만
+    more: tuple[str, ...] = ()  # 여러 줄 대사의 다음 줄들(누르면 하나씩)
 
 
 def _voice(value) -> str | None:
@@ -70,8 +74,14 @@ class Lines:
 
 def _line(item) -> Line | None:
     stage, voice = 0, None
+    more: tuple[str, ...] = ()
     if isinstance(item, dict):
         text, mood = item.get("text"), item.get("mood", "normal")
+        group = item.get("lines")
+        if isinstance(group, list) and group:
+            if len(group) > 16 or not all(_ok(t) for t in group):
+                return None
+            text, more = group[0], tuple(group[1:])
         raw = item.get("stage", 0)
         stage = raw if type(raw) is int and raw in STAGES else 0
         voice = _voice(item.get("voice"))
@@ -79,7 +89,7 @@ def _line(item) -> Line | None:
         text, mood = item, "normal"
     if not _ok(text):
         return None
-    return Line(text, mood if mood in MOODS else "normal", stage, voice)
+    return Line(text, mood if mood in MOODS else "normal", stage, voice, more)
 
 
 def parse(data: bytes) -> Lines:
@@ -138,6 +148,17 @@ class Picker:
         """구간이 오르는 순간 한 번 — 그 구간의 stage_up 줄(없으면 None)."""
         items = [line for line in self.data.lines.get("stage_up", ()) if line.stage == stage]
         return self.rng.choice(items) if items else None
+
+    def quest(self, situation: str, stage: int) -> Line | None:
+        """퀘스트 대사 — 그 구간(stage) 줄만(없으면 None). 바로 앞 줄은 다시 안 고름."""
+        items = [line for line in self.data.lines.get(situation, ()) if line.stage == stage]
+        if not items:
+            return None
+        key = f"{situation}@{stage}"
+        choices = [line for line in items if line != self._last.get(key)] or items
+        line = self.rng.choice(choices)
+        self._last[key] = line
+        return line
 
     def alert(self, sound_file: str) -> Line | None:
         """알림 녹음 파일 이름 → 같은 뜻의 말풍선(보통 분위기, 없으면 None — 말풍선 없이 알아챔만)."""

@@ -35,6 +35,10 @@ MAX_SCALE = 1.2              # 캐릭터 그리기 배율 상한(Profile.scale �
 WIN_H = round(brain_mod.FIGURE_H * MAX_SCALE) + BUBBLE_H + 40
 FOOT = 6                     # 창 아래에서 발 밑까지
 BUBBLE_SECONDS = 4.5
+MORE_SECONDS = 30.0          # 여러 줄 대사(▼ — 누르면 다음 줄)는 이만큼 떠 있음(퀘스트 8절, 지나도 다음에 누르면 이어서)
+NOTE_PX = 11                 # 퀘스트 진행 글(말풍선 아래 작은 회색 글)
+NOTE_COLOR = "#8a8f98"
+MARK_GAP = 4                 # 퀘스트 표시(! ?) 꼬리 끝 ~ 머리끝
 TICK_MS = 50
 FRONT_CHECK = 0.25           # 게임 앞/뒤 판정 주기(초)
 BLOCK_CHECK = 1.0            # 보이는 게임 화면(진짜 창모드) 다시 구하는 주기(초) — 게임이 포그라운드가 아닐 때만
@@ -278,6 +282,11 @@ class PetWindow(QWidget):
         self._fg_before = ""
         self._fg_now = ""
         self._bubble: tuple[str, float, float] | None = None   # (글, 나오기 시작, 사라질 때)
+        self._more = False            # 말풍선 끝 ▼(여러 줄 대사가 남음 — 누르면 다음 줄)
+        self._note = ""               # 말풍선 아래 작은 회색 진행 글(퀘스트)
+        from .quest_marks import QuestMarks
+        self.marks = QuestMarks()     # 머리 위 퀘스트 표시 ! ?(말풍선이 없을 때만)
+        self._mark_rect = QRectF()
         self._sprite = QRectF()
         self._shown = None            # 마지막으로 그린 것(프레임·위치·말풍선) — 같으면 다시 안 그림(CPU)
         self._cur_name: str | None = None
@@ -297,14 +306,15 @@ class PetWindow(QWidget):
         self._timer.stop()
         self.hide()
 
-    def say(self, line, mood: str = "normal") -> None:
+    def say(self, line, mood: str = "normal", more: bool = False, note: str = "") -> None:
         """말풍선 — 글자가 한 자씩 나오고(TYPE_SECONDS), 서 있으면 그동안 말하기 그림(분위기별).
-        line은 글(str) 또는 character.lines.Line."""
+        line은 글(str) 또는 character.lines.Line. more = 끝에 ▼(다음 줄이 남음), note = 아래 작은 회색 진행 글."""
         if not line:
             return
         text, mood = (line, mood) if isinstance(line, str) else (line.text, line.mood)
         now = self._clock()
-        self._bubble = (text, now, now + len(text) * brain_mod.TYPE_SECONDS + BUBBLE_SECONDS)
+        self._more, self._note = bool(more), note or ""
+        self._bubble = (text, now, now + len(text) * brain_mod.TYPE_SECONDS + (MORE_SECONDS if more else BUBBLE_SECONDS))
         self.brain.bubble_until(now + len(text) * brain_mod.TYPE_SECONDS)
         self.brain.talk(now, len(text), mood)
         self.update()
@@ -313,7 +323,24 @@ class PetWindow(QWidget):
         """말풍선 지움 — 잡혀서 하던 말이 끊김(사용자 11-28). 대사 목소리는 컨트롤러가 drag_start 사건으로 멈춤."""
         if self._bubble:
             self._bubble = None
+            self._more, self._note = False, ""
             self.update()
+
+    def set_mark(self, kind: str | None) -> None:
+        """머리 위 퀘스트 표시 — 'offer'(노란 !)·'progress'(회색 ?)·'done'(노란 ?)·None(없음)."""
+        if kind != self.marks.kind:
+            self.marks.set_kind(kind)
+            self._mark_rect = QRectF()
+            self.update()
+
+    def mark(self) -> str | None:
+        return self.marks.kind
+
+    def more(self) -> bool:
+        return self._more
+
+    def note(self) -> str:
+        return self._note
 
     def hold_talk(self, seconds: float) -> None:
         """말풍선이 뜬 때부터 seconds초 동안 말하기 그림 유지(대사 목소리 길이)."""
@@ -383,6 +410,7 @@ class PetWindow(QWidget):
         self._probe_step(now)
         if self._bubble and now >= self._bubble[2]:
             self._bubble = None
+            self._more, self._note = False, ""
         self._place()
         # 서 있기·앉아 있기처럼 그림이 그대로면 다시 그리지 않는다(Zzz가 떠오르는 동안만 매번).
         # 그림은 늘 바로 바뀜 — 덮기 전환(앞 그림 위에 새 그림 0.13초)은 없앰(사용자 11-24 '잔상' — QA 전수 조사: 포즈가 다른
@@ -390,7 +418,7 @@ class PetWindow(QWidget):
         name = self.brain.frame(now)
         self._cur_name = name
         shown = (name, self.brain.facing_left, self.bubble_shown(now), self.brain.shake(now),
-                 round(self.brain.float_offset(now)))
+                 round(self.brain.float_offset(now)), None if self._bubble else self.marks.index(now))
         if shown != self._shown or self.brain.zzz():
             self._shown = shown
             self.update()
@@ -641,8 +669,17 @@ class PetWindow(QWidget):
             if self.brain.zzz():
                 self._paint_zzz(p, rect, now)
         if self._bubble:
+            self._mark_rect = QRectF()
             self._paint_bubble(p, self._bubble[0], self.bubble_shown(now))
+        elif self.marks.kind is not None and image is not None:
+            self._mark_rect = self.marks.paint(p, self._mark_tail(name), now)
         p.end()
+
+    def _mark_tail(self, name: str) -> QPointF:
+        """퀘스트 표시 꼬리 끝 자리 — 머리끝 바로 위, 가운데(그림 꼬리가 왼쪽 아래라 펫이 어느 쪽을 봐도 그대로)."""
+        head = self._head_y(name)
+        top = self._sprite.top() if head is None else head + self.brain.float_offset(self._clock())
+        return QPointF(self._sprite.center().x(), max(30.0, top - MARK_GAP))
 
     def _paint_zzz(self, p: QPainter, rect: QRectF, now: float) -> None:
         """졸 때 Z 세 개 — 머리 옆(폭 85%·머리 높이)에서 차례로 떠오르며 커지고 흐려짐, 한 바퀴 약 2초(다래.md)."""
@@ -673,7 +710,12 @@ class PetWindow(QWidget):
         metrics = QFontMetricsF(font)
         box = metrics.boundingRect(QRectF(0, 0, WIN_W - 40, 200),
                                    int(Qt.TextFlag.TextWordWrap | Qt.AlignmentFlag.AlignLeft), text)
-        w, h = box.width() + 22, box.height() + 14
+        note_font = QFont(self.font())
+        note_font.setPixelSize(NOTE_PX)
+        note_h = QFontMetricsF(note_font).height() + 3 if self._note else 0.0
+        note_w = QFontMetricsF(note_font).horizontalAdvance(self._note) if self._note else 0.0
+        more_w = 12.0 if self._more else 0.0
+        w, h = max(box.width() + more_w, note_w) + 22, box.height() + 14 + note_h
         head = self._sprite.top() if not self._sprite.isNull() else BUBBLE_H
         rect = QRectF(WIN_W / 2 - w / 2, max(2.0, head - h - 6), w, h)
         path = QPainterPath()
@@ -694,8 +736,23 @@ class PetWindow(QWidget):
         p.setFont(font)
         p.setPen(QColor("#2b2d33"))
         # 왼쪽 위 기준으로 — 한 글자씩 나와도 이미 나온 글자가 움직이지 않게
-        inner = rect.adjusted(11, 7, -11, -7)
+        inner = rect.adjusted(11, 7, -11, -7 - note_h)
         p.drawText(inner, int(Qt.TextFlag.TextWordWrap | Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop), shown)
+        if self._more and len(shown) >= len(text):   # 다 나온 뒤 끝에 작은 ▼(누르면 다음 줄)
+            tri = QPainterPath()
+            cx, cy = inner.right() - 3, inner.bottom() - 5
+            tri.moveTo(cx - 4, cy - 3)
+            tri.lineTo(cx + 4, cy - 3)
+            tri.lineTo(cx, cy + 2)
+            tri.closeSubpath()
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(self.tint)
+            p.drawPath(tri)
+        if self._note:
+            p.setFont(note_font)
+            p.setPen(QColor(NOTE_COLOR))
+            p.drawText(QRectF(inner.left(), inner.bottom() + 3, inner.width() + 1, note_h),
+                       int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop), self._note)
 
     # ---- 마우스(캐릭터 위만) ------------------------------------------------------------------
     def _on_figure(self, pos) -> bool:
@@ -715,6 +772,10 @@ class PetWindow(QWidget):
         return image.pixelColor(int(x), int(y)).alpha() > 40
 
     def mousePressEvent(self, event) -> None:  # noqa: N802
+        if (event.button() == Qt.MouseButton.LeftButton and self._mark_rect.contains(event.position())
+                and self.marks.kind is not None and not self._bubble):
+            self.events.emit([("quest_click",)])   # 머리 위 ! ?를 눌러도 캐릭터를 누른 것과 같이(퀘스트)
+            return
         if event.button() != Qt.MouseButton.LeftButton or not self._on_figure(event.position()):
             event.ignore()
             return

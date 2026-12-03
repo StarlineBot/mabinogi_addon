@@ -13,6 +13,7 @@ from PySide6.QtWidgets import QApplication
 from mabinogi_addon import config, paths
 from mabinogi_addon.character import affinity as aff
 from mabinogi_addon.character import brain as br
+from mabinogi_addon.character.lines import QUEST_SITUATIONS
 from mabinogi_addon.character import lines as ln
 from mabinogi_addon.character import roster
 
@@ -531,7 +532,7 @@ def test_creator_sets_affinity_directly_with_number_and_stage_buttons(app, cfg, 
     edited = []
     tab.affinity_edited.connect(lambda: edited.append(1))
     editor = tab.editors[2]   # 다래(카드 순서 11-24)
-    assert editor.spin.value() == 3 and [b.text() for b in editor.buttons] == ["0", "25", "50", "75", "100"]
+    assert editor.spin.value() == 3 and [b.text() for b in editor.buttons] == ["0", "25", "50", "75", "150"]
     editor.buttons[3].click()
     saved = config.load_affinity("조용한 여성")
     assert saved["value"] == 75 and saved["cleared"] == 3  # 25·50·75 구간 깬 것으로
@@ -541,7 +542,7 @@ def test_creator_sets_affinity_directly_with_number_and_stage_buttons(app, cfg, 
     editor.spin.setValue(42)
     assert config.load_affinity("조용한 여성")["value"] == 42
     tab.editors[3].buttons[4].click()   # 이안
-    assert config.load_affinity("차분한 남성")["value"] == 100
+    assert config.load_affinity("차분한 남성")["value"] == 150
 
 
 def test_settings_voice_choice_hides_for_creator_and_follows_character_tab(app, cfg):
@@ -835,24 +836,36 @@ def test_pick_uses_only_unlocked_stages_and_doubles_the_current_one():
 def test_both_characters_have_24_stage_lines_and_voices_kept():
     for name, extra_voice in (("다래", "자다깸"), ("아리아", "머리정리")):
         data = ln.read(ASSETS / name / "lines.json")
-        staged = [line for items in data.lines.values() for line in items if line.stage > 0]
-        assert len(staged) == 24 and sorted({line.stage for line in staged}) == [25, 50, 75, 100]
+        staged = [line for key, items in data.lines.items() for line in items if line.stage > 0
+                  and key not in QUEST_SITUATIONS]   # 퀘스트 대사(8절)는 따로
+        assert len(staged) == 24 and sorted({line.stage for line in staged}) == [25, 50, 75, 150]
         ups = data.lines["stage_up"]
-        assert [line.stage for line in ups] == [25, 50, 75, 100]
+        assert [line.stage for line in ups] == [25, 50, 75, 150]   # A안(12-03) — 100 줄이 150으로(녹음 파일 이름은 그대로)
         assert [line.voice for line in ups] == [f"대사/구간_{s}.mp3" for s in (25, 50, 75, 100)]
         voices = {line.voice for items in data.lines.values() for line in items if line.voice}
         assert len(voices) == 14 and f"대사/{extra_voice}.mp3" in voices  # 0구간 10줄 + 구간 오름 4줄
         assert {"hello", "click_stand", "pet_end", "game_exit", "idle"} <= {
-            k for k, items in data.lines.items() if any(line.stage == 100 for line in items)}
+            k for k, items in data.lines.items() if any(line.stage == 150 for line in items)}
 
 
 class _FakeWindow:
     def __init__(self):
         self.said = []
+        self.marks = []
+        self.more = []
+        self.notes = []
         self.brain = br.Brain(br.Floor(0, 1000, 700))
 
-    def say(self, line, mood="normal"):
+    def say(self, line, mood="normal", more=False, note=""):
         self.said.append(line.text if line is not None and not isinstance(line, str) else line)
+        self.more.append(more)
+        self.notes.append(note)
+
+    def set_mark(self, kind):
+        self.marks.append(kind)
+
+    def isVisible(self):  # noqa: N802
+        return True
 
 
 def test_stage_up_once_highest_only_no_drop_line_and_silent_without_pet(app, cfg):
@@ -868,7 +881,7 @@ def test_stage_up_once_highest_only_no_drop_line_and_silent_without_pet(app, cfg
     try:
         tab.set_affinity("조용한 여성", 25)  # 제작자 구간 버튼으로 올림
         assert fake.said == ["…너, 생각보다 괜찮은 사람이네."]
-        tab.set_affinity("조용한 여성", 100)  # 50·75를 건너뜀 → 가장 높은 구간 것 하나만
+        tab.set_affinity("조용한 여성", 150)  # 50·75를 건너뜀 → 가장 높은 구간 것 하나만
         assert fake.said[-1] == "…이 열쇠, 너한테 줄게. 내 마음 열쇠야." and len(fake.said) == 2
         tab.set_affinity("조용한 여성", 50)  # 내려감 → 말 없음
         assert len(fake.said) == 2
@@ -895,8 +908,22 @@ def test_quest_clear_triggers_stage_up_line(growth, app, cfg):
     ctrl.set_enabled(True)
     ctrl.window = fake = _FakeWindow()
     try:
-        ctrl._on_events([("pet_done",)])  # 이틀째 쓰다듬기 → 25 퀘스트 깸 + 행동 +1 → 25 → 구간 25
-        assert ctrl.affinity.stage == 25 and fake.said[0] == "우리 꽤 친해진 것 같지? 헤헤"
+        ctrl._on_events([("pet_done",)])  # 이틀째 쓰다듬기 → 25 퀘스트 다 채움 — 저절로 끝나지 않음(8절)
+        assert ctrl.affinity.stage == 0 and ctrl.affinity.value == 24 and fake.said == []
+        ctrl._refresh_quest()
+        assert fake.marks[-1] == "offer" and fake.brain.quest_click   # 아직 안 받음 → 노란 !
+        ctrl._on_events([("quest_click",)])   # ! → 받기 + 퀘스트 대사(이미 다 채웠으니 바로 노란 ?)
+        assert ctrl.affinity.taken and fake.notes[-1] == "아리아와 친해지기 3/3"
+        while ctrl._queue:
+            ctrl._on_events([("quest_click",)])
+        assert fake.marks[-1] == "done"
+        n = len(fake.said)
+        ctrl._on_events([("quest_click",)])   # 노란 ? → 고마워 + ▼ → 누르면 구간 오름 대사
+        assert ctrl.affinity.stage == 25 and ctrl.affinity.cleared == 1   # 값 = 25(+ 말풍선 행동 점수)
+        assert fake.said[n] == "매일 와 줘서 고마워! 덕분에 신났어~" and fake.more[n] is True
+        ctrl._on_events([("quest_click",)])
+        assert fake.said[n + 1] == "우리 꽤 친해진 것 같지? 헤헤" and fake.more[n + 1] is False
+        assert fake.marks[-1] is None and not fake.brain.quest_click   # 50 퀘스트 없는 캐릭터 — 표시 없음
     finally:
         ctrl.window = None
         ctrl.shutdown()
@@ -1064,8 +1091,9 @@ def test_ian_lines_have_alerts_stage_lines_and_watch_click():
     from mabinogi_addon.ui.notifier import alert_files
     sounds = alert_files(paths.resource_dir() / "sounds" / "차분한 남성") - {"파티 알림.mp3"}
     assert len(data.alerts) == 14 and sounds <= set(data.alerts)   # 11 + 투아림 2차 말풍선(11-24, 녹음은 나중)   # + 이안 인사·인사2 말풍선(11-27)
-    staged = [line for items in data.lines.values() for line in items if line.stage > 0]
-    assert len(staged) == 24 and [line.stage for line in data.lines["stage_up"]] == [25, 50, 75, 100]
+    staged = [line for key, items in data.lines.items() for line in items if line.stage > 0
+              and key not in QUEST_SITUATIONS]   # 퀘스트 대사(8절)는 따로
+    assert len(staged) == 24 and [line.stage for line in data.lines["stage_up"]] == [25, 50, 75, 150]
     voices = {line.voice: (key, line.text) for key, items in data.lines.items() for line in items if line.voice}
     names = ["켜기_1", "켜기_2", "오랜만", "밤", "게임시작", "게임끝", "휴식", "쓰다듬기끝", "클릭", "시계",
              "구간_25", "구간_50", "구간_75", "구간_100"]
@@ -1410,8 +1438,9 @@ def test_lena_lines_situations_stage_lines_and_voices():
     data = ln.read(LENA_DIR / "lines.json")
     assert data.character == "레나" and "click_sleep" not in data.lines
     assert set(ln.SITUATIONS) - {"click_sleep"} <= set(data.lines)
-    staged = [line for items in data.lines.values() for line in items if line.stage > 0]
-    assert len(staged) == 24 and [line.stage for line in data.lines["stage_up"]] == [25, 50, 75, 100]
+    staged = [line for key, items in data.lines.items() for line in items if line.stage > 0
+              and key not in QUEST_SITUATIONS]   # 퀘스트 대사(8절)는 따로
+    assert len(staged) == 24 and [line.stage for line in data.lines["stage_up"]] == [25, 50, 75, 150]
     voices = {line.voice: (key, line.text) for key, items in data.lines.items() for line in items if line.voice}
     names = ["켜기_1", "켜기_2", "오랜만", "밤", "게임시작", "게임끝", "휴식", "쓰다듬기끝", "클릭", "착지",
              "구간_25", "구간_50", "구간_75", "구간_100"]
@@ -1536,8 +1565,9 @@ def test_starline_lines_alerts_and_stage_lines():
     assert data.character == "Starline" and "click_sleep" not in data.lines
     assert set(ln.SITUATIONS) - {"click_sleep"} <= set(data.lines) and "idle_extra_click" in data.lines
     assert len(data.alerts) == 14 and {"투아림 부스트 발동 직전2.mp3", "파티 알림.mp3"} <= set(data.alerts)   # + Starline 인사2 말풍선(11-27)
-    staged = [line for items in data.lines.values() for line in items if line.stage > 0]
-    assert len(staged) == 24 and [line.stage for line in data.lines["stage_up"]] == [25, 50, 75, 100]
+    staged = [line for key, items in data.lines.items() for line in items if line.stage > 0
+              and key not in QUEST_SITUATIONS]   # 퀘스트 대사(8절)는 따로
+    assert len(staged) == 24 and [line.stage for line in data.lines["stage_up"]] == [25, 50, 75, 150]
     assert not [line for items in data.lines.values() for line in items if line.voice]   # 녹음 전 — 목소리 키 없음
 
 
@@ -1954,16 +1984,16 @@ def test_outfit_unlock_levels_and_drawer_order():
 
     lab, red = outfits.find("레나", "lab"), outfits.find("레나", "red_dress")
     assert (outfits.unlocked(lab, 49), outfits.unlocked(lab, 50)) == (False, True)
-    assert (outfits.unlocked(red, 99), outfits.unlocked(red, 100)) == (False, True)
+    assert (outfits.unlocked(red, 149), outfits.unlocked(red, 150)) == (False, True)
     names = lambda items: [o.key for o in items]  # noqa: E731
-    assert names(outfits.drawer("레나", "")) == ["lab", "red_dress"]          # 기본 입음 → 50·100
-    assert names(outfits.drawer("레나", "lab")) == ["", "red_dress"]          # 50 입음 → 기본·100(돌아갈 길)
+    assert names(outfits.drawer("레나", "")) == ["lab", "red_dress"]          # 기본 입음 → 50·150
+    assert names(outfits.drawer("레나", "lab")) == ["", "red_dress"]          # 50 입음 → 기본·150(돌아갈 길)
     assert names(outfits.drawer("레나", "red_dress")) == ["", "lab"]
     assert names(outfits.drawer("레나", "모름")) == ["lab", "red_dress"]       # 모르는 값 = 기본
     assert outfits.drawer("Starline", "") == [] and outfits.of("Starline") == ()
     assert sorted(outfits.OUTFITS) == sorted(["다래", "아리아", "레나", "이안"])
     for folder, items in outfits.OUTFITS.items():
-        assert [o.level for o in items] == [0, 50, 100]
+        assert [o.level for o in items] == [0, 50, 150]   # A안(12-03) — 100 옷이 150으로
         for o in items[1:]:   # 착장 카드 8장(상반신을 얼굴로 맞춰 card.png 틀로)
             card = ASSETS / outfits.asset(folder, o.key, "card.png")
             assert card.is_file(), card
@@ -1996,10 +2026,10 @@ def test_drawer_open_click_wears_and_locked_only_notices(app, cfg):
     tab.open_drawer(lena)
     assert tab.drawer.isVisible() and [c.outfit.key for c in tab.drawer.cells] == ["lab", "red_dress"]
     assert [c.unlocked for c in tab.drawer.cells] == [True, False]
-    assert [c.caption() for c in tab.drawer.cells] == ["♥ 50 · 입을 수 있음", "♥ 100"]
+    assert [c.caption() for c in tab.drawer.cells] == ["♥ 50 · 입을 수 있음", "♥ 150"]
     locked = tab.drawer.cells[1]
     locked.picked.emit(locked.outfit)
-    assert config.load_outfit("화난 여성") == "" and changed == [] and tab.drawer.notice == "호감도 100에서 열려요"
+    assert config.load_outfit("화난 여성") == "" and changed == [] and tab.drawer.notice == "호감도 150에서 열려요"
     old_art = lena._art.cacheKey()
     tab.drawer.cells[0].picked.emit(tab.drawer.cells[0].outfit)
     assert config.load_outfit("화난 여성") == "lab" and changed == ["화난 여성"]

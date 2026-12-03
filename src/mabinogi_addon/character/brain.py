@@ -13,7 +13,10 @@
 - 말하기: 서 있을 때 말풍선이 뜨면 글자가 다 나올 때까지 분위기별 그림(보통=입 3단계·설명=손짓·생각=턱에 손·
   기쁨=웃음) → 말 끝 다묾 잠시 → 서 있기. 앉아 있으면 그림 그대로 말풍선만.
 tick·입력은 사건 목록을 돌려준다: ("say", 상황) / ("say_text", 글) / ("click",) / ("pet_done",) /
-("corner_minute",) — 말풍선·호감도·저장은 창이 처리한다.
+("corner_minute",) / ("quest_click",) / ("doze_pet",) — 말풍선·호감도·저장은 창이 처리한다.
+퀘스트(기획 12-03 8절): quest_click이 켜져 있으면(! ? 표시 중·여러 줄 대사가 남음) 누름은 클릭 반응 대사·클릭 셈 대신
+("quest_click",) 하나(그림 반응은 그대로 — 잇따라 눌러 다음 줄을 봐도 짜증 −1 없음). 졸 때(Zzz) 머리를 문지르면 ("doze_pet",)
+(깨지 않음 — 다래 50 퀘스트 칸).
 """
 from __future__ import annotations
 
@@ -579,6 +582,7 @@ class Brain:
     _real_front: bool = False
     _real_since: float = 0.0
     _spans: tuple | None = None      # 빈 바닥(보이는 게임 화면을 뺀 x 구간) — None이면 바닥 전체
+    quest_click: bool = False        # 누름 = 퀘스트(컨트롤러가 켜고 끔, 8절)
     _press: tuple[float, float] | None = None
     _grab: tuple[float, float] = (0.0, 0.0)
     _dragging: bool = False
@@ -1194,6 +1198,8 @@ class Brain:
             if self.state == "sidesit_loop":
                 self._go("sidesit_notice", now)
             events.append(("say", "click_sit"))
+        if self.quest_click:   # 퀘스트 대사로(클릭 반응 대사·클릭 셈 대신 — 그림 반응은 그대로)
+            events = [e for e in events if e[0] not in ("click", "say")] + [("quest_click",)]
         return events
 
     def hover(self, now: float, x: float, on_head: bool) -> list[tuple]:
@@ -1204,15 +1210,26 @@ class Brain:
         if self.state in ("pet_in", "pet_loop"):
             self._last_rub = now
             return []
+        if self.zzz():   # 졸 때 머리 문지르기 — 깨우지 않고 알리기만(다래 50 퀘스트 '졸 때 쓰다듬기', 12-03)
+            return [("doze_pet",)] if self._rubbed(now, x - self.pos[0]) else []
         if self.state not in UPRIGHT:
             return []
-        x = x - self.pos[0]   # 펫 기준 x — 걷는 중 펫 이동이 더해져 왕복 폭이 모자라지 않게(QA 11-26 '걸을 때 쓰다듬기 안 됨')
+        if self._rubbed(now, x - self.pos[0]):
+            self._target = None
+            self._pet_reached_loop = False
+            self._last_rub = now
+            self._go("pet_in", now)
+        return []   # 쓰다듬기 대사는 쓰다듬기 모션(pet_loop)이 시작될 때(사용자 11-28)
+
+    def _rubbed(self, now: float, x: float) -> bool:
+        """머리 위 좌우 왕복을 셈 — RUB_REVERSALS번 돌아서면 True(그때 셈은 처음부터).
+        x는 펫 기준 x — 걷는 중 펫 이동이 더해져 왕복 폭이 모자라지 않게(QA 11-26 '걸을 때 쓰다듬기 안 됨')."""
         if self._rub_x is None:
             self._rub_x, self._rub_dir, self._rub_from = x, 0, x
-            return []
+            return False
         d = x - self._rub_x
         if d == 0:
-            return []
+            return False
         direction = 1 if d > 0 else -1
         if self._rub_dir and direction != self._rub_dir:  # 돌아섬 — 지난 방향으로 충분히 움직였을 때만 전환 1번
             if abs(self._rub_x - self._rub_from) >= RUB_MIN:
@@ -1228,12 +1245,8 @@ class Brain:
         self._rub_x = x
         if len(self._rub_turns) >= RUB_REVERSALS:
             self._rub_turns = []
-            self._target = None
-            self._pet_reached_loop = False
-            self._last_rub = now
-            self._go("pet_in", now)
-            return []   # 쓰다듬기 대사는 쓰다듬기 모션(pet_loop)이 시작될 때(사용자 11-28)
-        return []
+            return True
+        return False
 
     def notify(self, now: float) -> None:
         """목소리 알림 — 앉아 있으면 알아챔, 서 있으면 알아챔(!) 한 번(말풍선은 창이 띄움)."""

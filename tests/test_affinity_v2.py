@@ -71,8 +71,9 @@ def test_stops_at_24_until_quest_and_49_after():
         a.poked(2000, d)
         for _ in range(30):
             a.corner_minute(d)
-    assert a.cleared == 1 and a.value == 25 and a.stage == 25   # 퀘스트를 깬 날 같이 게임 30분째 +1이 이어서
-    assert a.quest_text() == "다음 이야기는 준비 중이에요"
+    assert a.cleared == 0 and a.value == 24 and a.quest_complete()   # 다 채워도 저절로 끝나지 않음(8절 — 노란 ? 눌러 받기)
+    assert a.take() and a.claim()
+    assert a.cleared == 1 and a.value == 25 and a.stage == 25        # 받기 → 구간 오름
     b = _a(value=48, cleared=1)
     for k in range(5):
         b.action("click", 300 * k, DAY)
@@ -95,9 +96,9 @@ def test_quest_25_needs_two_consecutive_days_of_all_three():
     for d in (NEXT2, "2026-11-27"):
         for _ in range(30):
             a.corner_minute(d)
-    assert a.cleared == 1 and all(a.quest[k]["done"] for k in aff.QUEST_KINDS)
-    a.petted(0, "2026-11-29")                         # 깬 뒤엔 끊겨도 그대로
-    assert a.quest_run("pet") == 2 and a.cleared == 1
+    assert a.cleared == 0 and all(a.quest[k]["done"] for k in aff.QUEST_KINDS)
+    a.petted(0, "2026-11-29")                         # 다 채운 뒤엔 끊겨도 그대로
+    assert a.quest_run("pet") == 2 and a.quest_complete()
 
 
 def test_decay_after_three_days_floor_is_cleared_stage():
@@ -158,7 +159,7 @@ def test_round_trip_and_rules_from_settings():
     a.leave(DAY)
     b = aff.Affinity.load(json.loads(json.dumps(a.to_dict())))
     assert b.to_dict() == a.to_dict()
-    assert aff.Affinity.load({"value": 500}).value == 100
+    assert aff.Affinity.load({"value": 500}).value == 150
 
 
 def test_creator_set_value_clears_quests():
