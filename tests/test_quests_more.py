@@ -73,6 +73,12 @@ def test_counts_only_after_taking_aria_two_a_day_ian_once_a_day():
     assert a.count("pet", goals, "2026-12-03", daily) and a.count("pet", goals, "2026-12-03", daily)
     assert not a.count("pet", goals, "2026-12-03", daily)               # 하루 2칸까지
     assert a.count("pet", goals, "2026-12-04", daily) and a.quest_count(goals) == (3, 5)
+    aria50 = quests.QUESTS["아리아"][50].goals   # 3칸 — 하루 2칸이라 2일에 걸쳐 참
+    d = aff.Affinity.load({"rules": 2, "value": 49, "cleared": 1})
+    d.take()
+    assert d.count("pet", aria50, "2026-12-03", daily) and d.count("pet", aria50, "2026-12-03", daily)
+    assert not d.count("pet", aria50, "2026-12-03", daily) and not d.quest_complete(aria50)
+    assert d.count("pet", aria50, "2026-12-04", daily) and d.quest_complete(aria50) and quests.state(d, "아리아") == "done"
     ian = quests.QUESTS["이안"][150].goals   # 3일
     b = aff.Affinity.load({"rules": 2, "value": 149, "cleared": 3})
     b.take()
