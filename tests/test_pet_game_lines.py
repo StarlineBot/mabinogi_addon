@@ -21,7 +21,7 @@ from mabinogi_addon.erinn_time import ERINN_OFFSET_SECONDS, KST_OFFSET
 ASSETS = paths.resource_dir() / "characters"
 CHARACTERS = ("Starline", "다래", "레나", "아리아", "이안", "시엘")
 _WATCHER = __import__("types").SimpleNamespace(is_game_active=lambda: True, is_self_active=lambda: False)
-NEW = ("erinn_night", "erinn_dawn", "buff_gone", "low_hp", "low_mp", "low_sta")
+NEW = ("erinn_night", "erinn_dawn", "buff_gone", "low_hp", "low_mp", "low_sta", "cooking")
 
 
 @pytest.fixture
@@ -343,3 +343,111 @@ def test_stat_bars_alert_player_keys_per_bar(app, cfg, monkeypatch):
     assert keys == ["low_hp", "low_mp", "low_sta", ("play", "low_sta")]
     tab.shutdown()
     tab.close()
+
+
+# ---- 요리(기획 12-03 — 7절) ---------------------------------------------------------------------
+def test_cooking_opened_says_once_per_ten_minutes(pet):
+    from mabinogi_addon.ui import character_controller as cc
+
+    ctrl, clock, said = pet
+    lines = {line.text for line in ctrl.picker().data.lines["cooking"]}
+    ctrl.cooking()
+    assert len(said) == 1 and said[0] in lines
+    for _ in range(3):                                   # 요리를 연달아 — 창이 여러 번 열려도 10분 안엔 없음
+        clock[0] += 120
+        ctrl.window._bubble = None
+        ctrl.cooking()
+    assert len(said) == 1
+    clock[0] += cc.COOKING_GAP
+    ctrl.window._bubble = None
+    ctrl.cooking()
+    assert len(said) == 2 and said[1] in lines
+
+
+@pytest.mark.parametrize("how", ["dragging", "talking", "hidden"])
+def test_cooking_skipped_not_deferred_when_busy(pet, how):
+    ctrl, clock, said = pet
+    if how == "dragging":
+        ctrl.window.brain._dragging = True
+    elif how == "talking":
+        ctrl.window.say("앞 대사")
+        said.clear()
+    else:
+        ctrl.window.hide()
+    ctrl.cooking()
+    assert said == []
+    ctrl.window.brain._dragging = False                  # 건너뛴 건 10분 제한에도 안 셈 — 다음 열림엔 말함
+    ctrl.window._bubble = None
+    ctrl.window.show()
+    ctrl.cooking()
+    assert len(said) == 1
+
+
+def test_cooking_while_sitting_keeps_frame(pet):
+    ctrl, clock, said = pet
+    brain = ctrl.window.brain
+    sit = brain.profile.sitting[0]
+    brain.state = sit
+    ctrl.cooking()
+    assert len(said) == 1 and brain.state == sit and ctrl.window.bubble() == said[0]
+
+
+def test_cooking_tab_emits_only_when_window_becomes_found(app, cfg):
+    """자동 찾기 결과가 '닫힘/찾기 전 → 찾음'으로 바뀌는 순간만 신호. 찾음이 이어지면 없음, 닫혔다 다시 찾으면 또."""
+    from mabinogi_addon.detect.cooking_window import State
+    from mabinogi_addon.ui.cooking_tab import CookingTab
+
+    tab = CookingTab()
+    got = []
+    tab.cooking_opened.connect(lambda: got.append(True))
+    try:
+        found = State("found", (10, 10, 245, 10))
+        tab._apply_auto(found)
+        tab._apply_auto(found)
+        assert len(got) == 1
+        tab._apply_auto(State("closed"))
+        tab._apply_auto(found)
+        assert len(got) == 2
+        tab._apply_auto(None, reset=True)                 # 바 끄기/켜기 — 찾기 전(manual)
+        tab._apply_auto(found)
+        assert len(got) == 3
+    finally:
+        tab.autofind.shutdown()
+        tab.close()
+
+
+def test_cooking_only_runs_with_bar_on_and_is_wired(app, cfg):
+    """자동 찾기는 요리 바를 켜고 요리를 골랐을 때만 돎 → 꺼진 사람에겐 사건이 없음. main_window가 캐릭터에 연결."""
+    from pathlib import Path
+
+    from mabinogi_addon.ui.cooking_tab import CookingTab
+
+    tab = CookingTab()
+    runs = []
+    tab.autofind.tick = lambda run: runs.append(run)
+    tab._watcher = __import__("types").SimpleNamespace(is_game_active=lambda: True, is_self_active=lambda: False)
+    try:
+        tab._overlay_on = False
+        tab._auto_tick()
+        assert runs == [False]
+    finally:
+        tab.autofind.shutdown()
+        tab.close()
+    main = (Path(__file__).resolve().parents[1] / "src/mabinogi_addon/ui/main_window.py").read_text(encoding="utf-8")
+    assert "self.cooking_tab.cooking_opened.connect(self.character_tools.cooking)" in main
+
+
+def test_cooking_nothing_when_pet_off(app, cfg):
+    from mabinogi_addon.ui import character_controller as cc
+
+    config.save_voice_pack("조용한 여성")
+    config.save_character(pet=False)
+    ctrl = cc.CharacterController()
+    ctrl.set_enabled(True)
+    ctrl.start(datetime.datetime(2026, 12, 3, 13))
+    try:
+        assert ctrl.window is None
+        ctrl.cooking()
+        assert ctrl._cooking_said is None
+    finally:
+        ctrl.shutdown()

@@ -28,6 +28,7 @@ LONG_AWAY_DAYS = 3
 # 게임 상황 대사(기획 12-02 — docs/pet-game-awareness-spec.md 5절)
 ERINN_GAP = 2 * 3600          # 에린 낮밤 대사: 같은 상황은 현실 2시간에 한 번까지(에린 하루 = 현실 36분이라 자주 옴)
 ERINN_CHECK_MS = 1000         # 에린 시각 확인 주기
+COOKING_GAP = 10 * 60         # 요리 대사: 요리창이 연달아 열려도 현실 10분에 한 번까지(기획 12-03 7절)
 LOW_SITUATIONS = ("low_hp", "low_mp", "low_sta")   # 체력바 경고 알림 id = 말풍선 상황
 
 
@@ -94,6 +95,7 @@ class CharacterController(QObject):
         self._wall = time.time             # 에린 시각 계산용 현실 시각(테스트에서 바꿈)
         self._erinn_night: bool | None = None   # 직전 확인 때 에린 밤이었는지(처음엔 모름 — 켜자마자 말하지 않음)
         self._erinn_said: dict[str, float] = {}  # 상황 → 마지막으로 말한 때(clock)
+        self._cooking_said: float | None = None   # 요리 대사를 마지막으로 한 때(clock)
         self._erinn_timer = QTimer(self)
         self._erinn_timer.setInterval(ERINN_CHECK_MS)
         self._erinn_timer.timeout.connect(self.check_erinn)
@@ -448,6 +450,22 @@ class CharacterController(QObject):
         line = self._pick(situation)
         if line is not None:
             self._erinn_said[situation] = now
+            self._say(line)
+
+    def cooking(self) -> None:
+        """요리창이 열림 → '요리하는구나?' 한마디. 현실 10분에 한 번, 펫이 보이고 끌리는 중·말하는 중이 아닐 때만(건너뛴 건
+        미루지 않음). 앉아 있으면 그림은 그대로 말풍선만."""
+        window = self.window
+        if not self.enabled or window is None or not window.isVisible():
+            return
+        now = self._clock()
+        if self._cooking_said is not None and now - self._cooking_said < COOKING_GAP:
+            return
+        if window.brain.dragging() or window.talking(now):
+            return
+        line = self._pick("cooking")
+        if line is not None:
+            self._cooking_said = now
             self._say(line)
 
     def buff_gone(self, names: list[str]) -> None:

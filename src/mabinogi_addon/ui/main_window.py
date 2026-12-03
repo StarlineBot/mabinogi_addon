@@ -414,6 +414,7 @@ class MainWindow(QMainWindow):
         # 요리 계산기(docs/cooking-spec.md, 사용자 확정 11-19): 계산기 줄 끝
         from .cooking_tab import CookingTab
         self.cooking_tab = CookingTab(self._watcher)
+        self.cooking_tab.cooking_opened.connect(self.character_tools.cooking)   # 요리창 열림 → 동행 한마디(기획 12-03 7절)
         # 0.52.0(사용자 요청 11-16 '계산기 3단으로'): 편의기능 2단 = 계산기 · 그림대화 만들기 · 알람, 계산기 6종은 3단(회색 탭)
         self._calculator_tabs = QTabWidget()
         self._calculator_tabs.setObjectName("calculatorTabs")

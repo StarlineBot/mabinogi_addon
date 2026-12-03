@@ -10,7 +10,7 @@
 """
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, QRect, Qt, QTimer
+from PySide6.QtCore import QEvent, QRect, Qt, QTimer, Signal
 from PySide6.QtGui import QBrush, QColor, QFont, QFontInfo, QGuiApplication
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -85,6 +85,9 @@ class _ValueDelegate(QStyledItemDelegate):
 
 
 class CookingTab(QWidget):
+    # 요리창이 열림(자동 찾기가 '닫힘/찾기 전 → 찾음') — 동행 캐릭터 '요리하는구나?'(기획 12-03 — pet-game-awareness-spec 7절)
+    cooking_opened = Signal()
+
     def __init__(self, watcher=None, dishes=None) -> None:
         super().__init__()
         self._watcher = watcher
@@ -676,6 +679,8 @@ class CookingTab(QWidget):
             self.autofind.reset()
         kind = "manual" if state is None else state.kind
         before, self.auto_state = self.auto_state, kind
+        if kind == "found" and before != "found":
+            self.cooking_opened.emit()   # 자동 찾기는 요리 바를 켰을 때만 돌므로 켠 사람에게만
         if self.overlay is None:
             return
         if kind == "found":
