@@ -1,0 +1,37 @@
+# 시엘 흰 후드 코트 원본크기 — 이안 조끼·레나 연구실과 같은 방법: 기본 옷 원본크기(영상/원본크기, 10fps 40장 = Flow 24fps i×2.4)와 장마다 같은 상자·둘레 10px·배율·틀.
+# 옷 바꾼 영상(24fps)을 장 맞춤표(착장_동작_장비교 결과 mot_ciel50·ciel50b)로 원래 장 번호에 맞춤. 서 있기는 기본 서 있기 장마다 결과 144장 중 윤곽이 가장 맞는 장.
+# 후드가 머리 윤곽을 바꿈(사용자 12-03 확정) — 기본 상자 밖으로 나가는 곳은 서 있기 위 1px·무릎 꿇기 위 5px뿐(둘레 여백 안).
+import sys, os, json, shutil, numpy as np, cv2
+SP="/tmp/claude-0/-home-user-mabinogi-addon/5eadae52-74cf-5bff-9103-5e037310a3e4/scratchpad/"
+sys.path.insert(0,SP); import vcheck as V
+exec(open(SP+'v2vchk.py').read().split("ref=cv2.imread")[0])
+def fade(a,n=10):
+    a=a.copy(); h,w=a.shape[:2]; r=np.ones((h,w),np.float32); ramp=np.linspace(0,1,n,endpoint=False)
+    r[:,:n]*=ramp[None,:]; r[:,-n:]*=ramp[::-1][None,:]; r[:n,:]*=ramp[:,None]; a[...,3]=(a[...,3]*r).astype(np.uint8); return a
+R="/home/user/mabinogi_addon/docs/characters/assets/시엘/"; BASE=R+"영상/원본크기/"; E=R+"의상/흰 후드 코트/영상편집/"; OUT=R+"의상/흰 후드 코트/원본크기/"
+shutil.rmtree(OUT,ignore_errors=True); os.makedirs(OUT)
+J=json.load(open(BASE+"배율.json",encoding="utf-8")); PAD=10
+MAPS={}
+for t in ("ciel50","ciel50b"): MAPS.update(json.load(open(SP+f"mot_{t}_map.json")))
+PAIRS=[("stand","0_서있기"),("C4_걷기","01_걷기"),("C5_놀람","02_놀람"),("C6_말하기","03_말하기"),("C7_알림말하기","04_알림말하기"),("C8_하늘올려다보기","05_하늘올려다보기"),("C9_쓰다듬기","06_쓰다듬기"),
+       ("C10_끌기","07_끌기"),("C11_떨어지기착지","08_떨어지기착지"),("C12_구석앉기","09_구석앉기"),("C13_구석에서일어나기","10_구석에서일어나기"),("C14_호감도25_왕족식인사","11_왕족식인사"),
+       ("C15_호감도75_무릎꿇고손내밀기","12_무릎꿇고손내밀기"),("C16_작은새","13_작은새")]
+rep={"기준":"기본 옷 원본크기와 장마다 같은 상자·둘레·배율·틀(바꿔 끼우면 자리 그대로)","장맞춤":{},"장":{}}
+for name,act in PAIRS:
+    src=J[name]["원본"]; B=V.load(R+src); B=[fade(B[min(len(B)-1,round(i*2.4))]) for i in range(40)]
+    U=np.any([a[...,3]>20 for a in B],axis=0); yy,xx=np.where(U); box=(yy.min(),yy.max()+1,xx.min(),xx.max()+1)
+    F,_=frames(E+"결과/"+act+".mp4")
+    if name=="stand":
+        MR=[mask(f)>0 for f in F]; js=[max((iou(b[...,3]>128,MR[j]),j) for j in range(len(F)))[1] for b in B]
+    else: js=MAPS[act][:40]
+    rep["장맞춤"][act]=js; th,tw=J[name]["틀"]
+    d=OUT if name=="stand" else OUT+name+"/"; os.makedirs(d,exist_ok=True); ious=[]
+    for i,j in enumerate(js):
+        fn=f"stand_{i:02d}.png" if name=="stand" else f"{i:02d}.png"
+        base=cv2.imdecode(np.fromfile(BASE+("" if name=="stand" else name+"/")+fn,np.uint8),cv2.IMREAD_UNCHANGED)
+        a=fade(V.key(F[j])); c=np.pad(a,((PAD,PAD),(PAD,PAD),(0,0)))[box[0]:box[1]+2*PAD,box[2]:box[3]+2*PAD]
+        g=cv2.resize(c,(base.shape[1],base.shape[0]),interpolation=cv2.INTER_AREA); cv2.imencode(".png",g)[1].tofile(d+fn)
+        ma,mb=g[...,3]>128,base[...,3]>128; ious.append((ma&mb).sum()/max(1,(ma|mb).sum()))
+    rep["장"][name]=dict(장수=len(js),틀=list(base.shape[:2]),기본옷과_겹침_최소=round(float(min(ious)),3),평균=round(float(np.mean(ious)),3))
+    print(name,rep["장"][name],flush=True)
+json.dump(rep,open(OUT+"맞춤.json","w",encoding="utf-8"),ensure_ascii=False,indent=1)
