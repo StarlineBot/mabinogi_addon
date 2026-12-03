@@ -156,11 +156,27 @@ M = {
   # 12-01 사용자 '작은 새나 연주 같은 건 idle로 몇 개 써도 될 듯' — 하늘 올려다보기(C8)와 같이 가끔 하는 대기 동작(무작위)
   ("작은 새(대기)", "back", "왼손 검지를 조심스럽게 앞으로 내밀자 작은 파랑새 한 마리가 포르르 다가와 손가락에 살며시 내려앉아. 숨을 죽이듯 조용히 바라보며 부드럽게 미소 짓다가, 새가 위쪽으로 포르르 날아가 화면 밖으로 사라지면 눈으로 잠깐 따라간 뒤 손을 내려 끝 장면의 서 있기 자세로. 새는 작고 단순하게, 시엘과 같은 그림체로."),
   ("바이올린 연주(대기)", "back", "작은 바이올린과 활을 꺼내 왼쪽 어깨에 얹고, 눈을 살며시 감은 채 활을 천천히 몇 번 켜. 작은 음표 두세 개가 살짝 떠올랐다 사라져. 연주를 마치면 바이올린과 활을 치우고 끝 장면의 서 있기 자세로."),
+  # 12-03 사용자 '시엘은 컨셉 상반신 중 후드 쓴 걸 50으로'(컨셉2차·SD 후드) — 다른 착장과 같은 3단계
+  ("착장 50 — 1단계 옷 입은 서 있기 그림", "o50img", ""),
+  ("착장 50 — 2단계 서 있기 영상의 옷만 바꾸기", "o50v2v", ""),
+  ("흰 후드 코트 — 걷기", "o50mot", "01_걷기"),
+  ("흰 후드 코트 — 놀람", "o50mot", "02_놀람"),
+  ("흰 후드 코트 — 말하기", "o50mot", "03_말하기"),
+  ("흰 후드 코트 — 알림 말하기", "o50mot", "04_알림말하기"),
+  ("흰 후드 코트 — 하늘 올려다보기", "o50mot", "05_하늘올려다보기"),
+  ("흰 후드 코트 — 쓰다듬기", "o50mot", "06_쓰다듬기"),
+  ("흰 후드 코트 — 끌기", "o50mot", "07_끌기"),
+  ("흰 후드 코트 — 떨어지기·착지", "o50mot", "08_떨어지기착지"),
+  ("흰 후드 코트 — 구석 앉기", "o50mot", "09_구석앉기"),
+  ("흰 후드 코트 — 구석에서 일어나기", "o50mot", "10_구석에서일어나기"),
+  ("흰 후드 코트 — 왕족식 인사", "o50mot", "11_왕족식인사"),
+  ("흰 후드 코트 — 무릎 꿇고 손 내밀기", "o50mot", "12_무릎꿇고손내밀기"),
+  ("흰 후드 코트 — 작은 새", "o50mot", "13_작은새"),
  ],
 }
 RES = json.loads((R / "영상작업_결과.json").read_text(encoding="utf-8")) if (R / "영상작업_결과.json").exists() else {}
 NOTES = {
- "시엘": ["- **시엘 영상 시작**(사용자 12-01 '시엘은 흰바지로 바꿔줘'). 시작 그림 = 흰 바지 SD 정면(`시엘/시엘_SD정면_흰바지.webp`, C0)을 초록 배경 720×1280에 이안과 같은 자리·크기(위 182·아래 1096)로 놓은 `시엘_영상시작_정면.png`(여백판 `_여백` — 아리아 여백판과 같은 키 703). 옛 남색 바지 시작 그림은 `시엘/요청/옛판_남색/`. 후드판(`시엘_SD정면_후드.webp`)은 나중 착장 후보. 앱 키는 이안보다 작은 약 450(앱 그리기 배율). 오른손을 가슴에 올린 자세가 시엘 기본 서 있기.", ""],
+ "시엘": ["- **시엘 영상 시작**(사용자 12-01 '시엘은 흰바지로 바꿔줘'). 시작 그림 = 흰 바지 SD 정면(`시엘/시엘_SD정면_흰바지.webp`, C0)을 초록 배경 720×1280에 이안과 같은 자리·크기(위 182·아래 1096)로 놓은 `시엘_영상시작_정면.png`(여백판 `_여백` — 아리아 여백판과 같은 키 703). 옛 남색 바지 시작 그림은 `시엘/요청/옛판_남색/`. 후드판(`시엘_SD정면_후드.webp`)은 나중 착장 후보. 앱 키는 이안보다 작은 약 450(앱 그리기 배율). 오른손을 가슴에 올린 자세가 시엘 기본 서 있기.", "", "- **착장 50 흰 후드 코트 3단계 — 동작마다 옷만 바꾸기**(사용자 12-03 '컨셉 상반신 중 후드 쓴 걸 50으로'). ① Gemini: 지금 서 있기 시작 그림에 컨셉2차 상반신·SD 후드 정면을 옷 참고로 ② Flow 영상 편집: 서 있기 영상의 옷만 ③ 그 결과 첫 장(`0_기준옷.png`)을 참고로 13동작. 후드는 모든 장면에서 쓴 채(쓰다듬기 때도 벗지 않음). 150 착장은 사용자 고민 중.", ""],
  "이안": ["- **착장 50 넥타이 조끼 3단계 — 동작마다 옷만 바꾸기**(서 있기 통과 11-30, 키·다리 원래와 같음). 참고 그림은 모든 동작에 `0_기준옷.png` 하나(서 있기 결과 첫 장). 글은 사용자가 쓴 비율 고정 틀. 순서 아무거나, 여러 개 한 번에 올려도 됨. 끌기·떨어지기는 새 영상(11-30) 그대로 넣음 — 앱도 그 장 번호를 씀.", ""],
  "아리아": ["- **착장 50 티셔츠 차림 3단계 — 동작마다 옷만 바꾸기**(서 있기 통과 11-30, 키·다리 원래와 같음). 참고 그림은 모든 동작에 `0_기준옷.png` 하나(서 있기 결과 첫 장). 글은 사용자가 쓴 비율 고정 틀. 순서 아무거나, 여러 개 한 번에 올려도 됨. 끌기·떨어지기는 새 영상(11-30) 그대로 넣음 — 앱도 그 장 번호를 씀.", ""],
  "다래": [
@@ -260,6 +276,7 @@ V2V_NOTE = {"13_끌기다시": "> 새 끌기(D17, 11-30 통과)의 옷 바꾸기
 OUTFIT50 = {   # 11-30 사용자 '다음 50 작업 — 아리아·이안·레나 준비' — 다래 프릴 잠옷과 같은 3단계(그림 → 서 있기 영상 → 동작마다)
  "아리아": ("티셔츠 차림", "she", "her", "a cream short-sleeved T-shirt with a small orange flower print on the chest, a green flared knee-length skirt, a brown leather crossbody bag on a thin strap, and white sneakers. Keep her orange hair ribbon and white flower hair pin"),
  "이안": ("넥타이 조끼", "he", "his", "a white long-sleeved dress shirt, a dark navy suit vest with gold buttons and a small gold badge on the chest, a dark navy necktie, dark grey trousers and dark brown shoes. Keep his wristwatch"),
+ "시엘": ("흰 후드 코트", "he", "his", "a white hooded long coat worn with the hood up over his head (gold trim along the hood edge, navy blue lining inside the hood), a short white shoulder cape with gold trim, a navy high-collared jacket with gold toggle fastenings underneath, a black belt with a round gold buckle, the white coat open at the front and reaching below the knees with gold trim on the edges, navy trousers and white shoes. His silver bangs stay visible under the hood, partly covering one eye"),
  "레나": ("연구실 차림", "she", "her", "a white long-sleeved button-up blouse with the sleeves slightly rolled, a navy pleated skirt, black knee socks, brown loafers, and thin gold round glasses. Keep her black lace choker"),
 }
 OUTFIT50_LOCK = {   # 사용자 11-30 레나 서 있기 2판 글을 틀로 — '비율 관련 문구는 다음 작업에도 포함' (다리 길어짐 막기)
@@ -274,6 +291,12 @@ OUTFIT50_LOCK = {   # 사용자 11-30 레나 서 있기 2판 글을 틀로 — '
    "A green flared skirt scaled to her compact sprite proportions",
    "A small brown crossbody bag on a thin strap",
    "Small white sneakers fitted to her original short leg length, aligned to the exact shoe position in every frame of the input video"]),
+ "시엘": ("his", "silver bangs partly covering one eye", [
+   "A white hood worn up over his head in every frame (gold trim on the edge, navy lining inside); his silver bangs stay visible under it",
+   "A short white shoulder cape with gold trim over a navy high-collared jacket with gold toggle fastenings",
+   "A black belt with a round gold buckle",
+   "A white coat open at the front reaching below the knees, gold trim on the edges, scaled to his compact sprite proportions",
+   "Navy trousers fitted to his original short leg length and small white shoes aligned to the exact shoe position in every frame of the input video"]),
  "이안": ("his", "wristwatch, chest badge", [
    "A white long-sleeved dress shirt with slightly rolled sleeves",
    "A dark navy suit vest with gold buttons and a small gold badge on the chest",
@@ -340,6 +363,8 @@ def o50_lock(ch, extra="", timeline=()):
     # 11-30 레나 3/11 뒤 고침: 동작을 맨 앞(가장 먼저 읽히게), 팔·손 자세 고정 줄, 첫·끝 장 자세 고정 줄
     his, acc, items = OUTFIT50_LOCK[ch]
     other = [x for x in extra.split("\n") if x] if extra else []
+    if ch == "시엘":   # 12-03 후드 — 머리 윤곽만은 바뀌어야 함(잠금 글과 부딪치지 않게 예외를 적음)
+        other = ["Exception for the hood only: the hood covers the top and back of his head, so the outline of his head becomes the hood outline. His face, eyes, smile, silver bangs and head size stay exactly as in the input video."] + other
     tl = list(timeline)
     motion = (["MOTION FIRST (highest priority) — copy the motion of the input video frame by frame:"] + tl[1:] + [""]) if tl else []
     return "\n".join([
@@ -355,6 +380,9 @@ O50_PROP_CH = {
            "14_화관": "Keep the wildflowers and the flower crown exactly as in the input video (they are part of the motion).",
            "09_끌기": "She is lifted off the floor by an invisible point as in the input video; nothing is drawn above her.",
            "10_떨어지기착지": "Keep her hands holding the front of her skirt and the knees-tucked fall exactly as in the input video."},
+ "시엘": {"13_작은새": "Keep the small blue bird exactly as in the input video (it is part of the motion).",
+         "07_끌기": "He is lifted off the floor by an invisible point as in the input video; nothing is drawn above him.",
+         "06_쓰다듬기": "The hood stays up the whole time; nothing is drawn on top of his head."},
  "이안": {"11_차마시기": "Keep the teacup and saucer exactly as in the input video (they are part of the motion).",
          "06_끌기": "He is lifted off the floor by an invisible point as in the input video; nothing is drawn above him."},
 }
