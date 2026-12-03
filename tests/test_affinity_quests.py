@@ -81,7 +81,7 @@ def test_quest_flow_offer_take_progress_done_claim_without_auto_clear():
     assert a.claim() and a.cleared == 1 and a.value == 25 and a.stage == 25 and not a.taken
     a.value = 49
     assert quests.state(a, "레나") == "offer" and quests.state(a, "다래") == "offer"   # 50 퀘스트(8-1·8-3절)
-    assert quests.state(a, "Starline") is None and quests.state(a, "시엘") is None   # Starline 50 없음, 시엘은 옷 그림 없음
+    assert quests.state(a, "Starline") is None and quests.state(a, "시엘") == "offer"   # Starline 50 없음, 시엘은 흰 후드 코트(12-03)
     assert quests.of("Starline", 50) is None and quests.of("레나", 25) is quests.FIRST
 
 

@@ -13,6 +13,7 @@
     "tests/test_ian_video.py",
     "tests/test_lena_video.py",
     "tests/test_navigation.py",
+    "tests/test_outfit_v2_frames.py",
     "tests/test_overlay_capture.py",
     "tests/test_pet_game_lines.py",
     "tests/test_quests_more.py",
@@ -20,8 +21,10 @@
     "tests/test_release_checks.py",
     "tests/test_release_notes.py",
     "tests/test_release_notes_trigger.py",
+    "tests/test_starline_video.py",
     "tests/test_test_boundaries.py",
     "tests/test_unicode_io_contract.py",
+    "tests/test_walk_v2.py",
     "tests/test_windows_ci.py"
   ],
   "coverage": {
@@ -69,9 +72,11 @@
     "src/mabinogi_addon/character/outfits.py": {
       "tests": [
         "tests/test_affinity_quests.py",
-        "tests/test_character.py"
+        "tests/test_character.py",
+        "tests/test_ciel_video.py",
+        "tests/test_quests_more.py"
       ],
-      "reason": "100 착장 → 150(A안)"
+      "reason": "100 착장 → 150(A안) + 시엘 착장(기본·흰 후드 코트 50·니트 머플러 150 — 그림 전이라 잠김)"
     },
     "src/mabinogi_addon/character/lines.py": {
       "tests": [
@@ -248,6 +253,34 @@
         "tests/test_unicode_io_contract.py"
       ],
       "reason": "0.64.0부터 main에서 실패하던 인코딩 선언 빠짐(frames.json read_text) 고침"
+    },
+    "src/mabinogi_addon/assets/characters/이안/outfits/vest_tie/anchors.json": {
+      "tests": [
+        "tests/test_character.py",
+        "tests/test_ian_video.py",
+        "tests/test_starline_video.py",
+        "tests/test_walk_v2.py"
+      ],
+      "reason": "이안 넥타이 조끼 영상판 한 벌(기본 옷과 같은 장 이름·놓는 자리, qa_frame_check 통과, 예전 시트 PNG는 card.png만) — 시트 걷기 검사·시트 착장 읽기 예시는 길드 정복으로"
+    },
+    "src/mabinogi_addon/assets/characters/시엘/outfits/hood_coat/anchors.json": {
+      "tests": [
+        "tests/test_ciel_video.py"
+      ],
+      "reason": "시엘 흰 후드 코트 영상판 한 벌(기본 옷과 같은 장 이름·놓는 자리, 말하기 몸 20번, qa_frame_check 통과)"
+    },
+    "src/mabinogi_addon/assets/characters/시엘/outfits/hood_coat/card.png": {
+      "tests": [
+        "tests/test_ciel_video.py",
+        "tests/test_character.py"
+      ],
+      "reason": "흰 후드 코트 카드 — 검은 배경 원본을 잘라 눈 자리로 기본 카드 틀에(머리끝 ±6px, 칼·워터마크 없음)"
+    },
+    "scripts/build_outfit_frames.py": {
+      "tests": [
+        "tests/test_outfit_v2_frames.py"
+      ],
+      "reason": "예전 시트 착장 빌드에서 이안 넥타이 조끼를 뺌(영상판으로 — 덮어쓰지 않게)"
     }
   }
 }

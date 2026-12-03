@@ -49,30 +49,38 @@ EYES_BOX = (62, 120, 112, 28)    # 얼굴 맞춤 기준(눈 줄)
 DRAW_SCALE: dict = {}
 
 
-def _src(folder: str, index: int) -> np.ndarray:
-    image = imread(SRC / folder / f"{index:02d}.png", cv2.IMREAD_UNCHANGED)
+def _src(folder: str, index: int, src=None) -> np.ndarray:
+    image = imread((src or SRC) / folder / f"{index:02d}.png", cv2.IMREAD_UNCHANGED)
     if image is None:
         raise SystemExit(f"{folder}/{index:02d}.png가 없어요")
     return image
 
 
-def frames() -> dict[str, np.ndarray]:
-    out: dict[str, np.ndarray] = {f"stand_{i}": imread(SRC / f"stand_{i:02d}.png", cv2.IMREAD_UNCHANGED) for i in range(40)}
+def _talk_table(src) -> tuple[int, dict]:
+    """(몸 장, 입 합성 장) — 착장 원본이 기본 옷과 다른 장만 바꿈(TALK_OVERRIDE, 레나 연구실과 같은 방식)."""
+    over = TALK_OVERRIDE.get(src, {})
+    return over.get("body", TALK_BODY), {k: over.get(k, v) for k, v in TALK_MOUTH.items()}
+
+
+def frames(src=None) -> dict[str, np.ndarray]:
+    src = src or SRC
+    out: dict[str, np.ndarray] = {f"stand_{i}": imread(src / f"stand_{i:02d}.png", cv2.IMREAD_UNCHANGED) for i in range(40)}
     for prefix, (folder, indices, _ref) in FOLDERS.items():
-        out.update({f"{prefix}_{i}": _src(folder, i) for i in indices})
-    body = _src(TALK, TALK_BODY)
+        out.update({f"{prefix}_{i}": _src(folder, i, src) for i in indices})
+    body_i, mouth = _talk_table(src)
+    body = _src(TALK, body_i, src)
     out["talk_base_0"] = body
     out["talk_blink_0"] = body   # 말하며 깜빡이는 장 없음 — base 그대로(이안과 같음)
-    for key, index in TALK_MOUTH.items():
-        out[f"talk_{key}_0"] = mouth_on(body, _src(TALK, index), MOUTH_BOX, EYES_BOX)
-    out.update({f"talk_{key}_0": _src(TALK, index) for key, index in TALK_PICK.items()})
+    for key, index in mouth.items():
+        out[f"talk_{key}_0"] = mouth_on(body, _src(TALK, index, src), MOUTH_BOX, EYES_BOX)
+    out.update({f"talk_{key}_0": _src(TALK, index, src) for key, index in TALK_PICK.items()})
     missing = [n for n, im in out.items() if im is None]
     if missing:
         raise SystemExit(f"소스가 없어요: {missing}")
     return out
 
 
-def anchors(made: dict[str, np.ndarray]) -> dict[str, tuple[int, int]]:
+def anchors(made: dict[str, np.ndarray], src=None) -> dict[str, tuple[int, int]]:
     """장 이름 → 놓는 오프셋(저장 px)."""
     sy, sx = foot(made["stand_0"])
 
@@ -83,12 +91,12 @@ def anchors(made: dict[str, np.ndarray]) -> dict[str, tuple[int, int]]:
     by_prefix: dict[str, tuple[int, int]] = {}
     for prefix, (folder, indices, ref) in FOLDERS.items():
         if isinstance(ref, int):
-            by_prefix[prefix] = to_stand(_src(folder, ref))
+            by_prefix[prefix] = to_stand(_src(folder, ref, src))
         else:   # 걷기: 기준 장 없음 — 발 평균을 서 있기 발 자리에
-            feet = [foot(_src(folder, i)) for i in indices]
+            feet = [foot(_src(folder, i, src)) for i in indices]
             fy, fx = float(np.mean([f[0] for f in feet])), float(np.mean([f[1] for f in feet]))
             by_prefix[prefix] = (round(sx - fx), round(fy - sy))
-    talk = to_stand(_src(TALK, TALK_ANCHOR))
+    talk = to_stand(_src(TALK, TALK_ANCHOR, src))
     out: dict[str, tuple[int, int]] = {}
     for name in made:
         prefix = name.rsplit("_", 1)[0]
@@ -99,27 +107,43 @@ def anchors(made: dict[str, np.ndarray]) -> dict[str, tuple[int, int]]:
     return out
 
 
-def main() -> None:
-    made = frames()
-    OUT.mkdir(parents=True, exist_ok=True)
-    for old in [*OUT.glob("*.png"), *OUT.glob("*.webp")]:
-        if old.name not in KEEP:
+def build(src=None, out=None, keep=KEEP, label: str = "시엘") -> None:
+    """src(원본크기 폴더) → out(앱 폴더). 기본 옷: build(), 착장: build(<착장 원본크기>, <outfits/key>, {"card.png"})."""
+    src, dest = src or SRC, out or OUT
+    made = frames(src)
+    dest.mkdir(parents=True, exist_ok=True)
+    for old in [*dest.glob("*.png"), *dest.glob("*.webp")]:
+        if old.name not in keep:
             old.unlink()
     for name, image in sorted(made.items()):
         quality = 101 if name.startswith("talk_") else WEBP_QUALITY   # 말하기는 무손실(입만 바뀌는 장끼리 몸 픽셀 같게)
         ok, data = cv2.imencode(".webp", image, [cv2.IMWRITE_WEBP_QUALITY, quality])
         if not ok:
             raise SystemExit(f"{name} WebP로 못 바꿨어요")
-        (OUT / f"{name}.webp").write_bytes(data.tobytes())
-    table = {name: list(v) for name, v in sorted(anchors(made).items()) if v != (0, 0)}
-    (OUT / "anchors.json").write_text(json.dumps(table, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        (dest / f"{name}.webp").write_bytes(data.tobytes())
+    table = {name: list(v) for name, v in sorted(anchors(made, src).items()) if v != (0, 0)}
+    (dest / "anchors.json").write_text(json.dumps(table, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     stand_h = int(made["stand_0"].shape[0])
     meta = {"standH": stand_h, **({"drawScale": DRAW_SCALE} if DRAW_SCALE else {})}
-    (OUT / "frames.json").write_text(json.dumps(meta) + "\n", encoding="utf-8")
+    (dest / "frames.json").write_text(json.dumps(meta) + "\n", encoding="utf-8")
     from mabinogi_addon.character import brain
     from scripts.drag_steady import steady
-    steady(OUT, brain.CIEL)   # 잡을 때 위로 튀지 않게(사용자 11-30) — 끌기 장 세로값만
-    print("시엘", len(made), "anchors", sorted({tuple(v) for v in table.values()}))
+    steady(dest, brain.CIEL)   # 잡을 때 위로 튀지 않게(사용자 11-30) — 끌기 장 세로값만
+    print(label, len(made), "anchors", sorted({tuple(v) for v in table.values()}))
+
+
+# 착장 '흰 후드 코트'(기획 12-03 — 기본 옷 영상의 옷만 바꾼 원본크기, 기본 옷과 같은 폴더 구조·틀·장 쓰임·말하기 규칙)
+HOOD_SRC = ASSETS / "시엘" / "의상" / "흰 후드 코트" / "원본크기"
+# 착장 원본에서 기본 옷과 다른 말하기 장 — 흰 후드 코트: 0번이 입을 벌려 몸은 눈 뜨고 입 다문 20번
+TALK_OVERRIDE: dict = {}
+HOOD_OUT = OUT / "outfits" / "hood_coat"
+
+TALK_OVERRIDE[HOOD_SRC] = {"body": 20, "m1": 12, "m2": 5}
+
+
+def main() -> None:
+    build()
+    build(HOOD_SRC, HOOD_OUT, {"card.png"}, label="시엘 흰 후드 코트")
 
 
 if __name__ == "__main__":

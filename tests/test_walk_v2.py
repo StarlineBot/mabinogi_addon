@@ -16,8 +16,8 @@ from scripts.silhouette import best_scale
 ROOT = Path(__file__).resolve().parents[1]
 CHARS = ROOT / "src/mabinogi_addon/assets/characters"
 REF = Path(__file__).parent / "data/walk_ref"
-CASES = [("아리아", None), ("다래", None), ("레나", None), ("이안", None),   # Starline은 영상 걷기 14장(11-27, 아래 따로)
-         ("이안", "vest_tie")]   # 아리아 티셔츠 차림은 영상판(기획 12-01, tests/test_aria_video)
+CASES = [("아리아", None), ("다래", None), ("레나", None), ("이안", None)]   # Starline은 영상 걷기 14장(11-27, 아래 따로)
+# 아리아 티셔츠·이안 넥타이 조끼는 영상판(기획 12-01·12-03, tests/test_aria_video·test_ian_video)
 HEAD = 0.42
 
 

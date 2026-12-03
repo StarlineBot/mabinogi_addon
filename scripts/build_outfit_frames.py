@@ -31,8 +31,9 @@ ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "docs" / "characters" / "assets"
 APP_ROOT = ROOT / "src" / "mabinogi_addon" / "assets" / "characters"
 # (캐릭터 폴더, 옷 key) → (옷 이름 폴더, 색 기준 프레임)
-OUTFITS = {("이안", "vest_tie"): ("넥타이 조끼", "stand_1"),
-           # 다래 프릴 잠옷·레나 연구실 차림·아리아 티셔츠 차림은 영상판(scripts/build_dare_video·build_lena_video·build_aria_video, 기획 11-30·12-01)
+OUTFITS = {
+           # 다래 프릴 잠옷·레나 연구실 차림·아리아 티셔츠 차림·이안 넥타이 조끼·시엘 흰 후드 코트는 영상판
+           # (scripts/build_dare_video·build_lena_video·build_aria_video·build_ian_video·build_ciel_video, 기획 11-30·12-01·12-03)
            ("이안", "guild_uniform"): ("길드 고위 정복", "stand_1"), ("아리아", "summer_dress"): ("가벼운 여름 드레스", "stand_0"),
            ("다래", "white_offshoulder"): ("하얀 오프숄더 프릴 원피스", "stand_0"), ("레나", "red_dress"): ("빨간 원피스", "stand_0")}
 # 옷마다 템플릿(폴더, 열, 행, 시트 크기, 칸마다 머리 맞춤). 기본 = 옛 전체프레임(4×4, 960×1320), 키 비율만.
@@ -59,7 +60,7 @@ OVERRIDES = {
     ("레나", "red_dress"): ("다시_앱크기", None),           # 전체 다시 그림(사용자 확인 11-26) — 65장, 검정 배경은 기획이 뺌
 }
 # 그림 후처리(scripts/outfit_fixes) — 옷 → 할 일
-FIXES = {("이안", "guild_uniform"): ("one_coat_line",), ("이안", "vest_tie"): ("vest_badge",),
+FIXES = {("이안", "guild_uniform"): ("one_coat_line",),
          ("아리아", "summer_dress"): ("summer_ribbon", "summer_hairbow")}   # 옷 그림 끌기 칸마다 몸 크기가 달라(후광 폭 142→163) 후광 폭으로 칸 배율을 맞춤
 HALO_BAND = 0.09                 # 맨 위 9% 띠 = 날개 달린 후광
 # 머리 위 장식(밀짚모자)으로 머리 실루엣을 못 쓰는 옷 → 같은 템플릿 자세 옷(티셔츠)의 같은 칸 '모자 아래 띠(키 25~55%) 폭'에 맞춤

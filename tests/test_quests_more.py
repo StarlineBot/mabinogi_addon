@@ -58,10 +58,9 @@ def test_quest_data_lines_progress_outfit_picture(folder, stage):
     reader = QImageReader(str(paths.resource_dir() / quest.picture))
     assert (reader.size().width(), reader.size().height()) == (2432, 1368)  # 완료 그림(16:9)
     assert quest.memory
-    if folder == "시엘":   # 시엘 옷 SD 그림은 아직 — 옷 목록에 없고 card.png도 없어 잠김
-        assert outfits.find(folder, quest.outfit) is None and not quests.ready(folder, quest)
-    else:
-        assert outfits.find(folder, quest.outfit).level == stage and quests.ready(folder, quest)
+    assert outfits.find(folder, quest.outfit).level == stage
+    # 시엘 150(니트 머플러)만 그림 전 — card.png 없어 잠김(기획 12-03, 흰 후드 코트로 50은 열림)
+    assert quests.ready(folder, quest) == ((folder, stage) != ("시엘", 150))
 
 
 def test_counts_only_after_taking_aria_two_a_day_ian_once_a_day():
@@ -90,19 +89,22 @@ def test_counts_only_after_taking_aria_two_a_day_ian_once_a_day():
     assert not b.count("pet", ian, "2026-12-08", 2)                      # 그 퀘스트에 없는 칸은 안 셈
 
 
-def test_siel_without_outfit_card_has_no_mark_and_stops_at_49_and_150_too():
+def test_siel_50_opens_with_hood_coat_but_150_stops_at_149_without_muffler_card():
     a = aff.Affinity.load({"rules": 2, "value": 40, "cleared": 1})
     a.game_points = 0
     for _ in range(20):
         a._add(10)
         a.gained = 0
     assert a.value == 49 and a.at_ceiling()                              # 49에서 멈춤
-    assert quests.state(a, "시엘") is None and not quests.card_text(a, "시엘", "시엘").startswith("새 이야기")
-    assert not memories.testable("시엘", 50) and not memories.testable("시엘", 150)
-    assert quests.state(a, "아리아") == "offer"                         # 옷 그림이 있는 캐릭터는 !
+    assert quests.state(a, "시엘") == "offer"                           # 흰 후드 코트 카드가 있으니 !(기획 12-03)
+    assert memories.testable("시엘", 50) and not memories.testable("시엘", 150)
+    b = aff.Affinity.load({"rules": 2, "value": 149, "cleared": 3})
+    assert b.at_ceiling() and quests.state(b, "시엘") is None           # 니트 머플러 그림 전 — ! 없이 149에서 멈춤
+    assert not quests.card_text(b, "시엘", "시엘").startswith("새 이야기")
+    assert quests.state(b, "아리아") == "offer"                         # 옷 그림이 있는 캐릭터는 !
 
 
-@pytest.mark.parametrize("folder,stage", [f for f in NEW if f[0] != "시엘"])
+@pytest.mark.parametrize("folder,stage", [f for f in NEW if f != ("시엘", 150)])
 def test_arrange_offer_progress_done_then_claim_opens_stage(folder, stage):
     quest = quests.QUESTS[folder][stage]
     for kind in memories.TEST_KINDS:
@@ -173,7 +175,6 @@ def test_controller_counts_aria_pet_lena_voice_ian_day_dare_erinn(app, cfg, monk
 
 
 def test_controller_siel_corner_30_minutes_is_one_count(app, cfg, monkeypatch):
-    monkeypatch.setattr(quests, "ready", lambda folder, quest: True)     # 시엘 옷 그림이 들어왔다고 치고
     ctrl, fake = _controller(monkeypatch, "시엘", 49, 1, taken=True)
     try:
         assert fake.marks[-1] == "progress"

@@ -83,7 +83,11 @@ def test_current_release_keeps_feature_boundaries_and_delivery_contracts():
         'src/mabinogi_addon/ui/character_controller.py', 'src/mabinogi_addon/ui/card_menu.py',
         'src/mabinogi_addon/ui/character_tab.py', 'src/mabinogi_addon/ui/quest_talk.py',
         'src/mabinogi_addon/assets/release_notes.md', 'packaging/release_checks.json',
+        'src/mabinogi_addon/character/outfits.py',   # 시엘 흰 후드 코트·이안 넥타이 조끼 영상판(기획 12-03)
+        'src/mabinogi_addon/assets/characters/시엘/outfits/hood_coat/anchors.json',
+        'src/mabinogi_addon/assets/characters/이안/outfits/vest_tie/anchors.json',
     } <= set(plan['coverage'])
+    assert {'tests/test_ian_video.py', 'tests/test_ciel_video.py'} <= paths
     # The separate development entry must continue collecting the whole suite.
     regression = (root / '.github/workflows/regression.yml').read_text(encoding='utf-8')
     assert 'scripts.run_regressions' in regression

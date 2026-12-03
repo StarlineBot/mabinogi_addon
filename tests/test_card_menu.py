@@ -98,7 +98,8 @@ def test_memory_cells_lock_by_stage_and_picture_cell_opens_picture(app, cfg, mon
     assert [m.unlocked for m in memories.memories("다래", a)] == [True, True, True, False]
     a = aff.Affinity.load({"rules": 2, "value": 150, "cleared": 4})
     assert all(m.unlocked for m in memories.memories("다래", a))
-    assert [m.kind for m in memories.memories("시엘", a)] == ["motion", "motion"]   # 옷 그림 없는 시엘 퀘스트 그림은 추억에 없음
+    assert [(m.kind, m.stage) for m in memories.memories("시엘", a)] == [("picture", 50), ("motion", 25), ("motion", 75)]
+    # 시엘 150(니트 머플러 그림 전) 퀘스트 그림은 추억에 없음 — 50은 흰 후드 코트로 열림(기획 12-03)
 
     tab, cards = _tab(cfg, {DARE: {"rules": 2, "value": 60, "cleared": 2}})
     dare = cards["다래"]

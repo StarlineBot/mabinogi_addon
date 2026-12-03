@@ -165,6 +165,36 @@ def test_talk_mouth_only_frames_keep_one_body():
 def test_qa_frame_check_passes():
     from scripts.qa_frame_check import check
     assert check("시엘") == []
+    assert check("시엘", "hood_coat") == []
+
+
+def test_hood_coat_is_video_outfit_and_muffler_stays_locked(app):
+    """기획 12-03: 흰 후드 코트(50) = 기본 옷 영상과 같은 장 이름·놓는 규칙의 한 벌 + 카드, 니트 머플러(150)는 그림 전이라 잠김."""
+    from mabinogi_addon.character import outfits, quests
+    from mabinogi_addon.ui import pet_window as pw
+
+    hood = CA / "outfits" / "hood_coat"
+    assert [(o.key, o.level) for o in outfits.of("시엘")] == [("", 0), ("hood_coat", 50), ("knit_muffler", 150)]
+    assert pw.video_outfit("시엘", "hood_coat") and not pw.dressed("시엘", "hood_coat")
+    assert {p.stem for p in hood.glob("*.webp")} == {p.stem for p in CA.glob("*.webp")}
+    assert sorted(p.name for p in hood.glob("*.png")) == ["card.png"]
+    frames = pw.load_frames("시엘", outfit="hood_coat")
+    assert isinstance(frames, pw.LazyFrames) and set(frames) == _used()
+    assert all(frames._paths[n].parent == hood for n in frames._paths)
+    assert quests.ready("시엘", quests.QUESTS["시엘"][50]) and not quests.ready("시엘", quests.QUESTS["시엘"][150])
+    assert not (CA / "outfits" / "knit_muffler").exists()
+
+
+def test_hood_coat_card_same_frame_as_base_card(app):
+    """카드 = 기본 card.png와 같은 크기, 머리끝 높이 ±6px(후드), 가장자리 투명(검은 배경·워터마크 없음)."""
+    base = image_io.imread(CA / "card.png", cv2.IMREAD_UNCHANGED)
+    card = image_io.imread(CA / "outfits" / "hood_coat" / "card.png", cv2.IMREAD_UNCHANGED)
+    assert card.shape == base.shape
+    top = lambda im: int(np.nonzero((im[..., 3] > 20).any(1))[0][0])   # noqa: E731
+    assert abs(top(card) - top(base)) <= 6
+    assert card[0, 0, 3] == 0 and card[:, :20, 3].max() == 0          # 왼쪽 여백 투명(칼은 빠짐)
+    opaque = card[..., 3] > 200
+    assert (card[..., :3][opaque].max(-1) <= 12).mean() < 0.01        # 검은 배경이 남지 않음
 
 
 # ---- 움직임 ------------------------------------------------------------------------------------------------------

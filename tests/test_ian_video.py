@@ -147,19 +147,46 @@ def test_grab_lifts_once_then_loops():
     assert b.frame(1.1 + 2.2 + 0.01) == "drag_22" and b.frame(1.1 + 2.2 + 1.7 + 0.01) == "drag_22"
 
 
-def test_outfits_keep_sheet_pictures_and_profile():
+def test_guild_uniform_keeps_sheet_pictures_and_profile():
     _app()
     from mabinogi_addon.ui import pet_window as pw
 
     assert br.profile_for("이안") is LB and br.profile_for("이안", True) is br.IAN_SHEET
     assert not br.IAN_SHEET.walk_faces_left   # 착장(예전 시트) 걷기는 오른쪽 보기 그대로
-    for outfit in ("vest_tie", "guild_uniform"):
-        frames = pw.load_frames("이안", outfit=outfit)
-        assert isinstance(frames, dict)
-        names = {n for f, _t, _l in br.IAN_SHEET.anims.values() for n in f}
-        assert names <= set(frames) and "motion_tidy_7" in frames and "motion_tidy_8" not in frames
+    frames = pw.load_frames("이안", outfit="guild_uniform")
+    assert isinstance(frames, dict)
+    names = {n for f, _t, _l in br.IAN_SHEET.anims.values() for n in f}
+    assert names <= set(frames) and "motion_tidy_7" in frames and "motion_tidy_8" not in frames
     base = pw.load_frames("이안")
     assert isinstance(base, pw.LazyFrames) and base.frame_h == br.IAN_STAND_H and set(base) == _used()
+
+
+def test_vest_tie_is_video_outfit_with_every_base_frame():
+    """기획 12-03(아리아 티셔츠·레나 연구실과 같은 방식): 넥타이 조끼 = 기본 옷 영상과 같은 장 이름·놓는 규칙의 한 벌.
+    기본 이안 장 중 빠진 것 0, 예전 시트 PNG는 card.png만, 기본 영상 프로필·모션(옷매무새·차 마시기 30장)."""
+    _app()
+    from mabinogi_addon.ui import pet_window as pw
+
+    vest = LA / "outfits" / "vest_tie"
+    assert pw.video_outfit("이안", "vest_tie") and not pw.dressed("이안", "vest_tie")
+    assert {p.stem for p in vest.glob("*.webp")} == {p.stem for p in LA.glob("*.webp")}
+    assert sorted(p.name for p in vest.glob("*.png")) == ["card.png"]
+    frames = pw.load_frames("이안", outfit="vest_tie")
+    assert isinstance(frames, pw.LazyFrames) and set(frames) == _used() and frames.frame_h == br.IAN_STAND_H
+    assert all(frames._paths[n].parent == vest for n in frames._paths)
+    assert br.profile_for("이안", pw.dressed("이안", "vest_tie")) is LB
+    assert mo.unlocked("이안", 75, frames, False) == {"motion_tidy": 1.0, "motion_tea": 2.0}
+
+
+def test_vest_tie_same_size_as_base():
+    """조끼 차림 인물 키가 기본 옷과 같은 장끼리 ±2%(서기·착지 사이에서 커졌다 작아지지 않게)."""
+    from scripts import build_ian_video as b
+
+    read = lambda d, n: cv2.imdecode(np.fromfile(str(d / f"{n}.webp"), np.uint8), cv2.IMREAD_UNCHANGED)   # noqa: E731
+    for name in ["stand_0", "walk_10", "land_39", "drag_0", "crouch_0", "rise_29", "watch_0", "motion_tidy_0",
+                 "motion_tea_29", "talk_base_0"]:
+        k = _alpha_h(read(b.VEST_OUT, name)) / _alpha_h(read(b.OUT, name))
+        assert abs(k - 1) <= 0.02, (name, round(k, 3))
 
 
 def test_lazy_frames_memory_like_starline():
@@ -181,3 +208,4 @@ def test_lazy_frames_memory_like_starline():
 def test_qa_frame_check_passes():
     from scripts.qa_frame_check import check
     assert check("이안") == []
+    assert check("이안", "vest_tie") == []

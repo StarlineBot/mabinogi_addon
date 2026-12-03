@@ -4,7 +4,7 @@ assets/characters/<폴더>/outfits/<key>/card.png 로 저장.
 방법: card.png(회색, 흰 배경 합성)의 얼굴 영역(세로 18~55%, 가로 28~72%)을 템플릿으로, 상반신을 배율 0.25~1.2(96단계)
 바꿔 가며 matchTemplate(TM_CCOEFF_NORMED) → 최고 위치·배율로 card 크기 캔버스(투명)에 붙임.
 
-    uv run --frozen python -m scripts.build_outfit_cards
+    uv run --frozen python -m scripts.build_outfit_cards [폴더/key ...]   # 예: 시엘/hood_coat (그 옷만)
 """
 from __future__ import annotations
 
@@ -60,17 +60,52 @@ def fit(card: np.ndarray, upper: np.ndarray, max_k: float = 1.2, step: float = 0
     return out, score, k
 
 
-def build() -> list[tuple[str, str, float, float]]:
+# 검은 배경 RGB 그림이라 얼굴 템플릿 맞춤이 안 되는 옷(일치 0.4~0.6) → 눈 가운데·배율을 손으로 잰 값으로 놓음(기획 12-03)
+# (원본 경로, 원본 두 눈 가운데 (x, y), 기본 card.png 두 눈 가운데 (x, y), 배율 — 눈 사이·눈~턱 길이 비)
+BY_EYES = {("시엘", "hood_coat"): (SRC / "시엘" / "의상" / "흰 후드 코트" / "영상편집" / "2_옷참고_상반신.png",
+                                   (487.5, 246.0), (216.0, 150.5), 0.655)}
+
+
+def cut_black(rgb: np.ndarray) -> np.ndarray:
+    """검은 배경 RGB → RGBA: 가장자리에 닿은 거의 검은(≤12) 영역 = 배경, 남은 것 중 가장 큰 덩어리(몸)만 —
+    따로 떨어진 칼·반짝이(워터마크)는 투명. 테두리 1px 깎아 검은 테 없앰."""
+    dark = (rgb.max(axis=2) <= 12).astype(np.uint8)
+    _n, lab = cv2.connectedComponents(dark, connectivity=4)
+    edge = [b for b in np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]])) if b != 0]
+    fg = (~np.isin(lab, edge)).astype(np.uint8)
+    _n2, lab2, stats, _ = cv2.connectedComponentsWithStats(fg, connectivity=8)
+    body = ((lab2 == 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))) * 255).astype(np.uint8)
+    body = cv2.GaussianBlur(cv2.erode(body, np.ones((3, 3), np.uint8)), (3, 3), 0)
+    return np.dstack([rgb[..., :3], body])
+
+
+def by_eyes(card: np.ndarray, spec) -> np.ndarray:
+    path, (ex, ey), (bx, by), k = spec
+    rgba = cut_black(imread(path, cv2.IMREAD_UNCHANGED))
+    m = np.float32([[k, 0, bx - ex * k], [0, k, by - ey * k]])
+    h, w = card.shape[:2]
+    return cv2.warpAffine(rgba, m, (w, h), flags=cv2.INTER_AREA, borderMode=cv2.BORDER_CONSTANT, borderValue=(0, 0, 0, 0))
+
+
+def build(only: set[tuple[str, str]] | None = None) -> list[tuple[str, str, float, float]]:
+    """only = {(폴더, key)}면 그 옷만(다른 카드는 손대지 않음)."""
     done = []
     for folder, items in outfits.OUTFITS.items():
         card = imread(ASSETS / folder / "card.png", cv2.IMREAD_UNCHANGED)
         for outfit in items:
-            if outfit.key == outfits.BASE:
+            if outfit.key == outfits.BASE or (only is not None and (folder, outfit.key) not in only):
                 continue
+            dest = ASSETS / outfits.asset(folder, outfit.key, "card.png")
+            if (folder, outfit.key) in BY_EYES:
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                imwrite(dest, by_eyes(card, BY_EYES[(folder, outfit.key)]))
+                done.append((folder, outfit.name, 1.0, BY_EYES[(folder, outfit.key)][3]))
+                continue
+            if not (SRC / folder / "의상" / outfit.name).is_dir():
+                continue   # 그림 없는 옷(시엘 니트 머플러 — 잠김 그대로)
             source, max_k = FROM_FULL.get((folder, outfit.key), ("상반신.png", 1.2))
             upper = imread(SRC / folder / "의상" / outfit.name / source, cv2.IMREAD_UNCHANGED)
             image, score, k = fit(card, upper, max_k, 0.002 if (folder, outfit.key) in FROM_FULL else 0.01)
-            dest = ASSETS / outfits.asset(folder, outfit.key, "card.png")
             dest.parent.mkdir(parents=True, exist_ok=True)
             imwrite(dest, image)
             done.append((folder, outfit.name, score, k))
@@ -78,5 +113,7 @@ def build() -> list[tuple[str, str, float, float]]:
 
 
 if __name__ == "__main__":
-    for folder, name, score, k in build():
+    import sys
+    only = {tuple(a.split("/", 1)) for a in sys.argv[1:]} or None   # 예: 시엘/hood_coat
+    for folder, name, score, k in build(only):
         print(f"{folder} {name}: 일치 {score:.2f} 배율 {k:.2f}")

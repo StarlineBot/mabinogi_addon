@@ -1213,7 +1213,7 @@ def test_frame_anchor_loader_is_harmless_without_or_with_bad_file(app, tmp_path)
     assert (ASSETS / "레나" / "anchors.json").exists()   # 레나 영상판(11-28)
     assert (ASSETS / "다래" / "anchors.json").exists()   # 다래 영상판(11-28)도 동작 상자마다 발 자리 맞춤 — test_dare_video
     assert (ASSETS / "Starline" / "anchors.json").exists()   # 영상판(11-27) 동작 틀마다 발 자리 맞춤 — test_starline_video
-    frames = pet_window.load_frames("이안", br.IAN_SHEET, "vest_tie")   # 기준점 없는 시트 그림(착장)
+    frames = pet_window.load_frames("이안", br.IAN_SHEET, "guild_uniform")   # 기준점 없는 시트 그림(착장)
     w = pet_window.PetWindow(_ian(), frames, "#3B5B9A")
     try:
         assert all(w._frame_rect(image).bottom() == w.height() - 6 for image in frames.values())
@@ -1675,6 +1675,7 @@ def test_known_cards_fill_down_to_card_bottom():
     assert (ct.CARD_W, ct.CARD_H, ct.HEAD_ROOM) == (224, 280, 20)
     paths = [ASSETS / c.card for c in roster.ROSTER if c.known]
     paths += [ASSETS / outfits.asset(f, o.key, "card.png") for f, items in outfits.OUTFITS.items() for o in items[1:]]
+    paths = [p for p in paths if p.exists() or "knit_muffler" not in str(p)]   # 시엘 니트 머플러는 그림 전(잠김, 기획 12-03)
     for path in paths:
         art = _img_of(path)
         assert art.shape[1] >= art.shape[0] * ct.CARD_W / ct.CARD_H, path
@@ -1996,13 +1997,18 @@ def test_outfit_unlock_levels_and_drawer_order():
     assert names(outfits.drawer("레나", "red_dress")) == ["", "lab"]
     assert names(outfits.drawer("레나", "모름")) == ["lab", "red_dress"]       # 모르는 값 = 기본
     assert outfits.drawer("Starline", "") == [] and outfits.of("Starline") == ()
-    assert sorted(outfits.OUTFITS) == sorted(["다래", "아리아", "레나", "이안"])
+    assert sorted(outfits.OUTFITS) == sorted(["다래", "아리아", "레나", "이안", "시엘"])
     for folder, items in outfits.OUTFITS.items():
         assert [o.level for o in items] == [0, 50, 150]   # A안(12-03) — 100 옷이 150으로
-        for o in items[1:]:   # 착장 카드 8장(상반신을 얼굴로 맞춰 card.png 틀로)
+        for o in items[1:]:   # 착장 카드 9장(상반신을 얼굴로 맞춰 card.png 틀로)
             card = ASSETS / outfits.asset(folder, o.key, "card.png")
+            if (folder, o.key) == ("시엘", "knit_muffler"):   # 그림 전 — 카드 없어 잠김(기획 12-03)
+                assert not card.exists()
+                continue
             assert card.is_file(), card
-            assert (SRC_ASSETS / folder / "의상" / o.name / "상반신.png").is_file()
+            from scripts.build_outfit_cards import BY_EYES
+            source = BY_EYES[(folder, o.key)][0] if (folder, o.key) in BY_EYES else SRC_ASSETS / folder / "의상" / o.name / "상반신.png"
+            assert source.is_file()
 
 
 SRC_ASSETS = Path(__file__).resolve().parents[1] / "docs" / "characters" / "assets"
@@ -2230,7 +2236,7 @@ def test_outfit_card_images_reach_bottom_with_face_in_place():
 
     from mabinogi_addon.character import outfits
     from mabinogi_addon.image_io import imread
-    from scripts.build_outfit_cards import FACE, FROM_FULL
+    from scripts.build_outfit_cards import BY_EYES, FACE, FROM_FULL
 
     def gray(im):
         a = im[..., 3] / 255
@@ -2242,6 +2248,8 @@ def test_outfit_card_images_reach_bottom_with_face_in_place():
         y0, y1, x0, x1 = int(FACE[0] * h), int(FACE[1] * h), int(FACE[2] * w), int(FACE[3] * w)
         tmpl = gray(base)[y0:y1, x0:x1]
         for o in items[1:]:
+            if (folder, o.key) in BY_EYES or not (ASSETS / outfits.asset(folder, o.key, "card.png")).exists():
+                continue   # 시엘 후드(눈 자리로 놓음 — 후드가 머리 윤곽을 가려 템플릿 맞춤 안 됨, test_ciel_video), 머플러는 그림 전
             card = imread(ASSETS / outfits.asset(folder, o.key, "card.png"), cv2.IMREAD_UNCHANGED)
             if (folder, o.key) in FROM_FULL:   # 나머지 6벌은 아래 띠가 화면에서 잘리는 자리(서랍·카드 테스트가 확인)
                 assert (card[-4:, w // 3: 2 * w // 3, 3] > 128).mean() > 0.9, (folder, o.key)
@@ -2255,59 +2263,18 @@ def test_outfit_card_images_reach_bottom_with_face_in_place():
             assert abs(k - 1) <= 0.05 + 1e-9 and abs(dx) <= 6 and abs(dy) <= 6, (folder, o.key, best)
 
 
-# ---- 11-25 이안 착장 '넥타이 조끼' 펫 SD 프레임(기획 — 명세 3-2 착장) ----
+# ---- 이안 착장 '넥타이 조끼' — 12-03 영상판 한 벌(기본 옷과 같은 장 이름, tests/test_ian_video) ----
 VEST = ASSETS / "이안" / "outfits" / "vest_tie"
 
 
-def test_ian_vest_tie_frames_match_base_names_size_and_face():
-    """기본 이안 프레임과 이름 1:1(+ 모션 옷매무새 8·차 6), 프레임마다 키·얼굴 비율이 기본 프레임과 ±5%."""
-    import cv2
-
-    from mabinogi_addon.image_io import imread
-    from scripts.build_ian_frames import face_ratio
-
-    base = {p.stem for p in IAN_DIR.glob("*.png") if not p.stem.startswith("motion_")} - {"card", "frame"}   # 기본 옷 모션(11-26)은 따로
-    dressed = {p.stem for p in VEST.glob("*.png")} - {"card"}
-    motions = dressed - base
-    assert base <= dressed
-    assert sorted(motions) == sorted([f"motion_tidy_{i}" for i in range(8)] + [f"motion_tea_{i}" for i in range(6)])
-    read = lambda p: imread(p, cv2.IMREAD_UNCHANGED)  # noqa: E731
-    stand_b, stand_o = read(IAN_DIR / "stand_1.png"), read(VEST / "stand_1.png")
-    for name in sorted(base):
-        b, o = read(IAN_DIR / f"{name}.png"), read(VEST / f"{name}.png")
-        assert abs(o.shape[0] / b.shape[0] - 1) <= 0.05, name
-        assert abs(face_ratio(stand_o, o) / face_ratio(stand_b, b) - 1) <= 0.05, name
-
-
-def test_ian_vest_tie_tones_match_its_stand():
-    """시트마다 다르던 바지·머리 밝기(기획 측정 ΔE 2~17): 어두운 톤·중간 톤 Lab 평균이 이 옷 stand_1과 ΔE(8비트 Lab) ≤ 10."""
-    import cv2
-    import numpy as np
-
-    from mabinogi_addon.image_io import imread
-
-    def tones(path):
-        f = imread(path, cv2.IMREAD_UNCHANGED)
-        a = f[..., 3] > 200
-        lab = cv2.cvtColor(np.ascontiguousarray(f[..., :3]), cv2.COLOR_BGR2LAB).astype(np.float64)
-        return [lab[a & (lab[..., 0] < 80)].mean(0), lab[a & (lab[..., 0] >= 80) & (lab[..., 0] <= 170)].mean(0)]
-
-    ref = tones(VEST / "stand_1.png")
-    for path in VEST.glob("*.png"):
-        if path.stem == "card":
-            continue
-        dark, mid = tones(path)
-        assert np.linalg.norm(dark - ref[0]) <= 10 and np.linalg.norm(mid - ref[1]) <= 10, path.stem
-
-
 def test_wearing_vest_tie_swaps_pet_frames(app):
-    """조끼를 입으면 펫 창 프레임이 착장 폴더 그림으로(없는 프레임 없음)."""
+    """조끼를 입으면 펫 창 프레임이 착장 폴더 그림으로(기본 옷과 같은 장 이름·크기)."""
     from mabinogi_addon.ui import pet_window
 
-    vest = pet_window.load_frames("이안", outfit="vest_tie")   # 영상판 이안(11-29)이 착장을 입으면 옷 폴더 한 벌(예전 시트)
-    names = {n for f, _t, _l in br.IAN_SHEET.anims.values() for n in f}
-    from PySide6.QtGui import QImage
-    assert names <= set(vest) and vest["stand_1"].size() == QImage(str(VEST / "stand_1.png")).size()
+    vest = pet_window.load_frames("이안", outfit="vest_tie")
+    base = pet_window.load_frames("이안")
+    assert set(vest) == set(base) and vest["stand_0"].size() == base["stand_0"].size()
+    assert vest._paths["stand_0"] == VEST / "stand_0.webp"
 
 
 # ---- 이안 목소리 팩 '차분한 남성'·시엘 '부드러운 남성'(사용자 11-30) — 예전 저장 값은 한 번만 옮김 ----
@@ -2446,7 +2413,7 @@ def test_ian_walk_v3_eight_frames_alternate_legs():
     from mabinogi_addon.image_io import imread
     from scripts.silhouette import best_scale
 
-    for folder in (IAN_DIR, IAN_APP / "outfits" / "vest_tie"):
+    for folder in (IAN_DIR,):   # 넥타이 조끼는 12-03 영상판(걷기 12장, tests/test_ian_video)
         names = {p.stem for p in folder.glob("walk_*.png")}
         assert names == {f"walk_{i}" for i in range(8)}, folder
         stand = imread(folder / "stand_1.png", cv2.IMREAD_UNCHANGED)

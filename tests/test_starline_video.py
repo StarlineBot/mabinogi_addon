@@ -145,7 +145,7 @@ def test_lazy_frames_keep_memory_close_to_other_characters():
         assert w._image("laugh_0") is not None   # 버린 장도 다시 읽힘
     finally:
         w.close()
-    assert isinstance(pw.load_frames("이안", outfit="vest_tie"), dict)   # 착장(예전 시트)은 다 읽음
+    assert isinstance(pw.load_frames("이안", outfit="guild_uniform"), dict)   # 착장(예전 시트)은 다 읽음
     assert isinstance(pw.load_frames("다래", br.DARE), pw.LazyFrames)   # 다래 영상판(11-28)도 그때그때 읽기
 
 

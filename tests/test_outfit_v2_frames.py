@@ -222,22 +222,7 @@ def test_ian_guild_coat_has_one_front_gold_line_and_drag_uses_two_drawings():
     assert not np.array_equal(drags[0], drags[1]) and not np.array_equal(drags[2], drags[3])
 
 
-# 배지 자리를 못 정하거나(찻잔·손이 넥타이를 가림) 손이 가슴을 가린 칸 — 그림 그대로
-BADGE_SKIP = {"motion_tea_0", "motion_tea_1", "motion_tea_2", "motion_tea_3", "motion_tidy_0", "motion_tidy_1", "motion_tidy_2"}
-
-
-def test_ian_vest_badge_on_every_front_frame():
-    """QA 11-26: 조끼 가슴 금 방패 배지가 서 있기·시계·끌기에만 있던 것 → 앞모습 칸(걷기 빼고) 모두에 stand_1 배지."""
-    from scripts.outfit_fixes import BADGE_BOX, add_badge
-    folder = CHARS / "이안" / "outfits" / "vest_tie"
-    stand = _read(folder / "stand_1.png")
-    for path in sorted(folder.glob("*.png")):
-        name = path.stem
-        if name in ("card", "stand_1") or name.startswith("walk_") or name in BADGE_SKIP:
-            continue
-        _img, state = add_badge(_read(path), stand)
-        assert state == "present", (name, state)
-    assert BADGE_BOX[2] > 0
+# 이안 조끼 배지 검사(QA 11-26)는 예전 시트 그림용 — 넥타이 조끼는 12-03 영상판(배지가 그려진 영상)이라 뺌
 
 
 def test_aria_summer_dress_talk_ribbon_present():

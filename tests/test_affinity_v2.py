@@ -203,6 +203,9 @@ class _Fake:
     def say(self, line, mood="normal"):
         self.said.append(line.text if line is not None and not isinstance(line, str) else line)
 
+    def set_mark(self, *a, **k):   # 머리 위 퀘스트 ! ?(0.66.0) — 이 테스트는 보지 않음
+        pass
+
 
 def test_start_decays_every_saved_character_after_long_absence(app, cfg):
     from mabinogi_addon.ui import character_controller as cc
