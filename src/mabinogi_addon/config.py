@@ -2363,6 +2363,12 @@ def load_outfit(key: str, path: Path = LOCAL_CONFIG_PATH) -> str:
     return value if isinstance(value, str) else ""
 
 
+def load_character_test_backup(path: Path = LOCAL_CONFIG_PATH) -> dict:
+    """동행 탭 '시험'(제작자, 기획 12-03 8-2절) — 처음 맞추기 직전의 캐릭터별 {"affinity": dict, "outfit": str}. 되돌리면 지움."""
+    raw = _character(path).get("testBackup")
+    return {k: dict(v) for k, v in raw.items() if isinstance(k, str) and isinstance(v, dict)} if isinstance(raw, dict) else {}
+
+
 def load_pet_last_seen(path: Path = LOCAL_CONFIG_PATH) -> str:
     """마지막으로 앱을 켠 날(YYYY-MM-DD) — '오랜만에 켰을 때' 인사."""
     v = _character(path).get("lastSeen")

@@ -1,0 +1,67 @@
+"""동행 탭 '추억'·'시험' 데이터(기획 12-03 — docs/pet-game-awareness-spec.md 8-2절). 화면 없는 순수 계산.
+
+추억: 연 것을 모음 — 완료 그림(퀘스트 순) → 25 모션 → 75 모션(150은 나중). 못 연 칸은 잠김(♥구간).
+시험: 그 캐릭터 호감도를 ♥구간 × (받기 전 ! · 진행 중 ?(조건 하나) · 완료 직전 ?(조건 다))로 맞춘 dict.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from . import motions, quests
+from .affinity import QUEST_KINDS, STAGES, Affinity
+
+TEST_KINDS = ("offer", "progress", "done")
+TEST_STAGES = STAGES[1:]
+
+
+@dataclass(frozen=True)
+class Memory:
+    kind: str           # 'picture' | 'motion'
+    stage: int
+    title: str
+    sub: str            # 아래 작은 글
+    unlocked: bool
+    quest: quests.Quest | None = None
+    motion: motions.Motion | None = None
+
+
+def memories(folder: str, affinity: Affinity | None) -> list[Memory]:
+    stage = affinity.stage if affinity is not None else 0
+    cleared = affinity.cleared if affinity is not None else 0
+    out: list[Memory] = []
+    for quest in sorted(quests.QUESTS.get(folder, {}).values(), key=lambda q: q.stage):
+        if quest.picture:
+            done = cleared >= STAGES.index(quest.stage)
+            out.append(Memory("picture", quest.stage, quest.memory or quest.label(folder),
+                              "그림·이야기" if done else f"♥{quest.stage}", done, quest=quest))
+    for m in sorted(motions.of(folder), key=lambda m: m.stage):
+        if m.stage < 150:
+            done = stage >= m.stage
+            out.append(Memory("motion", m.stage, motions.title(m), f"♥{m.stage} 모션" if done else f"♥{m.stage}",
+                              done, motion=m))
+    return out
+
+
+def testable(folder: str, stage: int) -> bool:
+    """그 구간에 퀘스트가 있어야 시험 줄이 열림."""
+    return quests.of(folder, stage) is not None
+
+
+def arrange(raw, folder: str, stage: int, kind: str) -> dict:
+    """시험 맞추기 — 값 = 구간 끝(stage−1), 그 앞 구간까지 깸, kind대로 받음·진행. 오늘 값·떠남 기록은 그대로."""
+    if stage not in TEST_STAGES or kind not in TEST_KINDS:
+        raise ValueError((stage, kind))
+    a = Affinity.load(raw)
+    i = STAGES.index(stage)
+    a.cleared, a.value = i - 1, stage - 1
+    a.taken, a.progress, a.progress_day = kind != "offer", {}, ""
+    quest = quests.of(folder, stage)
+    if stage == STAGES[1]:
+        filled = {"offer": (), "progress": QUEST_KINDS[:1], "done": QUEST_KINDS}[kind]
+        a.quest = {k: {"last": "", "run": a.rules.quest_days, "done": True} for k in filled}
+    else:
+        a.quest = {k: {"last": "", "run": a.rules.quest_days, "done": True} for k in QUEST_KINDS}
+        goals = quest.goals if quest is not None else ()
+        chosen = {"offer": (), "progress": goals[:1], "done": goals}[kind]
+        a.progress = {k: n for k, n in chosen}
+    return a.to_dict()

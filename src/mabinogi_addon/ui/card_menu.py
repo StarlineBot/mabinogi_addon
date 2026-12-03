@@ -1,0 +1,451 @@
+"""동행 탭 카드 메뉴 — 부탁·추억·옷장·시험(기획 12-03 — docs/pet-game-awareness-spec.md 8-2절).
+
+카드에 0.3초 머물면 카드 아래쪽(이름 위)에 둥근 버튼 줄. 버튼을 누르면 착장 서랍과 같은 자리(카드 옆, 간격 16)에 칸이 열림 —
+한 번에 하나, 마우스가 카드·칸을 벗어나면 닫힘(탭의 _maybe_close_drawer). 칸:
+- 옷장: 예전 착장 서랍(character_tab.OutfitDrawer).
+- 부탁 말풍선(BubblePanel): 함께하는 캐릭터가 아니거나 펫이 꺼져 있을 때 퀘스트 대사를 카드 옆에서(누르면 다음 줄).
+- 추억(MemoryPanel): 완료 그림 → 25 모션 → 75 모션 칸(112×140). 그림 칸 누르면 그림 3초 + 그 뒤 대사, 모션 칸은 함께하는 캐릭터만.
+- 시험(TestPanel, 제작자): 구간 × 상태 맞추기, 완료 그림 바로 보기, 시험 전으로 되돌리기, 호감도 숫자·구간 버튼, 모션 바로 보기.
+"""
+from __future__ import annotations
+
+from PySide6.QtCore import QEasingCurve, QPoint, QPointF, QPropertyAnimation, QRect, QRectF, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QFont, QFontMetricsF, QImage, QPainter, QPainterPath, QPen, QPixmap
+from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+
+from .. import paths
+from ..character import memories, roster
+from .palette import color
+
+MENU = (("ask", "부탁"), ("memory", "추억"), ("wardrobe", "옷장"), ("test", "시험"))
+MENU_H = 28
+MENU_GAP = 4
+MENU_BG = QColor(20, 22, 28, 170)
+PANEL_BG = "#3a3d44"
+PANEL_GAP = 16          # 카드와 칸 사이(착장 서랍과 같음)
+PANEL_OPEN_MS = 170
+CELL_W, CELL_H = 112, 140
+CELL_GAP = 10
+MEMORY_CAPTION_H = 36
+NOT_COMPANION = "함께할 때 볼 수 있어요"
+TESTING = "시험 중 — 되돌리기 전까지 실제 호감도 대신 시험 값"
+TEST_COLOR = "#e8892b"
+TEST_LABELS = {"offer": "받기 전 !", "progress": "진행 중 ?", "done": "완료 직전 ?"}
+BUBBLE_W = 240
+
+
+# ---- 버튼 줄 ------------------------------------------------------------------------------------
+class MenuButton(QPushButton):
+    """둥근 메뉴 버튼 — 어두운 반투명 바탕·흰 1.5px 테두리·흰 굵은 글, 연 버튼은 캐릭터 색."""
+
+    def __init__(self, kind: str, text: str, tint: str, parent: QWidget | None = None) -> None:
+        super().__init__(text, parent)
+        self.kind = kind
+        self.tint = QColor(tint)
+        self.active = False
+        self.dim = False
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        font = QFont(self.font())
+        font.setPixelSize(13)
+        font.setWeight(QFont.Weight.Bold)
+        self.setFont(font)
+        self.setFixedHeight(MENU_H)
+        self.setFixedWidth(round(QFontMetricsF(font).horizontalAdvance(text)) + 18)   # 시험까지 네 개가 카드 폭(224) 안에
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+
+    def set_active(self, on: bool) -> None:
+        if on != self.active:
+            self.active = on
+            self.update()
+
+    def set_dim(self, on: bool, tip: str = "") -> None:
+        self.dim = on
+        self.setToolTip(tip if on else "")
+        self.update()
+
+    def paintEvent(self, _event) -> None:  # noqa: N802
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        rect = QRectF(self.rect()).adjusted(0.75, 0.75, -0.75, -0.75)
+        p.setOpacity(0.45 if self.dim else 1.0)
+        p.setPen(QPen(QColor("#ffffff"), 1.5))
+        p.setBrush(self.tint if self.active else MENU_BG)
+        p.drawRoundedRect(rect, rect.height() / 2, rect.height() / 2)
+        p.setPen(QColor("#ffffff"))
+        p.drawText(rect, int(Qt.AlignmentFlag.AlignCenter), self.text())
+        p.end()
+
+
+def make_menu(card: QWidget, creator: bool) -> list[MenuButton]:
+    tint = card.character.color
+    return [MenuButton(kind, text, tint, card) for kind, text in MENU if creator or kind != "test"]
+
+
+# ---- 칸 공통 --------------------------------------------------------------------------------------
+class SidePanel(QWidget):
+    """카드 옆 칸 — 둥근 어두운 바탕·강조색 3px 테두리(착장 서랍과 같은 모양). 마우스가 나가면 탭이 닫을지 봄."""
+    kind = ""
+
+    def __init__(self, parent: QWidget) -> None:
+        super().__init__(parent)
+        self.card = None
+        self.opens_left = False
+        self._anim = QPropertyAnimation(self, b"geometry", self)
+        self._anim.setDuration(PANEL_OPEN_MS)
+        self._anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self.hide()
+
+    def place(self, card, width: int, height: int, animate: bool = True) -> None:
+        """카드 옆(오른쪽, 맨 오른쪽 줄은 왼쪽)에 펼침 — 탭 밖으로 안 나가게."""
+        from .character_tab import COLUMNS
+        tab = self.parentWidget()
+        rect = card.card_rect().translated(QPointF(card.mapTo(tab, QPoint(0, 0)))).toAlignedRect()
+        cards = getattr(tab, "cards", [])
+        column = cards.index(card) % COLUMNS if card in cards else 0
+        self.opens_left = column == COLUMNS - 1
+        left = rect.left() - PANEL_GAP - width if self.opens_left else rect.right() + PANEL_GAP
+        target = QRect(left, rect.top(), width, height)
+        target.moveLeft(max(2, min(target.left(), tab.width() - width - 2)))
+        if self.card is not None and self.card is not card:
+            self.card.set_keep_bright(False)
+        self.card = card
+        card.set_keep_bright(True)
+        self.raise_()
+        self.show()
+        self._anim.stop()
+        if animate:
+            start = QRect(target.right() - 20, target.top(), 20, height) if self.opens_left \
+                else QRect(target.left(), target.top(), 20, height)
+            self._anim.setStartValue(start)
+            self._anim.setEndValue(target)
+            self._anim.start()
+        else:
+            self.setGeometry(target)
+
+    def close_drawer(self) -> None:
+        self._anim.stop()
+        if self.card is not None:
+            self.card.set_keep_bright(False)
+        self.card = None
+        self.hide()
+
+    def leaveEvent(self, event) -> None:  # noqa: N802
+        parent = self.parentWidget()
+        if hasattr(parent, "_maybe_close_drawer"):
+            QTimer.singleShot(60, parent._maybe_close_drawer)
+        super().leaveEvent(event)
+
+    def paintEvent(self, _event) -> None:  # noqa: N802
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        rect = QRectF(1.5, 1.5, self.width() - 3, self.height() - 3)
+        p.setPen(QPen(QColor(color("accent")), 3))
+        p.setBrush(QColor(PANEL_BG))
+        p.drawRoundedRect(rect, 10, 10)
+        p.end()
+
+
+# ---- 부탁 말풍선 -------------------------------------------------------------------------------------
+class BubblePanel(SidePanel):
+    """함께하지 않는 캐릭터의 부탁 — 카드 옆 흰 말풍선(꼬리가 카드 쪽). 누르면 next(다음 줄)."""
+    kind = "ask"
+    clicked = Signal()
+
+    def __init__(self, parent: QWidget) -> None:
+        super().__init__(parent)
+        self.text = ""
+        self.more = False
+        self.note = ""
+        self.tint = QColor("#888888")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def show_line(self, card, text: str, more: bool, note: str) -> None:
+        self.text, self.more, self.note = text, more, note
+        self.tint = QColor(card.character.color)
+        font = QFont(self.font())
+        font.setPixelSize(13)
+        box = QFontMetricsF(font).boundingRect(QRectF(0, 0, BUBBLE_W - 40, 400),
+                                               int(Qt.TextFlag.TextWordWrap), text)
+        height = round(box.height() + 30 + (18 if note else 0))
+        self.place(card, BUBBLE_W, height, animate=not self.isVisible() or self.card is not card)
+        self.update()
+
+    def paintEvent(self, _event) -> None:  # noqa: N802
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        tail = 10
+        body = QRectF(tail + 1, 1, self.width() - tail - 2, self.height() - 2) if not self.opens_left \
+            else QRectF(1, 1, self.width() - tail - 2, self.height() - 2)
+        path = QPainterPath()
+        path.addRoundedRect(body, 10, 10)
+        arrow = QPainterPath()
+        y = min(body.bottom() - 12, 26.0)
+        if self.opens_left:
+            arrow.moveTo(body.right() - 1, y - 7)
+            arrow.lineTo(self.width() - 1, y)
+            arrow.lineTo(body.right() - 1, y + 7)
+        else:
+            arrow.moveTo(body.left() + 1, y - 7)
+            arrow.lineTo(1, y)
+            arrow.lineTo(body.left() + 1, y + 7)
+        path = path.united(arrow)
+        p.setPen(QPen(self.tint, 2))
+        p.setBrush(QColor(255, 255, 255, 250))
+        p.drawPath(path)
+        font = QFont(self.font())
+        font.setPixelSize(13)
+        p.setFont(font)
+        p.setPen(QColor("#2b2d33"))
+        inner = body.adjusted(12, 9, -12, -9 - (18 if self.note else 0))
+        p.drawText(inner, int(Qt.TextFlag.TextWordWrap | Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop), self.text)
+        if self.more:
+            tri = QPainterPath()
+            cx, cy = inner.right() - 3, inner.bottom() - 5
+            tri.moveTo(cx - 4, cy - 3)
+            tri.lineTo(cx + 4, cy - 3)
+            tri.lineTo(cx, cy + 2)
+            tri.closeSubpath()
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(self.tint)
+            p.drawPath(tri)
+        if self.note:
+            small = QFont(self.font())
+            small.setPixelSize(11)
+            p.setFont(small)
+            p.setPen(QColor("#8a8f98"))
+            p.drawText(QRectF(inner.left(), inner.bottom() + 3, inner.width(), 16),
+                       int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop), self.note)
+        p.end()
+
+    def mouseReleaseEvent(self, event) -> None:  # noqa: N802
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.clicked.emit()
+
+
+# ---- 추억 -------------------------------------------------------------------------------------------
+def _crop_fill(image: QImage, w: int, h: int) -> QImage:
+    """가운데를 w:h로 잘라 채움."""
+    if image.isNull():
+        return image
+    scale = max(w / image.width(), h / image.height())
+    scaled = image.scaled(round(image.width() * scale), round(image.height() * scale),
+                          Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
+    return scaled.copy((scaled.width() - w) // 2, (scaled.height() - h) // 2, w, h)
+
+
+def memory_image(folder: str, item: memories.Memory) -> QImage:
+    if item.kind == "picture":
+        return QImage(str(paths.resource_dir() / item.quest.picture))
+    from .pet_window import frame_file
+    path = frame_file(paths.resource_dir() / "characters" / folder, memories.motions.poster(item.motion))
+    return QImage(str(path)) if path is not None else QImage()
+
+
+class MemoryCell(QWidget):
+    """추억 칸 하나 — 그림(4:5 칸) + 아래 이름·작은 글. 잠김 = 어둡게, 함께하지 않는 모션 = 흐리게."""
+    picked = Signal(object)
+
+    def __init__(self, folder: str, item: memories.Memory, playable: bool, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.item = item
+        self.playable = playable
+        self.dim = item.unlocked and item.kind == "motion" and not playable
+        image = memory_image(folder, item)
+        dpr = 2
+        if item.kind == "picture":
+            self._art = _crop_fill(image, CELL_W * dpr, CELL_H * dpr)
+        else:   # 모션 대표 장 — 위 기준으로 칸 폭에 맞춤
+            self._art = image.scaledToWidth(round(CELL_W * dpr * 1.15), Qt.TransformationMode.SmoothTransformation) \
+                if not image.isNull() else image
+        self.setFixedSize(CELL_W, CELL_H + MEMORY_CAPTION_H)
+        self.setCursor(Qt.CursorShape.PointingHandCursor if item.unlocked and not self.dim
+                       else Qt.CursorShape.ForbiddenCursor)
+        if not item.unlocked:
+            self.setToolTip(f"호감도 {item.stage}에서 열려요")
+        elif self.dim:
+            self.setToolTip(NOT_COMPANION)
+
+    def mouseReleaseEvent(self, event) -> None:  # noqa: N802
+        if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.position().toPoint()):
+            self.picked.emit(self.item)
+        super().mouseReleaseEvent(event)
+
+    def paintEvent(self, _event) -> None:  # noqa: N802
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        frame = QRectF(2, 1, CELL_W - 4, CELL_H - 4)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(0, 0, 0, 110))
+        p.drawRoundedRect(frame.translated(0, 4), 8, 8)
+        clip = QPainterPath()
+        clip.addRoundedRect(frame, 8, 8)
+        p.fillPath(clip, QColor("#e6e3ee") if self.item.kind == "motion" else QColor("#ffffff"))
+        p.save()
+        p.setClipPath(clip)
+        if not self._art.isNull():
+            if self.item.kind == "picture":
+                p.drawImage(frame, self._art)
+            else:
+                w = self._art.width() / 2
+                h = self._art.height() / 2
+                p.drawImage(QRectF(frame.center().x() - w / 2, frame.top() - h * 0.04, w, h), self._art)
+        if not self.item.unlocked:
+            p.fillRect(frame, QColor(10, 10, 14, 170))
+        elif self.dim:
+            p.fillRect(frame, QColor(40, 42, 48, 120))
+        p.restore()
+        p.setPen(QPen(QColor("#ffffff"), 3))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRoundedRect(frame, 8, 8)
+        bold = QFont(self.font())
+        bold.setPixelSize(12)
+        bold.setWeight(QFont.Weight.Bold)
+        p.setFont(bold)
+        p.setPen(QColor("#ffffff") if self.item.unlocked else QColor("#b8bcc4"))
+        p.drawText(QRectF(0, CELL_H + 1, CELL_W, 17), int(Qt.AlignmentFlag.AlignCenter), self.item.title)
+        small = QFont(self.font())
+        small.setPixelSize(11)
+        p.setFont(small)
+        p.setPen(QColor("#ff9ec0") if self.item.unlocked else QColor("#9a9ea8"))
+        sub = ("♥" + self.item.sub[1:]) if self.item.sub.startswith("♥") else self.item.sub
+        p.drawText(QRectF(0, CELL_H + 17, CELL_W, 16), int(Qt.AlignmentFlag.AlignCenter), sub)
+        p.end()
+
+
+class MemoryPanel(SidePanel):
+    kind = "memory"
+    picked = Signal(object, object)   # (카드, Memory)
+
+    def __init__(self, parent: QWidget) -> None:
+        super().__init__(parent)
+        self.cells: list[MemoryCell] = []
+        self.empty = QLabel("아직 모은 추억이 없어요", self)
+        self.empty.setStyleSheet("color:#c8ccd4; font-size:12px;")
+        self.empty.hide()
+
+    def open_for(self, card, affinity, companion: bool, animate: bool = True) -> None:
+        folder = roster.folder(card.character)
+        items = memories.memories(folder, affinity)
+        for cell in self.cells:
+            cell.hide()
+            cell.deleteLater()
+        self.cells = []
+        for i, item in enumerate(items):
+            cell = MemoryCell(folder, item, companion, self)
+            cell.move(CELL_GAP + i * (CELL_W + CELL_GAP), CELL_GAP)
+            cell.picked.connect(lambda m, c=card: self.picked.emit(c, m))
+            cell.show()
+            self.cells.append(cell)
+        self.empty.setVisible(not items)
+        width = CELL_GAP + max(1, len(items)) * (CELL_W + CELL_GAP)
+        height = CELL_GAP * 2 + CELL_H + MEMORY_CAPTION_H
+        if not items:
+            self.empty.setGeometry(0, 0, width, height)
+            self.empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.place(card, width, height, animate)
+
+
+# ---- 시험(제작자) ---------------------------------------------------------------------------------
+class TestPanel(SidePanel):
+    """퀘스트 시험 표 + 완료 그림 바로 보기 + 시험 전으로 되돌리기 + 호감도 숫자·구간 버튼 + 모션 바로 보기(제작자 도구 모음)."""
+    kind = "test"
+    arrange = Signal(str, int, str)    # 캐릭터 key, 구간, 상태
+    picture = Signal(str)
+    restore = Signal(str)
+    motion = Signal(str)
+
+    def __init__(self, parent: QWidget) -> None:
+        super().__init__(parent)
+        self.setStyleSheet("QLabel { color:#e8eaee; } QPushButton { padding:3px 8px; }")
+        self.title = QLabel(self)
+        self.title.setStyleSheet("color:#ffffff; font-weight:700; font-size:14px;")
+        self.grid = QGridLayout()
+        self.grid.setHorizontalSpacing(6)
+        self.grid.setVerticalSpacing(6)
+        self.buttons: dict[tuple[int, str], QPushButton] = {}
+        for col, kind in enumerate(memories.TEST_KINDS, start=1):
+            head = QLabel(TEST_LABELS[kind])
+            head.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            self.grid.addWidget(head, 0, col)
+        for row, stage in enumerate(memories.TEST_STAGES, start=1):
+            self.grid.addWidget(QLabel(f"♥{stage}"), row, 0)
+            for col, kind in enumerate(memories.TEST_KINDS, start=1):
+                button = QPushButton("맞추기")
+                button.clicked.connect(lambda _=False, s=stage, k=kind: self._arrange(s, k))
+                self.grid.addWidget(button, row, col)
+                self.buttons[(stage, kind)] = button
+        self.locked_hint = QLabel()
+        self.locked_hint.setStyleSheet("color:#a8adb6; font-size:12px;")
+        self.picture_button = QPushButton("완료 그림 바로 보기")
+        self.picture_button.clicked.connect(lambda: self.card and self.picture.emit(self.card.character.key))
+        self.restore_button = QPushButton("시험 전으로 되돌리기")
+        self.restore_button.clicked.connect(lambda: self.card and self.restore.emit(self.card.character.key))
+        self.testing = QLabel(TESTING)
+        self.testing.setStyleSheet(f"color:{TEST_COLOR}; font-size:12px;")
+        self.testing.setWordWrap(True)
+        from .character_tab import AffinityEditor
+        self.editor = AffinityEditor("", self)
+        self.editor.setFixedWidth(300)   # 카드 아래 칸(폭 224)보다 넓게 — '150'이 잘리지 않게
+        for button in self.editor.buttons:
+            button.setFixedWidth(40)
+        self.motion_row = QHBoxLayout()
+        self.motion_row.setSpacing(6)
+        self.motion_label = QLabel("모션 바로 보기")
+        self.motion_label.setStyleSheet("color:#a8adb6; font-size:12px;")
+        v = QVBoxLayout(self)
+        v.setContentsMargins(16, 14, 16, 14)
+        v.setSpacing(8)
+        v.addWidget(self.title)
+        v.addLayout(self.grid)
+        v.addWidget(self.locked_hint)
+        row = QHBoxLayout()
+        row.addWidget(self.picture_button)
+        row.addWidget(self.restore_button)
+        v.addLayout(row)
+        v.addWidget(self.testing)
+        hint = QLabel("호감도 바로 바꾸기")
+        hint.setStyleSheet("color:#a8adb6; font-size:12px;")
+        v.addWidget(hint)
+        v.addWidget(self.editor)
+        v.addWidget(self.motion_label)
+        v.addLayout(self.motion_row)
+        self._motion_buttons: list[QPushButton] = []
+
+    def _arrange(self, stage: int, kind: str) -> None:
+        if self.card is not None:
+            self.arrange.emit(self.card.character.key, stage, kind)
+
+    def open_for(self, card, value: int, testing: bool, has_picture: bool, motion_keys: list[tuple[str, str]],
+                 companion: bool, animate: bool = True) -> None:
+        folder = roster.folder(card.character)
+        self.title.setText(f"퀘스트 시험 — {card.character.name}")
+        locked = []
+        for (stage, _kind), button in self.buttons.items():
+            ok = memories.testable(folder, stage)
+            button.setEnabled(ok)
+            if not ok and stage not in locked:
+                locked.append(stage)
+        self.locked_hint.setText("·".join(str(s) for s in locked) + "은 퀘스트가 아직 없어 잠김" if locked else "")
+        self.locked_hint.setVisible(bool(locked))
+        self.picture_button.setEnabled(has_picture)
+        self.restore_button.setEnabled(testing)
+        self.testing.setVisible(testing)
+        self.editor.key = card.character.key
+        self.editor.show_value(value)
+        for b in self._motion_buttons:
+            self.motion_row.removeWidget(b)
+            b.hide()
+            b.deleteLater()
+        self._motion_buttons = []
+        for key, label in motion_keys:
+            b = QPushButton(label)
+            b.setEnabled(companion)
+            b.setToolTip("" if companion else NOT_COMPANION)
+            b.clicked.connect(lambda _=False, k=key: self.motion.emit(k))
+            self.motion_row.addWidget(b)
+            self._motion_buttons.append(b)
+        self.motion_label.setVisible(bool(motion_keys))
+        self.layout().activate()
+        size = self.sizeHint()
+        self.place(card, max(340, size.width()), size.height(), animate)

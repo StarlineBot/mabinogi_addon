@@ -119,6 +119,7 @@ class CharacterCard(QWidget):
     left = Signal(object)      # 마우스가 카드를 나감(서랍 닫을지 확인)
     changed = Signal()         # 테두리 층을 다시 그려야 함(밝기·대기·옷)
     quest_clicked = Signal(object)   # 오른쪽 위 ! ? 누름(퀘스트 — 펫을 누른 것과 같이)
+    menu_clicked = Signal(object, str)   # 카드 메뉴 버튼(부탁·추억·옷장·시험 — 8-2절)
 
     def __init__(self, character: roster.Character, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -153,6 +154,8 @@ class CharacterCard(QWidget):
         self.apply_button.adjustSize()
         self.apply_button.clicked.connect(lambda: self.applied.emit(self.character))
         self.apply_button.hide()
+        self.menu: list = []          # 카드 메뉴 버튼(마우스를 0.3초 올리면 — 8-2절, set_menu로 만듦)
+        self._menu_on = False
         self._place_button()
         self.setFixedSize(self.sizeHint())
         self.setCursor(Qt.CursorShape.ForbiddenCursor if self.soon else Qt.CursorShape.PointingHandCursor)
@@ -175,6 +178,52 @@ class CharacterCard(QWidget):
         self.apply_button.move(round((CARD_W - self.apply_button.width()) / 2),
                                round(card.bottom() - APPLY_BOTTOM - self.apply_button.height()
                                      - NAME_LIFT.get(roster.folder(self.character), 0)))
+        self._place_menu()
+
+    # ---- 카드 메뉴(8-2절) ----
+    def has_menu(self) -> bool:
+        return self.character.has_pet and not self.soon
+
+    def set_menu(self, creator: bool) -> None:
+        """메뉴 버튼 만들기 — 부탁·추억·옷장(제작자는 시험 더). 준비 중·그림 없는 카드는 없음."""
+        from .card_menu import make_menu
+        for b in self.menu:
+            b.deleteLater()
+        self.menu = make_menu(self, creator) if self.has_menu() else []
+        for b in self.menu:
+            b.clicked.connect(lambda _=False, k=b.kind: self.menu_clicked.emit(self, k))
+            b.hide()
+        self._place_menu()
+        self.show_menu(self._menu_on)
+
+    def _place_menu(self) -> None:
+        if not getattr(self, "menu", None):
+            return
+        from .card_menu import MENU_GAP, MENU_H
+        total = sum(b.width() for b in self.menu) + MENU_GAP * (len(self.menu) - 1)
+        x = (CARD_W - total) / 2
+        y = round(self.card_rect().bottom() - APPLY_BOTTOM - MENU_H - NAME_LIFT.get(roster.folder(self.character), 0))
+        for b in self.menu:
+            b.move(round(x), y)
+            x += b.width() + MENU_GAP
+
+    def show_menu(self, on: bool) -> None:
+        """버튼 줄 보이기(적용 대기 중엔 '이 캐릭터로 적용'이 그 자리)."""
+        self._menu_on = bool(on) and self.has_menu()
+        for b in self.menu:
+            b.setVisible(self._menu_on and not self._pending)
+            if not self._menu_on:
+                b.set_active(False)
+
+    def menu_visible(self) -> bool:
+        return any(b.isVisible() for b in self.menu)
+
+    def menu_button(self, kind: str):
+        return next((b for b in self.menu if b.kind == kind), None)
+
+    def set_menu_active(self, kind: str | None) -> None:
+        for b in self.menu:
+            b.set_active(b.kind == kind)
 
     def bar_visible(self) -> bool:
         """호감도 바 — 마우스를 올린 카드에만(어두워진 카드도 올리면 보임, 준비 중 카드는 없음)."""
@@ -262,6 +311,7 @@ class CharacterCard(QWidget):
             self._pending = on
             self._place_button()
             self.apply_button.setVisible(on)
+            self.show_menu(self._menu_on)
             self._changed()
 
     def pending(self) -> bool:
@@ -725,12 +775,6 @@ class CharacterTab(QWidget):
         default_row.addWidget(self.default_button)
         default_row.addStretch(1)
         v.addLayout(default_row)
-        # 제작자 전용 — 지금 캐릭터·지금 옷에 그림이 있는 호감도 모션을 바로 한 번(25·75를 기다리지 않고 확인)
-        self.motion_row = QHBoxLayout()
-        self.motion_box = QWidget()
-        self.motion_box.setLayout(self.motion_row)
-        self.motion_row.setContentsMargins(0, 0, 0, 0)
-        v.addWidget(self.motion_box)
         v.addSpacing(10)   # 첫 줄 테두리 장식이 위로 넘치는 자리
         grid = QGridLayout()
         grid.setContentsMargins(8, 0, 0, 0)   # 왼쪽 줄 장식(리본·꽃)이 탭 밖으로 안 잘리게
@@ -738,7 +782,6 @@ class CharacterTab(QWidget):
         # 줄 간격(12-01): 카드 그림 아래 끝 ~ 다음 줄 그림 위 끝 ROW_GAP — 카드 위젯 위·아래 여백(PAD_TOP·PAD_BOTTOM)을 뺀 만큼
         grid.setVerticalSpacing(ROW_GAP - PAD_TOP - PAD_BOTTOM)
         self.cards: list[CharacterCard] = []
-        self.editors: list[AffinityEditor] = []
         for i, character in enumerate(roster.ROSTER):
             cell = QVBoxLayout()
             cell.setSpacing(4)
@@ -748,13 +791,10 @@ class CharacterTab(QWidget):
             card.hovered.connect(self._hover_card)
             card.left.connect(self._leave_card)
             card.quest_clicked.connect(self._quest_clicked)
-            editor = AffinityEditor(character.key)
-            editor.edited.connect(self.set_affinity)
+            card.menu_clicked.connect(self.menu_pressed)
             cell.addWidget(card)
-            cell.addWidget(editor)
             grid.addLayout(cell, i // COLUMNS, i % COLUMNS, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
             self.cards.append(card)
-            self.editors.append(editor)
         grid.setColumnStretch(COLUMNS, 1)
         v.addLayout(grid)
         v.addSpacing(ROW_GAP - PAD_BOTTOM)   # 마지막 줄 아래 장식(시엘 58px)이 잘리지 않게
@@ -769,6 +809,24 @@ class CharacterTab(QWidget):
         self._hover_target: CharacterCard | None = None
         self.drawer = OutfitDrawer(self)
         self.drawer.chosen.connect(self.wear)
+        # 카드 메뉴 칸(8-2절) — 옷장(착장 서랍)·부탁 말풍선·추억·시험, 한 번에 하나
+        from .card_menu import BubblePanel, MemoryPanel, TestPanel
+        self.bubble = BubblePanel(self)
+        self.bubble.clicked.connect(self._bubble_clicked)
+        self.memory = MemoryPanel(self)
+        self.memory.picked.connect(self._memory_picked)
+        self.test_panel = TestPanel(self)
+        self.test_panel.arrange.connect(self.arrange_test)
+        self.test_panel.picture.connect(self.show_test_picture)
+        self.test_panel.restore.connect(self.restore_test)
+        self.test_panel.motion.connect(self.motion_requested.emit)
+        self.test_panel.editor.edited.connect(self.set_affinity)
+        self.panels = {"wardrobe": self.drawer, "ask": self.bubble, "memory": self.memory, "test": self.test_panel}
+        self._menu_card: CharacterCard | None = None
+        self.memory_handler = None   # 메인 창이 넣음: (key, Quest) → 펫이 그림·대사를 했으면 True(컨트롤러 card_memory)
+        self.companion_check = None  # 메인 창이 넣음: key → 함께하는 캐릭터이고 펫이 보이는지
+        self._talks: dict = {}       # 캐릭터 key → 카드 옆 말풍선 퀘스트 대화(QuestTalk)
+        self._picture = None
         self.quest_handler = None   # 메인 창이 넣음: key → 펫이 받았으면 True(컨트롤러 card_quest)
         self._mark_timer = QTimer(self)   # ! ? 움직임 — 표시가 있는 카드가 있고 탭이 보일 때만
         self._mark_timer.setInterval(MARK_TICK_MS)
@@ -777,41 +835,26 @@ class CharacterTab(QWidget):
         self.refresh()
 
     def set_creator(self, on: bool) -> None:
-        """카드 아래 ♥ 바·퀘스트 줄은 모두에게(11-26 게이지 배포), 호감도 조절 칸은 제작자만."""
+        """♥ 바는 모두에게(11-26 게이지 배포), 카드 메뉴 '시험'(호감도 숫자·구간 버튼·모션 바로 보기 포함)은 제작자만(8-2절)."""
         self._creator = bool(on)
-        for card, editor in zip(self.cards, self.editors):
+        for card in self.cards:
             card.set_details_visible(True)
-            editor.setVisible(self._creator and not card.soon)   # 준비 중(시엘)은 호감도 편집 없음
-        self._refresh_motion_buttons()
+            card.set_menu(self._creator)
+        if not self._creator and self.test_panel.isVisible():
+            self.close_panels()
 
-    def _refresh_motion_buttons(self) -> None:
-        """제작자: 고른 캐릭터·입은 옷의 호감도 모션 버튼(그림이 다 있는 것만). 비제작자는 숨김."""
+    def motion_keys(self, character: roster.Character) -> list[tuple[str, str]]:
+        """제작자 '모션 바로 보기' — 그 캐릭터·입은 옷에 그림이 다 있는 호감도 모션 (key, 버튼 글)."""
         from ..character import motions
-        while self.motion_row.count():
-            item = self.motion_row.takeAt(0)
-            if item.widget() is not None:
-                item.widget().deleteLater()
-        chosen = roster.by_pack(config.load_voice_pack())
-        buttons = []
-        if self._creator and chosen is not None and chosen.has_pet:
-            folder = roster.folder(chosen)
-            outfit = outfits.wearing(folder, config.load_outfit(chosen.key))
-            base = paths.resource_dir() / "characters" / folder
-            where = base / "outfits" / outfit if outfit and (base / "outfits" / outfit).is_dir() else base
-            from .pet_window import frame_file
-            for m in motions.of(folder, where != base):   # 영상판 다래가 착장을 입으면 예전 시트 모션
-                if all(frame_file(where, n) is not None for n in m.names()):   # PNG 또는 WebP(Starline 영상판)
-                    btn = QPushButton(f"♥ {m.stage} 모션")
-                    btn.setToolTip(f"{m.key} — 펫이 서 있으면 바로 한 번(제작자 확인용)")
-                    btn.clicked.connect(lambda _=False, k=m.key: self.motion_requested.emit(k))
-                    buttons.append(btn)
-        if buttons:
-            label = hint_label("모션 바로 보기(제작자)")
-            self.motion_row.addWidget(label)
-            for btn in buttons:
-                self.motion_row.addWidget(btn)
-            self.motion_row.addStretch(1)
-        self.motion_box.setVisible(bool(buttons))
+        if not character.has_pet:
+            return []
+        folder = roster.folder(character)
+        outfit = outfits.wearing(folder, config.load_outfit(character.key))
+        base = paths.resource_dir() / "characters" / folder
+        where = base / "outfits" / outfit if outfit and (base / "outfits" / outfit).is_dir() else base
+        from .pet_window import frame_file
+        return [(m.key, f"♥ {m.stage} 모션") for m in motions.of(folder, where != base)   # 영상판 다래 착장 = 예전 시트 모션
+                if all(frame_file(where, n) is not None for n in m.names())]
 
     def refresh(self) -> None:
         """고른 캐릭터 강조·호감도 바·안내 글을 저장 값으로 다시 맞춘다(적용 대기는 풀림)."""
@@ -819,7 +862,7 @@ class CharacterTab(QWidget):
         for card in self.cards:
             card.set_pending(False)
         rules = Rules.from_dict(config.load_affinity_rules())
-        for card, editor in zip(self.cards, self.editors):
+        for card in self.cards:
             if card.soon:   # 준비 중 — 선택·옷·호감도 없음
                 continue
             card.set_selected(card.character.pack == pack)
@@ -828,7 +871,9 @@ class CharacterTab(QWidget):
             folder = roster.folder(card.character)
             card.set_affinity(affinity.value, quests.card_text(affinity, folder, card.character.name),
                               quests.state(affinity, folder) if card.character.has_pet else None)
-            editor.show_value(affinity.value)
+            self._sync_ask(card, affinity)
+            if self.test_panel.card is card and self.test_panel.isVisible():
+                self.test_panel.editor.show_value(affinity.value)
         self._sync_mark_timer()
         chosen = roster.by_pack(pack)
         if chosen is None:
@@ -839,8 +884,6 @@ class CharacterTab(QWidget):
             text = "게임 중엔 구석에서 조용히 기다리고, 게임 밖에선 화면 아래를 돌아다녀요. 끌어서 옮길 수 있어요."
         self.pet_hint.setText(text)
         self.default_button.setEnabled(bool(pack))   # 이미 기본이면 누를 일 없음
-        if hasattr(self, "_creator"):
-            self._refresh_motion_buttons()
 
     def set_affinity(self, key: str, value: int) -> None:
         """제작자가 호감도를 바로 바꿈 → 값 + 그 값까지의 구간 퀘스트는 깬 것으로(오늘 횟수·누적은 그대로)."""
@@ -870,21 +913,28 @@ class CharacterTab(QWidget):
     def resizeEvent(self, event) -> None:  # noqa: N802
         self.frames.setGeometry(self.rect())
         self.frames.raise_()
-        if self.drawer.isVisible():
-            self.drawer.raise_()
+        for panel in getattr(self, "panels", {"wardrobe": self.drawer}).values():
+            if panel.isVisible():
+                panel.raise_()
         super().resizeEvent(event)
 
+    # ---- 카드 메뉴(8-2절) ----------------------------------------------------------------------
     def _hover_card(self, card: CharacterCard) -> None:
-        """카드에 마우스 → 0.3초 머물면 서랍(그 전에 나가면 안 열림)."""
-        if self.drawer.card is card and self.drawer.isVisible():
+        """카드에 마우스 → 0.3초 머물면 메뉴 버튼 줄(그 전에 나가면 안 뜸). 착장 서랍은 '옷장'을 눌러야 열림."""
+        if self._menu_card is card and card.menu_visible():
             return
         self._hover_target = card
         self._hover_timer.start()
 
     def _hover_elapsed(self) -> None:
         card, self._hover_target = self._hover_target, None
-        if card is not None:
-            self.open_drawer(card)
+        if card is None or not card.has_menu():
+            return
+        if self._menu_card is not None and self._menu_card is not card:
+            self.close_panels()
+            self._menu_card.show_menu(False)
+        self._menu_card = card
+        card.show_menu(True)
 
     def _leave_card(self, card: CharacterCard) -> None:
         if self._hover_target is card:
@@ -892,21 +942,173 @@ class CharacterTab(QWidget):
             self._hover_target = None
         QTimer.singleShot(60, self._maybe_close_drawer)
 
+    def open_panel(self) -> str | None:
+        """지금 열린 칸 종류(없으면 None)."""
+        return next((k for k, panel in self.panels.items() if panel.isVisible()), None)
+
+    def close_panels(self) -> None:
+        for panel in self.panels.values():
+            if panel.isVisible() or panel.card is not None:
+                panel.close_drawer()
+        if self._menu_card is not None:
+            self._menu_card.set_menu_active(None)
+
+    def menu_pressed(self, card: CharacterCard, kind: str) -> None:
+        """메뉴 버튼 — 그 칸을 열고(같은 버튼이면 닫음) 버튼은 캐릭터 색."""
+        if self.open_panel() == kind and self.panels[kind].card is card and kind != "ask":
+            self.close_panels()
+            return
+        self._menu_card = card
+        if kind == "ask":
+            self.ask(card)
+            return
+        self.close_panels()
+        if kind == "wardrobe":
+            self.drawer.open_for(card)
+            if not self.drawer.isVisible():
+                QToolTip.showText(QCursor.pos(), "아직 갈아입을 옷이 없어요.", self)
+                return
+        elif kind == "memory":
+            self.memory.open_for(card, self._affinity_of(card.character), self._companion(card.character))
+        elif kind == "test":
+            self._open_test(card)
+        card.set_menu_active(kind)
+
     def open_drawer(self, card: CharacterCard) -> None:
-        """카드에 마우스 → 옆에 착장 서랍(착장 없는 캐릭터·미정 캐릭터는 안 열림)."""
+        """옷장 — 카드 옆 착장 서랍(착장 없는 캐릭터·미정 캐릭터는 안 열림)."""
         if self.drawer.card is card and self.drawer.isVisible():
             return
+        self.close_panels()
+        self._menu_card = card
         self.drawer.open_for(card)
+        card.set_menu_active("wardrobe")
 
     def _maybe_close_drawer(self, pos: QPoint | None = None) -> None:
-        """마우스가 카드·서랍 둘 다 밖이면 닫음(pos는 이 탭 좌표, 없으면 지금 커서)."""
-        card = self.drawer.card
+        """마우스가 카드·열린 칸 둘 다 밖이면 칸을 닫고 버튼 줄도 숨김(pos는 이 탭 좌표, 없으면 지금 커서)."""
+        card = next((p.card for p in self.panels.values() if p.isVisible() and p.card is not None), self._menu_card)
         if card is None:
             return
         pos = self.mapFromGlobal(QCursor.pos()) if pos is None else pos
         card_rect = QRect(card.mapTo(self, QPoint(0, 0)), card.size())   # 카드 위젯(떠오른 자리 포함)
-        if not card_rect.contains(pos) and not self.drawer.geometry().contains(pos):
-            self.drawer.close_drawer()
+        if card_rect.contains(pos) or any(p.isVisible() and p.geometry().contains(pos) for p in self.panels.values()):
+            return
+        self.close_panels()
+        card.show_menu(False)
+        self._menu_card = None
+
+    def _affinity_of(self, character: roster.Character) -> Affinity:
+        return Affinity.load(config.load_affinity(character.key), Rules.from_dict(config.load_affinity_rules()))
+
+    def _companion(self, character: roster.Character) -> bool:
+        return bool(self.companion_check is not None and self.companion_check(character.key))
+
+    def _sync_ask(self, card: CharacterCard, affinity: Affinity) -> None:
+        """부탁 버튼 — 지금 부탁(! ?)이 없으면 흐리게."""
+        button = card.menu_button("ask")
+        if button is not None:
+            talk = self._talks.get(card.character.key)
+            has = quests.state(affinity, roster.folder(card.character)) is not None or (talk is not None and talk.busy())
+            button.set_dim(not has, "지금은 부탁이 없어요")
+
+    # ---- 부탁 — 펫이 말하거나(함께하는 캐릭터·펫 켬) 카드 옆 말풍선 ----
+    def ask(self, card: CharacterCard) -> None:
+        button = card.menu_button("ask")
+        talk = self._talks.get(card.character.key)
+        if button is not None and button.dim and not (talk is not None and talk.busy()):
+            return
+        if self.quest_handler is not None and self.quest_handler(card.character.key):
+            self.close_panels()
+            return
+        if self.open_panel() not in (None, "ask"):
+            self.close_panels()
+        self._talk(card).click()
+        card.set_menu_active("ask" if self.bubble.isVisible() else None)
+
+    def _talk(self, card: CharacterCard):
+        from .quest_talk import QuestTalk
+        talk = self._talks.get(card.character.key)
+        if talk is None:
+            talk = self._talks[card.character.key] = QuestTalk(_CardTalkHost(self, card))
+        return talk
+
+    def _bubble_clicked(self) -> None:
+        card = self.bubble.card
+        if card is not None:
+            talk = self._talks.get(card.character.key)
+            if talk is not None and talk.busy():
+                talk.click()
+            else:
+                self.bubble.close_drawer()
+                card.set_menu_active(None)
+
+    # ---- 추억 ----
+    def _memory_picked(self, card: CharacterCard, item) -> None:
+        if not item.unlocked:
+            QToolTip.showText(QCursor.pos(), f"호감도 {item.stage}에서 열려요", self)
+            return
+        if item.kind == "motion":
+            if not self._companion(card.character):
+                QToolTip.showText(QCursor.pos(), "함께할 때 볼 수 있어요", self)
+                return
+            self.motion_requested.emit(item.motion.key)
+            return
+        if self.memory_handler is not None and self.memory_handler(card.character.key, item.quest):
+            return
+        self.close_panels()
+        self._talk(card).replay(item.quest)   # 그림 3초 → 카드 옆 말풍선으로 그 뒤 대사
+
+    # ---- 시험(제작자) ----
+    def _open_test(self, card: CharacterCard, animate: bool = True) -> None:
+        folder = roster.folder(card.character)
+        has_picture = any(q.picture for q in quests.QUESTS.get(folder, {}).values())
+        self.test_panel.open_for(card, self._affinity_of(card.character).value, self.testing(card.character.key),
+                                 has_picture, self.motion_keys(card.character), self._companion(card.character), animate)
+
+    def testing(self, key: str) -> bool:
+        return key in config.load_character_test_backup()
+
+    def arrange_test(self, key: str, stage: int, kind: str) -> None:
+        """시험 맞추기 — 처음이면 지금 호감도·옷을 저장해 두고(앱을 껐다 켜도 남음) 시험 값으로."""
+        from ..character import memories
+        character = roster.by_key(key)
+        backups = config.load_character_test_backup()
+        if key not in backups:
+            backups[key] = {"affinity": config.load_affinity(key), "outfit": config.load_outfit(key)}
+            config.save_character(testBackup=backups)
+        raw = memories.arrange(config.load_affinity(key), roster.folder(character), stage, kind)
+        config.save_character(affinity=(key, raw))
+        self._after_test(key)
+
+    def restore_test(self, key: str) -> None:
+        """시험 전으로 — 저장해 둔 호감도 dict·옷을 그대로 돌려놓고 저장본을 지움."""
+        backups = config.load_character_test_backup()
+        saved = backups.pop(key, None)
+        if saved is None:
+            return
+        config.save_character(affinity=(key, saved.get("affinity") or {}), outfit=(key, saved.get("outfit") or ""),
+                              testBackup=backups)
+        self.outfit_changed.emit(key)
+        self._after_test(key)
+
+    def _after_test(self, key: str) -> None:
+        self._talks.pop(key, None)
+        self.refresh()
+        self.affinity_edited.emit()
+        card = next((c for c in self.cards if c.character.key == key), None)
+        if card is not None and self.test_panel.card is card and self.test_panel.isVisible():
+            self._open_test(card, animate=False)
+
+    def show_test_picture(self, key: str) -> None:
+        """완료 그림 바로 보기(대사·옷 없이)."""
+        from .quest_talk import QuestTalk
+        character = roster.by_key(key)
+        quest = next((q for q in sorted(quests.QUESTS.get(roster.folder(character), {}).values(), key=lambda q: q.stage)
+                      if q.picture), None)
+        if quest is None:
+            return
+        talk = QuestTalk(_CardTalkHost(self, next(c for c in self.cards if c.character.key == key)))
+        if talk.show_picture(quest) == "wait":
+            self._picture = talk   # 창이 닫힐 때까지 붙잡아 둠
 
     def wear(self, card: CharacterCard, key: str) -> None:
         """열린 옷 누름 → 바로 갈아입기(확인 창·호감도 감소 없음). 그 캐릭터 옷만 저장 — 고른 캐릭터·적용 대기는 그대로."""
@@ -914,7 +1116,6 @@ class CharacterTab(QWidget):
         card.set_outfit(key)
         self.drawer.open_for(card, animate=False)   # 서랍은 '지금 옷 뺀 두 벌'로 다시
         self.outfit_changed.emit(card.character.key)
-        self._refresh_motion_buttons()
 
     def preview(self, character: roster.Character) -> None:
         """카드 누름 → 그 캐릭터 인사만 듣기(선택은 그대로). 쓰는 중이 아니면 그 카드에 '이 캐릭터로 적용'(한 번에 하나)."""
@@ -931,6 +1132,9 @@ class CharacterTab(QWidget):
             self.pet_hint.setText(f"'이 캐릭터로 적용'을 누르면 {leaving.name}{josa} 서운해할 거예요(♥ −3).")
         if self.drawer.isVisible() and self.drawer.card is not None:   # 떠오른 카드 자리에 맞춰 서랍도
             self.drawer.open_for(self.drawer.card, animate=False)
+        for panel in (self.memory, self.test_panel, self.bubble):
+            if panel.isVisible() and panel.card is not None:
+                panel.place(panel.card, panel.width(), panel.height(), animate=False)
 
     def choose(self, character: roster.Character) -> None:
         """'이 캐릭터로 적용' → 알림 목소리 팩 저장(인사는 이미 들었으므로 다시 안 틂). 떠나는 캐릭터는 −3(하루 한 번)."""
@@ -969,10 +1173,62 @@ class CharacterTab(QWidget):
         """탭을 떠나면 적용 대기는 풀림."""
         for card in self.cards:
             card.set_pending(False)
-        self.drawer.close_drawer()
+        self.close_panels()
+        for card in self.cards:
+            card.show_menu(False)
+        self._menu_card = None
         self._mark_timer.stop()
         super().hideEvent(event)
 
     def _on_pet(self, on: bool) -> None:
         config.save_character(pet=bool(on))
         self.pet_toggled.emit(bool(on))
+
+
+class _CardTalkHost:
+    """카드 옆 말풍선으로 하는 퀘스트 대화(함께하지 않는 캐릭터·펫 꺼짐 — 8-2절 부탁). 호감도는 config에서 읽고 바로 저장."""
+
+    def __init__(self, tab: CharacterTab, card: CharacterCard) -> None:
+        self.tab, self.card = tab, card
+        self.key = card.character.key
+        self._affinity = tab._affinity_of(card.character)
+        self._picker = None
+
+    def talk_affinity(self):
+        return self._affinity
+
+    def talk_picker(self):
+        if self._picker is None:
+            from ..character.lines import Picker, read
+            self._picker = Picker(read(paths.resource_dir() / "characters" / roster.folder(self.card.character) / "lines.json"))
+        return self._picker
+
+    def talk_folder(self) -> str:
+        return roster.folder(self.card.character)
+
+    def talk_name(self) -> str:
+        return self.card.character.name
+
+    def talk_save(self) -> None:
+        config.save_character(affinity=(self.key, self._affinity.to_dict()))
+        self.tab.refresh()
+        self.tab.affinity_edited.emit()
+
+    def talk_say(self, line, more: bool, note: str) -> None:
+        self.tab.close_panels() if self.tab.open_panel() not in (None, "ask") else None
+        self.tab.bubble.show_line(self.card, line.text if not isinstance(line, str) else line, more, note)
+        self.card.set_menu_active("ask")
+
+    def talk_wear(self, key: str) -> None:
+        config.save_character(outfit=(self.key, key))
+        self.card.set_outfit(key)
+        self.tab.outfit_changed.emit(self.key)
+
+    def talk_claimed(self, _stage: int) -> None:
+        pass
+
+    def talk_motion(self, _stage: int) -> None:
+        pass
+
+    def talk_refresh(self) -> None:
+        self.tab.refresh()

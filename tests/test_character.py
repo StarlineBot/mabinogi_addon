@@ -529,9 +529,11 @@ def test_creator_sets_affinity_directly_with_number_and_stage_buttons(app, cfg, 
 
     config.save_character(affinity=("조용한 여성", {"rules": 2, "value": 3, "day": DAY, "gained": 3, "actionPoints": 3}))
     tab = ct.CharacterTab()
+    tab.set_creator(True)
     edited = []
     tab.affinity_edited.connect(lambda: edited.append(1))
-    editor = tab.editors[2]   # 다래(카드 순서 11-24)
+    tab.menu_pressed(tab.cards[2], "test")   # 다래(카드 순서 11-24) — 호감도 숫자·구간 버튼은 시험 칸으로(8-2절)
+    editor = tab.test_panel.editor
     assert editor.spin.value() == 3 and [b.text() for b in editor.buttons] == ["0", "25", "50", "75", "150"]
     editor.buttons[3].click()
     saved = config.load_affinity("조용한 여성")
@@ -541,7 +543,8 @@ def test_creator_sets_affinity_directly_with_number_and_stage_buttons(app, cfg, 
     assert tab.cards[4]._quest.startswith("퀘스트: 2일 연속 — 쓰다듬기 0/2")
     editor.spin.setValue(42)
     assert config.load_affinity("조용한 여성")["value"] == 42
-    tab.editors[3].buttons[4].click()   # 이안
+    tab.menu_pressed(tab.cards[3], "test")   # 이안
+    tab.test_panel.editor.buttons[4].click()
     assert config.load_affinity("차분한 남성")["value"] == 150
 
 
@@ -1730,10 +1733,12 @@ def test_creator_affinity_edit_still_saves_in_beta(app, cfg):
     tab = ct.CharacterTab()
     tab.set_creator(True)
     i = [c.character.key for c in tab.cards].index("조용한 여성")
-    tab.editors[i].buttons[2].click()
+    tab.menu_pressed(tab.cards[i], "test")
+    tab.test_panel.editor.buttons[2].click()
     assert config.load_affinity("조용한 여성")["value"] == 50 and tab.cards[i]._affinity == 50
     tab.set_creator(False)
-    assert tab.cards[i].details_visible() and not tab.editors[i].isVisibleTo(tab)   # 게이지는 모두에게, 조절 칸은 제작자만
+    assert tab.cards[i].details_visible() and tab.cards[i].menu_button("test") is None   # 게이지는 모두에게, 시험은 제작자만
+    assert not tab.test_panel.isVisible()
 
 
 def test_default_voice_button_returns_to_recorded_voice(app, cfg, monkeypatch):
@@ -2156,8 +2161,12 @@ def test_drawer_opens_after_300ms_hover_and_follows_floating_card(app, cfg):
     tab._leave_card(lena)                              # 지나가는 마우스 → 안 열림
     assert not tab._hover_timer.isActive()
     tab._hover_card(lena)
-    tab._hover_timer.timeout.emit()                    # 0.3초 머묾
+    tab._hover_timer.timeout.emit()                    # 0.3초 머묾 → 메뉴 버튼 줄(서랍은 옷장을 눌러야 — 8-2절)
+    assert lena.menu_visible() and not tab.drawer.isVisible()
+    assert [b.text() for b in lena.menu if b.isVisible()] == ["부탁", "추억", "옷장"]
+    lena.menu_button("wardrobe").click()
     assert tab.drawer.isVisible() and tab.drawer.card is lena and lena.bright()   # 서랍 열린 카드는 밝게
+    assert lena.menu_button("wardrobe").active
     tab._play_sample = lambda pack: None
     tab.resize(800, 680)                               # 창 폭 여유(좁으면 서랍이 탭 안으로 당겨짐)
     tab.preview(lena.character)                        # 적용 대기 → 떠오른 카드에 맞춰 서랍도

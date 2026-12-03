@@ -1,0 +1,148 @@
+"""구간 퀘스트 대화 — ! 받기·회색 ? 진행·노란 ? 끝내기와 여러 줄(▼) 넘기기(기획 12-03 — docs/pet-game-awareness-spec.md 8절·8-1절·8-2절).
+
+말하는 곳(바탕화면 펫·동행 탭 카드 옆 말풍선)이 달라도 흐름은 하나 — 말하는 쪽(host)이 아래를 준다:
+    talk_affinity() → Affinity | None     talk_picker() → Picker | None   talk_folder() · talk_name() → str
+    talk_save()                            talk_say(line, more, note)      talk_wear(옷 key)
+    talk_claimed(stage)  # 구간이 오름(펫: 모션 목록 다시 — 구간 오름 말은 이 흐름이 순서대로 함)
+    talk_motion(stage)   # 구간 오름 새 모션 한 번     talk_refresh()  # 표시(! ?) 다시
+남은 것(self.queue)은 줄(Line)과 끼워 둔 일(함수 — 'wait'를 돌려주면 그림 창이 닫힐 때까지 멈춤).
+"""
+from __future__ import annotations
+
+import dataclasses
+
+from .. import paths
+from ..character import quests
+from ..character.lines import Line
+
+
+class QuestTalk:
+    def __init__(self, host) -> None:
+        self.host = host
+        self.queue: list = []
+        self.note = ""
+        self.picture = None   # 완료 그림 창(떠 있는 동안 누름은 무시)
+
+    # ---- 상태 ----
+    def busy(self) -> bool:
+        return bool(self.queue) or self.picture is not None
+
+    def state(self) -> str | None:
+        return quests.state(self.host.talk_affinity(), self.host.talk_folder())
+
+    def quest(self):
+        affinity = self.host.talk_affinity()
+        return quests.of(self.host.talk_folder(), affinity.next_stage()) if affinity is not None else None
+
+    def note_text(self) -> str:
+        return quests.progress_text(self.host.talk_affinity(), self.host.talk_folder(), self.host.talk_name())
+
+    def reset(self) -> None:
+        self.queue, self.note = [], ""
+
+    # ---- 누름 ----
+    def click(self) -> bool:
+        """! → 받기 + quest_offer · 회색 ? → quest_progress · 노란 ? → 끝내기 · 남은 줄 → 다음 줄. 퀘스트 대화를 했으면 True."""
+        if self.picture is not None:
+            return True
+        if self.queue:
+            self.advance()
+            return True
+        affinity, picker, quest, state = self.host.talk_affinity(), self.host.talk_picker(), self.quest(), self.state()
+        if affinity is None or picker is None or quest is None or state is None:
+            return False
+        if state == "offer":
+            affinity.take()
+            self.host.talk_save()
+            self.start(picker.quest("quest_offer", quest.stage), self.note_text())
+        elif state == "progress":
+            self.start(picker.quest("quest_progress", quest.stage), self.note_text())
+        else:
+            self.claim(quest, picker)
+        return True
+
+    def claim(self, quest, picker) -> None:
+        """노란 ? — 고마워(여러 줄) → (옷·그림) → 구간 오름 대사 → 새 모션. 그림이 있는 퀘스트는 남은 대사가 구간 오름 말을 대신함."""
+        thanks = picker.quest("quest_thanks", quest.stage)
+        if not self.host.talk_affinity().claim(quest.goals):
+            return
+        self.host.talk_claimed(quest.stage)
+        self.host.talk_save()
+        items: list = self._lines(thanks)
+        if quest.outfit or quest.picture:
+            items.insert(min(quest.reveal_after, len(items)), lambda q=quest: self.reveal(q))
+        if not quest.picture:
+            up = picker.stage_up(quest.stage)
+            if up is not None:
+                items.append(up)
+        items.append(lambda stage=quest.stage: self.host.talk_motion(stage))
+        self.queue, self.note = items, ""
+        self.advance()
+
+    def replay(self, quest) -> bool:
+        """추억(8-2절): 완료 그림 3초 + 그림 뒤 대사 다시(옷·호감도는 그대로)."""
+        picker = self.host.talk_picker()
+        thanks = picker.quest("quest_thanks", quest.stage) if picker is not None else None
+        if not quest.picture or self.picture is not None:
+            return False
+        rest = self._lines(thanks)[quest.reveal_after:]
+        self.queue, self.note = [lambda q=quest: self.show_picture(q), *rest], ""
+        self.advance()
+        return True
+
+    @staticmethod
+    def _lines(line) -> list:
+        if line is None:
+            return []
+        return [dataclasses.replace(line, text=t, more=()) for t in (line.text, *line.more)]
+
+    def start(self, line, note: str = "") -> None:
+        """여러 줄이면 첫 줄 + ▼, 남은 줄은 누를 때마다."""
+        if line is None:
+            self.host.talk_refresh()
+            return
+        self.queue, self.note = self._lines(line), note
+        self.advance()
+
+    def advance(self) -> None:
+        """남은 것 하나 — 함수는 바로('wait'면 멈춤), 줄은 말함(뒤에 줄이 더 있으면 ▼). 마지막 줄 뒤 함수만 남으면 그것도 바로."""
+        while self.queue:
+            item = self.queue.pop(0)
+            if callable(item):
+                if item() == "wait":
+                    break
+                continue
+            more = any(isinstance(i, Line) for i in self.queue)
+            self.host.talk_say(item, more, self.note)
+            while self.queue and not more:
+                if self.queue.pop(0)() == "wait":
+                    break
+            break
+        self.host.talk_refresh()
+
+    # ---- 옷·그림 ----
+    def reveal(self, quest) -> str | None:
+        if quest.outfit:
+            self.host.talk_wear(quest.outfit)
+        return self.show_picture(quest)
+
+    def show_picture(self, quest) -> str | None:
+        """화면 가운데 그림 3초(크기·비율은 파일에서) — 띄웠으면 'wait'(닫히면 이어서)."""
+        if not quest.picture:
+            return None
+        from PySide6.QtGui import QPixmap
+
+        from . import quest_picture
+        pixmap = QPixmap(str(paths.resource_dir() / quest.picture))
+        if pixmap.isNull():
+            return None
+        self.picture = quest_picture.QuestPicture(pixmap)
+        self.picture.closed.connect(self._picture_closed)
+        self.picture.start()
+        return "wait"
+
+    def _picture_closed(self) -> None:
+        picture, self.picture = self.picture, None
+        if picture is not None:
+            picture.deleteLater()
+        self.advance()

@@ -29,6 +29,7 @@ class Quest:
     outfit: str | None = None        # 끝낼 때 열고 바로 입히는 옷(착장 key)
     picture: str | None = None       # 끝낼 때 화면 가운데 3초 그림(assets 기준 상대 경로)
     reveal_after: int = 1            # quest_thanks 몇 줄 뒤에 옷·그림(그림 뒤 남은 줄)
+    memory: str = ""                 # 동행 탭 추억 칸 이름(완료 그림이 있는 퀘스트, 8-2절)
 
     def label(self, name: str) -> str:
         if self.title:
@@ -40,7 +41,7 @@ FIRST = Quest(25)
 QUESTS: dict[str, dict[int, Quest]] = {
     "다래": {25: FIRST,
              50: Quest(50, "다래와 조금 더 친해지기", (("erinn_night", 3), ("late_night", 2), ("doze_pet", 3)),
-                       outfit="frill_pajama", picture="characters/다래/quest50.webp")},
+                       outfit="frill_pajama", picture="characters/다래/quest50.webp", memory="편한 옷으로")},
 }
 
 

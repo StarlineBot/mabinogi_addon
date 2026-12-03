@@ -51,6 +51,11 @@ def playable() -> tuple[Character, ...]:
     return tuple(c for c in ROSTER if not c.coming_soon)
 
 
+def by_key(key: str) -> Character | None:
+    """config 호감도·옷 key(= 목소리 팩 이름)로."""
+    return next((c for c in ROSTER if c.key == key), None)
+
+
 def by_pack(pack: str) -> Character | None:
     """그 목소리 팩의 캐릭터(없으면 None — 기본 녹음 등). 준비 중 캐릭터는 팩이 없어 걸리지 않음."""
     return next((c for c in playable() if c.pack == pack), None)

@@ -21,7 +21,7 @@ from .. import config, paths
 from ..character import motions, quests, roster
 from ..character.affinity import Affinity, Rules
 from ..character.brain import STANDING, Brain, Floor, profile_for
-from ..character.lines import BUFF_SLOT, MAX_CHARS, Line, Lines, Picker, read
+from ..character.lines import BUFF_SLOT, MAX_CHARS, Lines, Picker, read
 
 _log = logging.getLogger(__name__)
 LONG_AWAY_DAYS = 3
@@ -97,10 +97,8 @@ class CharacterController(QObject):
         self._erinn_night: bool | None = None   # 직전 확인 때 에린 밤이었는지(처음엔 모름 — 켜자마자 말하지 않음)
         self._erinn_said: dict[str, float] = {}  # 상황 → 마지막으로 말한 때(clock)
         self._cooking_said: float | None = None   # 요리 대사를 마지막으로 한 때(clock)
-        # 구간 퀘스트(기획 12-03 8절): 여러 줄 대사·완료 순서 — 남은 줄(Line)과 끼워 둔 일(함수, 'wait'를 돌려주면 그림 창이 닫힐 때까지)
-        self._queue: list = []
-        self._queue_note = ""
-        self._picture = None          # 완료 그림 창(떠 있는 동안 누름은 무시)
+        from .quest_talk import QuestTalk
+        self.talk = QuestTalk(self)   # 구간 퀘스트 대화(8절) — 여러 줄·완료 순서
         self._doze_counted = -1e18
         self._erinn_timer = QTimer(self)
         self._erinn_timer.setInterval(ERINN_CHECK_MS)
@@ -143,7 +141,7 @@ class CharacterController(QObject):
         self.character = roster.by_pack(config.load_voice_pack())
         self.affinity = self._load_affinity()
         self._stage = self._current_stage()  # 캐릭터를 바꾼 건 구간이 오른 게 아님
-        self._queue = []                      # 하던 퀘스트 대사는 그 캐릭터 것
+        self.talk.reset()                     # 하던 퀘스트 대사는 그 캐릭터 것
         self.sync_window()
         if self.affinity is not None and self.affinity.take_sulk():   # 떠났던 캐릭터로 돌아옴 → 서운함 한 줄
             config.save_character(affinity=(self.character.key, self.affinity.to_dict()))
@@ -475,15 +473,59 @@ class CharacterController(QObject):
             self._erinn_said[situation] = now
             self._say(line)
 
-    # ---- 구간 퀘스트(기획 12-03 — docs/pet-game-awareness-spec.md 8절·8-1절) ------------------------
+    # ---- 구간 퀘스트(기획 12-03 — docs/pet-game-awareness-spec.md 8절·8-1절) — 흐름은 quest_talk.QuestTalk ----------
     def _folder(self) -> str:
         return roster.folder(self.character) if self.character is not None else ""
+
+    # QuestTalk 말하는 쪽(host)
+    def talk_affinity(self):
+        return self.affinity
+
+    def talk_picker(self):
+        return self.picker()
+
+    def talk_folder(self) -> str:
+        return self._folder()
+
+    def talk_name(self) -> str:
+        return self.character.name if self.character is not None else ""
+
+    def talk_save(self) -> None:
+        self._save_affinity()
+
+    def talk_say(self, line, more: bool, note: str) -> None:
+        self._say(line, more=more, note=note)
+
+    def talk_wear(self, key: str) -> None:
+        """완료 순서 가운데 — 옷 해금 + 바로 입기(펫 창은 그 옷으로 다시)."""
+        if self.character is None:
+            return
+        config.save_character(outfit=(self.character.key, key))
+        self.outfit_changed(self.character.key)
+        self.affinity_changed.emit()   # 동행 탭 카드 옷도
+
+    def talk_claimed(self, _stage: int) -> None:
+        """끝내기로 구간이 오름 — 구간 오름 말은 퀘스트 흐름이 순서대로 하니 저장 때 따로 말하지 않게 먼저 맞춤."""
+        self._stage = self._current_stage()
+        if self.window is not None:
+            self._apply_motions(self.window)
+
+    def talk_motion(self, stage: int) -> None:
+        """구간 오름 새 모션 한 번(말풍선 뒤 서 있으면)."""
+        if self.window is None:
+            return
+        new = [m.key for m in self._motions() if m.stage == stage]
+        if new and new[0] in self.window.brain.motions:
+            self.window.brain.show_motion(new[0], self._clock())
+
+    def talk_refresh(self) -> None:
+        self._refresh_quest()
 
     def quest_state(self) -> str | None:
         """지금 캐릭터 퀘스트 표시 — 'offer'·'progress'·'done'·None."""
         if self.character is None or not self.character.has_pet:
             return None
-        return quests.state(self.affinity, self._folder())
+        return self.talk.state()
 
     def _refresh_quest(self, window=None) -> None:
         """펫 머리 위 ! ? 와 누름 = 퀘스트 켜고 끄기(여러 줄 대사가 남았거나 그림 창이 떠 있으면 표시는 숨김)."""
@@ -491,17 +533,20 @@ class CharacterController(QObject):
         if window is None:
             return
         state = self.quest_state()
-        busy = bool(self._queue) or self._picture is not None
+        busy = self.talk.busy()
         window.set_mark(None if busy else state)
         window.brain.quest_click = busy or state is not None
 
     def _quest(self):
-        if self.affinity is None:
-            return None
-        return quests.of(self._folder(), self.affinity.next_stage())
+        return self.talk.quest()
 
-    def _note(self) -> str:
-        return quests.progress_text(self.affinity, self._folder(), self.character.name) if self.character else ""
+    @property
+    def _queue(self) -> list:   # 테스트·진단용
+        return self.talk.queue
+
+    @property
+    def _picture(self):
+        return self.talk.picture
 
     def _count(self, kind: str) -> bool:
         """받은 퀘스트 칸 하나 셈(그 퀘스트에 그 칸이 있을 때만) → 저장·표시."""
@@ -514,121 +559,35 @@ class CharacterController(QObject):
         self._save_affinity()
         return True
 
+    def companion(self, key: str) -> bool:
+        """그 캐릭터가 함께하는 캐릭터이고 펫이 보임(동행 탭 부탁·추억이 펫으로 갈지)."""
+        return self.character is not None and self.character.key == key and self.pet_visible()
+
     def card_quest(self, key: str) -> bool:
-        """동행 탭 카드의 ! ? 누름 — 지금 캐릭터이고 펫이 보이면 펫을 누른 것과 같이. 했으면 True(아니면 탭이 안내)."""
-        if self.character is None or self.character.key != key or not self.pet_visible():
+        """동행 탭 카드의 ! ?·부탁 — 함께하는 캐릭터·펫이 보이면 펫을 누른 것과 같이. 했으면 True(아니면 탭이 카드 옆 말풍선)."""
+        if not self.companion(key):
             return False
         self.quest_click()
         return True
 
+    def card_memory(self, key: str, quest) -> bool:
+        """동행 탭 추억 — 함께하는 캐릭터·펫이 보이면 그림 3초 + 펫이 그 뒤 대사. 했으면 True."""
+        if not self.companion(key):
+            return False
+        return self.talk.replay(quest)
+
     def quest_click(self) -> None:
         """! → 받기 + quest_offer(여러 줄) · 회색 ? → quest_progress · 노란 ? → 끝내기(고마워 → 구간 오름) · 남은 줄 → 다음 줄."""
-        if self.affinity is None or self.window is None or self._picture is not None:
+        if self.affinity is None or self.window is None or self.talk.picture is not None:
             return
         now = self._clock()
         before = self.affinity.to_dict()
         self.affinity.poked(now, today())   # 누름은 그대로 25 퀘스트 '찔러 보기' + 행동 점수(짜증 셈은 없음)
         if self.affinity.to_dict() != before:
             self._save_affinity()
-        if self._queue:
-            self._advance()
-            return
-        state, quest, picker = self.quest_state(), self._quest(), self.picker()
-        if state is None or quest is None or picker is None:
+        if not self.talk.click():
             self._refresh_quest()
             self._say(self._pick("click_stand"))
-            return
-        stage = quest.stage
-        if state == "offer":
-            self.affinity.take()
-            self._save_affinity()
-            self._start(picker.quest("quest_offer", stage), note=self._note())
-        elif state == "progress":
-            self._start(picker.quest("quest_progress", stage), note=self._note())
-        else:
-            self._claim(quest, picker)
-
-    def _claim(self, quest, picker) -> None:
-        """노란 ? — 퀘스트 끝: 고마워 대사(여러 줄) → (옷·그림) → 구간 오름 대사·모션. 구간 오름 말은 이 순서로 하고
-        저장 때 따로 말하지 않게(_stage를 먼저 맞춤)."""
-        thanks = picker.quest("quest_thanks", quest.stage)
-        if not self.affinity.claim(quest.goals):
-            return
-        self._stage = self._current_stage()
-        if self.window is not None:
-            self._apply_motions(self.window)
-        self._save_affinity()
-        texts = ([thanks.text, *thanks.more] if thanks is not None else [])
-        items: list = [dataclasses.replace(thanks, text=t, more=()) for t in texts]
-        if quest.outfit or quest.picture:
-            items.insert(min(quest.reveal_after, len(items)), lambda q=quest: self._reveal(q))
-        if not quest.picture:   # 그림이 있는 퀘스트는 남은 대사가 구간 오름 말을 대신함(8-1절)
-            up = picker.stage_up(quest.stage)
-            if up is not None:
-                items.append(up)
-        items.append(lambda stage=quest.stage: self._stage_motion(stage))
-        self._queue = items
-        self._queue_note = ""
-        self._advance()
-
-    def _start(self, line, note: str = "") -> None:
-        """퀘스트 대사 시작 — 여러 줄이면 첫 줄 + ▼, 남은 줄은 누를 때마다."""
-        if line is None:
-            self._refresh_quest()
-            return
-        self._queue = [dataclasses.replace(line, text=t, more=()) for t in (line.text, *line.more)]
-        self._queue_note = note
-        self._advance()
-
-    def _advance(self) -> None:
-        """남은 것 하나 — 함수는 바로 하고('wait'면 그림 창이 닫힐 때까지 멈춤), 줄은 말함(뒤에 줄이 더 있으면 ▼).
-        마지막 줄 뒤에 함수만 남으면(구간 오름 모션) 그것도 바로."""
-        while self._queue:
-            item = self._queue.pop(0)
-            if callable(item):
-                if item() == "wait":
-                    break
-                continue
-            more = any(isinstance(i, Line) for i in self._queue)
-            self._say(item, more=more, note=self._queue_note)
-            while self._queue and not more:
-                if self._queue.pop(0)() == "wait":
-                    break
-            break
-        self._refresh_quest()
-
-    def _reveal(self, quest) -> str | None:
-        """완료 순서 가운데 — 옷 해금 + 바로 입기, 화면 가운데 그림 3초(닫히면 남은 대사). 그림을 띄웠으면 'wait'."""
-        if quest.outfit and self.character is not None:
-            config.save_character(outfit=(self.character.key, quest.outfit))
-            self.outfit_changed(self.character.key)
-            self.affinity_changed.emit()   # 동행 탭 카드 옷도
-        if not quest.picture:
-            return None
-        from PySide6.QtGui import QPixmap
-
-        from .quest_picture import QuestPicture
-        pixmap = QPixmap(str(paths.resource_dir() / quest.picture))
-        if pixmap.isNull():
-            return None
-        self._picture = QuestPicture(pixmap)
-        self._picture.closed.connect(self._picture_closed)
-        self._picture.start()
-        return "wait"
-
-    def _picture_closed(self) -> None:
-        picture, self._picture = self._picture, None
-        if picture is not None:
-            picture.deleteLater()
-        self._advance()
-
-    def _stage_motion(self, stage: int) -> None:
-        """구간 오름 새 모션 한 번(말풍선 뒤 서 있으면)."""
-        if self.window is None:
-            return
-        new = [m.key for m in self._motions() if m.stage == stage]
-        if new and new[0] in self.window.brain.motions:
-            self.window.brain.show_motion(new[0], self._clock())
 
     def cooking(self) -> None:
         """요리창이 열림 → '요리하는구나?' 한마디. 현실 10분에 한 번, 펫이 보이고 끌리는 중·말하는 중이 아닐 때만(건너뛴 건

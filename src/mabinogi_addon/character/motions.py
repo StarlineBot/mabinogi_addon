@@ -71,6 +71,26 @@ MOTIONS: dict[str, tuple[Motion, ...]] = {
 }
 
 
+# 동행 탭 '추억' 칸 이름(기획 12-03 8-2절)
+TITLES = {
+    "motion_water": "물 주기", "motion_wreath": "화관", "motion_sheep_doll": "양 인형", "motion_bubbles": "비눗방울",
+    "motion_grimoire": "마법서", "motion_float_sit": "공중 앉기", "motion_tidy": "옷매무새", "motion_tea": "차 한 잔",
+    "motion_bow": "인사", "motion_kneel": "무릎 꿇기", "motion_flame_shot": "손가락 불꽃", "motion_hat_magic": "모자 마술",
+}
+
+
+def title(m: Motion) -> str:
+    return TITLES.get(m.key, m.key)
+
+
+def poster(m: Motion) -> str:
+    """추억 칸 대표 장 — 오래 머무는 장(가장 긴 hold), 없으면 가운데 장."""
+    names = m.names()
+    if m.hold:
+        return names[max(m.hold, key=lambda h: h[1])[0]]
+    return names[len(names) // 2]
+
+
 # 착장(영상판 그림 없음)을 입었을 때 — 예전 시트 8장 모션(양인형 6번 2.1초: 사용자 11-26 '껴안고 있는 프레임이 좀 유지되어야')
 SHEET_MOTIONS: dict[str, tuple[Motion, ...]] = {
     "이안": (Motion(25, "motion_tidy", 8, None), Motion(75, "motion_tea", 6, (2, 4))),

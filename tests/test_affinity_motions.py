@@ -228,18 +228,21 @@ def test_creator_motion_buttons_play_now(app, tmp_path, monkeypatch):
     config.save_voice_pack("조용한 여성")
     config.save_character(pet=True)
     tab = ct.CharacterTab()
-    buttons = lambda: [b.text() for b in tab.motion_box.findChildren(QPushButton)]  # noqa: E731
-    assert tab.motion_box.isHidden() and buttons() == []          # 비제작자는 없음
+    dare = next(c for c in tab.cards if c.character.key == "조용한 여성")
+    assert dare.menu_button("test") is None                       # 비제작자는 시험(모션 바로 보기 포함) 없음
     tab.set_creator(True)
-    assert buttons() == ["♥ 25 모션", "♥ 75 모션"]
     ctrl = cc.CharacterController()
     ctrl.set_enabled(True)
     ctrl.start()
+    tab.companion_check = ctrl.companion
     tab.motion_requested.connect(ctrl.preview_motion)
+    tab.menu_pressed(dare, "test")                                # 모션 바로 보기는 시험 칸으로(8-2절)
+    buttons = lambda: [b.text() for b in tab.test_panel._motion_buttons]  # noqa: E731
+    assert buttons() == ["♥ 25 모션", "♥ 75 모션"] and all(b.isEnabled() for b in tab.test_panel._motion_buttons)
     try:
         brain = ctrl.window.brain
         brain.state, brain._goal = "stand", "roam"
-        next(b for b in tab.motion_box.findChildren(QPushButton) if b.text() == "♥ 75 모션").click()
+        next(b for b in tab.test_panel._motion_buttons if b.text() == "♥ 75 모션").click()
         assert brain.state == "motion" and brain.motion_key == "motion_bubbles"   # 75 해금 전이어도 바로
     finally:
         ctrl.shutdown()

@@ -375,6 +375,8 @@ class MainWindow(QMainWindow):
         self.character_tab.motion_requested.connect(self.character_tools.preview_motion)
         self.character_tools.affinity_changed.connect(self.character_tab.refresh)
         self.character_tab.quest_handler = self.character_tools.card_quest   # 카드 ! ? → 펫 퀘스트(기획 12-03 8절)
+        self.character_tab.memory_handler = self.character_tools.card_memory   # 카드 메뉴 추억 → 펫(8-2절)
+        self.character_tab.companion_check = self.character_tools.companion
         self.settings_tab.replay_tour.connect(self._replay_tour)
         self.settings_tab.theme_changed.connect(self._apply_tab_styles)
         # Keep the full editor width: one combat tab row, without a sidebar.
