@@ -4,7 +4,7 @@
 
 - docs/assets/pet-game-awareness/퀘스트표시/{느낌표,물음표_진행,물음표_완료}/00~40.png → assets/quest_marks/<kind>/00~40.webp
   + anchors.json(종류마다 꼬리 끝 x·y — 원본 px, 첫 장 기준. 화면에선 이 점을 머리 위·카드 얼굴 쪽에 맞춤)
-- docs/characters/assets/다래/다래해금.png(워터마크 없게 자른 1080×608) → assets/characters/다래/quest50.webp
+- docs/characters/assets/다래/다래해금.png(워터마크 없는 16:9 — 크기는 앱이 파일에서 읽음) → assets/characters/다래/quest50.webp
 """
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "docs" / "assets" / "pet-game-awareness" / "퀘스트표시"
 OUT = ROOT / "src" / "mabinogi_addon" / "assets" / "quest_marks"
 KINDS = {"offer": "느낌표", "progress": "물음표_진행", "done": "물음표_완료"}
-PICTURE_SRC = ROOT / "docs" / "characters" / "assets" / "다래" / "다래해금.png"   # 워터마크 없게 자른 판(8-1절, 1080×608)
+PICTURE_SRC = ROOT / "docs" / "characters" / "assets" / "다래" / "다래해금.png"   # 워터마크 없는 판(8-1절) — 바꿔 끼우면 이 스크립트만 다시
 PICTURE_OUT = ROOT / "src" / "mabinogi_addon" / "assets" / "characters" / "다래" / "quest50.webp"
 
 
