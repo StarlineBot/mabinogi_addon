@@ -1,303 +1,114 @@
 {
-  "version": "0.65.0",
+  "version": "0.65.1",
   "tests": [
-    "tests/test_alert_queue.py",
-    "tests/test_boss_tab.py",
-    "tests/test_buff_favorites_ui.py",
-    "tests/test_buff_gone_focus.py",
-    "tests/test_bundle_plugins.py",
     "tests/test_character.py",
-    "tests/test_creator_dialogue.py",
-    "tests/test_dialogue_display_policy.py",
-    "tests/test_dialogue_sound_ready.py",
-    "tests/test_erinn_time.py",
-    "tests/test_halo_live.py",
-    "tests/test_overlay_clock.py",
-    "tests/test_overlay_metrics.py",
-    "tests/test_pet_floor_space.py",
+    "tests/test_cooking.py",
     "tests/test_pet_game_lines.py",
-    "tests/test_pet_roam_in_game.py",
-    "tests/test_pet_window_probe.py",
     "tests/test_release_candidate.py",
     "tests/test_release_checks.py",
     "tests/test_release_notes.py",
     "tests/test_release_notes_trigger.py",
-    "tests/test_restart_after_apply.py",
-    "tests/test_startup_integration.py",
-    "tests/test_startup_timing.py",
-    "tests/test_stat_bars_stability.py",
     "tests/test_test_boundaries.py",
-    "tests/test_update_safety.py",
-    "tests/test_warn_gone.py",
     "tests/test_windows_ci.py"
   ],
   "coverage": {
-    "src/mabinogi_addon/__init__.py": {
-      "tests": [
-        "tests/test_restart_after_apply.py",
-        "tests/test_startup_integration.py",
-        "tests/test_startup_timing.py",
-        "tests/test_update_safety.py"
-      ],
-      "reason": "업데이트 안전(사용자 12-02 '실패하면 패치도 못 받는데 순서가 이상', QA 전달): QApplication 전 자기 점검(runtime_ok) — 깨졌고 방금 업데이트면 .old로 되돌려 다시 실행·그 버전 건너뜀(.skip), 아니면 Windows 메시지로 다시 받기 안내; .old 정리는 메인 창 뒤 10초; --self-check 실행 점검과 CI validate 단계 · 시작 단계 시간 한 줄(QA 12-02, 사용자 '집 와서 실행하는데 평소보다 오래 걸렸어'): 프로세스 생성→_main(풀기·검사)→QApplication→메인 창→표시 ms·버전·업데이트 직후·번들 파일 수를 app.log에"
-    },
-    "src/mabinogi_addon/system/updater.py": {
-      "tests": [
-        "tests/test_update_safety.py",
-        "tests/test_restart_after_apply.py"
-      ],
-      "reason": "업데이트 안전(사용자 12-02 '실패하면 패치도 못 받는데 순서가 이상', QA 전달): QApplication 전 자기 점검(runtime_ok) — 깨졌고 방금 업데이트면 .old로 되돌려 다시 실행·그 버전 건너뜀(.skip), 아니면 Windows 메시지로 다시 받기 안내; .old 정리는 메인 창 뒤 10초; --self-check 실행 점검과 CI validate 단계"
-    },
-    "src/mabinogi_addon/self_check.py": {
-      "tests": [
-        "tests/test_update_safety.py"
-      ],
-      "reason": "업데이트 안전(사용자 12-02 '실패하면 패치도 못 받는데 순서가 이상', QA 전달): QApplication 전 자기 점검(runtime_ok) — 깨졌고 방금 업데이트면 .old로 되돌려 다시 실행·그 버전 건너뜀(.skip), 아니면 Windows 메시지로 다시 받기 안내; .old 정리는 메인 창 뒤 10초; --self-check 실행 점검과 CI validate 단계"
-    },
-    ".github/workflows/windows.yml": {
-      "tests": [
-        "tests/test_update_safety.py",
-        "tests/test_windows_ci.py",
-        "tests/test_bundle_plugins.py"
-      ],
-      "reason": "validate에 exe --self-check 실행 단계(봉인 전, 30초)"
-    },
-    "tests/test_update_safety.py": {
-      "tests": [
-        "tests/test_update_safety.py"
-      ],
-      "reason": "업데이트 안전(사용자 12-02 '실패하면 패치도 못 받는데 순서가 이상', QA 전달): QApplication 전 자기 점검(runtime_ok) — 깨졌고 방금 업데이트면 .old로 되돌려 다시 실행·그 버전 건너뜀(.skip), 아니면 Windows 메시지로 다시 받기 안내; .old 정리는 메인 창 뒤 10초; --self-check 실행 점검과 CI validate 단계"
-    },
-    "src/mabinogi_addon/assets/release_notes.md": {
-      "tests": [
-        "tests/test_release_notes.py",
-        "tests/test_release_notes_trigger.py"
-      ],
-      "reason": "v0.65.0 노트(0.64.3 섹션 합침 — 게시 전) · 알림 차례로 · 에린 시각 인용 줄 뺌"
-    },
-    "packaging/release_checks.json": {
-      "tests": [
-        "tests/test_release_checks.py",
-        "tests/test_release_candidate.py",
-        "tests/test_windows_ci.py"
-      ],
-      "reason": "0.65.0 검사 경계(0.64.3 묶음 포함)"
-    },
-    "tests/test_release_checks.py": {
-      "tests": [
-        "tests/test_release_checks.py"
-      ],
-      "reason": "0.65.0 현재 경계 계약"
-    },
-    "src/mabinogi_addon/erinn_time.py": {
-      "tests": [
-        "tests/test_erinn_time.py"
-      ],
-      "reason": "에린 시각(기획 12-02 — docs/pet-game-awareness-spec.md 1절, 알파 계산만): erinn_time.py, 게임 위 정보 'erinn' 항목(현재 시각 뒤, 기본 꺼짐, 24시간·분까지) · ERINN_OFFSET_SECONDS 45(사용자 12-02 실측 — 게임보다 현실 45초 늦음) · 사용자 12-02 (나): 게임 위 정보에서 에린 시각 항목 뺌 — 계산(erinn_hm·보정 45초)·is_night만 앱 안에(나중에 대사 낮밤용)"
-    },
-    "src/mabinogi_addon/ui/optimization_controller.py": {
-      "tests": [
-        "tests/test_erinn_time.py",
-        "tests/test_overlay_clock.py"
-      ],
-      "reason": "사용자 12-02 (나): 게임 위 정보에서 에린 시각 항목 뺌 — 계산(erinn_hm·보정 45초)·is_night만 앱 안에(나중에 대사 낮밤용)"
-    },
-    "src/mabinogi_addon/ui/optimization_panel.py": {
-      "tests": [
-        "tests/test_overlay_metrics.py"
-      ],
-      "reason": "사용자 12-02 (나): 게임 위 정보에서 에린 시각 항목 뺌 — 계산(erinn_hm·보정 45초)·is_night만 앱 안에(나중에 대사 낮밤용)"
-    },
-    "tests/test_erinn_time.py": {
-      "tests": [
-        "tests/test_erinn_time.py"
-      ],
-      "reason": "에린 시각(기획 12-02 — docs/pet-game-awareness-spec.md 1절, 알파 계산만): erinn_time.py, 게임 위 정보 'erinn' 항목(현재 시각 뒤, 기본 꺼짐, 24시간·분까지) · 12-02 실측 고정, 10-30 자료는 보정 0 기준"
-    },
-    "tests/test_overlay_metrics.py": {
-      "tests": [
-        "tests/test_overlay_metrics.py"
-      ],
-      "reason": "사용자 12-02 (나): 게임 위 정보에서 에린 시각 항목 뺌 — 계산(erinn_hm·보정 45초)·is_night만 앱 안에(나중에 대사 낮밤용)"
-    },
-    "src/mabinogi_addon/character/brain.py": {
-      "tests": [
-        "tests/test_pet_roam_in_game.py",
-        "tests/test_character.py"
-      ],
-      "reason": "보스 없으면 게임 중에도 돌아다니기(기획 12-02 — 2절): brain.boss(None 모름=구석·False 돌아다님·True 구석), 진짜 게임 전환 대사, 같이 게임하기 시간 돌아다닐 때도, 펫 창 바닥 = 단축바 자리만, 보스 탭 presence_known·소비자"
-    },
-    "src/mabinogi_addon/ui/pet_window.py": {
-      "tests": [
-        "tests/test_pet_floor_space.py",
-        "tests/test_pet_roam_in_game.py",
-        "tests/test_pet_window_probe.py",
-        "tests/test_pet_game_lines.py"
-      ],
-      "reason": "보스 없으면 게임 중에도 돌아다니기(기획 12-02 — 2절): brain.boss(None 모름=구석·False 돌아다님·True 구석), 진짜 게임 전환 대사, 같이 게임하기 시간 돌아다닐 때도, 펫 창 바닥 = 단축바 자리만, 보스 탭 presence_known·소비자 · 게임이 앞일 때 본 보스 상태 기억 — 게임 창이 바닥을 덮은 채 다른 모니터 조작 시 보스 없음이면 계속 돌아다님(QA 12-02 후보 실측) · talking() — 말풍선이 떠 있는지(에린 대사 건너뛰기)"
-    },
     "src/mabinogi_addon/ui/character_controller.py": {
       "tests": [
-        "tests/test_pet_roam_in_game.py",
-        "tests/test_character.py",
-        "tests/test_pet_game_lines.py"
+        "tests/test_pet_game_lines.py",
+        "tests/test_character.py"
       ],
-      "reason": "보스 없으면 게임 중에도 돌아다니기(기획 12-02 — 2절): brain.boss(None 모름=구석·False 돌아다님·True 구석), 진짜 게임 전환 대사, 같이 게임하기 시간 돌아다닐 때도, 펫 창 바닥 = 단축바 자리만, 보스 탭 presence_known·소비자 · 게임 상황 대사(기획 12-02 — docs/pet-game-awareness-spec.md 5절): 에린 18:00·06:00 한마디(현실 2시간에 한 번, 서 있거나 돌아다닐 때만 — 보스 구석·끌림·말하는 중이면 건너뜀), 사라짐 경고 버프가 빠져 소리가 날 때 '{buff} 빠졌어'(두 개면 A·B, 30자 넘으면 첫 이름), 체력바 경고 소리가 실제로 나기 시작할 때 그 바(low_hp·low_mp·low_sta) 말풍선 — 그 캐릭터 녹음이면 녹음 문장 우선"
+      "reason": "요리 대사(기획 12-03 — pet-game-awareness-spec 7절): cooking() — 현실 10분에 한 번, 펫이 보이고 끌리는 중·말하는 중이 아닐 때만(건너뛴 건 미루지 않음, 앉아 있으면 말풍선만)"
     },
-    "src/mabinogi_addon/ui/boss_tab.py": {
+    "src/mabinogi_addon/ui/cooking_tab.py": {
       "tests": [
-        "tests/test_boss_tab.py",
-        "tests/test_pet_roam_in_game.py"
+        "tests/test_pet_game_lines.py",
+        "tests/test_cooking.py"
       ],
-      "reason": "보스 없으면 게임 중에도 돌아다니기(기획 12-02 — 2절): brain.boss(None 모름=구석·False 돌아다님·True 구석), 진짜 게임 전환 대사, 같이 게임하기 시간 돌아다닐 때도, 펫 창 바닥 = 단축바 자리만, 보스 탭 presence_known·소비자"
+      "reason": "cooking_opened 신호 — 자동 찾기 결과가 닫힘/찾기 전 → 찾음으로 바뀌는 순간(요리 바를 켰을 때만 돎)"
     },
     "src/mabinogi_addon/ui/main_window.py": {
       "tests": [
-        "tests/test_pet_roam_in_game.py",
         "tests/test_pet_game_lines.py"
       ],
-      "reason": "보스 없으면 게임 중에도 돌아다니기(기획 12-02 — 2절): brain.boss(None 모름=구석·False 돌아다님·True 구석), 진짜 게임 전환 대사, 같이 게임하기 시간 돌아다닐 때도, 펫 창 바닥 = 단축바 자리만, 보스 탭 presence_known·소비자 · buff_controller.on_gone → character_tools.buff_gone(표시 이름)"
-    },
-    "tests/test_pet_roam_in_game.py": {
-      "tests": [
-        "tests/test_pet_roam_in_game.py"
-      ],
-      "reason": "보스 없으면 게임 중에도 돌아다니기(기획 12-02 — 2절): brain.boss(None 모름=구석·False 돌아다님·True 구석), 진짜 게임 전환 대사, 같이 게임하기 시간 돌아다닐 때도, 펫 창 바닥 = 단축바 자리만, 보스 탭 presence_known·소비자"
-    },
-    "src/mabinogi_addon/startup_timing.py": {
-      "tests": [
-        "tests/test_startup_timing.py"
-      ],
-      "reason": "시작 단계 시간 한 줄(QA 12-02, 사용자 '집 와서 실행하는데 평소보다 오래 걸렸어'): 프로세스 생성→_main(풀기·검사)→QApplication→메인 창→표시 ms·버전·업데이트 직후·번들 파일 수를 app.log에"
-    },
-    "tests/test_startup_timing.py": {
-      "tests": [
-        "tests/test_startup_timing.py"
-      ],
-      "reason": "시작 단계 시간 한 줄(QA 12-02, 사용자 '집 와서 실행하는데 평소보다 오래 걸렸어'): 프로세스 생성→_main(풀기·검사)→QApplication→메인 창→표시 ms·버전·업데이트 직후·번들 파일 수를 app.log에"
-    },
-    "src/mabinogi_addon/ui/notifier.py": {
-      "tests": [
-        "tests/test_alert_queue.py",
-        "tests/test_dialogue_sound_ready.py",
-        "tests/test_test_boundaries.py"
-      ],
-      "reason": "알림 소리 줄 세우기(QA 12-02, 사용자 '대사가 겹칠 때 우르르' → '줄 세우기'): notifier 전역 줄 — 재생 중 알림이 끝나면 다음, 말풍선은 재생 시작 때, 5초 넘게 기다리면 버림, 같은 파일 하나, 미리듣기(preview·now=True)·잡담(queued=False)은 줄 밖"
-    },
-    "src/mabinogi_addon/ui/creator_dialogue.py": {
-      "tests": [
-        "tests/test_creator_dialogue.py",
-        "tests/test_dialogue_display_policy.py"
-      ],
-      "reason": "알림 소리 줄 세우기(QA 12-02, 사용자 '대사가 겹칠 때 우르르' → '줄 세우기'): notifier 전역 줄 — 재생 중 알림이 끝나면 다음, 말풍선은 재생 시작 때, 5초 넘게 기다리면 버림, 같은 파일 하나, 미리듣기(preview·now=True)·잡담(queued=False)은 줄 밖"
-    },
-    "src/mabinogi_addon/ui/halo_capture_section.py": {
-      "tests": [
-        "tests/test_halo_live.py"
-      ],
-      "reason": "알림 소리 줄 세우기(QA 12-02, 사용자 '대사가 겹칠 때 우르르' → '줄 세우기'): notifier 전역 줄 — 재생 중 알림이 끝나면 다음, 말풍선은 재생 시작 때, 5초 넘게 기다리면 버림, 같은 파일 하나, 미리듣기(preview·now=True)·잡담(queued=False)은 줄 밖"
-    },
-    "src/mabinogi_addon/ui/party_tab.py": {
-      "tests": [
-        "tests/test_alert_queue.py"
-      ],
-      "reason": "알림 소리 줄 세우기(QA 12-02, 사용자 '대사가 겹칠 때 우르르' → '줄 세우기'): notifier 전역 줄 — 재생 중 알림이 끝나면 다음, 말풍선은 재생 시작 때, 5초 넘게 기다리면 버림, 같은 파일 하나, 미리듣기(preview·now=True)·잡담(queued=False)은 줄 밖"
-    },
-    "tests/test_alert_queue.py": {
-      "tests": [
-        "tests/test_alert_queue.py"
-      ],
-      "reason": "알림 소리 줄 세우기(QA 12-02, 사용자 '대사가 겹칠 때 우르르' → '줄 세우기'): notifier 전역 줄 — 재생 중 알림이 끝나면 다음, 말풍선은 재생 시작 때, 5초 넘게 기다리면 버림, 같은 파일 하나, 미리듣기(preview·now=True)·잡담(queued=False)은 줄 밖"
-    },
-    "tests/conftest.py": {
-      "tests": [
-        "tests/test_alert_queue.py",
-        "tests/test_halo_live.py"
-      ],
-      "reason": "알림 소리 줄 세우기(QA 12-02, 사용자 '대사가 겹칠 때 우르르' → '줄 세우기'): notifier 전역 줄 — 재생 중 알림이 끝나면 다음, 말풍선은 재생 시작 때, 5초 넘게 기다리면 버림, 같은 파일 하나, 미리듣기(preview·now=True)·잡담(queued=False)은 줄 밖"
-    },
-    "tests/test_halo_live.py": {
-      "tests": [
-        "tests/test_halo_live.py"
-      ],
-      "reason": "알림 소리 줄 세우기(QA 12-02, 사용자 '대사가 겹칠 때 우르르' → '줄 세우기'): notifier 전역 줄 — 재생 중 알림이 끝나면 다음, 말풍선은 재생 시작 때, 5초 넘게 기다리면 버림, 같은 파일 하나, 미리듣기(preview·now=True)·잡담(queued=False)은 줄 밖"
-    },
-    "tests/test_dialogue_sound_ready.py": {
-      "tests": [
-        "tests/test_dialogue_sound_ready.py"
-      ],
-      "reason": "알림 소리 줄 세우기(QA 12-02, 사용자 '대사가 겹칠 때 우르르' → '줄 세우기'): notifier 전역 줄 — 재생 중 알림이 끝나면 다음, 말풍선은 재생 시작 때, 5초 넘게 기다리면 버림, 같은 파일 하나, 미리듣기(preview·now=True)·잡담(queued=False)은 줄 밖"
+      "reason": "cooking_tab.cooking_opened → character_tools.cooking"
     },
     "src/mabinogi_addon/character/lines.py": {
       "tests": [
         "tests/test_pet_game_lines.py",
         "tests/test_character.py"
       ],
-      "reason": "새 상황 키 6개(erinn_night·erinn_dawn·buff_gone·low_hp·low_mp·low_sta)와 {buff} 자리"
+      "reason": "상황 키 cooking"
+    },
+    "src/mabinogi_addon/assets/release_notes.md": {
+      "tests": [
+        "tests/test_release_notes.py",
+        "tests/test_release_checks.py",
+        "tests/test_release_notes_trigger.py"
+      ],
+      "reason": "v0.65.1 노트 — 요리 한 줄"
+    },
+    "packaging/release_checks.json": {
+      "tests": [
+        "tests/test_release_checks.py",
+        "tests/test_release_candidate.py",
+        "tests/test_windows_ci.py",
+        "tests/test_test_boundaries.py"
+      ],
+      "reason": "0.65.1 검사 경계 · 후보·Windows CI·테스트 경계 계약"
+    },
+    "tests/test_release_checks.py": {
+      "tests": [
+        "tests/test_release_checks.py"
+      ],
+      "reason": "0.65.1 현재 경계 계약"
+    },
+    "tests/test_pet_game_lines.py": {
+      "tests": [
+        "tests/test_pet_game_lines.py"
+      ],
+      "reason": "요리 대사 테스트(10분 제한·건너뜀·앉음·신호·연결·펫 꺼짐)"
     },
     "src/mabinogi_addon/assets/characters/Starline/lines.json": {
       "tests": [
         "tests/test_pet_game_lines.py",
         "tests/test_character.py"
       ],
-      "reason": "게임 상황 대사 6상황 × 2줄(명세 5절 표 그대로)"
+      "reason": "요리 대사 2줄(명세 7절 표)"
     },
     "src/mabinogi_addon/assets/characters/다래/lines.json": {
       "tests": [
         "tests/test_pet_game_lines.py",
         "tests/test_character.py"
       ],
-      "reason": "게임 상황 대사 6상황 × 2줄(명세 5절 표 그대로)"
+      "reason": "요리 대사 2줄(명세 7절 표)"
     },
     "src/mabinogi_addon/assets/characters/레나/lines.json": {
       "tests": [
         "tests/test_pet_game_lines.py",
         "tests/test_character.py"
       ],
-      "reason": "게임 상황 대사 6상황 × 2줄(명세 5절 표 그대로)"
+      "reason": "요리 대사 2줄(명세 7절 표)"
     },
     "src/mabinogi_addon/assets/characters/아리아/lines.json": {
       "tests": [
         "tests/test_pet_game_lines.py",
         "tests/test_character.py"
       ],
-      "reason": "게임 상황 대사 6상황 × 2줄(명세 5절 표 그대로)"
+      "reason": "요리 대사 2줄(명세 7절 표)"
     },
     "src/mabinogi_addon/assets/characters/이안/lines.json": {
       "tests": [
         "tests/test_pet_game_lines.py",
         "tests/test_character.py"
       ],
-      "reason": "게임 상황 대사 6상황 × 2줄(명세 5절 표 그대로)"
+      "reason": "요리 대사 2줄(명세 7절 표)"
     },
     "src/mabinogi_addon/assets/characters/시엘/lines.json": {
       "tests": [
         "tests/test_pet_game_lines.py",
         "tests/test_character.py"
       ],
-      "reason": "게임 상황 대사 6상황 × 2줄(명세 5절 표 그대로)"
-    },
-    "src/mabinogi_addon/ui/buff_controller.py": {
-      "tests": [
-        "tests/test_pet_game_lines.py",
-        "tests/test_warn_gone.py",
-        "tests/test_buff_gone_focus.py"
-      ],
-      "reason": "사라짐 소리 뒤 on_gone(확정 id) — 동행 말풍선"
-    },
-    "src/mabinogi_addon/ui/stat_bars_tab.py": {
-      "tests": [
-        "tests/test_pet_game_lines.py",
-        "tests/test_stat_bars_stability.py"
-      ],
-      "reason": "체력바 경고 알림 id를 바별 low_hp·low_mp·low_sta로(같은 파일·소리 한 번·회복 전까지 한 번 그대로)"
-    },
-    "src/mabinogi_addon/ui/buff_tab.py": {
-      "tests": [
-        "tests/test_pet_game_lines.py",
-        "tests/test_buff_favorites_ui.py"
-      ],
-      "reason": "bubble_name — 동행 말풍선용 버프 이름은 사용자 이름·한글 이름만(영어 코드명이면 None → '버프', QA 12-02 반려)"
+      "reason": "요리 대사 2줄(명세 7절 표)"
     }
   }
 }
