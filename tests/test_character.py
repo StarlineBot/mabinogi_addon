@@ -2037,10 +2037,10 @@ def test_drawer_open_click_wears_and_locked_only_notices(app, cfg):
     tab.open_drawer(lena)
     assert tab.drawer.isVisible() and [c.outfit.key for c in tab.drawer.cells] == ["lab", "red_dress"]
     assert [c.unlocked for c in tab.drawer.cells] == [True, False]
-    assert [c.caption() for c in tab.drawer.cells] == ["♥ 50 · 입을 수 있음", "♥ 150"]
+    assert [c.caption() for c in tab.drawer.cells] == ["1차 · 입을 수 있음", "2차"]   # 호감도 숫자 대신 차수(사용자 12-04)
     locked = tab.drawer.cells[1]
     locked.picked.emit(locked.outfit)
-    assert config.load_outfit("화난 여성") == "" and changed == [] and tab.drawer.notice == "호감도 150에서 열려요"
+    assert config.load_outfit("화난 여성") == "" and changed == [] and tab.drawer.notice == "2차 옷은 더 친해지면 열려요"
     old_art = lena._art.cacheKey()
     tab.drawer.cells[0].picked.emit(tab.drawer.cells[0].outfit)
     assert config.load_outfit("화난 여성") == "lab" and changed == ["화난 여성"]

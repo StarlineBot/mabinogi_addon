@@ -161,3 +161,41 @@ def test_test_panel_arrange_restore_exact_even_after_restart_and_creator_only(ap
     tab2.set_creator(False)
     dare2 = next(c for c in tab2.cards if c.character.key == DARE)
     assert dare2.menu_button("test") is None
+
+
+# ---- 호감도 숫자 대신 차수(사용자 12-04 '차수로 — 모션끼리 1차 2차, 옷끼리 1차 2차') ----
+_NUMBERS = ("25", "50", "75", "100", "149", "150")
+
+
+@pytest.mark.parametrize("folder", ["다래", "레나", "아리아", "이안", "시엘", "Starline"])
+def test_memory_labels_are_orders_without_affinity_numbers(folder):
+    for value, cleared in ((0, 0), (60, 2), (150, 4)):
+        items = memories.memories(folder, aff.Affinity.load({"rules": 2, "value": value, "cleared": cleared}))
+        pictures = [m for m in items if m.kind == "picture"]
+        shown_motions = [m for m in items if m.kind == "motion"]
+        assert [m.order for m in pictures] == list(range(1, len(pictures) + 1))      # 그림·옷끼리 1, 2(있는 것만)
+        assert [m.order for m in shown_motions] == list(range(1, len(shown_motions) + 1))   # 모션끼리 따로 1, 2
+        for m in items:
+            text = m.sub + m.locked_text()
+            assert not any(n in text for n in _NUMBERS), (folder, m)
+            want = "그림·이야기" if m.kind == "picture" and m.unlocked else (
+                f"{m.order}차" if m.kind == "picture" else f"{m.order}차 모션")
+            assert m.sub == want
+        assert all(m.locked_text() == f"{m.order}차 {'옷' if m.kind == 'picture' else '모션'}은 더 친해지면 열려요"
+                   for m in items)
+    ciel = memories.memories("시엘", aff.Affinity.load({"rules": 2, "value": 0}))
+    if folder == "시엘":   # 150 그림(니트 머플러) 전 — 그림 칸은 1차 하나, 모션은 1·2차
+        assert [(m.kind, m.order) for m in ciel] == [("picture", 1), ("motion", 1), ("motion", 2)]
+
+
+def test_memory_locked_cell_tooltip_and_drawer_captions_use_orders(app, cfg):
+    tab, cards = _tab(cfg, {DARE: {"rules": 2, "value": 30, "cleared": 1}})
+    dare = cards["다래"]
+    tab.menu_pressed(dare, "memory")
+    cells = tab.panels["memory"].cells
+    assert [c.toolTip() for c in cells if not c.item.unlocked] == [
+        "1차 옷은 더 친해지면 열려요", "2차 모션은 더 친해지면 열려요", "2차 옷은 더 친해지면 열려요"]
+    tab.menu_pressed(dare, "wardrobe")
+    captions = [c.caption() for c in tab.drawer.cells]
+    assert captions == ["1차", "2차"] and [c.locked_text() for c in tab.drawer.cells] == [
+        "1차 옷은 더 친해지면 열려요", "2차 옷은 더 친해지면 열려요"]

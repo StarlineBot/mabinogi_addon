@@ -552,19 +552,25 @@ class OutfitCell(QWidget):
         super().__init__(parent)
         self.outfit = outfit
         self.unlocked = unlocked
+        self.folder = roster.folder(character)
         art = card_pixmap(character, outfit.key)
         self._art = art if unlocked or art.isNull() else _gray(art)
         self.setFixedSize(CELL_W, CELL_H + CAPTION_H)
         self.setCursor(Qt.CursorShape.PointingHandCursor if unlocked else Qt.CursorShape.ForbiddenCursor)
         self.setToolTip("" if unlocked else self.locked_text())
 
+    def order(self) -> int:
+        """옷 차수(사용자 12-04 — 호감도 숫자 대신): 기본 옷을 뺀 그 캐릭터 착장 순서 1, 2."""
+        levels = sorted(o.level for o in outfits.of(self.folder) if o.level > 0)
+        return levels.index(self.outfit.level) + 1 if self.outfit.level in levels else 0
+
     def caption(self) -> str:
         if self.outfit.level == 0:
             return "기본"
-        return f"♥ {self.outfit.level} · 입을 수 있음" if self.unlocked else f"♥ {self.outfit.level}"
+        return f"{self.order()}차 · 입을 수 있음" if self.unlocked else f"{self.order()}차"
 
     def locked_text(self) -> str:
-        return f"호감도 {self.outfit.level}에서 열려요"
+        return f"{self.order()}차 옷은 더 친해지면 열려요"
 
     def mouseReleaseEvent(self, event) -> None:  # noqa: N802
         if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.position().toPoint()):
@@ -1044,7 +1050,7 @@ class CharacterTab(QWidget):
     # ---- 추억 ----
     def _memory_picked(self, card: CharacterCard, item) -> None:
         if not item.unlocked:
-            QToolTip.showText(QCursor.pos(), f"호감도 {item.stage}에서 열려요", self)
+            QToolTip.showText(QCursor.pos(), item.locked_text(), self)
             return
         if item.kind == "motion":
             if not self._companion(card.character):
