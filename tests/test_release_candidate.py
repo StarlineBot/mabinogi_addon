@@ -341,6 +341,19 @@ def test_wrong_embedded_exe_version_never_seals(bundle,tmp_path,version):
     assert not output.exists()
 
 
+def test_exe_limit_fits_0_66_0_and_rejects_over_400_mib(bundle,tmp_path):
+    # 0.66.0 exe 335,316,756 B(300 MiB 넘어 후보 실패, QA 12-04) → 한도 400 MiB
+    assert c.MAX_BYTES == 400*1024*1024 and 335_316_756 <= c.MAX_BYTES
+    root,_,_,_ = bundle
+    exe = root/'dist/mabinogi-addon.exe'
+    with exe.open('r+b') as f:
+        f.truncate(c.MAX_BYTES+1)            # 빈 공간 파일(디스크는 거의 안 씀)
+    output = tmp_path/'too-big'
+    with pytest.raises(ValueError,match='exe missing or oversized'):
+        c.seal(root,output,SHA,'0.6.0',123,2,REPO,read_version=lambda _:'0.6.0')
+    assert not output.exists()
+
+
 def test_expanded_payload_limit_is_enforced(bundle,monkeypatch):
     _,folder,manifest,context=bundle
     # Even when every listed file fits exactly, the manifest itself must fit too.

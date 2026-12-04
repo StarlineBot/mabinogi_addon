@@ -12,7 +12,7 @@ import subprocess
 import urllib.request
 import xml.etree.ElementTree as ET
 
-MAX_BYTES = 300 * 1024 * 1024   # 0.57.0: 캐릭터 그림이 늘어 exe ≈ 211MB(200 MiB 넘음, QA 11-25)
+MAX_BYTES = 400 * 1024 * 1024   # 0.66.0: 영상판 옷(시엘 후드 코트·이안 조끼)·퀘스트 그림으로 exe ≈ 335MB(300 MiB 넘음, QA 12-04). 0.57.0 211MB
 TTL = timedelta(days=1)
 PROFILE = 'release-features-windows-smoke-v2'
 REQUIRED_JOBS = {
