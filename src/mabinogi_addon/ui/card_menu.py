@@ -262,7 +262,7 @@ class MemoryCell(QWidget):
         self.setCursor(Qt.CursorShape.PointingHandCursor if item.unlocked and not self.dim
                        else Qt.CursorShape.ForbiddenCursor)
         if not item.unlocked:
-            self.setToolTip(f"호감도 {item.stage}에서 열려요")
+            self.setToolTip(item.locked_text())
         elif self.dim:
             self.setToolTip(NOT_COMPANION)
 
