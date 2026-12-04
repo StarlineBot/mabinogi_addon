@@ -25,7 +25,10 @@ def test_required_plugins_listed():
     assert set(b.REQUIRED_BUNDLE) == {
         "PySide6/plugins/platforms/qwindows.dll", "PySide6/plugins/imageformats/qwebp.dll",
         "PySide6/plugins/styles/qmodernwindowsstyle.dll", "PySide6/plugins/tls/qschannelbackend.dll",
-        "PySide6/plugins/multimedia/windowsmediaplugin.dll"}
+        "PySide6/plugins/multimedia/windowsmediaplugin.dll",
+        # 0.66.0 크기 줄이기 안전장치 — 앱이 실제로 쓰는 핵심(소리·cv2·블랙박스·라이선스 소스)
+        "PySide6/plugins/multimedia/ffmpegmediaplugin.dll", "PySide6/Qt6Multimedia.dll", "cv2/cv2.pyd",
+        "blackbox/ffmpeg.exe", "blackbox/mabinogi_blackbox.dll", "blackbox/corresponding-source.zip"}
 
 
 def test_missing_bundle_fails_when_any_plugin_is_missing():
@@ -35,7 +38,7 @@ def test_missing_bundle_fails_when_any_plugin_is_missing():
     assert b.missing_bundle([n.upper() for n in good]) == []          # 대소문자 무관
     assert b.missing_bundle(b.REQUIRED_BUNDLE) == []                    # / 구분자도
     no_plugins = [n for n in good if "plugins" not in n]                # 0.64.1 exe 모양(plugins 0개)
-    assert b.missing_bundle(no_plugins) == list(b.REQUIRED_BUNDLE)
+    assert b.missing_bundle(no_plugins) == [n for n in b.REQUIRED_BUNDLE if "plugins" in n]
     one_off = [n for n in good if "qwindows" not in n]
     assert b.missing_bundle(one_off) == ["PySide6/plugins/platforms/qwindows.dll"]
 

@@ -32,6 +32,32 @@ OPTIONS = shlex.split("""
 """)
 
 
+# 0.66.0(사용자 12-04, exe 크기 줄이기 — 'B' 후보): 앱이 쓰지 않는 것만 뺀다. 근거 — 코드 검색(cv2는 imdecode·matchTemplate만,
+# VideoCapture/VideoWriter 없음 · QOpenGL·Qt Quick/QML·PDF 없음, PySide6.QtQuick/QtQml/QtPdf는 위에서 이미 제외)과
+# 0.65.0 exe 안 DLL·pyd 184개의 가져오기 표(PE import·delay import)에서 아래 이름을 가져오는 남은 파일 0개.
+# opengl32sw: Qt의 소프트웨어 OpenGL 대체(OpenGL 화면에만 씀) — 이 앱 창은 모두 래스터(QPainter)라 원격 데스크톱·구형 GPU에서도 영향 없음.
+# 라이선스 소스(blackbox/corresponding-source.zip)·블랙박스 ffmpeg·Qt 소리(ffmpeg 플러그인·avcodec)·tcl/tk(시작 화면)·mfc(win32ui 캡처)는 그대로.
+DROP_BUNDLE = (
+    "cv2/opencv_videoio_ffmpeg*.dll",                       # OpenCV 영상 입출력(안 씀) ≈13MB
+    "PySide6/opengl32sw.dll",                               # 소프트웨어 OpenGL ≈7.7MB
+    "PySide6/Qt6Pdf.dll", "PySide6/plugins/imageformats/qpdf.dll",
+    "PySide6/plugins/platforminputcontexts/qtvirtualkeyboardplugin.dll", "PySide6/Qt6VirtualKeyboard.dll",
+    "PySide6/Qt6Quick.dll", "PySide6/Qt6Qml.dll", "PySide6/Qt6QmlModels.dll", "PySide6/Qt6QmlMeta.dll",
+    "PySide6/Qt6QmlWorkerScript.dll",                       # 위 가상 키보드 플러그인만 끌어오던 Qt Quick/QML
+    "PySide6/plugins/platforms/qdirect2d.dll", "PySide6/plugins/platforms/qminimal.dll",
+    "PySide6/plugins/generic/qtuiotouchplugin.dll",
+    "PySide6/plugins/imageformats/qtiff.dll", "PySide6/plugins/imageformats/qicns.dll",
+    "PySide6/plugins/imageformats/qtga.dll", "PySide6/plugins/imageformats/qwbmp.dll",
+)
+
+
+def dropped(name) -> bool:
+    """exe 안 항목 이름(구분자 / 또는 \\, 대소문자 무관)이 DROP_BUNDLE에 걸리는지."""
+    import fnmatch
+    name = str(name).replace("\\", "/").lower()
+    return any(fnmatch.fnmatchcase(name, pattern.lower()) for pattern in DROP_BUNDLE)
+
+
 def build_command():
     """Canonical CLI settings, converted to an extended spec by build()."""
     return [sys.executable, "-m", "PyInstaller", *OPTIONS]
@@ -63,6 +89,26 @@ def extend_spec(spec: Path, root: Path) -> None:
     call.keywords.append(ast.keyword(arg="minify_script", value=ast.Constant(False)))
     # 0.55.8(사용자 11-24): 실행 안 된 줄 알고 여러 번 켜는 일 — 압축 푸는 시작 화면을 다시 맨 위(0.40.0에 껐던 것)
     call.keywords.append(ast.keyword(arg="always_on_top", value=ast.Constant(True)))
+    analysis = [
+        index
+        for index, node in enumerate(tree.body)
+        if isinstance(node, ast.Assign)
+        and [getattr(t, "id", None) for t in node.targets] == ["a"]
+        and isinstance(node.value, ast.Call)
+        and getattr(node.value.func, "id", None) == "Analysis"
+    ]
+    if len(analysis) != 1:
+        raise RuntimeError("PyInstaller generated Analysis spec contract changed")
+    drop = ast.parse(
+        "import fnmatch as _fnmatch\n"
+        f"_DROP = {[p.lower() for p in DROP_BUNDLE]!r}\n"
+        "def _keep(entry):\n"
+        "    name = str(entry[0]).replace('\\\\', '/').lower()\n"
+        "    return not any(_fnmatch.fnmatchcase(name, p) for p in _DROP)\n"
+        "a.binaries = [e for e in a.binaries if _keep(e)]\n"
+        "a.datas = [e for e in a.datas if _keep(e)]\n"
+    ).body
+    tree.body[analysis[0] + 1:analysis[0] + 1] = drop
     spec.write_text(preamble + ast.unparse(tree) + "\n", encoding="utf-8")
 
 
@@ -128,6 +174,13 @@ REQUIRED_BUNDLE = (
     "PySide6/plugins/styles/qmodernwindowsstyle.dll",
     "PySide6/plugins/tls/qschannelbackend.dll",
     "PySide6/plugins/multimedia/windowsmediaplugin.dll",
+    # 0.66.0(크기 줄이기와 함께): 앱이 실제로 쓰는 핵심 — 알림 mp3(Qt ffmpeg 소리), 화면 판독(cv2), 블랙박스·라이선스 소스
+    "PySide6/plugins/multimedia/ffmpegmediaplugin.dll",
+    "PySide6/Qt6Multimedia.dll",
+    "cv2/cv2.pyd",
+    "blackbox/ffmpeg.exe",
+    "blackbox/mabinogi_blackbox.dll",
+    "blackbox/corresponding-source.zip",
 )
 
 
@@ -144,9 +197,33 @@ def bundled_names(exe: Path) -> list[str]:
 
 
 def verify_bundle(exe: Path) -> None:
-    missing = missing_bundle(bundled_names(exe))
+    names = bundled_names(exe)
+    missing = missing_bundle(names)
     if missing:
-        raise RuntimeError(f"exe에 Qt 플러그인이 빠졌어요(켜지지 않는 exe): {missing}")
+        raise RuntimeError(f"exe에 필수 파일이 빠졌어요(켜지지 않는 exe): {missing}")
+    left = [n for n in names if dropped(n)]
+    if left:
+        raise RuntimeError(f"빼기로 한 파일이 exe에 남았어요(spec 거르기가 안 먹음): {left}")
+
+
+GROUPS = (("characters", "assets/characters/"), ("assets", "assets/"), ("PySide6", "pyside6/"), ("cv2", "cv2/"),
+          ("numpy", "numpy"), ("blackbox", "blackbox/"), ("PYZ", "pyz.pyz"))
+
+
+def group_sizes(toc) -> dict[str, int]:
+    """exe 안 항목 {이름: (위치, 압축 크기, ...)} → 묶음별 압축 크기 합(나머지는 other)."""
+    sizes = {name: 0 for name, _ in GROUPS} | {"other": 0}
+    for name, entry in toc.items():
+        key = str(name).replace("\\", "/").lower()
+        group = next((g for g, prefix in GROUPS if key.startswith(prefix)), "other")
+        sizes[group] += int(entry[1])
+    return sizes
+
+
+def size_line(exe: Path) -> str:
+    from PyInstaller.archive.readers import CArchiveReader
+    sizes = group_sizes(CArchiveReader(str(exe)).toc)
+    return "Bundle MB: " + ", ".join(f"{name} {size / 1e6:.1f}" for name, size in sizes.items())
 
 
 def main():
@@ -174,6 +251,7 @@ def main():
     verify_bundle(exe)
     plugins = sum(1 for n in bundled_names(exe) if n.replace("\\", "/").startswith("PySide6/plugins/"))
     print(f"Verified exe: {exe.name} ({exe.stat().st_size} bytes, Qt plugins {plugins})")
+    print(size_line(exe))
 
 
 if __name__ == "__main__":

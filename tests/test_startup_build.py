@@ -33,6 +33,11 @@ exe = EXE(a.scripts, splash, splash.binaries, a.binaries, a.datas,
     builder["extend_spec"](path, ROOT)
     after = ast.parse(path.read_text(encoding="utf-8"))
     # Five preamble statements import/alias our spec-local class.
+    # 0.66.0 크기 줄이기: Analysis 바로 뒤에 거르기 문장(DROP_BUNDLE) — 그것만 빼면 나머지는 그대로
+    at = next(i for i, n in enumerate(after.body) if isinstance(n, ast.Assign) and ast.unparse(n.targets[0]) == "a")
+    injected = [ast.unparse(n) for n in after.body[at + 1:] if ast.unparse(n).startswith(("a.binaries =", "a.datas ="))]
+    assert len(injected) == 2
+    after.body = [n for n in after.body if n not in after.body[at + 1:at + 1 + 5]]
     original = after.body[-len(before.body) :]
     expected = before.body[-2].value
     expected.keywords.append(
@@ -150,6 +155,7 @@ def test_existing_main_build_entry_calls_bundle_preparation_before_pyinstaller(b
     # 만든 exe 안 Qt 플러그인 검사(0.64.1 켜지지 않는 exe — tests/test_bundle_plugins.py)는 진짜 exe만 읽을 수 있어 여기선 가짜로
     monkeypatch.setitem(namespace, 'verify_bundle', lambda exe: events.append('verify-bundle'))
     monkeypatch.setitem(namespace, 'bundled_names', lambda exe: list(namespace['REQUIRED_BUNDLE']))
+    monkeypatch.setitem(namespace, 'size_line', lambda exe: 'Bundle MB: mocked')
     builder['main']()
     # 요리 데이터는 PyInstaller 전에 봇 공개 main에서 다시 만든다(docs/cooking-spec.md 2절), exe 검사는 빌드 뒤
     assert events == ['version', 'cookings', 'prepare-native-and-codec', 'pyinstaller', 'verify-bundle']
@@ -160,3 +166,38 @@ def test_build_keeps_committed_cookings_when_refresh_fails(builder, monkeypatch,
     monkeypatch.setattr(builder['subprocess'], 'run', lambda *a, **k: SimpleNamespace(returncode=1))
     assert builder['refresh_cookings'](ROOT) is False
     assert '저장소의 cookings.json을 그대로' in capsys.readouterr().err
+
+
+def test_spec_drops_only_unused_bundle_files(builder, tmp_path):
+    """0.66.0 크기 줄이기('B'): 생성 spec이 a.binaries·a.datas에서 DROP_BUNDLE만 거르고 필수 파일은 남긴다."""
+    path = tmp_path / "drop.spec"
+    path.write_text("a = Analysis([])\nsplash = Splash('x.png', datas=a.datas)\n", encoding="utf-8")
+    builder["extend_spec"](path, ROOT)
+    code = path.read_text(encoding="utf-8").split("Splash = splash_type(Splash, messages=MESSAGES)\n", 1)[1]
+    code = code.split("splash = Splash(", 1)[0]
+    keep = [(n.replace("/", "\\"), "src", "BINARY") for n in builder["REQUIRED_BUNDLE"]] + [
+        ("PySide6\\Qt6Core.dll", "s", "BINARY"), ("PySide6\\Qt6Gui.dll", "s", "BINARY"),
+        ("PySide6\\avcodec-61.dll", "s", "BINARY"), ("tcl86t.dll", "s", "BINARY"), ("mfc140u.dll", "s", "BINARY"),
+        ("assets\\characters\\시엘\\stand_0.webp", "s", "DATA")]
+    drop = [("cv2\\opencv_videoio_ffmpeg500_64.dll", "s", "BINARY"), ("PySide6\\opengl32sw.dll", "s", "BINARY"),
+            ("PySide6\\Qt6Quick.dll", "s", "BINARY"), ("PySide6\\plugins\\imageformats\\qpdf.dll", "s", "BINARY"),
+            ("PySide6\\plugins\\platforminputcontexts\\qtvirtualkeyboardplugin.dll", "s", "BINARY")]
+    from types import SimpleNamespace
+    a = SimpleNamespace(binaries=keep + drop, datas=list(keep))
+    exec(code.replace("a = Analysis([])", ""), {"a": a})
+    assert a.binaries == keep and a.datas == keep
+    assert not any(builder["dropped"](n) for n in builder["REQUIRED_BUNDLE"])
+    assert all(builder["dropped"](n) for n, _, _ in drop) and not any(builder["dropped"](n) for n, _, _ in keep)
+
+
+def test_verify_bundle_fails_when_dropped_file_remains_and_reports_group_sizes(builder, monkeypatch, tmp_path):
+    namespace = builder["verify_bundle"].__globals__
+    monkeypatch.setitem(namespace, "bundled_names", lambda exe: [*namespace["REQUIRED_BUNDLE"], "PySide6\\opengl32sw.dll"])
+    with pytest.raises(RuntimeError, match="opengl32sw"):
+        builder["verify_bundle"](tmp_path / "x.exe")
+    toc = {"assets\\characters\\a.webp": (0, 2_000_000), "assets\\logo.png": (0, 1_000_000),
+           "PySide6\\Qt6Core.dll": (0, 3_000_000), "cv2\\cv2.pyd": (0, 4_000_000), "numpy.libs\\x.dll": (0, 5),
+           "blackbox\\ffmpeg.exe": (0, 6), "PYZ.pyz": (0, 7), "python312.dll": (0, 8)}
+    sizes = builder["group_sizes"](toc)
+    assert sizes == {"characters": 2_000_000, "assets": 1_000_000, "PySide6": 3_000_000, "cv2": 4_000_000,
+                     "numpy": 5, "blackbox": 6, "PYZ": 7, "other": 8}

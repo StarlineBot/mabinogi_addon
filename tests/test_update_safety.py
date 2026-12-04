@@ -146,3 +146,60 @@ def test_ci_runs_exe_self_check_before_sealing():
     check = steps[names.index("Run exe self-check")]
     assert names.index("Verify exe build") < names.index("Run exe self-check") < names.index("Seal verified candidate")
     assert "--self-check" in check["run"] and "WaitForExit(30000)" in check["run"] and "ExitCode -ne 0" in check["run"]
+
+
+def test_self_check_frozen_runs_sound_cv2_and_blackbox_checks(tmp_path, monkeypatch):
+    """0.66.0 크기 줄이기 안전장치: 배포본 점검이 cv2 matchTemplate·mp3 불러오기·블랙박스 ffmpeg -version까지 — 하나라도 실패면 1."""
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from mabinogi_addon import paths, self_check
+    from mabinogi_addon.system import updater as up
+
+    monkeypatch.setattr(paths, "is_frozen", lambda: True)
+    monkeypatch.setattr(paths, "resource_dir", lambda: ROOT / "src" / "mabinogi_addon" / "assets")
+    monkeypatch.setattr(up, "missing_runtime", lambda base: [])
+    calls = []
+    monkeypatch.setattr(self_check, "_check_blackbox", lambda base: calls.append("blackbox") or "blackbox ffmpeg: ok")
+    # 테스트는 소리 장치를 가짜로 막아 둠(test_support.boundaries) — 진짜 QMediaPlayer 불러오기는 아래 별도 프로세스 테스트
+    monkeypatch.setattr(self_check, "_check_sound", lambda path: calls.append(path.name) or "sound mp3: LoadedMedia")
+    out = tmp_path / "self-check.txt"
+    assert self_check.run([self_check.OUT_ARG, str(out)]) == 0
+    text = out.read_text(encoding="utf-8")
+    assert "cv2 matchTemplate: ok" in text and "sound mp3: LoadedMedia" in text and calls == ["타이머.mp3", "blackbox"]
+    assert (ROOT / "src" / "mabinogi_addon" / "assets").joinpath(*self_check.SAMPLE_SOUND).is_file()
+
+    def broken(path):
+        raise RuntimeError("mp3 불러오기 실패: InvalidMedia")
+    monkeypatch.setattr(self_check, "_check_sound", broken)
+    assert self_check.run([self_check.OUT_ARG, str(out)]) == 1
+    assert "mp3 불러오기 실패" in out.read_text(encoding="utf-8")
+
+
+def test_self_check_sound_loads_real_mp3_and_rejects_missing():
+    """진짜 QMediaPlayer(테스트 가짜 없이, 별도 프로세스)로 알림 mp3를 불러옴 — 없는 파일은 실패."""
+    import subprocess
+    code = (
+        "import sys\nfrom pathlib import Path\nfrom PySide6.QtWidgets import QApplication\napp = QApplication([])\n"
+        "from mabinogi_addon import paths, self_check as s\n"
+        "print(s._check_sound(paths.resource_dir().joinpath(*s.SAMPLE_SOUND)))\n"
+        "try:\n    s._check_sound(Path('없는.mp3'))\nexcept RuntimeError as e:\n    print('rejected', e)\n"
+    )
+    env = {**os.environ, "QT_QPA_PLATFORM": "offscreen"}
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60, env=env,
+                         encoding="utf-8").stdout
+    assert "sound mp3: LoadedMedia" in out and "rejected mp3 불러오기 실패" in out
+
+
+def test_self_check_blackbox_needs_ffmpeg_that_answers_version(tmp_path, monkeypatch):
+    from mabinogi_addon import self_check
+
+    with pytest.raises(RuntimeError, match="ffmpeg 없음"):
+        self_check._check_blackbox(tmp_path)
+    (tmp_path / "blackbox").mkdir()
+    (tmp_path / "blackbox" / "ffmpeg.exe").write_bytes(b"x")
+    import subprocess
+    from types import SimpleNamespace
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: SimpleNamespace(stdout="ffmpeg version 7.1 Copyright\n"))
+    assert self_check._check_blackbox(tmp_path).startswith("blackbox ffmpeg: ffmpeg version 7.1")
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: SimpleNamespace(stdout="garbage\n"))
+    with pytest.raises(RuntimeError, match="응답 이상"):
+        self_check._check_blackbox(tmp_path)

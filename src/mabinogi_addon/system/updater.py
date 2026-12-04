@@ -164,6 +164,12 @@ REQUIRED_RUNTIME = (
     "PySide6/plugins/styles/qmodernwindowsstyle.dll",
     "PySide6/plugins/tls/qschannelbackend.dll",
     "PySide6/plugins/multimedia/windowsmediaplugin.dll",
+    "PySide6/plugins/multimedia/ffmpegmediaplugin.dll",
+    "PySide6/Qt6Multimedia.dll",
+    "cv2/cv2.pyd",
+    "blackbox/ffmpeg.exe",
+    "blackbox/mabinogi_blackbox.dll",
+    "blackbox/corresponding-source.zip",
 )
 
 
