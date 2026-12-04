@@ -1,0 +1,25 @@
+import cv2, numpy as np, sys
+import os
+SG=float(os.environ.get("SG",90)); GH=float(os.environ.get("GH",17)); GS=float(os.environ.get("GS",170)); OPEN=os.environ.get("OPEN","1")=="1"
+for src,out in zip(sys.argv[1::2],sys.argv[2::2]):
+    im=cv2.imread(src)
+    hsv=cv2.cvtColor(im,cv2.COLOR_BGR2HSV).astype(np.float32)
+    h,s,v=hsv[...,0].copy(),hsv[...,1].copy(),hsv[...,2].copy()
+    gold=(h>=14)&(h<=26)&(s>=SG)&(v>=140)
+    gem=(h>=4)&(h<=GH)&(s>=GS)&(v>=150)
+    dress=(h>=22)&(h<=45)&(s>=float(os.environ.get("DS",60)))&(v<170)&~gold
+    k=cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(3,3))
+    if OPEN: gem=cv2.morphologyEx(gem.astype(np.uint8),cv2.MORPH_OPEN,k).astype(bool)
+    if os.environ.get('EGG'):
+        cx,cy,rx,ry=map(int,os.environ['EGG'].split(','))
+        pale=((h>=18)&(h<=38)&(s<120)&(v>110)).astype(np.uint8)
+        roi=np.zeros_like(pale); roi[cy-ry:cy+ry,cx-rx:cx+rx]=1; pale&=roi
+        n,lab,st,_=cv2.connectedComponentsWithStats(pale); big=1+np.argmax(st[1:,cv2.CC_STAT_AREA])
+        pts=cv2.findNonZero((lab==big).astype(np.uint8)); hull=cv2.convexHull(pts)
+        pm=np.zeros(h.shape,np.uint8); cv2.fillConvexPoly(pm,hull,1); pm=cv2.dilate(pm,np.ones((7,7),np.uint8)).astype(bool)
+        gold&=~pm; gem&=~pm; dress&=~pm
+    v[dress]*=0.78; s[dress]=np.minimum(255,s[dress]*1.05)
+    v[gold]=np.minimum(255,v[gold]*1.18+12); s[gold]=np.minimum(255,s[gold]*1.15); h[gold]=np.clip(h[gold],18,24)
+    h[gem]=176; s[gem]=np.maximum(s[gem],210); v[gem]=np.minimum(255,v[gem]*0.95)
+    cv2.imwrite(out,cv2.cvtColor(np.stack([h,s,v],-1).clip(0,255).astype(np.uint8),cv2.COLOR_HSV2BGR))
+    print(out, gem.sum())
