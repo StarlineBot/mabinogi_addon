@@ -436,7 +436,7 @@ class CharacterController(QObject):
             elif kind == "drag_start":   # 잡힘 — 하던 말 목소리 멈춤(말풍선은 창이 지움, 사용자 11-28)
                 self.voice.stop()
             elif kind == "quest_click":
-                self.quest_click()
+                self.quest_click(poke=len(event) < 2 or event[1] != "bubble")
             elif kind == "doze_pet" and now - self._doze_counted >= DOZE_PET_GAP:
                 if self._count("doze_pet"):
                     self._doze_counted = now
@@ -540,6 +540,7 @@ class CharacterController(QObject):
         busy = self.talk.busy()
         window.set_mark(None if busy else state)
         window.brain.quest_click = busy or state is not None
+        window.brain.quest_talking = busy
 
     def _quest(self):
         return self.talk.quest()
@@ -595,13 +596,15 @@ class CharacterController(QObject):
             return False
         return self.talk.replay(quest)
 
-    def quest_click(self) -> None:
-        """! → 받기 + quest_offer(여러 줄) · 회색 ? → quest_progress · 노란 ? → 끝내기(고마워 → 구간 오름) · 남은 줄 → 다음 줄."""
+    def quest_click(self, poke: bool = True) -> None:
+        """! → 받기 + quest_offer(여러 줄) · 회색 ? → quest_progress · 노란 ? → 끝내기(고마워 → 구간 오름) · 남은 줄 → 다음 줄.
+        poke=False — 말풍선을 눌러 넘김(캐릭터를 찌른 게 아니라 '찔러 보기'·행동 점수 없음, QA 12-04)."""
         if self.affinity is None or self.window is None or self.talk.picture is not None:
             return
         now = self._clock()
         before = self.affinity.to_dict()
-        self.affinity.poked(now, today())   # 누름은 그대로 25 퀘스트 '찔러 보기' + 행동 점수(짜증 셈은 없음)
+        if poke:
+            self.affinity.poked(now, today())   # 누름은 그대로 25 퀘스트 '찔러 보기' + 행동 점수(짜증 셈은 없음)
         if self.affinity.to_dict() != before:
             self._save_affinity()
         if not self.talk.click():

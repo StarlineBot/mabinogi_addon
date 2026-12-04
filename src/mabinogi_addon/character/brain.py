@@ -583,6 +583,7 @@ class Brain:
     _real_since: float = 0.0
     _spans: tuple | None = None      # 빈 바닥(보이는 게임 화면을 뺀 x 구간) — None이면 바닥 전체
     quest_click: bool = False        # 누름 = 퀘스트(컨트롤러가 켜고 끔, 8절)
+    quest_talking: bool = False      # 퀘스트 대화 중(남은 줄·완료 그림) — 누름은 다음 줄만, 클릭 반응 그림 없음(QA 12-04)
     _press: tuple[float, float] | None = None
     _grab: tuple[float, float] = (0.0, 0.0)
     _dragging: bool = False
@@ -1178,6 +1179,8 @@ class Brain:
                 self._go("land", now)
                 events.append(("say", "dropped"))
             return events
+        if self.quest_talking:   # 퀘스트 대화 중 — 다음 줄만(클릭 반응 그림·대사·클릭 셈 없음, 사용자 12-04 '누르면 클릭 모션이 나옴')
+            return [("quest_click",)]
         events.append(("click",))
         if self.state in UPRIGHT:
             stroking = self.profile.idle_extra is not None and self.state == self.profile.idle_extra

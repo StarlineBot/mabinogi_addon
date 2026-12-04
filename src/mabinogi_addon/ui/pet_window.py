@@ -287,6 +287,7 @@ class PetWindow(QWidget):
         from .quest_marks import QuestMarks
         self.marks = QuestMarks()     # 머리 위 퀘스트 표시 ! ?(말풍선이 없을 때만)
         self._mark_rect = QRectF()
+        self._bubble_rect = QRectF()  # 마지막으로 그린 말풍선(퀘스트 대화 중 누르면 다음 줄)
         self._sprite = QRectF()
         self._shown = None            # 마지막으로 그린 것(프레임·위치·말풍선) — 같으면 다시 안 그림(CPU)
         self._cur_name: str | None = None
@@ -668,6 +669,7 @@ class PetWindow(QWidget):
             rect = self._sprite
             if self.brain.zzz():
                 self._paint_zzz(p, rect, now)
+        self._bubble_rect = QRectF()
         if self._bubble:
             self._mark_rect = QRectF()
             self._paint_bubble(p, self._bubble[0], self.bubble_shown(now))
@@ -718,6 +720,7 @@ class PetWindow(QWidget):
         w, h = max(box.width() + more_w, note_w) + 22, box.height() + 14 + note_h
         head = self._sprite.top() if not self._sprite.isNull() else BUBBLE_H
         rect = QRectF(WIN_W / 2 - w / 2, max(2.0, head - h - 6), w, h)
+        self._bubble_rect = QRectF(rect)   # 누름 판정(퀘스트 대화 중 말풍선 누르면 다음 줄)
         path = QPainterPath()
         path.addRoundedRect(rect, 10, 10)
         tail = QPainterPath()
@@ -775,6 +778,10 @@ class PetWindow(QWidget):
         if (event.button() == Qt.MouseButton.LeftButton and self._mark_rect.contains(event.position())
                 and self.marks.kind is not None and not self._bubble):
             self.events.emit([("quest_click",)])   # 머리 위 ! ?를 눌러도 캐릭터를 누른 것과 같이(퀘스트)
+            return
+        if (event.button() == Qt.MouseButton.LeftButton and self._bubble and self.brain.quest_talking
+                and self._bubble_rect.contains(event.position())):
+            self.events.emit([("quest_click", "bubble")])   # 퀘스트 대화 중 말풍선 누름 → 다음 줄(클릭 모션·찔러 보기 없음, 12-04)
             return
         if event.button() != Qt.MouseButton.LeftButton or not self._on_figure(event.position()):
             event.ignore()

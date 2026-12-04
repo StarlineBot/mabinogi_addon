@@ -323,3 +323,77 @@ def test_card_shows_mark_and_routes_click(app, cfg, monkeypatch):
                         Qt.MouseButton.LeftButton, Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier)
     card.mouseReleaseEvent(event)
     assert asked == ["조용한 여성"]
+
+
+# ---- 퀘스트 대화 중 누름(사용자 12-04 '말풍선을 눌러도 진행이 안 됨, 캐릭터를 누르면 클릭 모션이 나옴') ----------------------
+def test_brain_quest_talking_press_only_advances_without_click_motion_but_drag_stays():
+    b = br.Brain(br.Floor(0, 1000, 700))
+    b.state, b.quest_click, b.quest_talking = "stand", True, True
+    b.press(0, 500, 600)
+    assert b.release(0.1) == [("quest_click",)] and b.state == "stand"   # 클릭 반응 그림(surprise) 없음
+    b.quest_talking = False                                              # ! ? 만 떠 있을 땐 예전처럼 그림 반응
+    b.press(1, 500, 600)
+    assert b.release(1.1) == [("quest_click",)] and b.state == "surprise"
+    b.state, b.quest_click, b.quest_talking = "stand", True, True
+    b.press(2, 500, 600)
+    b.move(2.1, 560, 540)                                                # 6px 넘게 움직이면 끌기 그대로
+    assert b.dragging()
+    assert ("quest_click",) not in b.release(2.2)
+
+
+def test_controller_quest_talk_bubble_press_advances_without_poke(app, cfg, monkeypatch):
+    ctrl, fake = _controller(monkeypatch)
+    try:
+        ctrl._on_events([("quest_click",)])                              # ! → 받기 + 첫 줄(▼)
+        assert fake.more[-1] and fake.brain.quest_talking
+        poked = []
+        monkeypatch.setattr(ctrl.affinity, "poked", lambda *a: poked.append(a))
+        n = len(fake.said)
+        ctrl._on_events([("quest_click", "bubble")])                     # 말풍선 누름 → 다음 줄, 찔러 보기 없음
+        assert len(fake.said) == n + 1 and poked == []
+        fake.brain.state = "stand"
+        fake.brain.press(0, 500, 600)
+        events = fake.brain.release(0.1)                                 # 캐릭터 누름 → 다음 줄만(클릭 모션 없음)
+        assert events == [("quest_click",)] and fake.brain.state == "stand"
+        ctrl._on_events(events)
+        assert len(fake.said) == n + 2 and len(poked) == 1                # 캐릭터 누름은 예전처럼 찔러 보기
+        for _ in range(5):
+            ctrl._on_events([("quest_click", "bubble")])
+        assert not ctrl._queue and not fake.brain.quest_talking          # 대화 끝 → 평소 누름으로
+    finally:
+        ctrl.window = None
+        ctrl.shutdown()
+
+
+def test_pet_window_bubble_press_emits_quest_click_only_during_quest_talk(app):
+    from PySide6.QtCore import QPointF, Qt
+    from PySide6.QtGui import QMouseEvent
+    from mabinogi_addon.ui import pet_window
+
+    clock = [10.0]
+    profile = br.PROFILES["다래"]
+    b = br.Brain(br.Floor(0, 1000, 700), profile=profile)
+    b.pos = (300.0, 700.0)
+    w = pet_window.PetWindow(b, pet_window.load_frames("다래", profile), "#888888", clock=lambda: clock[0])
+    got = []
+    w.events.connect(got.extend)
+
+    def press(pos):
+        glob = QPointF(w.x() + pos.x(), w.y() + pos.y())
+        w.mousePressEvent(QMouseEvent(QMouseEvent.Type.MouseButtonPress, pos, glob, Qt.MouseButton.LeftButton,
+                                      Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier))
+    try:
+        w.grab()
+        w.say("…저기, 잠깐 시간 괜찮아?", more=True)
+        clock[0] += 5.0
+        w.grab()
+        rect = w._bubble_rect
+        assert not rect.isEmpty() and rect.bottom() <= w._sprite.top() + 1
+        b.quest_click = True
+        press(rect.center())                                             # 퀘스트 대화 아님 → 말풍선 누름은 아무 일 없음
+        assert got == [] and b._press is None
+        b.quest_talking = True
+        press(rect.center())
+        assert got == [("quest_click", "bubble")] and b._press is None and b.state != "surprise"
+    finally:
+        w.close()
