@@ -37,7 +37,7 @@ def memories(folder: str, affinity: Affinity | None) -> list[Memory]:
     cleared = affinity.cleared if affinity is not None else 0
     out: list[Memory] = []
     pictures = [q for q in sorted(quests.QUESTS.get(folder, {}).values(), key=lambda q: q.stage)
-                if q.picture and quests.ready(folder, q)]
+                if q.picture and (quests.ready(folder, q) or cleared >= STAGES.index(q.stage))]   # 이미 깬 그림은 그대로
     for order, quest in enumerate(pictures, 1):
         done = cleared >= STAGES.index(quest.stage)
         out.append(Memory("picture", quest.stage, quest.memory or quest.label(folder),

@@ -539,7 +539,7 @@ def test_creator_sets_affinity_directly_with_number_and_stage_buttons(app, cfg, 
     saved = config.load_affinity("조용한 여성")
     assert saved["value"] == 75 and saved["cleared"] == 3  # 25·50·75 구간 깬 것으로
     assert saved["gained"] == 3 and saved["actionPoints"] == 3  # 오늘 값은 그대로(하루 상한과 무관)
-    assert tab.cards[2]._affinity == 75 and tab.cards[2]._quest == "♥ 149에서 다음 이야기" and edited == [1]   # 다래 150(8-3절)
+    assert tab.cards[2]._affinity == 75 and tab.cards[2]._quest == "다음 이야기는 준비 중이에요" and edited == [1]   # 다래 150 — 영상판 옷 전(QA 12-04)
     assert tab.cards[4]._quest.startswith("퀘스트: 2일 연속 — 쓰다듬기 0/2")
     editor.spin.setValue(42)
     assert config.load_affinity("조용한 여성")["value"] == 42

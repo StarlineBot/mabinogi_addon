@@ -14,14 +14,13 @@
 - pet — 쓰다듬기 끝까지, 하루 2칸까지(아리아)
 - voice_alert — 그 캐릭터 목소리 버프 알림 받기(레나)
 
-옷 그림(card.png)이 아직 앱에 없는 단계(시엘 150 — 니트 머플러)는 퀘스트가 없는 것처럼 — ! 없이 구간 끝에서 멈춤(8-3절).
+끝낼 때 입힐 옷이 영상판 한 벌이 아닌 단계(시엘 150 니트 머플러, 예전 시트판인 나머지 150 옷 — 12-04)는 퀘스트가 없는 것처럼 — ! 없이 구간 끝에서 멈춤(8-3절).
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
 
 from .. import paths
-from . import outfits
 from .affinity import _has_final
 
 GOAL_KINDS = ("erinn_night", "late_night", "doze_pet", "corner_30m", "app_day", "pet", "voice_alert")
@@ -83,11 +82,25 @@ QUESTS: dict[str, dict[int, Quest]] = {
 }
 
 
+def _video_outfit(base) -> bool:
+    """착장 폴더가 영상판 한 벌(frames.json standH 100~2000 — ui.pet_window.video_outfit과 같은 기준, Qt 없이)."""
+    import json
+
+    try:
+        value = json.loads((base / "frames.json").read_text(encoding="utf-8")).get("standH")
+    except (OSError, ValueError, AttributeError):
+        return False
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and 100 <= value <= 2000
+
+
 def ready(folder: str, quest: Quest) -> bool:
-    """그 퀘스트를 띄울 수 있음 — 끝낼 때 입힐 옷의 카드 그림이 앱에 있어야(없으면 구간 끝에서 멈춤, 8-3절)."""
+    """그 퀘스트를 띄울 수 있음 — 끝낼 때 입힐 옷이 영상판 한 벌(frames.json)이고 카드 그림(card.png)도 있어야.
+    예전 시트판 옷(다래·레나·아리아·이안 150, 12-04 QA)이나 그림 전 옷(시엘 150)은 퀘스트가 없는 것처럼 구간 끝(149)에서 멈춤.
+    이미 받은(taken) 저장값은 그대로 두고 표시만 없음 — 옷이 들어오면 이어서 진행. 이미 깬(cleared 4) 사용자는 그 옷 그대로."""
     if not quest.outfit:
         return True
-    return (paths.resource_dir() / "characters" / outfits.asset(folder, quest.outfit, "card.png")).exists()
+    base = paths.resource_dir() / "characters" / folder / "outfits" / quest.outfit
+    return (base / "card.png").exists() and _video_outfit(base)
 
 
 def of(folder: str, stage: int | None) -> Quest | None:

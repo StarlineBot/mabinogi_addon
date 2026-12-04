@@ -23,6 +23,12 @@ KEY = {roster.folder(c): c.key for c in roster.playable()}
 
 
 @pytest.fixture
+def video150(monkeypatch):
+    """150 옷이 영상판으로 들어왔다고 치고(frames.json standH) 150 퀘스트 흐름을 시험."""
+    monkeypatch.setattr(quests, "_video_outfit", lambda base: True)
+
+
+@pytest.fixture
 def app():
     return QApplication.instance() or QApplication([])
 
@@ -59,8 +65,8 @@ def test_quest_data_lines_progress_outfit_picture(folder, stage):
     assert (reader.size().width(), reader.size().height()) == (2432, 1368)  # 완료 그림(16:9)
     assert quest.memory
     assert outfits.find(folder, quest.outfit).level == stage
-    # 시엘 150(니트 머플러)만 그림 전 — card.png 없어 잠김(기획 12-03, 흰 후드 코트로 50은 열림)
-    assert quests.ready(folder, quest) == ((folder, stage) != ("시엘", 150))
+    # 150은 아직 영상판 옷이 없어 잠김(시엘은 그림 전, 나머지는 예전 시트판 — QA 12-04). 50은 모두 영상판이라 열림
+    assert quests.ready(folder, quest) == (stage == 50)
 
 
 def test_counts_only_after_taking_aria_two_a_day_ian_once_a_day():
@@ -101,11 +107,11 @@ def test_siel_50_opens_with_hood_coat_but_150_stops_at_149_without_muffler_card(
     b = aff.Affinity.load({"rules": 2, "value": 149, "cleared": 3})
     assert b.at_ceiling() and quests.state(b, "시엘") is None           # 니트 머플러 그림 전 — ! 없이 149에서 멈춤
     assert not quests.card_text(b, "시엘", "시엘").startswith("새 이야기")
-    assert quests.state(b, "아리아") == "offer"                         # 옷 그림이 있는 캐릭터는 !
+    assert quests.state(b, "아리아") is None                            # 150 옷이 예전 시트판이면 똑같이 멈춤(QA 12-04)
 
 
 @pytest.mark.parametrize("folder,stage", [f for f in NEW if f != ("시엘", 150)])
-def test_arrange_offer_progress_done_then_claim_opens_stage(folder, stage):
+def test_arrange_offer_progress_done_then_claim_opens_stage(folder, stage, video150):
     quest = quests.QUESTS[folder][stage]
     for kind in memories.TEST_KINDS:
         a = aff.Affinity.load(memories.arrange({"rules": 2}, folder, stage, kind))
@@ -139,7 +145,7 @@ def _controller(monkeypatch, folder, value, cleared, **extra):
     return ctrl, fake
 
 
-def test_controller_counts_aria_pet_lena_voice_ian_day_dare_erinn(app, cfg, monkeypatch):
+def test_controller_counts_aria_pet_lena_voice_ian_day_dare_erinn(app, cfg, monkeypatch, video150):
     from pathlib import Path
     ctrl, fake = _controller(monkeypatch, "아리아", 49, 1)
     try:
@@ -189,3 +195,61 @@ def test_controller_siel_corner_30_minutes_is_one_count(app, cfg, monkeypatch):
     finally:
         ctrl.window = None
         ctrl.shutdown()
+
+
+SHEET150 = ["다래", "레나", "아리아", "이안"]   # 150 옷이 예전 시트판(frames.json 없음)
+
+
+@pytest.mark.parametrize("folder", SHEET150 + ["시엘"])
+def test_150_quest_stays_closed_until_video_outfit(folder):
+    """150 옷이 영상판 한 벌이 아니면 150 퀘스트 없음 — 149에서 멈추고 ! 없음(QA 12-04)."""
+    assert quests.of(folder, 150) is None
+    a = aff.Affinity.load({"rules": 2, "value": 149, "cleared": 3})
+    assert a.at_ceiling() and a.ceiling() == 149
+    assert quests.state(a, folder) is None and quests.progress_text(a, folder, folder) == ""
+    assert quests.card_text(aff.Affinity.load({"rules": 2, "value": 149, "cleared": 3}), folder, folder) == "다음 이야기는 준비 중이에요"
+
+
+@pytest.mark.parametrize("folder", SHEET150)
+def test_50_quest_still_opens(folder):
+    assert quests.of(folder, 50) is not None
+    a = aff.Affinity.load({"rules": 2, "value": 49, "cleared": 1})
+    assert quests.state(a, folder) == "offer"
+
+
+def test_150_quest_opens_with_video_outfit(tmp_path, monkeypatch):
+    """옷 폴더에 영상판 frames.json(standH)과 card.png가 생기면 150 퀘스트가 열림."""
+    base = tmp_path / "characters" / "이안" / "outfits" / "guild_uniform"
+    base.mkdir(parents=True)
+    (base / "card.png").write_bytes(b"x")
+    monkeypatch.setattr(paths, "resource_dir", lambda: tmp_path)
+    assert quests.of("이안", 150) is None                    # card만으론 안 열림
+    (base / "frames.json").write_text('{"standH": 0}', encoding="utf-8")
+    assert quests.of("이안", 150) is None                    # standH 잘못되면 안 열림
+    (base / "frames.json").write_text('{"standH": 900}', encoding="utf-8")
+    assert quests.of("이안", 150) is quests.QUESTS["이안"][150]
+    a = aff.Affinity.load({"rules": 2, "value": 149, "cleared": 3})
+    assert quests.state(a, "이안") == "offer"
+
+
+@pytest.mark.parametrize("folder", SHEET150)
+def test_saved_150_taken_or_cleared_keeps_data(folder):
+    """이미 150 퀘스트를 받은 저장값: 표시만 없고(진행 글 없음) 저장은 그대로 — 영상판 옷이 들어오면 이어서.
+    이미 깬(cleared 4) 저장값: 150 그대로, 150 옷 칸 열린 채."""
+    taken = aff.Affinity.load({"rules": 2, "value": 149, "cleared": 3, "taken": True})
+    assert taken.taken and quests.state(taken, folder) is None and quests.progress_text(taken, folder, folder) == ""
+    assert taken.to_dict()["taken"] is True and taken.value == 149
+    done = aff.Affinity.load({"rules": 2, "value": 150, "cleared": 4})
+    assert done.value == 150 and done.next_stage() is None and quests.state(done, folder) is None
+    top = outfits.of(folder)[-1]
+    assert top.level == 150 and outfits.unlocked(top, done.value) and not outfits.unlocked(top, 149)
+
+
+@pytest.mark.parametrize("folder", SHEET150)
+def test_memories_hide_150_picture(folder):
+    """추억: 150 그림 칸은 퀘스트가 없으니 안 보임(50 그림만)."""
+    pics = [m for m in memories.memories(folder, aff.Affinity.load({"rules": 2, "value": 149, "cleared": 3}))
+            if m.kind == "picture"]
+    assert [m.stage for m in pics] == [50]
+    done = memories.memories(folder, aff.Affinity.load({"rules": 2, "value": 150, "cleared": 4}))
+    assert [m.stage for m in done if m.kind == "picture" and m.unlocked] == [50, 150]   # 이미 깬 그림은 그대로
