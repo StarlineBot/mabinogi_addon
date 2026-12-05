@@ -32,10 +32,37 @@ FRAMES = {
     "Starline": (110, 40, 1040, 1273, 300),
     # 시엘(기획 12-01, 사용자 '은색 시안 그대로'): 위·아래 가운데 장식은 선 밖 — 모서리 40, 세로는 양옆 기둥만 늘어남
     "시엘": (158, 294, 1032, 1073, 40),
+    # 베르타(기획 12-05 카드_테두리.md): Gemini 회색 배경을 기획이 따낸 투명본 — 액자가 거의 정사각형이라 세로 가운데 변만 약 1.25배, 뿔은 카드 위로 넘침
+    "베르타": (179, 178, 845, 846, 260),
 }
 # 가로만 다른 사각형에 맞춤(세로는 위 표 그대로): 이름 → (가로 L, 가로 R) 원본 px. 시엘(사용자 12-01 '좌우 크기만 좀 줄이면' — 옆 아리아
 # 테두리와 맞닿음): 바깥 기둥(89~1099)이 카드 밖 6px 안쪽에 들도록 111~1078을 카드 폭에 — 가로만 0.91배, 안쪽 액자 선은 카드 안 약 10px
 FIT_X = {"시엘": (111, 1078)}
+# 액자 띠 칠하기(사용자 12-05 '액자가 투명한 게 이상, 금장 사이 색도 다름'): 베르타 테두리는 Gemini 회색 배경을 따낸 것이라
+# 금줄 사이 틈이 반투명·회백색으로 들쭉날쭉 → 바깥 금줄 사각형 안 ~ 안쪽 금줄 사각형 밖(띠)의 틈을 한 색으로 채움.
+# 이름: (바깥 L, T, R, B, 안쪽 L, T, R, B — 원본 px, 남길 사각형들(뿔), 칠할 색 BGR)
+FILL_BAND = {"베르타": ((179, 178, 845, 846), (228, 228, 795, 795), ((400, 0, 620, 230),), (34, 62, 52))}
+
+
+def fill_band(src: np.ndarray, spec) -> np.ndarray:
+    """띠 안에서 금줄·장식(불투명하고 채도 있는 칸)만 남기고 나머지(반투명·회백색 틈)를 한 색으로 — 결과 띠는 불투명."""
+    (ol, ot, orr, ob), (il, it, ir, ib), keep, color = spec
+    out = src.copy()
+    h, w = src.shape[:2]
+    band = np.zeros((h, w), bool)
+    band[ot:ob + 1, ol:orr + 1] = True
+    band[it:ib + 1, il:ir + 1] = False
+    for x0, y0, x1, y1 in keep:
+        band[y0:y1, x0:x1] = False
+    hsv = cv2.cvtColor(src[..., :3], cv2.COLOR_BGR2HSV)
+    pale = (hsv[..., 1] < 60) & (hsv[..., 2] > 150)   # 회백색 틈(배경 따낸 자국)
+    solid = (src[..., 3] >= 250) & ~pale
+    alpha = src[..., 3:4].astype(np.float32) / 255
+    mixed = (src[..., :3] * alpha + np.array(color, np.float32) * (1 - alpha)).astype(np.uint8)
+    fill = band & ~solid
+    out[fill, :3] = np.where(pale[fill][:, None], np.array(color, np.uint8), mixed[fill])
+    out[fill, 3] = 255
+    return out
 
 
 def nine_slice(src: np.ndarray, box: tuple[int, int, int, int, int], w: int, h: int) -> tuple[np.ndarray, int, int]:
@@ -62,6 +89,8 @@ def build() -> dict[str, dict]:
     done = {}
     for folder, box in FRAMES.items():
         src = imread(SRC / folder / "카드_테두리.png", cv2.IMREAD_UNCHANGED)
+        if folder in FILL_BAND:
+            src = fill_band(src, FILL_BAND[folder])
         image, ox, oy = nine_slice(src, box, CARD_W * SCALE, CARD_H * SCALE)
         if folder in FIT_X:   # 가로만 줄임 — 카드 왼쪽 = 원본 가로 L
             fit_l, fit_r = FIT_X[folder]

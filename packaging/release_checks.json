@@ -1,5 +1,5 @@
 {
-  "version": "0.66.0",
+  "version": "0.67.0",
   "tests": [
     "tests/test_affinity_motions.py",
     "tests/test_affinity_quests.py",
@@ -48,9 +48,10 @@
         "tests/test_ciel_video.py",
         "tests/test_dare_video.py",
         "tests/test_ian_video.py",
-        "tests/test_lena_video.py"
+        "tests/test_lena_video.py",
+        "tests/test_berta_video.py"
       ],
-      "reason": "구간 퀘스트 데이터 — 다래 50(8-1) + 나머지 9개(8-3), 옷 그림 없는 단계(시엘) 잠김, 진행 글·카드 글 — 완료 그림은 캐릭터 프레임 폴더 밖(영상판 프레임 목록 검사)"
+      "reason": "구간 퀘스트 데이터 — 다래 50(8-1) + 나머지 9개(8-3), 옷 그림 없는 단계(시엘) 잠김, 진행 글·카드 글 — 완료 그림은 캐릭터 프레임 폴더 밖(영상판 프레임 목록 검사) · 베르타 첫 퀘스트 50(2일 연속)"
     },
     "src/mabinogi_addon/character/memories.py": {
       "tests": [
@@ -70,9 +71,10 @@
       "tests": [
         "tests/test_berta_video.py",
         "tests/test_card_menu.py",
-        "tests/test_startup_build.py"
+        "tests/test_startup_build.py",
+        "tests/test_character.py"
       ],
-      "reason": "by_key — 시험·추억에서 캐릭터 찾기"
+      "reason": "베르타 공개(12-05) — 시엘 다음 카드, 팩 '자연스러운 여성'(실루엣 카드 없앰), DEV_ONLY 비움 · by_key 시험·추억"
     },
     "src/mabinogi_addon/character/outfits.py": {
       "tests": [
@@ -88,9 +90,10 @@
         "tests/test_affinity_quests.py",
         "tests/test_pet_game_lines.py",
         "tests/test_quests_more.py",
-        "tests/test_ciel_video.py"
+        "tests/test_ciel_video.py",
+        "tests/test_berta_video.py"
       ],
-      "reason": "여러 줄 대사(lines 묶음·▼), 퀘스트 대사 stage 선택, 구간 150"
+      "reason": "여러 줄 대사(lines 묶음·▼), 퀘스트 대사 stage 선택, 구간 150 · 구간 100·300(베르타)"
     },
     "src/mabinogi_addon/character/brain.py": {
       "tests": [
@@ -226,7 +229,7 @@
         "tests/test_release_checks.py",
         "tests/test_release_notes_trigger.py"
       ],
-      "reason": "v0.66.0 노트 — 퀘스트·완료 그림·카드 메뉴·옷장 버튼"
+      "reason": "v0.67.0 노트 — 새 캐릭터 베르타(호감도 수치 없음)"
     },
     "packaging/release_checks.json": {
       "tests": [
@@ -235,7 +238,7 @@
         "tests/test_windows_ci.py",
         "tests/test_test_boundaries.py"
       ],
-      "reason": "0.66.0 검사 경계 · 후보·Windows CI·테스트 경계 계약"
+      "reason": "0.67.0 검사 경계 · 후보·Windows CI·테스트 경계 계약"
     },
     "src/mabinogi_addon/assets/quest_pictures/레나/50.webp": {
       "tests": [
@@ -312,13 +315,37 @@
       "tests": [
         "tests/test_startup_build.py"
       ],
-      "reason": "공개 전 캐릭터 그림 폴더(베르타)를 배포 exe에서 뺌(DEV_ONLY_ASSETS, 한글 이름 NFC) — QA 12-05"
+      "reason": "공개 전 캐릭터 그림 폴더 빼기 장치(DEV_ONLY_ASSETS, 한글 NFC) — 베르타 공개로 비움, 베르타 그림은 exe에 들어감"
     },
     "scripts/qa_frame_check.py": {
       "tests": [
         "tests/test_berta_video.py"
       ],
       "reason": "호감도 단계 세트 검사(--stage 300 베르타 알 없는 판)"
+    },
+    "src/mabinogi_addon/assets/characters/베르타/lines.json": {
+      "tests": [
+        "tests/test_berta_video.py"
+      ],
+      "reason": "베르타 대사·알림·퀘스트(베르타_대사.md) — 구간 50·100·150·300, 팩 녹음 14개(알림 12·인사 2)"
+    },
+    "scripts/build_card_frames.py": {
+      "tests": [
+        "tests/test_character.py"
+      ],
+      "reason": "카드 테두리 9칸 — 베르타 테두리 추가·금줄 사이 띠 한 색으로 채움(12-05)"
+    },
+    "src/mabinogi_addon/assets/characters/베르타/frame.json": {
+      "tests": [
+        "tests/test_character.py"
+      ],
+      "reason": "베르타 카드 테두리(기획 투명본) — 알려진 카드는 테두리 있음"
+    },
+    "scripts/build_berta_card.py": {
+      "tests": [
+        "tests/test_character.py"
+      ],
+      "reason": "베르타 카드 그림(기획 투명판 베르타_카드.png를 얼굴 중심 확대) — 카드 비율·알파 0 RGB 0"
     }
   }
 }

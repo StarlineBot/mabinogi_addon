@@ -39,7 +39,8 @@ def _at(value, cleared, **extra):
 
 # ---- A안 ---------------------------------------------------------------------------------------
 def test_a_plan_max_150_stage_table_stops_and_floor():
-    assert aff.MAX_VALUE == 150 and aff.STAGES == (0, 25, 50, 75, 150) and ln.STAGES == aff.STAGES
+    assert aff.MAX_VALUE == 150 and aff.STAGES == (0, 25, 50, 75, 150) and set(aff.STAGES) <= set(ln.STAGES)
+    assert all(set(st) <= set(ln.STAGES) for st in aff.STAGES_BY_KEY.values())   # 베르타 100·300 구간 대사도 버리지 않음
     for cleared, stop in enumerate((24, 49, 74, 149, 150)):
         a = _at(0, cleared)
         a.value = aff.STAGES[cleared]

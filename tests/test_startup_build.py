@@ -204,26 +204,35 @@ def test_verify_bundle_fails_when_dropped_file_remains_and_reports_group_sizes(b
 
 
 def test_dev_only_character_assets_are_dropped_from_release_bundle(builder, tmp_path):
-    """QA 12-05: 공개 전(숨김) 캐릭터 그림 폴더는 배포 exe에서 뺌 — roster DEV_ONLY와 같은 폴더, 단계 세트 하위 폴더·맥 NFD 이름도."""
+    """QA 12-05: 공개 전(숨김) 캐릭터 그림 폴더는 배포 exe에서 뺌 — roster DEV_ONLY와 같은 폴더, 단계 세트 하위 폴더·맥 NFD 이름도.
+    베르타 공개(12-05) 뒤 두 목록은 비어 있고 베르타 그림은 exe에 들어감 — 장치는 가짜 숨김 폴더로 봄."""
     import unicodedata
 
     from mabinogi_addon.character import roster
     assert set(builder["DEV_ONLY_ASSETS"]) == {f"assets/characters/{roster.folder(c)}/*" for c in roster.DEV_ONLY}
     assert all(c.dev_only for c in roster.DEV_ONLY)
     dropped = builder["dropped"]
-    for name in ("assets\\characters\\베르타\\stand_0.webp", "assets/characters/베르타/stages/300/egg_94.webp",
-                 unicodedata.normalize("NFD", "assets\\characters\\베르타\\frames.json")):
-        assert dropped(name), name
-    for name in ("assets\\characters\\시엘\\stand_0.webp", "assets\\characters\\Starline\\frames.json", "assets\\logo.png"):
+    for name in ("assets\\characters\\베르타\\stand_0.webp", "assets/characters/베르타/stages/300/baby_0.webp",
+                 "assets\\characters\\시엘\\stand_0.webp", "assets\\logo.png"):
         assert not dropped(name), name
-    path = tmp_path / "dev.spec"
-    path.write_text("a = Analysis([])\nsplash = Splash('x.png', datas=a.datas)\n", encoding="utf-8")
-    builder["extend_spec"](path, ROOT)
+    module = dropped.__globals__   # runpy 결과는 복사본 — 함수가 보는 모듈 전역을 바꿈
+    original = module["DROP_BUNDLE"]
+    module["DROP_BUNDLE"] = original + ("assets/characters/숨김캐릭터/*",)
+    try:
+        for name in ("assets\\characters\\숨김캐릭터\\stand_0.webp", "assets/characters/숨김캐릭터/stages/300/egg_94.webp",
+                     unicodedata.normalize("NFD", "assets\\characters\\숨김캐릭터\\frames.json")):
+            assert dropped(name), name
+        assert not dropped("assets\\characters\\베르타\\stand_0.webp")
+        path = tmp_path / "dev.spec"
+        path.write_text("a = Analysis([])\nsplash = Splash('x.png', datas=a.datas)\n", encoding="utf-8")
+        builder["extend_spec"](path, ROOT)
+    finally:
+        module["DROP_BUNDLE"] = original
     code = path.read_text(encoding="utf-8").split("Splash = splash_type(Splash, messages=MESSAGES)\n", 1)[1]
     code = code.split("splash = Splash(", 1)[0]
-    keep = [("assets\\characters\\시엘\\stand_0.webp", "s", "DATA")]
-    drop = [("assets\\characters\\베르타\\stand_0.webp", "s", "DATA"),
-            (unicodedata.normalize("NFD", "assets\\characters\\베르타\\stages\\100\\drag_46.webp"), "s", "DATA")]
+    keep = [("assets\\characters\\시엘\\stand_0.webp", "s", "DATA"), ("assets\\characters\\베르타\\stand_0.webp", "s", "DATA")]
+    drop = [("assets\\characters\\숨김캐릭터\\stand_0.webp", "s", "DATA"),
+            (unicodedata.normalize("NFD", "assets\\characters\\숨김캐릭터\\stages\\100\\drag_46.webp"), "s", "DATA")]
     from types import SimpleNamespace
     a = SimpleNamespace(binaries=[], datas=keep + drop)
     exec(code.replace("a = Analysis([])", ""), {"a": a})
