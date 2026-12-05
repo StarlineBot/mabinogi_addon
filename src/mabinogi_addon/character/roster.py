@@ -5,6 +5,7 @@
 """
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 
 UNKNOWN_NAME = "???"
@@ -21,6 +22,8 @@ class Character:
     has_pet: bool     # 화면을 돌아다니는 SD 펫 그림이 있는지(알파는 다래만)
     outline: str = "#FFFFFF"   # 이름 글자 외곽선·말풍선 바깥선(Starline 금 — 진한 메인색이 어두운 배경에 묻히지 않게)
     coming_soon: bool = False  # 준비 중(카드만 보여 줌 — 고를 수 없음, 목소리 팩·호감도·옷 없음)
+    dev_only: bool = False     # 개발 중(목록에 숨김 — 환경 변수 DEV_CHARACTERS_ENV=1일 때만 카드가 보이고 고를 수 있음)
+    max_affinity: int = 150    # 호감도 최대(캐릭터별 — 베르타 300, 기획 12-05 character-pet-spec §3-2)
 
 
 DARE = Character("조용한 여성", "다래", "조용한 여성", "#B48CE6", "다래/card.png", True, True)
@@ -41,9 +44,20 @@ _STARLINE = Character("장난스러운 남성", "Starline", "장난스러운 남
 # 목소리 팩 '부드러운 남성'(11-30 녹음). 저장 키는 '시엘' — 예전 이안 팩 이름('부드러운 남성')으로 남은 값과 섞이지 않게
 CIEL = Character("시엘", "시엘", "부드러운 남성", "#8FB8DE", "시엘/card.png", True, True)
 
+# 베르타(기획 12-05): 영상판·따라다니는 알·호감도 최대 300만 — 대사·목소리가 없어 선택 목록에 숨김(개발 때만 환경 변수로 켬).
+# 목소리 팩 '베르타'는 아직 없음(알림은 기본 녹음으로)
+DEV_CHARACTERS_ENV = "MABINOGI_DEV_CHARACTERS"
+BERTA = Character("베르타", "베르타", "베르타", "#6B7A2E", "베르타/card.png", True, True, outline="#D8AA5E",
+                  dev_only=True, max_affinity=300)
+
+
+def dev_enabled() -> bool:
+    return os.environ.get(DEV_CHARACTERS_ENV, "") not in ("", "0")
+
+
 # 카드 순서(사용자 11-24, 시엘 11-30): Starline → 레나 → 다래 → 이안 → 아리아 → 시엘 → 나머지(자연스러운 여성 → 남성).
 # 저장 키는 순서와 무관.
-ROSTER: tuple[Character, ...] = (_STARLINE, _LENA, DARE, _IAN, _ARIA, CIEL, _NATURAL, _NATURAL_M)
+ROSTER: tuple[Character, ...] = (_STARLINE, _LENA, DARE, _IAN, _ARIA, CIEL, _NATURAL, _NATURAL_M) + ((BERTA,) if dev_enabled() else ())
 
 
 def playable() -> tuple[Character, ...]:

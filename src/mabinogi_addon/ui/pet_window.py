@@ -31,7 +31,8 @@ COVER_REPEAT = 10.0    # 가려진 채 이어지면 이만큼마다 한 번만 �
 FRAME_DIR_H = 285            # 저장 프레임의 서 있는 키(scripts/build_dare_frames.py STAND_H)
 WIN_W = 300                  # 창 폭(가장 넓은 프레임 + 말풍선 여유)
 BUBBLE_H = 74                # 머리 위 말풍선 자리
-MAX_SCALE = 1.2              # 캐릭터 그리기 배율 상한(Profile.scale — Starline 1.15) — 창 높이를 이만큼 키워 둠
+MAX_SCALE = 1.2              # 캐릭터 그리기 배율(Profile.scale — Starline 1.15) — 기본 창 높이를 이만큼 키워 둠
+SCALE_CAP = 1.5              # 그리기 배율 상한(베르타 1.28 — 서 있기 상자 585, 창은 frames.json extent로 키움)
 WIN_H = round(brain_mod.FIGURE_H * MAX_SCALE) + BUBBLE_H + 40
 FOOT = 6                     # 창 아래에서 발 밑까지
 BUBBLE_SECONDS = 4.5
@@ -47,7 +48,7 @@ BLOCK_CHECK = 1.0            # 보이는 게임 화면(진짜 창모드) 다시 
 LAZY_OVER = 150      # 이보다 장이 많은 캐릭터(Starline 영상판 350장, 11-27)는 늘 쓰는 장만 미리 읽고 나머지는 그때그때
 LAZY_KEEP = 40       # 화면 크기로 줄인 장을 늘 쓰는 동작 말고 이만큼만 들고 있음(한 동작 30장 + 여유)
 LAZY_ORIGINALS = 6   # 원본(저장 크기) 장은 줄이는 동안만 — 원본 크기 그림(Starline 서기 키 약 520, 11-27)은 장당 약 0.7MB
-PINNED = ("stand", "walk", "talk", "talk_end")   # 화면용 장을 늘 들고 있는 동작
+PINNED = ("stand", "walk", "talk", "talk_end", "egg_hop", "egg_settle", "egg_stop")   # 화면용 장을 늘 들고 있는 동작(알은 늘 보임)
 
 
 class LazyFrames(Mapping):
@@ -56,12 +57,13 @@ class LazyFrames(Mapping):
     frame_h = 저장 그림의 서 있는 키(frames.json standH, 없으면 FRAME_DIR_H) — 앱은 이 키에서 한 번만 줄여 그림."""
 
     def __init__(self, paths_by_name: dict, anchors: dict, pinned: set, keep: int = LAZY_ORIGINALS,
-                 frame_h: float = 0.0, draw_scale: dict | None = None) -> None:
+                 frame_h: float = 0.0, draw_scale: dict | None = None, extra: dict | None = None) -> None:
         self._paths = dict(paths_by_name)
         self._anchors = anchors
         self.pinned = set(pinned) & set(self._paths)
         self.frame_h = frame_h or FRAME_DIR_H
         self.draw_scale = dict(draw_scale or {})   # 동작(이름 앞부분) → 그리기 배율(frames.json drawScale)
+        self.extra = dict(extra or {})             # frames.json 베르타 값(release·grab·eggSpot·extent — _extra)
         self._keep = keep
         self._recent: OrderedDict[str, QImage] = OrderedDict()
         self._meta: dict[str, tuple[int, int, str]] = {}
@@ -171,7 +173,7 @@ def load_frames(folder: str, profile: brain_mod.Profile | None = None, outfit: s
                 continue
             found[name] = path
         pinned = {n for state in PINNED if state in profile.anims for n in profile.anims[state][0]}
-        return LazyFrames(found, anchors, pinned, frame_h=_frame_h(base), draw_scale=_draw_scale(base))
+        return LazyFrames(found, anchors, pinned, frame_h=_frame_h(base), draw_scale=_draw_scale(base), extra=_extra(base))
     for name in sorted(names | motion_names):
         path = dressed_dir / f"{name}.png" if dressed_dir is not None and (dressed_dir / f"{name}.png").is_file() else base / f"{name}.png"
         if name in motion_names and dressed_dir is not None and path.parent != dressed_dir:
@@ -207,7 +209,33 @@ def _draw_scale(base) -> dict[str, float]:
     if not isinstance(raw, dict):
         return {}
     return {k: float(v) for k, v in raw.items()
-            if isinstance(k, str) and isinstance(v, (int, float)) and not isinstance(v, bool) and 0.5 <= v <= 1.5}
+            if isinstance(k, str) and isinstance(v, (int, float)) and not isinstance(v, bool) and 0.5 <= v <= 2.0}
+
+
+def _extra(base) -> dict:
+    """frames.json 베르타 값(scripts/build_berta_video, 저장 px — 창이 화면 배율을 곱함): release [dx, dy](놓을 때 R12 끝 → R13 첫 장
+    이음), grab [x, y](끌기 잡는 자리 = 알 위, 펫 발 기준), eggSpot(끌기 시작 때 알 자리), extent [가로 절반, 위](가장 큰 그림 — 창 크기).
+    잘못된 값은 버림."""
+    import json
+
+    try:
+        raw = json.loads((base / "frames.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(raw, dict):
+        return {}
+
+    def num(v) -> bool:
+        return isinstance(v, (int, float)) and not isinstance(v, bool) and abs(v) < 5000
+
+    out: dict = {}
+    for key in ("release", "grab", "extent"):
+        v = raw.get(key)
+        if isinstance(v, list) and len(v) == 2 and all(num(x) for x in v):
+            out[key] = (float(v[0]), float(v[1]))
+    if num(raw.get("eggSpot")):
+        out["eggSpot"] = float(raw["eggSpot"])
+    return out
 
 
 def _anchors(base) -> dict[str, tuple[float, float]]:
@@ -243,9 +271,11 @@ class PetWindow(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self.setMouseTracking(True)
-        self.setFixedSize(WIN_W, WIN_H)
         self.brain = brain
         self.frames = frames
+        self._ww, self._wh = self._window_size()   # 기본 300×342 — 베르타는 용(1.5배)까지 들어가게 키움
+        self.setFixedSize(self._ww, self._wh)
+        self._setup_extra()
         self.tint = QColor(tint)
         # 말풍선 바깥선(Starline 금 — 진한 메인색 테두리만으로는 어두운 화면에 묻힘). 흰색·없음이면 그리지 않음
         self.outline = QColor(outline) if outline and outline.lower() != "#ffffff" else None
@@ -297,6 +327,26 @@ class PetWindow(QWidget):
         self._timer.setInterval(TICK_MS)
         self._timer.timeout.connect(self.step)
         self._place()
+
+    def _window_size(self) -> tuple[int, int]:
+        extent = getattr(self.frames, "extra", {}).get("extent")
+        if not extent:
+            return WIN_W, WIN_H
+        k = self._k()
+        return max(WIN_W, math.ceil(2 * extent[0] * k) + 20), max(WIN_H, math.ceil(extent[1] * k) + FOOT + 10)
+
+    def _setup_extra(self) -> None:
+        """베르타: 끌기 잡는 자리(알 위)·알 발치 자리·알이 갈 수 있는 거리(창 안)를 화면 px로 넘김."""
+        extra, k = getattr(self.frames, "extra", {}), self._k()
+        if "grab" in extra:
+            self.brain.grab_target = (extra["grab"][0] * k, extra["grab"][1] * k)
+        egg = self.brain.egg
+        if egg is not None:
+            if "eggSpot" in extra:
+                egg.spot = extra["eggSpot"] * k
+                if self.brain.state == "stand" and egg.state == "stop":
+                    egg.x = self.brain.pos[0] + egg.spot
+            egg.reach = self._ww / 2 - 30
 
     # ---- 바깥에서 ---------------------------------------------------------------------------
     def start(self) -> None:
@@ -418,8 +468,10 @@ class PetWindow(QWidget):
         # 두 그림이 겹쳐 보임, ghost_survey)
         name = self.brain.frame(now)
         self._cur_name = name
+        egg = self.brain.egg
         shown = (name, self.brain.facing_left, self.bubble_shown(now), self.brain.shake(now),
-                 round(self.brain.float_offset(now)), None if self._bubble else self.marks.index(now))
+                 round(self.brain.float_offset(now)), None if self._bubble else self.marks.index(now),
+                 (egg.frame(now), round(egg.x), egg.facing_left, round(self.brain.pos[1])) if egg is not None and egg.visible else None)
         if shown != self._shown or self.brain.zzz():
             self._shown = shown
             self.update()
@@ -559,7 +611,7 @@ class PetWindow(QWidget):
 
     def _place(self) -> None:
         x, y = self.brain.pos
-        target = (round(x - WIN_W / 2), round(y - (WIN_H - FOOT)))
+        target = (round(x - self._ww / 2), round(y - (self._wh - FOOT)))
         if (self.x(), self.y()) != target:
             self.move(*target)
 
@@ -588,7 +640,7 @@ class PetWindow(QWidget):
     # ---- 그리기 ------------------------------------------------------------------------------
     def _k(self) -> float:
         """저장 프레임 → 화면 배율(키 190 기준 × 캐릭터 배율)."""
-        return brain_mod.FIGURE_H / getattr(self.frames, "frame_h", FRAME_DIR_H) * min(MAX_SCALE, self.brain.profile.scale)
+        return brain_mod.FIGURE_H / getattr(self.frames, "frame_h", FRAME_DIR_H) * min(SCALE_CAP, self.brain.profile.scale)
 
     def _rect(self, name: str) -> QRectF:
         """그 장을 그릴 자리 — 그때그때 읽는 캐릭터는 원본 없이 크기·기준점(meta)으로."""
@@ -625,6 +677,16 @@ class PetWindow(QWidget):
         x, y = self.brain.pos
         self.brain.pos = (x, min(self.brain.floor.y, y + now_y - fall_y))
 
+    def _release_shift(self) -> None:
+        """베르타: 놓는 순간 R12 끝 장(1배) → R13 첫 장(1.5배, R12 끝을 1/1.5로 줄인 그림)이 같은 자리·크기로 보이게 펫 자리를 옮김
+        (frames.json release — 저장 px × 화면 배율). 바닥 아래로는 안 감."""
+        shift = getattr(self.frames, "extra", {}).get("release")
+        if not shift or not self.brain.will_fly():
+            return
+        k = self._k()
+        x, y = self.brain.pos
+        self.brain.pos = (x + shift[0] * k, min(self.brain.floor.y, y + shift[1] * k))
+
     def _scale_of(self, name: str) -> float:
         table = getattr(self.frames, "draw_scale", None)
         return table.get(name.rsplit("_", 1)[0], 1.0) if table else 1.0
@@ -636,7 +698,7 @@ class PetWindow(QWidget):
         dx = dy = 0.0
         if anchor:
             dx, dy = (float(v) * k for v in anchor.split(","))
-        return QRectF(WIN_W / 2 - w / 2 + dx, WIN_H - FOOT - h + dy, w, h)
+        return QRectF(self._ww / 2 - w / 2 + dx, self._wh - FOOT - h + dy, w, h)
 
     def layers(self, now: float) -> list[tuple[str, float]]:
         """그릴 그림과 불투명도 — 늘 한 장(덮기 전환 없음, 사용자 11-24 잔상)."""
@@ -649,6 +711,7 @@ class PetWindow(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        self._paint_egg(p, now)
         if image is not None:
             lift = self.brain.float_offset(now)   # 레나 앉아 떠 있기(마법) — 그림·클릭 판정 같이 위로
             self._sprite = self._rect(name).translated(0, lift)
@@ -660,8 +723,8 @@ class PetWindow(QWidget):
                 p.setOpacity(opacity)
                 if self.brain.state == "walk" and self.brain.walk_flipped():  # 걷기 그림과 반대쪽으로 가면 뒤집기
                     p.save()
-                    p.setTransform(QTransform(-1, 0, 0, 1, WIN_W, 0))
-                    p.drawImage(QRectF(WIN_W - rect.right(), rect.top(), rect.width(), rect.height()), small)
+                    p.setTransform(QTransform(-1, 0, 0, 1, self._ww, 0))
+                    p.drawImage(QRectF(self._ww - rect.right(), rect.top(), rect.width(), rect.height()), small)
                     p.restore()
                 else:
                     p.drawImage(rect, small)
@@ -676,6 +739,34 @@ class PetWindow(QWidget):
         elif self.marks.kind is not None and image is not None:
             self._mark_rect = self.marks.paint(p, self._mark_tail(name), now)
         p.end()
+
+    def egg_rect(self, now: float | None = None) -> QRectF:
+        """알을 그릴 자리(창 안) — 바닥 위 egg.x, 보이지 않으면 빈 사각형."""
+        egg = self.brain.egg
+        if egg is None or not egg.visible:
+            return QRectF()
+        name = egg.frame(self._clock() if now is None else now)
+        if self.frames.get(name) is None:
+            return QRectF()
+        return self._rect(name).translated(egg.x - self.brain.pos[0], self.brain.floor.y - self.brain.pos[1])
+
+    def _paint_egg(self, p: QPainter, now: float) -> None:
+        """따라다니는 알(베르타) — 베르타 뒤에, 가는 쪽으로 좌우 뒤집어."""
+        egg = self.brain.egg
+        if egg is None or not egg.visible:
+            return
+        name = egg.frame(now)
+        small = self._image(name)
+        if small is None:
+            return
+        rect = self.egg_rect(now)
+        if egg.facing_left:
+            p.save()
+            p.setTransform(QTransform(-1, 0, 0, 1, 2 * rect.center().x(), 0))
+            p.drawImage(rect, small)
+            p.restore()
+        else:
+            p.drawImage(rect, small)
 
     def _mark_tail(self, name: str) -> QPointF:
         """퀘스트 표시 꼬리 끝 자리 — 머리끝 바로 위, 가운데(그림 꼬리가 왼쪽 아래라 펫이 어느 쪽을 봐도 그대로)."""
@@ -719,7 +810,7 @@ class PetWindow(QWidget):
         more_w = 12.0 if self._more else 0.0
         w, h = max(box.width() + more_w, note_w) + 22, box.height() + 14 + note_h
         head = self._sprite.top() if not self._sprite.isNull() else BUBBLE_H
-        rect = QRectF(WIN_W / 2 - w / 2, max(2.0, head - h - 6), w, h)
+        rect = QRectF(self._ww / 2 - w / 2, max(2.0, head - h - 6), w, h)
         self._bubble_rect = QRectF(rect)   # 누름 판정(퀘스트 대화 중 말풍선 누르면 다음 줄)
         path = QPainterPath()
         path.addRoundedRect(rect, 10, 10)
@@ -810,6 +901,7 @@ class PetWindow(QWidget):
         if event.button() != Qt.MouseButton.LeftButton:
             return
         self._keep_head_on_release()
+        self._release_shift()
         events = self.brain.release(self._clock())
         self._place()
         self.update()

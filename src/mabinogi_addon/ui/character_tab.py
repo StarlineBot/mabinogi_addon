@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (QGridLayout, QHBoxLayout, QPushButton, QSizePolic
 
 from .. import config, paths
 from ..character import outfits, quests, roster
-from ..character.affinity import MAX_VALUE, STAGES, Affinity, Rules
+from ..character.affinity import Affinity, Rules, max_for, stages_for
 from .palette import color
 from .widgets import VOICE_CREDIT, FeatureHeader, credit_label, hint_label, switch
 
@@ -280,7 +280,7 @@ class CharacterCard(QWidget):
             self._changed()
 
     def set_affinity(self, value: int, quest: str = "", mark: str | None = None) -> None:
-        self._affinity = max(0, min(MAX_VALUE, int(value)))
+        self._affinity = max(0, min(max_for(self.character.key), int(value)))
         self._quest = quest
         if mark != self._mark:
             self._mark = mark
@@ -478,7 +478,8 @@ class CharacterCard(QWidget):
         p.setBrush(QColor("#ffffff"))
         p.drawRoundedRect(track, HOVER_TRACK_H / 2, HOVER_TRACK_H / 2)
         if self._affinity > 0:
-            fill = QRectF(track.left(), track.top(), max(HOVER_TRACK_H, track.width() * self._affinity / MAX_VALUE),
+            share = self._affinity / max_for(self.character.key)   # 비율만(최대가 캐릭터마다 — 숫자는 안 보임)
+            fill = QRectF(track.left(), track.top(), max(HOVER_TRACK_H, track.width() * share),
                           track.height())
             p.setBrush(heart_col)
             p.drawRoundedRect(fill, HOVER_TRACK_H / 2, HOVER_TRACK_H / 2)
@@ -720,21 +721,29 @@ class AffinityEditor(QWidget):
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(3)
         self.spin = QSpinBox()
-        self.spin.setRange(0, MAX_VALUE)
+        self.spin.setRange(0, max_for(key))
         self.spin.setToolTip("호감도(제작자 확인용 — 하루 상한과 무관하게 바로 저장)")
         self.spin.setKeyboardTracking(False)
         self.spin.setFixedWidth(54)
         self.spin.valueChanged.connect(lambda v: self.edited.emit(self.key, int(v)))
         row.addWidget(self.spin)
         self.buttons = []
-        for stage in STAGES:
-            button = QPushButton(str(stage))
+        for i in range(len(stages_for(key))):
+            button = QPushButton()
             button.setFixedWidth(31)
-            button.setToolTip(f"호감도 {stage}으로")
-            button.clicked.connect(lambda _c=False, v=stage: self.spin.setValue(v))
+            button.clicked.connect(lambda _c=False, n=i: self.spin.setValue(stages_for(self.key)[n]))
             row.addWidget(button)
             self.buttons.append(button)
         row.addStretch(1)
+        self.set_key(key)
+
+    def set_key(self, key: str) -> None:
+        """그 캐릭터 구간으로(베르타 0·50·100·150·300 — 최대가 캐릭터마다, 12-05)."""
+        self.key = key
+        self.spin.setRange(0, max_for(key))
+        for button, stage in zip(self.buttons, stages_for(key)):
+            button.setText(str(stage))
+            button.setToolTip(f"호감도 {stage}으로")
 
     def show_value(self, value: int) -> None:
         self.spin.blockSignals(True)
@@ -873,7 +882,7 @@ class CharacterTab(QWidget):
                 continue
             card.set_selected(card.character.pack == pack)
             card.set_outfit(outfits.wearing(roster.folder(card.character), config.load_outfit(card.character.key)))
-            affinity = Affinity.load(config.load_affinity(card.character.key), rules)
+            affinity = Affinity.load(config.load_affinity(card.character.key), rules, key=card.character.key)
             folder = roster.folder(card.character)
             card.set_affinity(affinity.value, quests.card_text(affinity, folder, card.character.name),
                               quests.state(affinity, folder) if card.character.has_pet else None)
@@ -893,7 +902,7 @@ class CharacterTab(QWidget):
 
     def set_affinity(self, key: str, value: int) -> None:
         """제작자가 호감도를 바로 바꿈 → 값 + 그 값까지의 구간 퀘스트는 깬 것으로(오늘 횟수·누적은 그대로)."""
-        affinity = Affinity.load(config.load_affinity(key), Rules.from_dict(config.load_affinity_rules()))
+        affinity = Affinity.load(config.load_affinity(key), Rules.from_dict(config.load_affinity_rules()), key=key)
         affinity.set_value(value)
         config.save_character(affinity=(key, affinity.to_dict()))
         self.refresh()
@@ -1003,7 +1012,8 @@ class CharacterTab(QWidget):
         self._menu_card = None
 
     def _affinity_of(self, character: roster.Character) -> Affinity:
-        return Affinity.load(config.load_affinity(character.key), Rules.from_dict(config.load_affinity_rules()))
+        return Affinity.load(config.load_affinity(character.key), Rules.from_dict(config.load_affinity_rules()),
+                            key=character.key)
 
     def _companion(self, character: roster.Character) -> bool:
         return bool(self.companion_check is not None and self.companion_check(character.key))
@@ -1148,7 +1158,8 @@ class CharacterTab(QWidget):
         leaving = roster.by_pack(config.load_voice_pack())
         if leaving is not None and leaving.pack != character.pack:
             from .character_controller import today
-            affinity = Affinity.load(config.load_affinity(leaving.key), Rules.from_dict(config.load_affinity_rules()))
+            affinity = Affinity.load(config.load_affinity(leaving.key), Rules.from_dict(config.load_affinity_rules()),
+                                     key=leaving.key)
             affinity.leave(today())
             config.save_character(affinity=(leaving.key, affinity.to_dict()))
         config.save_voice_pack(character.pack)

@@ -158,7 +158,7 @@ class CharacterController(QObject):
         for character in roster.playable():
             raw = config.load_affinity(character.key)
             if raw:
-                affinity = Affinity.load(raw, rules)
+                affinity = Affinity.load(raw, rules, key=character.key)
                 if affinity.decay(missed):
                     config.save_character(affinity=(character.key, affinity.to_dict()))
 
@@ -213,7 +213,8 @@ class CharacterController(QObject):
     def _load_affinity(self) -> Affinity | None:
         if self.character is None:
             return None
-        affinity = Affinity.load(config.load_affinity(self.character.key), Rules.from_dict(config.load_affinity_rules()))
+        affinity = Affinity.load(config.load_affinity(self.character.key), Rules.from_dict(config.load_affinity_rules()),
+                                 key=self.character.key)
         # 행동 점수 5분 쿨다운은 이 실행 안의 시각 — 다시 읽어도(캐릭터 바꿈·제작자 조절) 이어지게 캐릭터마다 기억
         cooldowns = self.__dict__.setdefault("_last_action", {})
         old = getattr(self, "affinity", None)

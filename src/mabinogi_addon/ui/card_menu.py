@@ -443,7 +443,7 @@ class TestPanel(SidePanel):
             button.setEnabled(stage in pictures)
         self.restore_button.setEnabled(testing)
         self.testing.setVisible(testing)
-        self.editor.key = card.character.key
+        self.editor.set_key(card.character.key)
         self.editor.show_value(value)
         for b in self._motion_buttons:
             self.motion_row.removeWidget(b)

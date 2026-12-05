@@ -1,0 +1,142 @@
+"""베르타 따라다니는 알(기획 12-05 — docs/characters/새캐릭터_SD.md '알', 영상작업.md R5·R6) — Qt 없이 시각·좌표만.
+
+코드 → 런타임 동작 → 시스템 영향
+- 알은 베르타 그림과 따로 그리는 작은 그림(같은 펫 창 안, 베르타 뒤). Brain.tick이 끝날 때마다 Egg.tick이 자리·그림을 정하고,
+  창(ui/pet_window)은 egg.frame()·egg.x를 바닥 위에 그린다. 판단은 몇 번의 더하기뿐이라 CPU 영향 없음.
+- 베르타가 걸으면 뒤에서 통통 뛰며 따라감(R5 뜀 장 반복, 빨리 갈수록 빨리 재생). 서 있으면 멈춘 장, 가끔 혼자 반경 안을
+  뛰어다니고(좌우 뒤집기) 가끔 팽이처럼 돎(R6).
+- 베르타 그림에 알이 들어 있는 동안(끌기 R12·용 R13)은 숨김 → R17 펑(31번 장)에서 발치 오른쪽에 바로 다시 나타남(옮겨 가는 모습 없음).
+- 끌기 시작(drag_egg): 알이 발치 오른쪽 자리로 빠르게 뛰어감 → 닿으면 Brain이 끌기 그림으로(그때부터 숨김).
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+
+FRAME = 1 / 12                       # 영상 24fps → 12fps
+HOP = tuple(f"egg_{i}" for i in range(16, 70, 2))       # R5 뜀 세 번(15~68) 반복
+SETTLE = tuple(f"egg_{i}" for i in range(70, 96, 2))    # R5 멈춤(69~95)
+REST = "egg_94"                                          # 멈춘 장(= 0번 쉬는 장)
+SPIN = tuple(f"eggspin_{i}" for i in range(0, 96, 2))   # R6 팽이(81~ 멈춤, 끝 ≈ 처음)
+ANIMS = {   # load_frames가 알 장도 읽게(Profile.anims에 더함) — 재생은 Egg.frame
+    "egg_hop": (HOP, (FRAME,) * len(HOP), True),
+    "egg_settle": (SETTLE, (FRAME,) * len(SETTLE), False),
+    "egg_stop": ((REST,), (1.0,), True),
+    "egg_spin": (SPIN, (FRAME,) * len(SPIN), False),
+}
+HOP_SPEED = 40.0           # 논리 px/초 — 뜀 장을 1배로 틀 때 빠르기(세 번 뛰는 2.25초에 약 90px)
+RUSH_SPEED = 420.0         # 끌기 시작 때 발치로 뛰어가는 빠르기
+MAX_RATE = 3.0             # 뜀 재생 배속 상한
+FOLLOW_GAP = 75.0          # 걸을 때 베르타 발 뒤 이만큼
+WANDER_RADIUS = 105.0      # 혼자 돌아다니는 반경(베르타 발 기준, 논리 px)
+WANDER_MIN = 60.0          # 몸 뒤로 숨지 않게 이만큼은 떨어짐
+WANDER_GAP = (8.0, 16.0)   # 혼자 돌아다니기 간격(초)
+SPIN_GAP = (25.0, 45.0)    # 팽이 돌기 간격(초)
+SPOT = 77.0                # 발치 오른쪽 자리(논리 px — 창이 frames.json eggSpot × 화면 배율로 덮어씀)
+REACH = 125.0              # 베르타 발에서 이보다 멀리 가지 않음(창 안 — 창이 덮어씀)
+HIDDEN = ("drag", "fly", "fly_loop")   # 베르타 그림에 알이 들어 있는 동작
+POOF_SHOW = 31             # R17 펑 — 이 장부터 알이 다시 보임
+WALKING = ("walk",)
+
+
+@dataclass
+class Egg:
+    x: float
+    rng: object = None
+    state: str = "stop"            # stop / hop / settle / spin
+    facing_left: bool = False
+    visible: bool = True
+    spot: float = SPOT
+    reach: float = REACH
+    _target: float | None = None
+    _speed: float = HOP_SPEED
+    _phase: float = 0.0            # 뜀 장 재생 위치(초 — 배속이 바뀌어도 이어지게)
+    _t0: float = 0.0
+    _last: float | None = None
+    _next_wander: float = 0.0
+    _next_spin: float = 0.0
+    history: list = field(default_factory=list)   # 테스트·진단용(쓰지 않으면 비어 있음)
+
+    def frame(self, now: float) -> str:
+        if self.state == "hop":
+            return HOP[int(self._phase / FRAME) % len(HOP)]
+        seq = SETTLE if self.state == "settle" else SPIN if self.state == "spin" else None
+        if seq is None:
+            return REST
+        i = int((now - self._t0) / FRAME)
+        return seq[min(i, len(seq) - 1)]
+
+    def _go(self, state: str, now: float) -> None:
+        if state != self.state:
+            self.state, self._t0 = state, now
+            if state == "hop":
+                self._phase = 0.0
+
+    def _uniform(self, a: float, b: float) -> float:
+        return self.rng.uniform(a, b) if self.rng is not None else (a + b) / 2
+
+    def tick(self, now: float, brain) -> None:
+        dt = 0.0 if self._last is None else max(0.0, min(0.5, now - self._last))
+        self._last = now
+        if self._next_wander == 0.0:
+            self._next_wander = now + self._uniform(*WANDER_GAP)
+            self._next_spin = now + self._uniform(*SPIN_GAP)
+        state, (bx, _by) = brain.state, brain.pos
+        hidden = state in HIDDEN or (state == "poof" and _index(brain.frame(now)) < POOF_SHOW)
+        if hidden:
+            self.visible, self._target = False, None
+            return
+        if not self.visible:   # R17 펑(또는 끌기·용이 끊김) — 발치 오른쪽에 바로
+            self.visible, self.x, self.facing_left, self._target = True, bx + self.spot, False, None
+            self._go("stop", now)
+            self._next_wander = now + self._uniform(*WANDER_GAP)
+            return
+        if state == "drag_egg":
+            self._target, self._speed = bx + self.spot, RUSH_SPEED
+        elif state in WALKING:
+            back = FOLLOW_GAP if brain.facing_left else -FOLLOW_GAP
+            want = bx + back
+            if abs(want - self.x) > 4.0:
+                self._target = want
+                self._speed = min(RUSH_SPEED, max(HOP_SPEED, abs(want - self.x) * 2.5, brain.walk_speed_now()))
+        elif abs(self.x - bx) > self.reach:   # 베르타가 멀어짐(놓기·순간 이동) — 반경 안으로
+            self._target = bx + math.copysign(WANDER_RADIUS, self.x - bx)
+            self._speed = max(HOP_SPEED, abs(self._target - self.x) * 1.5)
+        elif state in brain.STANDING_STATES and state not in WALKING and self._target is None and self.state == "stop":
+            if now >= self._next_wander:
+                side = -1.0 if self.rng is not None and self.rng.random() < 0.5 else 1.0
+                self._target, self._speed = bx + side * self._uniform(WANDER_MIN, WANDER_RADIUS), HOP_SPEED
+                self._next_wander = now + self._uniform(*WANDER_GAP)
+            elif now >= self._next_spin:
+                self._go("spin", now)
+                self._next_spin = now + self._uniform(*SPIN_GAP)
+        if self._target is not None:
+            lo, hi = bx - self.reach, bx + self.reach
+            floor = getattr(brain, "floor", None)
+            if floor is not None:
+                lo, hi = max(lo, floor.left), min(hi, floor.right)
+            self._target = min(hi, max(lo, self._target))
+            dx = self._target - self.x
+            if abs(dx) <= self._speed * dt or abs(dx) < 0.5:
+                self.x, self._target = self._target, None
+                self._go("settle", now)
+            else:
+                self.facing_left = dx < 0
+                self.x += math.copysign(self._speed * dt, dx)
+                self._go("hop", now)
+                self._phase += dt * min(MAX_RATE, self._speed / HOP_SPEED)
+        elif self.state in ("settle", "spin"):
+            seq = SETTLE if self.state == "settle" else SPIN
+            if now - self._t0 >= len(seq) * FRAME:
+                self._go("stop", now)
+        elif self.state == "hop":
+            self._go("settle", now)
+
+    def arrived(self, brain) -> bool:
+        """끌기 시작 때 발치 오른쪽 자리에 닿았는지."""
+        return self._target is None and abs(self.x - (brain.pos[0] + self.spot)) < 3.0
+
+
+def _index(name: str) -> int:
+    tail = name.rsplit("_", 1)[-1]
+    return int(tail) if tail.isdigit() else 0

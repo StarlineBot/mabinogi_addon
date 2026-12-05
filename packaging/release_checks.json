@@ -5,6 +5,7 @@
     "tests/test_affinity_quests.py",
     "tests/test_affinity_v2.py",
     "tests/test_aria_video.py",
+    "tests/test_berta_video.py",
     "tests/test_card_menu.py",
     "tests/test_character.py",
     "tests/test_character_tab_layout.py",
@@ -32,7 +33,8 @@
       "tests": [
         "tests/test_affinity_v2.py",
         "tests/test_affinity_quests.py",
-        "tests/test_quests_more.py"
+        "tests/test_quests_more.py",
+        "tests/test_berta_video.py"
       ],
       "reason": "호감도 A안(최대 150·구간 0·25·50·75·150·끝 24/49/74/149 멈춤) + 퀘스트 받기·셈·끝내기(take/count/claim), 칸 하나짜리 진행 수, 하루 n칸(아리아 2)"
     },
@@ -65,7 +67,8 @@
     },
     "src/mabinogi_addon/character/roster.py": {
       "tests": [
-        "tests/test_card_menu.py"
+        "tests/test_card_menu.py",
+        "tests/test_berta_video.py"
       ],
       "reason": "by_key — 시험·추억에서 캐릭터 찾기"
     },
@@ -90,7 +93,8 @@
     "src/mabinogi_addon/character/brain.py": {
       "tests": [
         "tests/test_affinity_quests.py",
-        "tests/test_character.py"
+        "tests/test_character.py",
+        "tests/test_berta_video.py"
       ],
       "reason": "quest_click(펫·머리 위 ! ? 누름)·졸 때 쓰다듬기 doze_pet"
     },
@@ -125,7 +129,8 @@
     "src/mabinogi_addon/ui/pet_window.py": {
       "tests": [
         "tests/test_affinity_quests.py",
-        "tests/test_character.py"
+        "tests/test_character.py",
+        "tests/test_berta_video.py"
       ],
       "reason": "말풍선 ▼·진행 글(작은 회색)·머리 위 ! ? 표시·누름"
     },
@@ -281,6 +286,18 @@
         "tests/test_outfit_v2_frames.py"
       ],
       "reason": "예전 시트 착장 빌드에서 이안 넥타이 조끼를 뺌(영상판으로 — 덮어쓰지 않게)"
+    },
+    "src/mabinogi_addon/character/egg.py": {
+      "tests": [
+        "tests/test_berta_video.py"
+      ],
+      "reason": "베르타(숨김 캐릭터) 따라다니는 알 — 따라 뛰기·혼자 돌아다니기·팽이·끌기/용 동안 숨김·펑에서 다시 나타남"
+    },
+    "scripts/build_berta_video.py": {
+      "tests": [
+        "tests/test_berta_video.py"
+      ],
+      "reason": "베르타 영상 장 만들기 — 장 범위·용 1.5배·앉기 내림·R13/R17 이음·놓는 규칙"
     }
   }
 }

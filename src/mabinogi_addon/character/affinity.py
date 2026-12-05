@@ -27,6 +27,18 @@ MAX_VALUE = 150
 GROWTH = True
 STAGES = (0, 25, 50, 75, 150)
 SEGMENT = 25    # 첫 구간(25 퀘스트 이전 판단용) — 구간 사이 폭은 STAGES 표로
+# 캐릭터별 최대(기획 12-05 — character-pet-spec §3-2 첫 사례): 베르타 300, 구간 0·50·100(1차 옷)·150·300(2차 옷, 알 부화).
+# 화면은 비율(값 / 최대)로만 보여 줌 — 숫자는 어디에도 안 보임. 나머지 캐릭터는 그대로 150.
+STAGES_BY_KEY = {"베르타": (0, 50, 100, 150, 300)}
+
+
+def stages_for(key: str | None) -> tuple[int, ...]:
+    """그 캐릭터(저장 키)의 구간 — 표에 없으면 기본(0·25·50·75·150)."""
+    return STAGES_BY_KEY.get(key or "", STAGES)
+
+
+def max_for(key: str | None) -> int:
+    return stages_for(key)[-1]
 QUEST_KINDS = ("pet", "click", "game")     # 25 퀘스트 세 가지(2일 연속)
 ACTIONS = ("launch", "click", "pet", "speech", "alert")   # 확률로 오르는 행동
 AVAILABLE_QUESTS = 1                       # 지금 있는 구간 퀘스트 수(25만) — 그 위 구간은 준비 중
@@ -120,17 +132,28 @@ class Affinity:
     last_penalty: float = -1e18
     rng: random.Random = field(default_factory=random.Random)
     _clicks: deque = field(default_factory=deque)
+    stages: tuple = STAGES                            # 이 캐릭터 구간(stages_for — 베르타 0·50·100·150·300)
+
+    @property
+    def max_value(self) -> int:
+        return self.stages[-1]
+
+    def ratio(self) -> float:
+        """게이지 비율(0~1) — 최대가 다른 캐릭터도 같은 바 길이로(숫자는 안 보임)."""
+        return self.value / self.max_value if self.max_value else 0.0
 
     # ---- 저장 -------------------------------------------------------------------------------
     @classmethod
-    def load(cls, raw, rules: Rules | None = None, rng: random.Random | None = None) -> Affinity:
+    def load(cls, raw, rules: Rules | None = None, rng: random.Random | None = None, key: str | None = None) -> Affinity:
+        """key = 캐릭터 저장 키(구간·최대가 캐릭터마다 — stages_for)."""
         a = cls(rules or Rules())
+        a.stages = stages_for(key)
         if rng is not None:
             a.rng = rng
         if isinstance(raw, dict):
             v = raw.get("value")
-            a.value = max(0, min(MAX_VALUE, int(v))) if isinstance(v, (int, float)) and not isinstance(v, bool) else 0
-            a.cleared = min(len(STAGES) - 1, _int(raw.get("cleared")))
+            a.value = max(0, min(a.max_value, int(v))) if isinstance(v, (int, float)) and not isinstance(v, bool) else 0
+            a.cleared = min(len(a.stages) - 1, _int(raw.get("cleared")))
             a.day = _str(raw.get("day"))
             a.left_day = _str(raw.get("leftDay"))
             a.sulky = raw.get("sulky") is True
@@ -150,9 +173,9 @@ class Affinity:
             else:   # 알파 규칙 저장 → 이전(점수 그대로, 25 이상이면 25 퀘스트 깬 것으로, 오늘 횟수는 새로)
                 a.gained = 0
                 a.day = ""
-            if a.value >= SEGMENT:
+            if a.value >= a.stages[1]:
                 a.cleared = max(a.cleared, 1)
-            a.taken = raw.get("taken") is True and a.cleared < len(STAGES) - 1
+            a.taken = raw.get("taken") is True and a.cleared < len(a.stages) - 1
             prog = raw.get("questProgress")
             if a.taken and isinstance(prog, dict):
                 a.progress = {k: _int(v) for k, v in prog.items() if isinstance(k, str)}
@@ -170,21 +193,21 @@ class Affinity:
     @property
     def stage(self) -> int:
         """열린 구간 — 깬 퀘스트 구간까지 중 값이 닿은 곳."""
-        return max(s for s in STAGES[:self.cleared + 1] if s <= self.value)
+        return max(s for s in self.stages[:self.cleared + 1] if s <= self.value)
 
     def ceiling(self) -> int:
         """지금 멈추는 값 — 다음 구간 퀘스트를 깨기 전엔 그 구간 끝 바로 아래(24·49·74·149)."""
-        if self.cleared >= len(STAGES) - 1:
-            return MAX_VALUE
-        return STAGES[self.cleared + 1] - 1
+        if self.cleared >= len(self.stages) - 1:
+            return self.max_value
+        return self.stages[self.cleared + 1] - 1
 
     def floor(self) -> int:
         """줄어들기·바꾸기·반복 −1의 바닥 — 퀘스트를 깬 구간."""
-        return STAGES[min(self.cleared, len(STAGES) - 1)]
+        return self.stages[min(self.cleared, len(self.stages) - 1)]
 
     def next_stage(self) -> int | None:
         """다음에 열 구간(25·50·75·150), 다 열었으면 None."""
-        return STAGES[self.cleared + 1] if self.cleared < len(STAGES) - 1 else None
+        return self.stages[self.cleared + 1] if self.cleared < len(self.stages) - 1 else None
 
     def at_ceiling(self) -> bool:
         """구간 끝에서 멈춤(다음 구간 퀘스트를 받아 끝내야 오름)."""
@@ -257,14 +280,14 @@ class Affinity:
         if not self.taken or not self.quest_complete(goals) or self.next_stage() is None:
             return False
         self.cleared += 1
-        self.value = max(self.value, STAGES[self.cleared])
+        self.value = max(self.value, self.stages[self.cleared])
         self.taken, self.progress, self.progress_day = False, {}, ""
         return True
 
     def set_value(self, value: int) -> None:
         """제작자가 바로 바꿈 — 그 값까지의 구간 퀘스트는 깬 것으로(50 → 25·50 깸), 받은 퀘스트는 새로."""
-        self.value = max(0, min(MAX_VALUE, int(value)))
-        self.cleared = max(i for i, s in enumerate(STAGES) if s <= self.value)
+        self.value = max(0, min(self.max_value, int(value)))
+        self.cleared = max(i for i, s in enumerate(self.stages) if s <= self.value)
         self.taken, self.progress, self.progress_day = False, {}, ""
 
     # ---- 하루 ------------------------------------------------------------------------------

@@ -24,6 +24,7 @@ import math
 import random
 from dataclasses import dataclass, field
 
+from . import egg as egg_mod
 from . import floor_space
 
 FIGURE_H = 190
@@ -139,7 +140,7 @@ DARE_TALK = (talk_set(),)
 ANIMS.update(_talk_anims(DARE_TALK))
 SITTING = ("crouch", "sit_drowsy", "sit_doze", "sit_half", "sit_notice") + SLEEPING
 STANDING = ("stand", "walk", "hairstroke", "watch", "flame", "laugh", "chin", "rampage", "stretch", "magic", "sneeze", "motion",
-            "lookup", "bird")   # 서서 대기 동작(아리아 머리 쓰다듬기·이안 시계 보기)도 서 있는 것
+            "lookup", "bird", "cross", "cross2")   # 서서 대기 동작(아리아 머리 쓰다듬기·이안 시계 보기)도 서 있는 것
 UPRIGHT = STANDING + TALKING   # 서 있는 자세(클릭 놀람·쓰다듬기·알림 알아챔이 되는 상태)
 # 한 번 도는 동작이 끝나면 다음 동작
 _NEXT = {"surprise": "stand", "land": "getup", "getup": "stand", "pet_in": "pet_loop", "pet_out": "stand",
@@ -179,6 +180,7 @@ class Profile:
     notice_holds: bool = False            # 앉아서 클릭(sit_notice) 동안 그때 보이던 장 그대로, 끝나면 반복을 멈춘 자리부터(Starline
     #                                       영상판 — 마법진 왕복 중 떠 있는 높이가 장마다 달라 처음부터 다시 하면 28px 튐, QA 11-27)
     walk_faces_left: bool = False         # 걷기 그림이 왼쪽을 봄(오른쪽으로 갈 때 뒤집음) — 지금 다섯 캐릭터 모두 오른쪽 보는 그림
+    egg: bool = False                     # 따라다니는 알(베르타, 기획 12-05 — character/egg.py)
     scale: float = 1.0                    # 그리기 배율(사용자 11-24 B안 — 얼굴 크기 맞춤: Starline 1.15·레나 0.95). 그림 파일은 그대로
 
     @property
@@ -535,7 +537,62 @@ CIEL = Profile(CIEL_V_ANIMS,
                ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="lookup", idle_variants=("bird",),
                idle_laps=(1, 1), walk_speed=CIEL_V_WALK_SPEED, talk_sets=CIEL_V_TALK, notice_holds=True,
                scale=CIEL_V_SCALE)
-PROFILES = {"다래": DARE, "아리아": ARIA, "이안": IAN, "레나": LENA, "Starline": STARLINE, "시엘": CIEL}
+# 베르타 영상판(기획 12-05 — docs/status.md 베르타 '개발 묶음 DEV에 보냄', scripts/build_berta_video): 영상 24fps → 12fps(장 이름 = 원본
+# 장 번호, 짝수 장 — R13·R17은 홀수), 그리기 배율은 여섯과 같은 화면 px/저장 px(서 있기 상자 585 — 그림 키 560, 뿔 끝까지).
+# 걷기: 디딘 발이 원본 장마다 약 5.3 영상 px 뒤로 → 0.1초에 10.2 저장 px(Starline 같은 잼 19.2).
+# 놓으면 용(R13 0~69 변신 → 70~95 날갯짓 왕복하며 창이 내려감) → 바닥 가까이 R13 95 → R17 3 펑 → 사람(구석 착지 없음).
+BERTA_STAND_H = 585
+BERTA_V_SCALE = round(STARLINE_SCALE * BERTA_STAND_H / 524, 4)
+BERTA_WALK_SPEED = round(STARLINE_WALK_SPEED * 10.2 / 19.2, 1)
+B = 1 / 12
+FLY_DESCENT = 70.0         # 용이 날갯짓하며 내려오는 빠르기(논리 px/초)
+GRAB_EASE = 0.25           # 끌기 잡는 자리를 알 위로 옮기는 시간 상수(초)
+DRAG_EGG_WAIT = 0.6        # 끌기 시작 때 알이 발치로 오는 걸 기다리는 최대 시간(초)
+
+
+def _b(prefix: str, indices) -> tuple[tuple[str, ...], tuple[float, ...]]:
+    names = tuple(f"{prefix}_{i}" for i in indices)
+    return names, (B,) * len(names)
+
+
+def _r2(a: int, b: int) -> tuple[int, ...]:
+    """두 장 간격 왕복: 46~94 → 46,48…94,92…48(끝 장 두 번 안 겹침)."""
+    return (*range(a, b + 1, 2), *range(b - 2, a, -2))
+
+
+BERTA_ANIMS = {
+    "stand": (*_b("stand", _r2(0, 94)), True),          # R1 왕복(끝 → 처음 2px 차)
+    "walk": (*_b("walk", range(0, 96, 2)), True),       # R3 오른쪽 보는 제자리 옆걸음
+    "cross": (*_b("cross", range(0, 96, 2)), False),    # 대기 R4 가·나(다리 꼬기)·R11 기지개 셋 중
+    "cross2": (*_b("cross2", range(0, 96, 2)), False),
+    "stretch": (*_b("stretch", range(0, 96, 2)), False),
+    "surprise": (*_b("surprise", range(0, 96, 2)), False),   # R7
+    "alert": (*_b("alert", range(0, 96, 2)), False),         # R9 알림 말하기
+    "pet_in": (*_b("pet", range(0, 30, 2)), False),          # R10 눈 감음
+    "pet_loop": (*_b("pet", _r2(30, 70)), True),             # 반짝이 구간 왕복
+    "pet_out": (*_b("pet", range(72, 96, 2)), False),
+    "drag_egg": (("stand_0",), (1.0,), True),                # 끌기 시작 — 알이 발치 오른쪽으로 오는 동안 서 있기
+    "drag_in": (*_b("drag", range(0, 46, 2)), False),        # R12 알이 떠서 품으로·몸이 떠오름 한 번
+    "drag": (*_b("drag", _r2(46, 94)), True),                # 품에 안고 떠서 왕복
+    "fly": (*_b("fly", range(1, 70, 2)), False),             # R13 변신(놓은 자리)
+    "fly_loop": (*_b("fly", _r2(71, 95)), True),             # 날갯짓 왕복(창이 내려감)
+    "poof": (*_b("poof", range(3, 96, 2)), False),           # R17 3~ 펑 → 사람
+    "crouch": (*_b("crouch", range(0, 56, 2)), False),       # R14 앉기(12~48 내림은 anchors) — 48~54는 치맛자락·꼬리가 자리 잡는 중
+    "sit_loop": (*_b("crouch", _r2(56, 94)), True),          # 앉아 있기 왕복(아무 장 → R15 첫 장 이음 QA)
+    "sit_notice": (("crouch_56",), (1.2,), False),           # 그때 장 그대로(notice_holds)
+    "rise": (*_b("rise", range(0, 96, 2)), False),           # R15
+    **egg_mod.ANIMS,
+}
+BERTA_TALK = ({**talk_set(), "end1": "talk_end1_0", "end2": "talk_end2_0"},)
+BERTA_ANIMS.update(_talk_anims(BERTA_TALK))
+BERTA = Profile(BERTA_ANIMS,
+                {"surprise": "stand", "alert": "stand", "pet_in": "pet_loop", "pet_out": "stand", "crouch": "sit_loop",
+                 "sit_notice": "sit_loop", "rise": "stand", "talk_end": "stand", "cross": "stand", "cross2": "stand",
+                 "stretch": "stand", "fly": "fly_loop", "poof": "stand"},
+                ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="cross", idle_variants=("cross2", "stretch"),
+                idle_laps=(1, 1), walk_speed=BERTA_WALK_SPEED, talk_sets=BERTA_TALK, notice_holds=True,
+                scale=BERTA_V_SCALE, egg=True)
+PROFILES = {"다래": DARE, "아리아": ARIA, "이안": IAN, "레나": LENA, "Starline": STARLINE, "시엘": CIEL, "베르타": BERTA}
 SHEET_PROFILES = {"다래": DARE_SHEET, "레나": LENA_SHEET, "아리아": ARIA_SHEET, "이안": IAN_SHEET}   # 착장(영상판 그림 없음)을 입었을 때
 
 
@@ -623,10 +680,20 @@ class Brain:
     _emph_at: float | None = None
     _blinks: tuple = ()
     _edge: tuple[float, float] | None = None   # 끌어서 정한 구석이 없을 때 이번 게임에 앉을 화면 끝
+    egg: egg_mod.Egg | None = None    # 따라다니는 알(Profile.egg — 베르타)
+    grab_target: tuple[float, float] | None = None   # 끌기 잡는 자리(펫 발 기준 — 베르타 알 위, 창이 넣음)
+    _cursor: tuple[float, float] | None = None
+    _grab_at: float = 0.0
+    STANDING_STATES = STANDING        # 알이 혼자 돌아다니는 상태(egg.py)
 
     def __post_init__(self) -> None:
         if self.pos == (0.0, 0.0):
             self.pos = (self.floor.clamp_x((self.floor.left + self.floor.right) / 2), self.floor.y)
+        if self.profile.egg and self.egg is None:
+            self.egg = egg_mod.Egg(self.pos[0] + egg_mod.SPOT, rng=self.rng)
+
+    def walk_speed_now(self) -> float:
+        return self._speed if self._goal == "corner" else self.profile.walk_speed
 
     # ---- 보이는 것 ----------------------------------------------------------------------------
     def frame(self, now: float) -> str:
@@ -916,6 +983,12 @@ class Brain:
 
     def tick(self, now: float, game_front: bool, blocked=()) -> list[tuple]:
         """blocked: 보이는 게임 화면이 바닥 띠와 겹치는 x 구간(논리 px, 게임이 포그라운드가 아닐 때만 의미)."""
+        events = self._tick(now, game_front, blocked)
+        if self.egg is not None:
+            self.egg.tick(now, self)
+        return events
+
+    def _tick(self, now: float, game_front: bool, blocked=()) -> list[tuple]:
         events: list[tuple] = []
         self._game_front = bool(game_front)
         corner_game = self._game_front and self.boss is not False   # 보스가 없다고 알면 게임 중에도 돌아다님(12-02)
@@ -972,6 +1045,18 @@ class Brain:
                     events.append(("say", "game_exit"))
 
         if self._dragging:
+            if self.state == "drag_egg" and (self.egg is None or self.egg.arrived(self) or now - self._t0 >= DRAG_EGG_WAIT):
+                self._go("drag", now)   # 알이 발치에 닿음 → 끌기 그림(알이 품으로 — 따로 그린 알은 숨김)
+                self._grab_at = now
+            self._follow_grab(now)
+            return events
+        if self.state == "fly_loop":   # 용 날갯짓하며 내려옴 → 바닥에 닿은 뒤 95번 장에서 R17 3번으로(이어지는 장)
+            y = min(self.floor.y, self.pos[1] + FLY_DESCENT * dt)
+            self.pos = (self.pos[0], y)
+            if y >= self.floor.y and self.frame(now) == "fly_95":
+                self._go("poof", now)
+                if not self._front:
+                    events.append(("say", "dropped"))
             return events
         if self.state == "fall":
             self._vy += GRAVITY * dt
@@ -1132,21 +1217,42 @@ class Brain:
     def press(self, now: float, x: float, y: float) -> None:
         """캐릭터 위에서 눌렀다(화면 좌표)."""
         self._press = (x, y)
+        self._cursor = None
         self._grab = (x - self.pos[0], y - self.pos[1])
 
     def move(self, now: float, x: float, y: float) -> list[tuple]:
         if self._press is None:
             return []
         events: list[tuple] = []
+        self._cursor = (x, y)
         if not self._dragging and math.dist(self._press, (x, y)) >= DRAG_START:
             self._dragging = True
-            self._go("drag", now)
+            # 베르타: 알이 보이면 먼저 발치 오른쪽으로 불러들임(drag_egg) → 닿으면 끌기 그림(tick)
+            self._go("drag_egg" if self.egg is not None and self.egg.visible else "drag", now)
+            self._grab_at = now
             # 잡힌 순간 하던 말은 끊음(창 말풍선·대사 목소리 — 사용자 11-28 '말하고 있을 때 잡으면 앞 말풍선이 안 사라짐')
             events.append(("drag_start",))
             events.append(("say", "drag"))   # 잡을 때마다 늘 한마디(사용자 11-28 '잡을 때마다 항상 나오게')
         if self._dragging:
-            self.pos = (x - self._grab[0], y - self._grab[1])
+            self._follow_grab(now)
         return events
+
+    def _follow_grab(self, now: float) -> None:
+        """끄는 중 펫 자리 = 커서 − 잡은 자리. 베르타는 끌기 그림 동안 잡은 자리를 알 바로 위(grab_target)로 부드럽게 옮김
+        (사용자 12-05 '머리 쪽이 아니고 알 위쪽 — 몸이 가운데')."""
+        if self._cursor is None:
+            return
+        if self.grab_target is not None and self.state == "drag":
+            a = 1.0 - math.exp(-max(0.0, now - self._grab_at) / GRAB_EASE)
+            self._grab = (self._grab[0] + (self.grab_target[0] - self._grab[0]) * a,
+                          self._grab[1] + (self.grab_target[1] - self._grab[1]) * a)
+        self._grab_at = now
+        x, y = self._cursor
+        self.pos = (x - self._grab[0], y - self._grab[1])
+
+    def will_fly(self) -> bool:
+        """지금 놓으면 용으로 내려오는지(베르타 — 창이 놓는 순간 R12 끝 → R13 첫 장 이음만큼 자리를 옮김)."""
+        return self._press is not None and self._dragging and self.state == "drag" and "fly" in self.profile.anims
 
     def will_fall(self) -> bool:
         """지금 놓으면 떨어지기(fall)로 가는지 — 끄는 중·바닥 위(게임 중에도, 사용자 11-30 — 펫 창이 놓는 순간 그림 자리를 맞출 때)."""
@@ -1160,6 +1266,19 @@ class Brain:
         if self._dragging:
             self._dragging = False
             self._target = None
+            if "fly" in self.profile.anims:   # 베르타: 놓은 자리에서 용으로 변신해 날갯짓하며 내려옴(공중·바닥 모두)
+                if self._front:
+                    self.corner = None
+                    self._pick_edge()
+                    self._goal = "corner"
+                if self.state == "drag_egg":   # 알이 오기 전에 놓음 — 끌기 그림이 아니라 그대로 서기
+                    self.pos = (self.pos[0], self.floor.y)
+                    self._go("stand", now)
+                    self._schedule_walk(now)
+                else:
+                    self.pos = (self.pos[0], min(self.floor.y, self.pos[1]))
+                    self._go("fly", now)
+                return events
             if self._front:  # 게임 중 놓음 → 떨어져 착지한 뒤 가까운 화면 끝으로 가서 앉기(사용자 11-30 '근처 구석으로 가게 해줘' —
                 # 놓은 자리를 구석으로 저장하지 않음, 공중에 앉지 않음)
                 self.corner = None

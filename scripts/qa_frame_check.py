@@ -35,7 +35,8 @@ FOOT_Y_LIMIT = 4        # 저장 px — 발 바닥 줄이 이어지는 장 사�
 FOOT_X_LIMIT = 6        # 저장 px — 발 가운데
 HEAD_LIMIT = 0.05       # 머리 배율 ±5%
 STAND_LIMIT = 0.03      # 서기로 들어가고 나오는 장의 키 차 ±3%(사용자 11-28 '착지 다음 서기로 바뀔 때 작아짐' — 머리 0.96·키 1.066을 놓침)
-MOVING = {"walk", "drag", "fall", "land"}   # 발이 원래 움직이는 동작(가로 튐만 느슨히, 세로는 안 봄)
+MOVING = {"walk", "drag", "fall", "land", "fly", "fly_loop", "poof"}   # 발이 원래 움직이는 동작(가로 튐만 느슨히, 세로는 안 봄)
+# 베르타 따라다니는 알(egg_*): 펫과 따로 바닥에 그리는 그림 — 뜀은 원래 위아래로 움직임
 
 
 def read(path: Path) -> np.ndarray | None:
@@ -240,9 +241,11 @@ def check(folder: str, outfit: str = "", source: Path | None = None, base: str |
         stand_h = 285.0
     px = stand_h / 285.0
     try:
-        draw_scale = json.loads((base_dir / "frames.json").read_text(encoding="utf-8")).get("drawScale", {}) or {}
-    except (OSError, ValueError, AttributeError):
-        draw_scale = {}
+        meta = json.loads((base_dir / "frames.json").read_text(encoding="utf-8"))
+        draw_scale = meta.get("drawScale", {}) or {}
+        step = int(meta.get("frameStep", 1) or 1)   # 베르타: 영상 두 장에 한 장(이름 = 원본 장 번호 — 이웃 장 번호 차 2)
+    except (OSError, ValueError, AttributeError, TypeError):
+        draw_scale, step = {}, 1
     shapes: dict[str, Shape] = {}
     info: list[tuple[str, str, str]] = []   # 원본 영상 이웃 장 — 앱이 만든 튐이 아니라 검사 대상 밖(원본 비교로 따로 봄)
     problems: list[str] = []
@@ -264,7 +267,7 @@ def check(folder: str, outfit: str = "", source: Path | None = None, base: str |
         """원본 영상에서 바로 이웃한 두 장(같은 앞부분, 번호 차 1) — 그 사이 움직임은 그림 자체(영상)의 것."""
         pa, _, ia = a.rpartition("_")
         pb, _, ib = b.rpartition("_")
-        return pa == pb and ia.isdigit() and ib.isdigit() and abs(int(ia) - int(ib)) == 1
+        return pa == pb and ia.isdigit() and ib.isdigit() and abs(int(ia) - int(ib)) == step
 
     def compare(label: str, a: str, b: str, moving: bool, stand_edge: bool = False) -> None:
         if a not in shapes or b not in shapes or a == b:
@@ -290,7 +293,7 @@ def check(folder: str, outfit: str = "", source: Path | None = None, base: str |
 
     stand_first = seqs.get("stand", [None])[0]
     for state, names in seqs.items():
-        moving = state in MOVING
+        moving = state in MOVING or state.startswith("egg_")
         for a, b in zip(names, names[1:]):
             compare(state, a, b, moving)
         if state in loops and len(names) > 1:
