@@ -63,6 +63,7 @@ def test_ping_pong_ranges():
     assert idx("stand") == [*range(0, 95, 2), *range(92, 0, -2)]                  # R1 끝 → 처음 2px — 왕복
     assert idx("drag") == [*range(46, 95, 2), *range(92, 46, -2)]                 # R12 45~95 사이 왕복
     assert idx("drag_in") == list(range(0, 46, 2))
+    assert sum(P.anims["drag_in"][1]) == pytest.approx(br.DRAG_IN_TIME) and br.DRAG_IN_TIME <= 0.5   # 빠르게(12-05)
     assert idx("fly_loop") == [*range(71, 96, 2), *range(93, 71, -2)]              # R13 70~95 왕복
     assert idx("pet_loop") == [*range(30, 71, 2), *range(68, 30, -2)]
     assert P.anims["stand"][2] and P.anims["drag"][2] and P.anims["fly_loop"][2] and not P.anims["fly"][2]
@@ -241,7 +242,7 @@ def _grab(b: br.Brain, t: float, dy: float = -300.0, front: bool = False) -> flo
     b.press(t, 1500, 800)
     t += 0.05
     b.move(t, 1510, 795)
-    assert b.state == "drag_egg"   # 알이 발치로 오는 동안 서 있기
+    assert b.state == "drag"   # 12-05: 알을 기다리지 않고 바로 끌기 그림
     for i in range(40):
         t += 0.05
         b.move(t, 1510, 795 + dy * min(1.0, i / 20))
@@ -249,26 +250,36 @@ def _grab(b: br.Brain, t: float, dy: float = -300.0, front: bool = False) -> flo
     return t
 
 
-def test_drag_calls_egg_to_feet_then_hides_it_and_grab_moves_above_egg():
+def test_drag_starts_at_once_hides_egg_and_grab_moves_above_egg():
+    """사용자 12-05 후보 '이미 위로 올렸는데 알이 올라오고 있는 게 이상': 누르자마자 끌기 그림(알 기다림 없음), 따로 그린 알은 바로 숨김
+    (그림 속 알과 둘로 보이지 않음), 시작 장면은 DRAG_IN_TIME 안에 끝나 품에 안고 떠 있는 왕복으로."""
     b = _brain()
     b.grab_target = (-20.0, -180.0)
-    b.egg.x = b.pos[0] - 100   # 왼쪽 멀리 — 빠르게 뛰어옴
+    b.egg.x = b.pos[0] - 100   # 왼쪽 멀리 있어도
     b.press(0.0, 1500, 800)
     b.move(0.05, 1510, 795)
-    assert b.state == "drag_egg" and b.egg.visible
-    t, seen = 0.05, []
-    while b.state == "drag_egg" and t < 2:
-        t += 0.05
+    assert b.state == "drag"
+    t, frames = 0.05, []
+    while t < 0.05 + br.DRAG_IN_TIME + 0.1:
+        t += 0.02
+        b.move(t, 1510, 700)
         b.tick(t, False)
-        seen.append(b.egg.state)
-    assert b.state == "drag" and "hop" in seen and t <= br.DRAG_EGG_WAIT + 0.1
-    assert not b.egg.visible   # R12 그림 속 알
+        assert not b.egg.visible   # 알이 두 개로 보이는 장 없음
+        frames.append(b.frame(t))
+    loop = set(P.anims["drag"][0])
+    first_loop = next(i for i, f in enumerate(frames) if f in loop)
+    assert 0.05 + 0.02 * (first_loop + 1) - 0.05 <= br.DRAG_IN_TIME + 0.03   # 누른 뒤 ≈0.5초 안에 떠 있기 왕복
     for _ in range(40):
         t += 0.05
         b.move(t, 1510, 700)
         b.tick(t, False)
     assert b._grab == pytest.approx(b.grab_target, abs=0.5)   # 잡는 자리가 알 위로 모임
     assert b.pos == pytest.approx((1510 + 20.0, 700 + 180.0), abs=0.5)
+
+
+def test_hatched_drag_in_is_fast_too():
+    assert sum(H.anims["drag_in"][1]) == pytest.approx(br.DRAG_IN_TIME)
+    assert H.anims["drag_in"][0][0] == "hdrag_0" and H.anims["drag_in"][0][-1] == "hdrag_48"
 
 
 def test_high_release_flaps_down_then_poofs_and_egg_comes_back():
@@ -321,9 +332,9 @@ def test_release_on_floor_also_turns_dragon_and_early_release_just_stands():
     b = _brain()
     b.press(0.0, 1500, 800)
     b.move(0.05, 1530, 790)
-    assert b.state == "drag_egg"
+    assert b.state == "drag" and not b.will_fly(0.1)   # 시작 장면 중 바닥 근처 — 놓으면 그냥 서기(창도 용 자리로 안 옮김)
     b.release(0.1)
-    assert b.state == "stand" and b.pos[1] == b.floor.y
+    assert b.state == "stand" and b.pos[1] == b.floor.y and b.egg is not None
 
 
 def test_game_front_release_goes_to_corner_after_poof():
@@ -655,7 +666,7 @@ def test_hatched_set_is_chosen_at_300_only_and_swaps_drag_and_fly_table():
 
     def idx(state):
         return [int(n.rsplit("_", 1)[1]) for n in H.anims[state][0]]
-    assert idx("drag_in") == list(range(0, 50, 2)) and idx("drag")[0] == 50 and max(idx("drag")) == 94
+    assert idx("drag_in")[0] == 0 and idx("drag_in")[-1] == 48 and idx("drag")[0] == 50 and max(idx("drag")) == 94
     assert idx("fly") == list(range(1, 80, 2)) and min(idx("fly_loop")) == 81 and max(idx("fly_loop")) == 95
     assert idx("poof") == list(range(0, 96, 2)) and H.anims["poof"][0][0] == "hpoof_0"
     names = {n for f, _t, _l in H.anims.values() for n in f if n.startswith("h")}

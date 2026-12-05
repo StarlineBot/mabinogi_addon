@@ -760,7 +760,7 @@ class PetWindow(QWidget):
         """베르타: 놓는 순간 R12 끝 장(1배) → R13 첫 장(1.5배, R12 끝을 1/1.5로 줄인 그림)이 같은 자리·크기로 보이게 펫 자리를 옮김
         (frames.json release — 저장 px × 화면 배율). 바닥 아래로는 안 감."""
         shift = getattr(self.frames, "extra", {}).get("release")
-        if not shift or not self.brain.will_fly():
+        if not shift or not self.brain.will_fly(self._clock()):
             return
         k = self._k()
         x, y = self.brain.pos
