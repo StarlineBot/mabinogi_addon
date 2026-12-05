@@ -21,6 +21,7 @@ from PySide6.QtWidgets import QWidget
 
 from .. import paths
 from ..character import brain as brain_mod
+from ..character import egg as egg_mod
 from ..character import floor_space
 
 _log = logging.getLogger(__name__)
@@ -169,6 +170,8 @@ def load_frames(folder: str, profile: brain_mod.Profile | None = None, outfit: s
     staged = folder in egg_stages.SETS and not outfit
     chosen = egg_stages.set_dir(folder, stage, paths.resource_dir() / "characters") if staged else None
     anchors.update(egg_stages.anchors_over(chosen))
+    if chosen is not None:   # 세트에만 있는 장(♥300 새끼 용 N3 날갯짓 baby_* — 프로필 동작 표에는 없음)
+        names |= {p.stem for p in chosen.glob("*.webp")}
     if len(names | motion_names) > LAZY_OVER:
         found = {}
         for name in sorted(names | motion_names):
@@ -411,7 +414,11 @@ class PetWindow(QWidget):
             egg.holds = bool(extra.get("holdsEgg", True))   # 알 단계 세트(character/egg_stages) — 알 포함 세트일 때만 숨김
             from ..character import egg_stages
             stage_set = str(extra.get("stageSet", ""))
-            egg.kind = "baby" if stage_set.isdigit() and int(stage_set) >= egg_stages.HATCH_AT else "egg"
+            hatched = stage_set.isdigit() and int(stage_set) >= egg_stages.HATCH_AT
+            # 새끼 용 그림(N3 날갯짓 baby_*)이 세트에 있을 때만 떠다님 — 아직 없으면 알 그대로
+            egg.kind = "baby" if hatched and egg_mod.BABY[0] in self.frames else "egg"
+            stand = self._rect("stand_0") if "stand_0" in self.frames else QRectF()
+            egg.alt = egg_mod.BABY_ALT * (stand.height() or brain_mod.FIGURE_H)
 
     # ---- 바깥에서 ---------------------------------------------------------------------------
     def start(self) -> None:
@@ -538,7 +545,8 @@ class PetWindow(QWidget):
         egg = self.brain.egg
         shown = (name, self.brain.facing_left, self.bubble_shown(now), self.brain.shake(now),
                  round(self.brain.float_offset(now)), None if self._bubble else self.marks.index(now),
-                 (egg.frame(now), round(egg.x), egg.facing_left, round(self.brain.pos[1]), round(egg.tilt(now)))
+                 (egg.frame(now), round(egg.x), egg.facing_left, round(self.brain.pos[1]), round(egg.tilt(now)),
+                  round(egg.height(now)))
                  if egg is not None and egg.visible else None)
         if shown != self._shown or self.brain.zzz():
             self._shown = shown
@@ -810,14 +818,21 @@ class PetWindow(QWidget):
         p.end()
 
     def egg_rect(self, now: float | None = None) -> QRectF:
-        """알을 그릴 자리(창 안) — 바닥 위 egg.x, 보이지 않으면 빈 사각형."""
+        """알을 그릴 자리(창 안) — 바닥 위 egg.x, 보이지 않으면 빈 사각형. 새끼 용은 키를 알 키 × BABY_SCALE로 맞추고
+        바닥에서 egg.height(떠 있는 높이 + 둥실)만큼 위."""
         egg = self.brain.egg
         if egg is None or not egg.visible:
             return QRectF()
-        name = egg.frame(self._clock() if now is None else now)
-        if self.frames.get(name) is None:
+        now = self._clock() if now is None else now
+        name = egg.frame(now)
+        if name not in self.frames:
             return QRectF()
-        return self._rect(name).translated(egg.x - self.brain.pos[0], self.brain.floor.y - self.brain.pos[1])
+        rect = self._rect(name)
+        if egg.kind == "baby" and egg_mod.REST in self.frames and rect.height() > 0:
+            s = self._rect(egg_mod.REST).height() * egg_mod.BABY_SCALE / rect.height()
+            cx, bottom = rect.center().x(), rect.bottom()
+            rect = QRectF(cx - rect.width() * s / 2, bottom - rect.height() * s, rect.width() * s, rect.height() * s)
+        return rect.translated(egg.x - self.brain.pos[0], self.brain.floor.y - self.brain.pos[1] - egg.height(now))
 
     def egg_inside(self, now: float | None = None) -> bool:
         """따라다니는 그림이 펫 창 안에 다 들어오는지 — 아니면(부화 뒤 끌어 올림) 작은 창(FollowerWindow)이 바닥에 그림."""

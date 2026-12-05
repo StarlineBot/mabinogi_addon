@@ -421,8 +421,9 @@ def _wait_run(b, t, until=60.0):
     return t, seen
 
 
-def test_hatched_follower_waits_on_floor_while_dragged_and_flying():
-    """♥300 부화(알 없는 판 세트): 끌기 시작에 불러들이지 않고, 끌기·용·펑 내내 숨기지 않고 바닥 제자리 → 서면 돌아옴."""
+def test_hatched_baby_hovers_in_place_while_dragged_and_flying():
+    """♥300 부화(알 없는 판 세트, 기획 12-05 정정): 끌기 시작에 불러들이지 않고, 끌기·용·펑 내내 숨기지 않고 그 자리에 떠서
+    기다림(바닥으로 내리지 않음) → 서면 반경 안으로 날아 옴."""
     b = _brain()
     b.egg.holds, b.egg.kind = False, "baby"
     b.egg.x = x0 = b.pos[0] - 90.0
@@ -437,6 +438,7 @@ def test_hatched_follower_waits_on_floor_while_dragged_and_flying():
         dragging.append((b.state, b.egg.visible, b.egg.x))
     assert {s for s, _v, _x in dragging} & {"drag_in", "drag"}
     assert all(v and x == x0 for _s, v, x in dragging)                 # 끌어서 멀리 가도 그 자리
+    assert b.egg.height(t) >= b.egg.alt - eg.BABY_BOB                  # 떠 있음(바닥으로 안 내림)
     b.release(t)
     assert b.state == "fly"
     t, flying = _wait_run(b, t)
@@ -497,7 +499,7 @@ def test_window_reads_set_flags_and_draws_waiting_follower_outside(app, tmp_path
     b = _brain()
     w = pw.PetWindow(b, pw.load_frames("베르타", P, stage=300), "#6B7A2E")
     try:
-        assert b.egg.holds is False and b.egg.kind == "baby"
+        assert b.egg.holds is False and b.egg.kind == "egg"   # 새끼 용 그림이 아직 없는 300 세트 — 알 그대로(바닥에서 기다림)
         b.egg.x = b.pos[0] + b.egg.spot
         w.step()
         assert w.egg_inside() and (w._follower is None or not w._follower.isVisible())
@@ -529,3 +531,56 @@ def test_roster_skips_dev_character_when_release_build_left_its_folder_out(monke
     assert all(c.key != "베르타" for c in r.ROSTER) and r.by_key("베르타") is None
     monkeypatch.undo()
     importlib.reload(roster)
+
+
+def test_baby_floats_near_upper_body_within_radius_and_follows_walk():
+    b = _brain(seed=7)
+    b.egg.kind, b.egg.holds = "baby", False
+    b.egg.x = b.pos[0] + 60
+    b.state = "stand"
+    t, seen = 0.0, []
+    while t < 60.0:
+        t += 0.05
+        b.egg.tick(t, b)
+        seen.append((b.egg.x - b.pos[0], b.egg.height(t), b.egg.frame(t)))
+    assert all(abs(dx) <= eg.BABY_RADIUS + 1e-6 for dx, _h, _f in seen)
+    assert all(b.egg.alt - eg.BABY_BOB - 1e-6 <= h <= b.egg.alt + eg.BABY_BOB + 1e-6 for _dx, h, _f in seen)
+    assert len({round(dx) for dx, _h, _f in seen}) > 5                  # 천천히 떠다님
+    assert {f for *_x, f in seen} <= set(eg.BABY) and len({f for *_x, f in seen}) == len(eg.BABY)   # N3 한 영상 반복
+    b2 = _brain(seed=7)
+    b2.egg.kind, b2.egg.holds = "baby", False
+    b2._go("walk", 0.0)
+    b2.facing_left = False
+    t = 0.0
+    for _ in range(200):
+        t += 0.05
+        b2.pos = (b2.pos[0] + b2.walk_speed_now() * 0.05, b2.pos[1])   # 실제 걷는 빠르기
+        b2.egg.tick(t, b2)
+    assert abs(b2.egg.x - (b2.pos[0] - eg.FOLLOW_GAP)) < 20 and not b2.egg.facing_left   # 뒤에서 날아 따라붙음
+
+
+def test_window_draws_baby_at_egg_size_in_the_air(app, tmp_path, monkeypatch):
+    """새끼 용 그림이 300 세트에 있으면 떠다님 — 그릴 키 = 알 키 × BABY_SCALE, 바닥에서 상반신 높이 근처, 서 있을 땐 펫 창 안."""
+    from mabinogi_addon.ui import pet_window as pw
+    _stage_root(tmp_path, {300: ({"holdsEgg": False}, list(eg.BABY))})
+    monkeypatch.setattr(paths, "resource_dir", lambda: tmp_path)
+    b = _brain()
+    w = pw.PetWindow(b, pw.load_frames("베르타", P, stage=300), "#6B7A2E")
+    try:
+        assert b.egg.kind == "baby" and b.egg.holds is False
+        assert set(eg.BABY) <= set(w.frames)
+        stand_h = w._rect("stand_0").height()
+        assert b.egg.alt == pytest.approx(eg.BABY_ALT * stand_h)
+        b.egg.x = b.pos[0] + 70
+        now = w._clock()
+        rect = w.egg_rect(now)
+        assert rect.height() == pytest.approx(w._rect(eg.REST).height() * eg.BABY_SCALE, rel=1e-6)
+        floor_in_window = b.floor.y - b.pos[1] + w._wh - pw.FOOT
+        assert rect.bottom() == pytest.approx(floor_in_window - b.egg.height(now), abs=0.5)
+        assert w.egg_inside(now)
+        b.pos = (b.pos[0], b.floor.y - 400)   # 끌어 올림 — 새끼 용은 그 자리 공중(창 밖이면 작은 창)
+        b.state = "drag"
+        w._sync_follower(w._clock())
+        assert not w.egg_inside() and w._follower.isVisible()
+    finally:
+        w.close()

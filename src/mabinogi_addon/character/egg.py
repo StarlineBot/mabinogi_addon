@@ -8,8 +8,10 @@
 - 베르타 그림에 알이 들어 있는 동안(끌기 R12·용 R13)은 숨김 → R17 펑(31번 장)에서 발치 오른쪽에 바로 다시 나타남(옮겨 가는 모습 없음).
 - 끌기 시작(drag_egg): 알이 발치 오른쪽 자리로 빠르게 뛰어감 → 닿으면 Brain이 끌기 그림으로(그때부터 숨김).
 - 알 단계(기획 12-05 보탬, character/egg_stages): ♥50부터 서 있을 때 6~12초마다 0.6초 톡톡(최대 7도, 그림 없음 — tilt).
-  ♥300 부화 세트(holds False): 끌기·용 동안 숨기지 않고 바닥 제자리에서 기다림(끌기 시작 때 불러들이지도 않음) → 내려와 서면
-  반경 밖이면 뛰어 돌아옴. 숨김은 알 포함 세트(holds True)일 때만 — R17도 펑(31장) 전까지 용이 알을 들고 있어 숨김.
+  숨김은 알 포함 세트(holds True)일 때만 — R17도 펑(31장) 전까지 용이 알을 들고 있어 숨김.
+- ♥300 부화(기획 12-05 정정): 새끼 용(kind baby)은 걷지 않고 상반신 높이 근처를 떠다님(_tick_baby·height), 그림은 N3 날갯짓
+  한 영상 반복, 크기는 알 키 × BABY_SCALE. 알 없는 판 세트라 끌기·용 동안 숨기지 않고 그 자리에 떠서 기다림.
+  (새끼 용 그림이 아직 없는 300 세트면 알 그대로 — 그때는 바닥 제자리에서 기다림.)
 """
 from __future__ import annotations
 
@@ -39,6 +41,17 @@ SPOT = 77.0                # 발치 오른쪽 자리(논리 px — 창이 frames
 REACH = 125.0              # 베르타 발에서 이보다 멀리 가지 않음(창 안 — 창이 덮어씀)
 HIDDEN = ("drag", "fly", "fly_loop")   # 베르타 그림에 알이 들어 있는 동작(holds — 알 포함 세트일 때만 숨김)
 CARRIED = ("drag_egg", "drag_in", "drag", "fly", "fly_loop", "poof")   # 베르타가 바닥을 떠난 동작 — 부화 뒤엔 그동안 제자리에서 기다림
+# ♥300 부화 뒤 새끼 용(기획 12-05 정정 — 새캐릭터_SD.md 알 단계, 영상작업.md N3): 바닥을 걷지 않고 베르타 상반신 높이 근처
+# 반경 안을 천천히 떠다니며 둥실거림. 그림은 N3 제자리 날갯짓 한 영상(stages/300/baby_*.webp)을 모든 상황에 반복.
+BABY = tuple(f"baby_{i}" for i in range(0, 96, 2))
+BABY_SCALE = 1.0           # 그릴 키 = 따라다니는 알 키 × 이 값(몸통 ≈ 알, 날개는 더 넓게 — 상수 하나)
+BABY_ALT = 0.5             # 떠 있는 높이 = 베르타 서 있는 키 × 이 값(상반신 근처, 바닥에서 그림 아래까지)
+BABY_RADIUS = 95.0         # 떠다니는 반경(베르타 발 x 기준, 논리 px)
+BABY_MIN = 50.0            # 몸 앞을 가리지 않게 이만큼은 떨어짐
+BABY_DRIFT_GAP = (3.0, 6.0)   # 다음 자리로 천천히 옮겨 가는 간격(초)
+BABY_SPEED = 28.0          # 떠다니는 빠르기(논리 px/초) — 걸을 때 따라붙기는 걷는 빠르기에 맞춤
+BABY_BOB = 6.0             # 위아래 둥실 폭(논리 px)
+BABY_BOB_PERIOD = 1.8      # 둥실 한 번(초)
 WOBBLE_GAP = (6.0, 12.0)   # ♥50부터 서 있는 알이 톡톡 흔들리는 간격(초)
 WOBBLE_TIME = 0.6          # 한 번 흔들림 길이(톡·톡 두 번)
 WOBBLE_DEG = 7.0           # 가장 크게 기울 때(도, 바닥 가운데 기준)
@@ -63,11 +76,18 @@ class Egg:
     _next_wander: float = 0.0
     _next_spin: float = 0.0
     holds: bool = True             # 끌기·용 그림에 알이 들어 있는 세트(egg_stages holdsEgg) — False면 숨기지 않고 기다림
-    kind: str = "egg"              # egg / baby(♥300 부화 — 그림은 세트 폴더의 같은 이름 장)
+    kind: str = "egg"              # egg / baby(♥300 부화 — 새끼 용이 떠다님, 그림 stages/300/baby_*)
+    alt: float = 150.0             # 새끼 용 떠 있는 높이(논리 px — 창이 베르타 서 있는 키 × BABY_ALT로 덮어씀)
     wobble: bool = False           # ♥50부터 서 있을 때 가끔 톡톡(알일 때만)
     _next_wobble: float = 0.0
     _wobble_t0: float | None = None
     history: list = field(default_factory=list)   # 테스트·진단용(쓰지 않으면 비어 있음)
+
+    def height(self, now: float) -> float:
+        """바닥에서 그림 아래까지(논리 px) — 알은 0, 새끼 용은 떠 있는 높이 + 둥실."""
+        if self.kind != "baby":
+            return 0.0
+        return self.alt + BABY_BOB * math.sin(2 * math.pi * now / BABY_BOB_PERIOD)
 
     def tilt(self, now: float) -> float:
         """지금 기울기(도) — 톡톡 흔들리는 동안만 0이 아님(그림 없이 창이 바닥 가운데를 축으로 돌려 그림)."""
@@ -79,6 +99,8 @@ class Egg:
         return WOBBLE_DEG * math.sin(4 * math.pi * t / WOBBLE_TIME) * (1 - t / WOBBLE_TIME)
 
     def frame(self, now: float) -> str:
+        if self.kind == "baby":
+            return BABY[int(self._phase / FRAME) % len(BABY)]
         if self.state == "hop":
             return HOP[int(self._phase / FRAME) % len(HOP)]
         seq = SETTLE if self.state == "settle" else SPIN if self.state == "spin" else None
@@ -103,6 +125,9 @@ class Egg:
             self._next_wander = now + self._uniform(*WANDER_GAP)
             self._next_spin = now + self._uniform(*SPIN_GAP)
         state, (bx, _by) = brain.state, brain.pos
+        if self.kind == "baby":
+            self._tick_baby(now, dt, brain)
+            return
         if self._next_wobble == 0.0:
             self._next_wobble = now + self._uniform(*WOBBLE_GAP)
         hidden = self.holds and (state in HIDDEN or (state == "poof" and _index(brain.frame(now)) < POOF_SHOW))
@@ -159,6 +184,41 @@ class Egg:
                 self._go("stop", now)
         elif self.state == "hop":
             self._go("settle", now)
+
+    def _tick_baby(self, now: float, dt: float, brain) -> None:
+        """새끼 용: 끌기·용 동안엔 그 자리에 떠서 기다림(숨기지 않음, 바닥으로 내리지 않음), 걸으면 날아서 뒤에 따라붙고,
+        서 있으면 BABY_DRIFT_GAP마다 반경 안 새 자리로 천천히. 날갯짓 재생은 빨리 옮길수록 조금 빠르게(MAX_RATE까지)."""
+        state, bx = brain.state, brain.pos[0]
+        self.visible = True
+        if state in CARRIED:
+            self._target = None
+        elif state in WALKING:
+            want = bx + (FOLLOW_GAP if brain.facing_left else -FOLLOW_GAP)
+            if abs(want - self.x) > 4.0:
+                self._target = want
+                self._speed = min(RUSH_SPEED, max(BABY_SPEED, abs(want - self.x) * 2.5, brain.walk_speed_now()))
+        elif abs(self.x - bx) > self.reach:
+            self._target = bx + math.copysign(BABY_RADIUS, self.x - bx)
+            self._speed = max(BABY_SPEED, abs(self._target - self.x) * 1.5)
+        elif self._target is None and now >= self._next_wander:
+            side = -1.0 if self.rng is not None and self.rng.random() < 0.5 else 1.0
+            self._target, self._speed = bx + side * self._uniform(BABY_MIN, BABY_RADIUS), BABY_SPEED
+            self._next_wander = now + self._uniform(*BABY_DRIFT_GAP)
+        rate = 1.0
+        if self._target is not None:
+            lo, hi = bx - self.reach, bx + self.reach
+            floor = getattr(brain, "floor", None)
+            if floor is not None:
+                lo, hi = max(lo, floor.left), min(hi, floor.right)
+            self._target = min(hi, max(lo, self._target))
+            dx = self._target - self.x
+            if abs(dx) <= self._speed * dt or abs(dx) < 0.5:
+                self.x, self._target = self._target, None
+            else:
+                self.facing_left = dx < 0
+                self.x += math.copysign(self._speed * dt, dx)
+                rate = min(MAX_RATE, max(1.0, self._speed / (BABY_SPEED * 3)))
+        self._phase += dt * rate
 
     def arrived(self, brain) -> bool:
         """끌기 시작 때 발치 오른쪽 자리에 닿았는지."""
