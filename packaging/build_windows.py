@@ -38,9 +38,9 @@ OPTIONS = shlex.split("""
 # 0.65.0 exe 안 DLL·pyd 184개의 가져오기 표(PE import·delay import)에서 아래 이름을 가져오는 남은 파일 0개.
 # opengl32sw: Qt의 소프트웨어 OpenGL 대체(OpenGL 화면에만 씀) — 이 앱 창은 모두 래스터(QPainter)라 원격 데스크톱·구형 GPU에서도 영향 없음.
 # 라이선스 소스(blackbox/corresponding-source.zip)·블랙박스 ffmpeg·Qt 소리(ffmpeg 플러그인·avcodec)·tcl/tk(시작 화면)·mfc(win32ui 캡처)는 그대로.
-# 공개 전(숨김) 캐릭터 그림 폴더(QA 12-05 — 베르타 ≈25MB): character/roster DEV_ONLY와 같은 폴더(테스트가 맞춰 봄).
-# 폴더가 없으면 roster가 환경 변수를 켜도 목록에 넣지 않음. 공개할 때 roster DEV_ONLY와 함께 여기서 뺌.
-DEV_ONLY_ASSETS = ("assets/characters/베르타/*",)
+# 공개 전(숨김) 캐릭터 그림 폴더(QA 12-05): character/roster DEV_ONLY와 같은 폴더(테스트가 맞춰 봄) — 예 "assets/characters/<폴더>/*".
+# 폴더가 없으면 roster가 환경 변수를 켜도 목록에 넣지 않음. 공개할 때 roster DEV_ONLY와 함께 여기서 뺌(베르타 12-05 공개 → 지금 없음).
+DEV_ONLY_ASSETS: tuple[str, ...] = ()
 DROP_BUNDLE = (
     "cv2/opencv_videoio_ffmpeg*.dll",                       # OpenCV 영상 입출력(안 씀) ≈13MB
     "PySide6/opengl32sw.dll",                               # 소프트웨어 OpenGL ≈7.7MB

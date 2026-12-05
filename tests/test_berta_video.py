@@ -118,17 +118,62 @@ def test_qa_frame_check_passes():
 
 
 # ---- 숨김 등록·프로필 ---------------------------------------------------------------------------
-def test_berta_hidden_unless_dev_env(monkeypatch):
+def test_berta_public_with_natural_female_pack(monkeypatch):
+    """12-05 공개(사용자 '후보 만들어줘'): 환경 변수 없이 목록에 — 시엘 다음(예전 자연스러운 여성 ??? 자리), 팩 = '자연스러운 여성'
+    (다시 녹음) → 그 팩을 골랐던 저장값이 그대로 베르타. 이름 없는 실루엣 '자연스러운 여성' 카드는 없음."""
     import importlib
     monkeypatch.delenv(roster.DEV_CHARACTERS_ENV, raising=False)
     r = importlib.reload(roster)
-    assert all(c.key != "베르타" for c in r.ROSTER) and r.by_pack("베르타") is None
+    keys = [c.key for c in r.ROSTER]
+    assert keys.index("베르타") == keys.index("시엘") + 1 and keys[-1] == "자연스러운 남성"
+    berta = r.by_pack("자연스러운 여성")
+    assert berta is r.BERTA and not berta.dev_only and berta.known and berta.has_pet and r.folder(berta) == "베르타"
+    assert r.by_key("자연스러운 여성") is None and r.DEV_ONLY == () and r.dev_characters() == ()
+    assert [c.pack for c in r.ROSTER].count("자연스러운 여성") == 1
     monkeypatch.setenv(roster.DEV_CHARACTERS_ENV, "1")
-    r = importlib.reload(roster)
-    assert r.ROSTER[-1].key == "베르타" and r.folder(r.ROSTER[-1]) == "베르타"
+    assert importlib.reload(roster).ROSTER == r.ROSTER   # 환경 변수와 무관(숨긴 캐릭터 없음)
     monkeypatch.delenv(roster.DEV_CHARACTERS_ENV)
     importlib.reload(roster)
     assert br.profile_for("베르타") is P
+
+
+def test_berta_lines_follow_dialogue_doc():
+    """docs/characters/베르타_대사.md → lines.json: 상황별 대사·구간(50·100·150·300 — lines.STAGES가 버리지 않음),
+    목소리 14개(대사/), 알림 15개(파티 포함), 첫 퀘스트 50(다른 캐릭터 25와 같은 2일 연속, 여러 줄)."""
+    from mabinogi_addon.character import lines as ln
+    from mabinogi_addon.character import quests as qs
+
+    raw = json.loads((DIR / "lines.json").read_text(encoding="utf-8"))
+    data = ln.read(DIR / "lines.json")
+    assert data.character == "베르타"
+    for key, items in raw["lines"].items():
+        assert len(data.lines[key]) == len(items), key          # 30자 넘거나 구간이 틀려 버려진 줄 없음
+    assert {line.stage for line in data.lines["stage_up"]} == {50, 100, 150, 300}
+    voices = sorted(line.voice for items in data.lines.values() for line in items if line.voice)
+    assert len(voices) == 14 and all(v.startswith("대사/") for v in voices)
+    assert {"대사/구간_50.mp3", "대사/구간_300.mp3", "대사/켜기_1.mp3", "대사/켜기_2.mp3"} <= set(voices)
+    assert len(data.alerts) == 15 and "파티 알림.mp3" in data.alerts and "인사2.mp3" in data.alerts
+    picker = ln.Picker(data)
+    assert picker.quest("quest_offer", 50).more and picker.quest("quest_thanks", 50) is not None
+    # 숫자 없음(나이·호감도 — 대사집 규칙)
+    assert not any(ch.isdigit() for items in data.lines.values() for line in items for ch in line.text + "".join(line.more))
+    quest = qs.of("베르타", 50)
+    assert quest is not None and quest.goals == () and qs.of("베르타", 25) is None and qs.of("베르타", 100) is None
+    a = af.Affinity.load({}, key="베르타")
+    a.value = a.ceiling()
+    assert a.next_stage() == 50 and qs.state(a, "베르타") == "offer"
+
+
+def test_berta_voice_files_match_lines():
+    """목소리 팩 '자연스러운 여성' = 베르타 녹음 29개(알림 13·인사 2·대사/ 14) — lines.json이 가리키는 파일이 모두 있음."""
+    from mabinogi_addon.character import lines as ln
+
+    pack = paths.resource_dir() / "sounds" / roster.BERTA.pack
+    data = ln.read(DIR / "lines.json")
+    names = set(data.alerts) | {line.voice for items in data.lines.values() for line in items if line.voice}
+    assert len(names) == 29
+    missing = sorted(n for n in names if not (pack / n).is_file())
+    assert not missing, missing
 
 
 # ---- 알 ---------------------------------------------------------------------------------------
@@ -522,15 +567,19 @@ def test_window_reads_set_flags_and_draws_waiting_follower_outside(app, tmp_path
 
 
 def test_roster_skips_dev_character_when_release_build_left_its_folder_out(monkeypatch, tmp_path):
-    """QA 12-05: 배포 exe는 베르타 폴더를 뺌 → 환경 변수를 켜도 그림 폴더가 없으면 목록에 넣지 않음(깨지지 않게)."""
-    import importlib
-    (tmp_path / "characters").mkdir()
+    """QA 12-05: 배포 exe는 숨김 캐릭터 폴더를 뺌 → 환경 변수를 켜도 그림 폴더가 없으면 목록에 넣지 않음(깨지지 않게).
+    베르타는 공개(12-05)라 DEV_ONLY가 비었으므로 가짜 숨김 캐릭터로 장치만 봄."""
+    from dataclasses import replace
+    hidden = replace(roster.BERTA, key="숨김", name="숨김", pack="숨김", card="숨김/card.png", dev_only=True)
+    monkeypatch.setattr(roster, "DEV_ONLY", (hidden,))
     monkeypatch.setenv(roster.DEV_CHARACTERS_ENV, "1")
     monkeypatch.setattr(paths, "resource_dir", lambda: tmp_path)
-    r = importlib.reload(roster)
-    assert all(c.key != "베르타" for c in r.ROSTER) and r.by_key("베르타") is None
-    monkeypatch.undo()
-    importlib.reload(roster)
+    assert roster.dev_characters() == ()
+    (tmp_path / "characters" / "숨김").mkdir(parents=True)
+    (tmp_path / "characters" / "숨김" / "frames.json").write_text("{}", encoding="utf-8")
+    assert roster.dev_characters() == (hidden,)
+    monkeypatch.delenv(roster.DEV_CHARACTERS_ENV)
+    assert roster.dev_characters() == ()
 
 
 def test_baby_floats_near_upper_body_within_radius_and_follows_walk():

@@ -70,7 +70,8 @@ def test_current_plan_maps_every_selected_file_to_changed_code_or_shared_contrac
 
 
 def test_current_release_keeps_feature_boundaries_and_delivery_contracts():
-    """0.66.0: 호감도 퀘스트 ! ?·완료 그림 10장·카드 메뉴(기획 12-03 8절·8-1~8-3절) + 배포 계약. (릴리즈마다 경계를 바꾼다 — 누적하지 않음)"""
+    """0.67.0: 새 캐릭터 베르타 공개(영상판·알·호감도 최대 300·대사·목소리 팩 '자연스러운 여성') + 0.66.0 퀘스트 경계 + 배포 계약.
+    (릴리즈마다 경계를 바꾼다 — 누적하지 않음)"""
     root = Path(__file__).resolve().parents[1]
     plan = json.loads((root / 'packaging/release_checks.json').read_text(encoding='utf-8'))
     paths = set(plan['tests'])
@@ -87,7 +88,11 @@ def test_current_release_keeps_feature_boundaries_and_delivery_contracts():
         'src/mabinogi_addon/assets/characters/시엘/outfits/hood_coat/anchors.json',
         'src/mabinogi_addon/assets/characters/이안/outfits/vest_tie/anchors.json',
     } <= set(plan['coverage'])
-    assert {'tests/test_ian_video.py', 'tests/test_ciel_video.py'} <= paths
+    assert {'tests/test_ian_video.py', 'tests/test_ciel_video.py', 'tests/test_berta_video.py', 'tests/test_startup_build.py'} <= paths
+    assert {
+        'src/mabinogi_addon/character/roster.py', 'src/mabinogi_addon/character/egg.py', 'src/mabinogi_addon/character/egg_stages.py',
+        'src/mabinogi_addon/assets/characters/베르타/lines.json', 'packaging/build_windows.py',
+    } <= set(plan['coverage'])
     # The separate development entry must continue collecting the whole suite.
     regression = (root / '.github/workflows/regression.yml').read_text(encoding='utf-8')
     assert 'scripts.run_regressions' in regression

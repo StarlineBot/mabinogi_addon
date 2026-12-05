@@ -1,7 +1,7 @@
 """캐릭터 목록(명세 1절·3절 4번). 카드 순서 = 이 목록 순서.
 
 목소리 팩(assets/sounds/<팩>/)마다 캐릭터 하나. 이름이 정해진 캐릭터는 다래(조용한 여성)·
-아리아(부드러운 여성, 11-24 알파 포함), 나머지는 실루엣 + `???`(사용자 제작 예정). 미정 캐릭터도 고르면 그 목소리 팩이 그대로 쓰인다.
+아리아(부드러운 여성, 11-24 알파 포함)·베르타(자연스러운 여성, 12-05), 나머지는 실루엣 + `???`(사용자 제작 예정). 미정 캐릭터도 고르면 그 목소리 팩이 그대로 쓰인다.
 """
 from __future__ import annotations
 
@@ -29,7 +29,8 @@ class Character:
 DARE = Character("조용한 여성", "다래", "조용한 여성", "#B48CE6", "다래/card.png", True, True)
 
 _ARIA = Character("부드러운 여성", "아리아", "부드러운 여성", "#F5A25D", "아리아/card.png", True, True)
-_NATURAL = Character("자연스러운 여성", UNKNOWN_NAME, "자연스러운 여성", "#9AA0AA", "silhouette_f.png", False, False)
+# 자연스러운 여성(예전 TTS 알림 12개뿐인 이름 없는 실루엣 후보)은 12-05 베르타 목소리로 다시 녹음해 베르타 팩이 됨 — 카드에서 뺌.
+# 그 팩을 고른 사람은 by_pack으로 그대로 베르타가 됨(저장값 voice.pack '자연스러운 여성' 그대로, 옮기기 없음).
 _LENA = Character("화난 여성", "레나", "화난 여성", "#5B6BC9", "레나/card.png", True, True)
 # 이안: 사용자 녹음 팩 '차분한 남성'(11-30 이름 바꿈 — 11-25~11-30엔 '부드러운 남성'이었음, config.load_voice_pack이 한 번 옮김).
 # 저장 키도 '차분한 남성'(호감도·옷·기록이 이어지게)
@@ -44,12 +45,13 @@ _STARLINE = Character("장난스러운 남성", "Starline", "장난스러운 남
 # 목소리 팩 '부드러운 남성'(11-30 녹음). 저장 키는 '시엘' — 예전 이안 팩 이름('부드러운 남성')으로 남은 값과 섞이지 않게
 CIEL = Character("시엘", "시엘", "부드러운 남성", "#8FB8DE", "시엘/card.png", True, True)
 
-# 베르타(기획 12-05): 영상판·따라다니는 알·호감도 최대 300만 — 대사·목소리가 없어 선택 목록에 숨김(개발 때만 환경 변수로 켬).
-# 목소리 팩 '베르타'는 아직 없음(알림은 기본 녹음으로)
+# 베르타(기획 12-05): 영상판·따라다니는 알·호감도 최대 300. 12-05 공개(사용자 '후보 만들어줘 — 목소리까지 들어오면').
+# 목소리 팩 = '자연스러운 여성'을 베르타 목소리로 다시 녹음한 것(docs/characters/베르타_대사.md). 저장 키는 '베르타'
 DEV_CHARACTERS_ENV = "MABINOGI_DEV_CHARACTERS"
-BERTA = Character("베르타", "베르타", "베르타", "#6B7A2E", "베르타/card.png", True, True, outline="#D8AA5E",
-                  dev_only=True, max_affinity=300)
-DEV_ONLY: tuple[Character, ...] = (BERTA,)   # 공개 전 캐릭터 — 공개할 때 dev_only를 풀고 여기와 DEV_ONLY_ASSETS에서 함께 뺌
+BERTA = Character("베르타", "베르타", "자연스러운 여성", "#6B7A2E", "베르타/card.png", True, True, outline="#D8AA5E",
+                  max_affinity=300)
+# 공개 전 캐릭터(dev_only=True) — 지금은 없음. 새 캐릭터를 숨겨 넣을 땐 여기와 packaging/build_windows DEV_ONLY_ASSETS에 함께 넣음
+DEV_ONLY: tuple[Character, ...] = ()
 
 
 def dev_enabled() -> bool:
@@ -68,9 +70,9 @@ def dev_characters() -> tuple[Character, ...]:
     return tuple(c for c in DEV_ONLY if dev_enabled() and _bundled(c))
 
 
-# 카드 순서(사용자 11-24, 시엘 11-30): Starline → 레나 → 다래 → 이안 → 아리아 → 시엘 → 나머지(자연스러운 여성 → 남성).
-# 저장 키는 순서와 무관.
-ROSTER: tuple[Character, ...] = (_STARLINE, _LENA, DARE, _IAN, _ARIA, CIEL, _NATURAL, _NATURAL_M) + dev_characters()
+# 카드 순서(사용자 11-24, 시엘 11-30, 베르타 12-05): Starline → 레나 → 다래 → 이안 → 아리아 → 시엘 → 베르타 → 나머지(자연스러운 남성).
+# 베르타는 예전 '자연스러운 여성' 실루엣 자리(시엘 다음). 저장 키는 순서와 무관.
+ROSTER: tuple[Character, ...] = (_STARLINE, _LENA, DARE, _IAN, _ARIA, CIEL, BERTA, _NATURAL_M) + dev_characters()
 
 
 def playable() -> tuple[Character, ...]:

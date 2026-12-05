@@ -501,13 +501,13 @@ def test_character_tab_cards_choose_voice_and_toggle_pet(app, cfg, monkeypatch):
     changed, toggled = [], []
     tab.voice_pack_changed.connect(lambda: changed.append(1))
     tab.pet_toggled.connect(toggled.append)
-    # 카드 순서(사용자 11-24): Starline → 레나 → 다래 → 이안 → 아리아 → 나머지
-    assert [c.character.name for c in tab.cards] == ["Starline", "레나", "다래", "이안", "아리아", "시엘", "???", "???"]
+    # 카드 순서(사용자 11-24, 베르타 12-05 — 예전 자연스러운 여성 ??? 자리): Starline → 레나 → 다래 → 이안 → 아리아 → 시엘 → 베르타 → 나머지
+    assert [c.character.name for c in tab.cards] == ["Starline", "레나", "다래", "이안", "아리아", "시엘", "베르타", "???"]
     assert not any(c.selected() for c in tab.cards)  # 기본 녹음 — 고른 카드 없음
     tab.cards[6].clicked.emit(tab.cards[6].character)  # 누르면 인사만(사용자 11-25 B안) — 선택은 그대로
     assert config.load_voice_pack() == "" and played == ["자연스러운 여성"] and changed == []
     assert tab.cards[6].pending() and tab.cards[6].apply_button.isVisibleTo(tab.cards[6])
-    tab.cards[6].apply_button.click()                  # 카드 안 '이 캐릭터로 적용' → 미정 카드도 그 목소리로
+    tab.cards[6].apply_button.click()                  # 카드 안 '이 캐릭터로 적용' → 그 목소리로(베르타 = 자연스러운 여성 팩)
     assert config.load_voice_pack() == "자연스러운 여성" and changed == [1] and played == ["자연스러운 여성"]
     assert [c.selected() for c in tab.cards] == [False, False, False, False, False, False, True, False]
     assert not tab.cards[6].pending()
@@ -587,7 +587,7 @@ def test_aria_roster_card_and_frames():
     aria = roster.by_pack("부드러운 여성")
     assert (aria.name, aria.known, aria.has_pet, aria.color) == ("아리아", True, True, "#F5A25D")
     assert (ASSETS / aria.card).is_file() and roster.folder(aria) == "아리아"
-    assert [c.name for c in roster.ROSTER] == ["Starline", "레나", "다래", "이안", "아리아", "시엘", "???", "???"]   # 카드 순서(사용자 11-24, 시엘 11-30)
+    assert [c.name for c in roster.ROSTER] == ["Starline", "레나", "다래", "이안", "아리아", "시엘", "베르타", "???"]   # 카드 순서(사용자 11-24, 시엘 11-30, 베르타 12-05)
     names = {n for frames, _t, _l in br.ARIA_SHEET.anims.values() for n in frames}
     assert not [n for n in names if not (ARIA_SHEET_DIR / f"{n}.png").exists()]
 
@@ -701,9 +701,9 @@ def test_choosing_other_character_swaps_the_pet(app, cfg, monkeypatch):
         ctrl.voice_changed()
         assert ctrl.window is not None and ctrl.window is not first and ctrl.window.brain.profile.idle_extra == "hairstroke"
         assert ctrl.window.tint.name() == "#f5a25d" and ctrl.picker().data.character == "아리아"
-        config.save_voice_pack("자연스러운 여성")
+        config.save_voice_pack("자연스러운 남성")
         ctrl.voice_changed()
-        assert ctrl.window is None  # 그림 없는 캐릭터 → 펫 없음
+        assert ctrl.window is None  # 그림 없는 캐릭터(??? 실루엣) → 펫 없음
     finally:
         ctrl.shutdown()
 
@@ -1521,7 +1521,7 @@ def _starline(profile=br.STARLINE, **kw):
 def test_starline_roster_english_name_gold_outline_and_frames():
     sl = roster.ROSTER[0]   # 카드 맨 앞(11-24)
     assert (sl.key, sl.name, sl.pack, sl.color, sl.outline) == ("장난스러운 남성", "Starline", "장난스러운 남성", "#3A0729", "#D8AA5E")
-    assert len(roster.ROSTER) == 8 and all(c.outline == "#FFFFFF" for c in roster.ROSTER[1:])
+    assert len(roster.ROSTER) == 8 and all(c.outline == "#FFFFFF" for c in roster.ROSTER[1:] if c is not roster.BERTA)   # 베르타도 금 외곽선(12-05)
     assert sl.name.isascii() and roster.folder(sl) == "Starline"
     card = _img_of(SL_DIR / "card.png")
     assert abs(card.shape[1] / card.shape[0] - 224 / 260) < 0.005   # 손 전체 보이게(기획 11-25) — 카드 비율 그대로
@@ -2392,7 +2392,7 @@ def test_silhouette_card_preview_uses_its_own_pack_not_selected_one(monkeypatch)
 
     monkeypatch.setattr(config, "load_voice_pack", lambda *a, **k: "화난 여성")
     sounds = notifier.SOUND_DIR
-    for pack in ("자연스러운 남성", "자연스러운 여성"):
+    for pack in ("자연스러운 남성",):   # 자연스러운 여성은 12-05 베르타 팩(인사 녹음 있음)
         assert notifier.greeting_path(pack) == sounds / pack / notifier.SAMPLE_FILE
     assert notifier.greeting_path("") == sounds / notifier.SAMPLE_FILE
     assert notifier.greeting_path("없는 팩") == sounds / notifier.SAMPLE_FILE
