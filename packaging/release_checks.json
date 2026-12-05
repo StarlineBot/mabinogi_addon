@@ -327,7 +327,7 @@
       "tests": [
         "tests/test_berta_video.py"
       ],
-      "reason": "베르타 대사·알림·퀘스트(베르타_대사.md) — 구간 50·100·150·300, 목소리 29개 파일 있음"
+      "reason": "베르타 대사·알림·퀘스트(베르타_대사.md) — 구간 50·100·150·300, 팩 녹음 14개(알림 12·인사 2)"
     },
     "scripts/build_card_frames.py": {
       "tests": [

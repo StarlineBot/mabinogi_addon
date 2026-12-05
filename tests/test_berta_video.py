@@ -164,16 +164,17 @@ def test_berta_lines_follow_dialogue_doc():
     assert a.next_stage() == 50 and qs.state(a, "베르타") == "offer"
 
 
-def test_berta_voice_files_match_lines():
-    """목소리 팩 '자연스러운 여성' = 베르타 녹음 29개(알림 13·인사 2·대사/ 14) — lines.json이 가리키는 파일이 모두 있음."""
+def test_berta_voice_pack_has_alerts_and_greetings():
+    """목소리 팩 '자연스러운 여성' = 베르타 녹음 14개(알림 12 + 인사 2, 기획 12-05 정정 — 다른 팩과 같은 구성).
+    파티 알림·대사/ 녹음은 없음(다른 팩도 대사 폴더 없음 — 없으면 voice_file None → 말풍선만, 파티는 기본 소리)."""
     from mabinogi_addon.character import lines as ln
+    from mabinogi_addon.ui.voice_lines import voice_file
 
     pack = paths.resource_dir() / "sounds" / roster.BERTA.pack
     data = ln.read(DIR / "lines.json")
-    names = set(data.alerts) | {line.voice for items in data.lines.values() for line in items if line.voice}
-    assert len(names) == 29
-    missing = sorted(n for n in names if not (pack / n).is_file())
-    assert not missing, missing
+    recorded = sorted(p.name for p in pack.glob("*.mp3"))
+    assert recorded == sorted(n for n in data.alerts if n != "파티 알림.mp3")
+    assert voice_file(roster.BERTA.pack, "대사/클릭.mp3") is None
 
 
 # ---- 알 ---------------------------------------------------------------------------------------
