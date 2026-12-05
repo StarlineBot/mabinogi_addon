@@ -2335,7 +2335,7 @@ def test_natural_male_candidate_silhouette_and_pack(app, cfg, monkeypatch):
     nm = roster.by_pack("자연스러운 남성")
     assert (nm.name, nm.known, nm.has_pet, nm.card) == (roster.UNKNOWN_NAME, False, False, "silhouette_m.png")
     pack_dir = paths.resource_dir() / "sounds" / "자연스러운 남성"
-    assert not list(pack_dir.glob("인사*.mp3")) and len(list(pack_dir.glob("*.mp3"))) == 13
+    assert not list(pack_dir.glob("인사*.mp3")) and len(list(pack_dir.glob("*.mp3"))) == 12   # 12-05 팩별 파티 알림 지움
     assert notifier.greeting_path("자연스러운 남성").name == notifier.SAMPLE_FILE
     packs = notifier.list_voice_packs()
     assert {"부드러운 남성", "차분한 남성", "자연스러운 남성"} <= set(packs)   # 시엘 팩도 목록에(12-01 공개)
