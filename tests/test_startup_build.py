@@ -37,7 +37,7 @@ exe = EXE(a.scripts, splash, splash.binaries, a.binaries, a.datas,
     at = next(i for i, n in enumerate(after.body) if isinstance(n, ast.Assign) and ast.unparse(n.targets[0]) == "a")
     injected = [ast.unparse(n) for n in after.body[at + 1:] if ast.unparse(n).startswith(("a.binaries =", "a.datas ="))]
     assert len(injected) == 2
-    after.body = [n for n in after.body if n not in after.body[at + 1:at + 1 + 5]]
+    after.body = [n for n in after.body if n not in after.body[at + 1:at + 1 + 6]]   # 12-05: 한글 폴더 NFC 맞춤 import 1줄 더
     original = after.body[-len(before.body) :]
     expected = before.body[-2].value
     expected.keywords.append(
@@ -201,3 +201,30 @@ def test_verify_bundle_fails_when_dropped_file_remains_and_reports_group_sizes(b
     sizes = builder["group_sizes"](toc)
     assert sizes == {"characters": 2_000_000, "assets": 1_000_000, "PySide6": 3_000_000, "cv2": 4_000_000,
                      "numpy": 5, "blackbox": 6, "PYZ": 7, "other": 8}
+
+
+def test_dev_only_character_assets_are_dropped_from_release_bundle(builder, tmp_path):
+    """QA 12-05: 공개 전(숨김) 캐릭터 그림 폴더는 배포 exe에서 뺌 — roster DEV_ONLY와 같은 폴더, 단계 세트 하위 폴더·맥 NFD 이름도."""
+    import unicodedata
+
+    from mabinogi_addon.character import roster
+    assert set(builder["DEV_ONLY_ASSETS"]) == {f"assets/characters/{roster.folder(c)}/*" for c in roster.DEV_ONLY}
+    assert all(c.dev_only for c in roster.DEV_ONLY)
+    dropped = builder["dropped"]
+    for name in ("assets\\characters\\베르타\\stand_0.webp", "assets/characters/베르타/stages/300/egg_94.webp",
+                 unicodedata.normalize("NFD", "assets\\characters\\베르타\\frames.json")):
+        assert dropped(name), name
+    for name in ("assets\\characters\\시엘\\stand_0.webp", "assets\\characters\\Starline\\frames.json", "assets\\logo.png"):
+        assert not dropped(name), name
+    path = tmp_path / "dev.spec"
+    path.write_text("a = Analysis([])\nsplash = Splash('x.png', datas=a.datas)\n", encoding="utf-8")
+    builder["extend_spec"](path, ROOT)
+    code = path.read_text(encoding="utf-8").split("Splash = splash_type(Splash, messages=MESSAGES)\n", 1)[1]
+    code = code.split("splash = Splash(", 1)[0]
+    keep = [("assets\\characters\\시엘\\stand_0.webp", "s", "DATA")]
+    drop = [("assets\\characters\\베르타\\stand_0.webp", "s", "DATA"),
+            (unicodedata.normalize("NFD", "assets\\characters\\베르타\\stages\\100\\drag_46.webp"), "s", "DATA")]
+    from types import SimpleNamespace
+    a = SimpleNamespace(binaries=[], datas=keep + drop)
+    exec(code.replace("a = Analysis([])", ""), {"a": a})
+    assert a.datas == keep

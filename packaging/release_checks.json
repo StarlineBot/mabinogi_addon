@@ -23,6 +23,7 @@
     "tests/test_release_notes.py",
     "tests/test_release_notes_trigger.py",
     "tests/test_starline_video.py",
+    "tests/test_startup_build.py",
     "tests/test_test_boundaries.py",
     "tests/test_unicode_io_contract.py",
     "tests/test_walk_v2.py",
@@ -67,8 +68,9 @@
     },
     "src/mabinogi_addon/character/roster.py": {
       "tests": [
+        "tests/test_berta_video.py",
         "tests/test_card_menu.py",
-        "tests/test_berta_video.py"
+        "tests/test_startup_build.py"
       ],
       "reason": "by_key — 시험·추억에서 캐릭터 찾기"
     },
@@ -305,6 +307,12 @@
         "tests/test_berta_video.py"
       ],
       "reason": "베르타 알 단계 세트(구간별 폴더·없는 단계는 앞 세트·holdsEgg) — 기획 12-05 보탬"
+    },
+    "packaging/build_windows.py": {
+      "tests": [
+        "tests/test_startup_build.py"
+      ],
+      "reason": "공개 전 캐릭터 그림 폴더(베르타)를 배포 exe에서 뺌(DEV_ONLY_ASSETS, 한글 이름 NFC) — QA 12-05"
     }
   }
 }

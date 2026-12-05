@@ -517,3 +517,15 @@ def test_window_reads_set_flags_and_draws_waiting_follower_outside(app, tmp_path
         assert b2.egg.holds is True and b2.egg.kind == "egg"
     finally:
         w2.close()
+
+
+def test_roster_skips_dev_character_when_release_build_left_its_folder_out(monkeypatch, tmp_path):
+    """QA 12-05: 배포 exe는 베르타 폴더를 뺌 → 환경 변수를 켜도 그림 폴더가 없으면 목록에 넣지 않음(깨지지 않게)."""
+    import importlib
+    (tmp_path / "characters").mkdir()
+    monkeypatch.setenv(roster.DEV_CHARACTERS_ENV, "1")
+    monkeypatch.setattr(paths, "resource_dir", lambda: tmp_path)
+    r = importlib.reload(roster)
+    assert all(c.key != "베르타" for c in r.ROSTER) and r.by_key("베르타") is None
+    monkeypatch.undo()
+    importlib.reload(roster)

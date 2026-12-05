@@ -49,15 +49,28 @@ CIEL = Character("시엘", "시엘", "부드러운 남성", "#8FB8DE", "시엘/c
 DEV_CHARACTERS_ENV = "MABINOGI_DEV_CHARACTERS"
 BERTA = Character("베르타", "베르타", "베르타", "#6B7A2E", "베르타/card.png", True, True, outline="#D8AA5E",
                   dev_only=True, max_affinity=300)
+DEV_ONLY: tuple[Character, ...] = (BERTA,)   # 공개 전 캐릭터 — 공개할 때 dev_only를 풀고 여기와 DEV_ONLY_ASSETS에서 함께 뺌
 
 
 def dev_enabled() -> bool:
     return os.environ.get(DEV_CHARACTERS_ENV, "") not in ("", "0")
 
 
+def _bundled(character: Character) -> bool:
+    """그 캐릭터 그림 폴더가 있는지 — 배포 exe는 개발 중 캐릭터 폴더를 빼고 만듦(packaging/build_windows DEV_ONLY_ASSETS,
+    QA 12-05) → 배포본에서 환경 변수를 켜도 그림 없는 캐릭터가 목록에 나와 깨지지 않게."""
+    from .. import paths
+    return (paths.resource_dir() / "characters" / character.card.split("/")[0] / "frames.json").is_file()
+
+
+def dev_characters() -> tuple[Character, ...]:
+    """목록에 더할 개발 중 캐릭터 — 환경 변수가 켜져 있고 그림 폴더가 있을 때만."""
+    return tuple(c for c in DEV_ONLY if dev_enabled() and _bundled(c))
+
+
 # 카드 순서(사용자 11-24, 시엘 11-30): Starline → 레나 → 다래 → 이안 → 아리아 → 시엘 → 나머지(자연스러운 여성 → 남성).
 # 저장 키는 순서와 무관.
-ROSTER: tuple[Character, ...] = (_STARLINE, _LENA, DARE, _IAN, _ARIA, CIEL, _NATURAL, _NATURAL_M) + ((BERTA,) if dev_enabled() else ())
+ROSTER: tuple[Character, ...] = (_STARLINE, _LENA, DARE, _IAN, _ARIA, CIEL, _NATURAL, _NATURAL_M) + dev_characters()
 
 
 def playable() -> tuple[Character, ...]:

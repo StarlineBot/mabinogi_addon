@@ -9,6 +9,7 @@ import shlex
 import subprocess
 import sys
 import tempfile
+import unicodedata
 
 
 OPTIONS = shlex.split("""
@@ -37,6 +38,9 @@ OPTIONS = shlex.split("""
 # 0.65.0 exe 안 DLL·pyd 184개의 가져오기 표(PE import·delay import)에서 아래 이름을 가져오는 남은 파일 0개.
 # opengl32sw: Qt의 소프트웨어 OpenGL 대체(OpenGL 화면에만 씀) — 이 앱 창은 모두 래스터(QPainter)라 원격 데스크톱·구형 GPU에서도 영향 없음.
 # 라이선스 소스(blackbox/corresponding-source.zip)·블랙박스 ffmpeg·Qt 소리(ffmpeg 플러그인·avcodec)·tcl/tk(시작 화면)·mfc(win32ui 캡처)는 그대로.
+# 공개 전(숨김) 캐릭터 그림 폴더(QA 12-05 — 베르타 ≈25MB): character/roster DEV_ONLY와 같은 폴더(테스트가 맞춰 봄).
+# 폴더가 없으면 roster가 환경 변수를 켜도 목록에 넣지 않음. 공개할 때 roster DEV_ONLY와 함께 여기서 뺌.
+DEV_ONLY_ASSETS = ("assets/characters/베르타/*",)
 DROP_BUNDLE = (
     "cv2/opencv_videoio_ffmpeg*.dll",                       # OpenCV 영상 입출력(안 씀) ≈13MB
     "PySide6/opengl32sw.dll",                               # 소프트웨어 OpenGL ≈7.7MB
@@ -48,14 +52,16 @@ DROP_BUNDLE = (
     "PySide6/plugins/generic/qtuiotouchplugin.dll",
     "PySide6/plugins/imageformats/qtiff.dll", "PySide6/plugins/imageformats/qicns.dll",
     "PySide6/plugins/imageformats/qtga.dll", "PySide6/plugins/imageformats/qwbmp.dll",
+    *DEV_ONLY_ASSETS,
 )
 
 
 def dropped(name) -> bool:
     """exe 안 항목 이름(구분자 / 또는 \\, 대소문자 무관)이 DROP_BUNDLE에 걸리는지."""
     import fnmatch
-    name = str(name).replace("\\", "/").lower()
-    return any(fnmatch.fnmatchcase(name, pattern.lower()) for pattern in DROP_BUNDLE)
+    import unicodedata
+    name = unicodedata.normalize("NFC", str(name).replace("\\", "/").lower())   # 한글 폴더(맥 NFD 이름도)
+    return any(fnmatch.fnmatchcase(name, unicodedata.normalize("NFC", pattern.lower())) for pattern in DROP_BUNDLE)
 
 
 def build_command():
@@ -101,9 +107,10 @@ def extend_spec(spec: Path, root: Path) -> None:
         raise RuntimeError("PyInstaller generated Analysis spec contract changed")
     drop = ast.parse(
         "import fnmatch as _fnmatch\n"
-        f"_DROP = {[p.lower() for p in DROP_BUNDLE]!r}\n"
+        "import unicodedata as _unicodedata\n"
+        f"_DROP = {[unicodedata.normalize('NFC', p.lower()) for p in DROP_BUNDLE]!r}\n"
         "def _keep(entry):\n"
-        "    name = str(entry[0]).replace('\\\\', '/').lower()\n"
+        "    name = _unicodedata.normalize('NFC', str(entry[0]).replace('\\\\', '/').lower())\n"
         "    return not any(_fnmatch.fnmatchcase(name, p) for p in _DROP)\n"
         "a.binaries = [e for e in a.binaries if _keep(e)]\n"
         "a.datas = [e for e in a.datas if _keep(e)]\n"
