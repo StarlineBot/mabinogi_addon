@@ -2392,8 +2392,9 @@ def test_silhouette_card_preview_uses_its_own_pack_not_selected_one(monkeypatch)
 
     monkeypatch.setattr(config, "load_voice_pack", lambda *a, **k: "화난 여성")
     sounds = notifier.SOUND_DIR
-    for pack in ("자연스러운 남성",):   # 자연스러운 여성은 12-05 베르타 팩(인사 녹음 있음)
-        assert notifier.greeting_path(pack) == sounds / pack / notifier.SAMPLE_FILE
+    assert notifier.greeting_path("자연스러운 남성") == sounds / "자연스러운 남성" / notifier.SAMPLE_FILE
+    # 자연스러운 여성 = 베르타 녹음(12-05) — 인사가 생겨 그 팩의 인사가 나옴(고른 팩 아님)
+    assert notifier.greeting_path("자연스러운 여성").parent == sounds / "자연스러운 여성"
     assert notifier.greeting_path("") == sounds / notifier.SAMPLE_FILE
     assert notifier.greeting_path("없는 팩") == sounds / notifier.SAMPLE_FILE
 
