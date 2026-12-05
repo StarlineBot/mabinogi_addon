@@ -11,7 +11,8 @@
   R13은 95번이 R17 3번과 같은 자리.
 - frames.json: standH, drawScale(용 R13·R17 = DRAGON_SCALE 한 상수), frameStep 2(QA 이웃 장 = 번호 차 2),
   release(R12 끝 → R13 첫 장 1.5배 이음 — 놓을 때 펫 자리 옮김), grab(끌기 잡는 자리 = R12 95번 알 바로 위),
-  eggSpot(끌기 시작 때 알이 가는 발치 오른쪽), extent(가장 큰 그림 — 창 크기).
+  eggSpot(끌기 시작 때 알이 가는 발치 오른쪽), extent(가장 큰 그림 — 창 크기), holdsEgg(이 세트 그림에 알 포함).
+- 알 단계 세트(기획 12-05 보탬): stages/<100|150|300>/ — 같은 장 이름·anchors를 공유하고 폴더만 바꿈(character/egg_stages).
 - 알(따로 그리는 그림): R5 통통(배경이 탁한 회녹색 — 색 거리 키), R6 팽이. 알 높이 = 끌기 시작 그림의 알 190 영상 px(무릎 높이).
 - 말하기(R8 1판): 입 다문 0번 몸에 작은 입(24번)·큰 입(28번)만 합성.
 - 빼는 것(기획 12-05): 빠른 이동·착장·호감도 모션·알 단계 그림·대사·목소리. 베르타는 선택 목록에 숨김(roster dev_only).
@@ -251,6 +252,7 @@ def build(out=None) -> dict:
         "grab": [round(v, 1) for v in grab],
         "eggSpot": round(EGG_SPOT * K, 1),
         "extent": [round(half, 1), round(up, 1)],
+        "holdsEgg": True,   # 끌기·용·펑 앞부분 그림에 알이 들어 있음 → 그동안 따라다니는 알 숨김(character/egg_stages)
     }
     (dest / "frames.json").write_text(json.dumps(meta, ensure_ascii=False) + "\n", encoding="utf-8")
     # 개발용 카드(선택 목록에 숨긴 캐릭터 — 정식 카드 그림은 공개 때): 서 있기 0번 머리~허리, 다른 카드와 같은 폭 438

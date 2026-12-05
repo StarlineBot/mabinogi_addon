@@ -21,6 +21,7 @@ OVERLAYS = frozenset({
     "InquiryChip",  # 문의 자료 모으는 중 진행 표시(문의 일원화 6.2 4항 — 클릭 통과·판독 캡처 제외)
     "CooldownOverlay", "BossBarOverlay",  # 쿨타임 오버레이 한 줄(쿨타임 명세 10절 — 자기 자신을 원본으로 다시 찍지 않게)
     "CookingBarOverlay", "PetWindow",  # PetWindow: 화면을 돌아다니는 캐릭터 펫(캐릭터 명세 2절). 요리 게임 위 비율 바 — 요리창 자동 찾기가 자기 바를 게이지 위에서 다시 찍지 않게(QA 반려 11-20)
+    "FollowerWindow",  # 펫 창 밖 바닥에 남은 따라다니는 그림(베르타 부화 뒤 끌기 — 클릭 통과)
     "QuestPicture",  # 퀘스트 완료 그림 3초(펫 명세 8-1절) — 게임 위 가운데에 떠도 판독이 그림을 읽지 않게
     "GameNotice", "AlarmListOverlay",  # ② 게임 위 알림(BlackboxToast도 이 부모로 — is_overlay는 상속을 봄)·게임 위 알람 목록(알람 명세 0.48.0)
 })

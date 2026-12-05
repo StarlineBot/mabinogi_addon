@@ -240,6 +240,7 @@ class CharacterController(QObject):
         stage, before = self._current_stage(), self._stage
         self._stage = stage
         if self.window is not None and stage != before:
+            self._egg_stage_changed()
             self._apply_motions(self.window)
         if stage > before and self.window is not None:
             picker = self.picker()
@@ -267,6 +268,27 @@ class CharacterController(QObject):
         folder = roster.folder(self.character)
         weights = motions.unlocked(folder, self._current_stage(), getattr(window, "frames", {}), self._dressed())
         window.brain.set_motions({m.key: m for m in self._motions() if m.key in weights}, weights)
+
+    def _apply_egg_stage(self, window) -> None:
+        """베르타 알 단계(기획 12-05 보탬): ♥50부터 서 있는 알이 가끔 톡톡(character/egg_stages)."""
+        from ..character import egg_stages
+        egg = getattr(window.brain, "egg", None)
+        if egg is not None:
+            egg.wobble = self._current_stage() >= egg_stages.WOBBLE_FROM
+
+    def _egg_stage_changed(self) -> None:
+        """구간이 바뀌어 쓸 알 단계 세트 폴더가 달라지면 펫 창을 다시 만듦(그 세트 그림으로, 자리는 이어받음)."""
+        from ..character import egg_stages
+        window = self.window
+        if window is None or self.character is None or getattr(window.brain, "egg", None) is None:
+            return
+        folder = roster.folder(self.character)
+        chosen = egg_stages.set_dir(folder, self._current_stage(), paths.resource_dir() / "characters")
+        if (chosen.name if chosen is not None else "") != getattr(window.frames, "extra", {}).get("stageSet", ""):
+            self._window_for = None
+            self.sync_window()
+        else:
+            self._apply_egg_stage(window)
 
     def _dressed(self) -> bool:
         """지금 착장 폴더 그림을 입었는지 — 영상판 캐릭터(다래)는 그때 예전 시트 모션(motions.of)."""
@@ -345,7 +367,7 @@ class CharacterController(QObject):
         folder = roster.folder(self.character)
         outfit = config.load_outfit(self.character.key)
         profile = profile_for(folder, dressed(folder, outfit)).with_timing(config.load_pet_idle())
-        frames = load_frames(folder, profile, outfit)
+        frames = load_frames(folder, profile, outfit, stage=self._current_stage())   # 베르타: 구간별 알 단계 세트
         if not frames:
             _log.warning("펫 그림을 찾지 못함 — 펫 창 안 띄움")
             return None
@@ -362,6 +384,7 @@ class CharacterController(QObject):
                            boss=lambda: self._boss_source(), game_blocked=self._skillbar_blocked_fn(floor, profile))
         window.events.connect(self._on_events)
         self._window_for = self.character
+        self._apply_egg_stage(window)
         self._apply_motions(window)
         self._refresh_quest(window)
         return window
@@ -513,6 +536,7 @@ class CharacterController(QObject):
         """끝내기로 구간이 오름 — 구간 오름 말은 퀘스트 흐름이 순서대로 하니 저장 때 따로 말하지 않게 먼저 맞춤."""
         self._stage = self._current_stage()
         if self.window is not None:
+            self._egg_stage_changed()
             self._apply_motions(self.window)
 
     def talk_motion(self, stage: int) -> None:

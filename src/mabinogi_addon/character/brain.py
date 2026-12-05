@@ -1227,8 +1227,9 @@ class Brain:
         self._cursor = (x, y)
         if not self._dragging and math.dist(self._press, (x, y)) >= DRAG_START:
             self._dragging = True
-            # 베르타: 알이 보이면 먼저 발치 오른쪽으로 불러들임(drag_egg) → 닿으면 끌기 그림(tick)
-            self._go("drag_egg" if self.egg is not None and self.egg.visible else "drag", now)
+            # 베르타: 알이 보이면 먼저 발치 오른쪽으로 불러들임(drag_egg) → 닿으면 끌기 그림(tick).
+            # 부화 뒤(알 없는 판 세트, egg.holds False)는 불러들이지 않음 — 새끼 용은 바닥 제자리에서 기다림
+            self._go("drag_egg" if self.egg is not None and self.egg.visible and self.egg.holds else "drag", now)
             self._grab_at = now
             # 잡힌 순간 하던 말은 끊음(창 말풍선·대사 목소리 — 사용자 11-28 '말하고 있을 때 잡으면 앞 말풍선이 안 사라짐')
             events.append(("drag_start",))

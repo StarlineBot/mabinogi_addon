@@ -140,7 +140,8 @@
         "tests/test_quests_more.py",
         "tests/test_character.py",
         "tests/test_affinity_motions.py",
-        "tests/test_pet_game_lines.py"
+        "tests/test_pet_game_lines.py",
+        "tests/test_berta_video.py"
       ],
       "reason": "퀘스트 셈 연결 — 에린 밤·밤 10시·졸 때 쓰다듬기·구석 30분(시엘)·앱 켠 날(이안)·쓰다듬기(아리아)·목소리 알림(레나)"
     },
@@ -251,7 +252,7 @@
       "tests": [
         "tests/test_overlay_capture.py"
       ],
-      "reason": "QuestPicture(완료 그림 3초 항상 위 창)를 판독 캡처 제외 목록에"
+      "reason": "QuestPicture(완료 그림 3초 항상 위 창)를 판독 캡처 제외 목록에 + FollowerWindow(베르타 부화 뒤 바닥에서 기다리는 그림)"
     },
     "tests/test_drag_steady.py": {
       "tests": [
@@ -298,6 +299,12 @@
         "tests/test_berta_video.py"
       ],
       "reason": "베르타 영상 장 만들기 — 장 범위·용 1.5배·앉기 내림·R13/R17 이음·놓는 규칙"
+    },
+    "src/mabinogi_addon/character/egg_stages.py": {
+      "tests": [
+        "tests/test_berta_video.py"
+      ],
+      "reason": "베르타 알 단계 세트(구간별 폴더·없는 단계는 앞 세트·holdsEgg) — 기획 12-05 보탬"
     }
   }
 }

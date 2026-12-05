@@ -147,8 +147,9 @@ def dressed(folder: str, outfit: str) -> bool:
     return _outfit_dir(folder, outfit) is not None and not video_outfit(folder, outfit)
 
 
-def load_frames(folder: str, profile: brain_mod.Profile | None = None, outfit: str = "") -> Mapping[str, QImage]:
+def load_frames(folder: str, profile: brain_mod.Profile | None = None, outfit: str = "", stage: int = 0) -> Mapping[str, QImage]:
     """그 캐릭터 동작에 쓰는 프레임만 읽는다(assets/characters/<폴더>/<이름>.png).
+    stage(호감도 구간): 베르타 알 단계 세트(character/egg_stages) — 그 구간 세트 폴더에 있는 장은 원본 대신(같은 이름·놓는 자리).
     outfit(착장 key)이면 outfits/<key>/<이름>.png를 먼저 — 없는 프레임은 기본 옷 그대로(착장 SD는 아직 없음, 기획 11-25).
     영상판 캐릭터(다래, 기획 11-28)가 착장을 입으면 그 옷 폴더 그림만(예전 시트 한 벌 — 기본 옷 영상 장과 섞지 않음)."""
     base = paths.resource_dir() / "characters" / folder
@@ -164,16 +165,23 @@ def load_frames(folder: str, profile: brain_mod.Profile | None = None, outfit: s
     from ..character import motions
     motion_names = motions.frame_names(folder, wearing)   # 호감도 모션 — 입은 옷 폴더에 있는 것만(기본 옷 모션으로 대신하지 않음)
     anchors = _anchors(base)
+    from ..character import egg_stages
+    staged = folder in egg_stages.SETS and not outfit
+    chosen = egg_stages.set_dir(folder, stage, paths.resource_dir() / "characters") if staged else None
+    anchors.update(egg_stages.anchors_over(chosen))
     if len(names | motion_names) > LAZY_OVER:
         found = {}
         for name in sorted(names | motion_names):
             path = frame_file(dressed_dir, name) if dressed_dir is not None else None
-            path = path or frame_file(base, name)
+            path = (frame_file(chosen, name) if chosen is not None else None) or path or frame_file(base, name)
             if path is None or (name in motion_names and dressed_dir is not None and path.parent != dressed_dir):
                 continue
             found[name] = path
         pinned = {n for state in PINNED if state in profile.anims for n in profile.anims[state][0]}
-        return LazyFrames(found, anchors, pinned, frame_h=_frame_h(base), draw_scale=_draw_scale(base), extra=_extra(base))
+        extra = _extra(base)
+        if staged:   # 이 세트 그림에 알이 들어 있는지(끌기·용 동안 따라다니는 알 숨김) + 어느 세트인지(구간이 바뀌면 다시 만들지)
+            extra.update(holdsEgg=egg_stages.holds_egg(base, chosen), stageSet=chosen.name if chosen is not None else "")
+        return LazyFrames(found, anchors, pinned, frame_h=_frame_h(base), draw_scale=_draw_scale(base), extra=extra)
     for name in sorted(names | motion_names):
         path = dressed_dir / f"{name}.png" if dressed_dir is not None and (dressed_dir / f"{name}.png").is_file() else base / f"{name}.png"
         if name in motion_names and dressed_dir is not None and path.parent != dressed_dir:
@@ -255,6 +263,58 @@ def _anchors(base) -> dict[str, tuple[float, float]]:
     return out
 
 
+def paint_follower(p: QPainter, rect: QRectF, small: QImage, flip: bool, tilt: float) -> None:
+    """따라다니는 그림 한 장 — 가는 쪽으로 좌우 뒤집고, tilt(도)만큼 바닥 가운데를 축으로 기울임."""
+    p.save()
+    cx, bottom = rect.center().x(), rect.bottom()
+    t = QTransform()
+    t.translate(cx, bottom)
+    if tilt:
+        t.rotate(tilt)
+    if flip:
+        t.scale(-1, 1)
+    t.translate(-cx, -bottom)
+    p.setTransform(t, True)
+    p.drawImage(rect, small)
+    p.restore()
+
+
+class FollowerWindow(QWidget):
+    """펫 창 밖 바닥에 남은 따라다니는 그림(♥300 부화 뒤 끌기·용 동안 새끼 용이 제자리에서 기다림) — 클릭은 통과.
+    펫 창과 같은 '항상 위·포커스 안 뺏음·캡처 제외' 창. 그림이 펫 창 안으로 돌아오면 숨김."""
+
+    PAD = 12   # 기울일 때 모서리가 잘리지 않게
+
+    def __init__(self, owner: QWidget) -> None:
+        super().__init__(None, Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.Tool
+                         | Qt.WindowType.WindowDoesNotAcceptFocus | Qt.WindowType.WindowTransparentForInput)
+        from . import overlay_capture
+        overlay_capture.watch(self)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        owner.destroyed.connect(self.deleteLater)
+        self._image: QImage | None = None
+        self._flip, self._tilt = False, 0.0
+
+    def show_at(self, x: float, y: float, w: float, h: float, image: QImage | None, flip: bool, tilt: float) -> None:
+        pad = self.PAD
+        self.setGeometry(round(x) - pad, round(y) - pad, math.ceil(w) + 2 * pad, math.ceil(h) + 2 * pad)
+        self._image, self._flip, self._tilt = image, flip, tilt
+        if not self.isVisible():
+            self.show()
+        self.update()
+
+    def paintEvent(self, _event) -> None:
+        if self._image is None:
+            return
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        pad = self.PAD
+        paint_follower(p, QRectF(pad, pad, self.width() - 2 * pad, self.height() - 2 * pad), self._image, self._flip, self._tilt)
+        p.end()
+
+
 class PetWindow(QWidget):
     """펫 창. events 신호로 말풍선·호감도 처리할 사건을 넘긴다(컨트롤러가 받음)."""
     events = Signal(list)
@@ -323,6 +383,7 @@ class PetWindow(QWidget):
         self._cur_name: str | None = None
         self._scaled: OrderedDict[str, QImage] = OrderedDict()   # 화면 크기로 줄인 장(그때그때 읽는 캐릭터는 최근 것만)
         self._tops: dict[str, float] = {}   # 장 이름 → 맨 윗 알파 줄(저장 px) — 놓는 순간 머리끝 맞춤
+        self._follower: FollowerWindow | None = None   # 따라다니는 그림이 펫 창 밖일 때(부화 뒤 끌기 — 바닥에서 기다림)
         self._timer = QTimer(self)
         self._timer.setInterval(TICK_MS)
         self._timer.timeout.connect(self.step)
@@ -347,6 +408,10 @@ class PetWindow(QWidget):
                 if self.brain.state == "stand" and egg.state == "stop":
                     egg.x = self.brain.pos[0] + egg.spot
             egg.reach = self._ww / 2 - 30
+            egg.holds = bool(extra.get("holdsEgg", True))   # 알 단계 세트(character/egg_stages) — 알 포함 세트일 때만 숨김
+            from ..character import egg_stages
+            stage_set = str(extra.get("stageSet", ""))
+            egg.kind = "baby" if stage_set.isdigit() and int(stage_set) >= egg_stages.HATCH_AT else "egg"
 
     # ---- 바깥에서 ---------------------------------------------------------------------------
     def start(self) -> None:
@@ -356,6 +421,8 @@ class PetWindow(QWidget):
     def stop(self) -> None:
         self._timer.stop()
         self.hide()
+        if self._follower is not None:
+            self._follower.hide()
 
     def say(self, line, mood: str = "normal", more: bool = False, note: str = "") -> None:
         """말풍선 — 글자가 한 자씩 나오고(TYPE_SECONDS), 서 있으면 그동안 말하기 그림(분위기별).
@@ -471,10 +538,12 @@ class PetWindow(QWidget):
         egg = self.brain.egg
         shown = (name, self.brain.facing_left, self.bubble_shown(now), self.brain.shake(now),
                  round(self.brain.float_offset(now)), None if self._bubble else self.marks.index(now),
-                 (egg.frame(now), round(egg.x), egg.facing_left, round(self.brain.pos[1])) if egg is not None and egg.visible else None)
+                 (egg.frame(now), round(egg.x), egg.facing_left, round(self.brain.pos[1]), round(egg.tilt(now)))
+                 if egg is not None and egg.visible else None)
         if shown != self._shown or self.brain.zzz():
             self._shown = shown
             self.update()
+            self._sync_follower(now)
         if events:
             self.events.emit(events)
 
@@ -750,23 +819,34 @@ class PetWindow(QWidget):
             return QRectF()
         return self._rect(name).translated(egg.x - self.brain.pos[0], self.brain.floor.y - self.brain.pos[1])
 
-    def _paint_egg(self, p: QPainter, now: float) -> None:
-        """따라다니는 알(베르타) — 베르타 뒤에, 가는 쪽으로 좌우 뒤집어."""
+    def egg_inside(self, now: float | None = None) -> bool:
+        """따라다니는 그림이 펫 창 안에 다 들어오는지 — 아니면(부화 뒤 끌어 올림) 작은 창(FollowerWindow)이 바닥에 그림."""
+        rect = self.egg_rect(now)
+        return rect.isEmpty() or QRectF(0, 0, self._ww, self._wh).contains(rect)
+
+    def _sync_follower(self, now: float) -> None:
         egg = self.brain.egg
-        if egg is None or not egg.visible:
+        outside = egg is not None and egg.visible and not self.egg_inside(now)
+        if not outside:
+            if self._follower is not None and self._follower.isVisible():
+                self._follower.hide()
             return
-        name = egg.frame(now)
-        small = self._image(name)
+        if self._follower is None:
+            self._follower = FollowerWindow(self)
+        rect = self.egg_rect(now)
+        self._follower.show_at(self.x() + rect.left(), self.y() + rect.top(), rect.width(), rect.height(),
+                               self._image(egg.frame(now)), egg.facing_left, egg.tilt(now))
+
+    def _paint_egg(self, p: QPainter, now: float) -> None:
+        """따라다니는 알(베르타) — 베르타 뒤에, 가는 쪽으로 좌우 뒤집어. ♥50부터 가끔 바닥 가운데를 축으로 톡톡 기울임.
+        창 밖에 걸리면(부화 뒤 끌기 — 바닥에서 기다림) 여기서 안 그리고 FollowerWindow가."""
+        egg = self.brain.egg
+        if egg is None or not egg.visible or not self.egg_inside(now):
+            return
+        small = self._image(egg.frame(now))
         if small is None:
             return
-        rect = self.egg_rect(now)
-        if egg.facing_left:
-            p.save()
-            p.setTransform(QTransform(-1, 0, 0, 1, 2 * rect.center().x(), 0))
-            p.drawImage(rect, small)
-            p.restore()
-        else:
-            p.drawImage(rect, small)
+        paint_follower(p, self.egg_rect(now), small, egg.facing_left, egg.tilt(now))
 
     def _mark_tail(self, name: str) -> QPointF:
         """퀘스트 표시 꼬리 끝 자리 — 머리끝 바로 위, 가운데(그림 꼬리가 왼쪽 아래라 펫이 어느 쪽을 봐도 그대로)."""

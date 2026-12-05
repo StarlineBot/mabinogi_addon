@@ -7,6 +7,9 @@
   뛰어다니고(좌우 뒤집기) 가끔 팽이처럼 돎(R6).
 - 베르타 그림에 알이 들어 있는 동안(끌기 R12·용 R13)은 숨김 → R17 펑(31번 장)에서 발치 오른쪽에 바로 다시 나타남(옮겨 가는 모습 없음).
 - 끌기 시작(drag_egg): 알이 발치 오른쪽 자리로 빠르게 뛰어감 → 닿으면 Brain이 끌기 그림으로(그때부터 숨김).
+- 알 단계(기획 12-05 보탬, character/egg_stages): ♥50부터 서 있을 때 6~12초마다 0.6초 톡톡(최대 7도, 그림 없음 — tilt).
+  ♥300 부화 세트(holds False): 끌기·용 동안 숨기지 않고 바닥 제자리에서 기다림(끌기 시작 때 불러들이지도 않음) → 내려와 서면
+  반경 밖이면 뛰어 돌아옴. 숨김은 알 포함 세트(holds True)일 때만 — R17도 펑(31장) 전까지 용이 알을 들고 있어 숨김.
 """
 from __future__ import annotations
 
@@ -34,7 +37,11 @@ WANDER_GAP = (8.0, 16.0)   # 혼자 돌아다니기 간격(초)
 SPIN_GAP = (25.0, 45.0)    # 팽이 돌기 간격(초)
 SPOT = 77.0                # 발치 오른쪽 자리(논리 px — 창이 frames.json eggSpot × 화면 배율로 덮어씀)
 REACH = 125.0              # 베르타 발에서 이보다 멀리 가지 않음(창 안 — 창이 덮어씀)
-HIDDEN = ("drag", "fly", "fly_loop")   # 베르타 그림에 알이 들어 있는 동작
+HIDDEN = ("drag", "fly", "fly_loop")   # 베르타 그림에 알이 들어 있는 동작(holds — 알 포함 세트일 때만 숨김)
+CARRIED = ("drag_egg", "drag_in", "drag", "fly", "fly_loop", "poof")   # 베르타가 바닥을 떠난 동작 — 부화 뒤엔 그동안 제자리에서 기다림
+WOBBLE_GAP = (6.0, 12.0)   # ♥50부터 서 있는 알이 톡톡 흔들리는 간격(초)
+WOBBLE_TIME = 0.6          # 한 번 흔들림 길이(톡·톡 두 번)
+WOBBLE_DEG = 7.0           # 가장 크게 기울 때(도, 바닥 가운데 기준)
 POOF_SHOW = 31             # R17 펑 — 이 장부터 알이 다시 보임
 WALKING = ("walk",)
 
@@ -55,7 +62,21 @@ class Egg:
     _last: float | None = None
     _next_wander: float = 0.0
     _next_spin: float = 0.0
+    holds: bool = True             # 끌기·용 그림에 알이 들어 있는 세트(egg_stages holdsEgg) — False면 숨기지 않고 기다림
+    kind: str = "egg"              # egg / baby(♥300 부화 — 그림은 세트 폴더의 같은 이름 장)
+    wobble: bool = False           # ♥50부터 서 있을 때 가끔 톡톡(알일 때만)
+    _next_wobble: float = 0.0
+    _wobble_t0: float | None = None
     history: list = field(default_factory=list)   # 테스트·진단용(쓰지 않으면 비어 있음)
+
+    def tilt(self, now: float) -> float:
+        """지금 기울기(도) — 톡톡 흔들리는 동안만 0이 아님(그림 없이 창이 바닥 가운데를 축으로 돌려 그림)."""
+        if self._wobble_t0 is None:
+            return 0.0
+        t = now - self._wobble_t0
+        if not 0.0 <= t < WOBBLE_TIME:
+            return 0.0
+        return WOBBLE_DEG * math.sin(4 * math.pi * t / WOBBLE_TIME) * (1 - t / WOBBLE_TIME)
 
     def frame(self, now: float) -> str:
         if self.state == "hop":
@@ -82,7 +103,9 @@ class Egg:
             self._next_wander = now + self._uniform(*WANDER_GAP)
             self._next_spin = now + self._uniform(*SPIN_GAP)
         state, (bx, _by) = brain.state, brain.pos
-        hidden = state in HIDDEN or (state == "poof" and _index(brain.frame(now)) < POOF_SHOW)
+        if self._next_wobble == 0.0:
+            self._next_wobble = now + self._uniform(*WOBBLE_GAP)
+        hidden = self.holds and (state in HIDDEN or (state == "poof" and _index(brain.frame(now)) < POOF_SHOW))
         if hidden:
             self.visible, self._target = False, None
             return
@@ -91,7 +114,9 @@ class Egg:
             self._go("stop", now)
             self._next_wander = now + self._uniform(*WANDER_GAP)
             return
-        if state == "drag_egg":
+        if not self.holds and state in CARRIED:   # 부화 뒤 끌기·용: 바닥 제자리에서 기다림(뛰던 중이면 멈춤)
+            self._target = None
+        elif state == "drag_egg":
             self._target, self._speed = bx + self.spot, RUSH_SPEED
         elif state in WALKING:
             back = FOLLOW_GAP if brain.facing_left else -FOLLOW_GAP
@@ -110,6 +135,9 @@ class Egg:
             elif now >= self._next_spin:
                 self._go("spin", now)
                 self._next_spin = now + self._uniform(*SPIN_GAP)
+            elif self.wobble and self.kind == "egg" and now >= self._next_wobble:
+                self._wobble_t0 = now
+                self._next_wobble = now + WOBBLE_TIME + self._uniform(*WOBBLE_GAP)
         if self._target is not None:
             lo, hi = bx - self.reach, bx + self.reach
             floor = getattr(brain, "floor", None)

@@ -358,3 +358,162 @@ def test_card_bar_shows_ratio_not_number(app):
     assert editor.spin.maximum() == 300 and [b.text() for b in editor.buttons] == ["0", "50", "100", "150", "300"]
     editor.buttons[3].click()
     assert editor.spin.value() == 150
+
+
+# ---- 알 단계 세트·부화 뒤(기획 12-05 보탬) ------------------------------------------------------
+def _stage_root(tmp_path, sets: dict) -> object:
+    """가짜 자산 폴더 — 베르타 원본 일부(frames·anchors·두 장) + stages/<구간>/ (frames.json 값, 넣을 장 이름)."""
+    import shutil
+    root = tmp_path / "characters"
+    berta = root / "베르타"
+    berta.mkdir(parents=True)
+    for name in ("frames.json", "anchors.json", "stand_0.webp", "drag_46.webp", *(p.name for p in DIR.glob("egg_*.webp"))):
+        shutil.copy(DIR / name, berta / name)
+    for stage, (meta, names) in sets.items():
+        d = berta / "stages" / str(stage)
+        d.mkdir(parents=True)
+        if meta is not None:
+            (d / "frames.json").write_text(json.dumps(meta), encoding="utf-8")
+        for n in names:
+            shutil.copy(DIR / "stand_0.webp", d / f"{n}.webp")
+    return root
+
+
+def test_stage_set_choice_falls_back_to_lower_set(tmp_path):
+    from mabinogi_addon.character import egg_stages as es
+    root = _stage_root(tmp_path, {})
+    base = root / "베르타"
+    assert [es.set_dir("베르타", s, root) for s in (0, 50, 100, 150, 300)] == [None] * 5
+    assert es.holds_egg(base, None) is True and _meta()["holdsEgg"] is True
+    (base / "stages" / "100").mkdir(parents=True)
+    got = [es.set_dir("베르타", s, root) for s in (0, 50, 100, 150, 300)]
+    assert got[:2] == [None, None] and {p.name for p in got[2:]} == {"100"}   # 없는 단계는 앞 단계 세트
+    (base / "stages" / "300").mkdir()
+    (base / "stages" / "300" / "frames.json").write_text('{"holdsEgg": false}', encoding="utf-8")
+    assert es.set_dir("베르타", 150, root).name == "100" and es.set_dir("베르타", 300, root).name == "300"
+    assert es.holds_egg(base, base / "stages" / "100") is True        # 세트에 표시 없음 → 원본(알 포함)
+    assert es.holds_egg(base, base / "stages" / "300") is False       # 알 없는 판
+    assert es.set_dir("시엘", 300, root) is None                       # 세트 없는 캐릭터
+
+
+def test_load_frames_swaps_only_files_in_the_stage_set(app, tmp_path, monkeypatch):
+    from mabinogi_addon.ui import pet_window as pw
+    root = _stage_root(tmp_path, {100: (None, ["drag_46"]), 300: ({"holdsEgg": False}, ["drag_46", "egg_94"])})
+    monkeypatch.setattr(paths, "resource_dir", lambda: tmp_path)
+    berta = root / "베르타"
+    for stage, where, holds, name in ((0, set(), True, ""), (50, set(), True, ""), (100, {"drag_46"}, True, "100"),
+                                      (150, {"drag_46"}, True, "100"), (300, {"drag_46", "egg_94"}, False, "300")):
+        frames = pw.load_frames("베르타", P, stage=stage)
+        assert {"stand_0", "drag_46", "egg_94"} <= set(frames) and "drag_48" not in frames
+        swapped = {n for n, p in frames._paths.items() if p.parent != berta}
+        assert swapped == where, stage
+        assert frames._paths["stand_0"].parent == berta             # 단계와 상관없는 장은 원본
+        assert frames.extra["holdsEgg"] is holds and frames.extra["stageSet"] == name, stage
+        assert frames._anchors == pw._anchors(berta)                   # 놓는 자리 표는 함께 씀
+
+
+def _wait_run(b, t, until=60.0):
+    seen = []
+    while t < until and b.state != "stand":
+        t += 0.05
+        b.tick(t, False)
+        seen.append((b.state, b.egg.visible, b.egg.x))
+    return t, seen
+
+
+def test_hatched_follower_waits_on_floor_while_dragged_and_flying():
+    """♥300 부화(알 없는 판 세트): 끌기 시작에 불러들이지 않고, 끌기·용·펑 내내 숨기지 않고 바닥 제자리 → 서면 돌아옴."""
+    b = _brain()
+    b.egg.holds, b.egg.kind = False, "baby"
+    b.egg.x = x0 = b.pos[0] - 90.0
+    b.press(0.0, 1500, 800)
+    b.move(0.05, 1510, 795)
+    assert b.state != "drag_egg"
+    t, dragging = 0.05, []
+    for i in range(60):
+        t += 0.05
+        b.move(t, 1510 + 15 * i, 795 - 300 * min(1.0, i / 20))
+        b.tick(t, False)
+        dragging.append((b.state, b.egg.visible, b.egg.x))
+    assert {s for s, _v, _x in dragging} & {"drag_in", "drag"}
+    assert all(v and x == x0 for _s, v, x in dragging)                 # 끌어서 멀리 가도 그 자리
+    b.release(t)
+    assert b.state == "fly"
+    t, flying = _wait_run(b, t)
+    assert {"fly", "fly_loop", "poof"} <= {s for s, _v, _x in flying}
+    assert all(v and x == x0 for s, v, x in flying if s != "stand")
+    t = _run(b, t, t + 8.0)
+    assert abs(b.egg.x - b.pos[0]) <= b.egg.reach                       # 내려와 서면 반경 안으로 뛰어 옴
+
+
+def test_egg_set_hides_while_carried_and_r17_until_poof():
+    b = _brain()
+    t = _grab(b, 0.0)
+    assert b.state == "drag" and not b.egg.visible
+    b.release(t)
+    t, seen = _wait_run(b, t)
+    assert all(not v for s, v, _x in seen if s in ("fly", "fly_loop"))
+    assert seen[-1][1]
+
+
+def test_poof_front_part_hides_egg_until_frame_31():
+    b = _brain()
+    t = _grab(b, 0.0)
+    b.release(t)
+    marks = []
+    while t < 60 and b.state != "stand":
+        t += 0.05
+        name = b.frame(t)
+        b.tick(t, False)
+        if b.state == "poof" and name.startswith("poof_"):
+            marks.append((int(name.rsplit("_", 1)[1]), b.egg.visible))
+    assert marks and all(not v for i, v in marks if i < eg.POOF_SHOW) and any(v for i, v in marks if i >= eg.POOF_SHOW)
+
+
+def _tilts(wobble: bool, kind: str = "egg") -> list[float]:
+    b = _brain(seed=4)
+    b.egg.wobble, b.egg.kind = wobble, kind
+    out, t = [], 0.0
+    b.state = "stand"
+    while t < 90.0:
+        t += 0.05
+        b.egg.tick(t, b)   # 베르타는 서 있는 채(알만)
+        out.append(b.egg.tilt(t))
+    return out
+
+
+def test_wobble_from_50_only_for_the_egg():
+    on = _tilts(True)
+    assert max(map(abs, on)) > 2.0 and max(map(abs, on)) <= eg.WOBBLE_DEG + 1e-9
+    starts = [i for i in range(1, len(on)) if on[i - 1] == 0.0 and on[i] != 0.0]
+    assert 4 <= len(starts) <= 16                                       # 6~12초마다(90초)
+    assert all(v == 0.0 for v in _tilts(False)) and all(v == 0.0 for v in _tilts(True, "baby"))
+
+
+def test_window_reads_set_flags_and_draws_waiting_follower_outside(app, tmp_path, monkeypatch):
+    from mabinogi_addon.ui import pet_window as pw
+    _stage_root(tmp_path, {300: ({"holdsEgg": False}, ["egg_94"])})
+    monkeypatch.setattr(paths, "resource_dir", lambda: tmp_path)
+    b = _brain()
+    w = pw.PetWindow(b, pw.load_frames("베르타", P, stage=300), "#6B7A2E")
+    try:
+        assert b.egg.holds is False and b.egg.kind == "baby"
+        b.egg.x = b.pos[0] + b.egg.spot
+        w.step()
+        assert w.egg_inside() and (w._follower is None or not w._follower.isVisible())
+        b.pos = (b.pos[0], b.floor.y - 400)   # 끌어 올림 — 바닥에 남은 그림은 창 밖
+        b.state = "drag"
+        w._sync_follower(w._clock())
+        assert not w.egg_inside() and w._follower is not None and w._follower.isVisible()
+        rect = w.egg_rect()
+        assert w._follower.geometry().bottom() >= w.y() + rect.bottom() - 1
+        w.stop()
+        assert not w._follower.isVisible()
+    finally:
+        w.close()
+    b2 = _brain()
+    w2 = pw.PetWindow(b2, pw.load_frames("베르타", P), "#6B7A2E")
+    try:
+        assert b2.egg.holds is True and b2.egg.kind == "egg"
+    finally:
+        w2.close()
