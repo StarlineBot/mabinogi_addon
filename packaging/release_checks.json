@@ -300,7 +300,7 @@
       "tests": [
         "tests/test_berta_video.py"
       ],
-      "reason": "베르타 영상 장 만들기 — 장 범위·용 1.5배·앉기 내림·R13/R17 이음·놓는 규칙"
+      "reason": "베르타 영상 장 만들기 — 장 범위·용 1.5배·앉기 내림·R13/R17 이음·놓는 규칙 + ♥300 알 없는 판(hdrag·hfly·hpoof)·새끼 용(baby) 세트"
     },
     "src/mabinogi_addon/character/egg_stages.py": {
       "tests": [
@@ -313,6 +313,12 @@
         "tests/test_startup_build.py"
       ],
       "reason": "공개 전 캐릭터 그림 폴더(베르타)를 배포 exe에서 뺌(DEV_ONLY_ASSETS, 한글 이름 NFC) — QA 12-05"
+    },
+    "scripts/qa_frame_check.py": {
+      "tests": [
+        "tests/test_berta_video.py"
+      ],
+      "reason": "호감도 단계 세트 검사(--stage 300 베르타 알 없는 판)"
     }
   }
 }

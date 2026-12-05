@@ -73,7 +73,7 @@ def test_dragon_scale_is_one_constant_and_window_holds_it():
     from scripts import build_berta_video as bv
     meta = _meta()
     assert bv.DRAGON_SCALE >= 1.5
-    assert meta["drawScale"] == {"fly": bv.DRAGON_SCALE, "poof": bv.DRAGON_SCALE}
+    assert meta["drawScale"] == {p: bv.DRAGON_SCALE for p in ("fly", "poof", "hfly", "hpoof")}   # 알 판·알 없는 판 같은 상수
     assert meta["standH"] == br.BERTA_STAND_H
 
 
@@ -574,7 +574,7 @@ def test_window_draws_baby_at_egg_size_in_the_air(app, tmp_path, monkeypatch):
         b.egg.x = b.pos[0] + 70
         now = w._clock()
         rect = w.egg_rect(now)
-        assert rect.height() == pytest.approx(w._rect(eg.REST).height() * eg.BABY_SCALE, rel=1e-6)
+        assert rect.height() == pytest.approx(w._rect(b.egg.frame(now)).height() * eg.BABY_SCALE, rel=1e-6)
         floor_in_window = b.floor.y - b.pos[1] + w._wh - pw.FOOT
         assert rect.bottom() == pytest.approx(floor_in_window - b.egg.height(now), abs=0.5)
         assert w.egg_inside(now)
@@ -584,3 +584,152 @@ def test_window_draws_baby_at_egg_size_in_the_air(app, tmp_path, monkeypatch):
         assert not w.egg_inside() and w._follower.isVisible()
     finally:
         w.close()
+
+
+# ---- ♥300 부화 뒤 세트(알 없는 판·새끼 용 — 기획 12-05 영상 도착) -----------------------------------
+H = br.BERTA_HATCHED
+HDIR = DIR / "stages" / "300"
+
+
+def _hmeta() -> dict:
+    return json.loads((HDIR / "frames.json").read_text(encoding="utf-8"))
+
+
+def test_hatched_set_is_chosen_at_300_only_and_swaps_drag_and_fly_table():
+    from mabinogi_addon.character import egg_stages as es
+    root = paths.resource_dir() / "characters"
+    assert es.set_dir("베르타", 150, root) is None and es.set_dir("베르타", 300, root) == HDIR   # 100·150은 아직 없음 → 원본
+    assert es.variant(HDIR) == "hatched" and es.holds_egg(DIR, HDIR) is False
+    assert br.stage_profile("베르타", "hatched", P) is H and br.stage_profile("베르타", "", P) is P
+    assert br.stage_profile("시엘", "hatched", br.CIEL) is br.CIEL
+
+    def idx(state):
+        return [int(n.rsplit("_", 1)[1]) for n in H.anims[state][0]]
+    assert idx("drag_in") == list(range(0, 50, 2)) and idx("drag")[0] == 50 and max(idx("drag")) == 94
+    assert idx("fly") == list(range(1, 80, 2)) and min(idx("fly_loop")) == 81 and max(idx("fly_loop")) == 95
+    assert idx("poof") == list(range(0, 96, 2)) and H.anims["poof"][0][0] == "hpoof_0"
+    names = {n for f, _t, _l in H.anims.values() for n in f if n.startswith("h")}
+    on_disk = {p.stem for p in HDIR.glob("*.webp")}
+    assert names <= on_disk and {n for n in on_disk if n.startswith("baby_")} == set(eg.BABY)
+
+
+def test_hatched_smoke_plays_faster():
+    names, times, _ = H.anims["poof"]
+    lo, hi = br.HATCH_SMOKE
+    for n, t in zip(names, times):
+        i = int(n.rsplit("_", 1)[1])
+        assert t == pytest.approx(br.B / br.HATCH_SMOKE_SPEED if lo <= i <= hi else br.B), n
+    assert br.HATCH_SMOKE_SPEED == 2.0 and br.HATCH_SMOKE == (16, 76)
+
+
+def test_hatched_r13_95_continues_into_r17_0_in_place():
+    """R13-0 95 → R17-0 0(알 판의 R13 95 → R17 3과 다름): 같은 자리·같은 1.5배로 그려 겹침이 높음."""
+    import cv2
+    import numpy as np
+
+    from mabinogi_addon.image_io import imread
+    anchors = json.loads((HDIR / "anchors.json").read_text(encoding="utf-8"))
+
+    def placed(name):
+        image = imread(HDIR / f"{name}.webp", cv2.IMREAD_UNCHANGED)
+        h, w = image.shape[:2]
+        dx, dy = anchors.get(name, (0, 0))
+        canvas = np.zeros((2400, 2000), np.uint8)
+        x0, y0 = round(1000 - w / 2 + dx), round(2200 - h + dy)
+        canvas[y0:y0 + h, x0:x0 + w] = image[..., 3] > 128
+        return canvas
+
+    a, b = placed("hfly_95"), placed("hpoof_0")
+    assert (a & b).sum() / (a | b).sum() > 0.85
+
+
+def _hbrain() -> br.Brain:
+    b = br.Brain(br.Floor(0, 3000, 900), rng=random.Random(1), profile=H)
+    b.pos = (1500.0, 900.0)
+    b.egg.kind, b.egg.holds = "baby", False
+    b.egg.x = b.pos[0] + 70
+    return b
+
+
+def test_hatched_drag_release_flows_r12_0_r13_0_loop_then_r17_0_from_frame_0():
+    b = _hbrain()
+    b.press(0.0, 1500, 800)
+    b.move(0.05, 1510, 795)
+    assert b.state != "drag_egg"            # 알을 불러들이지 않음
+    t, frames = 0.05, []
+    for i in range(60):
+        t += 0.05
+        b.move(t, 1510, 795 - 300 * min(1.0, i / 20))
+        frames.append(b.frame(t))
+        b.tick(t, False)
+    assert frames[1].startswith("hdrag_") and any(f in H.anims["drag"][0] for f in frames[-10:])
+    x0, alt = b.egg.x, b.egg.alt
+    b.release(t)
+    assert b.state == "fly"
+    seen, land = [], None
+    while t < 80 and b.state != "stand":
+        t += 0.05
+        before, frame = b.state, b.frame(t)
+        b.tick(t, False)
+        seen.append((before, frame, b.egg.visible, b.egg.x, b.state))
+        if before == "fly_loop" and b.state == "poof":
+            land = frame
+    states = [s for s, *_ in seen]
+    assert "fly_loop" in states and "poof" in states and b.state == "stand"
+    assert {f for s, f, *_ in seen if s == "fly_loop"} <= set(H.anims["fly_loop"][0])
+    assert land == "hfly_95"
+    first_poof = next(f for s, f, *_ in seen if s == "poof")
+    assert first_poof in ("hpoof_0", "hpoof_2")
+    assert all(v and x == x0 for _s, _f, v, x, after in seen if after in ("fly", "fly_loop", "poof"))   # 새끼 용은 그 자리 공중
+    assert b.egg.alt == alt and b.pos[1] == b.floor.y
+
+
+def test_baby_frames_match_egg_size_loop_and_flip(app):
+    import cv2
+    import numpy as np
+
+    from mabinogi_addon.image_io import imread
+
+    def alpha_h(path):
+        rows = np.nonzero((imread(path, cv2.IMREAD_UNCHANGED)[..., 3] > 128).any(1))[0]
+        return rows[-1] - rows[0]
+    egg_h = alpha_h(DIR / "egg_94.webp")
+    for n in ("baby_0", "baby_24", "baby_48", "baby_94"):
+        assert abs(alpha_h(HDIR / f"{n}.webp") / egg_h - 1) < 0.08, n   # 그림 키 ≈ 알 키(날개는 더 넓음)
+    b = _hbrain()
+    b.state = "stand"
+    t, names = 0.0, []
+    for _ in range(int(4.5 / 0.05)):
+        t += 0.05
+        b.egg.tick(t, b)
+        names.append(b.egg.frame(t))
+    assert names[0] == "baby_0" or names[0] == "baby_2"
+    assert names.count("baby_94") >= 1 and "baby_0" in names[len(names) // 2:]   # 0 → 94 → 다시 0(반복)
+    b.egg.x, b.egg._target = b.pos[0] + 90, b.pos[0] - 80
+    b.egg.tick(t + 0.05, b)
+    assert b.egg.facing_left                                         # 왼쪽으로 가면 뒤집어 그림(창 paint_follower)
+
+
+def test_hatched_window_uses_set_grab_and_holds_big_smoke(app):
+    from mabinogi_addon.ui import pet_window as pw
+    b = br.Brain(br.Floor(0, 3000, 900), rng=random.Random(1), profile=H)
+    b.pos = (1500.0, 900.0)
+    w = pw.PetWindow(b, pw.load_frames("베르타", H, stage=300), "#6B7A2E")
+    try:
+        k, meta = w._k(), _hmeta()
+        assert b.egg.kind == "baby" and b.egg.holds is False
+        assert b.grab_target == pytest.approx((meta["grab"][0] * k, meta["grab"][1] * k))
+        assert meta["extent"][0] >= _meta()["extent"][0]
+        for name in (*H.anims["fly"][0], *H.anims["poof"][0], *H.anims["drag"][0]):
+            r = w._rect(name)
+            assert r.left() >= -0.5 and r.right() <= w.width() + 0.5 and r.top() >= -0.5, name
+        b.egg.x = b.pos[0] + 70
+        w.step()
+        assert w.egg_inside() and 40 < w.egg_rect().height() < 80
+    finally:
+        w.close()
+
+
+def test_qa_frame_check_passes_for_hatched_set():
+    from scripts.qa_frame_check import check
+    assert check("베르타", stage=300) == []

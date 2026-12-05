@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import math
 import random
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from . import egg as egg_mod
 from . import floor_space
@@ -592,6 +592,35 @@ BERTA = Profile(BERTA_ANIMS,
                 ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="cross", idle_variants=("cross2", "stretch"),
                 idle_laps=(1, 1), walk_speed=BERTA_WALK_SPEED, talk_sets=BERTA_TALK, notice_holds=True,
                 scale=BERTA_V_SCALE, egg=True)
+# ♥300 부화 뒤(기획 12-05 — 새캐릭터_SD.md '알 없는 판 장 번호', stages/300 세트, scripts/build_berta_video HATCHED):
+# 끌기·놓기만 알 없는 판으로. R13-0 95 → R17-0 0번부터 바로, R17-0 연기(16~76장)는 HATCH_SMOKE_SPEED배로 빠르게.
+HATCH_SMOKE = (16, 76)
+HATCH_SMOKE_SPEED = 2.0      # R17-0 연기 구간 재생 배속(연기가 알 판보다 길고 크게 퍼짐 — 기획 시작값 2배)
+
+
+def _hpoof() -> tuple[tuple[str, ...], tuple[float, ...]]:
+    idx = range(0, 96, 2)
+    names = tuple(f"hpoof_{i}" for i in idx)
+    lo, hi = HATCH_SMOKE
+    return names, tuple(B / HATCH_SMOKE_SPEED if lo <= i <= hi else B for i in idx)
+
+
+BERTA_HATCHED = replace(BERTA, anims={
+    **BERTA_ANIMS,
+    "drag_in": (*_b("hdrag", range(0, 50, 2)), False),       # R12-0 무릎 안고 떠오름 한 번
+    "drag": (*_b("hdrag", _r2(50, 94)), True),               # 떠 있기 왕복(50~94 — 이웃 장 차 2~17, 끊김 없음)
+    "fly": (*_b("hfly", range(1, 80, 2)), False),            # R13-0 펑 → 날갯짓 시작(70~79 연기 찌꺼기는 한 번만)
+    "fly_loop": (*_b("hfly", _r2(81, 95)), True),            # 날갯짓 왕복(창이 내려감) — 95번에서 R17-0 0번으로
+    "poof": (*_hpoof(), False),                              # R17-0 0~ 용 → 연기(빠르게) → 사람
+})
+STAGE_PROFILES = {("베르타", "hatched"): BERTA_HATCHED}
+
+
+def stage_profile(folder: str, variant: str, profile: Profile) -> Profile:
+    """호감도 단계 세트가 동작 표를 바꾸면(egg_stages.variant — 베르타 ♥300 'hatched') 그 프로필, 아니면 그대로."""
+    return STAGE_PROFILES.get((folder, variant), profile) if variant else profile
+
+
 PROFILES = {"다래": DARE, "아리아": ARIA, "이안": IAN, "레나": LENA, "Starline": STARLINE, "시엘": CIEL, "베르타": BERTA}
 SHEET_PROFILES = {"다래": DARE_SHEET, "레나": LENA_SHEET, "아리아": ARIA_SHEET, "이안": IAN_SHEET}   # 착장(영상판 그림 없음)을 입었을 때
 
@@ -1053,7 +1082,7 @@ class Brain:
         if self.state == "fly_loop":   # 용 날갯짓하며 내려옴 → 바닥에 닿은 뒤 95번 장에서 R17 3번으로(이어지는 장)
             y = min(self.floor.y, self.pos[1] + FLY_DESCENT * dt)
             self.pos = (self.pos[0], y)
-            if y >= self.floor.y and self.frame(now) == "fly_95":
+            if y >= self.floor.y and self.frame(now) == self._land_frame():
                 self._go("poof", now)
                 if not self._front:
                     events.append(("say", "dropped"))
@@ -1250,6 +1279,11 @@ class Brain:
         self._grab_at = now
         x, y = self._cursor
         self.pos = (x - self._grab[0], y - self._grab[1])
+
+    def _land_frame(self) -> str:
+        """용이 바닥에 닿은 뒤 펑으로 넘어가는 장 — 날갯짓 반복 중 번호가 가장 큰 장(알 판 fly_95·알 없는 판 hfly_95)."""
+        names = self.profile.anims["fly_loop"][0]
+        return max(names, key=lambda n: int(n.rsplit("_", 1)[1]))
 
     def will_fly(self) -> bool:
         """지금 놓으면 용으로 내려오는지(베르타 — 창이 놓는 순간 R12 끝 → R13 첫 장 이음만큼 자리를 옮김)."""

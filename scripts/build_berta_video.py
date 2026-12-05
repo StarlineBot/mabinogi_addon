@@ -35,7 +35,7 @@ K = 0.8                      # 저장 px / 영상 px — 서 있기 약 700 → 
 STAND = (359.5, 1097.0)      # 서 있기 발(영상 좌표 — R1 0번 알파 상자 가운데·바닥)
 PAD = 10                     # 장 상자 둘레 여백(영상 px)
 DRAGON_SCALE = 1.5           # 용(R13·R17) 그리기 배율 — 사용자 '용 폼이니 최소 1.5배', 게임에서 보고 바꿀 값(앱 drawScale 상한 2.0)
-DRAGON = ("fly", "poof")
+DRAGON = ("fly", "poof", "hfly", "hpoof")   # 알 판(fly·poof)·부화 뒤 알 없는 판(hfly·hpoof) 모두 같은 배율
 EVEN, ODD = range(0, 96, 2), range(1, 96, 2)
 # 앱 이름 앞부분 → (요청 폴더, 쓸 원본 장 번호)
 CLIPS = {
@@ -65,7 +65,17 @@ EGG_SPOT = 231.0             # 끌기 시작 그림 알 가운데 − 서 있기
 EGG_H = 190.0                # 알 높이(영상 px — 무릎 높이)
 EGG_BG = (117, 180, 126)     # R5 배경(BGR)
 EGG_CLIPS = {"egg": ("R5_알_통통", EVEN), "eggspin": ("R6_알_팽이", EVEN)}
-WATERMARK = (540, 1110, 680, 1220)   # 오른쪽 아래 별 표시(x0, y0, x1, y1) — 그 안의 작은 조각은 버림
+WATERMARK = (540, 1110, 680, 1220)
+# ♥300 부화 뒤 세트(기획 12-05 — 새캐릭터_SD.md '알 없는 판 장 번호', 영상작업_결과.json R12-0·R13-0·R17-0·N3) → stages/300/
+# 알 판과 장 구간이 달라 이름을 따로 씀(hdrag·hfly·hpoof — 앱 프로필 BERTA_HATCHED), 놓는 자리도 이 세트 상자로 따로.
+HATCH = "300"
+HATCHED = {
+    "hdrag": ("R12-0_알없이끌기", EVEN),           # 무릎 안고 떠 있음: 0~48 한 번 → 50~94 왕복(끝 칸 비워 만든 영상 — 끝까지 떠 있음)
+    "hfly": ("R13-0_빈손용으로내려옴", ODD),        # 0~69 펑(40~65 연기가 화면 끝까지) → 81~95 날갯짓 왕복(70~79 연기 찌꺼기는 한 번만)
+    "hpoof": ("R17-0_빈손용에서사람", EVEN),        # R13-0 95 → 0번부터 바로(겹침 0.967), 연기 16~76은 앱이 빠르게
+}
+GRAB0 = (400.0, 680.0)       # 알 없는 판 끌기 잡는 자리 — R12-0 끝 장 가슴 앞(몸 가운데, 영상 좌표)
+BABY_CLIP = ("N3_새끼용_날갯짓", EVEN)   # 가로 1280×720 제자리 날갯짓 0→95 반복(이음 차 2.09 < 이웃 5.56)   # 오른쪽 아래 별 표시(x0, y0, x1, y1) — 그 안의 작은 조각은 버림
 
 
 def read_video(folder: str) -> list[np.ndarray]:
@@ -128,9 +138,11 @@ def bbox(image: np.ndarray) -> tuple[int, int, int, int]:
 
 
 def union(images) -> tuple[int, int, int, int]:
+    images = list(images)
+    h, w = images[0].shape[:2]   # 세로 720×1280(사람·용), 가로 1280×720(새끼 용 N3)
     boxes = np.array([bbox(im) for im in images])
     return (max(0, boxes[:, 0].min() - PAD), max(0, boxes[:, 1].min() - PAD),
-            min(720, boxes[:, 2].max() + PAD), min(1280, boxes[:, 3].max() + PAD))
+            min(w, boxes[:, 2].max() + PAD), min(h, boxes[:, 3].max() + PAD))
 
 
 def crop(image: np.ndarray, box, scale: float) -> np.ndarray:
@@ -266,8 +278,86 @@ def build(out=None) -> dict:
     return meta
 
 
+def _extent(made: dict, anchors: dict) -> tuple[float, float]:
+    """그리는 장들의 알파 상자(그리기 배율 포함) — 발 기준 가로 절반·위로(창 크기)."""
+    half, up = 0.0, 0.0
+    for name, image in made.items():
+        k = DRAGON_SCALE if name.rsplit("_", 1)[0] in DRAGON else 1.0
+        h, w = image.shape[:2]
+        bx0, by0, bx1, _ = bbox(image)
+        ax, ay = anchors.get(name, (0, 0))
+        half = max(half, abs((bx0 - w / 2 + ax) * k), abs((bx1 - w / 2 + ax) * k))
+        up = max(up, (h - by0 - ay) * k)
+    return half, up
+
+
+def _write(dest, made: dict) -> None:
+    for name, image in sorted(made.items()):
+        ok, data = cv2.imencode(".webp", image, [cv2.IMWRITE_WEBP_QUALITY, WEBP_QUALITY])
+        if not ok:
+            raise SystemExit(f"{name} WebP로 못 바꿨어요")
+        (dest / f"{name}.webp").write_bytes(data.tobytes())
+
+
+def build_hatched(base=None) -> dict:
+    """♥300 부화 뒤 세트 → <베르타>/stages/300/: 알 없는 끌기(hdrag)·용 내려옴(hfly)·용에서 사람(hpoof) + 새끼 용(baby).
+    holdsEgg false(새끼 용을 숨기지 않음), anims "hatched"(앱 프로필 BERTA_HATCHED), grab·release·extent는 이 세트 값."""
+    base = base or OUT
+    dest = base / "stages" / HATCH
+    dest.mkdir(parents=True, exist_ok=True)
+    made: dict[str, np.ndarray] = {}
+    anchors: dict[str, tuple[int, int]] = {}
+    boxes: dict[str, tuple] = {}
+    keyed: dict[str, list[np.ndarray]] = {}
+    for prefix, (folder, indices) in HATCHED.items():
+        frames = [key(f) for f in read_video(folder)]
+        keyed[prefix] = frames
+        boxes[prefix] = union([frames[i] for i in indices])
+        for i in indices:
+            made[f"{prefix}_{i}"] = crop(frames[i], boxes[prefix], K)
+    ad = tuple(-v for v in rel(STAND, boxes["hdrag"]))           # 같은 카메라 — 서 있기 발이 펫 발 밑
+    last = HATCHED["hpoof"][1][-1]
+    x0, _y0, x1, y1 = bbox(keyed["hpoof"][last])                   # R17-0 끝(1.5배로 그리는 작은 사람) 발 = 서 있기 발
+    a17 = tuple(-v for v in rel(((x0 + x1) / 2, float(y1)), boxes["hpoof"]))
+    b13, b17 = boxes["hfly"], boxes["hpoof"]                      # R13-0 95 = R17-0 0(같은 영상 좌표)
+    a13 = (a17[0] + ((b13[0] + b13[2]) / 2 - (b17[0] + b17[2]) / 2) * K, a17[1] + (b13[3] - b17[3]) * K)
+    for prefix, a in (("hdrag", ad), ("hfly", a13), ("hpoof", a17)):
+        for i in HATCHED[prefix][1]:
+            anchors[f"{prefix}_{i}"] = (round(a[0]), round(a[1]))
+    # 놓을 때 이음(build와 같은 식): R12-0 끝(1배) 알파 상자 가운데 = R13-0 첫 장(1.5배) 가운데
+    s = DRAGON_SCALE
+    t12, t13 = bbox(keyed["hdrag"][94]), bbox(keyed["hfly"][1])
+    c12, c13 = ((t12[0] + t12[2]) / 2, (t12[1] + t12[3]) / 2), ((t13[0] + t13[2]) / 2, (t13[1] + t13[3]) / 2)
+    a12 = anchors["hdrag_94"]
+    r12, r13 = rel(c12, boxes["hdrag"]), rel(c13, b13)
+    release = tuple(a12[j] + r12[j] - s * (a13[j] + r13[j]) for j in (0, 1))
+    grab = tuple(a12[j] + rel(GRAB0, boxes["hdrag"])[j] for j in (0, 1))
+    half, up = _extent(made, anchors)
+    base_meta = json.loads((base / "frames.json").read_text(encoding="utf-8"))
+    half, up = max(half, base_meta["extent"][0]), max(up, base_meta["extent"][1])   # 서기·걷기 등은 원본 그림 그대로
+    # 새끼 용: 그림 전체 키(날개 끝~발) ≈ 몸통 — 따라다니는 알 키(EGG_H × K)와 같은 저장 크기, 놓는 자리 없음(상자 아래 가운데)
+    folder, indices = BABY_CLIP
+    frames = [key(f) for f in read_video(folder)]
+    bx = union([frames[i] for i in indices])
+    heights = [bbox(frames[i])[3] - bbox(frames[i])[1] for i in indices]
+    scale = EGG_H * K / float(np.median(heights))
+    for i in indices:
+        made[f"baby_{i}"] = crop(frames[i], bx, scale)
+    for old in dest.glob("*.webp"):
+        old.unlink()
+    _write(dest, made)
+    table = {n: list(v) for n, v in sorted(anchors.items()) if v != (0, 0)}
+    (dest / "anchors.json").write_text(json.dumps(table, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    meta = {"holdsEgg": False, "anims": "hatched", "release": [round(v, 1) for v in release],
+            "grab": [round(v, 1) for v in grab], "extent": [round(half, 1), round(up, 1)]}
+    (dest / "frames.json").write_text(json.dumps(meta, ensure_ascii=False) + "\n", encoding="utf-8")
+    print("베르타 ♥300", len(made), meta)
+    return meta
+
+
 def main() -> None:
     build()
+    build_hatched()
 
 
 if __name__ == "__main__":

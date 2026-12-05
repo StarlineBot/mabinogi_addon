@@ -4,9 +4,9 @@
 - 호감도 구간(0·50 / 100 / 150 / 300)마다 알이 나오는 영상(R5·R6·R12·R13·R17)을 다른 폴더 그림으로 갈아 끼운다.
   ♥100·♥150 세트는 원본 영상 알에만 금 무늬를 입힌 것이라 장 이름·장 수·anchors가 원본과 같음 → 장 이름 표를 함께 쓰고
   그 폴더에 있는 장만 원본 대신 읽는다(없는 장은 원본). 단계 폴더가 아직 없으면 앞 단계 세트.
-- ♥300(부화): 따라다니는 그림 = 새끼 용(같은 이름 egg_*·eggspin_* 장을 그 폴더에 넣으면 바뀜), 끌기·놓기 = 알 없는 판
-  (R12-0·R13-0·R17-0 — 같은 장 이름). 이 세트 frames.json에 holdsEgg false → 끌기·용 동안에도 따라다니는 그림을 숨기지 않고
-  바닥 제자리에서 기다림.
+- ♥300(부화, scripts/build_berta_video build_hatched): 따라다니는 그림 = 새끼 용(baby_* — N3 날갯짓, egg.py kind baby),
+  끌기·놓기 = 알 없는 판(hdrag·hfly·hpoof — 장 구간이 달라 이름 따로, frames.json anims "hatched" → brain.BERTA_HATCHED).
+  holdsEgg false → 끌기·용 동안에도 새끼 용을 숨기지 않고 그 자리 공중에서 기다림. grab·release·extent도 이 세트 값.
 - 판단은 폴더가 있는지 보는 것뿐(창을 만들 때 한 번) — 실행 중 CPU 영향 없음. 구간이 바뀌어 세트가 달라지면 컨트롤러가 펫 창을 다시 만듦.
 """
 from __future__ import annotations
@@ -43,6 +43,18 @@ def holds_egg(base: Path, chosen: Path | None) -> bool:
         if isinstance(raw, dict) and isinstance(raw.get("holdsEgg"), bool):
             return raw["holdsEgg"]
     return True
+
+
+def variant(chosen: Path | None) -> str:
+    """세트가 바꾸는 동작 표 이름(세트 frames.json "anims" — 베르타 ♥300 'hatched' = brain.BERTA_HATCHED), 없으면 ''."""
+    if chosen is None:
+        return ""
+    try:
+        raw = json.loads((chosen / "frames.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ""
+    value = raw.get("anims", "") if isinstance(raw, dict) else ""
+    return value if isinstance(value, str) else ""
 
 
 def anchors_over(chosen: Path | None) -> dict[str, tuple[float, float]]:

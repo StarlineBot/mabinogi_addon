@@ -366,8 +366,15 @@ class CharacterController(QObject):
 
         folder = roster.folder(self.character)
         outfit = config.load_outfit(self.character.key)
-        profile = profile_for(folder, dressed(folder, outfit)).with_timing(config.load_pet_idle())
-        frames = load_frames(folder, profile, outfit, stage=self._current_stage())   # 베르타: 구간별 알 단계 세트
+        from ..character import brain as brain_mod
+        from ..character import egg_stages
+        stage = self._current_stage()
+        profile = profile_for(folder, dressed(folder, outfit))
+        if not outfit:   # 베르타 ♥300: 단계 세트가 끌기·놓기 동작 표를 바꿈(알 없는 판 — brain.BERTA_HATCHED)
+            chosen = egg_stages.set_dir(folder, stage, paths.resource_dir() / "characters")
+            profile = brain_mod.stage_profile(folder, egg_stages.variant(chosen), profile)
+        profile = profile.with_timing(config.load_pet_idle())
+        frames = load_frames(folder, profile, outfit, stage=stage)   # 베르타: 구간별 알 단계 세트
         if not frames:
             _log.warning("펫 그림을 찾지 못함 — 펫 창 안 띄움")
             return None

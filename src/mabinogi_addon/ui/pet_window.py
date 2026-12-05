@@ -183,6 +183,8 @@ def load_frames(folder: str, profile: brain_mod.Profile | None = None, outfit: s
         pinned = {n for state in PINNED if state in profile.anims for n in profile.anims[state][0]}
         extra = _extra(base)
         if staged:   # 이 세트 그림에 알이 들어 있는지(끌기·용 동안 따라다니는 알 숨김) + 어느 세트인지(구간이 바뀌면 다시 만들지)
+            if chosen is not None:   # 세트가 정한 잡는 자리·놓을 때 이음·창 크기(♥300 알 없는 판)
+                extra.update(_extra(chosen))
             extra.update(holdsEgg=egg_stages.holds_egg(base, chosen), stageSet=chosen.name if chosen is not None else "")
         return LazyFrames(found, anchors, pinned, frame_h=_frame_h(base), draw_scale=_draw_scale(base), extra=extra)
     for name in sorted(names | motion_names):
@@ -818,8 +820,8 @@ class PetWindow(QWidget):
         p.end()
 
     def egg_rect(self, now: float | None = None) -> QRectF:
-        """알을 그릴 자리(창 안) — 바닥 위 egg.x, 보이지 않으면 빈 사각형. 새끼 용은 키를 알 키 × BABY_SCALE로 맞추고
-        바닥에서 egg.height(떠 있는 높이 + 둥실)만큼 위."""
+        """알을 그릴 자리(창 안) — 바닥 위 egg.x, 보이지 않으면 빈 사각형. 새끼 용은 빌드가 알 키와 같은 저장 크기로 만든 장 ×
+        BABY_SCALE, 바닥에서 egg.height(떠 있는 높이 + 둥실)만큼 위."""
         egg = self.brain.egg
         if egg is None or not egg.visible:
             return QRectF()
@@ -828,8 +830,8 @@ class PetWindow(QWidget):
         if name not in self.frames:
             return QRectF()
         rect = self._rect(name)
-        if egg.kind == "baby" and egg_mod.REST in self.frames and rect.height() > 0:
-            s = self._rect(egg_mod.REST).height() * egg_mod.BABY_SCALE / rect.height()
+        if egg.kind == "baby" and egg_mod.BABY_SCALE != 1.0:   # 저장 크기 = 알 키(빌드) × 배율 상수
+            s = egg_mod.BABY_SCALE
             cx, bottom = rect.center().x(), rect.bottom()
             rect = QRectF(cx - rect.width() * s / 2, bottom - rect.height() * s, rect.width() * s, rect.height() * s)
         return rect.translated(egg.x - self.brain.pos[0], self.brain.floor.y - self.brain.pos[1] - egg.height(now))

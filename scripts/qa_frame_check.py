@@ -204,7 +204,7 @@ def composite_boxes(folder: str) -> dict[str, tuple[int, int, int, int]]:
 
 
 def check(folder: str, outfit: str = "", source: Path | None = None, base: str | None = None,
-          sheet: Path | None = None) -> list[str]:
+          sheet: Path | None = None, stage: int = 0) -> list[str]:
     from mabinogi_addon.character import brain as br
     from mabinogi_addon.character import motions
     from scripts.silhouette import best_scale
@@ -221,6 +221,13 @@ def check(folder: str, outfit: str = "", source: Path | None = None, base: str |
         anchors = json.loads((base_dir / "anchors.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         anchors = {}
+    if stage and not outfit:   # 호감도 단계 세트(베르타 ♥300 알 없는 판 — 앱 load_frames·controller와 같은 고르기)
+        from mabinogi_addon.character import egg_stages
+        chosen = egg_stages.set_dir(folder, stage, CHARS)
+        if chosen is not None:
+            look = [chosen, *look]
+            profile = br.stage_profile(folder, egg_stages.variant(chosen), profile)
+            anchors.update({k: list(v) for k, v in egg_stages.anchors_over(chosen).items()})
     seqs: dict[str, list[str]] = {state: list(frames) for state, (frames, _t, _l) in profile.anims.items()}
     for m in motions.of(folder, sheet_outfit):
         seqs[f"motion:{m.key}"] = list(m.names())
@@ -396,9 +403,10 @@ def main() -> int:
     parser.add_argument("--source", type=Path, default=None)
     parser.add_argument("--base", default=None)
     parser.add_argument("--sheet", type=Path, default=None)
+    parser.add_argument("--stage", type=int, default=0, help="호감도 구간(베르타 300 = 부화 뒤 알 없는 판 세트)")
     args = parser.parse_args()
-    problems = check(args.folder, args.outfit, args.source, args.base, args.sheet)
-    label = args.folder + (f"/{args.outfit}" if args.outfit else "")
+    problems = check(args.folder, args.outfit, args.source, args.base, args.sheet, args.stage)
+    label = args.folder + (f"/{args.outfit}" if args.outfit else "") + (f" ♥{args.stage}" if args.stage else "")
     if not problems:
         print(f"{label}: 통과")
         return 0
