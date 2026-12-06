@@ -305,7 +305,7 @@
       "tests": [
         "tests/test_berta_video.py"
       ],
-      "reason": "베르타 영상 장 만들기 — 장 범위·용 1.5배·앉기 내림·R13/R17 이음·놓는 규칙 + ♥300 알 없는 판(hdrag·hfly·hpoof)·새끼 용(baby) 세트 + ♥100·♥150 알 단계 세트(build_stage, E5·E6·E12) + 다리 꼬기 cross = R4-가2(12-06) + 변신 P1 연기(키잉·워터마크·가장자리 흐림)·단계별 F2 날갯짓(wing, 같은 크기) — 옛 fly·poof·hfly·hpoof 뺌(12-06) + 연기 = 24장 구름 몸통 키 standH·가운데 발 위 440, 장마다 그림 있는 데만, 장 전체를 창에 담음(below) — 덮기 검사·wingCompact·아래 자름 뺌(12-06 기획)"
+      "reason": "베르타 영상 장 만들기 — 장 범위·용 1.5배·앉기 내림·R13/R17 이음·놓는 규칙 + ♥300 알 없는 판(hdrag·hfly·hpoof)·새끼 용(baby) 세트 + ♥100·♥150 알 단계 세트(build_stage, E5·E6·E12) + 다리 꼬기 cross = R4-가2(12-06) + 변신 P1 연기(키잉·워터마크·가장자리 흐림)·단계별 F2 날갯짓(wing, 같은 크기) — 옛 fly·poof·hfly·hpoof 뺌(12-06) + 연기 = 24장 구름 몸통 키 standH·가운데 발 위 440, 장마다 그림 있는 데만, 장 전체를 창에 담음(below) — 덮기 검사·wingCompact·아래 자름 뺌(12-06 기획) + 앉기·일어나기 장마다 앉은 몸(치마·발) 맨 아래를 바닥으로(sit_floor — 꼬리는 바닥 아래, 사용자 12-06), below = 발 밑으로 나간 모든 장(꼬리·날개)"
     },
     "src/mabinogi_addon/character/egg_stages.py": {
       "tests": [

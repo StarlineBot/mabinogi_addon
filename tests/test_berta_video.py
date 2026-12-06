@@ -92,16 +92,45 @@ def test_dragon_scale_is_one_constant_and_window_holds_it():
     assert set(bv.WING) == {"", "100", "150", "300"} and bv.WING["300"].startswith("F2-3")
 
 
-def test_sit_lowering_ramp_and_rise_without_offset():
+def test_sitting_body_rests_on_the_floor_and_tail_hangs_below(app):
+    """사용자 12-06 '베르타 앉기는 공중 앉기가 아니라 바닥으로' → 앉아 있는 장(구석 앉기 48~94·일어나기 0~26) 몸(치마·발 — 꼬리 빼고)
+    맨 아래 = 바닥(±3, 앉아 있기 중 발 까딱 장은 바닥 아래 6까지), 꼬리는 바닥 아래로(작업 표시줄 위 — 사용자 원함).
+    이음: 서기 → 앉기 첫 장, 앉아 있기 끝 → 일어나기 첫 장, 일어나기 끝 → 서기에서 발 자리 같음. 이웃 장 몸 높이 튐 ≤ 30 저장 px."""
+    import cv2
+
+    from mabinogi_addon.image_io import imread
+    from mabinogi_addon.ui import pet_window as pw
+    from scripts import build_berta_video as bv
     anchors = json.loads((DIR / "anchors.json").read_text(encoding="utf-8"))
-    base = anchors["crouch_0"][1]
-    drop = {i: anchors[f"crouch_{i}"][1] - base for i in range(0, 96, 2)}
-    assert drop[0] == drop[10] == drop[12] == 0
-    assert 0 < drop[30] < drop[46]
-    assert all(abs(drop[i] - 75 * 0.8) <= 1 for i in range(48, 96, 2))   # 75 영상 px → 저장 px, 그 뒤로 내린 채
-    rise = {tuple(anchors[f"rise_{i}"]) for i in range(0, 96, 2)}
-    stand = tuple(anchors["stand_0"])
-    assert len(rise) == 1 and next(iter(rise))[1] == stand[1]   # R15는 오프셋 없음(서 있기와 같은 발 기준)
+
+    def gap(name):   # 바닥 − 몸 맨 아래(저장 px, +면 떠 있음)
+        image = imread(DIR / f"{name}.webp", cv2.IMREAD_UNCHANGED)
+        return image.shape[0] - anchors[name][1] - bv.body_bottom(image)
+    crouch = [gap(f"crouch_{i}") for i in range(0, 96, 2)]
+    rise = [gap(f"rise_{i}") for i in range(0, 96, 2)]
+    seated = crouch[24:] + rise[:14]
+    assert all(-6 <= g <= 3 for g in seated), seated
+    assert sum(abs(g) <= 3 for g in seated) >= 0.8 * len(seated)
+    stand = gap("stand_0")
+    assert crouch[0] == stand == rise[-1] and abs(crouch[-1] - rise[0]) <= 3
+    assert anchors["crouch_0"][1] == anchors["stand_0"][1] - (anchors["stand_0"][1] - anchors["crouch_0"][1])
+    for seq in (crouch, rise):
+        assert max(abs(x - y) for x, y in zip(seq, seq[1:])) <= 30
+    tail = imread(DIR / "crouch_56.webp", cv2.IMREAD_UNCHANGED)
+    assert bv.bbox(tail)[3] - tail.shape[0] + anchors["crouch_56"][1] > 30   # 꼬리는 바닥 아래로 나감
+    b = br.Brain(br.Floor(0, 3000, 900), rng=random.Random(1), profile=P)
+    w = pw.PetWindow(b, pw.load_frames("베르타", P), "#6B7A2E")
+    try:
+        assert w._foot == pw.FOOT + math.ceil(_meta()["below"] * w._k())
+        for name in [f"crouch_{i}" for i in range(0, 96, 2)] + [f"rise_{i}" for i in range(0, 96, 2)] + list(dict.fromkeys(P.anims["fly_loop"][0])):
+            r = w._rect(name)
+            image = imread(DIR / f"{name}.webp", cv2.IMREAD_UNCHANGED)
+            x0, _y0, x1, y1 = bv.bbox(image)
+            sx, sy = r.width() / image.shape[1], r.height() / image.shape[0]
+            assert r.top() + y1 * sy <= w.height() + 0.5, name                     # 꼬리·날개 끝(알파)까지 창 안
+            assert r.left() + x0 * sx >= -0.5 and r.left() + x1 * sx <= w.width() + 0.5, name
+    finally:
+        w.close()
 
 
 def test_wing_sets_show_the_dragon_at_the_same_size():

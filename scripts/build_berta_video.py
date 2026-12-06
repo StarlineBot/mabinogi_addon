@@ -5,8 +5,8 @@
   모든 영상이 같은 카메라(시작 그림 서 있기 x 208~511·발 바닥 1097)라 놓는 자리는 영상 좌표로 바로 계산한다.
 - 장: 24fps → 12fps(두 장에 한 장), 파일 이름은 **원본 장 번호 그대로**(기획 장 번호와 바로 맞음 — wing_40 = F2 40번), 짝수 장.
 - 크기: 서 있기 키(뿔 끝까지) 약 700 영상 px → 저장 560(이안 530 상자와 같은 줄세우기, K = 0.8). 동작마다 쓴 장 전체의 알파 상자째 잘라 놓음.
-- 놓는 자리(anchors.json): 장 상자 아래 가운데 → 서 있기 발(영상 S) 기준 오프셋. R14 구석 앉기는 12~48번 동안 75 영상 px까지
-  내려 그 뒤로 내린 채(R15는 내린 자리에서 시작 — 오프셋 없음).
+- 놓는 자리(anchors.json): 장 상자 아래 가운데 → 서 있기 발(영상 S) 기준 오프셋. R14 구석 앉기·R15 일어나기는 장마다 앉은 몸
+  (치마·발 — 꼬리 빼고) 맨 아래가 바닥에 오게 내림(sit_floor — 사용자 12-06 '공중 앉기 아니라 바닥으로', 꼬리는 바닥 아래로 나감).
 - 변신(사용자 12-06): 놓으면 그때 끌기 장 위에 펑 연기(smoke_* — P1)를 얹고 24장(가장 짙을 때) 용 날갯짓(wing_* — F2)으로 바꿈,
   날갯짓하며 내려와 바닥에 닿으면 바로 다시 연기 → 서기. 용 0장 꼬리 끝 = 발 높이, 연기 구름 몸통 = 사람 키(SMOKE_H)·가운데가 몸 가운데.
 - frames.json: standH, drawScale(용 wing = DRAGON_SCALE), frameStep 2(QA 이웃 장 = 번호 차 2), grab(끌기 잡는 자리 = R12 95번 알 바로 위),
@@ -62,7 +62,8 @@ CLIPS = {
     "crouch": ("R14_구석앉기_2판", EVEN),  # 0~46 앉기, 48~94 앉아 있기 왕복
     "rise": ("R15_일어나기", EVEN),
 }
-SIT_DROP = (12, 48, 75.0)    # R14: 이 장 사이에 영상 px만큼 내림(새캐릭터_SD.md — 앉은 몸이 바닥선보다 75px 위)
+SIT_CLIPS = ("crouch", "rise")   # 앉은 몸을 바닥으로 내리는 동작(sit_floor)
+SIT_LOOP = 48                # R14 48번부터 앉아 있기 왕복 — 내림 하나로 고정(발 까딱에 몸이 들썩이지 않게)
 TALK = "R8_말하기"
 TALK_BODY = 0                # 입 다문 웃음
 TALK_MOUTH = {"m1": 24, "m2": 28}     # 작은 동그란 입·크게 벌린 입
@@ -167,10 +168,37 @@ def rel(point, box, scale: float = K) -> tuple[float, float]:
     return (point[0] - (x0 + x1) / 2) * scale, (point[1] - y1) * scale
 
 
-def sit_drop(index: int) -> float:
-    """R14 그 장을 내리는 양(영상 px)."""
-    a, b, px = SIT_DROP
-    return px * min(1.0, max(0.0, (index - a) / (b - a)))
+def body_bottom(image: np.ndarray) -> int:
+    """치마·발 맨 아래 줄(저장 px) — 색 있는 칸(채도>95·밝기>60, 꼬리는 회색이라 빠짐) 둘레 4px까지의 알파 맨 아래."""
+    hsv = cv2.cvtColor(image[..., :3], cv2.COLOR_BGR2HSV)
+    alpha = image[..., 3] > 128
+    colour = (alpha & (hsv[..., 1] > 95) & (hsv[..., 2] > 60)).astype(np.uint8)
+    colour = cv2.morphologyEx(colour, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    body = alpha & (cv2.dilate(colour, np.ones((9, 9), np.uint8)) > 0)
+    return int(np.flatnonzero(body.sum(1) >= 3)[-1])
+
+
+def sit_floor(prefix: str, made: dict, ay: float) -> dict[int, float]:
+    """앉기(R14)·일어나기(R15) 장마다 내릴 양(저장 px) — 서 있으면 0, 다 앉으면 앉은 몸 맨 아래 = 바닥.
+    잰 틈(바닥 − 색 있는 몸 맨 아래)은 서 있을 때 샌들 밑창(회색)만큼 남으니 그 값(첫/끝 장)을 빼고, 앉을수록 밑창 몫도 더 내림.
+    앉기는 내림이 줄지 않게(누적 최대), 일어나기는 늘지 않게(누적 최소), 앉아 있기 왕복은 하나로."""
+    idx = list(EVEN)
+    gaps = []
+    for i in idx:
+        _ok, data = cv2.imencode(".webp", made[f"{prefix}_{i}"], [cv2.IMWRITE_WEBP_QUALITY, WEBP_QUALITY])
+        image = cv2.imdecode(data, cv2.IMREAD_UNCHANGED)   # 앱이 보는 그대로(저장 WebP — 반투명 가장자리 색이 달라 몇 px 차이)
+        gaps.append(image.shape[0] - ay - body_bottom(image))
+    gaps = np.array(gaps, float)
+    gaps = np.array([np.median(gaps[max(0, j - 1):j + 2]) for j in range(len(gaps))])   # 한 장 튐 줄이기
+    stand = gaps[0] if prefix == "crouch" else gaps[-1]
+    seated = np.median(gaps[[j for j, i in enumerate(idx) if i >= SIT_LOOP]]) if prefix == "crouch" else gaps[0]
+    if prefix == "crouch":
+        gaps = np.maximum.accumulate(np.where(np.array(idx) >= SIT_LOOP, seated, gaps))
+    else:
+        gaps = np.minimum.accumulate(np.minimum(gaps, seated))
+    lift = np.clip(gaps - stand, 0.0, None)
+    full = max(seated - stand, 1.0)
+    return {i: float(d + stand * min(1.0, d / full)) for i, d in zip(idx, lift)}
 
 
 def wing(folder: str, made: dict, anchors: dict) -> None:
@@ -247,9 +275,9 @@ def build(out=None) -> dict:
     # 놓는 자리: 서 있기 발 S가 펫 발 밑에 오게(같은 카메라)
     for prefix in CLIPS:
         ax, ay = (-v for v in rel(STAND, boxes[prefix]))
+        drops = sit_floor(prefix, made, ay) if prefix in SIT_CLIPS else {}
         for i in CLIPS[prefix][1]:
-            drop = sit_drop(i) * K if prefix == "crouch" else 0.0
-            anchors[f"{prefix}_{i}"] = (round(ax), round(ay + drop))
+            anchors[f"{prefix}_{i}"] = (round(ax), round(ay + drops.get(i, 0.0)))
     wing(WING[""], made, anchors)          # 용 날갯짓(F2-0) — 0장 꼬리 끝이 발 높이(바닥에 닿으면 연기 → 서기)
     smoke(made, anchors)                   # 펑 연기(P1) — 단계와 상관없이 하나
     # 말하기 — 영상 크기에서 입 합성 뒤 R8 상자째
@@ -288,12 +316,11 @@ def build(out=None) -> dict:
             continue
         k = s if prefix in DRAGON else 1.0
         h, w = image.shape[:2]
-        bx0, by0, bx1, _ = (0, 0, w, h) if prefix == "smoke" else bbox(image)
+        bx0, by0, bx1, by1 = (0, 0, w, h) if prefix == "smoke" else bbox(image)
         ax, ay = anchors.get(name, (0, 0))
         half = max(half, abs((bx0 - w / 2 + ax) * k), abs((bx1 - w / 2 + ax) * k))
         up = max(up, (h - by0 - ay) * k)
-        if prefix == "smoke":
-            below = max(below, ay)
+        below = max(below, (by1 - h + ay) * k)   # 발 밑으로 나간 만큼(연기 장 전체·앉은 꼬리 — 사용자 12-06 작업 표시줄 위로)
     half = max(half, EGG_SPOT * K + egg_extent)
     for old in [*dest.glob("*.png"), *dest.glob("*.webp")]:
         if old.name not in KEEP:
