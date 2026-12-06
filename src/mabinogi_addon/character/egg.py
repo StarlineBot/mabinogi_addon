@@ -5,10 +5,10 @@
   창(ui/pet_window)은 egg.frame()·egg.x를 바닥 위에 그린다. 판단은 몇 번의 더하기뿐이라 CPU 영향 없음.
 - 베르타가 걸으면 뒤에서 통통 뛰며 따라감(R5 뜀 장 반복, 빨리 갈수록 빨리 재생). 서 있으면 멈춘 장, 가끔 혼자 반경 안을
   뛰어다니고(좌우 뒤집기) 가끔 팽이처럼 돎(R6).
-- 베르타 그림에 알이 들어 있는 동안(끌기 R12·용 R13)은 숨김 → R17 펑(31번 장)에서 발치 오른쪽에 바로 다시 나타남(옮겨 가는 모습 없음).
+- 베르타 그림에 알이 들어 있는 동안(끌기·용 날갯짓·바닥 연기)은 숨김 → 연기가 가장 짙을 때 서기로 바뀌면 발치 오른쪽에 바로 다시 나타남.
 - 끌기 시작(drag_egg): 알이 발치 오른쪽 자리로 빠르게 뛰어감 → 닿으면 Brain이 끌기 그림으로(그때부터 숨김).
 - 알 단계(기획 12-05 보탬, character/egg_stages): ♥50부터 서 있을 때 6~12초마다 0.6초 톡톡(최대 7도, 그림 없음 — tilt).
-  숨김은 알 포함 세트(holds True)일 때만 — R17도 펑(31장) 전까지 용이 알을 들고 있어 숨김.
+  숨김은 알 포함 세트(holds True)일 때만.
 - ♥300 부화(기획 12-05 정정): 새끼 용(kind baby)은 걷지 않고 상반신 높이 근처를 떠다님(_tick_baby·height), 그림은 N3 날갯짓
   한 영상 반복, 크기는 알 키 × BABY_SCALE. 알 없는 판 세트라 끌기·용 동안 숨기지 않고 그 자리에 떠서 기다림.
   (새끼 용 그림이 아직 없는 300 세트면 알 그대로 — 그때는 바닥 제자리에서 기다림.)
@@ -41,7 +41,7 @@ WANDER_GAP = (8.0, 16.0)   # 혼자 돌아다니기 간격(초)
 SPIN_GAP = (25.0, 45.0)    # 팽이 돌기 간격(초)
 SPOT = 77.0                # 발치 오른쪽 자리(논리 px — 창이 frames.json eggSpot × 화면 배율로 덮어씀)
 REACH = 125.0              # 베르타 발에서 이보다 멀리 가지 않음(창 안 — 창이 덮어씀)
-HIDDEN = ("drag", "fly", "fly_loop")   # 베르타 그림에 알이 들어 있는 동작(holds — 알 포함 세트일 때만 숨김)
+HIDDEN = ("drag", "fly", "fly_loop", "poof")   # 베르타 그림에 알이 들어 있는 동작(holds — 알 포함 세트일 때만 숨김)
 CARRIED = ("drag_egg", "drag_in", "drag", "fly", "fly_loop", "poof")   # 베르타가 바닥을 떠난 동작 — 부화 뒤엔 그동안 제자리에서 기다림
 # ♥300 부화 뒤 새끼 용(기획 12-05 정정 — 새캐릭터_SD.md 알 단계, 영상작업.md N3): 바닥을 걷지 않고 베르타 상반신 높이 근처
 # 반경 안을 천천히 떠다니며 둥실거림. 그림은 N3 제자리 날갯짓 한 영상(stages/300/baby_*.webp)을 모든 상황에 반복.
@@ -57,7 +57,6 @@ BABY_BOB_PERIOD = 1.8      # 둥실 한 번(초)
 WOBBLE_GAP = (6.0, 12.0)   # ♥50부터 서 있는 알이 톡톡 흔들리는 간격(초)
 WOBBLE_TIME = 0.6          # 한 번 흔들림 길이(톡·톡 두 번)
 WOBBLE_DEG = 7.0           # 가장 크게 기울 때(도, 바닥 가운데 기준)
-POOF_SHOW = 31             # R17 펑 — 이 장부터 알이 다시 보임
 WALKING = ("walk",)
 
 
@@ -135,11 +134,11 @@ class Egg:
             return
         if self._next_wobble == 0.0:
             self._next_wobble = now + self._uniform(*WOBBLE_GAP)
-        hidden = self.holds and (state in HIDDEN or (state == "poof" and _index(brain.frame(now)) < POOF_SHOW))
+        hidden = self.holds and state in HIDDEN   # 바닥 연기가 가장 짙을 때 서기로 바뀌면 발치 옆에 다시 보임
         if hidden:
             self.visible, self._target = False, None
             return
-        if not self.visible:   # R17 펑(또는 끌기·용이 끊김) — 발치 오른쪽에 바로
+        if not self.visible:   # 바닥 연기 속 서기(또는 끌기·용이 끊김) — 발치 오른쪽에 바로
             self.visible, self.x, self.facing_left, self._target = True, bx + self.spot, False, None
             self._go("stop", now)
             self._next_wander = now + self._uniform(*WANDER_GAP)
@@ -250,8 +249,3 @@ def hop_frames(spec) -> tuple:
     ok = (isinstance(spec, (list, tuple)) and len(spec) == 2 and all(isinstance(v, int) and not isinstance(v, bool) for v in spec)
           and 0 <= spec[0] < spec[1] <= 94 and spec[0] % 2 == 0 and spec[1] % 2 == 0)
     return tuple(f"egg_{i}" for i in range(spec[0], spec[1] + 1, 2)) if ok else HOP
-
-
-def _index(name: str) -> int:
-    tail = name.rsplit("_", 1)[-1]
-    return int(tail) if tail.isdigit() else 0

@@ -545,6 +545,10 @@ BERTA_STAND_H = 585
 BERTA_V_SCALE = round(STARLINE_SCALE * BERTA_STAND_H / 524, 4)
 BERTA_WALK_SPEED = round(STARLINE_WALK_SPEED * 10.2 / 19.2, 1)
 B = 1 / 12
+# 베르타 변신(사용자 12-06 — 새캐릭터_SD.md '변신', scripts/build_berta_video smoke·wing): 펑 연기(smoke_*)를 캐릭터 위에 얹고
+# 연기가 가장 짙은 24장에서 그림을 바꿈(사람 → 용 날갯짓, 바닥에서 용 → 서기). 연기는 Brain.smoke가 시각으로 고르고 창이 그 위에 그림.
+SMOKE = tuple(f"smoke_{i}" for i in range(8, 76, 2))   # 8장부터 연기가 보임(그 앞은 빈 화면 — 빌드가 안 만듦)
+SMOKE_SWAP_TIME = (24 - 8) / 2 * B   # 연기 첫 장 → 24장(두 장에 한 장 12fps) ≈ 0.67초 — 그동안 그때 장 그대로(held)
 FLY_DESCENT = 70.0         # 용이 날갯짓하며 내려오는 빠르기(논리 px/초)
 GRAB_EASE = 0.25           # 끌기 잡는 자리를 알 위로 옮기는 시간 상수(초)
 DRAG_EGG_WAIT = 0.6        # (예전) 끌기 시작 때 알이 발치로 오는 걸 기다리는 최대 시간 — 12-05부터 기다리지 않음(drag_egg 안 씀)
@@ -585,9 +589,10 @@ BERTA_ANIMS = {
     "drag_egg": (("stand_0",), (1.0,), True),                # (예전) 알이 발치로 오는 동안 서 있기 — 12-05부터 안 씀
     "drag_in": (*_fast("drag", 44), False),                  # R12 알이 떠서 품으로·몸이 떠오름 — 빠르게 한 번(DRAG_IN_TIME)
     "drag": (*_b("drag", _r2(46, 94)), True),                # 품에 안고 떠서 왕복
-    "fly": (*_b("fly", range(1, 70, 2)), False),             # R13 변신(놓은 자리)
-    "fly_loop": (*_b("fly", _r2(71, 95)), True),             # 날갯짓 왕복(창이 내려감)
-    "poof": (*_b("poof", range(3, 96, 2)), False),           # R17 3~ 펑 → 사람
+    "fly": (("drag_94",), (SMOKE_SWAP_TIME,), False),       # 놓은 그때 끌기 장 그대로(held) + 연기 → 가장 짙을 때 용으로
+    "fly_loop": (*_b("wing", range(0, 96, 2)), True),       # F2 용 날갯짓 0 → 95 반복(시작 = 끝 그림, 창이 내려감)
+    "poof": (("wing_0",), (SMOKE_SWAP_TIME,), False),        # 바닥에서 그때 날갯짓 장 그대로(held) + 연기 → 서기
+    "smoke": (SMOKE, (B,) * len(SMOKE), False),              # 연기 그림 읽기용(상태 아님 — 재생은 Brain.smoke)
     "crouch": (*_b("crouch", range(0, 56, 2)), False),       # R14 앉기(12~48 내림은 anchors) — 48~54는 치맛자락·꼬리가 자리 잡는 중
     "sit_loop": (*_b("crouch", _r2(56, 94)), True),          # 앉아 있기 왕복(아무 장 → R15 첫 장 이음 QA)
     "sit_notice": (("crouch_56",), (1.2,), False),           # 그때 장 그대로(notice_holds)
@@ -604,25 +609,12 @@ BERTA = Profile(BERTA_ANIMS,
                 idle_laps=(1, 1), walk_speed=BERTA_WALK_SPEED, talk_sets=BERTA_TALK, notice_holds=True,
                 scale=BERTA_V_SCALE, egg=True)
 # ♥300 부화 뒤(기획 12-05 — 새캐릭터_SD.md '알 없는 판 장 번호', stages/300 세트, scripts/build_berta_video HATCHED):
-# 끌기·놓기만 알 없는 판으로. R13-0 95 → R17-0 0번부터 바로, R17-0 연기(16~76장)는 HATCH_SMOKE_SPEED배로 빠르게.
-HATCH_SMOKE = (16, 76)
-HATCH_SMOKE_SPEED = 2.0      # R17-0 연기 구간 재생 배속(연기가 알 판보다 길고 크게 퍼짐 — 기획 시작값 2배)
-
-
-def _hpoof() -> tuple[tuple[str, ...], tuple[float, ...]]:
-    idx = range(0, 96, 2)
-    names = tuple(f"hpoof_{i}" for i in idx)
-    lo, hi = HATCH_SMOKE
-    return names, tuple(B / HATCH_SMOKE_SPEED if lo <= i <= hi else B for i in idx)
-
-
+# 끌기만 알 없는 판(hdrag). 용 날갯짓은 같은 이름 wing_*(stages/300 = F2-3 빈손 용), 연기·흐름은 알 판과 같음.
 BERTA_HATCHED = replace(BERTA, anims={
     **BERTA_ANIMS,
     "drag_in": (*_fast("hdrag", 48), False),                 # R12-0 무릎 안고 떠오름 — 빠르게 한 번
     "drag": (*_b("hdrag", _r2(50, 94)), True),               # 떠 있기 왕복(50~94 — 이웃 장 차 2~17, 끊김 없음)
-    "fly": (*_b("hfly", range(1, 80, 2)), False),            # R13-0 펑 → 날갯짓 시작(70~79 연기 찌꺼기는 한 번만)
-    "fly_loop": (*_b("hfly", _r2(81, 95)), True),            # 날갯짓 왕복(창이 내려감) — 95번에서 R17-0 0번으로
-    "poof": (*_hpoof(), False),                              # R17-0 0~ 용 → 연기(빠르게) → 사람
+    "fly": (("hdrag_94",), (SMOKE_SWAP_TIME,), False),
 })
 STAGE_PROFILES = {("베르타", "hatched"): BERTA_HATCHED}
 
@@ -710,7 +702,8 @@ class Brain:
     _sleep_next: float = 0.0         # 다래: 다음 엎드려 자기 시각(구석에 앉으면 정함)
     _sleep_until: float = 0.0
     _extra_until: float = 0.0
-    _held: str | None = None          # 앉아서 클릭 동안 그대로 둘 장(Profile.notice_holds)
+    _held: str | None = None          # 앉아서 클릭 동안 그대로 둘 장(Profile.notice_holds)·변신 연기 동안 그때 장
+    _smoke_t0: float | None = None    # 베르타 변신 연기 시작 시각(Brain.smoke)
     _sit_alt: bool = False            # 이번 구석은 두 번째 앉는 자세(아리아 옆으로 앉기 — anims crouch2·sit_loop2·sit_notice2·rise2)
     _bubble_until: float = 0.0        # 지금 말풍선이 사라지는 시각(창 say가 알려 줌 — 타이핑 + 떠 있는 시간)
     _pet_during_at: float = 0.0       # 쓰다듬기 시작 대사를 띄운 시각(0 = 없음) — 그 말풍선이 다 나온 뒤 '쓰다듬는 중' 대사
@@ -744,7 +737,7 @@ class Brain:
                     return name
                 t -= d
             return self._motion_seq[-1][0] if self._motion_seq else self.profile.anims["stand"][0][0]
-        if self.state in ("sit_notice", "sidesit_notice") and self._held is not None:
+        if self.state in ("sit_notice", "sidesit_notice", "fly", "poof") and self._held is not None:
             return self._held
         if self.state == "talk" and self._talk_set is not None:
             return self._talk_frame(now)
@@ -1090,11 +1083,11 @@ class Brain:
                 self._grab_at = now
             self._follow_grab(now)
             return events
-        if self.state == "fly_loop":   # 용 날갯짓하며 내려옴 → 바닥에 닿은 뒤 95번 장에서 R17 3번으로(이어지는 장)
+        if self.state == "fly_loop":   # 용 날갯짓하며 내려옴 → 바닥에 닿으면 그때 장 위에 연기 → 가장 짙을 때 서기
             y = min(self.floor.y, self.pos[1] + FLY_DESCENT * dt)
             self.pos = (self.pos[0], y)
-            if y >= self.floor.y and self.frame(now) == self._land_frame():
-                self._go("poof", now)
+            if y >= self.floor.y:
+                self._transform("poof", now)
                 if not self._front:
                     events.append(("say", "dropped"))
             return events
@@ -1297,10 +1290,21 @@ class Brain:
             return False
         return now - self._t0 < sum(self.profile.anims["drag_in"][1])
 
-    def _land_frame(self) -> str:
-        """용이 바닥에 닿은 뒤 펑으로 넘어가는 장 — 날갯짓 반복 중 번호가 가장 큰 장(알 판 fly_95·알 없는 판 hfly_95)."""
-        names = self.profile.anims["fly_loop"][0]
-        return max(names, key=lambda n: int(n.rsplit("_", 1)[1]))
+    def _transform(self, state: str, now: float) -> None:
+        """변신 시작(fly = 사람 → 용, poof = 용 → 사람): 그때 장을 그대로 두고(held) 연기를 처음부터."""
+        held = self.frame(now)
+        self._go(state, now)
+        self._held, self._smoke_t0 = held, now
+
+    def smoke(self, now: float) -> str | None:
+        """지금 얹을 펑 연기 장(smoke_*) — 변신 시작부터 SMOKE 끝까지, 아니면 None(끌고 있으면 None)."""
+        if self._smoke_t0 is None or self._dragging:
+            return None
+        i = int((now - self._smoke_t0) / B)
+        if i >= len(SMOKE):
+            self._smoke_t0 = None
+            return None
+        return SMOKE[i]
 
     def will_fly(self, now: float | None = None) -> bool:
         """지금 놓으면 용으로 내려오는지(베르타 — 창이 놓는 순간 R12 끝 → R13 첫 장 이음만큼 자리를 옮김).
@@ -1333,7 +1337,7 @@ class Brain:
                     self._schedule_walk(now)
                 else:
                     self.pos = (self.pos[0], min(self.floor.y, self.pos[1]))
-                    self._go("fly", now)
+                    self._transform("fly", now)
                 return events
             if self._front:  # 게임 중 놓음 → 떨어져 착지한 뒤 가까운 화면 끝으로 가서 앉기(사용자 11-30 '근처 구석으로 가게 해줘' —
                 # 놓은 자리를 구석으로 저장하지 않음, 공중에 앉지 않음)

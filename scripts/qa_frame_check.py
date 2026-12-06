@@ -37,6 +37,9 @@ HEAD_LIMIT = 0.05       # 머리 배율 ±5%
 STAND_LIMIT = 0.03      # 서기로 들어가고 나오는 장의 키 차 ±3%(사용자 11-28 '착지 다음 서기로 바뀔 때 작아짐' — 머리 0.96·키 1.066을 놓침)
 MOVING = {"walk", "drag", "fall", "land", "fly", "fly_loop", "poof"}   # 발이 원래 움직이는 동작(가로 튐만 느슨히, 세로는 안 봄)
 # 베르타 따라다니는 알(egg_*): 펫과 따로 바닥에 그리는 그림 — 뜀은 원래 위아래로 움직임
+# 베르타 변신(12-06): 펑 연기(smoke — 상태 아님, 캐릭터 위에 얹는 그림)가 가장 짙을 때 바뀌는 이음은 연기에 덮여 안 보임 → 검사 밖
+SMOKE_SWAPS = {("fly", "fly_loop"), ("poof", "stand")}
+VIDEO_FRAMES = 96       # 영상판 한 영상 장 수 — 0 → 95 반복 동작은 끝 장 다음이 0장(이웃 장)
 
 
 def read(path: Path) -> np.ndarray | None:
@@ -228,7 +231,7 @@ def check(folder: str, outfit: str = "", source: Path | None = None, base: str |
             look = [*egg_stages.chain(chosen), *look]
             profile = br.stage_profile(folder, egg_stages.variant(chosen), profile)
             anchors.update({k: list(v) for k, v in egg_stages.anchors_over(chosen).items()})
-    seqs: dict[str, list[str]] = {state: list(frames) for state, (frames, _t, _l) in profile.anims.items()}
+    seqs: dict[str, list[str]] = {state: list(frames) for state, (frames, _t, _l) in profile.anims.items() if state != "smoke"}
     if stage and not outfit and "egg_hop" in seqs:   # 알 단계 세트 뜀 고리(frames.json eggHop — 높은 세트가 이김)
         from mabinogi_addon.character import egg as egg_mod
         for where in reversed(egg_stages.chain(egg_stages.set_dir(folder, stage, CHARS))):
@@ -283,7 +286,9 @@ def check(folder: str, outfit: str = "", source: Path | None = None, base: str |
         """원본 영상에서 바로 이웃한 두 장(같은 앞부분, 번호 차 1) — 그 사이 움직임은 그림 자체(영상)의 것."""
         pa, _, ia = a.rpartition("_")
         pb, _, ib = b.rpartition("_")
-        return pa == pb and ia.isdigit() and ib.isdigit() and abs(int(ia) - int(ib)) == step
+        if not (pa == pb and ia.isdigit() and ib.isdigit()):
+            return False
+        return abs(int(ia) - int(ib)) == step or (step > 1 and (int(ia) + step) % VIDEO_FRAMES == int(ib) == 0)
 
     def compare(label: str, a: str, b: str, moving: bool, stand_edge: bool = False) -> None:
         if a not in shapes or b not in shapes or a == b:
@@ -329,7 +334,7 @@ def check(folder: str, outfit: str = "", source: Path | None = None, base: str |
                 shapes["__settle__"] = Shape(foot_y=sh.foot_y - drop, foot_x=sh.foot_x, head=sh.head, height=sh.height)
                 compare(f"{state}→{nxt}(내려 둔 자리)", names[-1], "__settle__", False)
             continue
-        if nxt in seqs and nxt not in MOVING:
+        if nxt in seqs and nxt not in MOVING and not ("smoke" in profile.anims and (state, nxt) in SMOKE_SWAPS):
             compare(f"{state}→{nxt}", names[-1], seqs[nxt][0], False, stand_edge=(nxt == "stand"))
 
     # 앉아 있다 일어나기는 반복 중 아무 장에서나 시작함(brain: 게임에서 나가면 그때 장 → rise) — 반복의 모든 장 → rise 첫 장(QA 11-28)

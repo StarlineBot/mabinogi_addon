@@ -1,1 +1,1 @@
-{"standH": 585, "drawScale": {"fly": 1.5, "poof": 1.5, "hfly": 1.5, "hpoof": 1.5}, "frameStep": 2, "release": [-0.2, -2.0], "grab": [-47.4, -429.8], "eggSpot": 184.8, "extent": [432.0, 1108.5], "holdsEgg": true}
+{"standH": 585, "drawScale": {"wing": 1.5}, "frameStep": 2, "grab": [-47.4, -429.8], "eggSpot": 184.8, "extent": [1109.0, 1152.0], "holdsEgg": true}

@@ -814,6 +814,7 @@ class PetWindow(QWidget):
                 else:
                     p.drawImage(rect, small)
             p.setOpacity(1.0)
+            self._paint_smoke(p, now)
             rect = self._sprite
             if self.brain.zzz():
                 self._paint_zzz(p, rect, now)
@@ -824,6 +825,13 @@ class PetWindow(QWidget):
         elif self.marks.kind is not None and image is not None:
             self._mark_rect = self.marks.paint(p, self._mark_tail(name), now)
         p.end()
+
+    def _paint_smoke(self, p: QPainter, now: float) -> None:
+        """베르타 변신 펑 연기(brain.smoke) — 캐릭터 위에 얹음(연기 장 놓는 자리 = 몸 가운데, frames anchors)."""
+        name = self.brain.smoke(now)
+        image = self._image(name) if name else None
+        if image is not None:
+            p.drawImage(self._rect(name), image)
 
     def egg_rect(self, now: float | None = None) -> QRectF:
         """알을 그릴 자리(창 안) — 바닥 위 egg.x, 보이지 않으면 빈 사각형. 새끼 용은 빌드가 알 키와 같은 저장 크기로 만든 장 ×

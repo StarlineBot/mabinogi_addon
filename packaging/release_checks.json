@@ -101,7 +101,7 @@
         "tests/test_character.py",
         "tests/test_berta_video.py"
       ],
-      "reason": "quest_click(펫·머리 위 ! ? 누름)·졸 때 쓰다듬기 doze_pet·쓰다듬는 중 대사는 앞 말풍선이 사라진 뒤(12-06)"
+      "reason": "quest_click(펫·머리 위 ! ? 누름)·졸 때 쓰다듬기 doze_pet·쓰다듬는 중 대사는 앞 말풍선이 사라진 뒤(12-06) + 베르타 변신: 그때 장 그대로 + 연기(Brain.smoke) → 짙을 때 날갯짓·서기(12-06)"
     },
     "src/mabinogi_addon/config.py": {
       "tests": [
@@ -137,7 +137,7 @@
         "tests/test_character.py",
         "tests/test_berta_video.py"
       ],
-      "reason": "말풍선 ▼·진행 글(작은 회색)·머리 위 ! ? 표시·누름·brain에 말풍선 사라지는 시각 알림(12-06)·단계 세트 chain·eggHop"
+      "reason": "말풍선 ▼·진행 글(작은 회색)·머리 위 ! ? 표시·누름·brain에 말풍선 사라지는 시각 알림(12-06)·단계 세트 chain·eggHop + 변신 연기 얹어 그리기(_paint_smoke, 12-06)"
     },
     "src/mabinogi_addon/ui/character_controller.py": {
       "tests": [
@@ -297,13 +297,13 @@
       "tests": [
         "tests/test_berta_video.py"
       ],
-      "reason": "베르타(숨김 캐릭터) 따라다니는 알 — 따라 뛰기·혼자 돌아다니기·팽이·끌기/용 동안 숨김·펑에서 다시 나타남·단계 세트별 뜀 고리(Egg.hop, eggHop)"
+      "reason": "베르타(숨김 캐릭터) 따라다니는 알 — 따라 뛰기·혼자 돌아다니기·팽이·끌기/용 동안 숨김·펑에서 다시 나타남·단계 세트별 뜀 고리(Egg.hop, eggHop) + 연기 동안 숨김·서기에서 다시(12-06)"
     },
     "scripts/build_berta_video.py": {
       "tests": [
         "tests/test_berta_video.py"
       ],
-      "reason": "베르타 영상 장 만들기 — 장 범위·용 1.5배·앉기 내림·R13/R17 이음·놓는 규칙 + ♥300 알 없는 판(hdrag·hfly·hpoof)·새끼 용(baby) 세트 + ♥100·♥150 알 단계 세트(build_stage, E5·E6·E12) + 다리 꼬기 cross = R4-가2(12-06)"
+      "reason": "베르타 영상 장 만들기 — 장 범위·용 1.5배·앉기 내림·R13/R17 이음·놓는 규칙 + ♥300 알 없는 판(hdrag·hfly·hpoof)·새끼 용(baby) 세트 + ♥100·♥150 알 단계 세트(build_stage, E5·E6·E12) + 다리 꼬기 cross = R4-가2(12-06) + 변신 P1 연기(키잉·워터마크·위아래 흐림)·단계별 F2 날갯짓(wing, 같은 크기) — 옛 fly·poof·hfly·hpoof 뺌(12-06)"
     },
     "src/mabinogi_addon/character/egg_stages.py": {
       "tests": [
@@ -321,7 +321,7 @@
       "tests": [
         "tests/test_berta_video.py"
       ],
-      "reason": "호감도 단계 세트 검사(--stage 300 베르타 알 없는 판, --stage 100·150 알 단계 세트·뜀 고리 eggHop)"
+      "reason": "호감도 단계 세트 검사(--stage 300 베르타 알 없는 판, --stage 100·150 알 단계 세트·뜀 고리 eggHop) + 연기 바꿈(fly→fly_loop, poof→stand)·96장 영상 94→0 이어짐(12-06)"
     },
     "src/mabinogi_addon/assets/characters/베르타/lines.json": {
       "tests": [

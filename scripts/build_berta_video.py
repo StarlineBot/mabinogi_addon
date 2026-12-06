@@ -3,14 +3,13 @@
 실행: uv run python -m scripts.build_berta_video
 - 소스: docs/characters/assets/베르타/요청/<번호>_<동작>/결과.mp4 — 720×1280, 24fps 96장, 초록 배경(순초록 아님 — 아래 key).
   모든 영상이 같은 카메라(시작 그림 서 있기 x 208~511·발 바닥 1097)라 놓는 자리는 영상 좌표로 바로 계산한다.
-- 장: 24fps → 12fps(두 장에 한 장), 파일 이름은 **원본 장 번호 그대로**(기획 장 번호와 바로 맞음 — fly_95 = R13 95번).
-  R13·R17은 홀수 장(R13 95 → R17 3이 정확히 이어짐), 나머지는 짝수 장.
+- 장: 24fps → 12fps(두 장에 한 장), 파일 이름은 **원본 장 번호 그대로**(기획 장 번호와 바로 맞음 — wing_40 = F2 40번), 짝수 장.
 - 크기: 서 있기 키(뿔 끝까지) 약 700 영상 px → 저장 560(이안 530 상자와 같은 줄세우기, K = 0.8). 동작마다 쓴 장 전체의 알파 상자째 잘라 놓음.
 - 놓는 자리(anchors.json): 장 상자 아래 가운데 → 서 있기 발(영상 S) 기준 오프셋. R14 구석 앉기는 12~48번 동안 75 영상 px까지
-  내려 그 뒤로 내린 채(R15는 내린 자리에서 시작 — 오프셋 없음). R17은 1.5배로 그린 95번(작은 사람) 발 = 서 있기 발,
-  R13은 95번이 R17 3번과 같은 자리.
-- frames.json: standH, drawScale(용 R13·R17 = DRAGON_SCALE 한 상수), frameStep 2(QA 이웃 장 = 번호 차 2),
-  release(R12 끝 → R13 첫 장 1.5배 이음 — 놓을 때 펫 자리 옮김), grab(끌기 잡는 자리 = R12 95번 알 바로 위),
+  내려 그 뒤로 내린 채(R15는 내린 자리에서 시작 — 오프셋 없음).
+- 변신(사용자 12-06): 놓으면 그때 끌기 장 위에 펑 연기(smoke_* — P1)를 얹고 24장(가장 짙을 때) 용 날갯짓(wing_* — F2)으로 바꿈,
+  날갯짓하며 내려와 바닥에서 다시 연기 → 서기. 용 0장 꼬리 끝 = 발 높이, 연기 짙은 덩어리 아래 끝 = 발 위 SMOKE_LIFT.
+- frames.json: standH, drawScale(용 wing = DRAGON_SCALE), frameStep 2(QA 이웃 장 = 번호 차 2), grab(끌기 잡는 자리 = R12 95번 알 바로 위),
   eggSpot(끌기 시작 때 알이 가는 발치 오른쪽), extent(가장 큰 그림 — 창 크기), holdsEgg(이 세트 그림에 알 포함).
 - 알 단계 세트(기획 12-05 보탬): stages/<100|150|300>/ — 같은 장 이름, 폴더만 바꿈(character/egg_stages). 100·150은 build_stage(E5·E6·E12).
 - 알(따로 그리는 그림): R5 통통(배경이 탁한 회녹색 — 색 거리 키), R6 팽이. 알 높이 = 끌기 시작 그림의 알 190 영상 px(무릎 높이).
@@ -34,8 +33,20 @@ WEBP_QUALITY = 90
 K = 0.8                      # 저장 px / 영상 px — 서 있기 약 700 → 560
 STAND = (359.5, 1097.0)      # 서 있기 발(영상 좌표 — R1 0번 알파 상자 가운데·바닥)
 PAD = 10                     # 장 상자 둘레 여백(영상 px)
-DRAGON_SCALE = 1.5           # 용(R13·R17) 그리기 배율 — 사용자 '용 폼이니 최소 1.5배', 게임에서 보고 바꿀 값(앱 drawScale 상한 2.0)
-DRAGON = ("fly", "poof", "hfly", "hpoof")   # 알 판(fly·poof)·부화 뒤 알 없는 판(hfly·hpoof) 모두 같은 배율
+DRAGON_SCALE = 1.5           # 용 그리기 배율 — 사용자 '용 폼이니 최소 1.5배', 게임에서 보고 바꿀 값(앱 drawScale 상한 2.0)
+DRAGON = ("wing",)           # 용 날갯짓(F2 — 단계 세트마다 같은 이름 wing_*)
+# 변신(사용자 12-06 — 새캐릭터_SD.md '변신'): 변신 영상(R13·R17) 대신 펑 연기(P1)를 캐릭터 위에 얹고 가장 짙을 때 그림을 바꿈.
+WING = {"": "F2-0_용날갯짓", "100": "F2-1_용날갯짓", "150": "F2-2_용날갯짓", "300": "F2-3_빈손용날갯짓"}   # 단계 → 영상
+WING_H = 580.0               # 용 0장 알파 상자 키를 이 영상 px(R13 날갯짓 용과 같은 보이는 크기 — R13 95장 644는 날개가 더 높음)로
+SMOKE = "P1_펑연기"          # 가로 1280×720, 탁한 초록 배경(순초록 아님)
+SMOKE_BG = (59, 136, 3)      # P1 배경(BGR) — 연기는 무채색이라 초록 넘침(g − max(r, b))으로 알파를 풀고 색을 되돌림
+SMOKE_IDX = range(0, 76, 2)  # 72장 뒤 빈 화면
+SMOKE_SWAP = 24              # 바꾸는 장(가운데 꽉 차고 가장 짙을 때) — 앱 brain.SMOKE_SWAP_TIME = 이 장까지 시간
+SMOKE_SCALE = 1.8            # 저장 px / 영상 px — 24장 짙은 덩어리(약 490×520 → 880×940)가 용 0장(저장 약 560×700)을 다 덮게
+SMOKE_EDGE = 40              # 위·아래 가장자리 알파 흐리게(36~68장 흩어지는 연기가 영상 끝에서 잘림)
+SMOKE_MARK = (1140, 560, 1195, 620)   # 오른쪽 아래 반짝이 워터마크(x0, y0, x1, y1) — 지움
+SMOKE_LIFT = 40.0            # 24장 짙은 덩어리 아래 끝을 발 위 이만큼(저장 px) — 덩어리가 발~머리 위(사람·용 0장)를 다 덮음
+SMOKE_GROUND = 160           # 창은 발 아래가 거의 없어 — 발 위 이 높이부터 발까지 알파를 서서히 흐려 바닥에서 잘린 선이 안 보이게
 EVEN, ODD = range(0, 96, 2), range(1, 96, 2)
 # 앱 이름 앞부분 → (요청 폴더, 쓸 원본 장 번호)
 CLIPS = {
@@ -48,8 +59,6 @@ CLIPS = {
     "alert": ("R9_알림말하기", EVEN),
     "pet": ("R10_쓰다듬기_2판", EVEN),     # 머리 위 반짝이(작은 조각)도 남김
     "drag": ("R12_끌기_3판", EVEN),        # 0~44 알이 떠서 품으로·몸이 떠오름 → 46~94 왕복
-    "fly": ("R13_용으로내려옴", ODD),      # 놓으면 1~69 변신 한 번 → 71~95 날갯짓 왕복(창이 내려감)
-    "poof": ("R17_용에서사람", range(3, 96, 2)),   # 땅 가까이 R13 95 → R17 3, 31번쯤 펑(알 다시 보임) → 작은 사람(1.5배 = 서 있기)
     "crouch": ("R14_구석앉기_2판", EVEN),  # 0~46 앉기, 48~94 앉아 있기 왕복
     "rise": ("R15_일어나기", EVEN),
 }
@@ -66,13 +75,11 @@ EGG_H = 190.0                # 알 높이(영상 px — 무릎 높이)
 EGG_BG = (117, 180, 126)     # R5 배경(BGR)
 EGG_CLIPS = {"egg": ("R5_알_통통", EVEN), "eggspin": ("R6_알_팽이", EVEN)}
 WATERMARK = (540, 1110, 680, 1220)
-# ♥300 부화 뒤 세트(기획 12-05 — 새캐릭터_SD.md '알 없는 판 장 번호', 영상작업_결과.json R12-0·R13-0·R17-0·N3) → stages/300/
-# 알 판과 장 구간이 달라 이름을 따로 씀(hdrag·hfly·hpoof — 앱 프로필 BERTA_HATCHED), 놓는 자리도 이 세트 상자로 따로.
+# ♥300 부화 뒤 세트(기획 12-05 — 새캐릭터_SD.md '알 없는 판 장 번호', 영상작업_결과.json R12-0·N3, 변신 F2-3) → stages/300/
+# 끌기만 알 판과 장 구간이 달라 이름을 따로 씀(hdrag — 앱 프로필 BERTA_HATCHED). 용 날갯짓은 같은 이름 wing_*(F2-3).
 HATCH = "300"
 HATCHED = {
     "hdrag": ("R12-0_알없이끌기", EVEN),           # 무릎 안고 떠 있음: 0~48 한 번 → 50~94 왕복(끝 칸 비워 만든 영상 — 끝까지 떠 있음)
-    "hfly": ("R13-0_빈손용으로내려옴", ODD),        # 0~69 펑(40~65 연기가 화면 끝까지) → 81~95 날갯짓 왕복(70~79 연기 찌꺼기는 한 번만)
-    "hpoof": ("R17-0_빈손용에서사람", EVEN),        # R13-0 95 → 0번부터 바로(겹침 0.967), 연기 16~76은 앱이 빠르게
 }
 GRAB0 = (400.0, 680.0)       # 알 없는 판 끌기 잡는 자리 — R12-0 끝 장 가슴 앞(몸 가운데, 영상 좌표)
 BABY_CLIP = ("N3_새끼용_날갯짓", EVEN)   # 가로 1280×720 제자리 날갯짓 0→95 반복(이음 차 2.09 < 이웃 5.56)   # 오른쪽 아래 별 표시(x0, y0, x1, y1) — 그 안의 작은 조각은 버림
@@ -166,6 +173,57 @@ def sit_drop(index: int) -> float:
     return px * min(1.0, max(0.0, (index - a) / (b - a)))
 
 
+def wing(folder: str, made: dict, anchors: dict) -> None:
+    """용 날갯짓 F2 한 판 → wing_0~94(짝수, 0 → 95 반복). 판마다 0장 용 키가 달라(F2-1은 0.6배로 넣은 판) 0장 알파 상자 키가
+    WING_H 영상 px가 되게 배율을 맞춤(앱 drawScale wing = DRAGON_SCALE). 놓는 자리 = 0장 알파 상자 아래 가운데가 발."""
+    frames = [key(f) for f in read_video(folder)]
+    x0, y0, x1, y1 = bbox(frames[0])
+    scale = K * WING_H / (y1 - y0)
+    box = union([frames[i] for i in EVEN])
+    a = tuple(-v for v in rel(((x0 + x1) / 2, float(y1)), box, scale))
+    for i in EVEN:
+        made[f"wing_{i}"] = crop(frames[i], box, scale)
+        anchors[f"wing_{i}"] = (round(a[0]), round(a[1]))
+
+
+def key_smoke(frame: np.ndarray) -> np.ndarray:
+    """P1 연기: 무채색 연기 + 탁한 초록 배경 → 알파 = 1 − 초록 넘침/배경 넘침, 색 = (관측 − (1 − a)·배경)/a.
+    워터마크 지움, 위·아래 SMOKE_EDGE px 알파 흐림."""
+    f = frame.astype(np.float32)
+    bg = np.array(SMOKE_BG, np.float32)
+    excess = f[..., 1] - np.maximum(f[..., 0], f[..., 2])
+    al = np.clip(1 - excess / (bg[1] - max(bg[0], bg[2])), 0, 1)
+    al[al < 0.08] = 0
+    x0, y0, x1, y1 = SMOKE_MARK
+    al[y0:y1, x0:x1] = 0
+    h = al.shape[0]
+    ramp = np.clip(np.minimum(np.arange(h), h - 1 - np.arange(h)) / SMOKE_EDGE, 0, 1)
+    al *= ramp[:, None]
+    color = (f - (1 - al[..., None]) * bg) / np.maximum(al[..., None], 1e-3)
+    return np.dstack([color.clip(0, 255), al * 255]).astype(np.uint8)
+
+
+def smoke(made: dict, anchors: dict) -> None:
+    """펑 연기 smoke_8~74 — 24장 짙은 덩어리 아래 끝 가운데가 발 위 SMOKE_LIFT, 발 위 SMOKE_GROUND부터 발까지 알파 흐림(창 아래 끝)."""
+    raw = read_video(SMOKE)
+    frames = {i: key_smoke(raw[i]) for i in SMOKE_IDX}
+    frames = {i: f for i, f in frames.items() if (f[..., 3] > 16).sum() > 50}   # 빈 화면(시작 전·끝) 장은 없음 = 앱이 안 그림
+    box = union(frames.values())
+    m = frames[SMOKE_SWAP][..., 3] > 230
+    ys, xs = np.nonzero(m)
+    bottom = ((xs.min() + xs.max()) / 2, float(ys.max()))
+    rx, ry = rel(bottom, box, SMOKE_SCALE)
+    a = (-rx, -SMOKE_LIFT - ry)
+    for i, image in frames.items():
+        out = crop(image, box, SMOKE_SCALE)
+        h = out.shape[0]
+        above = -(np.arange(h) - h + a[1])               # 그 줄의 발 위 높이(저장 px)
+        out[..., 3] = (out[..., 3] * np.clip(above / SMOKE_GROUND, 0, 1)[:, None]).astype(np.uint8)
+        out[out[..., 3] == 0, :3] = 0
+        made[f"smoke_{i}"] = out
+        anchors[f"smoke_{i}"] = (round(a[0]), round(a[1]))
+
+
 def build(out=None) -> dict:
     dest = out or OUT
     dest.mkdir(parents=True, exist_ok=True)
@@ -182,22 +240,12 @@ def build(out=None) -> dict:
             made[f"{prefix}_{i}"] = crop(frames[i], box, K)
     # 놓는 자리: 서 있기 발 S가 펫 발 밑에 오게(같은 카메라)
     for prefix in CLIPS:
-        if prefix in DRAGON:
-            continue
         ax, ay = (-v for v in rel(STAND, boxes[prefix]))
         for i in CLIPS[prefix][1]:
             drop = sit_drop(i) * K if prefix == "crouch" else 0.0
             anchors[f"{prefix}_{i}"] = (round(ax), round(ay + drop))
-    # 용: R17 95번(1.5배 작은 사람)의 발 = 서 있기 발 → R13은 95번이 R17 3번과 같은 자리
-    p95 = keyed["poof"][95]
-    x0, y0, x1, y1 = bbox(p95)
-    foot17 = ((x0 + x1) / 2, float(y1))
-    a17 = tuple(-v for v in rel(foot17, boxes["poof"]))
-    (b13, b17) = boxes["fly"], boxes["poof"]
-    a13 = (a17[0] + ((b13[0] + b13[2]) / 2 - (b17[0] + b17[2]) / 2) * K, a17[1] + (b13[3] - b17[3]) * K)
-    for prefix, a in (("poof", a17), ("fly", a13)):
-        for i in CLIPS[prefix][1]:
-            anchors[f"{prefix}_{i}"] = (round(a[0]), round(a[1]))
+    wing(WING[""], made, anchors)          # 용 날갯짓(F2-0) — 0장 꼬리 끝이 발 높이(바닥에 닿으면 연기 → 서기)
+    smoke(made, anchors)                   # 펑 연기(P1) — 단계와 상관없이 하나
     # 말하기 — 영상 크기에서 입 합성 뒤 R8 상자째
     talk = [key(f) for f in read_video(TALK)]
     body = talk[TALK_BODY]
@@ -222,16 +270,10 @@ def build(out=None) -> dict:
             made[f"{prefix}_{i}"] = crop(frames[i], box, scale)
             anchors[f"{prefix}_{i}"] = (round(a[0]), round(a[1]))
         egg_extent = max(egg_extent, (box[2] - box[0]) * scale / 2)
-    # 놓을 때 이음: R12 95번(1배, 자리 A) = R13 1번(1.5배, 자리 B) → B − A(저장 px, 앱이 화면 배율을 곱함)
-    s = DRAGON_SCALE
-    # 두 장의 알파 상자 가운데끼리 맞춤: 화면 A + (a12 + rel12(c12))·k = B + (a13 + rel13(c13))·k·s
-    t12, t13 = bbox(keyed["drag"][94]), bbox(keyed["fly"][1])
-    c12, c13 = ((t12[0] + t12[2]) / 2, (t12[1] + t12[3]) / 2), ((t13[0] + t13[2]) / 2, (t13[1] + t13[3]) / 2)
-    bd, bf = boxes["drag"], boxes["fly"]
+    bd = boxes["drag"]
     a12 = anchors["drag_94"]
-    r12, r13 = rel(c12, bd), rel(c13, bf)
-    release = tuple(a12[j] + r12[j] - s * (a13[j] + r13[j]) for j in (0, 1))
     grab = tuple(a12[j] + rel(GRAB, bd)[j] for j in (0, 1))
+    s = DRAGON_SCALE
     # 창 크기: 그리는 모든 장의 알파 상자(그리기 배율 포함) — 발 기준 가로 절반·위로
     half, up = 0.0, 0.0
     for name, image in made.items():
@@ -260,17 +302,12 @@ def build(out=None) -> dict:
         "standH": int(made["stand_0"].shape[0]),
         "drawScale": {p: DRAGON_SCALE for p in DRAGON},
         "frameStep": 2,
-        "release": [round(v, 1) for v in release],
         "grab": [round(v, 1) for v in grab],
         "eggSpot": round(EGG_SPOT * K, 1),
         "extent": [round(half, 1), round(up, 1)],
         "holdsEgg": True,   # 끌기·용·펑 앞부분 그림에 알이 들어 있음 → 그동안 따라다니는 알 숨김(character/egg_stages)
     }
     (dest / "frames.json").write_text(json.dumps(meta, ensure_ascii=False) + "\n", encoding="utf-8")
-    # 개발용 카드(선택 목록에 숨긴 캐릭터 — 정식 카드 그림은 공개 때): 서 있기 0번 머리~허리, 다른 카드와 같은 폭 438
-    first = keyed["stand"][0][388:888, 160:560]
-    card = crop(first, (0, 0, first.shape[1], first.shape[0]), 438 / first.shape[1])
-    cv2.imencode(".png", card)[1].tofile(str(dest / "card.png"))
     if not (dest / "lines.json").is_file():   # 대사 없음(기획 12-05 — 대사·목소리는 다음 묶음) — 빈 표
         (dest / "lines.json").write_text(json.dumps({"schemaVersion": 2, "character": "베르타", "lines": {}},
                                                     ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
@@ -300,8 +337,8 @@ def _write(dest, made: dict) -> None:
 
 
 def build_hatched(base=None) -> dict:
-    """♥300 부화 뒤 세트 → <베르타>/stages/300/: 알 없는 끌기(hdrag)·용 내려옴(hfly)·용에서 사람(hpoof) + 새끼 용(baby).
-    holdsEgg false(새끼 용을 숨기지 않음), anims "hatched"(앱 프로필 BERTA_HATCHED), grab·release·extent는 이 세트 값."""
+    """♥300 부화 뒤 세트 → <베르타>/stages/300/: 알 없는 끌기(hdrag)·빈손 용 날갯짓(wing — F2-3) + 새끼 용(baby).
+    holdsEgg false(새끼 용을 숨기지 않음), anims "hatched"(앱 프로필 BERTA_HATCHED), grab·extent는 이 세트 값."""
     base = base or OUT
     dest = base / "stages" / HATCH
     dest.mkdir(parents=True, exist_ok=True)
@@ -316,21 +353,10 @@ def build_hatched(base=None) -> dict:
         for i in indices:
             made[f"{prefix}_{i}"] = crop(frames[i], boxes[prefix], K)
     ad = tuple(-v for v in rel(STAND, boxes["hdrag"]))           # 같은 카메라 — 서 있기 발이 펫 발 밑
-    last = HATCHED["hpoof"][1][-1]
-    x0, _y0, x1, y1 = bbox(keyed["hpoof"][last])                   # R17-0 끝(1.5배로 그리는 작은 사람) 발 = 서 있기 발
-    a17 = tuple(-v for v in rel(((x0 + x1) / 2, float(y1)), boxes["hpoof"]))
-    b13, b17 = boxes["hfly"], boxes["hpoof"]                      # R13-0 95 = R17-0 0(같은 영상 좌표)
-    a13 = (a17[0] + ((b13[0] + b13[2]) / 2 - (b17[0] + b17[2]) / 2) * K, a17[1] + (b13[3] - b17[3]) * K)
-    for prefix, a in (("hdrag", ad), ("hfly", a13), ("hpoof", a17)):
-        for i in HATCHED[prefix][1]:
-            anchors[f"{prefix}_{i}"] = (round(a[0]), round(a[1]))
-    # 놓을 때 이음(build와 같은 식): R12-0 끝(1배) 알파 상자 가운데 = R13-0 첫 장(1.5배) 가운데
-    s = DRAGON_SCALE
-    t12, t13 = bbox(keyed["hdrag"][94]), bbox(keyed["hfly"][1])
-    c12, c13 = ((t12[0] + t12[2]) / 2, (t12[1] + t12[3]) / 2), ((t13[0] + t13[2]) / 2, (t13[1] + t13[3]) / 2)
+    for i in HATCHED["hdrag"][1]:
+        anchors[f"hdrag_{i}"] = (round(ad[0]), round(ad[1]))
+    wing(WING[HATCH], made, anchors)
     a12 = anchors["hdrag_94"]
-    r12, r13 = rel(c12, boxes["hdrag"]), rel(c13, b13)
-    release = tuple(a12[j] + r12[j] - s * (a13[j] + r13[j]) for j in (0, 1))
     grab = tuple(a12[j] + rel(GRAB0, boxes["hdrag"])[j] for j in (0, 1))
     half, up = _extent(made, anchors)
     base_meta = json.loads((base / "frames.json").read_text(encoding="utf-8"))
@@ -346,9 +372,9 @@ def build_hatched(base=None) -> dict:
     for old in dest.glob("*.webp"):
         old.unlink()
     _write(dest, made)
-    table = {n: list(v) for n, v in sorted(anchors.items()) if v != (0, 0)}
+    table = {n: list(v) for n, v in sorted(anchors.items())}   # 단계 세트 — (0, 0)까지 모두(egg_stages.anchors_over)
     (dest / "anchors.json").write_text(json.dumps(table, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    meta = {"holdsEgg": False, "anims": "hatched", "release": [round(v, 1) for v in release],
+    meta = {"holdsEgg": False, "anims": "hatched",
             "grab": [round(v, 1) for v in grab], "extent": [round(half, 1), round(up, 1)]}
     (dest / "frames.json").write_text(json.dumps(meta, ensure_ascii=False) + "\n", encoding="utf-8")
     print("베르타 ♥300", len(made), meta)
@@ -371,8 +397,8 @@ STAGE_HOP = {"100": [30, 44], "150": [30, 52]}
 
 
 def build_stage(stage: str, base=None) -> dict:
-    """알 단계 세트 하나 → <베르타>/stages/<stage>/: 같은 장 이름의 egg·eggspin·drag + anchors.json + frames.json
-    (holdsEgg true, 이 세트 끌기로 다시 잰 grab·release, eggHop)."""
+    """알 단계 세트 하나 → <베르타>/stages/<stage>/: 같은 장 이름의 egg·eggspin·drag·wing(F2) + anchors.json + frames.json
+    (holdsEgg true, 이 세트 끌기로 다시 잰 grab, eggHop, extent — 날개가 원본보다 넓으면)."""
     base = base or OUT
     dest = base / "stages" / stage
     dest.mkdir(parents=True, exist_ok=True)
@@ -388,15 +414,7 @@ def build_stage(stage: str, base=None) -> dict:
             for i in indices:
                 made[f"drag_{i}"] = crop(frames[i], box, K)
                 anchors[f"drag_{i}"] = (round(a[0]), round(a[1]))
-            fly = [key(f) for f in read_video(CLIPS["fly"][0])]   # 놓을 때 이음 — 원본 R13 첫 장과(빌드 build와 같은 식)
-            bf = union([fly[i] for i in CLIPS["fly"][1]])
-            base_anchors = json.loads((base / "anchors.json").read_text(encoding="utf-8"))
-            a13 = base_anchors.get("fly_1", [0, 0])
-            t12, t13 = bbox(frames[94]), bbox(fly[1])
-            c12, c13 = ((t12[0] + t12[2]) / 2, (t12[1] + t12[3]) / 2), ((t13[0] + t13[2]) / 2, (t13[1] + t13[3]) / 2)
             a12 = anchors["drag_94"]
-            r12, r13 = rel(c12, box), rel(c13, bf)
-            meta["release"] = [round(float(a12[j] + r12[j] - DRAGON_SCALE * (a13[j] + r13[j])), 1) for j in (0, 1)]
             meta["grab"] = [round(float(a12[j] + rel(GRAB, box)[j]), 1) for j in (0, 1)]
         else:
             indices = EGG_CLIPS[prefix][1]
@@ -407,8 +425,12 @@ def build_stage(stage: str, base=None) -> dict:
             for i in indices:
                 made[f"{prefix}_{i}"] = crop(frames[i], box, scale)
                 anchors[f"{prefix}_{i}"] = (round(a[0]), round(a[1]))
+    wing(WING[stage], made, anchors)
     if stage in STAGE_HOP:
         meta["eggHop"] = STAGE_HOP[stage]
+    half, up = _extent({n: v for n, v in made.items() if n.startswith("wing_")}, anchors)
+    base_meta = json.loads((base / "frames.json").read_text(encoding="utf-8"))
+    meta["extent"] = [round(max(half, base_meta["extent"][0]), 1), round(max(up, base_meta["extent"][1]), 1)]
     for old in dest.glob("*.webp"):
         old.unlink()
     _write(dest, made)

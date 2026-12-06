@@ -49,12 +49,22 @@ def test_every_frame_in_profile_exists_and_names_are_source_indices():
     names = {n for frames, _t, _l in P.anims.values() for n in frames}
     missing = [n for n in names if not (DIR / f"{n}.webp").is_file()]
     assert not missing
-    # 12fps: 짝수 장(R13·R17은 홀수), 장 이름 = 원본 장 번호
+    # 12fps: 짝수 장, 장 이름 = 원본 장 번호
     assert P.anims["stand"][0][:3] == ("stand_0", "stand_2", "stand_4")
-    assert P.anims["fly"][0][0] == "fly_1" and P.anims["fly"][0][-1] == "fly_69"
-    assert P.anims["poof"][0][0] == "poof_3" and P.anims["poof"][0][-1] == "poof_95"
     assert all(abs(d - 1 / 12) < 1e-9 for d in P.anims["walk"][1]) and len(P.anims["walk"][0]) == 48
     assert _meta()["frameStep"] == 2
+
+
+def test_transform_frames_are_p1_smoke_and_f2_wing_only():
+    """기획 12-06(사용자 'P1·F2-2·F2-3 그대로'): 변신 = 그때 장 + P1 연기, 내려오기 = F2 날갯짓 0~94 반복. 옛 fly·poof 영상은 없음."""
+    assert P.anims["fly"][0] == ("drag_94",) and P.anims["poof"][0] == ("wing_0",)   # 실제로는 그때 장(held)
+    assert br.SMOKE == tuple(f"smoke_{i}" for i in range(8, 76, 2)) and P.anims["smoke"][0] == br.SMOKE
+    assert br.SMOKE[int(round(br.SMOKE_SWAP_TIME / br.B))] == "smoke_24"            # 가장 짙은 24장에서 바꿈
+    assert P.anims["fly"][1] == (br.SMOKE_SWAP_TIME,) == P.anims["poof"][1]
+    assert _names(DIR, "smoke") == set(br.SMOKE)
+    for where in (DIR, S100, S150, HDIR):
+        assert _names(where, "wing") == {f"wing_{i}" for i in range(0, 96, 2)}, where.name
+        assert not _names(where, "fly") and not _names(where, "poof") and not _names(where, "hfly") and not _names(where, "hpoof")
 
 
 def test_ping_pong_ranges():
@@ -64,7 +74,7 @@ def test_ping_pong_ranges():
     assert idx("drag") == [*range(46, 95, 2), *range(92, 46, -2)]                 # R12 45~95 사이 왕복
     assert idx("drag_in") == list(range(0, 46, 2))
     assert sum(P.anims["drag_in"][1]) == pytest.approx(br.DRAG_IN_TIME) and br.DRAG_IN_TIME <= 0.5   # 빠르게(12-05)
-    assert idx("fly_loop") == [*range(71, 96, 2), *range(93, 71, -2)]              # R13 70~95 왕복
+    assert idx("fly_loop") == list(range(0, 96, 2))                               # F2 날갯짓 0~94 반복(94 → 0 이어짐)
     assert idx("pet_loop") == [*range(30, 71, 2), *range(68, 30, -2)]
     assert P.anims["stand"][2] and P.anims["drag"][2] and P.anims["fly_loop"][2] and not P.anims["fly"][2]
     assert P.next_map["fly"] == "fly_loop" and P.next_map["poof"] == "stand"
@@ -74,8 +84,9 @@ def test_dragon_scale_is_one_constant_and_window_holds_it():
     from scripts import build_berta_video as bv
     meta = _meta()
     assert bv.DRAGON_SCALE >= 1.5
-    assert meta["drawScale"] == {p: bv.DRAGON_SCALE for p in ("fly", "poof", "hfly", "hpoof")}   # 알 판·알 없는 판 같은 상수
+    assert meta["drawScale"] == {"wing": bv.DRAGON_SCALE}   # 단계별 F2 모두 같은 상수
     assert meta["standH"] == br.BERTA_STAND_H
+    assert set(bv.WING) == {"", "100", "150", "300"} and bv.WING["300"].startswith("F2-3")
 
 
 def test_sit_lowering_ramp_and_rise_without_offset():
@@ -90,27 +101,17 @@ def test_sit_lowering_ramp_and_rise_without_offset():
     assert len(rise) == 1 and next(iter(rise))[1] == stand[1]   # R15는 오프셋 없음(서 있기와 같은 발 기준)
 
 
-def test_r13_95_lands_on_r17_3_in_the_same_place():
-    """R13 95 → R17 3: 같은 자리에 같은 1.5배로 — 두 장의 알파 겹침이 날갯짓 이웃 장 수준."""
+def test_wing_sets_show_the_dragon_at_the_same_size():
+    """F2-0·1·2·3은 원본 크기가 달라도 0장 그림 키를 같은 크기로 맞춤(지금 용과 같은 보이는 크기)."""
     import cv2
     import numpy as np
 
     from mabinogi_addon.image_io import imread
-    anchors = json.loads((DIR / "anchors.json").read_text(encoding="utf-8"))
-
-    def placed(name):
-        image = imread(DIR / f"{name}.webp", cv2.IMREAD_UNCHANGED)
-        h, w = image.shape[:2]
-        dx, dy = anchors.get(name, (0, 0))
-        canvas = np.zeros((1600, 1400), np.uint8)
-        x0, y0 = round(700 - w / 2 + dx), round(1500 - h + dy)
-        canvas[y0:y0 + h, x0:x0 + w] = image[..., 3] > 128
-        return canvas
-
-    a, b = placed("fly_95"), placed("poof_3")
-    iou = (a & b).sum() / (a | b).sum()
-    assert iou > 0.8, iou
-    assert P.anims["fly_loop"][0][len(P.anims["fly_loop"][0]) // 2] == "fly_95"
+    heights = []
+    for where in (DIR, S100, S150, HDIR):
+        rows = np.nonzero((imread(where / "wing_0.webp", cv2.IMREAD_UNCHANGED)[..., 3] > 128).any(1))[0]
+        heights.append(rows[-1] - rows[0])
+    assert max(heights) / min(heights) < 1.05, heights
 
 
 def test_qa_frame_check_passes():
@@ -355,36 +356,39 @@ def test_hatched_drag_in_is_fast_too():
     assert H.anims["drag_in"][0][0] == "hdrag_0" and H.anims["drag_in"][0][-1] == "hdrag_48"
 
 
-def test_high_release_flaps_down_then_poofs_and_egg_comes_back():
+def test_high_release_smoke_swaps_to_wing_flaps_down_then_smoke_back_to_stand():
+    """놓기 → 그때 끌기 장 그대로 + 연기 → 가장 짙을 때(24장) 날갯짓 → 날며 내려옴 → 바닥에서 그때 날갯짓 장 + 연기 → 서기·알."""
     b = _brain()
     t = _grab(b, 0.0)
-    assert b.state == "drag" and b.pos[1] < b.floor.y - 100
-    assert b.will_fly()
+    assert b.state == "drag" and b.pos[1] < b.floor.y - 100 and b.will_fly()
+    held = b.frame(t)
     b.release(t)
     assert b.state == "fly" and not b.egg.visible
-    fly_len = sum(P.anims["fly"][1])
+    assert b.frame(t + 0.01) == held and b.smoke(t + 0.01) == "smoke_8"   # 사람 장 그대로 + 연기 첫 장
     y0 = b.pos[1]
-    t = _run(b, t, t + fly_len - 0.1)
-    assert b.pos[1] == y0   # 변신(0~69)은 놓은 자리에서
-    states, last_fly, seen_egg = [], None, None
-    while t < 60 and b.state != "stand":
+    t = _run(b, t, t + br.SMOKE_SWAP_TIME - 0.06, step=0.02)
+    assert b.state == "fly" and b.frame(t) == held and b.pos[1] == y0     # 바뀌기 전까지 놓은 자리에서
+    t = _run(b, t, t + 0.1, step=0.02)
+    assert b.state == "fly_loop" and b.frame(t).startswith("wing_")
+    assert b.smoke(t) in ("smoke_24", "smoke_26")                          # 연기 가장 짙을 때 바뀜
+    states, last_wing, ys = [], None, []
+    while t < 60 and b.state != "poof":
         t += 0.05
-        frame = b.frame(t)
-        before = b.state
+        last_wing = b.frame(t)
         b.tick(t, False)
         states.append(b.state)
-        if before == "fly_loop":
-            last_fly = frame
-        if b.state == "poof" and b.egg.visible and seen_egg is None:
-            seen_egg = b.frame(t)
-            assert b.egg.x == pytest.approx(b.pos[0] + b.egg.spot)   # 발치 오른쪽에 바로
-    assert "fly_loop" in states and "poof" in states and b.state == "stand"
-    assert last_fly == "fly_95"                     # R13 95 → R17 3
-    assert int(seen_egg.rsplit("_", 1)[1]) >= eg.POOF_SHOW
-    assert b.pos[1] == b.floor.y
+        ys.append(b.pos[1])
+    assert b.state == "poof" and ys == sorted(ys) and b.pos[1] == b.floor.y   # 날갯짓하며 내려와 바닥
+    assert b.frame(t + 0.01) == last_wing and b.smoke(t + 0.01) == "smoke_8"   # 바닥에서 그때 날갯짓 장 + 연기
+    assert not b.egg.visible
+    t = _run(b, t, t + br.SMOKE_SWAP_TIME + 0.06, step=0.02)
+    assert b.state == "stand" and b.egg.visible                            # 짙을 때 서기 + 알 다시 보임
+    assert b.egg.x == pytest.approx(b.pos[0] + b.egg.spot, abs=30)
+    t = _run(b, t, t + len(br.SMOKE) * br.B)
+    assert b.smoke(t) is None
 
 
-def test_egg_hidden_during_fly_and_drag_only():
+def test_egg_hidden_until_smoke_swaps_to_stand():
     b = _brain()
     t = _grab(b, 0.0)
     hidden = []
@@ -393,8 +397,7 @@ def test_egg_hidden_during_fly_and_drag_only():
         t += 0.05
         b.tick(t, False)
         hidden.append((b.state, b.egg.visible))
-    assert all(not v for s, v in hidden if s in ("fly", "fly_loop"))
-    assert any(v for s, v in hidden if s == "poof") and hidden[-1][1]
+    assert all(not v for s, v in hidden if s in ("fly", "fly_loop", "poof")) and hidden[-1] == ("stand", True)
 
 
 def test_release_on_floor_also_turns_dragon_and_early_release_just_stands():
@@ -422,14 +425,14 @@ def test_game_front_release_goes_to_corner_after_poof():
     assert b.state in ("crouch", "sit_loop")
 
 
-def test_window_size_holds_dragon_and_release_shift(app):
+def test_window_size_holds_wings_and_smoke(app):
     from mabinogi_addon.ui import pet_window as pw
     b = _brain()
     w = pw.PetWindow(b, pw.load_frames("베르타", P), "#6B7A2E")
     try:
         assert w.width() > pw.WIN_W and w.height() > pw.WIN_H
         k = w._k()
-        for name in (*P.anims["fly"][0], *P.anims["poof"][0], *P.anims["drag"][0]):
+        for name in (*P.anims["fly_loop"][0], *P.anims["smoke"][0], *P.anims["drag"][0], *P.anims["stand"][0]):
             r = w._rect(name)
             assert r.left() >= -0.5 and r.right() <= w.width() + 0.5 and r.top() >= -0.5, name
         meta = _meta()
@@ -588,18 +591,14 @@ def test_egg_set_hides_while_carried_and_r17_until_poof():
     assert seen[-1][1]
 
 
-def test_poof_front_part_hides_egg_until_frame_31():
+def test_smoke_plays_once_per_transform_and_not_while_dragging():
     b = _brain()
+    assert b.smoke(0.0) is None
     t = _grab(b, 0.0)
+    assert b.smoke(t) is None
     b.release(t)
-    marks = []
-    while t < 60 and b.state != "stand":
-        t += 0.05
-        name = b.frame(t)
-        b.tick(t, False)
-        if b.state == "poof" and name.startswith("poof_"):
-            marks.append((int(name.rsplit("_", 1)[1]), b.egg.visible))
-    assert marks and all(not v for i, v in marks if i < eg.POOF_SHOW) and any(v for i, v in marks if i >= eg.POOF_SHOW)
+    seq = [b.smoke(t + br.B * (i + 0.5)) for i in range(len(br.SMOKE) + 2)]
+    assert seq[:len(br.SMOKE)] == list(br.SMOKE) and seq[-1] is None      # 12fps로 8~74 한 번
 
 
 def _tilts(wobble: bool, kind: str = "egg") -> list[float]:
@@ -740,41 +739,19 @@ def test_hatched_set_is_chosen_at_300_only_and_swaps_drag_and_fly_table():
     def idx(state):
         return [int(n.rsplit("_", 1)[1]) for n in H.anims[state][0]]
     assert idx("drag_in")[0] == 0 and idx("drag_in")[-1] == 48 and idx("drag")[0] == 50 and max(idx("drag")) == 94
-    assert idx("fly") == list(range(1, 80, 2)) and min(idx("fly_loop")) == 81 and max(idx("fly_loop")) == 95
-    assert idx("poof") == list(range(0, 96, 2)) and H.anims["poof"][0][0] == "hpoof_0"
+    assert H.anims["fly"][0] == ("hdrag_94",) and H.anims["fly_loop"] == P.anims["fly_loop"] and H.anims["poof"] == P.anims["poof"]
     names = {n for f, _t, _l in H.anims.values() for n in f if n.startswith("h")}
     on_disk = {p.stem for p in HDIR.glob("*.webp")}
     assert names <= on_disk and {n for n in on_disk if n.startswith("baby_")} == set(eg.BABY)
 
 
-def test_hatched_smoke_plays_faster():
-    names, times, _ = H.anims["poof"]
-    lo, hi = br.HATCH_SMOKE
-    for n, t in zip(names, times):
-        i = int(n.rsplit("_", 1)[1])
-        assert t == pytest.approx(br.B / br.HATCH_SMOKE_SPEED if lo <= i <= hi else br.B), n
-    assert br.HATCH_SMOKE_SPEED == 2.0 and br.HATCH_SMOKE == (16, 76)
-
-
-def test_hatched_r13_95_continues_into_r17_0_in_place():
-    """R13-0 95 → R17-0 0(알 판의 R13 95 → R17 3과 다름): 같은 자리·같은 1.5배로 그려 겹침이 높음."""
-    import cv2
-    import numpy as np
-
-    from mabinogi_addon.image_io import imread
-    anchors = json.loads((HDIR / "anchors.json").read_text(encoding="utf-8"))
-
-    def placed(name):
-        image = imread(HDIR / f"{name}.webp", cv2.IMREAD_UNCHANGED)
-        h, w = image.shape[:2]
-        dx, dy = anchors.get(name, (0, 0))
-        canvas = np.zeros((2400, 2000), np.uint8)
-        x0, y0 = round(1000 - w / 2 + dx), round(2200 - h + dy)
-        canvas[y0:y0 + h, x0:x0 + w] = image[..., 3] > 128
-        return canvas
-
-    a, b = placed("hfly_95"), placed("hpoof_0")
-    assert (a & b).sum() / (a | b).sum() > 0.85
+def test_stage_sets_pick_their_own_f2_wing(app):
+    """♥100 → F2-1, ♥150 → F2-2, ♥300 부화 → F2-3(빈손), 그 밑 → F2-0: 창이 세트 폴더의 wing을 읽음."""
+    from mabinogi_addon.ui import pet_window as pw
+    for stage, profile, where in ((0, P, DIR), (100, P, S100), (150, P, S150), (300, H, HDIR)):
+        frames = pw.load_frames("베르타", profile, stage=stage)
+        assert frames._paths["wing_0"] == where / "wing_0.webp", stage
+        assert frames._paths["smoke_24"] == DIR / "smoke_24.webp"
 
 
 def _hbrain() -> br.Brain:
@@ -811,9 +788,8 @@ def test_hatched_drag_release_flows_r12_0_r13_0_loop_then_r17_0_from_frame_0():
     states = [s for s, *_ in seen]
     assert "fly_loop" in states and "poof" in states and b.state == "stand"
     assert {f for s, f, *_ in seen if s == "fly_loop"} <= set(H.anims["fly_loop"][0])
-    assert land == "hfly_95"
-    first_poof = next(f for s, f, *_ in seen if s == "poof")
-    assert first_poof in ("hpoof_0", "hpoof_2")
+    assert land.startswith("wing_")
+    assert all(f == land for s, f, *_ in seen if s == "poof")                 # 바닥에서 그때 날갯짓 장 + 연기
     assert all(v and x == x0 for _s, _f, v, x, after in seen if after in ("fly", "fly_loop", "poof"))   # 새끼 용은 그 자리 공중
     assert b.egg.alt == alt and b.pos[1] == b.floor.y
 
@@ -854,7 +830,7 @@ def test_hatched_window_uses_set_grab_and_holds_big_smoke(app):
         assert b.egg.kind == "baby" and b.egg.holds is False
         assert b.grab_target == pytest.approx((meta["grab"][0] * k, meta["grab"][1] * k))
         assert meta["extent"][0] >= _meta()["extent"][0]
-        for name in (*H.anims["fly"][0], *H.anims["poof"][0], *H.anims["drag"][0]):
+        for name in (*H.anims["fly_loop"][0], *H.anims["smoke"][0], *H.anims["drag"][0]):
             r = w._rect(name)
             assert r.left() >= -0.5 and r.right() <= w.width() + 0.5 and r.top() >= -0.5, name
         b.egg.x = b.pos[0] + 70
@@ -886,7 +862,8 @@ def test_stage_100_150_sets_have_same_frame_names_as_original():
         assert set(anchors) == {p.stem for p in where.glob("*.webp")}   # (0, 0)까지 모두 — 아래 세트 값이 남지 않게
         meta = json.loads((where / "frames.json").read_text(encoding="utf-8"))
         assert meta["holdsEgg"] is True and "anims" not in meta
-        for key in ("release", "grab"):   # 같은 카메라라 원본 값과 몇 px 안
+        assert "release" not in meta and meta["extent"] == _meta()["extent"]   # 날개 펼친 폭까지 창이 품음
+        for key in ("grab",):   # 같은 카메라라 원본 값과 몇 px 안
             assert all(abs(a - b) < 6 for a, b in zip(meta[key], _meta()[key])), (where.name, key, meta[key])
     assert json.loads((S100 / "frames.json").read_text(encoding="utf-8"))["eggHop"] == [30, 44]
     assert json.loads((S150 / "frames.json").read_text(encoding="utf-8"))["eggHop"] == [30, 52]
