@@ -5973,3 +5973,4 @@
 - 12-06 DEV 베르타 연기 바꾼 뒤 2배속(기획 — 사용자 후보 47619796551 '좀 더 빨리 사라져도'): brain SMOKE_AFTER_SPEED 2.0, 8~12장 전은 12fps 그대로, smoke_12부터 장마다 B/2, 연기 끝 2.83 → 1.5초(SMOKE_END). 테스트 test_berta_video·test_character 305 통과.
 - 12-06 DEV 연기 바뀐 뒤 2배속 반영(188c3c66·main eff5ffad, QA로) — SMOKE_AFTER_SPEED 2.0, 12장부터 배속이라 연기 끝 1.50초.
 - 12-06 QA 연기 2배속(188c3c66, main eff5ffad) 통과: test_berta_video·character 305 passed, 배포 검사 1143 passed. 재현(QA 시뮬): smoke_8 0.01·smoke_12(바꿈, wing_0) 0.17초·smoke_74 1.46·끝 1.51초. 남은 수정 없음 → 0.67.0 후보 verify-only run 47623966517(80ce0dbd) 시작.
+  - (12-06) 후보 0.67.0 run 47623966517(80ce0dbd) 성공: request·regression·validate 통과, exe 343,765,245 B, Qt plugins 15, characters 198.2MB. 받기 안내(mabinogi_0.67.0_47623966517). 배포는 비요른까지.
