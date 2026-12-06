@@ -101,7 +101,7 @@
         "tests/test_character.py",
         "tests/test_berta_video.py"
       ],
-      "reason": "quest_click(펫·머리 위 ! ? 누름)·졸 때 쓰다듬기 doze_pet"
+      "reason": "quest_click(펫·머리 위 ! ? 누름)·졸 때 쓰다듬기 doze_pet·쓰다듬는 중 대사는 앞 말풍선이 사라진 뒤(12-06)"
     },
     "src/mabinogi_addon/config.py": {
       "tests": [
@@ -137,7 +137,7 @@
         "tests/test_character.py",
         "tests/test_berta_video.py"
       ],
-      "reason": "말풍선 ▼·진행 글(작은 회색)·머리 위 ! ? 표시·누름"
+      "reason": "말풍선 ▼·진행 글(작은 회색)·머리 위 ! ? 표시·누름·brain에 말풍선 사라지는 시각 알림(12-06)"
     },
     "src/mabinogi_addon/ui/character_controller.py": {
       "tests": [
@@ -229,7 +229,7 @@
         "tests/test_release_checks.py",
         "tests/test_release_notes_trigger.py"
       ],
-      "reason": "v0.67.0 노트 — 새 캐릭터 베르타(호감도 수치 없음)"
+      "reason": "v0.67.0 노트 — 새 캐릭터 베르타(호감도 수치 없음)·쓰다듬기 대사 겹침 다듬기"
     },
     "packaging/release_checks.json": {
       "tests": [

@@ -442,7 +442,7 @@ class PetWindow(QWidget):
         now = self._clock()
         self._more, self._note = bool(more), note or ""
         self._bubble = (text, now, now + len(text) * brain_mod.TYPE_SECONDS + (MORE_SECONDS if more else BUBBLE_SECONDS))
-        self.brain.bubble_until(now + len(text) * brain_mod.TYPE_SECONDS)
+        self.brain.bubble_until(self._bubble[2])   # 말풍선이 사라지는 시각(타이핑 + 떠 있는 시간)
         self.brain.talk(now, len(text), mood)
         self.update()
 
@@ -451,6 +451,7 @@ class PetWindow(QWidget):
         if self._bubble:
             self._bubble = None
             self._more, self._note = False, ""
+            self.brain.bubble_until(self._clock())
             self.update()
 
     def set_mark(self, kind: str | None) -> None:
@@ -475,6 +476,7 @@ class PetWindow(QWidget):
             text, start, end = self._bubble
             self.brain.hold_talk(start + seconds)
             self._bubble = (text, start, max(end, start + seconds + 1.5))
+            self.brain.bubble_until(self._bubble[2])
 
     def bubble(self) -> str | None:
         return self._bubble[0] if self._bubble else None

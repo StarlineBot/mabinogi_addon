@@ -2474,11 +2474,14 @@ def test_greeting_preview_shows_bubble(app, tmp_path, monkeypatch, pack, text):
             ctrl.window.close()
 
 
-@pytest.mark.parametrize("profile", [br.DARE, br.DARE_SHEET, br.ARIA, br.ARIA_SHEET, br.IAN, br.IAN_SHEET, br.LENA, br.LENA_SHEET, br.STARLINE])
-def test_pet_lines_only_while_petting_motion_plays(profile):
+@pytest.mark.parametrize("chars", [20, 5, 34])   # '감히 머리를 쓰다듬다니, 제정신이야?' · 짧은 줄 · 긴 줄
+@pytest.mark.parametrize("profile", [br.DARE, br.DARE_SHEET, br.ARIA, br.ARIA_SHEET, br.IAN, br.IAN_SHEET, br.LENA, br.LENA_SHEET, br.STARLINE,
+                                     br.BERTA, br.BERTA_HATCHED])
+def test_pet_lines_only_while_petting_motion_plays(profile, chars):
     """사용자 11-28 '쓰다듬기 대사는 쓰다듬기 모션이 나올 때만': 문지르기를 알아챈 pet_in 동안은 대사 없음, pet_loop 첫 장에서 시작 대사,
-    그 말풍선이 다 찍히고 읽을 틈(READ_GAP) 뒤 아직 쓰다듬는 중이면 쓰는 중 대사, 손 떼면 pet_out 시작 때 끝 대사."""
-    chars = 20                                    # '감히 머리를 쓰다듬다니, 제정신이야?'
+    그 말풍선이 다 떠 있다 사라지고(타이핑 + BUBBLE_SECONDS) 짧은 틈(READ_GAP) 뒤 아직 쓰다듬는 중이면 쓰는 중 대사 — 사용자 12-06
+    '하던 말이 끝나지 않았는데 다음 말이 나옴'. 손 떼면 pet_out 시작 때 끝 대사."""
+    from mabinogi_addon.ui.pet_window import BUBBLE_SECONDS
     b = br.Brain(br.Floor(0, 1000, 700), rng=random.Random(3), profile=profile)
     b.pos = (300.0, 700.0)
     t, log = 1.0, []
@@ -2486,18 +2489,19 @@ def test_pet_lines_only_while_petting_motion_plays(profile):
     while b.state != "pet_in":
         t += 0.05
         assert not [e for e in b.hover(t, rub(t), True) if e[0] == "say"]
-    while t < 12.0:
+    while t < 14.0:
         t += 0.05
         b.hover(t, rub(t), True)
         for e in b.tick(t, False):
             if e[0] == "say":
                 log.append((round(t, 2), e[1], b.state))
                 if e[1] == "pet_start":
-                    b.bubble_until(t + chars * br.TYPE_SECONDS)   # 창 say()가 알려 주는 것
+                    b.bubble_until(t + chars * br.TYPE_SECONDS + BUBBLE_SECONDS)   # 창 say()가 알려 주는 것(말풍선이 사라지는 시각)
     starts = [x for x in log if x[1] == "pet_start"]
     durings = [x for x in log if x[1] == "pet_during"]
     assert starts and starts[0][2] == "pet_loop" and log[0][1] == "pet_start", log   # pet_in 동안 대사 없음 → 첫 대사는 pet_loop
-    assert durings and durings[0][0] >= starts[0][0] + chars * br.TYPE_SECONDS + br.READ_GAP - 0.051, log
+    assert durings and durings[0][0] >= starts[0][0] + chars * br.TYPE_SECONDS + BUBBLE_SECONDS + br.READ_GAP - 0.051, log
+    assert len(durings) == 1, log
     t, events = _run(b, t, 3.0, False)            # 손 뗌 → pet_out 시작과 함께 끝 대사
     says = [e[1] for e in events if e[0] == "say"]
     assert says == ["pet_end"], says
@@ -2509,6 +2513,28 @@ def test_pet_lines_only_while_petting_motion_plays(profile):
         c.hover(t, rub(t), True)
     t, events = _run(c, t, 4.0, False)            # 알아채자마자 손 뗌 — 쓰다듬기 모션 전이라 시작·쓰는 중 대사 없음
     assert ("say", "pet_start") not in events and ("say", "pet_during") not in events
+
+
+def test_window_tells_brain_when_bubble_disappears(app):
+    """사용자 12-06: 창이 brain에 알려 주는 시각은 글자 끝이 아니라 말풍선이 사라지는 시각(타이핑 + BUBBLE_SECONDS·목소리 길이).
+    지우면(잡힘) 지금 시각 — 쓰다듬는 중 대사가 떠 있는 말풍선을 덮지 않음."""
+    from mabinogi_addon.ui import pet_window
+
+    clock = [10.0]
+    b = br.Brain(br.Floor(0, 1000, 700), rng=random.Random(1), profile=br.STARLINE)
+    b.pos = (300.0, 700.0)
+    w = pet_window.PetWindow(b, pet_window.load_frames("Starline", br.STARLINE), "#888888", clock=lambda: clock[0])
+    try:
+        text = "감히 머리를 쓰다듬다니, 제정신이야?"
+        w.say(text)
+        assert b._bubble_until == pytest.approx(10.0 + len(text) * br.TYPE_SECONDS + pet_window.BUBBLE_SECONDS)
+        w.hold_talk(9.0)
+        assert b._bubble_until == pytest.approx(10.0 + 9.0 + 1.5)
+        clock[0] = 11.0
+        w.hush()
+        assert b._bubble_until == pytest.approx(11.0)
+    finally:
+        w.close()
 
 
 @pytest.mark.parametrize("folder", ["다래", "아리아", "이안", "레나", "Starline"])

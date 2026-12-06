@@ -98,7 +98,7 @@ ANIMS: dict[str, tuple[tuple[str, ...], tuple[float, ...], bool]] = {
     "talk_happy": (("talk_smile_0",), (1.0,), True),
 }
 TYPE_SECONDS = 0.07        # 말풍선 글자 한 자가 나오는 시간(창이 같은 값으로 한 글자씩 보여 줌)
-READ_GAP = 0.6             # 말풍선 글자가 다 나온 뒤 읽을 틈 — 그 전엔 다음 쓰다듬기 대사로 덮지 않음(QA 11-28)
+READ_GAP = 0.6             # 앞 말풍선이 사라진 뒤 짧은 틈 — 그 전엔 다음 쓰다듬기 대사로 덮지 않음(QA 11-28, 사용자 12-06)
 TALKING = ("talk", "talk_think", "talk_happy", "talk_end")
 # 새 말하기(사용자 11-24 '말할 때 모션이 어색' — docs/character-pet-spec.md '말하기 모션 어색함'):
 # 서 있기 → 사이(0.2초) → 입만 바꾸기(m1·m2·m1·base 0.2초씩, m2 때 1px 끄덕임) → 강조(한 문장 최대 1번) → base → 사이 → 서 있기.
@@ -712,7 +712,7 @@ class Brain:
     _extra_until: float = 0.0
     _held: str | None = None          # 앉아서 클릭 동안 그대로 둘 장(Profile.notice_holds)
     _sit_alt: bool = False            # 이번 구석은 두 번째 앉는 자세(아리아 옆으로 앉기 — anims crouch2·sit_loop2·sit_notice2·rise2)
-    _bubble_until: float = 0.0        # 지금 말풍선 글자가 다 나오는 시각(창 say가 알려 줌)
+    _bubble_until: float = 0.0        # 지금 말풍선이 사라지는 시각(창 say가 알려 줌 — 타이핑 + 떠 있는 시간)
     _pet_during_at: float = 0.0       # 쓰다듬기 시작 대사를 띄운 시각(0 = 없음) — 그 말풍선이 다 나온 뒤 '쓰다듬는 중' 대사
     _loop_phase: float | None = None  # 그때 반복이 어디까지 왔는지(초)
     _queued_talk: tuple | None = None
@@ -786,7 +786,7 @@ class Brain:
         return (0, 1, 0, -1)[int((now - self._t0) / SHAKE_SECONDS) % 4]
 
     def bubble_until(self, until: float) -> None:
-        """창이 말풍선을 띄울 때 — 글자가 다 나오는 시각(쓰다듬는 중 대사가 앞 대사를 덮지 않게)."""
+        """창이 말풍선을 띄우거나 지울 때 — 말풍선이 사라지는 시각(쓰다듬는 중 대사가 떠 있는 앞 대사를 덮지 않게, 사용자 12-06)."""
         self._bubble_until = until
 
     def _motion_lift(self, now: float) -> float:
@@ -1141,13 +1141,13 @@ class Brain:
                     self.play_motion(queued_motion, now)
             elif nxt == "pet_loop" and now - self._last_rub <= RUB_STOP / 3:   # 지금도 문지르는 중일 때만(막 손 뗐으면 끝 대사만)
                 # 쓰다듬기 대사는 쓰다듬기 모션이 나올 때만(사용자 11-28): 시작 대사는 pet_loop 첫 장에서, 쓰는 중 대사는 그 말풍선이
-                # 다 나오고 읽을 틈 뒤 아직 쓰다듬는 중일 때 — pet_in(알아채는 앞부분) 동안은 대사 없음
+                # 사라지고 짧은 틈 뒤 아직 쓰다듬는 중일 때 — pet_in(알아채는 앞부분) 동안은 대사 없음
                 events.append(("say", "pet_start"))
                 self._pet_during_at = now
         if self._pet_during_at:
             if self.state != "pet_loop":
                 self._pet_during_at = 0.0
-            elif now >= max(self._bubble_until, self._pet_during_at) + READ_GAP:   # 창 say()가 시작 말풍선 글자 끝을 알려 줌
+            elif now >= max(self._bubble_until, self._pet_during_at) + READ_GAP:   # 창 say()가 시작 말풍선이 사라지는 시각을 알려 줌
                 events.append(("say", "pet_during"))
                 self._pet_during_at = 0.0
 
