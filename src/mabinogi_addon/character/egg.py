@@ -19,8 +19,10 @@ import math
 from dataclasses import dataclass, field
 
 FRAME = 1 / 12                       # 영상 24fps → 12fps
-HOP = tuple(f"egg_{i}" for i in range(16, 70, 2))       # R5 뜀 세 번(15~68) 반복
-SETTLE = tuple(f"egg_{i}" for i in range(70, 96, 2))    # R5 멈춤(69~95)
+# 뜀(사용자 12-06 후보 '이동할 때 뒤로 기울었다가 갑자기 앞으로 튐' — QA 재현: 예전 16~68 세 번 뜀은 2·3번째가 뒤로 기운 채 끝나
+# 68 → 16 차 48): 곧은 1번째 뜀만 14~32 반복(32 → 14 차 6.3, 서 있기 94 → 14 차 3.8, 32 → 94 차 7.5 — 새 그림 없이 이어짐).
+HOP = tuple(f"egg_{i}" for i in range(14, 34, 2))       # R5 1번째 뜀(14~32) 반복
+SETTLE = tuple(f"egg_{i}" for i in range(70, 96, 2))    # R5 멈춤(69~95) — 12-06부터 재생 안 함(뜀 끝 32 → 쉬는 장 94로 바로)
 REST = "egg_94"                                          # 멈춘 장(= 0번 쉬는 장)
 SPIN = tuple(f"eggspin_{i}" for i in range(0, 96, 2))   # R6 팽이(81~ 멈춤, 끝 ≈ 처음)
 ANIMS = {   # load_frames가 알 장도 읽게(Profile.anims에 더함) — 재생은 Egg.frame
@@ -63,7 +65,7 @@ WALKING = ("walk",)
 class Egg:
     x: float
     rng: object = None
-    state: str = "stop"            # stop / hop / settle / spin
+    state: str = "stop"            # stop / hop / land(도착 — 지금 뜀을 착지 장까지 마저) / spin
     facing_left: bool = False
     visible: bool = True
     spot: float = SPOT
@@ -71,6 +73,7 @@ class Egg:
     _target: float | None = None
     _speed: float = HOP_SPEED
     _phase: float = 0.0            # 뜀 장 재생 위치(초 — 배속이 바뀌어도 이어지게)
+    _land_at: float = 0.0          # land: 이 재생 위치에 닿으면 쉬는 장(이 뜀의 마지막 장 끝)
     _t0: float = 0.0
     _last: float | None = None
     _next_wander: float = 0.0
@@ -101,7 +104,7 @@ class Egg:
     def frame(self, now: float) -> str:
         if self.kind == "baby":
             return BABY[int(self._phase / FRAME) % len(BABY)]
-        if self.state == "hop":
+        if self.state in ("hop", "land"):
             return HOP[int(self._phase / FRAME) % len(HOP)]
         seq = SETTLE if self.state == "settle" else SPIN if self.state == "spin" else None
         if seq is None:
@@ -111,8 +114,9 @@ class Egg:
 
     def _go(self, state: str, now: float) -> None:
         if state != self.state:
+            resume = state == "hop" and self.state == "land"   # 착지 마저 하던 중 다시 출발 — 뜀 장을 이어서(처음으로 튀지 않게)
             self.state, self._t0 = state, now
-            if state == "hop":
+            if state == "hop" and not resume:
                 self._phase = 0.0
 
     def _uniform(self, a: float, b: float) -> float:
@@ -172,18 +176,35 @@ class Egg:
             dx = self._target - self.x
             if abs(dx) <= self._speed * dt or abs(dx) < 0.5:
                 self.x, self._target = self._target, None
-                self._go("settle", now)
+                self._land(now)
             else:
                 self.facing_left = dx < 0
                 self.x += math.copysign(self._speed * dt, dx)
                 self._go("hop", now)
                 self._phase += dt * min(MAX_RATE, self._speed / HOP_SPEED)
+        elif self.state == "land":   # 공중에서 끊지 않고 이 뜀의 착지 장(HOP 끝)까지 1배로 → 쉬는 장
+            self._phase += dt
+            if self._phase >= self._land_at:
+                self._go("stop", now)
         elif self.state in ("settle", "spin"):
             seq = SETTLE if self.state == "settle" else SPIN
             if now - self._t0 >= len(seq) * FRAME:
                 self._go("stop", now)
         elif self.state == "hop":
-            self._go("settle", now)
+            self._land(now)
+
+    def _land(self, now: float) -> None:
+        """뛰다 멈춤 — 뜀 중이면 이 뜀 끝(HOP 마지막 장)까지 마저 틀고 쉬는 장으로, 뜀 경계(바닥)면 바로 쉬는 장."""
+        if self.state != "hop":
+            self._go("stop", now)
+            return
+        cycle = len(HOP) * FRAME
+        done = self._phase / cycle
+        if abs(done - round(done)) < 1e-6:
+            self._go("stop", now)
+            return
+        self._land_at = (math.floor(done) + 1) * cycle - 1e-6
+        self.state, self._t0 = "land", now
 
     def _tick_baby(self, now: float, dt: float, brain) -> None:
         """새끼 용: 끌기·용 동안엔 그 자리에 떠서 기다림(숨기지 않음, 바닥으로 내리지 않음), 걸으면 날아서 뒤에 따라붙고,

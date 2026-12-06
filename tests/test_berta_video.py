@@ -197,6 +197,64 @@ def test_egg_hops_while_walking_and_stops_when_standing():
     assert b.state == "stand" and b.egg.state == "stop" and b.egg.frame(t) == eg.REST
 
 
+def _egg_diff(a: str, b: str) -> float:
+    """QA 12-06 기준: 알파 곱 RGB + 알파 평균 차(저장 장 그대로, 놓는 자리 anchors 반영)."""
+    import cv2
+    import numpy as np
+
+    from mabinogi_addon.image_io import imread
+    anchors = json.loads((DIR / "anchors.json").read_text(encoding="utf-8"))
+
+    def load(name):
+        im = imread(DIR / f"{name}.webp", cv2.IMREAD_UNCHANGED).astype(np.float32)
+        al = im[..., 3:] / 255.0
+        out = np.concatenate([im[..., :3] * al, im[..., 3:]], axis=2)
+        canvas = np.zeros((400, 400, 4), np.float32)
+        dx, dy = (round(v) for v in anchors.get(name, (0, 0)))
+        h, w = out.shape[:2]
+        x0, y0 = 200 - w // 2 + dx, 400 - h + dy
+        canvas[max(0, y0):y0 + h, max(0, x0):x0 + w] = out[max(0, -y0):, max(0, -x0):][:400 - max(0, y0), :400 - max(0, x0)]
+        return canvas
+    return float(np.abs(load(a) - load(b)).mean())
+
+
+def test_egg_hop_loop_joins_smoothly():
+    """사용자 12-06 '뒤로 기울었다 앞으로 튐': 뜀 고리 끝 → 처음, 쉬는 장 → 뜀 첫 장, 뜀 끝 → 쉬는 장 차가 뜀 안 이웃 장 최대보다 작음."""
+    hop = eg.HOP
+    assert hop[0] == "egg_14" and hop[-1] == "egg_32" and len(hop) == 10
+    inner = max(_egg_diff(a, b) for a, b in zip(hop, hop[1:]))
+    for a, b in ((hop[-1], hop[0]), (eg.REST, hop[0]), (hop[-1], eg.REST)):
+        assert _egg_diff(a, b) < inner, (a, b)
+
+
+def test_egg_lands_hop_before_resting():
+    """도착하면 공중에서 끊지 않고 이 뜀 끝 장(32)까지 마저 튼 뒤 쉬는 장(94). 다시 출발하면 뜀 장을 이어서."""
+    b = _brain()
+    egg = b.egg
+    egg.reach = 2000.0
+    egg._target, egg._speed = egg.x + 30, eg.HOP_SPEED
+    t, frames = 0.0, []
+    egg.tick(t, b)
+    while t < 3.0:
+        t += 0.02
+        b.state = "stand"
+        egg.tick(t, b)
+        frames.append((egg.state, egg.frame(t)))
+        if egg.state == "stop":
+            break
+    states = [s for s, _f in frames]
+    assert "land" in states and states[-1] == "stop"
+    last_moving = [f for s, f in frames if s in ("hop", "land")][-1]
+    assert last_moving == eg.HOP[-1] and frames[-1][1] == eg.REST
+    assert all(f in eg.HOP or f == eg.REST for _s, f in frames)   # 예전 멈춤(70~) 장 안 씀
+    egg2 = _brain().egg
+    egg2.state, egg2._phase = "hop", eg.FRAME * 4.5
+    egg2._land(0.0)
+    assert egg2.state == "land" and egg2.frame(0.0) == eg.HOP[4]
+    egg2._go("hop", 0.1)
+    assert egg2.frame(0.1) == eg.HOP[4]   # 착지 중 다시 출발 — 처음(14)으로 안 튐
+
+
 def test_egg_hop_plays_faster_when_moving_faster():
     b = _brain()
     egg = b.egg
