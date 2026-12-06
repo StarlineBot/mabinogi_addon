@@ -5974,3 +5974,4 @@
 - 12-06 DEV 연기 바뀐 뒤 2배속 반영(188c3c66·main eff5ffad, QA로) — SMOKE_AFTER_SPEED 2.0, 12장부터 배속이라 연기 끝 1.50초.
 - 12-06 QA 연기 2배속(188c3c66, main eff5ffad) 통과: test_berta_video·character 305 passed, 배포 검사 1143 passed. 재현(QA 시뮬): smoke_8 0.01·smoke_12(바꿈, wing_0) 0.17초·smoke_74 1.46·끝 1.51초. 남은 수정 없음 → 0.67.0 후보 verify-only run 47623966517(80ce0dbd) 시작.
   - (12-06) 후보 0.67.0 run 47623966517(80ce0dbd) 성공: request·regression·validate 통과, exe 343,765,245 B, Qt plugins 15, characters 198.2MB. 받기 안내(mabinogi_0.67.0_47623966517). 배포는 비요른까지.
+- 12-06 사용자 후보 47623966517 피드백 '베르타 앉기는 공중 앉기 아님 — 바닥으로, 꼬리가 작업 표시줄을 좀 가리면 좋음' → DEV. 원인: 앉기 장 바닥 선이 말린 꼬리 맨 아래 — 몸이 약 58 저장 px(≈24 논리 px) 떠 보임. 재현: crouch_56 바닥 512·몸 442~454·꼬리 487~511, rise_0 바닥 616·몸 546~557, crouch_30은 꼬리가 이미 바닥 아래 57(장마다 다름). 장마다 바닥 = 몸 맨 아래, 꼬리는 아래로, 창 아래 늘림.
