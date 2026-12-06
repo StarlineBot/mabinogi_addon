@@ -549,6 +549,9 @@ B = 1 / 12
 # 연기가 가장 짙은 24장에서 그림을 바꿈(사람 → 용 날갯짓, 바닥에서 용 → 서기). 연기는 Brain.smoke가 시각으로 고르고 창이 그 위에 그림.
 SMOKE = tuple(f"smoke_{i}" for i in range(8, 76, 2))   # 8장부터 연기가 보임(그 앞은 빈 화면 — 빌드가 안 만듦)
 SMOKE_SWAP_TIME = (12 - 8) / 2 * B   # 연기 첫 장 → 12장(섬광 가장 밝음, 두 장에 한 장 12fps) ≈ 0.17초 — 그동안만 그때 장(held), '펑 하면 바로'(사용자 12-06)
+SMOKE_AFTER_SPEED = 2.0   # 바꾼 뒤(12장부터) 연기 배속 — 장은 그대로 끝까지, 장마다 B / 이 값(사용자 12-06 '좀 더 빨리 사라져도')
+SMOKE_SWAP_INDEX = round(SMOKE_SWAP_TIME / B)
+SMOKE_END = SMOKE_SWAP_TIME + (len(SMOKE) - SMOKE_SWAP_INDEX) * B / SMOKE_AFTER_SPEED   # 연기 끝 ≈ 1.5초
 FLY_DESCENT = 70.0         # 용이 날갯짓하며 내려오는 빠르기(논리 px/초)
 GRAB_EASE = 0.25           # 끌기 잡는 자리를 알 위로 옮기는 시간 상수(초)
 DRAG_EGG_WAIT = 0.6        # (예전) 끌기 시작 때 알이 발치로 오는 걸 기다리는 최대 시간 — 12-05부터 기다리지 않음(drag_egg 안 씀)
@@ -1302,7 +1305,11 @@ class Brain:
         """지금 얹을 펑 연기 장(smoke_*) — 변신 시작부터 SMOKE 끝까지, 아니면 None(끌고 있으면 None)."""
         if self._smoke_t0 is None or self._dragging:
             return None
-        i = int((now - self._smoke_t0) / B)
+        dt = now - self._smoke_t0
+        if dt < SMOKE_SWAP_TIME:
+            i = int(dt / B)
+        else:   # 바꾼 뒤는 배속(SMOKE_AFTER_SPEED)
+            i = SMOKE_SWAP_INDEX + int((dt - SMOKE_SWAP_TIME) * SMOKE_AFTER_SPEED / B)
         if i >= len(SMOKE):
             self._smoke_t0 = None
             return None

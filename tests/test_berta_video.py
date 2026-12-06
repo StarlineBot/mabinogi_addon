@@ -387,7 +387,7 @@ def test_high_release_smoke_swaps_to_wing_flaps_down_then_smoke_back_to_stand():
     t = _run(b, t, t + br.SMOKE_SWAP_TIME + 0.06, step=0.02)
     assert b.state == "stand" and b.egg.visible                            # 짙을 때 서기 + 알 다시 보임
     assert b.egg.x == pytest.approx(b.pos[0] + b.egg.spot, abs=30)
-    t = _run(b, t, t + len(br.SMOKE) * br.B)
+    t = _run(b, t, t + br.SMOKE_END)
     assert b.smoke(t) is None
 
 
@@ -686,8 +686,12 @@ def test_smoke_plays_once_per_transform_and_not_while_dragging():
     t = _grab(b, 0.0)
     assert b.smoke(t) is None
     b.release(t)
-    seq = [b.smoke(t + br.B * (i + 0.5)) for i in range(len(br.SMOKE) + 2)]
-    assert seq[:len(br.SMOKE)] == list(br.SMOKE) and seq[-1] is None      # 12fps로 8~74 한 번
+    k = br.SMOKE_SWAP_INDEX
+    times = [br.B * (i + 0.5) for i in range(k)] + [br.SMOKE_SWAP_TIME + br.B / br.SMOKE_AFTER_SPEED * (i + 0.5) for i in range(len(br.SMOKE) - k)]
+    assert [b.smoke(t + x) for x in times] == list(br.SMOKE)                # 바꾸기 전 12fps, 바꾼 뒤(12장부터) 2배속 — 8~74 한 번
+    assert br.SMOKE[k] == "smoke_12" and br.SMOKE_AFTER_SPEED == 2.0
+    assert abs(br.SMOKE_END - 1.5) < 0.05 and b.smoke(t + br.SMOKE_END - 0.01) == "smoke_74"
+    assert b.smoke(t + br.SMOKE_END + 0.01) is None                         # 사용자 12-06 '좀 더 빨리 사라져도' — 2.83 → 1.5초
 
 
 def _tilts(wobble: bool, kind: str = "egg") -> list[float]:
