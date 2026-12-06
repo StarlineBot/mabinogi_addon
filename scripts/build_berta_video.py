@@ -8,7 +8,7 @@
 - 놓는 자리(anchors.json): 장 상자 아래 가운데 → 서 있기 발(영상 S) 기준 오프셋. R14 구석 앉기는 12~48번 동안 75 영상 px까지
   내려 그 뒤로 내린 채(R15는 내린 자리에서 시작 — 오프셋 없음).
 - 변신(사용자 12-06): 놓으면 그때 끌기 장 위에 펑 연기(smoke_* — P1)를 얹고 24장(가장 짙을 때) 용 날갯짓(wing_* — F2)으로 바꿈,
-  날갯짓하며 내려와 바닥에서 날개 접힌 장(wingCompact)에 오면 다시 연기 → 서기. 용 0장 꼬리 끝 = 발 높이, 연기 짙은 덩어리 아래 끝 = 발 밑(SMOKE_LIFT).
+  날갯짓하며 내려와 바닥에 닿으면 바로 다시 연기 → 서기. 용 0장 꼬리 끝 = 발 높이, 연기 구름 몸통 = 사람 키(SMOKE_H)·가운데가 몸 가운데.
 - frames.json: standH, drawScale(용 wing = DRAGON_SCALE), frameStep 2(QA 이웃 장 = 번호 차 2), grab(끌기 잡는 자리 = R12 95번 알 바로 위),
   eggSpot(끌기 시작 때 알이 가는 발치 오른쪽), extent(가장 큰 그림 — 창 크기), holdsEgg(이 세트 그림에 알 포함).
 - 알 단계 세트(기획 12-05 보탬): stages/<100|150|300>/ — 같은 장 이름, 폴더만 바꿈(character/egg_stages). 100·150은 build_stage(E5·E6·E12).
@@ -41,15 +41,12 @@ WING_H = 580.0               # 용 0장 알파 상자 키를 이 영상 px(R13 �
 SMOKE = "P1_펑연기"          # 가로 1280×720, 탁한 초록 배경(순초록 아님)
 SMOKE_BG = (59, 136, 3)      # P1 배경(BGR) — 연기는 무채색이라 초록 넘침(g − max(r, b))으로 알파를 풀고 색을 되돌림
 SMOKE_IDX = range(0, 76, 2)  # 72장 뒤 빈 화면
-SMOKE_SWAP = 24              # 바꾸는 장(가운데 꽉 차고 가장 짙을 때) — 앱 brain.SMOKE_SWAP_TIME = 이 장까지 시간
-SMOKE_SCALE = 2.3            # 저장 px / 영상 px — 덮기 검사(사람·부화 끌기 장 전부·접힌 날개 장)를 통과하는 가장 작은 값(2.2는 뿔 끝이 나옴, 기획 12-06 '필요한 최소')
+SMOKE_SWAP = 12              # 바꾸는 장(섬광이 가장 밝을 때 — '펑 하면 바로', 기획 12-06) — 앱 brain.SMOKE_SWAP_TIME = 이 장까지 시간
+SMOKE_SIZE_FRAME = 24        # 크기 잴 장(구름 몸통이 가장 짙고 꽉 찰 때 — 몸통 키 = SMOKE_H)
 SMOKE_EDGE = 40              # 위·아래 가장자리 알파 흐리게(36~68장 흩어지는 연기가 영상 끝에서 잘림)
 SMOKE_MARK = (1140, 560, 1195, 620)   # 오른쪽 아래 반짝이 워터마크(x0, y0, x1, y1) — 지움
-SMOKE_DENSE = 128            # 덮기 검사 연기 알파 — 바꾸는 장(알파>128)이 연기 알파>128 밖으로 나오면 안 됨(기획 12-06, QA 측정과 같은 기준)
-SMOKE_SLACK = 20             # 덮기 검사 허용 화소(저장 px — 가장자리 안티앨리어싱 몇 점)
-SMOKE_LIFT = -80.0           # 24장 구름 몸통(알파>230, 반짝이 별 빼고) 아래 끝 = 발 밑 80 저장 px — 몸통 아래가 울퉁불퉁해 옆쪽 발·꼬리 끝까지 덮는 값(덮기 검사)
-SMOKE_BELOW = 120            # 연기는 발 밑 이만큼까지(창을 그만큼 아래로 늘림 — frames.json below), 그 끝 SMOKE_FADE만 흐리고 자름
-SMOKE_FADE = 50              # 창 아래 끝 쪽 알파 흐림(공중 변신 때 연기에 곧은 잘린 선이 안 보이게) — 캐릭터 위는 안 흐림
+SMOKE_H = 585                # 24장 구름 몸통(알파>230, 반짝이 별 빼고) 키 = 서 있기 키(저장 px) — 사용자 12-06 '이렇게 클 이유가 없음', 사람 키 정도
+SMOKE_CENTER = 440          # 구름 몸통 가운데 = 발 위 이만큼 — 바뀌는 순간 사람 몸 가운데(발 위 235~300)와 1.5배 용 몸 가운데(발 위 400~625)가 모두 구름 몸통 안(안전 범위 392~492의 가운데, 기획 12-06)
 EVEN, ODD = range(0, 96, 2), range(1, 96, 2)
 # 앱 이름 앞부분 → (요청 폴더, 쓸 원본 장 번호)
 CLIPS = {
@@ -176,39 +173,6 @@ def sit_drop(index: int) -> float:
     return px * min(1.0, max(0.0, (index - a) / (b - a)))
 
 
-def uncovered(image: np.ndarray, anchor, scale: float, smoke_image: np.ndarray, smoke_anchor) -> int:
-    """그 장(알파>128)을 앱처럼 발 기준·drawScale로 놓았을 때 연기 장 짙은 덩어리(알파>SMOKE_DENSE) 밖으로 나오는 화소 수(저장 px).
-    앱 _frame_rect와 같은 자리: 가운데 − w·s/2 + dx·s, 발 − h·s + dy·s."""
-    def place(img, a, s):
-        h, w = img.shape[:2]
-        size = (max(1, round(w * s)), max(1, round(h * s)))
-        al = cv2.resize(img[..., 3], size, interpolation=cv2.INTER_AREA) if s != 1 else img[..., 3]
-        return al, round(-size[0] / 2 + a[0] * s), round(-size[1] + a[1] * s)
-    fa, fx, fy = place(image, anchor, scale)
-    sa, sx, sy = place(smoke_image, smoke_anchor, 1.0)
-    x0, y0 = min(fx, sx), min(fy, sy)
-    canvas = np.zeros((max(fy + fa.shape[0], sy + sa.shape[0]) - y0, max(fx + fa.shape[1], sx + sa.shape[1]) - x0), bool)
-    fig = canvas.copy()
-    fig[fy - y0:fy - y0 + fa.shape[0], fx - x0:fx - x0 + fa.shape[1]] = fa > 128
-    canvas[sy - y0:sy - y0 + sa.shape[0], sx - x0:sx - x0 + sa.shape[1]] = sa > SMOKE_DENSE
-    fig[-y0 + SMOKE_BELOW:] = False   # 창 아래 끝(발 밑 SMOKE_BELOW) 밑은 그려지지 않음
-    return int((fig & ~canvas).sum())
-
-
-def compact_wings(made: dict, anchors: dict, smoke_image: np.ndarray, smoke_anchor) -> list[int]:
-    """날개 접힌 장 = 연기 24장 짙은 덩어리가 다 덮는 wing 장(기획 12-06 — 바닥 변신은 이 장에서 연기 시작, frames.json wingCompact)."""
-    return [i for i in EVEN
-            if uncovered(made[f"wing_{i}"], anchors[f"wing_{i}"], DRAGON_SCALE, smoke_image, smoke_anchor) <= SMOKE_SLACK]
-
-
-def base_smoke(base) -> tuple[np.ndarray, tuple]:
-    """원본 폴더의 연기 바꾸는 장(smoke_24)과 기준점 — 단계 세트의 접힌 날개 장 계산용(연기는 원본에만 있음)."""
-    name = f"smoke_{SMOKE_SWAP}"
-    image = cv2.imdecode(np.fromfile(str(base / f"{name}.webp"), np.uint8), cv2.IMREAD_UNCHANGED)
-    table = json.loads((base / "anchors.json").read_text(encoding="utf-8"))
-    return image, tuple(table.get(name, (0, 0)))
-
-
 def wing(folder: str, made: dict, anchors: dict) -> None:
     """용 날갯짓 F2 한 판 → wing_0~94(짝수, 0 → 95 반복). 판마다 0장 용 키가 달라(F2-1은 0.6배로 넣은 판) 0장 알파 상자 키가
     WING_H 영상 px가 되게 배율을 맞춤(앱 drawScale wing = DRAGON_SCALE). 놓는 자리 = 0장 알파 상자 아래 가운데가 발."""
@@ -240,29 +204,30 @@ def key_smoke(frame: np.ndarray) -> np.ndarray:
 
 
 def smoke(made: dict, anchors: dict) -> None:
-    """펑 연기 smoke_8~74 — 24장 짙은 덩어리 아래 끝 가운데가 발 위 SMOKE_LIFT(발 밑). 발 밑 SMOKE_BELOW까지만 남기고
-    그 끝 SMOKE_FADE를 흐려 자름(창은 frames.json below만큼 아래로 늘어 다 담음)."""
+    """펑 연기 smoke_8~74 — 24장 구름 몸통(알파>230 가장 큰 덩어리) 키가 SMOKE_H가 되게 줄이고, 몸통 가운데를 발 위 SMOKE_CENTER
+    (몸 가운데)에 둠. 흩어지는 조각까지 장 전체를 창이 담음(자르기·끝 흐림 없음 — 영상 위·아래 끝 SMOKE_EDGE 흐림만)."""
     raw = read_video(SMOKE)
     frames = {i: key_smoke(raw[i]) for i in SMOKE_IDX}
     frames = {i: f for i, f in frames.items() if (f[..., 3] > 16).sum() > 50}   # 빈 화면(시작 전·끝) 장은 없음 = 앱이 안 그림
     box = union(frames.values())
-    m = (frames[SMOKE_SWAP][..., 3] > 230).astype(np.uint8)
+    ys, xs = np.nonzero(smoke_body(frames[SMOKE_SIZE_FRAME]))
+    scale = SMOKE_H / (ys.max() - ys.min() + 1)
+    rx, ry = rel(((xs.min() + xs.max()) / 2, (ys.min() + ys.max()) / 2), box, scale)
+    a = (round(-rx), round(-SMOKE_CENTER - ry))
+    for i, image in frames.items():   # 장마다 그림 있는 데(알파>0)만 + 투명 1px — 미리 읽기 메모리·디코드 줄임(QA 12-06), 기준점은 그만큼 옮김
+        image = crop(image, box, scale)
+        h, w = image.shape[:2]
+        ys, xs = np.nonzero(image[..., 3])
+        x0, y0, x1, y1 = (int(v) for v in (max(0, xs.min() - 1), max(0, ys.min() - 1), min(w, xs.max() + 2), min(h, ys.max() + 2)))
+        made[f"smoke_{i}"] = image[y0:y1, x0:x1]
+        anchors[f"smoke_{i}"] = (round(a[0] + x0 + (x1 - x0) / 2 - w / 2), a[1] + y1 - h)
+
+
+def smoke_body(image: np.ndarray) -> np.ndarray:
+    """연기 장의 구름 몸통(알파>230 가장 큰 연결 덩어리 — 떨어진 반짝이 별은 빼고) 마스크."""
+    m = (image[..., 3] > 230).astype(np.uint8)
     _n, labels, stats, _c = cv2.connectedComponentsWithStats(m)
-    body = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))    # 구름 몸통(떨어진 반짝이 별은 빼고)
-    ys, xs = np.nonzero(labels == body)
-    bottom = ((xs.min() + xs.max()) / 2, float(ys.max()))
-    rx, ry = rel(bottom, box, SMOKE_SCALE)
-    a = (-rx, -SMOKE_LIFT - ry)
-    for i, image in frames.items():
-        out = crop(image, box, SMOKE_SCALE)
-        h, dy = out.shape[0], round(a[1])
-        cut = max(0, dy - SMOKE_BELOW)                     # 발 밑 SMOKE_BELOW보다 아래 줄은 버림(창 밖)
-        out = out[:h - cut].copy()
-        depth = np.arange(h - cut) - h + dy                # 그 줄의 발 밑 깊이(저장 px, 위는 음수)
-        out[..., 3] = (out[..., 3] * np.clip((SMOKE_BELOW - depth) / SMOKE_FADE, 0, 1)[:, None]).astype(np.uint8)
-        out[out[..., 3] == 0, :3] = 0
-        made[f"smoke_{i}"] = out
-        anchors[f"smoke_{i}"] = (round(a[0]), dy - cut)
+    return labels == 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
 
 
 def build(out=None) -> dict:
@@ -287,8 +252,6 @@ def build(out=None) -> dict:
             anchors[f"{prefix}_{i}"] = (round(ax), round(ay + drop))
     wing(WING[""], made, anchors)          # 용 날갯짓(F2-0) — 0장 꼬리 끝이 발 높이(바닥에 닿으면 연기 → 서기)
     smoke(made, anchors)                   # 펑 연기(P1) — 단계와 상관없이 하나
-    swap = f"smoke_{SMOKE_SWAP}"
-    compact = compact_wings(made, anchors, made[swap], anchors[swap])
     # 말하기 — 영상 크기에서 입 합성 뒤 R8 상자째
     talk = [key(f) for f in read_video(TALK)]
     body = talk[TALK_BODY]
@@ -317,18 +280,20 @@ def build(out=None) -> dict:
     a12 = anchors["drag_94"]
     grab = tuple(a12[j] + rel(GRAB, bd)[j] for j in (0, 1))
     s = DRAGON_SCALE
-    # 창 크기: 그리는 모든 장의 알파 상자(그리기 배율 포함) — 발 기준 가로 절반·위로
-    half, up = 0.0, 0.0
+    # 창 크기: 그리는 모든 장의 알파 상자(그리기 배율 포함) — 발 기준 가로 절반·위로. 연기는 장 전체(잘림 없이), below = 발 밑
+    half, up, below = 0.0, 0.0, 0.0
     for name, image in made.items():
         prefix = name.rsplit("_", 1)[0]
         if prefix in EGG_CLIPS:
             continue
         k = s if prefix in DRAGON else 1.0
         h, w = image.shape[:2]
-        bx0, by0, bx1, _ = bbox(image)
+        bx0, by0, bx1, _ = (0, 0, w, h) if prefix == "smoke" else bbox(image)
         ax, ay = anchors.get(name, (0, 0))
         half = max(half, abs((bx0 - w / 2 + ax) * k), abs((bx1 - w / 2 + ax) * k))
         up = max(up, (h - by0 - ay) * k)
+        if prefix == "smoke":
+            below = max(below, ay)
     half = max(half, EGG_SPOT * K + egg_extent)
     for old in [*dest.glob("*.png"), *dest.glob("*.webp")]:
         if old.name not in KEEP:
@@ -348,8 +313,7 @@ def build(out=None) -> dict:
         "grab": [round(v, 1) for v in grab],
         "eggSpot": round(EGG_SPOT * K, 1),
         "extent": [round(half, 1), round(up, 1)],
-        "wingCompact": compact,
-        "below": SMOKE_BELOW,   # 창을 발 밑 이만큼(저장 px) 늘림 — 연기 아래쪽을 잘린 선 없이 담음
+        "below": round(below, 1),   # 창을 발 밑 이만큼(저장 px) 늘림 — 연기 장 전체(흩어지는 조각까지)를 잘림 없이 담음
         "holdsEgg": True,   # 끌기·용·펑 앞부분 그림에 알이 들어 있음 → 그동안 따라다니는 알 숨김(character/egg_stages)
     }
     (dest / "frames.json").write_text(json.dumps(meta, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -401,7 +365,6 @@ def build_hatched(base=None) -> dict:
     for i in HATCHED["hdrag"][1]:
         anchors[f"hdrag_{i}"] = (round(ad[0]), round(ad[1]))
     wing(WING[HATCH], made, anchors)
-    compact = compact_wings(made, anchors, *base_smoke(base))
     a12 = anchors["hdrag_94"]
     grab = tuple(a12[j] + rel(GRAB0, boxes["hdrag"])[j] for j in (0, 1))
     half, up = _extent(made, anchors)
@@ -420,7 +383,7 @@ def build_hatched(base=None) -> dict:
     _write(dest, made)
     table = {n: list(v) for n, v in sorted(anchors.items())}   # 단계 세트 — (0, 0)까지 모두(egg_stages.anchors_over)
     (dest / "anchors.json").write_text(json.dumps(table, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    meta = {"holdsEgg": False, "anims": "hatched", "wingCompact": compact,
+    meta = {"holdsEgg": False, "anims": "hatched",
             "grab": [round(v, 1) for v in grab], "extent": [round(half, 1), round(up, 1)]}
     (dest / "frames.json").write_text(json.dumps(meta, ensure_ascii=False) + "\n", encoding="utf-8")
     print("베르타 ♥300", len(made), meta)
@@ -472,7 +435,6 @@ def build_stage(stage: str, base=None) -> dict:
                 made[f"{prefix}_{i}"] = crop(frames[i], box, scale)
                 anchors[f"{prefix}_{i}"] = (round(a[0]), round(a[1]))
     wing(WING[stage], made, anchors)
-    meta["wingCompact"] = compact_wings(made, anchors, *base_smoke(base))
     if stage in STAGE_HOP:
         meta["eggHop"] = STAGE_HOP[stage]
     half, up = _extent({n: v for n, v in made.items() if n.startswith("wing_")}, anchors)

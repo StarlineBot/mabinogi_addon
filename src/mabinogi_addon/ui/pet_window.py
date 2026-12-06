@@ -49,6 +49,7 @@ BLOCK_CHECK = 1.0            # 보이는 게임 화면(진짜 창모드) 다시 
 LAZY_OVER = 150      # 이보다 장이 많은 캐릭터(Starline 영상판 350장, 11-27)는 늘 쓰는 장만 미리 읽고 나머지는 그때그때
 LAZY_KEEP = 40       # 화면 크기로 줄인 장을 늘 쓰는 동작 말고 이만큼만 들고 있음(한 동작 30장 + 여유)
 LAZY_ORIGINALS = 6   # 원본(저장 크기) 장은 줄이는 동안만 — 원본 크기 그림(Starline 서기 키 약 520, 11-27)은 장당 약 0.7MB
+WARM_WINGS = 6       # 변신 미리 읽기: 연기 전부 + 용 날갯짓 첫 장 몇 장(QA 12-06 — 연기 첫 그리기 65~87ms/장이 놓는 순간 렉)
 PINNED = ("stand", "walk", "talk", "talk_end", "egg_hop", "egg_settle", "egg_stop")   # 화면용 장을 늘 들고 있는 동작(알은 늘 보임)
 
 
@@ -253,8 +254,6 @@ def _extra(base) -> dict:
         out["eggSpot"] = float(raw["eggSpot"])
     if isinstance(raw.get("eggHop"), list):   # 알 단계 세트 뜀 고리 장 [첫, 끝](egg.hop_frames)
         out["eggHop"] = list(raw["eggHop"])
-    if isinstance(raw.get("wingCompact"), list):   # 날개 접힌 wing 장 번호(바닥 변신 시작 장 — brain.wing_compact)
-        out["wingCompact"] = [v for v in raw["wingCompact"] if isinstance(v, int) and not isinstance(v, bool)]
     return out
 
 
@@ -395,6 +394,9 @@ class PetWindow(QWidget):
         self._shown = None            # 마지막으로 그린 것(프레임·위치·말풍선) — 같으면 다시 안 그림(CPU)
         self._cur_name: str | None = None
         self._scaled: OrderedDict[str, QImage] = OrderedDict()   # 화면 크기로 줄인 장(그때그때 읽는 캐릭터는 최근 것만)
+        self._warm: set[str] = set()   # 변신에 쓸 장(끌기 중 미리 줄여 둠 — 변신이 끝날 때까지 안 버림)
+        self._warm_jobs: dict = {}      # 이름 → 백그라운드 줄이기(Future)
+        self._warm_pool = None
         self._tops: dict[str, float] = {}   # 장 이름 → 맨 윗 알파 줄(저장 px) — 놓는 순간 머리끝 맞춤
         self._follower: FollowerWindow | None = None   # 따라다니는 그림이 펫 창 밖일 때(부화 뒤 끌기 — 바닥에서 기다림)
         self._timer = QTimer(self)
@@ -414,8 +416,6 @@ class PetWindow(QWidget):
         extra, k = getattr(self.frames, "extra", {}), self._k()
         if "grab" in extra:
             self.brain.grab_target = (extra["grab"][0] * k, extra["grab"][1] * k)
-        if extra.get("wingCompact"):
-            self.brain.wing_compact = frozenset(f"wing_{i}" for i in extra["wingCompact"])
         egg = self.brain.egg
         if egg is not None:
             if "eggSpot" in extra:
@@ -440,9 +440,17 @@ class PetWindow(QWidget):
 
     def stop(self) -> None:
         self._timer.stop()
+        self._end_warm()
         self.hide()
         if self._follower is not None:
             self._follower.hide()
+
+    def closeEvent(self, event) -> None:  # noqa: N802
+        self._end_warm()
+        if self._warm_pool is not None:
+            self._warm_pool.shutdown(wait=False, cancel_futures=True)
+            self._warm_pool = None
+        super().closeEvent(event)
 
     def say(self, line, mood: str = "normal", more: bool = False, note: str = "") -> None:
         """말풍선 — 글자가 한 자씩 나오고(TYPE_SECONDS), 서 있으면 그동안 말하기 그림(분위기별).
@@ -547,6 +555,7 @@ class PetWindow(QWidget):
             front, blocked = True, self._roam_blocked
             self.brain.boss = False
         events = self.brain.tick(now, front, blocked)
+        self._warm_step(now)
         self._probe_step(now)
         if self._bubble and now >= self._bubble[2]:
             self._bubble = None
@@ -708,26 +717,73 @@ class PetWindow(QWidget):
             self.move(*target)
 
     def _image(self, name: str) -> QImage | None:
-        """그 프레임을 화면 크기(키 190, 화면 배율 반영)로 한 번만 줄여 둔다 — 그릴 때마다 줄이지 않게."""
+        """그 프레임을 화면 크기(키 190, 화면 배율 반영)로 한 번만 줄여 둔다 — 그릴 때마다 줄이지 않게.
+        줄인 장이 있으면 원본을 꺼내지 않음(그때그때 읽는 캐릭터는 원본을 최근 몇 장만 들고 있어 꺼내면 다시 디코드 — QA 12-06 렉)."""
+        cached = self._scaled.get(name)
+        if cached is not None:
+            self._scaled.move_to_end(name)
+            return cached
         image = self.frames.get(name)
         if image is None:
             return None
-        cached = self._scaled.get(name)
-        if cached is None:
-            dpr = max(1.0, self.devicePixelRatioF())
-            k = self._k() * dpr * self._scale_of(name)
-            cached = image.scaled(round(image.width() * k), round(image.height() * k),
-                                  Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
-            cached.setDevicePixelRatio(dpr)
-            self._scaled[name] = cached
-            pinned = getattr(self.frames, "pinned", None)
-            if pinned is not None:   # LazyFrames — 늘 쓰는 장 말고는 최근 LAZY_KEEP장만
-                extra = [n for n in self._scaled if n not in pinned]
-                for old in extra[:max(0, len(extra) - LAZY_KEEP)]:
-                    del self._scaled[old]
-        else:
-            self._scaled.move_to_end(name)
+        cached = self._scale_image(image, name, max(1.0, self.devicePixelRatioF()))
+        self._scaled[name] = cached
+        self._trim()
         return cached
+
+    def _scale_image(self, image: QImage, name: str, dpr: float) -> QImage:
+        k = self._k() * dpr * self._scale_of(name)
+        out = image.scaled(round(image.width() * k), round(image.height() * k),
+                           Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
+        out.setDevicePixelRatio(dpr)
+        return out
+
+    def _trim(self) -> None:
+        pinned = getattr(self.frames, "pinned", None)
+        if pinned is not None:   # LazyFrames — 늘 쓰는 장·변신 미리 읽은 장 말고는 최근 LAZY_KEEP장만
+            extra = [n for n in self._scaled if n not in pinned and n not in self._warm]
+            for old in extra[:max(0, len(extra) - LAZY_KEEP)]:
+                del self._scaled[old]
+
+    # ---- 변신 미리 읽기(베르타) ----------------------------------------------------------------------
+    def _warm_names(self) -> list[str]:
+        anims = self.brain.profile.anims
+        if "fly_loop" not in anims or not isinstance(self.frames, LazyFrames):
+            return []
+        wings = list(dict.fromkeys(anims["fly_loop"][0]))[:WARM_WINGS]
+        return [n for n in (*brain_mod.SMOKE, *wings) if n in self.frames]
+
+    def _warm_step(self, now: float) -> None:
+        """끄는 동안 변신 장(연기 전부 + 날갯짓 첫 장)을 백그라운드 스레드에서 읽고 줄여 둠 → 놓는 순간 디코드 없음(QA 12-06).
+        변신이 끝나면(연기 없음·날기 아님) 붙잡은 것을 풀어 보통 캐시처럼 버림."""
+        b = self.brain
+        if b.state in ("drag", "drag_egg") and b.dragging() and not self._warm:
+            self._warm = set(self._warm_names())
+            if self._warm:
+                from concurrent.futures import ThreadPoolExecutor
+                self._warm_pool = self._warm_pool or ThreadPoolExecutor(max_workers=1, thread_name_prefix="pet-warm")
+                dpr = max(1.0, self.devicePixelRatioF())
+                for name in [n for n in self._warm_names() if n not in self._scaled]:
+                    self._warm_jobs[name] = self._warm_pool.submit(self._warm_one, name, dpr)
+        for name, job in list(self._warm_jobs.items()):
+            if job.done():
+                del self._warm_jobs[name]
+                image = None if job.cancelled() or job.exception() else job.result()
+                if image is not None and name in self._warm and name not in self._scaled:
+                    self._scaled[name] = image
+        if self._warm and b.state not in ("drag", "drag_egg", "fly", "fly_loop", "poof") and b.smoke(now) is None:
+            self._end_warm()
+
+    def _warm_one(self, name: str, dpr: float) -> QImage | None:
+        image = self.frames._read(name)   # 원본은 캐시에 안 남김(줄인 장만)
+        return None if image is None else self._scale_image(image, name, dpr)
+
+    def _end_warm(self) -> None:
+        for job in self._warm_jobs.values():
+            job.cancel()
+        self._warm_jobs.clear()
+        self._warm.clear()
+        self._trim()
 
     # ---- 그리기 ------------------------------------------------------------------------------
     def _k(self) -> float:
@@ -803,7 +859,9 @@ class PetWindow(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-        self._paint_egg(p, now)
+        egg_front = self._egg_in_front()
+        if not egg_front:
+            self._paint_egg(p, now)
         if image is not None:
             lift = self.brain.float_offset(now)   # 레나 앉아 떠 있기(마법) — 그림·클릭 판정 같이 위로
             self._sprite = self._rect(name).translated(0, lift)
@@ -821,6 +879,8 @@ class PetWindow(QWidget):
                 else:
                     p.drawImage(rect, small)
             p.setOpacity(1.0)
+            if egg_front:
+                self._paint_egg(p, now)
             self._paint_smoke(p, now)
             rect = self._sprite
             if self.brain.zzz():
@@ -874,6 +934,11 @@ class PetWindow(QWidget):
         rect = self.egg_rect(now)
         self._follower.show_at(self.x() + rect.left(), self.y() + rect.top(), rect.width(), rect.height(),
                                self._image(egg.frame(now)), egg.facing_left, egg.tilt(now))
+
+    def _egg_in_front(self) -> bool:
+        """구석에 앉기·앉아 있기·일어나기 동안은 알을 캐릭터 앞에 — 앉은 그림의 꼬리가 몸 오른쪽으로 뻗어
+        왼쪽 구석에선 알(몸 오른쪽)을 덮음(QA 12-06). 평소엔 뒤에."""
+        return self.brain.egg is not None and self.brain.state in (*self.brain.profile.sitting, "rise")
 
     def _paint_egg(self, p: QPainter, now: float) -> None:
         """따라다니는 알(베르타) — 베르타 뒤에, 가는 쪽으로 좌우 뒤집어. ♥50부터 가끔 바닥 가운데를 축으로 톡톡 기울임.
