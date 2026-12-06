@@ -167,6 +167,7 @@ class Profile:
     walk_speed: float = WALK_SPEED        # 걷는 빠르기(논리 px/초) — 걷기 그림 한 바퀴 거리에 맞춤
     talk_sets: tuple = ()                 # 말하기 그림 벌(아리아는 A·B — 말 한 번마다 무작위)
     pet_shake: bool = False               # 쓰다듬기 참는 중 좌우 1px 떨림(레나)
+    pet_finish: bool = False              # 쓰다듬기 끝(pet_out = 한 회차 전체)을 지금 반복 장부터 이어 끝까지(베르타 R10-3 — 기획 12-06)
     rare_extra: str | None = None         # 드문 기본 동작(게임 밖 서 있기에서 3~6분에 한 번, 1바퀴)
     rare_gap: tuple[float, float] = RARE_GAP
     rare_say: tuple[int, str] | None = None   # 드문 동작 그 프레임에서 말풍선 상황(Starline 재채기 4번 '누가 내 욕하나?')
@@ -578,7 +579,6 @@ def _r2(a: int, b: int) -> tuple[int, ...]:
     return (*range(a, b + 1, 2), *range(b - 2, a, -2))
 
 
-PET_HOLD = 72   # 쓰다듬는 동안 머무는 R10 장 — 70~72 중 빛 조각이 가장 적음(12-06)
 
 BERTA_ANIMS = {
     "stand": (*_b("stand", _r2(0, 94)), True),          # R1 왕복(끝 → 처음 2px 차)
@@ -588,9 +588,10 @@ BERTA_ANIMS = {
     "stretch": (*_b("stretch", range(0, 96, 2)), False),
     "surprise": (*_b("surprise", range(0, 96, 2)), False),   # R7
     "alert": (*_b("alert", range(0, 96, 2)), False),         # R9 알림 말하기
-    "pet_in": (*_b("pet", range(0, 74, 2)), False),          # R10 눈 감음 → 빛이 퍼짐(30→72 앞으로 한 번, 사용자 12-06 '한 번 틀고 멈춤')
-    "pet_loop": (*_b("pet", (PET_HOLD,)), True),             # 72장에 머무름(왕복하면 빛이 되돌아가 보여 어색 — 12-06)
-    "pet_out": (*_b("pet", range(PET_HOLD + 2, 96, 2)), False),   # 눈 뜨며 끝
+    # R10-3 살랑(사용자 12-06 '쓰다듬기는 원본으로' — 기획): 0 → 94 앞으로만 반복(94 → 0 이음), 손 떼면 그 회차를 94까지 → 서기
+    "pet_in": (*_b("pet", range(0, 12, 2)), False),         # 알아채는 앞부분(0.5초) — 대사는 pet_loop부터
+    "pet_loop": (*_b("pet", (*range(12, 96, 2), *range(0, 12, 2))), True),
+    "pet_out": (*_b("pet", range(0, 96, 2)), False),         # pet_finish — 지금 장부터 이어서
     "drag_egg": (("stand_0",), (1.0,), True),                # (예전) 알이 발치로 오는 동안 서 있기 — 12-05부터 안 씀
     "drag_in": (*_fast("drag", 44), False),                  # R12 알이 떠서 품으로·몸이 떠오름 — 빠르게 한 번(DRAG_IN_TIME)
     "drag": (*_b("drag", _r2(46, 94)), True),                # 품에 안고 떠서 왕복
@@ -612,7 +613,7 @@ BERTA = Profile(BERTA_ANIMS,
                  "stretch": "stand", "fly": "fly_loop", "poof": "stand"},
                 ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="cross", idle_variants=("cross2", "stretch"),
                 idle_laps=(1, 1), walk_speed=BERTA_WALK_SPEED, talk_sets=BERTA_TALK, notice_holds=True,
-                scale=BERTA_V_SCALE, egg=True)
+                scale=BERTA_V_SCALE, egg=True, pet_finish=True)
 # ♥300 부화 뒤(기획 12-05 — 새캐릭터_SD.md '알 없는 판 장 번호', stages/300 세트, scripts/build_berta_video HATCHED):
 # 끌기만 알 없는 판(hdrag). 용 날갯짓은 같은 이름 wing_*(stages/300 = F2-3 빈손 용), 연기·흐름은 알 판과 같음.
 BERTA_HATCHED = replace(BERTA, anims={
@@ -1124,7 +1125,12 @@ class Brain:
             self._schedule_extra(now)
         if self.state == "pet_loop" and now - self._last_rub > RUB_STOP:
             self._pet_during_at = 0.0   # 멈추면 미뤄 둔 쓰다듬는 중 대사 없이 끝 대사만
+            current = self.frame(now)
             self._go("pet_out", now)
+            out = self._anim("pet_out")[0]
+            if self.profile.pet_finish and current in out:   # 그 회차를 끊지 않고 지금 장부터 끝까지(0장 = 막 한 바퀴 끝 → 끝 장만)
+                i = out.index(current) or len(out) - 1
+                self._t0 = now - sum(self._anim("pet_out")[1][:i]) - 1e-6   # 소수 오차로 앞 장이 한 번 더 보이지 않게
             events.append(("say", "pet_end"))
             events.append(("pet_done",))
             return events

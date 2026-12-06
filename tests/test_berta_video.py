@@ -77,8 +77,8 @@ def test_ping_pong_ranges():
     assert idx("drag_in") == list(range(0, 46, 2))
     assert sum(P.anims["drag_in"][1]) == pytest.approx(br.DRAG_IN_TIME) and br.DRAG_IN_TIME <= 0.5   # 빠르게(12-05)
     assert idx("fly_loop") == list(range(0, 96, 2))                               # F2 날갯짓 0~94 반복(94 → 0 이어짐)
-    assert idx("pet_in") == list(range(0, 74, 2)) and idx("pet_loop") == [br.PET_HOLD] == [72]   # 한 번 틀고 72장에 머무름(12-06)
-    assert idx("pet_out") == list(range(74, 96, 2))
+    assert idx("pet_in") == list(range(0, 12, 2)) and idx("pet_loop") == [*range(12, 96, 2), *range(0, 12, 2)]    # R10-3 0 → 94 앞으로만 반복(12-06 '원본으로')
+    assert idx("pet_out") == list(range(0, 96, 2)) and P.pet_finish                 # 손 떼면 지금 장부터 94까지
     assert P.anims["stand"][2] and P.anims["drag"][2] and P.anims["fly_loop"][2] and not P.anims["fly"][2]
     assert P.next_map["fly"] == "fly_loop" and P.next_map["poof"] == "stand"
 
@@ -1082,30 +1082,35 @@ def test_berta_voice_loudness_matches_other_packs():
 
 
 @pytest.mark.parametrize("profile", [P, H], ids=["egg", "hatched"])
-def test_petting_plays_forward_once_and_holds_frame_72(profile):
-    """사용자 12-06 '재생 후 역재생처럼 빛이 퍼졌다 돌아옴 어색' → 한 번 틀고 멈춤: 쓰다듬기 시작~끝 장 번호가 늘 증가(머무름 제외)."""
+@pytest.mark.parametrize("rub", [2.0, 6.0])
+def test_petting_loops_forward_and_finishes_the_round(profile, rub):
+    """사용자 12-06 '쓰다듬기는 원본으로'(R10-3) → 쓰다듬는 동안 0 → 94 앞으로만 반복(94 → 0 이음), 손 떼면 그 회차를 끊지 않고
+    94까지 이어 재생한 뒤 서기(94 = 서 있기 그림). 장 번호는 +2씩만(되감기·건너뛰기 없음)."""
     b = br.Brain(br.Floor(0, 3000, 900), rng=random.Random(1), profile=profile)
     b.pos = (1500.0, 900.0)
     b.state = "stand"
-    t, x = 1.0, 1500.0
+    t = 1.0
     while b.state != "pet_in" and t < 5:
-        t += 0.05
-        x = 1500.0 + (40 if int(t * 10) % 2 else -40)
-        b.hover(t, x, True)
+        t += 0.02
+        b.hover(t, 1500.0 + (40 if int(t * 10) % 2 else -40), True)
         b.tick(t, False)
     assert b.state == "pet_in"
-    seq = []
-    end = t + 6.0   # 문지르기 6초 뒤 손 뗌
-    while t < end + 6 and b.state in ("pet_in", "pet_loop", "pet_out") or t < end:
-        t += 0.05
+    seq, states = [], []
+    end = t + rub
+    while t < end or b.state in ("pet_in", "pet_loop", "pet_out"):
+        t += 0.02
         if t < end:
             b.hover(t, 1500.0 + (40 if int(t * 10) % 2 else -40), True)
-        name = b.frame(t)
         b.tick(t, False)
-        if name.startswith("pet_"):
+        name = b.frame(t)
+        if name.startswith("pet_") and (not seq or seq[-1] != int(name.rsplit("_", 1)[1])):
             seq.append(int(name.rsplit("_", 1)[1]))
-    assert seq and seq == sorted(seq)                      # 거꾸로 가는 구간 없음
-    assert seq.count(72) > 10 and seq[-1] == 94           # 문지르는 동안 72에 머물고, 눈 뜨며 끝
+            states.append(b.state)
+        assert t < end + 10
+    steps = [(y - x) % 96 for x, y in zip(seq, seq[1:])]
+    assert set(steps) == {2}, (seq, steps)                         # 앞으로 한 장씩만(94 → 0 이음 포함)
+    assert seq[-1] == 94 and b.state == "stand"
+    assert "pet_out" in states and seq.count(0) == 1 + (rub > 4.0)   # 6초면 한 바퀴(4초) 넘게 돌아 0장을 다시 지남
 
 
 @pytest.mark.parametrize("x, side", [(150.0, 75.0), (2850.0, -75.0)], ids=["left_corner", "right_corner"])
@@ -1253,3 +1258,13 @@ def test_dragon_poofs_when_feet_touch_the_floor(app, stage, profile):
         assert tail_y >= b.floor.y - 4 or lifted > 0
     finally:
         w.close()
+
+
+def test_pet_frames_are_the_r10_3_set_only():
+    """기획 12-06(R10-3 살랑): pet_0 ~ pet_94 짝수 48장만 있고(이전 판 장 번호가 남지 않음) 장마다 앵커가 있음."""
+    from scripts import build_berta_video as bv
+    assert bv.CLIPS["pet"][0] == "R10-3_쓰다듬기_살랑"
+    names = {p.stem for p in DIR.glob("pet_*.webp")}
+    assert names == {f"pet_{i}" for i in range(0, 96, 2)}
+    anchors = json.loads((DIR / "anchors.json").read_text(encoding="utf-8"))
+    assert names <= set(anchors)
