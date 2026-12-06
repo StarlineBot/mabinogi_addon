@@ -2,8 +2,9 @@
 
 코드 → 런타임 동작 → 시스템 영향
 - 호감도 구간(0·50 / 100 / 150 / 300)마다 알이 나오는 영상(R5·R6·R12·R13·R17)을 다른 폴더 그림으로 갈아 끼운다.
-  ♥100·♥150 세트는 원본 영상 알에만 금 무늬를 입힌 것이라 장 이름·장 수·anchors가 원본과 같음 → 장 이름 표를 함께 쓰고
-  그 폴더에 있는 장만 원본 대신 읽는다(없는 장은 원본). 단계 폴더가 아직 없으면 앞 단계 세트.
+  ♥100·♥150 세트(E5·E6·E12 — 금 간 알·빛 새는 알)는 원본과 같은 카메라·장 번호라 장 이름 표를 함께 쓰고, 그 폴더에 있는
+  장만 원본 대신 읽는다(놓는 자리는 세트 anchors.json). 세트에 없는 장은 아래 단계 세트(chain), 그래도 없으면 원본.
+  알 뜀 고리 장은 세트 frames.json eggHop(영상마다 뜀 위치가 달라서 — egg.Egg.hop).
 - ♥300(부화, scripts/build_berta_video build_hatched): 따라다니는 그림 = 새끼 용(baby_* — N3 날갯짓, egg.py kind baby),
   끌기·놓기 = 알 없는 판(hdrag·hfly·hpoof — 장 구간이 달라 이름 따로, frames.json anims "hatched" → brain.BERTA_HATCHED).
   holdsEgg false → 끌기·용 동안에도 새끼 용을 숨기지 않고 그 자리 공중에서 기다림. grab·release·extent도 이 세트 값.
@@ -29,6 +30,19 @@ def set_dir(folder: str, stage: int, root: Path | None = None) -> Path | None:
         if (base / str(s)).is_dir():
             return base / str(s)
     return None
+
+
+def chain(chosen: Path | None) -> list[Path]:
+    """고른 세트 + 그보다 낮은 단계 세트 폴더(높은 것부터) — 고른 세트에 없는 장·놓는 자리·frames.json 값은 바로 아래 세트에서
+    (기획 12-06: ♥150 알 통통 E5-2가 아직이면 ♥100 세트 알), 어디에도 없으면 원본."""
+    if chosen is None:
+        return []
+    out = [chosen]
+    if chosen.name.isdigit():
+        for s in sorted((s for s in SETS.get(chosen.parent.parent.name, ()) if s < int(chosen.name)), reverse=True):
+            if (chosen.parent / str(s)).is_dir():
+                out.append(chosen.parent / str(s))
+    return out
 
 
 def holds_egg(base: Path, chosen: Path | None) -> bool:
@@ -58,11 +72,17 @@ def variant(chosen: Path | None) -> str:
 
 
 def anchors_over(chosen: Path | None) -> dict[str, tuple[float, float]]:
-    """세트 폴더에 anchors.json이 있으면 그 장만 원본 놓는 자리 대신(알 없는 판이 자리가 다를 때) — 없으면 {}."""
-    if chosen is None:
-        return {}
+    """세트 폴더(+ 아래 단계 세트, chain)에 anchors.json이 있으면 그 장만 원본 놓는 자리 대신 — 없으면 {}.
+    단계 세트 anchors.json은 그 세트에 있는 장을 (0, 0)까지 모두 적음(아래 세트 값이 잘못 남지 않게)."""
+    out: dict[str, tuple[float, float]] = {}
+    for where in reversed(chain(chosen)):
+        out.update(_anchors_in(where))
+    return out
+
+
+def _anchors_in(where: Path) -> dict[str, tuple[float, float]]:
     try:
-        raw = json.loads((chosen / "anchors.json").read_text(encoding="utf-8"))
+        raw = json.loads((where / "anchors.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
     out = {}

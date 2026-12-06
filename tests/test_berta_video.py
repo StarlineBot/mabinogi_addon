@@ -197,19 +197,20 @@ def test_egg_hops_while_walking_and_stops_when_standing():
     assert b.state == "stand" and b.egg.state == "stop" and b.egg.frame(t) == eg.REST
 
 
-def _egg_diff(a: str, b: str) -> float:
+def _egg_diff(a: str, b: str, where=None) -> float:
     """QA 12-06 기준: 알파 곱 RGB + 알파 평균 차(저장 장 그대로, 놓는 자리 anchors 반영)."""
     import cv2
     import numpy as np
 
     from mabinogi_addon.image_io import imread
-    anchors = json.loads((DIR / "anchors.json").read_text(encoding="utf-8"))
+    where = where or DIR
+    anchors = json.loads((where / "anchors.json").read_text(encoding="utf-8"))
 
     def load(name):
-        im = imread(DIR / f"{name}.webp", cv2.IMREAD_UNCHANGED).astype(np.float32)
+        im = imread(where / f"{name}.webp", cv2.IMREAD_UNCHANGED).astype(np.float32)
         al = im[..., 3:] / 255.0
         out = np.concatenate([im[..., :3] * al, im[..., 3:]], axis=2)
-        canvas = np.zeros((400, 400, 4), np.float32)
+        canvas = np.zeros((400, 400, 4), np.float32)   # 키 152 안팎 알 + 뜀 높이
         dx, dy = (round(v) for v in anchors.get(name, (0, 0)))
         h, w = out.shape[:2]
         x0, y0 = 200 - w // 2 + dx, 400 - h + dy
@@ -731,7 +732,7 @@ def _hmeta() -> dict:
 def test_hatched_set_is_chosen_at_300_only_and_swaps_drag_and_fly_table():
     from mabinogi_addon.character import egg_stages as es
     root = paths.resource_dir() / "characters"
-    assert es.set_dir("베르타", 150, root) is None and es.set_dir("베르타", 300, root) == HDIR   # 100·150은 아직 없음 → 원본
+    assert es.set_dir("베르타", 50, root) is None and es.set_dir("베르타", 300, root) == HDIR
     assert es.variant(HDIR) == "hatched" and es.holds_egg(DIR, HDIR) is False
     assert br.stage_profile("베르타", "hatched", P) is H and br.stage_profile("베르타", "", P) is P
     assert br.stage_profile("시엘", "hatched", br.CIEL) is br.CIEL
@@ -866,3 +867,94 @@ def test_hatched_window_uses_set_grab_and_holds_big_smoke(app):
 def test_qa_frame_check_passes_for_hatched_set():
     from scripts.qa_frame_check import check
     assert check("베르타", stage=300) == []
+
+
+# ---- ♥100·♥150 알 단계 세트(기획 12-06 — E5-1·E6-1·E12-1 금 간 알, E6-2·E12-2 빛 새는 알) ------------------------
+S100, S150 = DIR / "stages" / "100", DIR / "stages" / "150"
+
+
+def _names(where, prefix):
+    return {p.stem for p in where.glob(f"{prefix}_*.webp")}
+
+
+def test_stage_100_150_sets_have_same_frame_names_as_original():
+    """같은 카메라·장 번호 → 원본과 같은 이름 48장씩. 150 egg(E5-2)는 사용자 판단 대기라 없음(앱은 100 알)."""
+    for where, prefixes in ((S100, ("egg", "eggspin", "drag")), (S150, ("eggspin", "drag"))):
+        for prefix in prefixes:
+            assert _names(where, prefix) == _names(DIR, prefix) and len(_names(where, prefix)) == 48, (where.name, prefix)
+        anchors = json.loads((where / "anchors.json").read_text(encoding="utf-8"))
+        assert set(anchors) == {p.stem for p in where.glob("*.webp")}   # (0, 0)까지 모두 — 아래 세트 값이 남지 않게
+        meta = json.loads((where / "frames.json").read_text(encoding="utf-8"))
+        assert meta["holdsEgg"] is True and "anims" not in meta
+        for key in ("release", "grab"):   # 같은 카메라라 원본 값과 몇 px 안
+            assert all(abs(a - b) < 6 for a, b in zip(meta[key], _meta()[key])), (where.name, key, meta[key])
+    assert not _names(S150, "egg")
+    assert json.loads((S100 / "frames.json").read_text(encoding="utf-8"))["eggHop"] == [30, 44]
+
+
+def test_stage_150_falls_back_to_100_egg_then_original():
+    from mabinogi_addon.character import egg_stages as es
+    from mabinogi_addon.ui import pet_window as pw
+    root = paths.resource_dir() / "characters"
+    assert es.set_dir("베르타", 100, root) == S100 and es.set_dir("베르타", 150, root) == S150
+    assert es.chain(S150) == [S150, S100] and es.chain(S100) == [S100] and es.chain(None) == []
+    assert es.chain(HDIR) == [HDIR, S150, S100]
+    for stage, want in ((0, {"egg_30": DIR, "drag_46": DIR, "stand_0": DIR}),
+                        (100, {"egg_30": S100, "eggspin_0": S100, "drag_46": S100, "stand_0": DIR}),
+                        (150, {"egg_30": S100, "eggspin_0": S150, "drag_46": S150, "stand_0": DIR})):
+        frames = pw.load_frames("베르타", P, stage=stage)
+        for name, where in want.items():
+            assert frames._paths[name].parent == where, (stage, name)
+        anchors = json.loads(((want["drag_46"]) / "anchors.json").read_text(encoding="utf-8"))
+        assert frames._anchors["drag_46"] == tuple(float(v) for v in anchors["drag_46"]), stage
+        egg_where = want["egg_30"]
+        assert frames._anchors.get("egg_30") == tuple(float(v) for v in json.loads(
+            (egg_where / "anchors.json").read_text(encoding="utf-8"))["egg_30"]), stage
+        hop = frames.extra.get("eggHop")
+        assert (hop == [30, 44]) if stage else (hop is None), stage
+
+
+def test_egg_hop_follows_stage_set():
+    assert eg.hop_frames([30, 44]) == tuple(f"egg_{i}" for i in range(30, 46, 2))
+    for bad in (None, [30], [31, 44], [44, 30], [0, 96], [True, 44], "30,44"):
+        assert eg.hop_frames(bad) == eg.HOP, bad
+    egg = _brain().egg
+    egg.hop = eg.hop_frames([30, 44])
+    egg.state, egg._phase = "hop", eg.FRAME * 2.5
+    assert egg.frame(0.0) == "egg_34"
+    egg._land(0.0)
+    assert egg.state == "land"
+    egg.state, egg._phase = "hop", len(egg.hop) * eg.FRAME + 0.01   # 첫 장(바닥 30) → 바로 쉬는 장
+    egg._land(0.0)
+    assert egg.state == "stop" and egg.frame(0.0) == eg.REST
+
+
+def test_stage_100_hop_loop_joins_smoothly():
+    """E5-1 뜀 고리 30~44: 끝 → 처음·쉬는 장 → 첫 장·끝 → 쉬는 장 차가 뜀 안 이웃 장 최대보다 작음(egg.HOP과 같은 기준)."""
+    hop = eg.hop_frames([30, 44])
+    inner = max(_egg_diff(a, b, S100) for a, b in zip(hop, hop[1:]))
+    for a, b in ((hop[-1], hop[0]), (eg.REST, hop[0]), (hop[-1], eg.REST)):
+        assert _egg_diff(a, b, S100) < inner / 2, (a, b)
+
+
+@pytest.mark.parametrize("stage", [100, 150])
+def test_window_uses_stage_egg_hop(app, stage):
+    from mabinogi_addon.ui import pet_window as pw
+    b = _brain()
+    w = pw.PetWindow(b, pw.load_frames("베르타", P, stage=stage), "#888888")
+    try:
+        assert b.egg.hop == eg.hop_frames([30, 44]) and all(n in w.frames for n in b.egg.hop)
+    finally:
+        w.close()
+    c = _brain()
+    w = pw.PetWindow(c, pw.load_frames("베르타", P, stage=0), "#888888")
+    try:
+        assert c.egg.hop == eg.HOP
+    finally:
+        w.close()
+
+
+@pytest.mark.parametrize("stage", [100, 150])
+def test_qa_frame_check_passes_for_stage_sets(stage):
+    from scripts.qa_frame_check import check
+    assert check("베르타", stage=stage) == []

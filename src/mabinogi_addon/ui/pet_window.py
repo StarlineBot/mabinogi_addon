@@ -170,21 +170,22 @@ def load_frames(folder: str, profile: brain_mod.Profile | None = None, outfit: s
     staged = folder in egg_stages.SETS and not outfit
     chosen = egg_stages.set_dir(folder, stage, paths.resource_dir() / "characters") if staged else None
     anchors.update(egg_stages.anchors_over(chosen))
-    if chosen is not None:   # 세트에만 있는 장(♥300 새끼 용 N3 날갯짓 baby_* — 프로필 동작 표에는 없음)
-        names |= {p.stem for p in chosen.glob("*.webp")}
+    sets = egg_stages.chain(chosen)   # 고른 세트 → 아래 단계 세트(없는 장은 아래에서, 그래도 없으면 원본)
+    for where in sets:   # 세트에만 있는 장(♥300 새끼 용 N3 날갯짓 baby_* — 프로필 동작 표에는 없음)
+        names |= {p.stem for p in where.glob("*.webp")}
     if len(names | motion_names) > LAZY_OVER:
         found = {}
         for name in sorted(names | motion_names):
             path = frame_file(dressed_dir, name) if dressed_dir is not None else None
-            path = (frame_file(chosen, name) if chosen is not None else None) or path or frame_file(base, name)
+            path = next((f for f in (frame_file(where, name) for where in sets) if f is not None), None) or path or frame_file(base, name)
             if path is None or (name in motion_names and dressed_dir is not None and path.parent != dressed_dir):
                 continue
             found[name] = path
         pinned = {n for state in PINNED if state in profile.anims for n in profile.anims[state][0]}
         extra = _extra(base)
         if staged:   # 이 세트 그림에 알이 들어 있는지(끌기·용 동안 따라다니는 알 숨김) + 어느 세트인지(구간이 바뀌면 다시 만들지)
-            if chosen is not None:   # 세트가 정한 잡는 자리·놓을 때 이음·창 크기(♥300 알 없는 판)
-                extra.update(_extra(chosen))
+            for where in reversed(sets):   # 세트가 정한 잡는 자리·놓을 때 이음·창 크기·알 뜀 고리(높은 세트가 이김)
+                extra.update(_extra(where))
             extra.update(holdsEgg=egg_stages.holds_egg(base, chosen), stageSet=chosen.name if chosen is not None else "")
         return LazyFrames(found, anchors, pinned, frame_h=_frame_h(base), draw_scale=_draw_scale(base), extra=extra)
     for name in sorted(names | motion_names):
@@ -248,6 +249,8 @@ def _extra(base) -> dict:
             out[key] = (float(v[0]), float(v[1]))
     if num(raw.get("eggSpot")):
         out["eggSpot"] = float(raw["eggSpot"])
+    if isinstance(raw.get("eggHop"), list):   # 알 단계 세트 뜀 고리 장 [첫, 끝](egg.hop_frames)
+        out["eggHop"] = list(raw["eggHop"])
     return out
 
 
@@ -413,6 +416,7 @@ class PetWindow(QWidget):
                 if self.brain.state == "stand" and egg.state == "stop":
                     egg.x = self.brain.pos[0] + egg.spot
             egg.reach = self._ww / 2 - 30
+            egg.hop = egg_mod.hop_frames(extra["eggHop"]) if "eggHop" in extra else egg_mod.HOP
             egg.holds = bool(extra.get("holdsEgg", True))   # 알 단계 세트(character/egg_stages) — 알 포함 세트일 때만 숨김
             from ..character import egg_stages
             stage_set = str(extra.get("stageSet", ""))

@@ -12,7 +12,7 @@
 - frames.json: standH, drawScale(용 R13·R17 = DRAGON_SCALE 한 상수), frameStep 2(QA 이웃 장 = 번호 차 2),
   release(R12 끝 → R13 첫 장 1.5배 이음 — 놓을 때 펫 자리 옮김), grab(끌기 잡는 자리 = R12 95번 알 바로 위),
   eggSpot(끌기 시작 때 알이 가는 발치 오른쪽), extent(가장 큰 그림 — 창 크기), holdsEgg(이 세트 그림에 알 포함).
-- 알 단계 세트(기획 12-05 보탬): stages/<100|150|300>/ — 같은 장 이름·anchors를 공유하고 폴더만 바꿈(character/egg_stages).
+- 알 단계 세트(기획 12-05 보탬): stages/<100|150|300>/ — 같은 장 이름, 폴더만 바꿈(character/egg_stages). 100·150은 build_stage(E5·E6·E12).
 - 알(따로 그리는 그림): R5 통통(배경이 탁한 회녹색 — 색 거리 키), R6 팽이. 알 높이 = 끌기 시작 그림의 알 190 영상 px(무릎 높이).
 - 말하기(R8 1판): 입 다문 0번 몸에 작은 입(24번)·큰 입(28번)만 합성.
 - 빼는 것(기획 12-05): 빠른 이동·착장·호감도 모션·알 단계 그림·대사·목소리. 베르타는 선택 목록에 숨김(roster dev_only).
@@ -355,8 +355,72 @@ def build_hatched(base=None) -> dict:
     return meta
 
 
+# ♥100·♥150 알 단계 세트(기획 12-06 — 영상작업.md E5-1·E6-1·E12-1 금 간 알, E6-2·E12-2 빛 새는 알) → stages/<단계>/
+# 원본(R5·R6·R12)과 같은 카메라·장 번호 → 같은 장 이름, 처리도 같음(키·K·서 있기 발 기준·알 높이 EGG_H). 영상마다 상자가 조금
+# 달라 놓는 자리는 세트 anchors.json(그 세트 장 모두 — (0, 0) 포함). E5는 초록 배경(R5 회녹색과 달리 key()).
+# 150 egg(E5-2)는 사용자 판단 대기 — 없으면 앱이 아래 세트(100) 알을 씀(egg_stages.chain).
+STAGE_SETS = {
+    "100": {"egg": "E5-1_알통통", "eggspin": "E6-1_알팽이", "drag": "E12-1_끌기"},
+    "150": {"eggspin": "E6-2_알팽이", "drag": "E12-2_끌기"},
+}
+# 뜀 고리(egg.HOP과 같은 기준 — 첫 장 = 바닥(쉬는 장과 같음), 한 번 뜀, 끝 → 처음·쉬는 장 이음이 뜀 안 이웃 장보다 작음):
+# E5-1은 1번째 뜀(12~26)이 공중 장에서 시작해 2번째 뜀 30(바닥)~44(착지 직전) — 이음 44→30 0.9·94→30 0.1·44→94 0.9 < 뜀 안 4.1.
+STAGE_HOP = {"100": [30, 44]}
+
+
+def build_stage(stage: str, base=None) -> dict:
+    """알 단계 세트 하나 → <베르타>/stages/<stage>/: 같은 장 이름의 egg·eggspin·drag + anchors.json + frames.json
+    (holdsEgg true, 이 세트 끌기로 다시 잰 grab·release, eggHop)."""
+    base = base or OUT
+    dest = base / "stages" / stage
+    dest.mkdir(parents=True, exist_ok=True)
+    made: dict[str, np.ndarray] = {}
+    anchors: dict[str, tuple[int, int]] = {}
+    meta: dict = {"holdsEgg": True}
+    for prefix, folder in STAGE_SETS[stage].items():
+        frames = [key(f) for f in read_video(folder)]
+        if prefix == "drag":
+            indices = CLIPS["drag"][1]
+            box = union([frames[i] for i in indices])
+            a = tuple(-v for v in rel(STAND, box))
+            for i in indices:
+                made[f"drag_{i}"] = crop(frames[i], box, K)
+                anchors[f"drag_{i}"] = (round(a[0]), round(a[1]))
+            fly = [key(f) for f in read_video(CLIPS["fly"][0])]   # 놓을 때 이음 — 원본 R13 첫 장과(빌드 build와 같은 식)
+            bf = union([fly[i] for i in CLIPS["fly"][1]])
+            base_anchors = json.loads((base / "anchors.json").read_text(encoding="utf-8"))
+            a13 = base_anchors.get("fly_1", [0, 0])
+            t12, t13 = bbox(frames[94]), bbox(fly[1])
+            c12, c13 = ((t12[0] + t12[2]) / 2, (t12[1] + t12[3]) / 2), ((t13[0] + t13[2]) / 2, (t13[1] + t13[3]) / 2)
+            a12 = anchors["drag_94"]
+            r12, r13 = rel(c12, box), rel(c13, bf)
+            meta["release"] = [round(float(a12[j] + r12[j] - DRAGON_SCALE * (a13[j] + r13[j])), 1) for j in (0, 1)]
+            meta["grab"] = [round(float(a12[j] + rel(GRAB, box)[j]), 1) for j in (0, 1)]
+        else:
+            indices = EGG_CLIPS[prefix][1]
+            x0, y0, x1, y1 = bbox(frames[0])
+            scale = EGG_H * K / (y1 - y0)
+            box = union([frames[i] for i in indices])
+            a = tuple(-v for v in rel(((x0 + x1) / 2, float(y1)), box, scale))
+            for i in indices:
+                made[f"{prefix}_{i}"] = crop(frames[i], box, scale)
+                anchors[f"{prefix}_{i}"] = (round(a[0]), round(a[1]))
+    if stage in STAGE_HOP:
+        meta["eggHop"] = STAGE_HOP[stage]
+    for old in dest.glob("*.webp"):
+        old.unlink()
+    _write(dest, made)
+    (dest / "anchors.json").write_text(json.dumps({n: list(v) for n, v in sorted(anchors.items())}, ensure_ascii=False, indent=1) + "\n",
+                                       encoding="utf-8")
+    (dest / "frames.json").write_text(json.dumps(meta, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"베르타 ♥{stage}", len(made), meta)
+    return meta
+
+
 def main() -> None:
     build()
+    build_stage("100")
+    build_stage("150")
     build_hatched()
 
 

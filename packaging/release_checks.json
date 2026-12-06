@@ -137,7 +137,7 @@
         "tests/test_character.py",
         "tests/test_berta_video.py"
       ],
-      "reason": "말풍선 ▼·진행 글(작은 회색)·머리 위 ! ? 표시·누름·brain에 말풍선 사라지는 시각 알림(12-06)"
+      "reason": "말풍선 ▼·진행 글(작은 회색)·머리 위 ! ? 표시·누름·brain에 말풍선 사라지는 시각 알림(12-06)·단계 세트 chain·eggHop"
     },
     "src/mabinogi_addon/ui/character_controller.py": {
       "tests": [
@@ -297,19 +297,19 @@
       "tests": [
         "tests/test_berta_video.py"
       ],
-      "reason": "베르타(숨김 캐릭터) 따라다니는 알 — 따라 뛰기·혼자 돌아다니기·팽이·끌기/용 동안 숨김·펑에서 다시 나타남"
+      "reason": "베르타(숨김 캐릭터) 따라다니는 알 — 따라 뛰기·혼자 돌아다니기·팽이·끌기/용 동안 숨김·펑에서 다시 나타남·단계 세트별 뜀 고리(Egg.hop, eggHop)"
     },
     "scripts/build_berta_video.py": {
       "tests": [
         "tests/test_berta_video.py"
       ],
-      "reason": "베르타 영상 장 만들기 — 장 범위·용 1.5배·앉기 내림·R13/R17 이음·놓는 규칙 + ♥300 알 없는 판(hdrag·hfly·hpoof)·새끼 용(baby) 세트"
+      "reason": "베르타 영상 장 만들기 — 장 범위·용 1.5배·앉기 내림·R13/R17 이음·놓는 규칙 + ♥300 알 없는 판(hdrag·hfly·hpoof)·새끼 용(baby) 세트 + ♥100·♥150 알 단계 세트(build_stage, E5·E6·E12)"
     },
     "src/mabinogi_addon/character/egg_stages.py": {
       "tests": [
         "tests/test_berta_video.py"
       ],
-      "reason": "베르타 알 단계 세트(구간별 폴더·없는 단계는 앞 세트·holdsEgg) — 기획 12-05 보탬"
+      "reason": "베르타 알 단계 세트(구간별 폴더·없는 단계는 앞 세트·holdsEgg) — 기획 12-05 보탬, 세트에 없는 장·놓는 자리는 아래 세트(chain, 12-06)"
     },
     "packaging/build_windows.py": {
       "tests": [
@@ -321,7 +321,7 @@
       "tests": [
         "tests/test_berta_video.py"
       ],
-      "reason": "호감도 단계 세트 검사(--stage 300 베르타 알 없는 판)"
+      "reason": "호감도 단계 세트 검사(--stage 300 베르타 알 없는 판, --stage 100·150 알 단계 세트·뜀 고리 eggHop)"
     },
     "src/mabinogi_addon/assets/characters/베르타/lines.json": {
       "tests": [

@@ -84,6 +84,7 @@ class Egg:
     wobble: bool = False           # ♥50부터 서 있을 때 가끔 톡톡(알일 때만)
     _next_wobble: float = 0.0
     _wobble_t0: float | None = None
+    hop: tuple = HOP               # 뜀 고리 장(알 단계 세트마다 — frames.json eggHop, 창이 덮어씀)
     history: list = field(default_factory=list)   # 테스트·진단용(쓰지 않으면 비어 있음)
 
     def height(self, now: float) -> float:
@@ -105,7 +106,7 @@ class Egg:
         if self.kind == "baby":
             return BABY[int(self._phase / FRAME) % len(BABY)]
         if self.state in ("hop", "land"):
-            return HOP[int(self._phase / FRAME) % len(HOP)]
+            return self.hop[int(self._phase / FRAME) % len(self.hop)]
         seq = SETTLE if self.state == "settle" else SPIN if self.state == "spin" else None
         if seq is None:
             return REST
@@ -196,10 +197,10 @@ class Egg:
     def _land(self, now: float) -> None:
         """뛰다 멈춤 — 공중 장이면 이 뜀 끝(HOP 마지막 장)까지 마저 틀고 쉬는 장으로,
         바닥 장(HOP 첫 장)이면 제자리 뜀 없이 바로 쉬는 장."""
-        if self.state != "hop" or int(self._phase / FRAME) % len(HOP) == 0:
+        if self.state != "hop" or int(self._phase / FRAME) % len(self.hop) == 0:
             self._go("stop", now)
             return
-        cycle = len(HOP) * FRAME
+        cycle = len(self.hop) * FRAME
         done = self._phase / cycle
         self._land_at = (math.floor(done) + 1) * cycle - 1e-6
         self.state, self._t0 = "land", now
@@ -242,6 +243,13 @@ class Egg:
     def arrived(self, brain) -> bool:
         """끌기 시작 때 발치 오른쪽 자리에 닿았는지."""
         return self._target is None and abs(self.x - (brain.pos[0] + self.spot)) < 3.0
+
+
+def hop_frames(spec) -> tuple:
+    """frames.json eggHop [첫 장, 끝 장](짝수 원본 장 번호) → 뜀 고리 장 이름, 잘못되면 기본 HOP."""
+    ok = (isinstance(spec, (list, tuple)) and len(spec) == 2 and all(isinstance(v, int) and not isinstance(v, bool) for v in spec)
+          and 0 <= spec[0] < spec[1] <= 94 and spec[0] % 2 == 0 and spec[1] % 2 == 0)
+    return tuple(f"egg_{i}" for i in range(spec[0], spec[1] + 1, 2)) if ok else HOP
 
 
 def _index(name: str) -> int:

@@ -225,10 +225,19 @@ def check(folder: str, outfit: str = "", source: Path | None = None, base: str |
         from mabinogi_addon.character import egg_stages
         chosen = egg_stages.set_dir(folder, stage, CHARS)
         if chosen is not None:
-            look = [chosen, *look]
+            look = [*egg_stages.chain(chosen), *look]
             profile = br.stage_profile(folder, egg_stages.variant(chosen), profile)
             anchors.update({k: list(v) for k, v in egg_stages.anchors_over(chosen).items()})
     seqs: dict[str, list[str]] = {state: list(frames) for state, (frames, _t, _l) in profile.anims.items()}
+    if stage and not outfit and "egg_hop" in seqs:   # 알 단계 세트 뜀 고리(frames.json eggHop — 높은 세트가 이김)
+        from mabinogi_addon.character import egg as egg_mod
+        for where in reversed(egg_stages.chain(egg_stages.set_dir(folder, stage, CHARS))):
+            try:
+                hop = json.loads((where / "frames.json").read_text(encoding="utf-8")).get("eggHop")
+            except (OSError, ValueError, AttributeError):
+                hop = None
+            if hop is not None:
+                seqs["egg_hop"] = list(egg_mod.hop_frames(hop))
     for m in motions.of(folder, sheet_outfit):
         seqs[f"motion:{m.key}"] = list(m.names())
     loops = {state for state, (_f, _t, loop) in profile.anims.items() if loop}
