@@ -719,6 +719,8 @@ class Brain:
     _blinks: tuple = ()
     _edge: tuple[float, float] | None = None   # 끌어서 정한 구석이 없을 때 이번 게임에 앉을 화면 끝
     egg: egg_mod.Egg | None = None    # 따라다니는 알(Profile.egg — 베르타)
+    wing_feet: dict = field(default_factory=dict)   # 베르타 날갯짓 장 → 발이 놓는 자리보다 아래인 만큼(화면 px, 창이 frames.json wingFeet로 넣음)
+    _smoke_dy: float = 0.0            # 착지 펑 뒤 서기로 발을 바닥에 붙인 만큼 — 연기는 착지 자리에 그대로(창이 위로 옮겨 그림)
     grab_target: tuple[float, float] | None = None   # 끌기 잡는 자리(펫 발 기준 — 베르타 알 위, 창이 넣음)
     _cursor: tuple[float, float] | None = None
     _grab_at: float = 0.0
@@ -852,6 +854,10 @@ class Brain:
     def _go(self, state: str, now: float) -> None:
         if state != self.state:
             self._idle_said = None   # 새로 들어가는 대기 동작은 대사를 다시 띄울 수 있음
+        if self.state == "poof" and state != "poof" and self.pos[1] < self.floor.y:
+            # 착지 펑(발이 닿은 그때 장, 놓는 자리는 바닥 위) → 사람은 바닥에 섬, 연기는 그 자리에 남음(smoke_offset)
+            self._smoke_dy += self.floor.y - self.pos[1]
+            self.pos = (self.pos[0], self.floor.y)
         if self.profile.sit_float or self.profile.sit_settle:
             afloat = ("sit_loop", "sit_notice")
             if state in afloat and self.state not in afloat:
@@ -1089,9 +1095,13 @@ class Brain:
             self._follow_grab(now)
             return events
         if self.state == "fly_loop":   # 용 날갯짓하며 내려옴 → 바닥에 닿자마자 그때 장 위에 연기 → 서기(사용자 12-06 '늦게 나옴')
+            # 발(wing_feet — 장마다 놓는 자리 아래 d)이 바닥에 닿으면 펑(사용자 12-06 '꼬리 말고 다리가 닿기 직전') — 꼬리·날개 끝은 바닥 아래
+            touch = self.floor.y - self.wing_feet.get(self.frame(now), 0.0)
             y = min(self.floor.y, self.pos[1] + FLY_DESCENT * dt)
+            if y >= touch:
+                y = max(self.pos[1], touch)
             self.pos = (self.pos[0], y)
-            if y >= self.floor.y:
+            if y >= touch:
                 self._transform("poof", now)
                 if not self._front:
                     events.append(("say", "dropped"))
@@ -1299,7 +1309,7 @@ class Brain:
         """변신 시작(fly = 사람 → 용, poof = 용 → 사람): 그때 장을 그대로 두고(held) 연기를 처음부터."""
         held = self.frame(now)
         self._go(state, now)
-        self._held, self._smoke_t0 = held, now
+        self._held, self._smoke_t0, self._smoke_dy = held, now, 0.0
 
     def smoke(self, now: float) -> str | None:
         """지금 얹을 펑 연기 장(smoke_*) — 변신 시작부터 SMOKE 끝까지, 아니면 None(끌고 있으면 None)."""
@@ -1314,6 +1324,10 @@ class Brain:
             self._smoke_t0 = None
             return None
         return SMOKE[i]
+
+    def smoke_offset(self) -> float:
+        """연기를 지금 놓는 자리에서 위로 옮겨 그릴 만큼(화면 px) — 착지 펑 뒤 서기로 내려앉은 만큼(연기는 착지 자리에)."""
+        return self._smoke_dy if self._smoke_t0 is not None else 0.0
 
     def will_fly(self, now: float | None = None) -> bool:
         """지금 놓으면 용으로 내려오는지(베르타 — 창이 놓는 순간 R12 끝 → R13 첫 장 이음만큼 자리를 옮김).

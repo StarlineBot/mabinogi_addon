@@ -252,6 +252,9 @@ def _extra(base) -> dict:
         out["below"] = float(raw["below"])
     if num(raw.get("eggSpot")):
         out["eggSpot"] = float(raw["eggSpot"])
+    feet = raw.get("wingFeet")
+    if isinstance(feet, dict):   # 날갯짓 장 → 발이 놓는 자리보다 아래인 만큼(저장 px, 그리기 배율 전 — 착지 펑 높이)
+        out["wingFeet"] = {str(n): float(v) for n, v in feet.items() if num(v) and 0 <= v < 1000}
     if isinstance(raw.get("eggHop"), list):   # 알 단계 세트 뜀 고리 장 [첫, 끝](egg.hop_frames)
         out["eggHop"] = list(raw["eggHop"])
     return out
@@ -416,6 +419,8 @@ class PetWindow(QWidget):
         extra, k = getattr(self.frames, "extra", {}), self._k()
         if "grab" in extra:
             self.brain.grab_target = (extra["grab"][0] * k, extra["grab"][1] * k)
+        if "wingFeet" in extra:
+            self.brain.wing_feet = {n: v * k * self._scale_of(n) for n, v in extra["wingFeet"].items()}
         egg = self.brain.egg
         if egg is not None:
             if "eggSpot" in extra:
@@ -898,7 +903,7 @@ class PetWindow(QWidget):
         name = self.brain.smoke(now)
         image = self._image(name) if name else None
         if image is not None:
-            p.drawImage(self._rect(name), image)
+            p.drawImage(self._rect(name).translated(0, -self.brain.smoke_offset()), image)
 
     def egg_rect(self, now: float | None = None) -> QRectF:
         """알을 그릴 자리(창 안) — 바닥 위 egg.x, 보이지 않으면 빈 사각형. 새끼 용은 빌드가 알 키와 같은 저장 크기로 만든 장 ×

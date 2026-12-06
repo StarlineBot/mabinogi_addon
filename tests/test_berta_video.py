@@ -628,10 +628,10 @@ def _set_meta(where) -> dict:
 
 
 @pytest.mark.parametrize("where", ["", "100", "150", "300"])
-def test_smoke_cloud_is_person_sized_and_centered_on_the_body(where):
-    """사용자 12-06 '이렇게 클 이유가 없음' → 기획: 24장 구름 몸통 키 ≈ 서 있기 키, 덮기 검사 없음 — 몸 가운데(알파 무게중심)만 봄.
-    바뀌는 12장 섬광(알파>16) 안: 놓는 순간 끌기 장 전부·바뀐 뒤 첫 날갯짓 장(공중), 바뀐 뒤 서기 장 전부(바닥).
-    24장 구름 몸통 안: 날갯짓 장 전부(바닥에 닿은 그때 장 — 날개를 든 장은 무게중심이 섬광 위로 올라감)."""
+def test_smoke_cloud_size_and_centre_hold_the_bodies_at_the_swap(where):
+    """사용자 12-06 '펑 크기 더 줄여도' → 기획: 24장 구름 몸통 키 = standH × 0.6, 가운데 = 바뀌는 순간 네 그림 몸 가운데(알파>128 행 평균,
+    그리는 배율)의 가운데 — 공중: 놓은 끌기 장·날갯짓 첫 장, 바닥: 날갯짓 장(착지 자리 = 연기 자리)·서기(발 높이 차만큼 아래).
+    네 몸 가운데 모두 몸통 위·아래 끝에서 40 이상 안(세트마다)."""
     import cv2
     import numpy as np
 
@@ -640,36 +640,23 @@ def test_smoke_cloud_is_person_sized_and_centered_on_the_body(where):
     d = DIR / "stages" / where if where else DIR
     anchors = {**json.loads((DIR / "anchors.json").read_text(encoding="utf-8")),
                **json.loads((d / "anchors.json").read_text(encoding="utf-8"))}
+    meta = {**_meta(), **json.loads((d / "frames.json").read_text(encoding="utf-8"))}
 
     def read(name):
         return imread(d / f"{name}.webp" if (d / f"{name}.webp").is_file() else DIR / f"{name}.webp", cv2.IMREAD_UNCHANGED)
-
-    def placed(name, mask):   # 발 기준 (x, y) → 그 연기 장 마스크 안인지
-        sh, sw = mask.shape
-        sdx, sdy = anchors[name]
-        return lambda x, y: (0 <= round(y + sh - sdy) < sh and 0 <= round(x + sw / 2 - sdx) < sw
-                             and bool(mask[round(y + sh - sdy), round(x + sw / 2 - sdx)]))
-
     cloud = read("smoke_24")
-    body = bv.smoke_body(cloud)
-    ys, _xs = np.nonzero(body)
-    assert abs((ys.max() - ys.min() + 1) / _meta()["standH"] - 1) < 0.03           # 사람 키 정도
-    cy = (ys.min() + ys.max()) / 2 - cloud.shape[0] + anchors["smoke_24"][1]          # 몸통 가운데의 발 기준 높이
-    assert abs(cy + bv.SMOKE_CENTER) <= 2
-    in_cloud = placed("smoke_24", body)
-    in_flash = placed(f"smoke_{bv.SMOKE_SWAP}", read(f"smoke_{bv.SMOKE_SWAP}")[..., 3] > 16)
-
-    def centre(name, scale):
-        image = read(name)
-        h, w = image.shape[:2]
-        fy, fx = np.nonzero(image[..., 3] > 128)
-        dx, dy = anchors.get(name, (0, 0))
-        return (fx.mean() - w / 2 + dx) * scale, (fy.mean() - h + dy) * scale           # 발 기준(저장 px)
+    ys, _xs = np.nonzero(bv.smoke_body(cloud))
+    height = ys.max() - ys.min() + 1
+    assert abs(height - round(_meta()["standH"] * bv.SMOKE_H_RATIO)) <= 2, height
+    top = -(ys.min() - cloud.shape[0] + anchors["smoke_24"][1])                    # 몸통 위·아래 끝(발 위 저장 px)
+    bottom = -(ys.max() - cloud.shape[0] + anchors["smoke_24"][1])
+    assert abs((top + bottom) / 2 - _meta()["smoke"][1]) <= 2
     profile = H if where == "300" else P
-    wings = list(dict.fromkeys(profile.anims["fly_loop"][0]))
-    flash = [(n, 1.0) for n in dict.fromkeys(profile.anims["drag"][0] + profile.anims["stand"][0])] + [(wings[0], bv.DRAGON_SCALE)]
-    assert not [n for n, k in flash if not in_flash(*centre(n, k))]
-    assert not [n for n in wings if not in_cloud(*centre(n, bv.DRAGON_SCALE))]
+    drag = profile.anims["fly"][0][0]
+    stand = bv.centre_up(read("stand_0"), anchors["stand_0"])
+    ups = [bv.centre_up(read(drag), anchors[drag]), bv.centre_up(read("wing_0"), anchors["wing_0"], bv.DRAGON_SCALE),
+           stand, stand - max(meta["wingFeet"].values()) * bv.DRAGON_SCALE]
+    assert all(bottom + 40 <= u <= top - 40 for u in ups), (bottom, top, ups)
 
 
 def test_floor_transform_starts_the_moment_it_lands():
@@ -698,7 +685,7 @@ def test_window_holds_whole_smoke_and_is_smaller(app):
         w = pw.PetWindow(b, pw.load_frames("베르타", profile, stage=stage), "#6B7A2E")
         try:
             assert w._foot == pw.FOOT + math.ceil(_meta()["below"] * w._k())
-            assert w.width() < 1209 and w.height() <= 569, (w.width(), w.height())
+            assert w.width() < 789 and w.height() <= 600, (w.width(), w.height())   # 앞 후보 789 폭보다 좁게(높이는 꼬리·날개 끝이 바닥 아래로 — 사용자 12-06)
             for name in br.SMOKE:
                 r = w._rect(name)
                 assert r.left() >= -0.5 and r.right() <= w.width() + 0.5 and r.top() >= -0.5 and r.bottom() <= w.height() + 0.5, name
@@ -1214,5 +1201,55 @@ def test_transform_frames_are_ready_before_release(app, stage, profile):
             assert t < 60
         w._warm_step(t)
         assert not w._warm and len([n for n in w._scaled if n not in frames.pinned]) <= pw.LAZY_KEEP
+    finally:
+        w.close()
+
+
+@pytest.mark.parametrize("stage, profile", [(0, P), (300, H)])
+def test_dragon_poofs_when_feet_touch_the_floor(app, stage, profile):
+    """사용자 12-06 '꼬리 말고 다리가 바닥에 닿기 직전 변신' → 착지 펑 순간 그때 날갯짓 장의 발 맨 아래가 바닥(±4 화면 px), 꼬리는
+    바닥 아래로. 펑 뒤 서기는 바닥에 서고 연기는 착지 자리에 남음(smoke_offset). 창은 wingFeet를 화면 px로 넘김."""
+    import cv2
+
+    from mabinogi_addon.image_io import imread
+    from mabinogi_addon.ui import pet_window as pw
+    from scripts import build_berta_video as bv
+    frames = pw.load_frames("베르타", profile, stage=stage)
+    b = br.Brain(br.Floor(0, 3000, 900), rng=random.Random(1), profile=profile)
+    b.pos = (1500.0, 900.0)
+    if b.egg is not None:
+        b.egg.x = b.pos[0] + b.egg.spot
+    w = pw.PetWindow(b, frames, "#6B7A2E")
+    try:
+        assert b.wing_feet and max(b.wing_feet.values()) > 5
+        t = _grab(b, 0.0)
+        b.release(t)
+        while b.state != "poof":
+            t += 0.02
+            b.tick(t, False)
+            assert t < 60
+        name = b.frame(t + 0.01)
+        assert name.startswith("wing_") and b.pos[1] <= b.floor.y
+        image = imread(frames._paths[name], cv2.IMREAD_UNCHANGED)
+        rect = w._rect(name)
+        sy = rect.height() / image.shape[0]
+        anchor_y = b.pos[1] - (w.height() - w._foot) + rect.top() + (image.shape[0] - frames._anchors[name][1]) * sy
+        feet_y = anchor_y + frames.extra["wingFeet"][name] * sy                       # 화면 y(놓는 자리 아래 d)
+        assert abs(anchor_y - b.pos[1]) <= 1 and abs(feet_y - b.floor.y) <= 4, (feet_y, b.floor.y)
+        # 장마다 잰 발(금 발찌 밑 발가락 끝)과 wingFeet가 맞음(발찌 띠가 꼬리로 이어져 못 잰 장 2장까지는 이웃 값)
+        meta = frames.extra["wingFeet"]
+        off = []
+        for n in meta:
+            im = imread(frames._paths[n], cv2.IMREAD_UNCHANGED)
+            row = bv.wing_feet(im)
+            off.append(None if row is None else abs((row + 1) - (im.shape[0] - frames._anchors[n][1]) - meta[n]))
+        assert sum(o is None or o > 6 for o in off) <= 2, off
+        tail_y = b.pos[1] - (w.height() - w._foot) + rect.top() + bv.bbox(image)[3] * sy
+        lifted = b.floor.y - b.pos[1]
+        smoke_y = b.pos[1]
+        t = _run(b, t, t + br.SMOKE_SWAP_TIME + 0.05, step=0.02)
+        assert b.state == "stand" and b.pos[1] == b.floor.y
+        assert b.smoke_offset() == pytest.approx(lifted) and b.pos[1] - b.smoke_offset() == pytest.approx(smoke_y)   # 연기는 제자리
+        assert tail_y >= b.floor.y - 4 or lifted > 0
     finally:
         w.close()
