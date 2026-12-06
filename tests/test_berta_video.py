@@ -1052,3 +1052,19 @@ def test_cross_is_r4_ga2_and_fits_window():
         ys, xs = np.nonzero(im[..., 3] > 16)
         ax, ay = anchors.get(f"cross_{i}", (0, 0))
         assert max(abs(xs.max() - w / 2 + ax), abs(xs.min() - w / 2 + ax)) < half and h - ys.min() - ay < up, i
+
+
+@pytest.mark.skipif(__import__("shutil").which("ffmpeg") is None, reason="ffmpeg 없음(음량 측정)")
+def test_berta_voice_loudness_matches_other_packs():
+    """사용자 12-06 '베르타만 음량 올리기': 자연스러운 여성 14개가 다른 팩 중앙값(약 -20 LUFS)에 맞고 피크 ≤ -1 dBTP(잘림 없음)."""
+    import subprocess
+
+    folder = paths.resource_dir() / "sounds" / "자연스러운 여성"
+    files = sorted(folder.glob("*.mp3"))
+    assert len(files) == 14
+    for f in files:
+        err = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(f), "-af", "loudnorm=print_format=json",
+                              "-f", "null", "-"], capture_output=True, text=True).stderr
+        stats = json.loads(err[err.rindex("{"):err.rindex("}") + 1])
+        assert -21.0 <= float(stats["input_i"]) <= -19.0, (f.name, stats["input_i"])
+        assert float(stats["input_tp"]) <= -1.0, (f.name, stats["input_tp"])
