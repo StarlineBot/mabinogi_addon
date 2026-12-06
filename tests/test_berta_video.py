@@ -958,3 +958,21 @@ def test_window_uses_stage_egg_hop(app, stage):
 def test_qa_frame_check_passes_for_stage_sets(stage):
     from scripts.qa_frame_check import check
     assert check("베르타", stage=stage) == []
+
+
+def test_cross_is_r4_ga2_and_fits_window():
+    """사용자 12-06 '꼬리가 더 크게 움직이는 걸로' → 다리 꼬기 가2(꼬리 끝 화살촉 고친 판). 꼬리를 크게 흘려도 창(extent) 안."""
+    import cv2
+    import numpy as np
+
+    from mabinogi_addon.image_io import imread
+    from scripts import build_berta_video as bv
+    assert bv.CLIPS["cross"][0] == "R4-가2_다리꼬기" and bv.CLIPS["cross2"][0] == "R4_다리꼬기_나"
+    anchors = json.loads((DIR / "anchors.json").read_text(encoding="utf-8"))
+    half, up = _meta()["extent"]
+    for i in range(0, 96, 2):
+        im = imread(DIR / f"cross_{i}.webp", cv2.IMREAD_UNCHANGED)
+        h, w = im.shape[:2]
+        ys, xs = np.nonzero(im[..., 3] > 16)
+        ax, ay = anchors.get(f"cross_{i}", (0, 0))
+        assert max(abs(xs.max() - w / 2 + ax), abs(xs.min() - w / 2 + ax)) < half and h - ys.min() - ay < up, i
