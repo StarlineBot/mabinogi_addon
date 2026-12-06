@@ -548,7 +548,7 @@ B = 1 / 12
 # 베르타 변신(사용자 12-06 — 새캐릭터_SD.md '변신', scripts/build_berta_video smoke·wing): 펑 연기(smoke_*)를 캐릭터 위에 얹고
 # 연기가 가장 짙은 24장에서 그림을 바꿈(사람 → 용 날갯짓, 바닥에서 용 → 서기). 연기는 Brain.smoke가 시각으로 고르고 창이 그 위에 그림.
 SMOKE = tuple(f"smoke_{i}" for i in range(8, 76, 2))   # 8장부터 연기가 보임(그 앞은 빈 화면 — 빌드가 안 만듦)
-SMOKE_SWAP_TIME = (24 - 8) / 2 * B   # 연기 첫 장 → 24장(두 장에 한 장 12fps) ≈ 0.67초 — 그동안 그때 장 그대로(held)
+SMOKE_SWAP_TIME = (12 - 8) / 2 * B   # 연기 첫 장 → 12장(섬광 가장 밝음, 두 장에 한 장 12fps) ≈ 0.17초 — 그동안만 그때 장(held), '펑 하면 바로'(사용자 12-06)
 FLY_DESCENT = 70.0         # 용이 날갯짓하며 내려오는 빠르기(논리 px/초)
 GRAB_EASE = 0.25           # 끌기 잡는 자리를 알 위로 옮기는 시간 상수(초)
 DRAG_EGG_WAIT = 0.6        # (예전) 끌기 시작 때 알이 발치로 오는 걸 기다리는 최대 시간 — 12-05부터 기다리지 않음(drag_egg 안 씀)
@@ -575,6 +575,8 @@ def _r2(a: int, b: int) -> tuple[int, ...]:
     return (*range(a, b + 1, 2), *range(b - 2, a, -2))
 
 
+PET_HOLD = 72   # 쓰다듬는 동안 머무는 R10 장 — 70~72 중 빛 조각이 가장 적음(12-06)
+
 BERTA_ANIMS = {
     "stand": (*_b("stand", _r2(0, 94)), True),          # R1 왕복(끝 → 처음 2px 차)
     "walk": (*_b("walk", range(0, 96, 2)), True),       # R3 오른쪽 보는 제자리 옆걸음
@@ -583,13 +585,13 @@ BERTA_ANIMS = {
     "stretch": (*_b("stretch", range(0, 96, 2)), False),
     "surprise": (*_b("surprise", range(0, 96, 2)), False),   # R7
     "alert": (*_b("alert", range(0, 96, 2)), False),         # R9 알림 말하기
-    "pet_in": (*_b("pet", range(0, 30, 2)), False),          # R10 눈 감음
-    "pet_loop": (*_b("pet", _r2(30, 70)), True),             # 반짝이 구간 왕복
-    "pet_out": (*_b("pet", range(72, 96, 2)), False),
+    "pet_in": (*_b("pet", range(0, 74, 2)), False),          # R10 눈 감음 → 빛이 퍼짐(30→72 앞으로 한 번, 사용자 12-06 '한 번 틀고 멈춤')
+    "pet_loop": (*_b("pet", (PET_HOLD,)), True),             # 72장에 머무름(왕복하면 빛이 되돌아가 보여 어색 — 12-06)
+    "pet_out": (*_b("pet", range(PET_HOLD + 2, 96, 2)), False),   # 눈 뜨며 끝
     "drag_egg": (("stand_0",), (1.0,), True),                # (예전) 알이 발치로 오는 동안 서 있기 — 12-05부터 안 씀
     "drag_in": (*_fast("drag", 44), False),                  # R12 알이 떠서 품으로·몸이 떠오름 — 빠르게 한 번(DRAG_IN_TIME)
     "drag": (*_b("drag", _r2(46, 94)), True),                # 품에 안고 떠서 왕복
-    "fly": (("drag_94",), (SMOKE_SWAP_TIME,), False),       # 놓은 그때 끌기 장 그대로(held) + 연기 → 가장 짙을 때 용으로
+    "fly": (("drag_94",), (SMOKE_SWAP_TIME,), False),       # 놓은 그때 끌기 장 그대로(held) + 연기 → 섬광 때 용으로
     "fly_loop": (*_b("wing", range(0, 96, 2)), True),       # F2 용 날갯짓 0 → 95 반복(시작 = 끝 그림, 창이 내려감)
     "poof": (("wing_0",), (SMOKE_SWAP_TIME,), False),        # 바닥에서 그때 날갯짓 장 그대로(held) + 연기 → 서기
     "smoke": (SMOKE, (B,) * len(SMOKE), False),              # 연기 그림 읽기용(상태 아님 — 재생은 Brain.smoke)
@@ -714,7 +716,6 @@ class Brain:
     _blinks: tuple = ()
     _edge: tuple[float, float] | None = None   # 끌어서 정한 구석이 없을 때 이번 게임에 앉을 화면 끝
     egg: egg_mod.Egg | None = None    # 따라다니는 알(Profile.egg — 베르타)
-    wing_compact: frozenset | None = None   # 베르타 날개 접힌 wing 장(창이 frames.json wingCompact로 넣음) — 바닥 변신 시작 장
     grab_target: tuple[float, float] | None = None   # 끌기 잡는 자리(펫 발 기준 — 베르타 알 위, 창이 넣음)
     _cursor: tuple[float, float] | None = None
     _grab_at: float = 0.0
@@ -1084,11 +1085,10 @@ class Brain:
                 self._grab_at = now
             self._follow_grab(now)
             return events
-        if self.state == "fly_loop":   # 용 날갯짓하며 내려옴 → 바닥에 닿으면 날개 접힌 장에서 연기 → 가장 짙을 때 서기
+        if self.state == "fly_loop":   # 용 날갯짓하며 내려옴 → 바닥에 닿자마자 그때 장 위에 연기 → 서기(사용자 12-06 '늦게 나옴')
             y = min(self.floor.y, self.pos[1] + FLY_DESCENT * dt)
             self.pos = (self.pos[0], y)
-            # 활짝 편 날개는 연기보다 넓어(기획 12-06) — 바닥에서 날갯짓을 이어 가다 접힌 장(wing_compact)에 오면 연기
-            if y >= self.floor.y and (not self.wing_compact or self.frame(now) in self.wing_compact):
+            if y >= self.floor.y:
                 self._transform("poof", now)
                 if not self._front:
                     events.append(("say", "dropped"))

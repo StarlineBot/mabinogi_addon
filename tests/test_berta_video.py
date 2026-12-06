@@ -60,7 +60,8 @@ def test_transform_frames_are_p1_smoke_and_f2_wing_only():
     """기획 12-06(사용자 'P1·F2-2·F2-3 그대로'): 변신 = 그때 장 + P1 연기, 내려오기 = F2 날갯짓 0~94 반복. 옛 fly·poof 영상은 없음."""
     assert P.anims["fly"][0] == ("drag_94",) and P.anims["poof"][0] == ("wing_0",)   # 실제로는 그때 장(held)
     assert br.SMOKE == tuple(f"smoke_{i}" for i in range(8, 76, 2)) and P.anims["smoke"][0] == br.SMOKE
-    assert br.SMOKE[int(round(br.SMOKE_SWAP_TIME / br.B))] == "smoke_24"            # 가장 짙은 24장에서 바꿈
+    assert br.SMOKE[round(br.SMOKE_SWAP_TIME / br.B)] == "smoke_12"                 # 섬광 가장 밝은 12장(≈0.17초)에서 바꿈(기획 12-06)
+    assert abs(br.SMOKE_SWAP_TIME - 0.17) < 0.01
     assert P.anims["fly"][1] == (br.SMOKE_SWAP_TIME,) == P.anims["poof"][1]
     assert _names(DIR, "smoke") == set(br.SMOKE)
     for where in (DIR, S100, S150, HDIR):
@@ -76,7 +77,8 @@ def test_ping_pong_ranges():
     assert idx("drag_in") == list(range(0, 46, 2))
     assert sum(P.anims["drag_in"][1]) == pytest.approx(br.DRAG_IN_TIME) and br.DRAG_IN_TIME <= 0.5   # 빠르게(12-05)
     assert idx("fly_loop") == list(range(0, 96, 2))                               # F2 날갯짓 0~94 반복(94 → 0 이어짐)
-    assert idx("pet_loop") == [*range(30, 71, 2), *range(68, 30, -2)]
+    assert idx("pet_in") == list(range(0, 74, 2)) and idx("pet_loop") == [br.PET_HOLD] == [72]   # 한 번 틀고 72장에 머무름(12-06)
+    assert idx("pet_out") == list(range(74, 96, 2))
     assert P.anims["stand"][2] and P.anims["drag"][2] and P.anims["fly_loop"][2] and not P.anims["fly"][2]
     assert P.next_map["fly"] == "fly_loop" and P.next_map["poof"] == "stand"
 
@@ -371,7 +373,7 @@ def test_high_release_smoke_swaps_to_wing_flaps_down_then_smoke_back_to_stand():
     assert b.state == "fly" and b.frame(t) == held and b.pos[1] == y0     # 바뀌기 전까지 놓은 자리에서
     t = _run(b, t, t + 0.1, step=0.02)
     assert b.state == "fly_loop" and b.frame(t).startswith("wing_")
-    assert b.smoke(t) in ("smoke_24", "smoke_26")                          # 연기 가장 짙을 때 바뀜
+    assert b.smoke(t) in ("smoke_12", "smoke_14")                          # 섬광 가장 밝을 때 바뀜(펑 하면 바로)
     states, last_wing, ys = [], None, []
     while t < 60 and b.state != "poof":
         t += 0.05
@@ -597,96 +599,85 @@ def _set_meta(where) -> dict:
 
 
 @pytest.mark.parametrize("where", ["", "100", "150", "300"])
-def test_smoke_covers_every_swap_frame(where):
-    """기획 12-06: 바꾸는 순간 그림이 연기 밖으로 보이면 안 됨 — 연기 24장 짙은 덩어리(알파>230)가 사람(끌기 왕복 장 전부 — 놓는
-    순간 장)과 바닥 변신 시작 장(wingCompact)을 앱 자리 그대로 다 덮음(창 아래 끝 밑은 안 그려져 제외)."""
+def test_smoke_cloud_is_person_sized_and_centered_on_the_body(where):
+    """사용자 12-06 '이렇게 클 이유가 없음' → 기획: 24장 구름 몸통 키 ≈ 서 있기 키, 덮기 검사 없음 — 몸 가운데(알파 무게중심)만 봄.
+    바뀌는 12장 섬광(알파>16) 안: 놓는 순간 끌기 장 전부·바뀐 뒤 첫 날갯짓 장(공중), 바뀐 뒤 서기 장 전부(바닥).
+    24장 구름 몸통 안: 날갯짓 장 전부(바닥에 닿은 그때 장 — 날개를 든 장은 무게중심이 섬광 위로 올라감)."""
     import cv2
     import numpy as np
 
     from mabinogi_addon.image_io import imread
     from scripts import build_berta_video as bv
     d = DIR / "stages" / where if where else DIR
-    smoke_image, smoke_anchor = bv.base_smoke(DIR)
     anchors = {**json.loads((DIR / "anchors.json").read_text(encoding="utf-8")),
                **json.loads((d / "anchors.json").read_text(encoding="utf-8"))}
-    compact = _set_meta(d)["wingCompact"]
-    assert 0 in compact and len(compact) >= 8                                  # 0장(날개 접힘)은 늘 — 기다림이 짧게
+
+    def read(name):
+        return imread(d / f"{name}.webp" if (d / f"{name}.webp").is_file() else DIR / f"{name}.webp", cv2.IMREAD_UNCHANGED)
+
+    def placed(name, mask):   # 발 기준 (x, y) → 그 연기 장 마스크 안인지
+        sh, sw = mask.shape
+        sdx, sdy = anchors[name]
+        return lambda x, y: (0 <= round(y + sh - sdy) < sh and 0 <= round(x + sw / 2 - sdx) < sw
+                             and bool(mask[round(y + sh - sdy), round(x + sw / 2 - sdx)]))
+
+    cloud = read("smoke_24")
+    body = bv.smoke_body(cloud)
+    ys, _xs = np.nonzero(body)
+    assert abs((ys.max() - ys.min() + 1) / _meta()["standH"] - 1) < 0.03           # 사람 키 정도
+    cy = (ys.min() + ys.max()) / 2 - cloud.shape[0] + anchors["smoke_24"][1]          # 몸통 가운데의 발 기준 높이
+    assert abs(cy + bv.SMOKE_CENTER) <= 2
+    in_cloud = placed("smoke_24", body)
+    in_flash = placed(f"smoke_{bv.SMOKE_SWAP}", read(f"smoke_{bv.SMOKE_SWAP}")[..., 3] > 16)
+
+    def centre(name, scale):
+        image = read(name)
+        h, w = image.shape[:2]
+        fy, fx = np.nonzero(image[..., 3] > 128)
+        dx, dy = anchors.get(name, (0, 0))
+        return (fx.mean() - w / 2 + dx) * scale, (fy.mean() - h + dy) * scale           # 발 기준(저장 px)
     profile = H if where == "300" else P
-    figures = [(n, 1.0) for n in dict.fromkeys(profile.anims["drag"][0])] + [(f"wing_{i}", bv.DRAGON_SCALE) for i in compact]
-    bad = {}
-    for name, scale in figures:
-        path = d / f"{name}.webp" if (d / f"{name}.webp").is_file() else DIR / f"{name}.webp"
-        u = bv.uncovered(imread(path, cv2.IMREAD_UNCHANGED), anchors.get(name, (0, 0)), scale, smoke_image, smoke_anchor)
-        if u > bv.SMOKE_SLACK:
-            bad[name] = u
-    assert not bad, bad
-    spread = [i for i in range(0, 96, 2) if i not in compact]
-    assert spread                                                              # 활짝 편 장은 덮지 못함 → 그 장에선 시작 안 함
-    assert np.asarray(compact).max() <= 94
+    wings = list(dict.fromkeys(profile.anims["fly_loop"][0]))
+    flash = [(n, 1.0) for n in dict.fromkeys(profile.anims["drag"][0] + profile.anims["stand"][0])] + [(wings[0], bv.DRAGON_SCALE)]
+    assert not [n for n, k in flash if not in_flash(*centre(n, k))]
+    assert not [n for n in wings if not in_cloud(*centre(n, bv.DRAGON_SCALE))]
 
 
-def test_floor_transform_waits_for_folded_wing_frame():
-    """바닥에 닿아도 활짝 편 장이면 날갯짓을 이어 가다 날개 접힌 장(wing_compact)에서 연기 — 그 장이 held."""
+def test_floor_transform_starts_the_moment_it_lands():
+    """사용자 12-06 '늦게 나옴' → 바닥에 닿은 그 틱에 그때 날갯짓 장 위로 연기(접힌 장 기다림 없음)."""
     b = _brain()
-    compact = frozenset(f"wing_{i}" for i in _set_meta(DIR)["wingCompact"])
-    b.wing_compact = compact
-    t = _grab(b, 0.0, dy=-60.0)
+    t = _grab(b, 0.0)
     b.release(t)
     t = _run(b, t, t + br.SMOKE_SWAP_TIME + 0.05, step=0.02)
     assert b.state == "fly_loop"
-    landed = None
     while t < 60 and b.state == "fly_loop":
         t += 0.02
         frame = b.frame(t)
         b.tick(t, False)
-        if landed is None and b.pos[1] >= b.floor.y:
-            landed = t
-        if b.state == "poof":
-            assert frame in compact and b.frame(t + 0.01) == frame
-    assert b.state == "poof" and landed is not None
-    assert t - landed <= len(P.anims["fly_loop"][0]) * br.B                   # 길어야 날갯짓 한 고리 안
-    b2 = _brain()
-    assert b2.wing_compact is None                                             # 창 없이(다른 경로)면 닿자마자
+    assert b.state == "poof" and b.pos[1] == b.floor.y and b.frame(t + 0.01) == frame
+    assert not hasattr(b, "wing_compact")
 
 
-def test_window_hands_wing_compact_to_brain(app):
+def test_window_holds_whole_smoke_and_is_smaller(app):
+    """연기 장 전체(흩어지는 조각까지)가 창 안 — 잘린 선 없음. 창은 앞 후보(1209×569 논리 px)보다 작게."""
+    import cv2
+
+    from mabinogi_addon.image_io import imread
     from mabinogi_addon.ui import pet_window as pw
-    for stage, profile, where in ((0, P, DIR), (150, P, S150), (300, H, HDIR)):
+    for stage, profile in ((0, P), (150, P), (300, H)):
         b = br.Brain(br.Floor(0, 3000, 900), rng=random.Random(1), profile=profile)
         w = pw.PetWindow(b, pw.load_frames("베르타", profile, stage=stage), "#6B7A2E")
         try:
-            assert b.wing_compact == {f"wing_{i}" for i in _set_meta(where)["wingCompact"]}, stage
-            dx, dy = json.loads((DIR / "anchors.json").read_text(encoding="utf-8"))["smoke_24"]
-            assert dy >= 100 and w.frames.meta("smoke_24")[2] == f"{dx:.1f},{dy:.1f}"   # 발 밑으로 내린 연기 기준점을 버리지 않음
-            k = w._k()
-            assert w._foot == pw.FOOT + math.ceil(_meta()["below"] * k)            # 창이 발 밑으로 늘어남(연기 아래쪽)
-            for name in P.anims["smoke"][0]:
+            assert w._foot == pw.FOOT + math.ceil(_meta()["below"] * w._k())
+            assert w.width() < 1209 and w.height() <= 569, (w.width(), w.height())
+            for name in br.SMOKE:
                 r = w._rect(name)
-                assert r.bottom() <= w.height() + 0.5 and r.top() >= -0.5, name   # 연기 전부 창 안
+                assert r.left() >= -0.5 and r.right() <= w.width() + 0.5 and r.top() >= -0.5 and r.bottom() <= w.height() + 0.5, name
         finally:
             w.close()
-
-
-def test_smoke_bottom_fades_out_inside_window_but_not_over_the_figure():
-    """공중 변신 때 연기에 곧은 잘린 선이 없게: 연기 맨 아래 줄(창 아래 끝)은 투명, 발 높이(캐릭터를 덮는 곳)는 흐리지 않음."""
-    import cv2
-    import numpy as np
-
-    from mabinogi_addon.image_io import imread
-    from scripts import build_berta_video as bv
-    anchors = json.loads((DIR / "anchors.json").read_text(encoding="utf-8"))
-    for name in br.SMOKE:
-        image = imread(DIR / f"{name}.webp", cv2.IMREAD_UNCHANGED)
-        h = image.shape[0]
-        dy = anchors[name][1]
-        assert 0 < dy <= bv.SMOKE_BELOW and h > dy, name                   # 발 밑 SMOKE_BELOW 안에서 끝남
-        assert image[-1, :, 3].max() <= 8, name                              # 맨 아래 줄 거의 투명 — 잘린 선 없음
-    swap = imread(DIR / "smoke_24.webp", cv2.IMREAD_UNCHANGED)
-    h, w = swap.shape[:2]
-    foot_row = h - 1 - anchors["smoke_24"][1]
-    cx = round(w / 2 - anchors["smoke_24"][0])
-    assert (swap[foot_row, cx - 250:cx + 250, 3] > 128).all()                 # 발 높이 ±250 저장 px는 짙은 연기 그대로
-    assert _meta()["below"] == bv.SMOKE_BELOW
+    for name in br.SMOKE:   # 장 가장자리 줄이 투명 — 창 안에 다 들어가도 장 끝에서 곧게 잘린 선이 없음
+        alpha = imread(DIR / f"{name}.webp", cv2.IMREAD_UNCHANGED)[..., 3]
+        assert max(alpha[0].max(), alpha[-1].max(), alpha[:, 0].max(), alpha[:, -1].max()) <= 8, name
 
 
 def test_smoke_plays_once_per_transform_and_not_while_dragging():
@@ -960,7 +951,7 @@ def test_stage_100_150_sets_have_same_frame_names_as_original():
         assert set(anchors) == {p.stem for p in where.glob("*.webp")}   # (0, 0)까지 모두 — 아래 세트 값이 남지 않게
         meta = json.loads((where / "frames.json").read_text(encoding="utf-8"))
         assert meta["holdsEgg"] is True and "anims" not in meta
-        assert "release" not in meta and meta["extent"] == _meta()["extent"]   # 날개 펼친 폭까지 창이 품음
+        assert "release" not in meta and all(a >= b for a, b in zip(meta["extent"], _meta()["extent"]))   # 이 세트 날개 끝까지 창이 품음(원본보다 작지 않게)
         for key in ("grab",):   # 같은 카메라라 원본 값과 몇 px 안
             assert all(abs(a - b) < 6 for a, b in zip(meta[key], _meta()[key])), (where.name, key, meta[key])
     assert json.loads((S100 / "frames.json").read_text(encoding="utf-8"))["eggHop"] == [30, 44]
@@ -1068,3 +1059,127 @@ def test_berta_voice_loudness_matches_other_packs():
         stats = json.loads(err[err.rindex("{"):err.rindex("}") + 1])
         assert -21.0 <= float(stats["input_i"]) <= -19.0, (f.name, stats["input_i"])
         assert float(stats["input_tp"]) <= -1.0, (f.name, stats["input_tp"])
+
+
+@pytest.mark.parametrize("profile", [P, H], ids=["egg", "hatched"])
+def test_petting_plays_forward_once_and_holds_frame_72(profile):
+    """사용자 12-06 '재생 후 역재생처럼 빛이 퍼졌다 돌아옴 어색' → 한 번 틀고 멈춤: 쓰다듬기 시작~끝 장 번호가 늘 증가(머무름 제외)."""
+    b = br.Brain(br.Floor(0, 3000, 900), rng=random.Random(1), profile=profile)
+    b.pos = (1500.0, 900.0)
+    b.state = "stand"
+    t, x = 1.0, 1500.0
+    while b.state != "pet_in" and t < 5:
+        t += 0.05
+        x = 1500.0 + (40 if int(t * 10) % 2 else -40)
+        b.hover(t, x, True)
+        b.tick(t, False)
+    assert b.state == "pet_in"
+    seq = []
+    end = t + 6.0   # 문지르기 6초 뒤 손 뗌
+    while t < end + 6 and b.state in ("pet_in", "pet_loop", "pet_out") or t < end:
+        t += 0.05
+        if t < end:
+            b.hover(t, 1500.0 + (40 if int(t * 10) % 2 else -40), True)
+        name = b.frame(t)
+        b.tick(t, False)
+        if name.startswith("pet_"):
+            seq.append(int(name.rsplit("_", 1)[1]))
+    assert seq and seq == sorted(seq)                      # 거꾸로 가는 구간 없음
+    assert seq.count(72) > 10 and seq[-1] == 94           # 문지르는 동안 72에 머물고, 눈 뜨며 끝
+
+
+@pytest.mark.parametrize("x, side", [(150.0, 75.0), (2850.0, -75.0)], ids=["left_corner", "right_corner"])
+def test_egg_stays_visible_while_sitting_in_corner(app, x, side):
+    """QA 12-06: 왼쪽 구석에서 알(몸 오른쪽)이 앉은 그림의 꼬리에 덮임 → 앉기·앉아 있기·일어나기 동안 알을 캐릭터 앞에 그림."""
+    import numpy as np
+
+    from mabinogi_addon.ui import pet_window as pw
+    b = br.Brain(br.Floor(0, 3000, 900), rng=random.Random(1), profile=P)
+    w = pw.PetWindow(b, pw.load_frames("베르타", P), "#6B7A2E")
+    try:
+        b.pos, b.state, b._t0 = (x, 900.0), "sit_loop", 0.0
+        b.egg.x, b.egg.visible = x + side, True
+        assert w._egg_in_front()
+        rect = w.egg_rect()
+        assert not rect.isEmpty() and w.egg_inside() and b.floor.left <= b.egg.x <= b.floor.right
+
+        def shot(egg_on):
+            b.egg.visible = egg_on
+            image = w.grab().toImage().convertToFormat(pw.QImage.Format.Format_ARGB32)
+            arr = np.frombuffer(image.constBits(), np.uint8).reshape(image.height(), image.bytesPerLine() // 4, 4)
+            dpr = image.devicePixelRatio()
+            x0, y0 = int(rect.left() * dpr), int(rect.top() * dpr)
+            x1, y1 = int(rect.right() * dpr), int(rect.bottom() * dpr)
+            return arr[y0:y1, x0:x1].astype(int)
+        with_egg, without = shot(True), shot(False)
+        egg_alpha = (with_egg[..., 3] > 128).sum()
+        changed = (np.abs(with_egg - without).sum(-1) > 60).sum()
+        assert egg_alpha and changed >= 0.8 * egg_alpha, (changed, egg_alpha)   # 알 거의 전부가 보임(꼬리에 안 덮임)
+        b.state = "stand"
+        assert not w._egg_in_front()
+    finally:
+        w.close()
+
+
+def test_cached_frame_is_not_decoded_again(app):
+    """QA 12-06 '렉' — 줄인 장이 캐시에 있으면 원본을 다시 읽지 않음(그때그때 읽는 캐릭터는 원본을 최근 몇 장만 들고 있어 예전엔
+    캐시 적중에도 _image가 원본부터 꺼내 매번 디코드)."""
+    from mabinogi_addon.ui import pet_window as pw
+    frames = pw.load_frames("베르타", P)
+    w = pw.PetWindow(_brain(), frames, "#6B7A2E")
+    try:
+        names = list(br.SMOKE)[:12]
+        for name in names:
+            w._image(name)
+        reads = []
+        original = frames._read
+        frames._read = lambda name: reads.append(name) or original(name)
+        for name in names:
+            assert w._image(name) is not None
+        assert reads == []
+    finally:
+        w.close()
+
+
+@pytest.mark.parametrize("stage, profile", [(0, P), (300, H)])
+def test_transform_frames_are_ready_before_release(app, stage, profile):
+    """QA 12-06 '연기 첫 그리기 65~87ms/장' → 끄는 동안 백그라운드에서 연기 전부 + 날갯짓 첫 장을 줄여 둠: 놓는 순간 연기 첫 장 _image가
+    캐시 적중(디코드 0회), 변신이 끝날 때까지 안 버리고, 끝나면 풀어 보통 캐시(최근 LAZY_KEEP장)로 — 메모리 기준."""
+    from concurrent.futures import wait
+
+    from mabinogi_addon.ui import pet_window as pw
+    frames = pw.load_frames("베르타", profile, stage=stage)
+    b = br.Brain(br.Floor(0, 3000, 900), rng=random.Random(1), profile=profile)
+    b.pos = (1500.0, 900.0)
+    if b.egg is not None:
+        b.egg.x = b.pos[0] + b.egg.spot
+    w = pw.PetWindow(b, frames, "#6B7A2E")
+    try:
+        t = _grab(b, 0.0)
+        w._warm_step(t)
+        assert set(br.SMOKE) <= w._warm and len(w._warm) == len(br.SMOKE) + pw.WARM_WINGS
+        wait(list(w._warm_jobs.values()))
+        w._warm_step(t)
+        assert w._warm <= set(w._scaled)
+        for i in range(60):   # 끄는 동안 다른 장을 많이 그려도 미리 읽은 장은 안 버림
+            w._image(f"{'hdrag' if stage == 300 else 'drag'}_{i * 2 % 96}")
+        assert w._warm <= set(w._scaled)
+        warm_mb = sum(w._scaled[n].sizeInBytes() for n in w._warm) / 2 ** 20
+        assert warm_mb < 40, warm_mb
+        reads = []
+        original = frames._read
+        frames._read = lambda name: reads.append(name) or original(name)
+        b.release(t)
+        assert b.state == "fly" and w._image(b.smoke(t + 0.01)) is not None
+        for name in dict.fromkeys(b.profile.anims["fly_loop"][0][:pw.WARM_WINGS]):
+            w._image(name)
+        assert reads == []
+        while b.state != "stand" or b.smoke(t) is not None:   # 내려와 바닥에서 펑 → 서기, 연기 끝
+            t += 0.05
+            b.tick(t, False)
+            w._warm_step(t)
+            assert t < 60
+        w._warm_step(t)
+        assert not w._warm and len([n for n in w._scaled if n not in frames.pinned]) <= pw.LAZY_KEEP
+    finally:
+        w.close()
