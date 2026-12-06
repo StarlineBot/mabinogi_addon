@@ -194,15 +194,13 @@ class Egg:
             self._land(now)
 
     def _land(self, now: float) -> None:
-        """뛰다 멈춤 — 뜀 중이면 이 뜀 끝(HOP 마지막 장)까지 마저 틀고 쉬는 장으로, 뜀 경계(바닥)면 바로 쉬는 장."""
-        if self.state != "hop":
+        """뛰다 멈춤 — 공중 장이면 이 뜀 끝(HOP 마지막 장)까지 마저 틀고 쉬는 장으로,
+        바닥 장(HOP 첫 장)이면 제자리 뜀 없이 바로 쉬는 장."""
+        if self.state != "hop" or int(self._phase / FRAME) % len(HOP) == 0:
             self._go("stop", now)
             return
         cycle = len(HOP) * FRAME
         done = self._phase / cycle
-        if abs(done - round(done)) < 1e-6:
-            self._go("stop", now)
-            return
         self._land_at = (math.floor(done) + 1) * cycle - 1e-6
         self.state, self._t0 = "land", now
 

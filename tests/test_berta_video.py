@@ -255,6 +255,20 @@ def test_egg_lands_hop_before_resting():
     assert egg2.frame(0.1) == eg.HOP[4]   # 착지 중 다시 출발 — 처음(14)으로 안 튐
 
 
+def test_egg_arriving_on_floor_frame_stops_at_once():
+    """뜀 경계를 막 넘어 첫 장(바닥, 14)일 때 도착하면 제자리 뜀 한 번을 더 하지 않고 바로 쉬는 장."""
+    cycle = len(eg.HOP) * eg.FRAME
+    for phase in (0.0, eg.FRAME * 0.3, cycle + eg.FRAME * 0.3, 3 * cycle + eg.FRAME * 0.99):
+        egg = _brain().egg
+        egg.state, egg._phase = "hop", phase
+        egg._land(0.0)
+        assert egg.state == "stop" and egg.frame(0.0) == eg.REST, phase
+    egg = _brain().egg
+    egg.state, egg._phase = "hop", cycle + eg.FRAME * 1.2   # 공중 장 — 32까지 마저
+    egg._land(0.0)
+    assert egg.state == "land" and egg.frame(0.0) == eg.HOP[1]
+
+
 def test_egg_hop_plays_faster_when_moving_faster():
     b = _brain()
     egg = b.egg
