@@ -878,8 +878,8 @@ def _names(where, prefix):
 
 
 def test_stage_100_150_sets_have_same_frame_names_as_original():
-    """같은 카메라·장 번호 → 원본과 같은 이름 48장씩. 150 egg(E5-2)는 사용자 판단 대기라 없음(앱은 100 알)."""
-    for where, prefixes in ((S100, ("egg", "eggspin", "drag")), (S150, ("eggspin", "drag"))):
+    """같은 카메라·장 번호 → 원본과 같은 이름 48장씩(150 egg = E5-2, 12-06)."""
+    for where, prefixes in ((S100, ("egg", "eggspin", "drag")), (S150, ("egg", "eggspin", "drag"))):
         for prefix in prefixes:
             assert _names(where, prefix) == _names(DIR, prefix) and len(_names(where, prefix)) == 48, (where.name, prefix)
         anchors = json.loads((where / "anchors.json").read_text(encoding="utf-8"))
@@ -888,8 +888,8 @@ def test_stage_100_150_sets_have_same_frame_names_as_original():
         assert meta["holdsEgg"] is True and "anims" not in meta
         for key in ("release", "grab"):   # 같은 카메라라 원본 값과 몇 px 안
             assert all(abs(a - b) < 6 for a, b in zip(meta[key], _meta()[key])), (where.name, key, meta[key])
-    assert not _names(S150, "egg")
     assert json.loads((S100 / "frames.json").read_text(encoding="utf-8"))["eggHop"] == [30, 44]
+    assert json.loads((S150 / "frames.json").read_text(encoding="utf-8"))["eggHop"] == [30, 52]
 
 
 def test_stage_150_falls_back_to_100_egg_then_original():
@@ -901,7 +901,7 @@ def test_stage_150_falls_back_to_100_egg_then_original():
     assert es.chain(HDIR) == [HDIR, S150, S100]
     for stage, want in ((0, {"egg_30": DIR, "drag_46": DIR, "stand_0": DIR}),
                         (100, {"egg_30": S100, "eggspin_0": S100, "drag_46": S100, "stand_0": DIR}),
-                        (150, {"egg_30": S100, "eggspin_0": S150, "drag_46": S150, "stand_0": DIR})):
+                        (150, {"egg_30": S150, "eggspin_0": S150, "drag_46": S150, "stand_0": DIR})):
         frames = pw.load_frames("베르타", P, stage=stage)
         for name, where in want.items():
             assert frames._paths[name].parent == where, (stage, name)
@@ -911,7 +911,7 @@ def test_stage_150_falls_back_to_100_egg_then_original():
         assert frames._anchors.get("egg_30") == tuple(float(v) for v in json.loads(
             (egg_where / "anchors.json").read_text(encoding="utf-8"))["egg_30"]), stage
         hop = frames.extra.get("eggHop")
-        assert (hop == [30, 44]) if stage else (hop is None), stage
+        assert hop == {0: None, 100: [30, 44], 150: [30, 52]}[stage], stage
 
 
 def test_egg_hop_follows_stage_set():
@@ -929,12 +929,13 @@ def test_egg_hop_follows_stage_set():
     assert egg.state == "stop" and egg.frame(0.0) == eg.REST
 
 
-def test_stage_100_hop_loop_joins_smoothly():
-    """E5-1 뜀 고리 30~44: 끝 → 처음·쉬는 장 → 첫 장·끝 → 쉬는 장 차가 뜀 안 이웃 장 최대보다 작음(egg.HOP과 같은 기준)."""
-    hop = eg.hop_frames([30, 44])
-    inner = max(_egg_diff(a, b, S100) for a, b in zip(hop, hop[1:]))
+@pytest.mark.parametrize("where, spec", [(S100, [30, 44]), (S150, [30, 52])])
+def test_stage_hop_loop_joins_smoothly(where, spec):
+    """E5-1 30~44·E5-2 30~52: 끝 → 처음·쉬는 장 → 첫 장·끝 → 쉬는 장 차가 뜀 안 이웃 장 최대의 절반보다 작음(egg.HOP과 같은 기준)."""
+    hop = eg.hop_frames(spec)
+    inner = max(_egg_diff(a, b, where) for a, b in zip(hop, hop[1:]))
     for a, b in ((hop[-1], hop[0]), (eg.REST, hop[0]), (hop[-1], eg.REST)):
-        assert _egg_diff(a, b, S100) < inner / 2, (a, b)
+        assert _egg_diff(a, b, where) < inner / 2, (a, b)
 
 
 @pytest.mark.parametrize("stage", [100, 150])
@@ -943,7 +944,7 @@ def test_window_uses_stage_egg_hop(app, stage):
     b = _brain()
     w = pw.PetWindow(b, pw.load_frames("베르타", P, stage=stage), "#888888")
     try:
-        assert b.egg.hop == eg.hop_frames([30, 44]) and all(n in w.frames for n in b.egg.hop)
+        assert b.egg.hop == eg.hop_frames({100: [30, 44], 150: [30, 52]}[stage]) and all(n in w.frames for n in b.egg.hop)
     finally:
         w.close()
     c = _brain()
