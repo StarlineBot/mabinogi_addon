@@ -591,6 +591,76 @@ def test_egg_set_hides_while_carried_and_r17_until_poof():
     assert seen[-1][1]
 
 
+def _set_meta(where) -> dict:
+    return json.loads((where / "frames.json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("where", ["", "100", "150", "300"])
+def test_smoke_covers_every_swap_frame(where):
+    """기획 12-06: 바꾸는 순간 그림이 연기 밖으로 보이면 안 됨 — 연기 24장 짙은 덩어리(알파>230)가 사람(끌기 왕복 장 전부 — 놓는
+    순간 장)과 바닥 변신 시작 장(wingCompact)을 앱 자리 그대로 다 덮음(창 아래 끝 밑은 안 그려져 제외)."""
+    import cv2
+    import numpy as np
+
+    from mabinogi_addon.image_io import imread
+    from scripts import build_berta_video as bv
+    d = DIR / "stages" / where if where else DIR
+    smoke_image, smoke_anchor = bv.base_smoke(DIR)
+    anchors = {**json.loads((DIR / "anchors.json").read_text(encoding="utf-8")),
+               **json.loads((d / "anchors.json").read_text(encoding="utf-8"))}
+    compact = _set_meta(d)["wingCompact"]
+    assert 0 in compact and len(compact) >= 8                                  # 0장(날개 접힘)은 늘 — 기다림이 짧게
+    profile = H if where == "300" else P
+    figures = [(n, 1.0) for n in dict.fromkeys(profile.anims["drag"][0])] + [(f"wing_{i}", bv.DRAGON_SCALE) for i in compact]
+    bad = {}
+    for name, scale in figures:
+        path = d / f"{name}.webp" if (d / f"{name}.webp").is_file() else DIR / f"{name}.webp"
+        u = bv.uncovered(imread(path, cv2.IMREAD_UNCHANGED), anchors.get(name, (0, 0)), scale, smoke_image, smoke_anchor)
+        if u > bv.SMOKE_SLACK:
+            bad[name] = u
+    assert not bad, bad
+    spread = [i for i in range(0, 96, 2) if i not in compact]
+    assert spread                                                              # 활짝 편 장은 덮지 못함 → 그 장에선 시작 안 함
+    assert np.asarray(compact).max() <= 94
+
+
+def test_floor_transform_waits_for_folded_wing_frame():
+    """바닥에 닿아도 활짝 편 장이면 날갯짓을 이어 가다 날개 접힌 장(wing_compact)에서 연기 — 그 장이 held."""
+    b = _brain()
+    compact = frozenset(f"wing_{i}" for i in _set_meta(DIR)["wingCompact"])
+    b.wing_compact = compact
+    t = _grab(b, 0.0, dy=-60.0)
+    b.release(t)
+    t = _run(b, t, t + br.SMOKE_SWAP_TIME + 0.05, step=0.02)
+    assert b.state == "fly_loop"
+    landed = None
+    while t < 60 and b.state == "fly_loop":
+        t += 0.02
+        frame = b.frame(t)
+        b.tick(t, False)
+        if landed is None and b.pos[1] >= b.floor.y:
+            landed = t
+        if b.state == "poof":
+            assert frame in compact and b.frame(t + 0.01) == frame
+    assert b.state == "poof" and landed is not None
+    assert t - landed <= len(P.anims["fly_loop"][0]) * br.B                   # 길어야 날갯짓 한 고리 안
+    b2 = _brain()
+    assert b2.wing_compact is None                                             # 창 없이(다른 경로)면 닿자마자
+
+
+def test_window_hands_wing_compact_to_brain(app):
+    from mabinogi_addon.ui import pet_window as pw
+    for stage, profile, where in ((0, P, DIR), (150, P, S150), (300, H, HDIR)):
+        b = br.Brain(br.Floor(0, 3000, 900), rng=random.Random(1), profile=profile)
+        w = pw.PetWindow(b, pw.load_frames("베르타", profile, stage=stage), "#6B7A2E")
+        try:
+            assert b.wing_compact == {f"wing_{i}" for i in _set_meta(where)["wingCompact"]}, stage
+            dx, dy = json.loads((DIR / "anchors.json").read_text(encoding="utf-8"))["smoke_24"]
+            assert dy > 200 and w.frames.meta("smoke_24")[2] == f"{dx:.1f},{dy:.1f}"   # 발 밑으로 내린 연기 기준점을 버리지 않음
+        finally:
+            w.close()
+
+
 def test_smoke_plays_once_per_transform_and_not_while_dragging():
     b = _brain()
     assert b.smoke(0.0) is None

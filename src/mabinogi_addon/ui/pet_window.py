@@ -251,11 +251,13 @@ def _extra(base) -> dict:
         out["eggSpot"] = float(raw["eggSpot"])
     if isinstance(raw.get("eggHop"), list):   # 알 단계 세트 뜀 고리 장 [첫, 끝](egg.hop_frames)
         out["eggHop"] = list(raw["eggHop"])
+    if isinstance(raw.get("wingCompact"), list):   # 날개 접힌 wing 장 번호(바닥 변신 시작 장 — brain.wing_compact)
+        out["wingCompact"] = [v for v in raw["wingCompact"] if isinstance(v, int) and not isinstance(v, bool)]
     return out
 
 
 def _anchors(base) -> dict[str, tuple[float, float]]:
-    """assets/characters/<폴더>/anchors.json {프레임: [dx, dy]} — 없거나 잘못되면 {}(발 밑 가운데 그대로)."""
+    """assets/characters/<폴더>/anchors.json {프레임: [dx, dy]} — 없거나 잘못되면 {}(발 밑 가운데 그대로). 한도 2000 저장 px(베르타 연기는 발 밑 ≈450)."""
     import json
 
     try:
@@ -266,7 +268,7 @@ def _anchors(base) -> dict[str, tuple[float, float]]:
     if isinstance(raw, dict):
         for name, value in raw.items():
             if (isinstance(value, list) and len(value) == 2
-                    and all(isinstance(v, (int, float)) and not isinstance(v, bool) and abs(v) < 200 for v in value)):
+                    and all(isinstance(v, (int, float)) and not isinstance(v, bool) and abs(v) < 2000 for v in value)):
                 out[name] = (float(value[0]), float(value[1]))
     return out
 
@@ -409,6 +411,8 @@ class PetWindow(QWidget):
         extra, k = getattr(self.frames, "extra", {}), self._k()
         if "grab" in extra:
             self.brain.grab_target = (extra["grab"][0] * k, extra["grab"][1] * k)
+        if extra.get("wingCompact"):
+            self.brain.wing_compact = frozenset(f"wing_{i}" for i in extra["wingCompact"])
         egg = self.brain.egg
         if egg is not None:
             if "eggSpot" in extra:

@@ -714,6 +714,7 @@ class Brain:
     _blinks: tuple = ()
     _edge: tuple[float, float] | None = None   # 끌어서 정한 구석이 없을 때 이번 게임에 앉을 화면 끝
     egg: egg_mod.Egg | None = None    # 따라다니는 알(Profile.egg — 베르타)
+    wing_compact: frozenset | None = None   # 베르타 날개 접힌 wing 장(창이 frames.json wingCompact로 넣음) — 바닥 변신 시작 장
     grab_target: tuple[float, float] | None = None   # 끌기 잡는 자리(펫 발 기준 — 베르타 알 위, 창이 넣음)
     _cursor: tuple[float, float] | None = None
     _grab_at: float = 0.0
@@ -1083,10 +1084,11 @@ class Brain:
                 self._grab_at = now
             self._follow_grab(now)
             return events
-        if self.state == "fly_loop":   # 용 날갯짓하며 내려옴 → 바닥에 닿으면 그때 장 위에 연기 → 가장 짙을 때 서기
+        if self.state == "fly_loop":   # 용 날갯짓하며 내려옴 → 바닥에 닿으면 날개 접힌 장에서 연기 → 가장 짙을 때 서기
             y = min(self.floor.y, self.pos[1] + FLY_DESCENT * dt)
             self.pos = (self.pos[0], y)
-            if y >= self.floor.y:
+            # 활짝 편 날개는 연기보다 넓어(기획 12-06) — 바닥에서 날갯짓을 이어 가다 접힌 장(wing_compact)에 오면 연기
+            if y >= self.floor.y and (not self.wing_compact or self.frame(now) in self.wing_compact):
                 self._transform("poof", now)
                 if not self._front:
                     events.append(("say", "dropped"))
