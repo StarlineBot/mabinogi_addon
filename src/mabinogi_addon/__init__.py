@@ -140,11 +140,15 @@ def _main(startup) -> None:
     # 다운로드·교체를 동시에 하던 문제). 이미 떠 있으면 그 창을 앞으로 꺼내 달라고 남기고 바로 끝낸다
     # (로딩 창은 main()의 finally가 닫는다). 다시 켜기·업데이트 재실행은 옛 프로세스가 자리를 비우고
     # 끝날 때까지 최대 RESTART_WAIT초 다시 시도한다.
-    from mabinogi_addon.system.single_instance import acquire, request_show
+    from mabinogi_addon.system import single_instance
 
-    single = acquire(wait=RESTART_WAIT if restarted or just_updated else 0.0)
+    ident = single_instance.identity()
+    single = single_instance.acquire(wait=RESTART_WAIT if restarted or just_updated else 0.0, ident=ident)
+    if single is None and single_instance.request_handover(ident):
+        # 다른 exe(새 후보·다른 폴더)가 켜져 있음 → 그쪽이 꺼질 때까지 기다려 넘겨받음(0.67.0, QA 12-06)
+        single = single_instance.acquire(wait=single_instance.HANDOVER_WAIT, ident=ident)
     if single is None:
-        request_show()
+        single_instance.request_show()
         return
 
     # Keep the bootloader's actual window through Python initialization. Source
@@ -171,7 +175,7 @@ def _main(startup) -> None:
         window.show()  # '트레이로 시작'이면 창 없이 트레이만
     timer.mark("shown")
     # 다시 실행하면 이 창을 앞으로(트레이에 숨어 있어도 — 트레이에서 여는 것과 같은 길). 로딩 중 들어온 요청은 여기서 한 번.
-    single.watch(window._show_from_tray)
+    single.watch(window._show_from_tray, on_quit=window._quit_from_tray)   # 다른 exe가 넘겨받으면 트레이 '종료'와 같은 길
     # 새 버전이 제대로 떴으니(메인 창까지) 잠시 뒤 지난 업데이트의 <exe>.old·되돌린 <exe>.bad 정리(배포본만, 0.64.3 — 전엔 시작하자마자)
     from PySide6.QtCore import QTimer
 

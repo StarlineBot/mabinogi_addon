@@ -22,6 +22,7 @@
     "tests/test_release_checks.py",
     "tests/test_release_notes.py",
     "tests/test_release_notes_trigger.py",
+    "tests/test_single_instance.py",
     "tests/test_starline_video.py",
     "tests/test_startup_build.py",
     "tests/test_test_boundaries.py",
@@ -229,7 +230,7 @@
         "tests/test_release_checks.py",
         "tests/test_release_notes_trigger.py"
       ],
-      "reason": "v0.67.0 노트 — 새 캐릭터 베르타(호감도 수치 없음)·쓰다듬기 대사 겹침 다듬기"
+      "reason": "v0.67.0 노트 — 새 캐릭터 베르타(호감도 수치 없음)·쓰다듬기 대사 겹침 다듬기·다른 폴더 새 버전 실행 시 예전 버전 꺼짐"
     },
     "packaging/release_checks.json": {
       "tests": [
@@ -346,6 +347,19 @@
         "tests/test_character.py"
       ],
       "reason": "베르타 카드 그림(기획 투명판 베르타_카드.png를 얼굴 중심 확대) — 카드 비율·알파 0 RGB 0"
+    },
+    "src/mabinogi_addon/system/single_instance.py": {
+      "tests": [
+        "tests/test_single_instance.py"
+      ],
+      "reason": "다른 exe(새 후보) 실행 시 앞 인스턴스에 '꺼 줘' → 넘겨받기, 같은 exe·옛 버전은 보여 주기(QA 12-06)"
+    },
+    "src/mabinogi_addon/__init__.py": {
+      "tests": [
+        "tests/test_single_instance.py",
+        "tests/test_startup_build.py"
+      ],
+      "reason": "시작 때 단일 인스턴스 넘겨받기(request_handover → acquire HANDOVER_WAIT)·watch on_quit"
     }
   }
 }

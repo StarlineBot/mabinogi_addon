@@ -181,3 +181,84 @@ def test_release_from_worker_thread_detaches_on_main_thread():
         app.processEvents()
     assert not guard._shm.isAttached()
     assert not single_instance.SingleInstance(key).already_running
+
+
+# ---- 0.67.0(QA 12-06): 다른 exe(새 후보)로 실행하면 앞 인스턴스를 끄고 넘겨받음 ----
+
+def test_different_exe_asks_running_one_to_quit_and_takes_over():
+    import time as _time
+
+    from mabinogi_addon.system import single_instance as si
+
+    app = _app()
+    key = "test_" + uuid.uuid4().hex
+    old = si.SingleInstance(key, "C:/a/mabinogi_0.67.0_1/app.exe|100|1")
+    assert si.running_identity(key) == "C:/a/mabinogi_0.67.0_1/app.exe|100|1"
+    quits, shows = [], []
+    old.watch(lambda: shows.append(1), interval_ms=20, on_quit=lambda: (quits.append(1), old.release()))
+    new_ident = "C:/a/mabinogi_0.67.0_2/app.exe|120|2"
+    assert si.acquire(key=key, ident=new_ident) is None                       # 앞 것이 자리를 쥐고 있음
+    assert si.request_handover(new_ident, key) is True
+
+    def sleep(dt):   # 기다리는 동안 앞 인스턴스의 타이머가 돌아 '꺼 줘'를 받고 자리를 비움
+        app.processEvents()
+        _time.sleep(dt)
+    new = si.acquire(key=key, ident=new_ident, wait=2.0, interval=0.02, sleep=sleep)
+    try:
+        assert new is not None and quits == [1] and shows == []
+        assert si.running_identity(key) == new_ident                             # 이제 새 exe 표식
+    finally:
+        if new is not None:
+            new.release()
+        si.release_held()
+
+
+def test_same_exe_only_shows_and_unknown_running_identity_never_quits():
+    from mabinogi_addon.system import single_instance as si
+
+    _app()
+    key = "test_" + uuid.uuid4().hex
+    first = si.SingleInstance(key, "C:/app.exe|1|1")
+    assert si.request_handover("C:/app.exe|1|1", key) is False                 # 같은 exe → 넘겨받지 않음
+    assert si.request_handover("", key) is False                               # 이 쪽 표식 없음(소스 실행)
+    assert first.take_request() == 0
+    assert si.request_show(key) is True and first.take_request() == si.SHOW   # 지금처럼 보여 주기
+    assert si.request_handover("C:/x.exe|1|1", "test_" + uuid.uuid4().hex) is False   # 켜진 게 없음
+    blank = si.SingleInstance("test_" + uuid.uuid4().hex)                       # 표식 없는 인스턴스(소스 실행)
+    assert si.request_handover("C:/x.exe|1|1", blank._shm.key()) is False
+
+
+def test_old_one_byte_segment_is_treated_as_unknown_and_gets_show():
+    """표식 없는 옛 버전(1바이트 조각)이 켜져 있으면 끄라고 하지 않고(못 알아들음) 보여 주기만."""
+    from PySide6.QtCore import QSharedMemory
+
+    from mabinogi_addon.system import single_instance as si
+
+    _app()
+    key = "test_" + uuid.uuid4().hex
+    old = QSharedMemory(key)
+    assert old.create(1)
+    try:
+        assert si.running_identity(key) == ""                                        # 켜져는 있지만 표식 없음
+        assert si.request_handover("C:/new.exe|1|1", key) is False
+        assert si.request_show(key) is True
+    finally:
+        old.detach()
+
+
+def test_identity_is_exe_path_size_and_mtime_when_frozen(monkeypatch, tmp_path):
+    import sys
+
+    from mabinogi_addon import paths
+    from mabinogi_addon.system import single_instance as si
+
+    exe = tmp_path / "app.exe"
+    exe.write_bytes(b"12345")
+    monkeypatch.setattr(sys, "executable", str(exe))
+    monkeypatch.setattr(paths, "is_frozen", lambda: True)
+    first = si.identity()
+    assert first.startswith(str(exe.resolve())) and "|5|" in first
+    exe.write_bytes(b"123456")                                                 # 같은 경로에 새 후보를 덮어씀
+    assert si.identity() != first
+    monkeypatch.setattr(paths, "is_frozen", lambda: False)
+    assert si.identity() == ""
