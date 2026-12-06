@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import random
 
@@ -656,9 +657,36 @@ def test_window_hands_wing_compact_to_brain(app):
         try:
             assert b.wing_compact == {f"wing_{i}" for i in _set_meta(where)["wingCompact"]}, stage
             dx, dy = json.loads((DIR / "anchors.json").read_text(encoding="utf-8"))["smoke_24"]
-            assert dy > 200 and w.frames.meta("smoke_24")[2] == f"{dx:.1f},{dy:.1f}"   # 발 밑으로 내린 연기 기준점을 버리지 않음
+            assert dy >= 100 and w.frames.meta("smoke_24")[2] == f"{dx:.1f},{dy:.1f}"   # 발 밑으로 내린 연기 기준점을 버리지 않음
+            k = w._k()
+            assert w._foot == pw.FOOT + math.ceil(_meta()["below"] * k)            # 창이 발 밑으로 늘어남(연기 아래쪽)
+            for name in P.anims["smoke"][0]:
+                r = w._rect(name)
+                assert r.bottom() <= w.height() + 0.5 and r.top() >= -0.5, name   # 연기 전부 창 안
         finally:
             w.close()
+
+
+def test_smoke_bottom_fades_out_inside_window_but_not_over_the_figure():
+    """공중 변신 때 연기에 곧은 잘린 선이 없게: 연기 맨 아래 줄(창 아래 끝)은 투명, 발 높이(캐릭터를 덮는 곳)는 흐리지 않음."""
+    import cv2
+    import numpy as np
+
+    from mabinogi_addon.image_io import imread
+    from scripts import build_berta_video as bv
+    anchors = json.loads((DIR / "anchors.json").read_text(encoding="utf-8"))
+    for name in br.SMOKE:
+        image = imread(DIR / f"{name}.webp", cv2.IMREAD_UNCHANGED)
+        h = image.shape[0]
+        dy = anchors[name][1]
+        assert 0 < dy <= bv.SMOKE_BELOW and h > dy, name                   # 발 밑 SMOKE_BELOW 안에서 끝남
+        assert image[-1, :, 3].max() <= 8, name                              # 맨 아래 줄 거의 투명 — 잘린 선 없음
+    swap = imread(DIR / "smoke_24.webp", cv2.IMREAD_UNCHANGED)
+    h, w = swap.shape[:2]
+    foot_row = h - 1 - anchors["smoke_24"][1]
+    cx = round(w / 2 - anchors["smoke_24"][0])
+    assert (swap[foot_row, cx - 250:cx + 250, 3] > 128).all()                 # 발 높이 ±250 저장 px는 짙은 연기 그대로
+    assert _meta()["below"] == bv.SMOKE_BELOW
 
 
 def test_smoke_plays_once_per_transform_and_not_while_dragging():
@@ -778,7 +806,7 @@ def test_window_draws_baby_at_egg_size_in_the_air(app, tmp_path, monkeypatch):
         now = w._clock()
         rect = w.egg_rect(now)
         assert rect.height() == pytest.approx(w._rect(b.egg.frame(now)).height() * eg.BABY_SCALE, rel=1e-6)
-        floor_in_window = b.floor.y - b.pos[1] + w._wh - pw.FOOT
+        floor_in_window = b.floor.y - b.pos[1] + w._wh - w._foot
         assert rect.bottom() == pytest.approx(floor_in_window - b.egg.height(now), abs=0.5)
         assert w.egg_inside(now)
         b.pos = (b.pos[0], b.floor.y - 400)   # 끌어 올림 — 새끼 용은 그 자리 공중(창 밖이면 작은 창)

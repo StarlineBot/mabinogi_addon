@@ -42,13 +42,14 @@ SMOKE = "P1_펑연기"          # 가로 1280×720, 탁한 초록 배경(순초�
 SMOKE_BG = (59, 136, 3)      # P1 배경(BGR) — 연기는 무채색이라 초록 넘침(g − max(r, b))으로 알파를 풀고 색을 되돌림
 SMOKE_IDX = range(0, 76, 2)  # 72장 뒤 빈 화면
 SMOKE_SWAP = 24              # 바꾸는 장(가운데 꽉 차고 가장 짙을 때) — 앱 brain.SMOKE_SWAP_TIME = 이 장까지 시간
-SMOKE_SCALE = 2.3            # 저장 px / 영상 px — 기획 12-06 덮기 검사(사람·부화 끌기 장 전부·접힌 날개 장)를 통과하는 크기(1.8은 꼬리·뿔 끝이 나옴)
+SMOKE_SCALE = 2.3            # 저장 px / 영상 px — 덮기 검사(사람·부화 끌기 장 전부·접힌 날개 장)를 통과하는 가장 작은 값(2.2는 뿔 끝이 나옴, 기획 12-06 '필요한 최소')
 SMOKE_EDGE = 40              # 위·아래 가장자리 알파 흐리게(36~68장 흩어지는 연기가 영상 끝에서 잘림)
 SMOKE_MARK = (1140, 560, 1195, 620)   # 오른쪽 아래 반짝이 워터마크(x0, y0, x1, y1) — 지움
-SMOKE_DENSE = 230            # 연기 '짙은' 알파 — 바꾸는 장(사람·용)이 이 밖으로 나오면 안 됨(기획 12-06)
-WINDOW_BELOW = 20            # 창 아래 끝 = 발 밑 FOOT 6 논리 px ≈ 저장 20 px(베르타 배율) — 그 밑은 안 그려짐
+SMOKE_DENSE = 128            # 덮기 검사 연기 알파 — 바꾸는 장(알파>128)이 연기 알파>128 밖으로 나오면 안 됨(기획 12-06, QA 측정과 같은 기준)
 SMOKE_SLACK = 20             # 덮기 검사 허용 화소(저장 px — 가장자리 안티앨리어싱 몇 점)
-SMOKE_LIFT = -220.0         # 24장 짙은 덩어리 아래 끝을 발 위 이만큼(저장 px, 음수 = 발 밑) — 창 아래 끝까지 짙게(발·꼬리도 덮음, 기획 12-06)
+SMOKE_LIFT = -80.0           # 24장 구름 몸통(알파>230, 반짝이 별 빼고) 아래 끝 = 발 밑 80 저장 px — 몸통 아래가 울퉁불퉁해 옆쪽 발·꼬리 끝까지 덮는 값(덮기 검사)
+SMOKE_BELOW = 120            # 연기는 발 밑 이만큼까지(창을 그만큼 아래로 늘림 — frames.json below), 그 끝 SMOKE_FADE만 흐리고 자름
+SMOKE_FADE = 50              # 창 아래 끝 쪽 알파 흐림(공중 변신 때 연기에 곧은 잘린 선이 안 보이게) — 캐릭터 위는 안 흐림
 EVEN, ODD = range(0, 96, 2), range(1, 96, 2)
 # 앱 이름 앞부분 → (요청 폴더, 쓸 원본 장 번호)
 CLIPS = {
@@ -190,7 +191,7 @@ def uncovered(image: np.ndarray, anchor, scale: float, smoke_image: np.ndarray, 
     fig = canvas.copy()
     fig[fy - y0:fy - y0 + fa.shape[0], fx - x0:fx - x0 + fa.shape[1]] = fa > 128
     canvas[sy - y0:sy - y0 + sa.shape[0], sx - x0:sx - x0 + sa.shape[1]] = sa > SMOKE_DENSE
-    fig[-y0 + WINDOW_BELOW:] = False   # 창 아래 끝(발 밑 FOOT) 밑은 그려지지 않음
+    fig[-y0 + SMOKE_BELOW:] = False   # 창 아래 끝(발 밑 SMOKE_BELOW) 밑은 그려지지 않음
     return int((fig & ~canvas).sum())
 
 
@@ -239,20 +240,29 @@ def key_smoke(frame: np.ndarray) -> np.ndarray:
 
 
 def smoke(made: dict, anchors: dict) -> None:
-    """펑 연기 smoke_8~74 — 24장 짙은 덩어리 아래 끝 가운데가 발 위 SMOKE_LIFT(발 밑). 창 아래 끝에서 평평하게 잘려 바닥에 깔린 연기로 보임."""
+    """펑 연기 smoke_8~74 — 24장 짙은 덩어리 아래 끝 가운데가 발 위 SMOKE_LIFT(발 밑). 발 밑 SMOKE_BELOW까지만 남기고
+    그 끝 SMOKE_FADE를 흐려 자름(창은 frames.json below만큼 아래로 늘어 다 담음)."""
     raw = read_video(SMOKE)
     frames = {i: key_smoke(raw[i]) for i in SMOKE_IDX}
     frames = {i: f for i, f in frames.items() if (f[..., 3] > 16).sum() > 50}   # 빈 화면(시작 전·끝) 장은 없음 = 앱이 안 그림
     box = union(frames.values())
-    m = frames[SMOKE_SWAP][..., 3] > 230
-    ys, xs = np.nonzero(m)
+    m = (frames[SMOKE_SWAP][..., 3] > 230).astype(np.uint8)
+    _n, labels, stats, _c = cv2.connectedComponentsWithStats(m)
+    body = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))    # 구름 몸통(떨어진 반짝이 별은 빼고)
+    ys, xs = np.nonzero(labels == body)
     bottom = ((xs.min() + xs.max()) / 2, float(ys.max()))
     rx, ry = rel(bottom, box, SMOKE_SCALE)
     a = (-rx, -SMOKE_LIFT - ry)
     for i, image in frames.items():
         out = crop(image, box, SMOKE_SCALE)
+        h, dy = out.shape[0], round(a[1])
+        cut = max(0, dy - SMOKE_BELOW)                     # 발 밑 SMOKE_BELOW보다 아래 줄은 버림(창 밖)
+        out = out[:h - cut].copy()
+        depth = np.arange(h - cut) - h + dy                # 그 줄의 발 밑 깊이(저장 px, 위는 음수)
+        out[..., 3] = (out[..., 3] * np.clip((SMOKE_BELOW - depth) / SMOKE_FADE, 0, 1)[:, None]).astype(np.uint8)
+        out[out[..., 3] == 0, :3] = 0
         made[f"smoke_{i}"] = out
-        anchors[f"smoke_{i}"] = (round(a[0]), round(a[1]))
+        anchors[f"smoke_{i}"] = (round(a[0]), dy - cut)
 
 
 def build(out=None) -> dict:
@@ -339,6 +349,7 @@ def build(out=None) -> dict:
         "eggSpot": round(EGG_SPOT * K, 1),
         "extent": [round(half, 1), round(up, 1)],
         "wingCompact": compact,
+        "below": SMOKE_BELOW,   # 창을 발 밑 이만큼(저장 px) 늘림 — 연기 아래쪽을 잘린 선 없이 담음
         "holdsEgg": True,   # 끌기·용·펑 앞부분 그림에 알이 들어 있음 → 그동안 따라다니는 알 숨김(character/egg_stages)
     }
     (dest / "frames.json").write_text(json.dumps(meta, ensure_ascii=False) + "\n", encoding="utf-8")

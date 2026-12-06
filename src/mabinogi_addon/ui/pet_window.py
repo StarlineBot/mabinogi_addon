@@ -247,6 +247,8 @@ def _extra(base) -> dict:
         v = raw.get(key)
         if isinstance(v, list) and len(v) == 2 and all(num(x) for x in v):
             out[key] = (float(v[0]), float(v[1]))
+    if num(raw.get("below")) and raw["below"] >= 0:   # 발 밑으로 늘릴 창 높이(저장 px — 베르타 연기)
+        out["below"] = float(raw["below"])
     if num(raw.get("eggSpot")):
         out["eggSpot"] = float(raw["eggSpot"])
     if isinstance(raw.get("eggHop"), list):   # 알 단계 세트 뜀 고리 장 [첫, 끝](egg.hop_frames)
@@ -343,6 +345,7 @@ class PetWindow(QWidget):
         self.setMouseTracking(True)
         self.brain = brain
         self.frames = frames
+        self._foot = FOOT + math.ceil(getattr(self.frames, "extra", {}).get("below", 0.0) * self._k())   # 창 아래 끝 → 발 밑
         self._ww, self._wh = self._window_size()   # 기본 300×342 — 베르타는 용(1.5배)까지 들어가게 키움
         self.setFixedSize(self._ww, self._wh)
         self._setup_extra()
@@ -404,7 +407,7 @@ class PetWindow(QWidget):
         if not extent:
             return WIN_W, WIN_H
         k = self._k()
-        return max(WIN_W, math.ceil(2 * extent[0] * k) + 20), max(WIN_H, math.ceil(extent[1] * k) + FOOT + 10)
+        return max(WIN_W, math.ceil(2 * extent[0] * k) + 20), max(WIN_H, math.ceil(extent[1] * k) + self._foot + 10)
 
     def _setup_extra(self) -> None:
         """베르타: 끌기 잡는 자리(알 위)·알 발치 자리·알이 갈 수 있는 거리(창 안)를 화면 px로 넘김."""
@@ -674,7 +677,7 @@ class PetWindow(QWidget):
         """펫 그림 가운데(몸통 — 투명한 곳이 아닌 점, 물리 px 화면 좌표)."""
         dpr = self.devicePixelRatioF() or 1.0
         g = self.geometry()
-        sprite = self._sprite if not self._sprite.isEmpty() else QRectF(0, g.height() - FOOT - 120, g.width(), 120)
+        sprite = self._sprite if not self._sprite.isEmpty() else QRectF(0, g.height() - self._foot - 120, g.width(), 120)
         return (round((g.x() + sprite.center().x()) * dpr), round((g.y() + sprite.top() + sprite.height() * 0.6) * dpr))
 
     def probe_line(self, why: str, after: float, api=None, above: bool = False) -> str:
@@ -700,7 +703,7 @@ class PetWindow(QWidget):
 
     def _place(self) -> None:
         x, y = self.brain.pos
-        target = (round(x - self._ww / 2), round(y - (self._wh - FOOT)))
+        target = (round(x - self._ww / 2), round(y - (self._wh - self._foot)))
         if (self.x(), self.y()) != target:
             self.move(*target)
 
@@ -787,7 +790,7 @@ class PetWindow(QWidget):
         dx = dy = 0.0
         if anchor:
             dx, dy = (float(v) * k for v in anchor.split(","))
-        return QRectF(self._ww / 2 - w / 2 + dx, self._wh - FOOT - h + dy, w, h)
+        return QRectF(self._ww / 2 - w / 2 + dx, self._wh - self._foot - h + dy, w, h)
 
     def layers(self, now: float) -> list[tuple[str, float]]:
         """그릴 그림과 불투명도 — 늘 한 장(덮기 전환 없음, 사용자 11-24 잔상)."""

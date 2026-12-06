@@ -137,7 +137,7 @@
         "tests/test_character.py",
         "tests/test_berta_video.py"
       ],
-      "reason": "말풍선 ▼·진행 글(작은 회색)·머리 위 ! ? 표시·누름·brain에 말풍선 사라지는 시각 알림(12-06)·단계 세트 chain·eggHop + 변신 연기 얹어 그리기(_paint_smoke, 12-06) + wingCompact 넘김·anchors 한도 2000"
+      "reason": "말풍선 ▼·진행 글(작은 회색)·머리 위 ! ? 표시·누름·brain에 말풍선 사라지는 시각 알림(12-06)·단계 세트 chain·eggHop + 변신 연기 얹어 그리기(_paint_smoke, 12-06) + wingCompact 넘김·anchors 한도 2000·frames.json below만큼 창을 발 밑으로 늘림(_foot)"
     },
     "src/mabinogi_addon/ui/character_controller.py": {
       "tests": [
@@ -303,7 +303,7 @@
       "tests": [
         "tests/test_berta_video.py"
       ],
-      "reason": "베르타 영상 장 만들기 — 장 범위·용 1.5배·앉기 내림·R13/R17 이음·놓는 규칙 + ♥300 알 없는 판(hdrag·hfly·hpoof)·새끼 용(baby) 세트 + ♥100·♥150 알 단계 세트(build_stage, E5·E6·E12) + 다리 꼬기 cross = R4-가2(12-06) + 변신 P1 연기(키잉·워터마크·위아래 흐림)·단계별 F2 날갯짓(wing, 같은 크기) — 옛 fly·poof·hfly·hpoof 뺌(12-06) + 덮기 검사(uncovered)·날개 접힌 장 wingCompact·연기 2.3배 발 밑(12-06 기획 판단)"
+      "reason": "베르타 영상 장 만들기 — 장 범위·용 1.5배·앉기 내림·R13/R17 이음·놓는 규칙 + ♥300 알 없는 판(hdrag·hfly·hpoof)·새끼 용(baby) 세트 + ♥100·♥150 알 단계 세트(build_stage, E5·E6·E12) + 다리 꼬기 cross = R4-가2(12-06) + 변신 P1 연기(키잉·워터마크·위아래 흐림)·단계별 F2 날갯짓(wing, 같은 크기) — 옛 fly·poof·hfly·hpoof 뺌(12-06) + 덮기 검사(uncovered, 알파>128)·날개 접힌 장 wingCompact·연기 2.3배·구름 몸통 아래 끝 발 밑 80·발 밑 120까지 담고 끝 흐림(12-06 기획 판단)"
     },
     "src/mabinogi_addon/character/egg_stages.py": {
       "tests": [

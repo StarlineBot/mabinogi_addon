@@ -1,1 +1,1 @@
-{"standH": 585, "drawScale": {"wing": 1.5}, "frameStep": 2, "grab": [-47.4, -429.8], "eggSpot": 184.8, "extent": [1417.0, 1201.0], "wingCompact": [0, 2, 4, 6, 8, 10, 12, 14, 16], "holdsEgg": true}
+{"standH": 585, "drawScale": {"wing": 1.5}, "frameStep": 2, "grab": [-47.4, -429.8], "eggSpot": 184.8, "extent": [1425.0, 1203.0], "wingCompact": [0, 2, 4, 6, 8, 10, 12, 14, 16], "below": 120, "holdsEgg": true}
