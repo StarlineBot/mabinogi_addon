@@ -348,7 +348,7 @@
         "tests/test_character.py",
         "tests/test_berta_video.py"
       ],
-      "reason": "베르타 카드 그림(기획 투명판 베르타_카드.png를 얼굴 중심 확대) — 카드 비율·알파 0 RGB 0 + 틀 BOX (205, 222, 480) — 가슴이 보이게 뒤로(사용자 12-06)"
+      "reason": "베르타 카드 그림(기획 투명판 베르타_카드.png를 얼굴 중심 확대) — 카드 비율·알파 0 RGB 0 + 틀 BOX (205, 222, 480) — 가슴이 보이게 뒤로(사용자 12-06) + 머리 가장자리 회색 기운 걷기(defringe — 반투명·투명 맞닿은 무채색 칸을 가까운 불투명 칸 중 어두운 색으로, QA 12-06)"
     },
     "src/mabinogi_addon/system/single_instance.py": {
       "tests": [

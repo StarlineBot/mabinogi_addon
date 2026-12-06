@@ -1278,3 +1278,19 @@ def test_card_is_cut_from_the_wider_box():
     assert bc.BOX == (205, 222, 480) and bc.SIZE == (438, 547)
     card = imread(DIR / "card.png", cv2.IMREAD_UNCHANGED)
     assert card.shape == (547, 438, 4)
+
+
+def test_card_hair_edge_has_no_grey_halo():
+    """사용자 12-06 '아직도 머리에 하얀게 남았음'(QA 반려): 어두운 바탕에 합성했을 때 머리카락 바깥 반투명 칸이 밝게 뜨지 않음."""
+    import cv2
+    import numpy as np
+    from mabinogi_addon.image_io import imread
+    im = imread(DIR / "card.png", cv2.IMREAD_UNCHANGED)
+    a = im[..., 3].astype(np.float32) / 255
+    bg = np.array([45, 30, 40], np.float32)
+    lum = (im[..., :3].astype(np.float32) * a[..., None] + bg * (1 - a[..., None])).mean(2)
+    hsv = cv2.cvtColor(np.ascontiguousarray(im[..., :3]), cv2.COLOR_BGR2HSV)
+    hair = ((hsv[..., 0] >= 35) & (hsv[..., 0] <= 95) & (hsv[..., 2] < 120) & (a > 0.8)).astype(np.uint8)
+    near = cv2.dilate(hair, np.ones((7, 7), np.uint8)) > 0
+    halo = (a > 0.02) & (a < 0.85) & near & (lum > bg.mean() + 12)
+    assert int(halo.sum()) == 0, np.argwhere(halo)[:10]
