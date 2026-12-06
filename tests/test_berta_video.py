@@ -1268,3 +1268,13 @@ def test_pet_frames_are_the_r10_3_set_only():
     assert names == {f"pet_{i}" for i in range(0, 96, 2)}
     anchors = json.loads((DIR / "anchors.json").read_text(encoding="utf-8"))
     assert names <= set(anchors)
+
+
+def test_card_is_cut_from_the_wider_box():
+    """사용자 12-06 '베르타 포트레이트 가슴이 좀 보이게 뒤로' → 기획 BOX (205, 222, 480): 카드 438×547 RGBA."""
+    import cv2
+    from mabinogi_addon.image_io import imread
+    from scripts import build_berta_card as bc
+    assert bc.BOX == (205, 222, 480) and bc.SIZE == (438, 547)
+    card = imread(DIR / "card.png", cv2.IMREAD_UNCHANGED)
+    assert card.shape == (547, 438, 4)

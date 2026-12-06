@@ -14,7 +14,7 @@ from mabinogi_addon.image_io import imread, write_sprite
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "docs" / "characters" / "assets" / "베르타" / "베르타_카드.png"
 OUT = ROOT / "src" / "mabinogi_addon" / "assets" / "characters" / "베르타" / "card.png"
-BOX = (235, 165, 420)   # 투명판 안 왼쪽 위 x, y, 폭(높이 = 폭 / 0.8)
+BOX = (205, 222, 480)   # 사용자 12-06 '가슴이 좀 보이게 뒤로' → 480·위 90(기획) — 투명판 안 왼쪽 위 x, y, 폭(높이 = 폭 / 0.8)
 SIZE = (438, 547)
 
 
