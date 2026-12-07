@@ -13,10 +13,10 @@ from mabinogi_addon.character import brain as br
 from mabinogi_addon.character import lines as ln
 
 
-def test_bjorn_stages_without_200_and_berta_unchanged():
+def test_bjorn_stages_without_200_and_berta_has_200_stage():
     assert aff.stages_for("비요른") == (0, 50, 100, 150, 300) and aff.max_for("비요른") == 300
     assert 200 not in aff.stages_for("비요른")
-    assert aff.stages_for("베르타") == (0, 50, 100, 150, 300) and not aff.warm("베르타", 300)
+    assert aff.stages_for("베르타") == (0, 50, 100, 200, 300) and not aff.warm("베르타", 300)   # 베르타 빛샘 ♥200은 구간(12-07)
     assert aff.stages_for("다래") == aff.STAGES and not aff.warm("다래", 150)
     assert not aff.warm("비요른", 199) and aff.warm("비요른", 200) and aff.warm("비요른", 300)
     a = aff.Affinity.load({"value": 250, "cleared": 4}, key="비요른")
