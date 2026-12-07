@@ -28,11 +28,11 @@ def _image(path):
 def test_stand_and_walk_frames_and_anchors(built):
     _bj, out, meta = built
     anchors = json.loads((out / "anchors.json").read_text(encoding="utf-8"))
-    for prefix in ("stand", "walk", "cross", "drag"):
+    for prefix in ("stand", "walk", "cross", "drag", "crouch"):
         names = {p.stem for p in out.glob(f"{prefix}_*.webp")}
         assert names == {f"{prefix}_{i}" for i in range(0, 96, 2)}, prefix
         assert names <= set(anchors)
-    assert {p.stem.rsplit("_", 1)[0] for p in out.glob("*.webp")} == {"stand", "walk", "cross", "drag"}
+    assert {p.stem.rsplit("_", 1)[0] for p in out.glob("*.webp")} == {"stand", "walk", "cross", "drag", "crouch"}
     assert meta["frameStep"] == 2 and meta == json.loads((out / "frames.json").read_text(encoding="utf-8"))
 
 
@@ -115,3 +115,21 @@ def test_drag_face_stays_put_and_grab_is_under_chin(built):
     gx, gy = meta["grab"]
     face_bottom = ry + y1 - 1300   # 발 기준(아래 +)
     assert abs(gx) <= 30 and 0 <= gy - face_bottom <= 60, (meta["grab"], face_bottom)
+
+
+def test_crouch_sits_on_floor_and_pingpong_head_is_still(built):
+    """B5 구석 앉기(기획 12-07 다리 줄인 판): 모든 장 몸 맨 아래가 서 있기 발 줄(±3 저장 px — 영상에서 바닥 1095에 붙여 둠),
+    앉아 있기 48~68 왕복 동안 머리 위 줄 흔들림 ≤ 6 저장 px(영상 4px — 48~94 한 방향은 머리가 21px 올라감), 일어나기는 58장에서."""
+    _bj, out, meta = built
+    anchors = json.loads((out / "anchors.json").read_text(encoding="utf-8"))
+    assert meta["sitLoop"] == [48, 68] and meta["riseFrom"] == 58 and 48 <= meta["riseFrom"] <= 68
+    tops = {}
+    for i in range(0, 96, 2):
+        image = _image(out / f"crouch_{i}.webp")
+        rows = np.flatnonzero((image[..., 3] > 128).sum(1) >= 3)
+        h, ay = image.shape[0], anchors[f"crouch_{i}"][1]
+        assert abs(rows[-1] - h + ay) <= 3, (i, rows[-1] - h + ay)
+        tops[i] = rows[0] - h + ay
+    loop = [tops[i] for i in range(48, 70, 2)]
+    assert max(loop) - min(loop) <= 6, loop
+    assert tops[48] - tops[94] >= 10   # 한 방향(48~94)이었다면 머리가 크게 올라감

@@ -44,7 +44,12 @@ CLIPS = {
     "walk": ("B3_걷기", EVEN),     # 오른쪽 보는 제자리 걸음(두 걸음 약 31장, 96장에 여섯 걸음, 95 → 0 이어짐)
     "cross": ("B4_팔짱", EVEN),    # 대기(사용자 12-07 '가끔 팔짱 끼고 서 있기'): 0~18 끼기, 반복 24~42, 66~78 풀기, 78~ 서 있기
     "drag": ("B7_끌기", EVEN),     # 끌기('체념한 매달림'): 0~62 한 번 → 반복 64~84, 장마다 얼굴 자리 맞춤(face_shift)
+    # 구석 앉기(사용자 12-07 '한쪽 무릎만 바닥, 다른 무릎 위로 같은 쪽 손 걸쳐 쉬기' — 기획이 다리 줄인 판): 0~44 앉기,
+    # 앉은 뒤 머리가 48~94에 서서히 올라가 한 방향 반복은 안 맞음 → 48~68 왕복(SIT_PINGPONG). 몸 맨 아래는 영상에서 바닥에 붙여 둠.
+    "crouch": ("B5_구석앉기", EVEN),
 }
+SIT_PINGPONG = (48, 68)      # 앉아 있기 왕복(베르타 R14 SIT_LOOP 왕복과 같은 방식)
+RISE_FROM = 58               # 일어나기 B6 시작 그림 = B5 58장(비요른_영상시작_무릎앉기.png) — 앱은 왕복 중 이 장에서 넘어감
 LOOPS = ("stand", "walk")    # 끝 → 처음 반복
 # 동작 안 반복 구간 [시작, 끝](짝수 — 끝 장 ≈ 시작 장, 앱은 시작~끝−2 반복) — 기획 12-07 요청.md 검증
 SUB_LOOPS = {"cross": (24, 42), "drag": (64, 84)}
@@ -173,6 +178,8 @@ def build(out=None) -> dict:
         "crossLoop": list(SUB_LOOPS["cross"]),   # 팔짱 대기 반복 구간 [시작, 끝]
         "dragLoop": list(SUB_LOOPS["drag"]),     # 끌기 반복 구간(0~시작−2 한 번 뒤)
         "grab": grab,                         # 끌기 잡는 자리(발 기준 저장 px — 털 깃 뒤쪽)
+        "sitLoop": list(SIT_PINGPONG),        # 구석 앉아 있기 왕복 [시작, 끝]
+        "riseFrom": RISE_FROM,                # 일어나기(B6)로 넘어가는 앉은 장
         "dragFace": faces,                    # 확인용 — 끌기 장마다 얼굴 맞춤 옮김(영상 px)
     }
     (dest / "frames.json").write_text(json.dumps(meta, ensure_ascii=False) + "\n", encoding="utf-8")
