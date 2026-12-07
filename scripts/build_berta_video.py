@@ -86,11 +86,15 @@ HATCHED = {
 }
 GRAB0 = (400.0, 680.0)       # 알 없는 판 끌기 잡는 자리 — R12-0 끝 장 가슴 앞(몸 가운데, 영상 좌표)
 # 앉아서 알 쓰다듬기(R18)·일어나기(R18-2) — 기획 12-06 사용자: 게임 밖 서 있기 대기 동작. 알 단계마다 영상 따로(같은 카메라·장 번호
-# — 서 있기 알옆_여백 ↔ 앉은 그림), 세트마다 같은 이름 eggpet_*·eggrise_*. ♥300(알 없음)은 이 동작 없음(R18-0 오면 따로).
+# — 서 있기 알옆_여백 ↔ 앉은 그림), 세트마다 같은 이름 eggpet_*·eggrise_*. ♥300(알 없음)은 R18-0 알 없이 앉기·R18-0-2 일어나기
+# (기획 12-07 — 사용자 12-06 '알 없을 땐 두 팔로 무릎 감싸 앉음', 같은 이름으로 stages/300).
 EGG_IDLE = {"eggpet": "R18_앉아서_알쓰다듬기", "eggrise": "R18-2_일어나기"}
 EGG_IDLE_FILE = {"": "결과.mp4", "100": "결과_금감.mp4", "150": "결과_빛샘.mp4"}
+EGG_IDLE_HATCHED = {"eggpet": "R18-0_알없이_앉기", "eggrise": "R18-0-2_알없이_일어나기"}   # ♥300 — 둘 다 결과.mp4(R18-0-2는 2판)
 # 쓰다듬는 반복 구간 [시작, 끝](짝수 장 — 끝 장 ≈ 시작 장이라 앱은 시작~끝−2를 반복하고 끝 장부터 94까지, 기획 12-06 요청.md 검증)
-EGG_PET_LOOP = {"": (44, 84), "100": (50, 70), "150": (58, 94)}
+EGG_PET_LOOP = {"": (44, 84), "100": (50, 70), "150": (58, 94), "300": (48, 80)}
+# R18-0-2 48~66장(뒤로 한 발)은 두 발이 바닥에서 뜸(몸 맨 아래 영상 px 1079~1093, 서 있기 1097 — 기획 12-07) → 장마다 그만큼 내림
+RISE_FLOAT = {"300": (48, 66)}
 JOIN_LIMIT = 1.5             # 반복 이음(끝 → 시작 장 차)이 반복 안 이웃 장 차(중앙값)의 이 배를 넘으면 빌드 멈춤(기획 12-06)
 BABY_CLIP = ("N3_새끼용_날갯짓", EVEN)   # 가로 1280×720 제자리 날갯짓 0→95 반복(이음 차 2.09 < 이웃 5.56)   # 오른쪽 아래 별 표시(x0, y0, x1, y1) — 그 안의 작은 조각은 버림
 
@@ -337,8 +341,9 @@ def egg_idle(stage: str, made: dict, anchors: dict) -> list[int]:
     """앉아서 알 쓰다듬기 eggpet_0~94(R18) + 일어나기 eggrise_0~94(R18-2) — 이 단계 영상, 놓는 자리 = 서 있기 발(같은 카메라).
     반복 이음이 JOIN_LIMIT를 넘으면 멈춤. 돌려줌: frames.json eggPetLoop [시작, 끝]."""
     start, end = EGG_PET_LOOP[stage]
-    for prefix, folder in EGG_IDLE.items():
-        frames = [key(f) for f in read_video(folder, EGG_IDLE_FILE[stage])]
+    clips = EGG_IDLE_HATCHED if stage == HATCH else EGG_IDLE
+    for prefix, folder in clips.items():
+        frames = [key(f) for f in read_video(folder, EGG_IDLE_FILE.get(stage, "결과.mp4"))]
         if prefix == "eggpet":
             join, near = loop_join(frames, start, end)
             assert join <= JOIN_LIMIT * near, f"♥{stage or 0} eggpet 반복 이음 {join:.2f} > 이웃 {near:.2f} × {JOIN_LIMIT} — 근처 짝수 장으로 다시 고름"
@@ -346,8 +351,32 @@ def egg_idle(stage: str, made: dict, anchors: dict) -> list[int]:
         a = tuple(-v for v in rel(STAND, box))
         for i in EVEN:
             made[f"{prefix}_{i}"] = crop(frames[i], box, K)
-            anchors[f"{prefix}_{i}"] = (round(a[0]), round(a[1]))
+        drops = rise_floor(made, a[1], RISE_FLOAT[stage]) if prefix == "eggrise" and stage in RISE_FLOAT else {}
+        for i in EVEN:
+            anchors[f"{prefix}_{i}"] = (round(a[0]), round(a[1] + drops.get(i, 0.0)))
     return [start, end]
+
+
+def alpha_bottom(image: np.ndarray) -> int:
+    """그림 맨 아래 줄(알파>128 칸 3개 이상) — 알 없이 일어나기는 꼬리가 발보다 위라 이게 발 끝(기획 12-07 잰 값과 같은 식).
+    색 기준 body_bottom은 서 있을 때 회색 샌들·다리를 빼서 장마다 튐."""
+    return int(np.flatnonzero((image[..., 3] > 128).sum(1) >= 3)[-1])
+
+
+def _gap(image: np.ndarray, ay: float) -> float:
+    """놓는 자리 − 발 끝(저장 px) — 앱이 보는 그대로(저장 WebP)."""
+    _ok, data = cv2.imencode(".webp", image, [cv2.IMWRITE_WEBP_QUALITY, WEBP_QUALITY])
+    image = cv2.imdecode(data, cv2.IMREAD_UNCHANGED)
+    return image.shape[0] - ay - alpha_bottom(image)
+
+
+def rise_floor(made: dict, ay: float, span: tuple[int, int]) -> dict[int, float]:
+    """일어나기 중 발이 뜬 장(span — 그 장만) 내릴 양(저장 px) = 그 장 틈 − 서 있기(94장) 틈, 이웃 장 중앙값으로 튐 줄임.
+    sit_floor의 누적 최소는 가운데만 뜬 구간을 못 내려서 따로(기획 12-07 R18-0-2)."""
+    gaps = np.array([_gap(made[f"eggrise_{i}"], ay) for i in EVEN], float)
+    gaps = np.array([np.median(gaps[max(0, j - 1):j + 2]) for j in range(len(gaps))])
+    stand = gaps[-1]
+    return {i: float(max(0.0, g - stand)) for i, g in zip(EVEN, gaps) if span[0] <= i <= span[1]}
 
 
 def build(out=None) -> dict:
@@ -471,7 +500,8 @@ def _write(dest, made: dict) -> None:
 
 
 def build_hatched(base=None) -> dict:
-    """♥300 부화 뒤 세트 → <베르타>/stages/300/: 알 없는 끌기(hdrag)·빈손 용 날갯짓(wing — F2-3) + 새끼 용(baby).
+    """♥300 부화 뒤 세트 → <베르타>/stages/300/: 알 없는 끌기(hdrag)·빈손 용 날갯짓(wing — F2-3)·알 없이 앉아 쉬기(eggpet·eggrise
+    — R18-0·R18-0-2) + 새끼 용(baby).
     holdsEgg false(새끼 용을 숨기지 않음), anims "hatched"(앱 프로필 BERTA_HATCHED), grab·extent는 이 세트 값."""
     base = base or OUT
     dest = base / "stages" / HATCH
@@ -490,6 +520,7 @@ def build_hatched(base=None) -> dict:
     for i in HATCHED["hdrag"][1]:
         anchors[f"hdrag_{i}"] = (round(ad[0]), round(ad[1]))
     feet = wing(WING[HATCH], made, anchors)
+    egg_pet_loop = egg_idle(HATCH, made, anchors)   # 알 없이 앉아 쉬기(R18-0·R18-0-2 — 기획 12-07)
     a12 = anchors["hdrag_94"]
     grab = tuple(a12[j] + rel(GRAB0, boxes["hdrag"])[j] for j in (0, 1))
     half, up, below = _extent(made, anchors)
@@ -510,7 +541,8 @@ def build_hatched(base=None) -> dict:
     table = {n: list(v) for n, v in sorted(anchors.items())}   # 단계 세트 — (0, 0)까지 모두(egg_stages.anchors_over)
     (dest / "anchors.json").write_text(json.dumps(table, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     meta = {"holdsEgg": False, "anims": "hatched", "grab": [round(v, 1) for v in grab],
-            "extent": [round(half, 1), round(up, 1)], "below": round(below, 1), "wingFeet": feet}
+            "extent": [round(half, 1), round(up, 1)], "below": round(below, 1), "wingFeet": feet,
+            "eggPetLoop": egg_pet_loop}
     (dest / "frames.json").write_text(json.dumps(meta, ensure_ascii=False) + "\n", encoding="utf-8")
     print("베르타 ♥300", len(made), meta)
     return meta

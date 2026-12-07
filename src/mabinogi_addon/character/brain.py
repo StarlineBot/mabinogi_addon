@@ -182,7 +182,7 @@ class Profile:
     #                                       영상판 — 마법진 왕복 중 떠 있는 높이가 장마다 달라 처음부터 다시 하면 28px 튐, QA 11-27)
     walk_faces_left: bool = False         # 걷기 그림이 왼쪽을 봄(오른쪽으로 갈 때 뒤집음) — 지금 다섯 캐릭터 모두 오른쪽 보는 그림
     egg: bool = False                     # 따라다니는 알(베르타, 기획 12-05 — character/egg.py)
-    egg_idle: bool = False                # 대기 동작 후보에 앉아서 알 쓰다듬기(베르타 R18 — 기획 12-06, ♥300 알 없는 판은 False)
+    egg_idle: bool = False                # 대기 동작 후보에 앉아서 알 쓰다듬기(베르타 R18 — 기획 12-06, ♥300은 R18-0 알 없이 앉아 쉬기)
     scale: float = 1.0                    # 그리기 배율(사용자 11-24 B안 — 얼굴 크기 맞춤: Starline 1.15·레나 0.95). 그림 파일은 그대로
 
     @property
@@ -638,12 +638,14 @@ BERTA = Profile(BERTA_ANIMS,
                 rare_extra="sneeze")   # 게임 밖 서 있기에서 3~6분에 한 번 재채기(Starline처럼, 말풍선 없음 — 기획 12-07)
 # ♥300 부화 뒤(기획 12-05 — 새캐릭터_SD.md '알 없는 판 장 번호', stages/300 세트, scripts/build_berta_video HATCHED):
 # 끌기만 알 없는 판(hdrag). 용 날갯짓은 같은 이름 wing_*(stages/300 = F2-3 빈손 용), 연기·흐름은 알 판과 같음.
+# 앉아 쉬기(eggpet·eggrise 이름 그대로 — 기획 12-07 R18-0 알 없이 앉기·R18-0-2 일어나기, 사용자 12-06 '알 없을 땐 무릎 감싸 앉음'):
+# 알 오기 기다림 없이 바로 앉음, 새끼 용은 그대로 떠다님(holds False — 숨기지 않음).
 BERTA_HATCHED = replace(BERTA, anims={
-    **{k: v for k, v in BERTA_ANIMS.items() if k not in EGG_PET_STATES},   # 알 쓰다듬기 그림 안 읽음
+    **BERTA_ANIMS,
     "drag_in": (*_fast("hdrag", 48), False),                 # R12-0 무릎 안고 떠오름 — 빠르게 한 번
     "drag": (*_b("hdrag", _r2(50, 94)), True),               # 떠 있기 왕복(50~94 — 이웃 장 차 2~17, 끊김 없음)
     "fly": (("hdrag_94",), (SMOKE_SWAP_TIME,), False),
-}, egg_idle=False)   # 알 없음 — 앉아서 알 쓰다듬기 안 고름(R18-0 알 없이 앉기 영상이 오면 따로)
+})
 STAGE_PROFILES = {("베르타", "hatched"): BERTA_HATCHED}
 
 
@@ -1033,13 +1035,19 @@ class Brain:
     def _egg_idle_ok(self) -> bool:
         """앉아서 알 쓰다듬기를 고를 수 있나 — 알 판 세트(알이 그림에 들어 있음)이고 바닥의 알이 보일 때."""
         egg = self.egg
-        return (self.profile.egg_idle and "eggpet" in self.profile.anims and egg is not None and egg.holds
-                and egg.kind == "egg" and egg.visible and self.pos[0] + egg.spot + 40 <= self.floor.right)   # 알 자리가 화면 안
+        if not (self.profile.egg_idle and "eggpet" in self.profile.anims and egg is not None):
+            return False
+        if not egg.holds:   # ♥300 알 없는 판(R18-0) — 알 자리 필요 없음, 새끼 용은 그대로
+            return True
+        return egg.kind == "egg" and egg.visible and self.pos[0] + egg.spot + 40 <= self.floor.right   # 알 자리가 화면 안
 
     def _start_egg_pet(self, now: float) -> None:
         """알이 발치 오른쪽(영상 알 자리) 가까이면 그 자리에 붙이고 바로 앉음, 아니면 알이 통통 오는 동안 서서 기다림(eggpet_go)."""
         self._target = None
         egg = self.egg
+        if not egg.holds:   # ♥300 알 없이 앉기 — 알 기다림 없이 바로
+            self._go("eggpet", now)
+            return
         spot = self.pos[0] + egg.spot
         if abs(egg.x - spot) <= EGG_PET_NEAR and egg.state == "stop":
             egg.x, egg.facing_left, egg._target = spot, False, None

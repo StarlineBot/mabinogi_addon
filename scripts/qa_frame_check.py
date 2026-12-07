@@ -227,10 +227,15 @@ def check(folder: str, outfit: str = "", source: Path | None = None, base: str |
         anchors = json.loads((base_dir / "anchors.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         anchors = {}
+    holds_egg = True   # 앉아 쉬기 장(eggpet·eggrise)에 알이 들어 있나 — ♥300 세트(holdsEgg false)는 알 없이 앉기(R18-0)
     if stage and not outfit:   # 호감도 단계 세트(베르타 ♥300 알 없는 판 — 앱 load_frames·controller와 같은 고르기)
         from mabinogi_addon.character import egg_stages
         chosen = egg_stages.set_dir(folder, stage, CHARS)
         if chosen is not None:
+            try:
+                holds_egg = json.loads((chosen / "frames.json").read_text(encoding="utf-8")).get("holdsEgg", True) is not False
+            except (OSError, ValueError, AttributeError):
+                holds_egg = True
             look = [*egg_stages.chain(chosen), *look]
             profile = br.stage_profile(folder, egg_stages.variant(chosen), profile)
             anchors.update({k: list(v) for k, v in egg_stages.anchors_over(chosen).items()})
@@ -304,7 +309,7 @@ def check(folder: str, outfit: str = "", source: Path | None = None, base: str |
         egg_spot = 0.0
 
     def held(name: str) -> bool:
-        return name.rsplit("_", 1)[0] in EGG_HELD
+        return holds_egg and name.rsplit("_", 1)[0] in EGG_HELD
 
     def with_egg(name: str) -> str | None:
         """알 없는 장 + 따라다니는 알(egg_94 — 쉬는 장, 발치 오른쪽 eggSpot, 펫 뒤)을 앱처럼 합친 모양(shapes에 넣고 그 이름)."""
