@@ -582,11 +582,23 @@ def _fast(prefix: str, last: int) -> tuple[tuple[str, ...], tuple[float, ...]]:
     return names, (DRAG_IN_TIME / len(names),) * len(names)
 
 
-def egg_pet_indices(start: int, end: int) -> tuple[int, ...]:
-    """R18 장 순서: 0 ~ 시작−2 → [시작 ~ 끝−2]를 합 EGG_PET_MIN초 이상 되는 가장 적은 횟수 → 끝 ~ 94(끝 장 ≈ 시작 장)."""
-    cycle = tuple(range(start, end, 2))
-    laps = max(1, math.ceil(EGG_PET_MIN / (len(cycle) * B) - 1e-9))
-    return (*range(0, start, 2), *cycle * laps, *range(end, 96, 2))
+def _egg_pet_laps(start: int, end: int, step: int = 2, lap: float | None = None) -> tuple[tuple[int, ...], float, int]:
+    cycle = tuple(range(start, end, step))
+    each = lap / len(cycle) if lap else B
+    return cycle, each, max(1, math.ceil(EGG_PET_MIN / (len(cycle) * each) - 1e-9))
+
+
+def egg_pet_indices(start: int, end: int, step: int = 2, lap: float | None = None) -> tuple[int, ...]:
+    """R18 장 순서: 0 ~ 시작 전 짝수 → [시작 ~ 끝 전](step 간격)을 합 EGG_PET_MIN초 이상 되는 가장 적은 횟수 → 끝 ~ 94 짝수.
+    step 1·lap(한 바퀴 초)은 손 왕복이 짧은 영상(♥100 금감 — QA 12-07 '너무 빠르게 쓰다듬음')을 홀수 장까지 넣어 천천히."""
+    cycle, _each, laps = _egg_pet_laps(start, end, step, lap)
+    return (*range(0, start, 2), *cycle * laps, *range(end + end % 2, 96, 2))
+
+
+def egg_pet_times(start: int, end: int, step: int = 2, lap: float | None = None) -> tuple[float, ...]:
+    """egg_pet_indices 장마다 시간 — 반복 구간만 한 바퀴 lap초를 나눔(없으면 B), 앉기·끝은 B."""
+    cycle, each, laps = _egg_pet_laps(start, end, step, lap)
+    return (B,) * len(range(0, start, 2)) + (each,) * (len(cycle) * laps) + (B,) * len(range(end + end % 2, 96, 2))
 
 
 def _r2(a: int, b: int) -> tuple[int, ...]:
@@ -746,7 +758,7 @@ class Brain:
     egg: egg_mod.Egg | None = None    # 따라다니는 알(Profile.egg — 베르타)
     wing_feet: dict = field(default_factory=dict)   # 베르타 날갯짓 장 → 발이 놓는 자리보다 아래인 만큼(화면 px, 창이 frames.json wingFeet로 넣음)
     _smoke_dy: float = 0.0            # 착지 펑 뒤 서기로 발을 바닥에 붙인 만큼 — 연기는 착지 자리에 그대로(창이 위로 옮겨 그림)
-    egg_pet_loop: tuple[int, int] = EGG_PET_LOOP     # 앉아서 알 쓰다듬기 반복 구간(창이 세트 frames.json eggPetLoop로 넣음)
+    egg_pet_loop: tuple = EGG_PET_LOOP     # 앉아서 알 쓰다듬기 반복 구간(창이 세트 frames.json eggPetLoop로 넣음)
     grab_target: tuple[float, float] | None = None   # 끌기 잡는 자리(펫 발 기준 — 베르타 알 위, 창이 넣음)
     _cursor: tuple[float, float] | None = None
     _grab_at: float = 0.0
@@ -919,7 +931,7 @@ class Brain:
         if self._sit_alt and state in SIT_ALT and state + "2" in self.profile.anims:
             return self.profile.anims[state + "2"]
         if state == "eggpet" and self.egg_pet_loop != EGG_PET_LOOP:   # 알 단계 세트마다 쓰다듬는 구간이 다름
-            return (*_b("eggpet", egg_pet_indices(*self.egg_pet_loop)), False)
+            return (tuple(f"eggpet_{i}" for i in egg_pet_indices(*self.egg_pet_loop)), egg_pet_times(*self.egg_pet_loop), False)
         return self.profile.anims[state]
 
     def _done(self, now: float) -> bool:

@@ -1351,7 +1351,9 @@ def test_egg_pet_frames_exist_for_every_set_and_hatched_sits_without_egg():
         assert meta["eggPetLoop"] == list(bv.EGG_PET_LOOP[stage]), stage
         for prefix in ("eggpet", "eggrise"):
             names = {p.stem for p in where.glob(f"{prefix}_*.webp")}
-            assert names == {f"{prefix}_{i}" for i in range(0, 96, 2)}, (stage, prefix)
+            loop = bv.EGG_PET_LOOP[stage]
+            odd = set(range(loop[0], loop[1], loop[2])) if prefix == "eggpet" and len(loop) > 2 else set()
+            assert names == {f"{prefix}_{i}" for i in {*range(0, 96, 2), *odd}}, (stage, prefix)
             assert names <= set(anchors), (stage, prefix)
     assert bv.EGG_PET_LOOP["300"] == (48, 80)
     for prof in (P, br.BERTA_HATCHED):
@@ -1404,6 +1406,39 @@ def test_egg_pet_loop_repeats_whole_cycle_at_least_six_seconds(loop, laps):
     assert laps * len(cycle) * br.B >= br.EGG_PET_MIN - 1e-9 > (laps - 1) * len(cycle) * br.B
 
 
+def test_cracked_egg_petting_lap_is_as_slow_as_other_sets():
+    """사용자 12-07 '금간알은 너무 빠르게 쓰다듬음'(QA 반려): ♥100 반복 한 바퀴 1.5~1.75초(기본 1.67·빛샘 1.50과 비슷 — 전엔 0.83초),
+    홀수 장까지 넣어 한 장씩(뚝뚝 끊기지 않게), 합 ≥ 6초, 앉기·끝 장은 1/12초, 이음(71→49)은 한 장 차 중앙값 × JOIN_LIMIT 안."""
+    from scripts import build_berta_video as bv
+    loop = bv.EGG_PET_LOOP["100"]
+    start, end, step, lap = loop
+    cycle = list(range(start, end, step))
+    assert 1.5 <= lap <= 1.75 and cycle == list(range(49, 72))
+    seq, times = br.egg_pet_indices(*loop), br.egg_pet_times(*loop)
+    assert len(seq) == len(times)
+    laps = len(seq[len(range(0, start, 2)):len(seq) - len(range(end, 96, 2))]) // len(cycle)
+    assert seq == (*range(0, 49, 2), *cycle * laps, *range(72, 96, 2))
+    lap_time = sum(times[len(range(0, start, 2)):][:len(cycle)])
+    assert lap_time == pytest.approx(lap) and lap_time * laps >= br.EGG_PET_MIN > lap_time * (laps - 1)
+    assert set(times[:len(range(0, start, 2))]) == {br.B} and set(times[-len(range(72, 96, 2)):]) == {br.B}
+    for other in ("", "150"):   # 다른 알 판 한 바퀴
+        s, e = bv.EGG_PET_LOOP[other]
+        assert 1.5 <= len(range(s, e, 2)) * br.B <= 1.75
+    frames = _set_frames(DIR / "stages" / "100", "eggpet") | {i: _img(DIR / "stages" / "100" / f"eggpet_{i}.webp") for i in cycle}
+    join, near = bv.loop_join(frames, start, end, step)
+    assert join <= bv.JOIN_LIMIT * near, (join, near)
+    b = _egg_pet_brain()
+    b.egg_pet_loop = loop
+    names, ts, _l = b._anim("eggpet")
+    assert names[len(range(0, start, 2))] == "eggpet_49" and ts == times
+
+
+def _img(path):
+    from mabinogi_addon.image_io import imread
+    import cv2
+    return imread(path, cv2.IMREAD_UNCHANGED)
+
+
 def test_build_stops_when_loop_join_jumps(monkeypatch):
     """반복 이음(끝 → 시작)이 이웃 장 차의 1.5배를 넘으면 빌드가 멈춤(기획 12-06). loop_join은 끝 장만 다르면 이음 차가 큼."""
     import numpy as np
@@ -1417,12 +1452,15 @@ def test_build_stops_when_loop_join_jumps(monkeypatch):
     body = plain.copy()
     body[5:15, 5:15] = 120, 120, 120, 255
     monkeypatch.setattr(bv, "key", lambda f: body)
-    monkeypatch.setattr(bv, "loop_join", lambda frames, s, e: (1.6, 1.0))
+    monkeypatch.setattr(bv, "loop_join", lambda frames, s, e, step=2: (1.6, 1.0))
     with pytest.raises(AssertionError, match="반복 이음"):
         bv.egg_idle("", {}, {})
-    monkeypatch.setattr(bv, "loop_join", lambda frames, s, e: (1.4, 1.0))
+    monkeypatch.setattr(bv, "loop_join", lambda frames, s, e, step=2: (1.4, 1.0))
     made, anchors = {}, {}
     assert bv.egg_idle("150", made, anchors) == [58, 94] and len(made) == 96 and set(made) == set(anchors)
+    made, anchors = {}, {}
+    assert bv.egg_idle("100", made, anchors) == [49, 72, 1, 1.75] and len(made) == 96 + 12 and set(made) == set(anchors)
+    assert {f"eggpet_{i}" for i in range(49, 72, 2)} <= set(made) and "eggrise_49" not in made
 
 
 def _egg_pet_brain(profile=P):
@@ -1538,7 +1576,7 @@ def test_hatched_sits_at_once_loops_rises_and_baby_stays():
 
 def test_window_reads_egg_pet_loop_of_stage_set(app):
     from mabinogi_addon.ui import pet_window as pw
-    for stage, loop in ((0, (44, 84)), (100, (50, 70)), (150, (58, 94)), (300, (48, 80))):
+    for stage, loop in ((0, (44, 84)), (100, (49, 72, 1, 1.75)), (150, (58, 94)), (300, (48, 80))):
         b = _brain()
         w = pw.PetWindow(b, pw.load_frames("베르타", P, stage=stage), "#6B7A2E")
         try:

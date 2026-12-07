@@ -92,7 +92,9 @@ EGG_IDLE = {"eggpet": "R18_앉아서_알쓰다듬기", "eggrise": "R18-2_일어�
 EGG_IDLE_FILE = {"": "결과.mp4", "100": "결과_금감.mp4", "150": "결과_빛샘.mp4"}
 EGG_IDLE_HATCHED = {"eggpet": "R18-0_알없이_앉기", "eggrise": "R18-0-2_알없이_일어나기"}   # ♥300 — 둘 다 결과.mp4(R18-0-2는 2판)
 # 쓰다듬는 반복 구간 [시작, 끝](짝수 장 — 끝 장 ≈ 시작 장이라 앱은 시작~끝−2를 반복하고 끝 장부터 94까지, 기획 12-06 요청.md 검증)
-EGG_PET_LOOP = {"": (44, 84), "100": (50, 70), "150": (58, 94), "300": (48, 80)}
+EGG_PET_LOOP = {"": (44, 84), "100": (49, 72, 1, 1.75), "150": (58, 94), "300": (48, 80)}
+# ♥100 금감은 영상 손 왕복이 짧아(24장) 짝수 반복 한 바퀴가 0.83초 — 사용자 12-07 '금간알은 너무 빠르게 쓰다듬음'(QA 반려). 홀수 장까지
+# 49~71(23장)을 한 바퀴 1.75초로(기본 1.67·빛샘 1.50과 비슷). 이음 71→49는 한 장 차 중앙값의 1.44배 — 50~70(21장)은 1.65배라 안 됨.
 # R18-0-2 48~66장(뒤로 한 발)은 두 발이 바닥에서 뜸(몸 맨 아래 영상 px 1079~1093, 서 있기 1097 — 기획 12-07) → 장마다 그만큼 내림
 RISE_FLOAT = {"300": (48, 66)}
 JOIN_LIMIT = 1.5             # 반복 이음(끝 → 시작 장 차)이 반복 안 이웃 장 차(중앙값)의 이 배를 넘으면 빌드 멈춤(기획 12-06)
@@ -330,31 +332,36 @@ def _over_grey(image: np.ndarray) -> np.ndarray:
     return image[..., :3].astype(np.float32) * a + 128 * (1 - a)
 
 
-def loop_join(frames: list[np.ndarray], start: int, end: int) -> tuple[float, float]:
-    """반복 이음 차(끝 장 → 시작 장)와 반복 안 이웃 짝수 장 차 중앙값 — 회색 바탕 합성 평균 색 차(영상 크기)."""
-    grey = {i: _over_grey(frames[i]) for i in range(start, end + 1, 2)}
-    near = [float(np.abs(grey[i] - grey[i + 2]).mean()) for i in range(start, end, 2)]
-    return float(np.abs(grey[end] - grey[start]).mean()), float(np.median(near))
+def loop_join(frames: list[np.ndarray], start: int, end: int, step: int = 2) -> tuple[float, float]:
+    """반복 이음 차와 반복 안 이웃 장(step 간격) 차 중앙값 — 회색 바탕 합성 평균 색 차(영상 크기).
+    짝수(step 2)는 끝 장 ≈ 시작 장이라 끝 → 시작, 홀수까지(step 1)는 실제로 넘어가는 끝 전 장 → 시작."""
+    grey = {i: _over_grey(frames[i]) for i in range(start, end + 1, step)}
+    near = [float(np.abs(grey[i] - grey[i + step]).mean()) for i in range(start, end, step)]
+    last = end if step == 2 else end - step
+    return float(np.abs(grey[last] - grey[start]).mean()), float(np.median(near))
 
 
 def egg_idle(stage: str, made: dict, anchors: dict) -> list[int]:
     """앉아서 알 쓰다듬기 eggpet_0~94(R18) + 일어나기 eggrise_0~94(R18-2) — 이 단계 영상, 놓는 자리 = 서 있기 발(같은 카메라).
     반복 이음이 JOIN_LIMIT를 넘으면 멈춤. 돌려줌: frames.json eggPetLoop [시작, 끝]."""
-    start, end = EGG_PET_LOOP[stage]
+    loop = EGG_PET_LOOP[stage]
+    start, end = loop[:2]
+    step = loop[2] if len(loop) > 2 else 2
     clips = EGG_IDLE_HATCHED if stage == HATCH else EGG_IDLE
     for prefix, folder in clips.items():
         frames = [key(f) for f in read_video(folder, EGG_IDLE_FILE.get(stage, "결과.mp4"))]
         if prefix == "eggpet":
-            join, near = loop_join(frames, start, end)
+            join, near = loop_join(frames, start, end, step)
             assert join <= JOIN_LIMIT * near, f"♥{stage or 0} eggpet 반복 이음 {join:.2f} > 이웃 {near:.2f} × {JOIN_LIMIT} — 근처 짝수 장으로 다시 고름"
         box = union([frames[i] for i in EVEN])
         a = tuple(-v for v in rel(STAND, box))
-        for i in EVEN:
+        indices = sorted({*EVEN, *(range(start, end, step) if prefix == "eggpet" else ())})   # 홀수 반복은 그 장도
+        for i in indices:
             made[f"{prefix}_{i}"] = crop(frames[i], box, K)
         drops = rise_floor(made, a[1], RISE_FLOAT[stage]) if prefix == "eggrise" and stage in RISE_FLOAT else {}
-        for i in EVEN:
+        for i in indices:
             anchors[f"{prefix}_{i}"] = (round(a[0]), round(a[1] + drops.get(i, 0.0)))
-    return [start, end]
+    return list(loop)
 
 
 def alpha_bottom(image: np.ndarray) -> int:

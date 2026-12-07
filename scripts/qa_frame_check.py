@@ -258,7 +258,7 @@ def check(folder: str, outfit: str = "", source: Path | None = None, base: str |
                 got_loop = json.loads((where / "frames.json").read_text(encoding="utf-8")).get("eggPetLoop")
             except (OSError, ValueError, AttributeError):
                 got_loop = None
-            if isinstance(got_loop, list) and len(got_loop) == 2:
+            if isinstance(got_loop, list) and len(got_loop) in (2, 4):
                 loop = got_loop
         if loop is not None:
             seqs["eggpet"] = [f"eggpet_{i}" for i in br.egg_pet_indices(*loop)]

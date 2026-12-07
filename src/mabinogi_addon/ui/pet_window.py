@@ -257,10 +257,13 @@ def _extra(base) -> dict:
         out["wingFeet"] = {str(n): float(v) for n, v in feet.items() if num(v) and 0 <= v < 1000}
     if isinstance(raw.get("eggHop"), list):   # 알 단계 세트 뜀 고리 장 [첫, 끝](egg.hop_frames)
         out["eggHop"] = list(raw["eggHop"])
-    loop = raw.get("eggPetLoop")   # 앉아서 알 쓰다듬기 반복 구간 [시작, 끝](짝수 원본 장 번호 — brain.egg_pet_indices)
-    if (isinstance(loop, list) and len(loop) == 2 and all(isinstance(v, int) and not isinstance(v, bool) and v % 2 == 0 for v in loop)
-            and 0 < loop[0] < loop[1] <= 94):
+    loop = raw.get("eggPetLoop")   # 앉아서 알 쓰다듬기 반복 구간 [시작, 끝](짝수 원본 장 번호) 또는 [시작, 끝, 1, 한 바퀴 초](홀수 장까지 — brain.egg_pet_indices)
+    ints = isinstance(loop, list) and all(isinstance(v, int) and not isinstance(v, bool) for v in loop[:3])
+    if ints and len(loop) == 2 and all(v % 2 == 0 for v in loop) and 0 < loop[0] < loop[1] <= 94:
         out["eggPetLoop"] = (loop[0], loop[1])
+    elif (ints and len(loop) == 4 and loop[2] == 1 and 0 < loop[0] < loop[1] <= 94 and num(loop[3]) and not isinstance(loop[3], bool)
+          and 0.5 <= loop[3] <= 4.0):
+        out["eggPetLoop"] = (loop[0], loop[1], 1, float(loop[3]))
     return out
 
 
