@@ -13,14 +13,16 @@ from mabinogi_addon.character import brain as br
 from mabinogi_addon.character import lines as ln
 
 
-def test_bjorn_stages_without_200_and_berta_has_200_stage():
-    assert aff.stages_for("비요른") == (0, 50, 100, 150, 300) and aff.max_for("비요른") == 300
-    assert 200 not in aff.stages_for("비요른")
-    assert aff.stages_for("베르타") == (0, 50, 100, 200, 300) and not aff.warm("베르타", 300)   # 베르타 빛샘 ♥200은 구간(12-07)
+def test_bjorn_stages_150_200_300_and_warm_is_cleared_200():
+    """사용자 12-07: 비요른 구간 0·150·200·300(50·100 없음), ♥200 반응은 200 퀘스트를 깼을 때(값 문턱 아님)."""
+    assert aff.stages_for("비요른") == (0, 150, 200, 300) and aff.max_for("비요른") == 300
+    assert aff.stages_for("베르타") == (0, 50, 100, 200, 300) and not aff.warm("베르타", 300)
     assert aff.stages_for("다래") == aff.STAGES and not aff.warm("다래", 150)
-    assert not aff.warm("비요른", 199) and aff.warm("비요른", 200) and aff.warm("비요른", 300)
-    a = aff.Affinity.load({"value": 250, "cleared": 4}, key="비요른")
-    assert a.stage == 150   # 200을 넘어도 구간은 150(오름 연출·퀘스트 없음)
+    assert not aff.warm("비요른", 150) and aff.warm("비요른", 200) and aff.warm("비요른", 300)
+    a = aff.Affinity.load({"rules": 2, "value": 199, "cleared": 1}, key="비요른")
+    assert a.stage == 150 and a.at_ceiling() and not aff.warm("비요른", a.stage)   # 199 = 200 퀘스트 전
+    a = aff.Affinity.load({"rules": 2, "value": 250, "cleared": 2}, key="비요른")
+    assert a.stage == 200 and aff.warm("비요른", a.stage)
 
 
 def _picker(items):

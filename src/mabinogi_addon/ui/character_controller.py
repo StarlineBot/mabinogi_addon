@@ -232,9 +232,9 @@ class CharacterController(QObject):
             self._refresh_quest()
 
     def _warm(self) -> bool:
-        """호감도 반응 문턱(affinity.WARM_BY_KEY — 비요른 ♥200)을 넘었나."""
+        """호감도 반응 문턱 구간(affinity.WARM_BY_KEY — 비요른 200 퀘스트를 깸)을 열었나."""
         from ..character.affinity import warm
-        return self.affinity is not None and warm(self.character.key if self.character else None, self.affinity.value)
+        return self.affinity is not None and warm(self.character.key if self.character else None, self.affinity.stage)
 
     def _current_stage(self) -> int:
         return self.affinity.stage if self.affinity is not None else 0

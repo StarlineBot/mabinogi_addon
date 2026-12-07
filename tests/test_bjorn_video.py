@@ -112,21 +112,25 @@ def test_public_app_folder_matches_build_and_profile(built):
     assert names <= {p.stem for p in app.glob("*.webp")}, names - {p.stem for p in app.glob("*.webp")}
     for name in ("card.png", "frame.png", "frame.json", "outfits/shirt/card.png", "outfits/formal/card.png"):
         assert (app / name).is_file(), name
-    assert [(o.key, o.level) for o in outfits.of("비요른")] == [("", 0), ("shirt", 100), ("formal", 300)]
+    assert [(o.key, o.level) for o in outfits.of("비요른")] == [("", 0), ("shirt", 150), ("formal", 300)]
     data = ln.read(app / "lines.json")
     sounds = app.parents[1] / "sounds" / "무뚝뚝한 남성"
     files = {p.name for p in sounds.glob("*.mp3")}   # 알림 12 + 인사 2
     assert data.character == "비요른" and set(data.alerts) == files
 
 
-def test_no_quest_yet_stops_at_49():
-    """이번 버전엔 비요른 퀘스트 없음(호감도 대사 묶음과 다음 버전) — 첫 구간 끝 49에서 멈추고 표시 없음."""
+def test_shirt_quest_waits_for_sd_so_stops_at_149():
+    """사용자 12-07: 비요른 150 퀘스트(셔츠)는 셔츠 SD(frames.json) 전엔 안 뜸 — 149에서 멈추고 표시 없음(50·100 구간 없음)."""
     from mabinogi_addon.character import affinity as aff
     from mabinogi_addon.character import quests
 
-    a = aff.Affinity.load({"value": 49}, key="비요른")
-    assert a.at_ceiling() and a.next_stage() == 50 and quests.of("비요른", 50) is None
-    assert a.ceiling() == 49 and quests.state(a, "비요른") is None
+    a = aff.Affinity.load({}, key="비요른")
+    for day in range(20):
+        a._roll(f"2026-12-{day:02d}")
+        a._add(10)
+    assert a.value == 149 and a.stage == 0 and a.at_ceiling() and a.next_stage() == 150
+    assert quests.QUESTS["비요른"][150].outfit == "shirt" and quests.of("비요른", 150) is None
+    assert quests.state(a, "비요른") is None
 
 
 def _placed_grey(out, anchors, name, size=(1200, 1600), foot=(600, 1300)):

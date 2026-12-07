@@ -29,14 +29,10 @@ STAGES = (0, 25, 50, 75, 150)
 SEGMENT = 25    # 첫 구간(25 퀘스트 이전 판단용) — 구간 사이 폭은 STAGES 표로
 # 캐릭터별 최대(기획 12-05 — character-pet-spec §3-2 첫 사례): 베르타 300, 구간 0·50·100(1차 옷)·150·300(2차 옷, 알 부화).
 # 화면은 비율(값 / 최대)로만 보여 줌 — 숫자는 어디에도 안 보임. 나머지 캐릭터는 그대로 150.
-# 비요른(기획 12-07 — 사용자 결정): 최대 300, 구간은 같은 비율 규칙 0·50·100(1차 옷)·150·300(2차 옷).
-# 베르타(사용자 12-07 정정): 0·50·100(금 간 알)·200(빛 새는 알)·300(부화).
-STAGES_BY_KEY = {"베르타": (0, 50, 100, 200, 300), "비요른": (0, 50, 100, 150, 300)}
-# 퀘스트 없이 호감도만으로 여는 구간(사용자 12-07 베르타 — 50 퀘스트만, 그 뒤 100·200·300은 값이 닿으면 바로 열림·멈춤 없음).
-# 표에 없는 캐릭터는 그대로 '퀘스트 없는 구간 끝에서 멈춤'.
-AUTO_FROM_BY_KEY = {"베르타": 100}
-# 구간이 아닌 문턱(기획 12-07 비요른 ♥200): 값이 이 이상이면 반응만 바뀜 — 쓰다듬기 그림·대사(lines minValue)·대기 동작.
-# 구간 오름 연출·퀘스트 없음(stages에 넣지 않음).
+# 베르타(사용자 12-07): 0·50·100(금 간 알, 1차 옷)·200(빛 새는 알)·300(부화, 2차 옷) — 구간마다 퀘스트(quests.QUESTS).
+# 비요른(사용자 12-07): 0·150(셔츠)·200·300(예복) — 50·100은 일부러 없음(구간·대사·바닥 모두).
+STAGES_BY_KEY = {"베르타": (0, 50, 100, 200, 300), "비요른": (0, 150, 200, 300)}
+# 반응 문턱(기획 12-07 비요른 ♥200): 이 구간을 깨면(200 퀘스트 끝 — 값 문턱 아님) 반응이 바뀜 — 쓰다듬기 그림·대기 동작.
 WARM_BY_KEY = {"비요른": 200}
 
 
@@ -49,10 +45,10 @@ def max_for(key: str | None) -> int:
     return stages_for(key)[-1]
 
 
-def warm(key: str | None, value: int) -> bool:
-    """그 캐릭터의 반응 문턱(WARM_BY_KEY)을 넘었나 — 문턱이 없는 캐릭터는 늘 False."""
+def warm(key: str | None, stage: int) -> bool:
+    """그 캐릭터의 반응 문턱 구간(WARM_BY_KEY)을 열었나(stage = Affinity.stage — 그 구간 퀘스트를 깸) — 문턱이 없는 캐릭터는 늘 False."""
     limit = WARM_BY_KEY.get(key or "")
-    return limit is not None and value >= limit
+    return limit is not None and stage >= limit
 QUEST_KINDS = ("pet", "click", "game")     # 25 퀘스트 세 가지(2일 연속)
 ACTIONS = ("launch", "click", "pet", "speech", "alert")   # 확률로 오르는 행동
 AVAILABLE_QUESTS = 1                       # 지금 있는 구간 퀘스트 수(25만) — 그 위 구간은 준비 중
@@ -146,8 +142,7 @@ class Affinity:
     last_penalty: float = -1e18
     rng: random.Random = field(default_factory=random.Random)
     _clicks: deque = field(default_factory=deque)
-    stages: tuple = STAGES                            # 이 캐릭터 구간(stages_for — 베르타 0·50·100·200·300)
-    auto_from: int | None = None                      # 이 값 이상 구간은 퀘스트 없이 열림(AUTO_FROM_BY_KEY — 베르타 100)
+    stages: tuple = STAGES                            # 이 캐릭터 구간(stages_for — 베르타 0·50·100·200·300, 비요른 0·150·200·300)
 
     @property
     def max_value(self) -> int:
@@ -163,7 +158,6 @@ class Affinity:
         """key = 캐릭터 저장 키(구간·최대가 캐릭터마다 — stages_for)."""
         a = cls(rules or Rules())
         a.stages = stages_for(key)
-        a.auto_from = AUTO_FROM_BY_KEY.get(key or "")
         if rng is not None:
             a.rng = rng
         if isinstance(raw, dict):
@@ -191,9 +185,6 @@ class Affinity:
                 a.day = ""
             if a.value >= a.stages[1]:
                 a.cleared = max(a.cleared, 1)
-            if a.auto_from is not None:   # 옛 구간표(베르타 150)로 깬 수가 값보다 앞서면 값에 맞춤(바닥이 값보다 높지 않게)
-                a.cleared = min(a.cleared, max(i for i, s in enumerate(a.stages) if s <= a.value))
-            a._open_auto()   # 퀘스트 없는 구간에 이미 닿은 값(예: 옛 판에서 99 멈춘 베르타는 그대로 — 100부터 이어서 오름)
             a.taken = raw.get("taken") is True and a.cleared < len(a.stages) - 1
             prog = raw.get("questProgress")
             if a.taken and isinstance(prog, dict):
@@ -214,21 +205,11 @@ class Affinity:
         """열린 구간 — 깬 퀘스트 구간까지 중 값이 닿은 곳."""
         return max(s for s in self.stages[:self.cleared + 1] if s <= self.value)
 
-    def _auto(self, stage: int) -> bool:
-        return self.auto_from is not None and stage >= self.auto_from
-
-    def _open_auto(self) -> None:
-        """퀘스트 없이 여는 구간(auto_from 이상)에 값이 닿았으면 바로 깬 것으로(구간 오름 — 컨트롤러가 stage_up)."""
-        while self.next_stage() is not None and self._auto(self.next_stage()) and self.value >= self.next_stage():
-            self.cleared += 1
-
     def ceiling(self) -> int:
-        """지금 멈추는 값 — 다음 구간 퀘스트를 깨기 전엔 그 구간 끝 바로 아래(24·49·74·149).
-        퀘스트 없이 여는 구간(auto_from)은 건너뛰어 그다음 퀘스트 구간 끝(없으면 최대)까지."""
-        for s in self.stages[self.cleared + 1:]:
-            if not self._auto(s):
-                return s - 1
-        return self.max_value
+        """지금 멈추는 값 — 다음 구간 퀘스트를 깨기 전엔 그 구간 끝 바로 아래(24·49·74·149)."""
+        if self.cleared >= len(self.stages) - 1:
+            return self.max_value
+        return self.stages[self.cleared + 1] - 1
 
     def floor(self) -> int:
         """줄어들기·바꾸기·반복 −1의 바닥 — 퀘스트를 깬 구간."""
@@ -311,7 +292,6 @@ class Affinity:
         self.cleared += 1
         self.value = max(self.value, self.stages[self.cleared])
         self.taken, self.progress, self.progress_day = False, {}, ""
-        self._open_auto()
         return True
 
     def set_value(self, value: int) -> None:
@@ -333,7 +313,6 @@ class Affinity:
             return 0
         self.value += room
         self.gained += room
-        self._open_auto()
         return room
 
     def _lower(self, amount: int) -> None:

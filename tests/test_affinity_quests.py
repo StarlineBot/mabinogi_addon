@@ -60,7 +60,7 @@ def test_a_plan_max_150_stage_table_stops_and_floor():
 
 def test_hundred_level_outfits_and_lines_moved_to_150():
     for folder, items in outfits.OUTFITS.items():   # 비요른은 최대 300이라 100·300(12-07)
-        assert [o.level for o in items] == ([0, 100, 300] if folder == "비요른" else [0, 50, 150])
+        assert [o.level for o in items] == ({"비요른": [0, 150, 300], "베르타": [0, 100, 300]}.get(folder, [0, 50, 150]))
     for folder in ("Starline", "다래", "레나", "아리아", "이안", "시엘"):
         data = ln.read(paths.resource_dir() / "characters" / folder / "lines.json")
         stages = {line.stage for items in data.lines.values() for line in items}
@@ -399,46 +399,3 @@ def test_pet_window_bubble_press_emits_quest_click_only_during_quest_talk(app):
     finally:
         w.close()
 
-
-def test_berta_opens_100_200_300_without_quest_after_50():
-    """사용자 12-07: 베르타는 50 퀘스트만 — 깬 뒤 100(금 간 알)·200(빛 새는 알)·300(부화)은 호감도만으로 바로 열림, 멈춤 없음.
-    새로 시작은 49에서 멈춤·50 퀘스트. 옛 판에서 99에 멈춘 저장값은 이어서 오름. 다른 캐릭터는 퀘스트 없는 구간 끝에서 그대로 멈춤."""
-    from mabinogi_addon.character import affinity as af
-    from mabinogi_addon.character import egg_stages as es
-    from mabinogi_addon.character import quests as qs
-
-    a = af.Affinity.load({}, key="베르타")
-    a.value = 40
-    a._add(30)
-    assert a.value == 49 and a.at_ceiling() and qs.state(a, "베르타") == "offer"   # 50 퀘스트
-    assert a.take() and a.quest_complete() is False
-    for kind in af.QUEST_KINDS:
-        a.quest[kind] = {"last": "", "run": 2, "done": True}
-    assert a.claim() and a.value == 50 and a.stage == 50 and a.ceiling() == 300
-    seen = []
-    for day in range(40):
-        a._roll(f"2026-12-{day:02d}")
-        a._add(10)
-        seen.append((a.value, a.stage))
-        assert not a.at_ceiling() and qs.state(a, "베르타") is None
-    assert a.value == 300 and a.stage == 300 and a.cleared == 4
-    ups = [(v, s) for (_pv, ps), (v, s) in zip([(50, 50), *seen], seen, strict=False) if s != ps]
-    assert ups == [(100, 100), (200, 200), (300, 300)]   # 닿는 순간 그 구간(stage_up)
-    for stage in (100, 200, 300):   # 각 구간에서 알 세트
-        got = es.set_dir("베르타", stage)
-        assert got is not None and got.name == str(stage)
-    assert es.set_dir("베르타", 150).name == "100" and es.set_dir("베르타", 199).name == "100"
-
-    old = af.Affinity.load({"rules": 2, "value": 99, "cleared": 1}, key="베르타")   # 옛 판 99 멈춤
-    assert old.ceiling() == 300 and not old.at_ceiling()
-    old._add(5)
-    assert old.value == 104 and old.cleared == 2 and old.stage == 100
-    stale = af.Affinity.load({"rules": 2, "value": 160, "cleared": 3}, key="베르타")   # 옛 표(150 구간)로 깬 수
-    assert stale.cleared == 2 and stale.stage == 100 and stale.floor() == 100
-
-    for key in ("비요른", "조용한 여성"):   # 다른 캐릭터 규칙 그대로
-        b = af.Affinity.load({"rules": 2, "value": 55, "cleared": 2}, key=key)
-        for day in range(30):
-            b._roll(f"2026-12-{day:02d}")
-            b._add(10)
-        assert b.at_ceiling() and b.value == b.ceiling() == b.next_stage() - 1

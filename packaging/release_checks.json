@@ -5,6 +5,7 @@
     "tests/test_affinity_quests.py",
     "tests/test_affinity_v2.py",
     "tests/test_aria_video.py",
+    "tests/test_berta_bjorn_quests.py",
     "tests/test_berta_video.py",
     "tests/test_bjorn_affinity.py",
     "tests/test_bjorn_video.py",
@@ -39,9 +40,10 @@
         "tests/test_affinity_quests.py",
         "tests/test_quests_more.py",
         "tests/test_berta_video.py",
-        "tests/test_bjorn_affinity.py"
+        "tests/test_bjorn_affinity.py",
+        "tests/test_berta_bjorn_quests.py"
       ],
-      "reason": "호감도 A안(최대 150·구간 0·25·50·75·150·끝 24/49/74/149 멈춤) + 퀘스트 받기·셈·끝내기(take/count/claim), 칸 하나짜리 진행 수, 하루 n칸(아리아 2) + 비요른 최대 300·구간 0·50·100·150·300, ♥200 반응 문턱(WARM_BY_KEY·warm — 구간 아님, 12-07) · 베르타 구간 0·50·100·200·300 + 50 퀘스트 뒤 100·200·300은 퀘스트 없이 값만으로 열림·멈춤 없음(AUTO_FROM_BY_KEY, 옛 99 멈춤 이어서, 사용자 12-07)"
+      "reason": "호감도 A안(최대 150·구간 0·25·50·75·150·끝 24/49/74/149 멈춤) + 퀘스트 받기·셈·끝내기(take/count/claim), 칸 하나짜리 진행 수, 하루 n칸(아리아 2) + 비요른 최대 300·구간 0·50·100·150·300, ♥200 반응 문턱(WARM_BY_KEY·warm — 구간 아님, 12-07) · 베르타 구간 0·50·100·200·300 + 50 퀘스트 뒤 100·200·300은 퀘스트 없이 값만으로 열림·멈춤 없음(AUTO_FROM_BY_KEY, 옛 99 멈춤 이어서, 사용자 12-07) · (12-07 정정) 베르타 '퀘스트 없이 열기' 되돌림 — 구간마다 퀘스트, 비요른 구간 0·150·200·300, warm = 200 구간 깸"
     },
     "src/mabinogi_addon/character/quests.py": {
       "tests": [
@@ -54,9 +56,10 @@
         "tests/test_ian_video.py",
         "tests/test_lena_video.py",
         "tests/test_berta_video.py",
-        "tests/test_bjorn_video.py"
+        "tests/test_bjorn_video.py",
+        "tests/test_berta_bjorn_quests.py"
       ],
-      "reason": "구간 퀘스트 데이터 — 다래 50(8-1) + 나머지 9개(8-3), 옷 그림 없는 단계(시엘) 잠김, 진행 글·카드 글 — 완료 그림은 캐릭터 프레임 폴더 밖(영상판 프레임 목록 검사) · 베르타 첫 퀘스트 50(2일 연속) · 비요른 퀘스트 없음(다음 버전) — 49에서 멈춤, 표시 없음(12-07)"
+      "reason": "구간 퀘스트 데이터 — 다래 50(8-1) + 나머지 9개(8-3), 옷 그림 없는 단계(시엘) 잠김, 진행 글·카드 글 — 완료 그림은 캐릭터 프레임 폴더 밖(영상판 프레임 목록 검사) · 베르타 첫 퀘스트 50(2일 연속) · 비요른 퀘스트 없음(다음 버전) — 49에서 멈춤, 표시 없음(12-07) · 베르타 100·200·300·비요른 150·200·300 퀘스트(옷 SD 전엔 ready가 막음 — 베르타 99·비요른 149 멈춤, 12-07)"
     },
     "src/mabinogi_addon/character/memories.py": {
       "tests": [
@@ -87,9 +90,10 @@
         "tests/test_affinity_quests.py",
         "tests/test_character.py",
         "tests/test_ciel_video.py",
-        "tests/test_quests_more.py"
+        "tests/test_quests_more.py",
+        "tests/test_berta_bjorn_quests.py"
       ],
-      "reason": "100 착장 → 150(A안) + 시엘 착장(기본·흰 후드 코트 50·니트 머플러 150 — 그림 전이라 잠김) · 비요른 착장 걷어 올린 셔츠 100·북부 대공 예복 300(카드만, 12-07)"
+      "reason": "100 착장 → 150(A안) + 시엘 착장(기본·흰 후드 코트 50·니트 머플러 150 — 그림 전이라 잠김) · 비요른 착장 걷어 올린 셔츠 100·북부 대공 예복 300(카드만, 12-07) · 베르타 knit 100·gold_gown 300, 비요른 셔츠 100 → 150(12-07)"
     },
     "src/mabinogi_addon/character/lines.py": {
       "tests": [
@@ -158,9 +162,10 @@
         "tests/test_affinity_motions.py",
         "tests/test_pet_game_lines.py",
         "tests/test_berta_video.py",
-        "tests/test_bjorn_affinity.py"
+        "tests/test_bjorn_affinity.py",
+        "tests/test_berta_bjorn_quests.py"
       ],
-      "reason": "퀘스트 셈 연결 — 에린 밤·밤 10시·졸 때 쓰다듬기·구석 30분(시엘)·앱 켠 날(이안)·쓰다듬기(아리아)·목소리 알림(레나) + 대사 고르기에 호감도 값·♥200 문턱을 펫에(값이 바뀔 때마다, 12-07)"
+      "reason": "퀘스트 셈 연결 — 에린 밤·밤 10시·졸 때 쓰다듬기·구석 30분(시엘)·앱 켠 날(이안)·쓰다듬기(아리아)·목소리 알림(레나) + 대사 고르기에 호감도 값·♥200 문턱을 펫에(값이 바뀔 때마다, 12-07) · 비요른 ♥200 반응 = 200 구간(값 아님, 12-07)"
     },
     "src/mabinogi_addon/ui/card_menu.py": {
       "tests": [
@@ -337,9 +342,10 @@
     },
     "src/mabinogi_addon/assets/characters/베르타/lines.json": {
       "tests": [
-        "tests/test_berta_video.py"
+        "tests/test_berta_video.py",
+        "tests/test_berta_bjorn_quests.py"
       ],
-      "reason": "베르타 대사·알림·퀘스트(베르타_대사.md) — 구간 50·100·150·300, 팩 녹음 14개(알림 12·인사 2) + 알 대사 6줄 until 300, ♥300 새 대사 3줄(12-06) · stage 150 줄 5개 → 200(12-07)"
+      "reason": "베르타 대사·알림·퀘스트(베르타_대사.md) — 구간 50·100·150·300, 팩 녹음 14개(알림 12·인사 2) + 알 대사 6줄 until 300, ♥300 새 대사 3줄(12-06) · stage 150 줄 5개 → 200(12-07) · 퀘스트 100·200·300 대사(12-07)"
     },
     "scripts/build_card_frames.py": {
       "tests": [
@@ -382,9 +388,10 @@
     "src/mabinogi_addon/assets/characters/비요른/lines.json": {
       "tests": [
         "tests/test_bjorn_video.py",
-        "tests/test_pet_game_lines.py"
+        "tests/test_pet_game_lines.py",
+        "tests/test_berta_bjorn_quests.py"
       ],
-      "reason": "비요른 대사집 호감도 전 판(12-07 확정) — 26키 70줄, 알림·인사 14개 = 팩 녹음"
+      "reason": "비요른 대사집 호감도 전 판(12-07 확정) — 26키 70줄, 알림·인사 14개 = 팩 녹음 · 인사 새 녹음 대본·퀘스트 150·200·300·stage_up(12-07)"
     },
     "src/mabinogi_addon/assets/characters/비요른/card.png": {
       "tests": [
@@ -392,6 +399,13 @@
         "tests/test_character.py"
       ],
       "reason": "비요른 카드·착장 카드(셔츠·예복) 머리 바깥선 회색 기운 걷기(build_bjorn_card.dehalo — 둘레가 검은 머리인 가장자리 칸만 머리카락 색으로, 흰 털 깃 그대로, QA 12-07 반려)"
+    },
+    "scripts/build_berta_outfit_cards.py": {
+      "tests": [
+        "tests/test_character.py",
+        "tests/test_berta_bjorn_quests.py"
+      ],
+      "reason": "베르타 착장 카드(전신 → 기본 카드 얼굴 맞춤·작은 회색 틈 지움·defringe, 12-07)"
     }
   }
 }

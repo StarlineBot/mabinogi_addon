@@ -28,8 +28,10 @@ OUTFITS: dict[str, tuple[Outfit, ...]] = {
     "이안": (_BASE, Outfit("vest_tie", "넥타이 조끼", 50), Outfit("guild_uniform", "길드 고위 정복", 150)),
     # 시엘(기획 12-03): 50 흰 후드 코트, 150 니트 머플러는 그림 전이라 card.png 없음 → 퀘스트·서랍 잠김(quests.ready)
     "시엘": (_BASE, Outfit("hood_coat", "흰 후드 코트", 50), Outfit("knit_muffler", "니트 머플러", 150)),
-    # 비요른(기획 12-07 공개): 최대 300이라 100·300에서 열림. 카드만(SD 착장 영상은 다음 버전 — 입어도 펫은 기본 옷 그림)
-    "비요른": (_BASE, Outfit("shirt", "걷어 올린 셔츠", 100), Outfit("formal", "북부 대공 예복", 300)),
+    # 비요른(사용자 12-07): 150·300 퀘스트로 열림. 카드만(SD 착장 영상 전 — 그 퀘스트도 안 뜸, quests.ready)
+    "비요른": (_BASE, Outfit("shirt", "걷어 올린 셔츠", 150), Outfit("formal", "북부 대공 예복", 300)),
+    # 베르타(사용자 12-07): 100·300 퀘스트로 열림. 카드만(SD 착장 영상 전 — 그 퀘스트도 안 뜸)
+    "베르타": (_BASE, Outfit("knit", "오프숄더 니트", 100), Outfit("gold_gown", "금빛 자수 드레스", 300)),
 }
 
 

@@ -2002,9 +2002,9 @@ def test_outfit_unlock_levels_and_drawer_order():
     assert names(outfits.drawer("레나", "red_dress")) == ["", "lab"]
     assert names(outfits.drawer("레나", "모름")) == ["lab", "red_dress"]       # 모르는 값 = 기본
     assert outfits.drawer("Starline", "") == [] and outfits.of("Starline") == ()
-    assert sorted(outfits.OUTFITS) == sorted(["다래", "아리아", "레나", "이안", "시엘", "비요른"])
-    for folder, items in outfits.OUTFITS.items():   # A안(12-03) — 100 옷이 150으로, 비요른은 최대 300이라 100·300(12-07)
-        assert [o.level for o in items] == ([0, 100, 300] if folder == "비요른" else [0, 50, 150])
+    assert sorted(outfits.OUTFITS) == sorted(["다래", "아리아", "레나", "이안", "시엘", "비요른", "베르타"])
+    for folder, items in outfits.OUTFITS.items():   # A안(12-03) — 100 옷이 150으로, 최대 300인 비요른 150·300·베르타 100·300(12-07)
+        assert [o.level for o in items] == {"비요른": [0, 150, 300], "베르타": [0, 100, 300]}.get(folder, [0, 50, 150])
         for o in items[1:]:   # 착장 카드 9장(상반신을 얼굴로 맞춰 card.png 틀로)
             card = ASSETS / outfits.asset(folder, o.key, "card.png")
             if (folder, o.key) == ("시엘", "knit_muffler"):   # 그림 전 — 카드 없어 잠김(기획 12-03)
@@ -2016,6 +2016,9 @@ def test_outfit_unlock_levels_and_drawer_order():
             if folder == "비요른":   # 전신 원본에서 scripts/build_bjorn_card가 만듦(12-07 — 스크립트 CARDS와 같은 파일)
                 ids = {"shirt": "b7f8f20c", "formal": "a2b776a7"}
                 source = SRC_ASSETS / folder / f"비요른_최종_전신.png_{ids[o.key]}_2K.png"
+            if folder == "베르타":   # 전신 원본에서 scripts/build_berta_outfit_cards가 만듦(12-07 — 스크립트 CARDS와 같은 파일)
+                ids = {"knit": "1743fea7", "gold_gown": "125e1c0e.png_0d73751b"}
+                source = SRC_ASSETS / folder / f"베르타_최종_전신.png_{ids[o.key]}_2K.png"
             assert source.is_file(), source
 
 

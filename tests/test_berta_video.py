@@ -543,7 +543,7 @@ def test_berta_affinity_max_300_ratio_and_stages():
     a = af.Affinity.load({"rules": 2, "value": 400, "cleared": 9}, key="베르타")
     assert a.value == 300 and a.cleared == 4
     a = af.Affinity.load({"rules": 2, "value": 120, "cleared": 2}, key="베르타")
-    assert a.stage == 100 and a.ceiling() == 300 and a.next_stage() == 200   # 100부터 퀘스트 없이(사용자 12-07)
+    assert a.stage == 100 and a.ceiling() == 199 and a.next_stage() == 200   # 구간마다 퀘스트(사용자 12-07)
     a.set_value(200)
     assert a.cleared == 3 and a.stage == 200
     assert roster.BERTA.max_affinity == af.max_for("베르타") == 300
