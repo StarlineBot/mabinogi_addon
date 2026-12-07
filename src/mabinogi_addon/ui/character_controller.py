@@ -231,6 +231,11 @@ class CharacterController(QObject):
             self._check_stage()
             self._refresh_quest()
 
+    def _warm(self) -> bool:
+        """호감도 반응 문턱(affinity.WARM_BY_KEY — 비요른 ♥200)을 넘었나."""
+        from ..character.affinity import warm
+        return self.affinity is not None and warm(self.character.key if self.character else None, self.affinity.value)
+
     def _current_stage(self) -> int:
         return self.affinity.stage if self.affinity is not None else 0
 
@@ -239,6 +244,8 @@ class CharacterController(QObject):
         내려가면 말 없음. 펫이 꺼져 있으면 말하지 않고 밀린 것도 쌓지 않는다(지금 구간만 기억)."""
         stage, before = self._current_stage(), self._stage
         self._stage = stage
+        if self.window is not None:
+            self.window.brain.set_warm(self._warm())   # ♥200 문턱(비요른) — 구간이 아니라 반응만, 오름 연출 없음
         if self.window is not None and stage != before:
             self._egg_stage_changed()
             self._apply_motions(self.window)
@@ -332,7 +339,8 @@ class CharacterController(QObject):
     def _pick(self, situation: str):
         """지금 구간 대사로 고르기(구간 이하 줄, 지금 구간 줄 2배)."""
         picker = self.picker()
-        return picker.pick(situation, self._current_stage()) if picker is not None else None
+        value = self.affinity.value if self.affinity is not None else 0
+        return picker.pick(situation, self._current_stage(), value) if picker is not None else None
 
     def picker(self) -> Picker | None:
         if self.character is None or not self.character.has_pet:
@@ -373,7 +381,7 @@ class CharacterController(QObject):
         if not outfit:   # 베르타 ♥300: 단계 세트가 끌기·놓기 동작 표를 바꿈(알 없는 판 — brain.BERTA_HATCHED)
             chosen = egg_stages.set_dir(folder, stage, paths.resource_dir() / "characters")
             profile = brain_mod.stage_profile(folder, egg_stages.variant(chosen), profile)
-        profile = profile.with_timing(config.load_pet_idle())
+        profile = profile.with_timing(config.load_pet_idle()).warmed(self._warm())
         frames = load_frames(folder, profile, outfit, stage=stage)   # 베르타: 구간별 알 단계 세트
         if not frames:
             _log.warning("펫 그림을 찾지 못함 — 펫 창 안 띄움")

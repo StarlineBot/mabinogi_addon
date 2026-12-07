@@ -12,7 +12,9 @@ schemaVersion 2(호감도 구간 대사, 사용자 11-24): 줄 객체에 선택 
 `voice`(팩 폴더 기준 상대 경로 예 "대사/구간_25.mp3" — 지금은 보관만, 재생은 녹음 뒤). 1도 그대로 읽는다.
 고르기: 지금 구간 이하 stage 줄만 후보, 지금 구간과 같은 stage(>0) 줄은 2배 자주. 구간이 오르는 순간은 `stage_up`.
 선택 키 `until`(STAGES 값, >0 — 사용자 12-06 베르타 알 대사): 지금 구간이 until 이상이면 후보에서 뺌(= until 구간 전까지만).
-없거나 잘못되면 상한 없음. 무작위 고르기(pick)에만 — stage_up·퀘스트는 정확한 구간 줄만이라 그대로.
+없거나 잘못되면 상한 없음.
+선택 키 `minValue`(1~300 정수 — 기획 12-07 비요른 ♥200): 구간과 따로, 호감도 **값**이 이 이상일 때만 후보(구간 오름·퀘스트 없는 문턱).
+없거나 잘못되면 조건 없음. until·minValue는 무작위 고르기(pick)에만 — stage_up·퀘스트는 정확한 구간 줄만이라 그대로.
 여러 줄 대사(퀘스트 8절, 12-03): 줄 객체에 `"lines": ["첫 줄", "다음 줄", …]`(각 30자 안) — 누르면 다음 줄. 하나라도 길면 그 묶음을 버림.
 퀘스트 대사 quest_offer·quest_progress·quest_thanks는 stage가 그 구간인 줄만(Picker.quest).
 """
@@ -26,7 +28,8 @@ from pathlib import Path
 MAX_BYTES = 128 * 1024
 MAX_CHARS = 30
 MOODS = ("normal", "explain", "think", "happy")
-STAGES = (0, 25, 50, 75, 100, 150, 300)   # 기본 0·25·50·75·150 + 베르타 100·300(affinity.STAGES_BY_KEY, 12-05)
+STAGES = (0, 25, 50, 75, 100, 150, 300)   # 기본 0·25·50·75·150 + 베르타·비요른 100·300(affinity.STAGES_BY_KEY, 12-05·12-07)
+MAX_VALUE = STAGES[-1]   # minValue 상한(캐릭터 최대 중 가장 큰 값)
 SCHEMAS = (1, 2)
 SITUATIONS = (
     "click_stand", "click_sit", "click_sleep", "pet_start", "pet_during", "pet_end", "drag", "dropped",
@@ -54,6 +57,7 @@ class Line:
     voice: str | None = None    # 목소리 파일(팩 폴더 기준) — 보관만
     more: tuple[str, ...] = ()  # 여러 줄 대사의 다음 줄들(누르면 하나씩)
     until: int | None = None    # 이 구간부터는 안 나옴(베르타 알 대사 — ♥300 부화 뒤엔 없음)
+    min_value: int = 0          # 호감도 값이 이 이상일 때만(minValue — 비요른 ♥200 문턱, 구간과 별개)
 
 
 def _voice(value) -> str | None:
@@ -76,7 +80,7 @@ class Lines:
 
 
 def _line(item) -> Line | None:
-    stage, voice, until = 0, None, None
+    stage, voice, until, min_value = 0, None, None, 0
     more: tuple[str, ...] = ()
     if isinstance(item, dict):
         text, mood = item.get("text"), item.get("mood", "normal")
@@ -90,11 +94,13 @@ def _line(item) -> Line | None:
         voice = _voice(item.get("voice"))
         cap = item.get("until")
         until = cap if type(cap) is int and cap in STAGES and cap > 0 else None
+        low = item.get("minValue")
+        min_value = low if type(low) is int and 0 < low <= MAX_VALUE else 0
     else:
         text, mood = item, "normal"
     if not _ok(text):
         return None
-    return Line(text, mood if mood in MOODS else "normal", stage, voice, more, until)
+    return Line(text, mood if mood in MOODS else "normal", stage, voice, more, until, min_value)
 
 
 def parse(data: bytes) -> Lines:
@@ -138,10 +144,12 @@ class Picker:
     rng: random.Random = field(default_factory=random.Random)
     _last: dict[str, Line] = field(default_factory=dict)
 
-    def pick(self, situation: str, stage: int = 0) -> Line | None:
-        """지금 구간(stage) 이하 줄 중 무작위(until 구간부터는 뺌) — 지금 구간과 같은 구간(>0) 줄은 2배. 바로 앞 줄은 다시 안 고름."""
+    def pick(self, situation: str, stage: int = 0, value: int | None = None) -> Line | None:
+        """지금 구간(stage) 이하 줄 중 무작위(until 구간부터는 뺌, minValue는 호감도 값 value가 닿은 줄만 — value 없으면 구간 시작 값)
+        — 지금 구간과 같은 구간(>0) 줄은 2배. 바로 앞 줄은 다시 안 고름."""
+        value = stage if value is None else value
         items = [line for line in self.data.lines.get(situation, ())
-                 if line.stage <= stage and (line.until is None or stage < line.until)]
+                 if line.stage <= stage and (line.until is None or stage < line.until) and line.min_value <= value]
         if not items:
             return None
         choices = [line for line in items if line != self._last.get(situation)] or items

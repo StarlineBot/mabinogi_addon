@@ -183,11 +183,30 @@ class Profile:
     walk_faces_left: bool = False         # 걷기 그림이 왼쪽을 봄(오른쪽으로 갈 때 뒤집음) — 지금 다섯 캐릭터 모두 오른쪽 보는 그림
     egg: bool = False                     # 따라다니는 알(베르타, 기획 12-05 — character/egg.py)
     egg_idle: bool = False                # 대기 동작 후보에 앉아서 알 쓰다듬기(베르타 R18 — 기획 12-06, ♥300은 R18-0 알 없이 앉아 쉬기)
+    # 호감도 반응 문턱(affinity.WARM_BY_KEY — 비요른 ♥200, 기획 12-07): 넘으면 이 동작 표로 바꾸고(쓰다듬기 B9 → B9-2) 대기 후보에
+    # warm_idle 중 그림이 있는 것을 더함. 구간이 아니라 오름 연출 없음. warmed()가 만들고 cool에 원래 것을 둠(값이 내려가면 되돌림)
+    warm_anims: dict | None = None
+    warm_idle: tuple[str, ...] = ()
+    warm: bool = False
+    cool: tuple | None = None             # (anims, idle_variants) — 문턱 넘기 전 것
     scale: float = 1.0                    # 그리기 배율(사용자 11-24 B안 — 얼굴 크기 맞춤: Starline 1.15·레나 0.95). 그림 파일은 그대로
 
     @property
     def idle_states(self) -> tuple[str, ...]:
         return (self.idle_extra, *self.idle_variants) if self.idle_extra else ()
+
+    def warmed(self, on: bool) -> Profile:
+        """호감도 문턱 위(on)/아래 프로필 — warm_anims가 없으면 그대로. 대기 동작(warm_idle)은 그림이 있는 것만 더함(영상 오기 전엔 자리만)."""
+        from dataclasses import replace
+        if not self.warm_anims or on == self.warm:
+            return self
+        if not on:
+            anims, variants = self.cool
+            return replace(self, anims=anims, idle_variants=variants, warm=False, cool=None)
+        anims = {**self.anims, **self.warm_anims}
+        extra = tuple(s for s in self.warm_idle if s in anims and s not in self.idle_variants)
+        return replace(self, anims=anims, idle_variants=(*self.idle_variants, *extra) if self.idle_extra else self.idle_variants,
+                       warm=True, cool=(self.anims, self.idle_variants))
 
     def with_timing(self, raw) -> Profile:
         """설정 값(config character.idle {gap: [최소, 최대], laps: [최소, 최대]})으로 대기 동작 시간 덮어쓰기."""
@@ -660,6 +679,20 @@ BERTA_HATCHED = replace(BERTA, anims={
 })
 STAGE_PROFILES = {("베르타", "hatched"): BERTA_HATCHED}
 
+# 비요른 쓰다듬기(기획 12-07 — scripts/build_bjorn_video petLoop·petWarmPingPong). 캐릭터 프로필은 나머지 동작이 온 뒤(노출 전):
+# ♥200 아래 B9 무심(0 → 50~88 반복 → 88~94), ♥200 이상 B9-2 발그레(0 → 40~66 왕복 → 66~94) — Profile.warm_anims로 바꿈.
+BJORN_PET = {
+    "pet_in": (*_b("pet", range(0, 50, 2)), False),
+    "pet_loop": (*_b("pet", range(50, 88, 2)), True),
+    "pet_out": (*_b("pet", range(88, 96, 2)), False),
+}
+BJORN_PET_WARM = {
+    "pet_in": (*_b("petwarm", range(0, 40, 2)), False),
+    "pet_loop": (*_b("petwarm", _r2(40, 66)), True),
+    "pet_out": (*_b("petwarm", range(66, 96, 2)), False),
+}
+BJORN_WARM_IDLE = ("warmidle",)   # ♥200 이상에서만 섞이는 대기 동작 자리(영상 오면 anims에 'warmidle' 그림 — 그 전엔 안 나옴)
+
 
 def stage_profile(folder: str, variant: str, profile: Profile) -> Profile:
     """호감도 단계 세트가 동작 표를 바꾸면(egg_stages.variant — 베르타 ♥300 'hatched') 그 프로필, 아니면 그대로."""
@@ -701,6 +734,7 @@ class Brain:
     _target: tuple[float, float] | None = None
     _next_walk: float = 0.0
     _next_idle: float = 0.0
+    _warm_wanted: bool | None = None   # 호감도 문턱이 바뀌었는데 그 동작(쓰다듬기·대기) 중이라 미뤄 둔 값 — 다음 동작으로 넘어갈 때 바꿈
     _goal: str = "roam"              # roam / corner
     _front: bool = False
     _front_since: float = 0.0
@@ -889,7 +923,22 @@ class Brain:
         self._edge = (self.floor.clamp_x(x), self.floor.y)
 
     # ---- 내부 -------------------------------------------------------------------------------
+    def set_warm(self, on: bool) -> None:
+        """호감도 문턱(affinity.warm) — 쓰다듬기·대기 동작 중이면 끝나고 다음 동작으로 갈 때 바꿈(그림 표가 장 수부터 다름)."""
+        if on == self.profile.warm or not self.profile.warm_anims:
+            self._warm_wanted = None
+        elif self._warm_busy(self.state):
+            self._warm_wanted = on
+        else:
+            self.profile, self._warm_wanted = self.profile.warmed(on), None
+
+    def _warm_busy(self, state: str) -> bool:
+        table = self.profile.warm_anims or {}
+        return state in table or state in self.profile.idle_states
+
     def _go(self, state: str, now: float) -> None:
+        if self._warm_wanted is not None and not self._warm_busy(state):
+            self.profile, self._warm_wanted = self.profile.warmed(self._warm_wanted), None
         if state != self.state:
             self._idle_said = None   # 새로 들어가는 대기 동작은 대사를 다시 띄울 수 있음
         if self.state == "poof" and state != "poof" and self.pos[1] < self.floor.y:

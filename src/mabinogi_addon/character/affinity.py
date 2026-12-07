@@ -29,7 +29,11 @@ STAGES = (0, 25, 50, 75, 150)
 SEGMENT = 25    # 첫 구간(25 퀘스트 이전 판단용) — 구간 사이 폭은 STAGES 표로
 # 캐릭터별 최대(기획 12-05 — character-pet-spec §3-2 첫 사례): 베르타 300, 구간 0·50·100(1차 옷)·150·300(2차 옷, 알 부화).
 # 화면은 비율(값 / 최대)로만 보여 줌 — 숫자는 어디에도 안 보임. 나머지 캐릭터는 그대로 150.
-STAGES_BY_KEY = {"베르타": (0, 50, 100, 150, 300)}
+# 비요른(기획 12-07 — 사용자 결정): 최대 300, 구간은 같은 비율 규칙 0·50·100(1차 옷)·150·300(2차 옷).
+STAGES_BY_KEY = {"베르타": (0, 50, 100, 150, 300), "비요른": (0, 50, 100, 150, 300)}
+# 구간이 아닌 문턱(기획 12-07 비요른 ♥200): 값이 이 이상이면 반응만 바뀜 — 쓰다듬기 그림·대사(lines minValue)·대기 동작.
+# 구간 오름 연출·퀘스트 없음(stages에 넣지 않음).
+WARM_BY_KEY = {"비요른": 200}
 
 
 def stages_for(key: str | None) -> tuple[int, ...]:
@@ -39,6 +43,12 @@ def stages_for(key: str | None) -> tuple[int, ...]:
 
 def max_for(key: str | None) -> int:
     return stages_for(key)[-1]
+
+
+def warm(key: str | None, value: int) -> bool:
+    """그 캐릭터의 반응 문턱(WARM_BY_KEY)을 넘었나 — 문턱이 없는 캐릭터는 늘 False."""
+    limit = WARM_BY_KEY.get(key or "")
+    return limit is not None and value >= limit
 QUEST_KINDS = ("pet", "click", "game")     # 25 퀘스트 세 가지(2일 연속)
 ACTIONS = ("launch", "click", "pet", "speech", "alert")   # 확률로 오르는 행동
 AVAILABLE_QUESTS = 1                       # 지금 있는 구간 퀘스트 수(25만) — 그 위 구간은 준비 중
