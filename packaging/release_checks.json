@@ -41,7 +41,7 @@
         "tests/test_berta_video.py",
         "tests/test_bjorn_affinity.py"
       ],
-      "reason": "호감도 A안(최대 150·구간 0·25·50·75·150·끝 24/49/74/149 멈춤) + 퀘스트 받기·셈·끝내기(take/count/claim), 칸 하나짜리 진행 수, 하루 n칸(아리아 2) + 비요른 최대 300·구간 0·50·100·150·300, ♥200 반응 문턱(WARM_BY_KEY·warm — 구간 아님, 12-07)"
+      "reason": "호감도 A안(최대 150·구간 0·25·50·75·150·끝 24/49/74/149 멈춤) + 퀘스트 받기·셈·끝내기(take/count/claim), 칸 하나짜리 진행 수, 하루 n칸(아리아 2) + 비요른 최대 300·구간 0·50·100·150·300, ♥200 반응 문턱(WARM_BY_KEY·warm — 구간 아님, 12-07) · 베르타 구간 0·50·100·200·300 + 50 퀘스트 뒤 100·200·300은 퀘스트 없이 값만으로 열림·멈춤 없음(AUTO_FROM_BY_KEY, 옛 99 멈춤 이어서, 사용자 12-07)"
     },
     "src/mabinogi_addon/character/quests.py": {
       "tests": [
@@ -100,7 +100,7 @@
         "tests/test_berta_video.py",
         "tests/test_bjorn_affinity.py"
       ],
-      "reason": "여러 줄 대사(lines 묶음·▼), 퀘스트 대사 stage 선택, 구간 150 · 구간 100·300(베르타) + 줄 키 until(그 구간부터 무작위 후보에서 뺌 — 베르타 알 대사 ♥300 전까지, 12-06) + 줄 키 minValue(호감도 값 이상에서만 — 비요른 ♥200, 구간과 별개, 12-07)"
+      "reason": "여러 줄 대사(lines 묶음·▼), 퀘스트 대사 stage 선택, 구간 150 · 구간 100·300(베르타) + 줄 키 until(그 구간부터 무작위 후보에서 뺌 — 베르타 알 대사 ♥300 전까지, 12-06) + 줄 키 minValue(호감도 값 이상에서만 — 비요른 ♥200, 구간과 별개, 12-07) · STAGES에 200(베르타 빛샘, 12-07)"
     },
     "src/mabinogi_addon/character/brain.py": {
       "tests": [
@@ -315,13 +315,13 @@
       "tests": [
         "tests/test_berta_video.py"
       ],
-      "reason": "베르타 영상 장 만들기 — 장 범위·용 1.5배·앉기 내림·R13/R17 이음·놓는 규칙 + ♥300 알 없는 판(hdrag·hfly·hpoof)·새끼 용(baby) 세트 + ♥100·♥150 알 단계 세트(build_stage, E5·E6·E12) + 다리 꼬기 cross = R4-가2(12-06) + 변신 P1 연기(키잉·워터마크·가장자리 흐림)·단계별 F2 날갯짓(wing, 같은 크기) — 옛 fly·poof·hfly·hpoof 뺌(12-06) + 연기 = 24장 구름 몸통 키 standH·가운데 발 위 440, 장마다 그림 있는 데만, 장 전체를 창에 담음(below) — 덮기 검사·wingCompact·아래 자름 뺌(12-06 기획) + 앉기·일어나기 장마다 앉은 몸(치마·발) 맨 아래를 바닥으로(sit_floor — 꼬리는 바닥 아래, 사용자 12-06), below = 발 밑으로 나간 모든 장(꼬리·날개) + 용 놓는 자리 = 발(wing_feet·wingFeet, 꼬리·날개 끝은 바닥 아래) + 연기 몸통 standH×0.6·가운데를 네 그림 몸 가운데로 계산(smoke_place), 세트별 below + 쓰다듬기 pet = R10-3 살랑 0~94 짝수(12-06 '원본으로') + 앉아서 알 쓰다듬기 eggpet·eggrise(R18·R18-2, 세 알 판 — 결과·금감·빛샘), 반복 이음 1.5배 넘으면 멈춤, frames.json eggPetLoop(12-06) + 재채기 sneeze = R19_재채기_불꽃 0~94 짝수(손 양옆 불꽃 조각 남음, 12-07) + ♥300 알 없이 앉기 eggpet(R18-0 2판 — 고개 거의 가만히, 반복 66~94, 12-07)·일어나기 eggrise(R18-0-2 2판) — 48~66장 발 뜸을 장마다 바닥으로(rise_floor·alpha_bottom, 12-07) + ♥100 금감 eggpet 반복 49~71 홀수 장 포함(loop_join step 1 — 이음 71→49, 12-07)"
+      "reason": "베르타 영상 장 만들기 — 장 범위·용 1.5배·앉기 내림·R13/R17 이음·놓는 규칙 + ♥300 알 없는 판(hdrag·hfly·hpoof)·새끼 용(baby) 세트 + ♥100·♥150 알 단계 세트(build_stage, E5·E6·E12) + 다리 꼬기 cross = R4-가2(12-06) + 변신 P1 연기(키잉·워터마크·가장자리 흐림)·단계별 F2 날갯짓(wing, 같은 크기) — 옛 fly·poof·hfly·hpoof 뺌(12-06) + 연기 = 24장 구름 몸통 키 standH·가운데 발 위 440, 장마다 그림 있는 데만, 장 전체를 창에 담음(below) — 덮기 검사·wingCompact·아래 자름 뺌(12-06 기획) + 앉기·일어나기 장마다 앉은 몸(치마·발) 맨 아래를 바닥으로(sit_floor — 꼬리는 바닥 아래, 사용자 12-06), below = 발 밑으로 나간 모든 장(꼬리·날개) + 용 놓는 자리 = 발(wing_feet·wingFeet, 꼬리·날개 끝은 바닥 아래) + 연기 몸통 standH×0.6·가운데를 네 그림 몸 가운데로 계산(smoke_place), 세트별 below + 쓰다듬기 pet = R10-3 살랑 0~94 짝수(12-06 '원본으로') + 앉아서 알 쓰다듬기 eggpet·eggrise(R18·R18-2, 세 알 판 — 결과·금감·빛샘), 반복 이음 1.5배 넘으면 멈춤, frames.json eggPetLoop(12-06) + 재채기 sneeze = R19_재채기_불꽃 0~94 짝수(손 양옆 불꽃 조각 남음, 12-07) + ♥300 알 없이 앉기 eggpet(R18-0 2판 — 고개 거의 가만히, 반복 66~94, 12-07)·일어나기 eggrise(R18-0-2 2판) — 48~66장 발 뜸을 장마다 바닥으로(rise_floor·alpha_bottom, 12-07) + ♥100 금감 eggpet 반복 49~71 홀수 장 포함(loop_join step 1 — 이음 71→49, 12-07) · 빛샘 세트 키 150 → 200(stages/200, 12-07)"
     },
     "src/mabinogi_addon/character/egg_stages.py": {
       "tests": [
         "tests/test_berta_video.py"
       ],
-      "reason": "베르타 알 단계 세트(구간별 폴더·없는 단계는 앞 세트·holdsEgg) — 기획 12-05 보탬, 세트에 없는 장·놓는 자리는 아래 세트(chain, 12-06)"
+      "reason": "베르타 알 단계 세트(구간별 폴더·없는 단계는 앞 세트·holdsEgg) — 기획 12-05 보탬, 세트에 없는 장·놓는 자리는 아래 세트(chain, 12-06) · 빛 새는 알 세트 ♥150 → ♥200(stages/200, 사용자 12-07)"
     },
     "packaging/build_windows.py": {
       "tests": [
@@ -339,7 +339,7 @@
       "tests": [
         "tests/test_berta_video.py"
       ],
-      "reason": "베르타 대사·알림·퀘스트(베르타_대사.md) — 구간 50·100·150·300, 팩 녹음 14개(알림 12·인사 2) + 알 대사 6줄 until 300, ♥300 새 대사 3줄(12-06)"
+      "reason": "베르타 대사·알림·퀘스트(베르타_대사.md) — 구간 50·100·150·300, 팩 녹음 14개(알림 12·인사 2) + 알 대사 6줄 until 300, ♥300 새 대사 3줄(12-06) · stage 150 줄 5개 → 200(12-07)"
     },
     "scripts/build_card_frames.py": {
       "tests": [
