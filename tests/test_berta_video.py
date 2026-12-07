@@ -1355,7 +1355,7 @@ def test_egg_pet_frames_exist_for_every_set_and_hatched_sits_without_egg():
             odd = set(range(loop[0], loop[1], loop[2])) if prefix == "eggpet" and len(loop) > 2 else set()
             assert names == {f"{prefix}_{i}" for i in {*range(0, 96, 2), *odd}}, (stage, prefix)
             assert names <= set(anchors), (stage, prefix)
-    assert bv.EGG_PET_LOOP["300"] == (48, 80)
+    assert bv.EGG_PET_LOOP["300"] == (66, 94)
     for prof in (P, br.BERTA_HATCHED):
         assert set(br.EGG_PET_STATES) <= set(prof.anims) and prof.egg_idle
         assert prof.next_map["eggpet"] == "eggrise" and prof.next_map["eggrise"] == "stand"
@@ -1368,11 +1368,33 @@ def _set_frames(where, prefix):
 
 
 def test_hatched_sit_loop_join_within_limit():
-    """♥300 반복 구간 48~80 이음(80 → 48)이 반복 안 이웃 장 차 중앙값의 JOIN_LIMIT(1.5)배 안(저장 그림으로 다시 잼)."""
+    """♥300 반복 구간 66~94(R18-0 2판) 이음(94 → 66)이 반복 안 이웃 장 차 중앙값의 JOIN_LIMIT(1.5)배 안(저장 그림으로 다시 잼)."""
     from scripts import build_berta_video as bv
     frames = _set_frames(DIR / "stages" / "300", "eggpet")
     join, near = bv.loop_join(frames, *bv.EGG_PET_LOOP["300"])
     assert 0 < join <= bv.JOIN_LIMIT * near, (join, near)
+
+
+def test_hatched_sit_loop_head_stays_still():
+    """사용자 12-07 '알 없을 때 앉아 있기 고개가 너무 심하게 까딱거림'(1판 반복 얼굴 좌우 24·위아래 23px) → R18-0 2판:
+    반복 66~94 장을 놓는 자리대로 놓았을 때 머리 위 줄·얼굴 가로 가운데(머리 위 120 저장 px 띠의 알파 가운데) 흔들림이 8 저장 px 이하."""
+    import numpy as np
+    from scripts import build_berta_video as bv
+    where = DIR / "stages" / "300"
+    anchors = json.loads((where / "anchors.json").read_text(encoding="utf-8"))
+    frames = _set_frames(where, "eggpet")
+    start, end = bv.EGG_PET_LOOP["300"]
+    tops, mids = [], []
+    for i in range(start, end + 1, 2):
+        image = frames[i]
+        h, w = image.shape[:2]
+        ax, ay = anchors[f"eggpet_{i}"]
+        rows = np.flatnonzero((image[..., 3] > 128).sum(1) >= 3)
+        band = image[rows[0]:rows[0] + 120, :, 3] > 128
+        xs = np.nonzero(band)[1]
+        tops.append(-h + ay + rows[0])                 # 발 기준 머리 위 줄
+        mids.append(-w / 2 + ax + float(xs.mean()))     # 발 기준 얼굴 가로 가운데
+    assert max(tops) - min(tops) <= 8 and max(mids) - min(mids) <= 8, (np.ptp(tops), np.ptp(mids))
 
 
 def test_hatched_rise_feet_stay_on_floor():
@@ -1394,7 +1416,7 @@ def test_hatched_rise_feet_stay_on_floor():
     assert max(feet(i, base_dy) - stand for i in range(48, 68, 2)) >= 10   # 내리지 않았다면 뜸
 
 
-@pytest.mark.parametrize("loop, laps", [((44, 84), 4), ((50, 70), 8), ((58, 94), 4), ((48, 80), 5)])
+@pytest.mark.parametrize("loop, laps", [((44, 84), 4), ((50, 70), 8), ((58, 94), 4), ((66, 94), 6)])
 def test_egg_pet_loop_repeats_whole_cycle_at_least_six_seconds(loop, laps):
     """사용자 '쓰다듬기를 원래보다 좀 더 오래 하고 일어나기' → 반복 구간(시작 ~ 끝−2, 끝 장 ≈ 시작 장)을 합 6초 이상 되는 가장 적은 횟수."""
     start, end = loop
@@ -1545,10 +1567,10 @@ def _hatched_brain(seed=2):
 
 
 def test_hatched_sits_at_once_loops_rises_and_baby_stays():
-    """♥300(기획 12-07): 대기 후보에 앉아 쉬기 — 알 기다림(eggpet_go) 없이 바로 앉기 → 살랑 반복(합 ≥ 6초, 구간 48~80) → 일어나기 → 서기.
+    """♥300(기획 12-07): 대기 후보에 앉아 쉬기 — 알 기다림(eggpet_go) 없이 바로 앉기 → 살랑 반복(합 ≥ 6초, 구간 66~94 — R18-0 2판) → 일어나기 → 서기.
     새끼 용은 그동안 계속 보이고 떠다님, 걷지 않음."""
     b = _hatched_brain()
-    b.egg_pet_loop = (48, 80)
+    b.egg_pet_loop = (66, 94)
     assert b._egg_idle_ok()
     picked = set()
     for seed in range(60):
@@ -1569,14 +1591,14 @@ def test_hatched_sits_at_once_loops_rises_and_baby_stays():
     assert [s for s in dict.fromkeys(states)] == ["eggpet", "eggrise", "stand"] and b.pos == (1500.0, 900.0)
     assert all(v for *_x, v in log)   # 새끼 용 숨기지 않음
     names = b._anim("eggpet")[0]
-    assert list(names).count("eggpet_48") == 5 and names[-1] == "eggpet_94"
+    assert list(names).count("eggpet_66") == 6 and names[-1] == "eggpet_94"
     pet_time = states.count("eggpet") * 0.05
     assert pet_time == pytest.approx(sum(b._anim("eggpet")[1]), abs=0.1) and pet_time >= br.EGG_PET_MIN
 
 
 def test_window_reads_egg_pet_loop_of_stage_set(app):
     from mabinogi_addon.ui import pet_window as pw
-    for stage, loop in ((0, (44, 84)), (100, (49, 72, 1, 1.75)), (150, (58, 94)), (300, (48, 80))):
+    for stage, loop in ((0, (44, 84)), (100, (49, 72, 1, 1.75)), (150, (58, 94)), (300, (66, 94))):
         b = _brain()
         w = pw.PetWindow(b, pw.load_frames("베르타", P, stage=stage), "#6B7A2E")
         try:
