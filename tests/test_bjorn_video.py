@@ -28,18 +28,20 @@ def _image(path):
 def test_stand_and_walk_frames_and_anchors(built):
     _bj, out, meta = built
     anchors = json.loads((out / "anchors.json").read_text(encoding="utf-8"))
-    for prefix in ("stand", "walk"):
+    for prefix in ("stand", "walk", "cross", "drag"):
         names = {p.stem for p in out.glob(f"{prefix}_*.webp")}
         assert names == {f"{prefix}_{i}" for i in range(0, 96, 2)}, prefix
         assert names <= set(anchors)
-    assert {p.stem.rsplit("_", 1)[0] for p in out.glob("*.webp")} == {"stand", "walk"}
+    assert {p.stem.rsplit("_", 1)[0] for p in out.glob("*.webp")} == {"stand", "walk", "cross", "drag"}
     assert meta["frameStep"] == 2 and meta == json.loads((out / "frames.json").read_text(encoding="utf-8"))
 
 
 def test_loops_join_within_limit(built):
-    """서 있기·걷기 반복 이음(94 → 0)이 이웃 짝수 장 차 중앙값의 JOIN_LIMIT배 안(베르타와 같은 기준 — 넘으면 빌드가 멈춤)."""
+    """서 있기·걷기 반복 이음(94 → 0)·팔짱(24~42)·끌기(64~84) 반복 이음(끝 → 시작)이 이웃 짝수 장 차 중앙값의
+    JOIN_LIMIT배 안(베르타와 같은 기준 — 넘으면 빌드가 멈춤)."""
     bj, _out, meta = built
-    for prefix in ("stand", "walk"):
+    assert meta["crossLoop"] == [24, 42] and meta["dragLoop"] == [64, 84]
+    for prefix in ("stand", "walk", "cross", "drag"):
         join, near = meta["loopJoin"][prefix]
         assert 0 < join <= bj.JOIN_LIMIT * near, prefix
 
@@ -56,7 +58,7 @@ def test_stand_height_is_about_580_and_feet_on_floor(built):
         h, ay = image.shape[0], anchors[name][1]
         return rows[-1] - h + ay, rows[0] - h + ay
 
-    stand = [bottom_and_top(f"stand_{i}") for i in range(0, 96, 2)]
+    stand = [bottom_and_top(f"{p}_{i}") for p in ("stand", "cross") for i in range(0, 96, 2)]   # 팔짱도 서서
     assert all(abs(b) <= 3 for b, _t in stand), stand
     assert 570 <= -stand[0][1] <= 590
     walk = [bottom_and_top(f"walk_{i}")[0] for i in range(0, 96, 2)]
@@ -75,3 +77,41 @@ def test_not_exposed_yet():
     from scripts import build_bjorn_video as bj
     assert all(c.name != "비요른" for c in (*roster.ROSTER, *roster.DEV_ONLY))
     assert not (bj.OUT / "frames.json").exists()
+
+
+def _placed_grey(out, anchors, name, size=(1200, 1600), foot=(600, 1300)):
+    """앱처럼 놓는 자리대로 캔버스에 놓은 회색 그림(발 = foot)."""
+    import cv2
+    image = _image(out / f"{name}.webp")
+    h, w = image.shape[:2]
+    ax, ay = anchors[name]
+    canvas = np.full((size[1], size[0], 3), 128, np.float32)
+    x0, y0 = round(foot[0] - w / 2 + ax), round(foot[1] - h + ay)
+    a = image[..., 3:4] / 255
+    canvas[y0:y0 + h, x0:x0 + w] = image[..., :3] * a + canvas[y0:y0 + h, x0:x0 + w] * (1 - a)
+    return cv2.cvtColor(canvas.astype(np.uint8), cv2.COLOR_BGR2GRAY), (x0, y0)
+
+
+def test_drag_face_stays_put_and_grab_is_under_chin(built):
+    """B7 끌기(기획 12-07): 깃이 당겨져 0~18장 위로 최대 약 104 영상 px 뜸 → 장마다 얼굴을 48장 자리에 맞춰 놓음.
+    놓은 그림에서 얼굴(48장 눈썹~턱 틀)을 찾으면 모든 장이 4 저장 px 안. 잡는 자리(grab)는 얼굴 바로 아래(털 깃)."""
+    import cv2
+    bj, out, meta = built
+    anchors = json.loads((out / "anchors.json").read_text(encoding="utf-8"))
+    ref, (rx, ry) = _placed_grey(out, anchors, "drag_48")
+    # 저장 그림 안 얼굴 틀 = 영상 틀 − 장 상자 왼쪽 위(영상) × K — 상자는 빌드가 같은 동작 장 전체로 잡은 것
+    frames = [bj.key(f) for f in bj.read_video("B7_끌기")]
+    bx0, by0, _bx1, _by1 = bj.union([frames[i] for i in range(0, 96, 2)])
+    x0, y0, x1, y1 = (round((v - o) * bj.K) for v, o in zip(bj.FACE_BOX, (bx0, by0, bx0, by0)))
+    tmpl = ref[ry + y0:ry + y1, rx + x0:rx + x1]
+    spots = []
+    for i in range(0, 96, 2):
+        g, _o = _placed_grey(out, anchors, f"drag_{i}")
+        _lo, _hi, _l, loc = cv2.minMaxLoc(cv2.matchTemplate(g, tmpl, cv2.TM_CCOEFF_NORMED))
+        spots.append(loc)
+    xs, ys = zip(*spots)
+    assert max(xs) - min(xs) <= 4 and max(ys) - min(ys) <= 4, spots
+    assert max(abs(v[1]) for v in meta["dragFace"].values()) >= 90   # 맞추지 않았다면 크게 뜸
+    gx, gy = meta["grab"]
+    face_bottom = ry + y1 - 1300   # 발 기준(아래 +)
+    assert abs(gx) <= 30 and 0 <= gy - face_bottom <= 60, (meta["grab"], face_bottom)

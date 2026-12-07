@@ -8,7 +8,8 @@
 - 놓는 자리(anchors.json): 장 상자 아래 가운데 → 서 있기 발(STAND) 기준 오프셋.
 - 걷기 빠르기(frames.json walk01): 디딘 발(바닥에 닿은 큰 덩어리)이 원본 장마다 뒤로 가는 양(중앙값) × 2.4장(0.1초) × K
   = 0.1초에 저장 px — 앱 프로필은 베르타처럼 STARLINE_WALK_SPEED × walk01 / 19.2(Starline 같은 잼).
-- 반복 이음(95 → 0 대신 짝수 94 → 0)이 이웃 짝수 장 차 중앙값의 JOIN_LIMIT배를 넘으면 빌드 멈춤(베르타와 같은 기준).
+- 반복 이음(95 → 0 대신 짝수 94 → 0, 동작 안 반복은 끝 → 시작)이 이웃 짝수 장 차 중앙값의 JOIN_LIMIT배를 넘으면 빌드 멈춤(베르타와 같은 기준).
+- 팔짱(B4, 대기)·끌기(B7 — 장마다 얼굴 자리를 FACE_REF 장에 맞춤, grab = 털 깃 뒤쪽)는 기획 12-07.
 """
 from __future__ import annotations
 
@@ -41,8 +42,19 @@ FLOOR_BAND = (1080, 1104)    # 발 덩어리 찾는 줄(영상 px) — 걷기 �
 CLIPS = {
     "stand": ("B1_서있기", EVEN),
     "walk": ("B3_걷기", EVEN),     # 오른쪽 보는 제자리 걸음(두 걸음 약 31장, 96장에 여섯 걸음, 95 → 0 이어짐)
+    "cross": ("B4_팔짱", EVEN),    # 대기(사용자 12-07 '가끔 팔짱 끼고 서 있기'): 0~18 끼기, 반복 24~42, 66~78 풀기, 78~ 서 있기
+    "drag": ("B7_끌기", EVEN),     # 끌기('체념한 매달림'): 0~62 한 번 → 반복 64~84, 장마다 얼굴 자리 맞춤(face_shift)
 }
 LOOPS = ("stand", "walk")    # 끝 → 처음 반복
+# 동작 안 반복 구간 [시작, 끝](짝수 — 끝 장 ≈ 시작 장, 앱은 시작~끝−2 반복) — 기획 12-07 요청.md 검증
+SUB_LOOPS = {"cross": (24, 42), "drag": (64, 84)}
+# 팔짱은 기획 (22, 42)가 빌드 기준(회색 합성 평균 차)으로 이음 1.81 / 이웃 0.94 = 1.93배라 가장 가까운 통과 구간 24~42(1.14배)
+# 끌기 얼굴 맞춤(기획 12-07): B7은 깃이 당겨져 0~18 위로 떴다가 48부터 바닥 — 장마다 얼굴을 FACE_REF 장 얼굴 자리에 맞춰
+# 위아래로 뜨고 내려오는 움직임을 없앰(잡힌 채 매달린 모양). 얼굴 틀 = FACE_REF 장의 눈썹~턱(영상 px x0, y0, x1, y1).
+FACE_REF = 48
+FACE_BOX = (285, 330, 435, 450)
+FACE_SEARCH = 140            # 얼굴 찾는 범위(틀 둘레, 영상 px) — 0~18 위로 최대 약 104
+GRAB = (360.0, 470.0)        # 잡는 자리 = 털 깃 뒤쪽(머리 바로 아래 목 뒤, FACE_REF 장 영상 좌표)
 
 
 def read_video(folder: str, name: str = "결과.mp4") -> list[np.ndarray]:
@@ -81,6 +93,26 @@ def walk_step(frames: list[np.ndarray]) -> float:
     return float(-np.median(moves))
 
 
+def _grey(image: np.ndarray) -> np.ndarray:
+    a = image[..., 3:4].astype(np.float32) / 255
+    return cv2.cvtColor((image[..., :3].astype(np.float32) * a + 128 * (1 - a)).astype(np.uint8), cv2.COLOR_BGR2GRAY)
+
+
+def face_shift(frames: list[np.ndarray], indices) -> dict[int, tuple[int, int]]:
+    """장마다 얼굴을 FACE_REF 장 얼굴 자리로 옮길 양(dx, dy 영상 px) — 얼굴 틀(FACE_BOX) 템플릿 맞춤(정규화 상관)."""
+    x0, y0, x1, y1 = FACE_BOX
+    tmpl = _grey(frames[FACE_REF])[y0:y1, x0:x1]
+    m = FACE_SEARCH
+    out = {}
+    for i in indices:
+        g = _grey(frames[i])
+        sx0, sy0 = max(0, x0 - m), max(0, y0 - m)
+        region = g[sy0:y1 + m, sx0:x1 + m]
+        _lo, _hi, _l, (fx, fy) = cv2.minMaxLoc(cv2.matchTemplate(region, tmpl, cv2.TM_CCOEFF_NORMED))
+        out[i] = (x0 - (sx0 + fx), y0 - (sy0 + fy))
+    return out
+
+
 def build(out=None) -> dict:
     dest = out or OUT
     dest.mkdir(parents=True, exist_ok=True)
@@ -88,19 +120,32 @@ def build(out=None) -> dict:
     anchors: dict[str, tuple[int, int]] = {}
     joins: dict[str, list[float]] = {}
     step = 0.0
+    grab: list[float] = []
+    faces: dict[str, list[int]] = {}
     for prefix, (folder, indices) in CLIPS.items():
         frames = [key(f) for f in read_video(folder)]
         if prefix in LOOPS:
             join, near = loop_join(frames, indices[0], indices[-1])
             assert join <= JOIN_LIMIT * near, f"{prefix} 반복 이음 {join:.2f} > 이웃 {near:.2f} × {JOIN_LIMIT}"
             joins[prefix] = [round(join, 2), round(near, 2)]
+        if prefix in SUB_LOOPS:
+            join, near = loop_join(frames, *SUB_LOOPS[prefix])
+            assert join <= JOIN_LIMIT * near, f"{prefix} 반복 이음 {join:.2f} > 이웃 {near:.2f} × {JOIN_LIMIT}"
+            joins[prefix] = [round(join, 2), round(near, 2)]
         if prefix == "walk":
             step = walk_step(frames)
+        shift = face_shift(frames, indices) if prefix == "drag" else {}
         box = union([frames[i] for i in indices])
         ax, ay = (-v for v in rel(STAND, box, K))
         for i in indices:
+            dx, dy = shift.get(i, (0, 0))
             made[f"{prefix}_{i}"] = crop(frames[i], box, K)
-            anchors[f"{prefix}_{i}"] = (round(ax), round(ay))
+            anchors[f"{prefix}_{i}"] = (round(ax + dx * K), round(ay + dy * K))
+        if prefix == "drag":
+            ref = anchors[f"drag_{FACE_REF}"]
+            gx, gy = rel(GRAB, box, K)
+            grab = [round(float(ref[0] + gx), 1), round(float(ref[1] + gy), 1)]
+            faces = {str(i): list(v) for i, v in shift.items()}
     half, up, below = 0.0, 0.0, 0.0
     for name, image in made.items():
         h, w = image.shape[:2]
@@ -125,6 +170,10 @@ def build(out=None) -> dict:
         "below": round(below, 1),
         "walk01": round(step * 2.4 * K, 1),   # 0.1초에 디딘 발이 뒤로 가는 저장 px(앱 걷기 빠르기 근거)
         "loopJoin": joins,                    # 확인용 — 동작별 [이음, 이웃 중앙값]
+        "crossLoop": list(SUB_LOOPS["cross"]),   # 팔짱 대기 반복 구간 [시작, 끝]
+        "dragLoop": list(SUB_LOOPS["drag"]),     # 끌기 반복 구간(0~시작−2 한 번 뒤)
+        "grab": grab,                         # 끌기 잡는 자리(발 기준 저장 px — 털 깃 뒤쪽)
+        "dragFace": faces,                    # 확인용 — 끌기 장마다 얼굴 맞춤 옮김(영상 px)
     }
     (dest / "frames.json").write_text(json.dumps(meta, ensure_ascii=False) + "\n", encoding="utf-8")
     print("비요른", len(made), meta)
