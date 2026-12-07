@@ -1294,3 +1294,146 @@ def test_card_hair_edge_has_no_grey_halo():
     near = cv2.dilate(hair, np.ones((7, 7), np.uint8)) > 0
     halo = (a > 0.02) & (a < 0.85) & near & (lum > bg.mean() + 12)
     assert int(halo.sum()) == 0, np.argwhere(halo)[:10]
+
+
+# ---- 앉아서 알 쓰다듬기(기획 12-06 R18·R18-2) ------------------------------------------------------------
+def test_egg_pet_frames_exist_for_three_egg_sets_and_not_hatched():
+    """세 알 판(기본·♥100 금감·♥150 빛샘)마다 eggpet_0~94·eggrise_0~94 짝수 장과 놓는 자리, 세트 반복 구간(eggPetLoop).
+    ♥300(알 없음) 세트엔 없고 BERTA_HATCHED는 그 동작 그림을 읽지 않음."""
+    from scripts import build_berta_video as bv
+    for stage, where in (("", DIR), ("100", DIR / "stages" / "100"), ("150", DIR / "stages" / "150")):
+        anchors = json.loads((where / "anchors.json").read_text(encoding="utf-8"))
+        meta = json.loads((where / "frames.json").read_text(encoding="utf-8"))
+        assert meta["eggPetLoop"] == list(bv.EGG_PET_LOOP[stage]), stage
+        for prefix in ("eggpet", "eggrise"):
+            names = {p.stem for p in where.glob(f"{prefix}_*.webp")}
+            assert names == {f"{prefix}_{i}" for i in range(0, 96, 2)}, (stage, prefix)
+            assert names <= set(anchors), (stage, prefix)
+    assert not list((DIR / "stages" / "300").glob("eggpet_*.webp"))
+    assert not set(br.EGG_PET_STATES) & set(br.BERTA_HATCHED.anims) and br.BERTA_HATCHED.egg_idle is False
+    assert set(br.EGG_PET_STATES) <= set(P.anims) and P.egg_idle and P.next_map["eggpet"] == "eggrise" and P.next_map["eggrise"] == "stand"
+
+
+@pytest.mark.parametrize("loop, laps", [((44, 84), 4), ((50, 70), 8), ((58, 94), 4)])
+def test_egg_pet_loop_repeats_whole_cycle_at_least_six_seconds(loop, laps):
+    """사용자 '쓰다듬기를 원래보다 좀 더 오래 하고 일어나기' → 반복 구간(시작 ~ 끝−2, 끝 장 ≈ 시작 장)을 합 6초 이상 되는 가장 적은 횟수."""
+    start, end = loop
+    seq = br.egg_pet_indices(start, end)
+    cycle = list(range(start, end, 2))
+    assert seq[:start // 2] == tuple(range(0, start, 2)) and seq[-((96 - end) // 2):] == tuple(range(end, 96, 2))
+    middle = list(seq[start // 2: len(seq) - (96 - end) // 2])
+    assert middle == cycle * laps
+    assert laps * len(cycle) * br.B >= br.EGG_PET_MIN - 1e-9 > (laps - 1) * len(cycle) * br.B
+
+
+def test_build_stops_when_loop_join_jumps(monkeypatch):
+    """반복 이음(끝 → 시작)이 이웃 장 차의 1.5배를 넘으면 빌드가 멈춤(기획 12-06). loop_join은 끝 장만 다르면 이음 차가 큼."""
+    import numpy as np
+    from scripts import build_berta_video as bv
+    plain = np.zeros((20, 20, 4), np.uint8)
+    odd = plain.copy()
+    odd[..., :3], odd[..., 3] = 200, 255
+    join, near = bv.loop_join([odd if i == 84 else plain for i in range(96)], 44, 84)
+    assert near == 0.0 and join > 0
+    monkeypatch.setattr(bv, "read_video", lambda folder, name="결과.mp4": [np.zeros((20, 20, 3), np.uint8)] * 96)
+    body = plain.copy()
+    body[5:15, 5:15] = 120, 120, 120, 255
+    monkeypatch.setattr(bv, "key", lambda f: body)
+    monkeypatch.setattr(bv, "loop_join", lambda frames, s, e: (1.6, 1.0))
+    with pytest.raises(AssertionError, match="반복 이음"):
+        bv.egg_idle("", {}, {})
+    monkeypatch.setattr(bv, "loop_join", lambda frames, s, e: (1.4, 1.0))
+    made, anchors = {}, {}
+    assert bv.egg_idle("150", made, anchors) == [58, 94] and len(made) == 96 and set(made) == set(anchors)
+
+
+def _egg_pet_brain(profile=P):
+    b = br.Brain(br.Floor(0, 3000, 900), rng=random.Random(2), profile=profile)
+    b.pos = (1500.0, 900.0)
+    b.state = "stand"
+    return b
+
+
+def test_egg_hops_to_video_spot_then_sits_pets_rises_and_egg_returns():
+    """흐름: 알이 발치 오른쪽(영상 알 자리)으로 통통 와서 오른쪽 보고 멈춤 → 앉기·쓰다듬기(반복 합 ≥ 6초, 영상 속 알 — 따라다니는
+    알 숨김) → 일어나기(R18-2) → 서기, 따라다니는 알은 그 자리에 다시 보임. 걷지 않음."""
+    b = _egg_pet_brain()
+    egg = b.egg
+    egg.x, egg.facing_left = b.pos[0] - 80.0, True
+    t = 1.0
+    b.tick(t, False)
+    b._start_egg_pet(t)
+    assert b.state == "eggpet_go"
+    log = []
+    while b.state != "stand" and t < 40:
+        t += 0.05
+        b.tick(t, False)
+        log.append((round(t, 2), b.state, b.frame(t), egg.visible, egg.x, egg.state, egg.facing_left))
+    states = [s for _t, s, *_ in log]
+    assert b.state == "stand" and b.pos == (1500.0, 900.0)
+    go = [x for x in log if x[1] == "eggpet_go"]
+    assert any(x[5] in ("hop", "land") for x in go)                     # 통통 뛰어 옴
+    first = next(x for x in log if x[1] == "eggpet")
+    before = log[log.index(first) - 1]
+    assert before[4] == pytest.approx(b.pos[0] + egg.spot) and before[5] == "stop" and before[6] is False   # 자리에 멈춰 오른쪽
+    sitting = [x for x in log if x[1] in ("eggpet", "eggrise")]
+    assert sitting and not any(x[3] for x in sitting)                    # 영상 속 알 — 따라다니는 알 숨김
+    pet_time = sum(1 for x in log if x[1] == "eggpet") * 0.05
+    total = sum(b._anim("eggpet")[1])
+    assert pet_time == pytest.approx(total, abs=0.1) and total >= br.EGG_PET_MIN
+    assert [s for s in dict.fromkeys(states)] == ["eggpet_go", "eggpet", "eggrise", "stand"]
+    assert "walk" not in states
+    t += 0.05
+    b.tick(t, False)
+    assert egg.visible and egg.x == pytest.approx(b.pos[0] + egg.spot)   # 일어나면 그 자리에 다시
+
+
+def test_egg_already_at_spot_sits_at_once():
+    b = _egg_pet_brain()
+    b.egg.x = b.pos[0] + b.egg.spot + 8.0
+    b.egg.facing_left = True
+    b._start_egg_pet(1.0)
+    assert b.state == "eggpet" and b.egg.x == b.pos[0] + b.egg.spot and b.egg.facing_left is False
+
+
+def test_egg_pet_uses_set_loop_and_is_picked_only_with_egg_set():
+    """창이 세트 frames.json eggPetLoop를 넣으면 그 구간(♥150 58~94). 대기 고르기 후보: 알 판에서만(♥300 프로필·숨긴 알·알 자리가 화면 밖이면 안 고름)."""
+    b = _egg_pet_brain()
+    b.egg_pet_loop = (58, 94)
+    names = b._anim("eggpet")[0]
+    assert names[:29] == tuple(f"eggpet_{i}" for i in range(0, 58, 2)) and names[-1] == "eggpet_94"
+    assert list(names).count("eggpet_58") == 4
+    assert b._egg_idle_ok()
+    picked = set()
+    for seed in range(40):
+        c = _egg_pet_brain()
+        c.rng = random.Random(seed)
+        c.egg.x = c.pos[0] + c.egg.spot
+        c._pick_idle(1.0)
+        picked.add(c.state)
+    assert {"eggpet", "cross", "cross2", "stretch"} <= picked
+    h = _egg_pet_brain(br.BERTA_HATCHED)
+    assert not h._egg_idle_ok()
+    for seed in range(40):
+        h.rng = random.Random(seed)
+        h.state = "stand"
+        h._pick_idle(1.0)
+        assert h.state not in br.EGG_PET_STATES
+    c = _egg_pet_brain()
+    c.egg.holds = False
+    assert not c._egg_idle_ok()
+    c = _egg_pet_brain()
+    c.pos = (c.floor.right - 100.0, c.floor.y)
+    assert not c._egg_idle_ok()
+
+
+def test_window_reads_egg_pet_loop_of_stage_set(app):
+    from mabinogi_addon.ui import pet_window as pw
+    for stage, loop in ((0, (44, 84)), (100, (50, 70)), (150, (58, 94))):
+        b = _brain()
+        w = pw.PetWindow(b, pw.load_frames("베르타", P, stage=stage), "#6B7A2E")
+        try:
+            assert b.egg_pet_loop == loop, stage
+            assert all(n in w.frames for n in b._anim("eggpet")[0]) and "eggrise_94" in w.frames
+        finally:
+            w.close()

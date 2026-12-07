@@ -257,6 +257,10 @@ def _extra(base) -> dict:
         out["wingFeet"] = {str(n): float(v) for n, v in feet.items() if num(v) and 0 <= v < 1000}
     if isinstance(raw.get("eggHop"), list):   # 알 단계 세트 뜀 고리 장 [첫, 끝](egg.hop_frames)
         out["eggHop"] = list(raw["eggHop"])
+    loop = raw.get("eggPetLoop")   # 앉아서 알 쓰다듬기 반복 구간 [시작, 끝](짝수 원본 장 번호 — brain.egg_pet_indices)
+    if (isinstance(loop, list) and len(loop) == 2 and all(isinstance(v, int) and not isinstance(v, bool) and v % 2 == 0 for v in loop)
+            and 0 < loop[0] < loop[1] <= 94):
+        out["eggPetLoop"] = (loop[0], loop[1])
     return out
 
 
@@ -421,6 +425,8 @@ class PetWindow(QWidget):
             self.brain.grab_target = (extra["grab"][0] * k, extra["grab"][1] * k)
         if "wingFeet" in extra:
             self.brain.wing_feet = {n: v * k * self._scale_of(n) for n, v in extra["wingFeet"].items()}
+        if "eggPetLoop" in extra:   # 알 단계 세트마다 쓰다듬는 반복 구간(기획 12-06 R18)
+            self.brain.egg_pet_loop = extra["eggPetLoop"]
         egg = self.brain.egg
         if egg is not None:
             if "eggSpot" in extra:

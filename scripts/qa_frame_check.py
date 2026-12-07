@@ -39,6 +39,9 @@ MOVING = {"walk", "drag", "fall", "land", "fly", "fly_loop", "poof"}   # 발이 
 # 베르타 따라다니는 알(egg_*): 펫과 따로 바닥에 그리는 그림 — 뜀은 원래 위아래로 움직임
 # 베르타 변신(12-06): 펑 연기(smoke — 상태 아님, 캐릭터 위에 얹는 그림)가 가장 짙을 때 바뀌는 이음은 연기에 덮여 안 보임 → 검사 밖
 SMOKE_SWAPS = {("fly", "fly_loop"), ("poof", "stand")}
+# 베르타 앉아서 알 쓰다듬기(12-06 R18·R18-2): 그림에 알이 들어 있음 — 알 없는 그림(서기)과 이을 때는 앱처럼 서기 + 따라다니는
+# 알(쉬는 장, frames.json eggSpot 자리, 펫 뒤)을 합쳐 비교(알이 영상 알 자리에 와서 멈춘 뒤 앉고, 일어나면 그 자리에 다시 보임)
+EGG_HELD = ("eggpet", "eggrise")
 VIDEO_FRAMES = 96       # 영상판 한 영상 장 수 — 0 → 95 반복 동작은 끝 장 다음이 0장(이웃 장)
 
 
@@ -241,6 +244,19 @@ def check(folder: str, outfit: str = "", source: Path | None = None, base: str |
                 hop = None
             if hop is not None:
                 seqs["egg_hop"] = list(egg_mod.hop_frames(hop))
+    if "eggpet" in seqs:   # 앉아서 알 쓰다듬기 반복 구간(frames.json eggPetLoop — 높은 세트가 이김, 앱 Brain._anim과 같음)
+        from mabinogi_addon.character import egg_stages as _es
+        where_list = [*reversed(_es.chain(_es.set_dir(folder, stage, CHARS)))] if stage and not outfit else []
+        loop = None
+        for where in [base_dir, *where_list]:
+            try:
+                got_loop = json.loads((where / "frames.json").read_text(encoding="utf-8")).get("eggPetLoop")
+            except (OSError, ValueError, AttributeError):
+                got_loop = None
+            if isinstance(got_loop, list) and len(got_loop) == 2:
+                loop = got_loop
+        if loop is not None:
+            seqs["eggpet"] = [f"eggpet_{i}" for i in br.egg_pet_indices(*loop)]
     for m in motions.of(folder, sheet_outfit):
         seqs[f"motion:{m.key}"] = list(m.names())
     loops = {state for state, (_f, _t, loop) in profile.anims.items() if loop}
@@ -282,6 +298,36 @@ def check(folder: str, outfit: str = "", source: Path | None = None, base: str |
                 sh = Shape(foot_y=sh.foot_y * k, foot_x=sh.foot_x * k, head=head, height=sh.height * k)
             shapes[name] = sh
 
+    try:
+        egg_spot = float(json.loads((base_dir / "frames.json").read_text(encoding="utf-8")).get("eggSpot", 0) or 0)
+    except (OSError, ValueError, AttributeError, TypeError):
+        egg_spot = 0.0
+
+    def held(name: str) -> bool:
+        return name.rsplit("_", 1)[0] in EGG_HELD
+
+    def with_egg(name: str) -> str | None:
+        """알 없는 장 + 따라다니는 알(egg_94 — 쉬는 장, 발치 오른쪽 eggSpot, 펫 뒤)을 앱처럼 합친 모양(shapes에 넣고 그 이름)."""
+        key = f"__egg__{name}"
+        if key in shapes:
+            return key
+        body, egg = get(name), get("egg_94")
+        if body is None or egg is None or not egg_spot:
+            return None
+        W, H, CX, CY = 2400, 1600, 1200, 1300
+        canvas = np.zeros((H, W, 4), np.float32)
+        for image, nm, dx in ((egg[0], "egg_94", egg_spot), (body[0], name, 0.0)):   # 알 먼저(펫 뒤)
+            h, w = image.shape[:2]
+            ax, ay = anchors.get(nm, (0, 0))
+            x0, y0 = round(CX + dx - w / 2 + ax), round(CY - h + ay)
+            src = image.astype(np.float32)
+            a = src[..., 3:4] / 255
+            region = canvas[y0:y0 + h, x0:x0 + w]
+            region[..., :3] = src[..., :3] * a + region[..., :3] * (1 - a)
+            region[..., 3:4] = 255 * a + region[..., 3:4] * (1 - a)
+        shapes[key] = shape(canvas.clip(0, 255).astype(np.uint8), (0.0, H - CY))
+        return key
+
     def neighbours(a: str, b: str) -> bool:
         """원본 영상에서 바로 이웃한 두 장(같은 앞부분, 번호 차 1) — 그 사이 움직임은 그림 자체(영상)의 것."""
         pa, _, ia = a.rpartition("_")
@@ -291,6 +337,10 @@ def check(folder: str, outfit: str = "", source: Path | None = None, base: str |
         return abs(int(ia) - int(ib)) == step or (step > 1 and (int(ia) + step) % VIDEO_FRAMES == int(ib) == 0)
 
     def compare(label: str, a: str, b: str, moving: bool, stand_edge: bool = False) -> None:
+        if held(a) != held(b):   # 알이 든 장 ↔ 알 없는 장: 알 없는 쪽에 따라다니는 알을 합쳐서
+            a, b = (a, with_egg(b)) if held(a) else (with_egg(a), b)
+            if a is None or b is None:
+                return
         if a not in shapes or b not in shapes or a == b:
             return
         if neighbours(a, b):
@@ -319,7 +369,7 @@ def check(folder: str, outfit: str = "", source: Path | None = None, base: str |
             compare(state, a, b, moving)
         if state in loops and len(names) > 1:
             compare(f"{state}(반복)", names[-1], names[0], moving)
-        if state.startswith("motion:") or state in profile.idle_states or state in ("pet_in", "crouch", "crouch2", "sneeze"):
+        if state.startswith("motion:") or state in profile.idle_states or state in ("pet_in", "crouch", "crouch2", "sneeze", "eggpet"):
             compare(f"서기→{state}", stand_first, names[0], False, stand_edge=True)
         nxt = "stand" if state.startswith("motion:") else profile.next_map.get(state)
         if state == "sidesit_notice" or (state in ("sit_notice", "sit_notice2") and getattr(profile, "notice_holds", False)):

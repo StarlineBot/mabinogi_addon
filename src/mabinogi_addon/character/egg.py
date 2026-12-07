@@ -7,6 +7,8 @@
   뛰어다니고(좌우 뒤집기) 가끔 팽이처럼 돎(R6).
 - 베르타 그림에 알이 들어 있는 동안(끌기·용 날갯짓·바닥 연기)은 숨김 → 연기가 가장 짙을 때 서기로 바뀌면 발치 오른쪽에 바로 다시 나타남.
 - 끌기 시작(drag_egg): 알이 발치 오른쪽 자리로 빠르게 뛰어감 → 닿으면 Brain이 끌기 그림으로(그때부터 숨김).
+- 앉아서 알 쓰다듬기(eggpet_go — 기획 12-06 R18): 같은 자리로 통통 와서 멈추면 Brain이 앉기 영상으로(영상 속 알 — 숨김),
+  일어나기(eggrise)가 끝나 서면 그 자리에 다시 보임.
 - 알 단계(기획 12-05 보탬, character/egg_stages): ♥50부터 서 있을 때 6~12초마다 0.6초 톡톡(최대 7도, 그림 없음 — tilt).
   숨김은 알 포함 세트(holds True)일 때만.
 - ♥300 부화(기획 12-05 정정): 새끼 용(kind baby)은 걷지 않고 상반신 높이 근처를 떠다님(_tick_baby·height), 그림은 N3 날갯짓
@@ -41,7 +43,7 @@ WANDER_GAP = (8.0, 16.0)   # 혼자 돌아다니기 간격(초)
 SPIN_GAP = (25.0, 45.0)    # 팽이 돌기 간격(초)
 SPOT = 77.0                # 발치 오른쪽 자리(논리 px — 창이 frames.json eggSpot × 화면 배율로 덮어씀)
 REACH = 125.0              # 베르타 발에서 이보다 멀리 가지 않음(창 안 — 창이 덮어씀)
-HIDDEN = ("drag", "fly", "fly_loop", "poof")   # 베르타 그림에 알이 들어 있는 동작(holds — 알 포함 세트일 때만 숨김)
+HIDDEN = ("drag", "fly", "fly_loop", "poof", "eggpet", "eggrise")   # 베르타 그림에 알이 들어 있는 동작(holds — 알 포함 세트일 때만 숨김)
 CARRIED = ("drag_egg", "drag_in", "drag", "fly", "fly_loop", "poof")   # 베르타가 바닥을 떠난 동작 — 부화 뒤엔 그동안 제자리에서 기다림
 # ♥300 부화 뒤 새끼 용(기획 12-05 정정 — 새캐릭터_SD.md 알 단계, 영상작업.md N3): 바닥을 걷지 않고 베르타 상반신 높이 근처
 # 반경 안을 천천히 떠다니며 둥실거림. 그림은 N3 제자리 날갯짓 한 영상(stages/300/baby_*.webp)을 모든 상황에 반복.
@@ -147,6 +149,12 @@ class Egg:
             self._target = None
         elif state == "drag_egg":
             self._target, self._speed = bx + self.spot, RUSH_SPEED
+        elif state == "eggpet_go":   # 앉아서 알 쓰다듬기 — 발치 오른쪽(영상 알 자리)으로 통통 뛰어 와서 영상 알처럼 오른쪽 보고 멈춤
+            if abs(self.x - (bx + self.spot)) >= 0.5:
+                self._target = bx + self.spot
+                self._speed = min(RUSH_SPEED, max(HOP_SPEED * 2, abs(self._target - self.x) * 1.5))
+            elif self._target is None and self.state == "stop":   # 착지 장까지 마저 뛴 뒤
+                self.facing_left = False
         elif state in WALKING:
             back = FOLLOW_GAP if brain.facing_left else -FOLLOW_GAP
             want = bx + back
@@ -238,6 +246,10 @@ class Egg:
                 self.x += math.copysign(self._speed * dt, dx)
                 rate = min(MAX_RATE, max(1.0, self._speed / (BABY_SPEED * 3)))
         self._phase += dt * rate
+
+    def settled_at(self, x: float) -> bool:
+        """그 자리에 뛰기를 마치고(착지 장까지) 멈춰 영상 알과 같은 쪽을 봄 — 앉아서 알 쓰다듬기 시작."""
+        return self._target is None and self.state == "stop" and abs(self.x - x) < 0.5 and not self.facing_left
 
     def arrived(self, brain) -> bool:
         """끌기 시작 때 발치 오른쪽 자리에 닿았는지."""

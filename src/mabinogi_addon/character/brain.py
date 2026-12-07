@@ -182,6 +182,7 @@ class Profile:
     #                                       영상판 — 마법진 왕복 중 떠 있는 높이가 장마다 달라 처음부터 다시 하면 28px 튐, QA 11-27)
     walk_faces_left: bool = False         # 걷기 그림이 왼쪽을 봄(오른쪽으로 갈 때 뒤집음) — 지금 다섯 캐릭터 모두 오른쪽 보는 그림
     egg: bool = False                     # 따라다니는 알(베르타, 기획 12-05 — character/egg.py)
+    egg_idle: bool = False                # 대기 동작 후보에 앉아서 알 쓰다듬기(베르타 R18 — 기획 12-06, ♥300 알 없는 판은 False)
     scale: float = 1.0                    # 그리기 배율(사용자 11-24 B안 — 얼굴 크기 맞춤: Starline 1.15·레나 0.95). 그림 파일은 그대로
 
     @property
@@ -561,6 +562,13 @@ DRAG_EGG_WAIT = 0.6        # (예전) 끌기 시작 때 알이 발치로 오는 
 # (펫 창 50ms마다 그림 → 약 9장이 보임) — 잡자마자 품에 안고 떠 있음.
 DRAG_IN_TIME = 0.45
 DRAG_LAND_SNAP = 20.0      # 끌기 시작 장면 중 바닥 근처에서 놓으면(그냥 클릭에 가까움) 용으로 안 바뀌고 서기(논리 px)
+# 베르타 앉아서 알 쓰다듬기(기획 12-06 R18·R18-2): 대기 동작으로 고르면 따라다니는 알이 발치 오른쪽(영상 알 자리)으로 통통 와서
+# 멈춘 뒤 앉기 → 쓰다듬는 구간(세트 frames.json eggPetLoop [시작, 끝])을 합 EGG_PET_MIN초 이상 될 때까지 통째로 → 끝 장~94 → 일어나기.
+EGG_PET_MIN = 6.0          # 쓰다듬는 반복 합(초) — 사용자 '원래보다 좀 더 오래 하고 일어나기'
+EGG_PET_LOOP = (44, 84)    # 기본 알 세트 반복 구간(창이 세트 값으로 덮어씀)
+EGG_PET_WAIT = 4.0         # 알이 자리에 못 오면 이만큼 뒤 그냥 앉음(알은 숨겨지고 끝나면 그 자리에 나타남)
+EGG_PET_NEAR = 12.0        # 알이 이미 이만큼 안이면 뛰지 않고 그 자리로 붙이고 바로 앉음(논리 px)
+EGG_PET_STATES = ("eggpet_go", "eggpet", "eggrise")
 
 
 def _b(prefix: str, indices) -> tuple[tuple[str, ...], tuple[float, ...]]:
@@ -572,6 +580,13 @@ def _fast(prefix: str, last: int) -> tuple[tuple[str, ...], tuple[float, ...]]:
     """끌기 시작 장면 빠르게 — 0~last 짝수 장 모두, 합쳐 DRAG_IN_TIME초(마지막 장 = 반복 첫 장 바로 앞)."""
     names = tuple(f"{prefix}_{i}" for i in range(0, last + 1, 2))
     return names, (DRAG_IN_TIME / len(names),) * len(names)
+
+
+def egg_pet_indices(start: int, end: int) -> tuple[int, ...]:
+    """R18 장 순서: 0 ~ 시작−2 → [시작 ~ 끝−2]를 합 EGG_PET_MIN초 이상 되는 가장 적은 횟수 → 끝 ~ 94(끝 장 ≈ 시작 장)."""
+    cycle = tuple(range(start, end, 2))
+    laps = max(1, math.ceil(EGG_PET_MIN / (len(cycle) * B) - 1e-9))
+    return (*range(0, start, 2), *cycle * laps, *range(end, 96, 2))
 
 
 def _r2(a: int, b: int) -> tuple[int, ...]:
@@ -603,6 +618,10 @@ BERTA_ANIMS = {
     "sit_loop": (*_b("crouch", _r2(56, 94)), True),          # 앉아 있기 왕복(아무 장 → R15 첫 장 이음 QA)
     "sit_notice": (("crouch_56",), (1.2,), False),           # 그때 장 그대로(notice_holds)
     "rise": (*_b("rise", range(0, 96, 2)), False),           # R15
+    # 앉아서 알 쓰다듬기(R18·R18-2 — 기획 12-06): 알이 오는 동안 서 있기 → 앉아 쓰다듬기(반복은 세트 eggPetLoop — Brain._anim) → 일어나기
+    "eggpet_go": (*_b("stand", _r2(0, 94)), True),
+    "eggpet": (*_b("eggpet", egg_pet_indices(*EGG_PET_LOOP)), False),
+    "eggrise": (*_b("eggrise", range(0, 96, 2)), False),
     **egg_mod.ANIMS,
 }
 BERTA_TALK = ({**talk_set(), "end1": "talk_end1_0", "end2": "talk_end2_0"},)
@@ -610,18 +629,18 @@ BERTA_ANIMS.update(_talk_anims(BERTA_TALK))
 BERTA = Profile(BERTA_ANIMS,
                 {"surprise": "stand", "alert": "stand", "pet_in": "pet_loop", "pet_out": "stand", "crouch": "sit_loop",
                  "sit_notice": "sit_loop", "rise": "stand", "talk_end": "stand", "cross": "stand", "cross2": "stand",
-                 "stretch": "stand", "fly": "fly_loop", "poof": "stand"},
+                 "stretch": "stand", "fly": "fly_loop", "poof": "stand", "eggpet": "eggrise", "eggrise": "stand"},
                 ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="cross", idle_variants=("cross2", "stretch"),
                 idle_laps=(1, 1), walk_speed=BERTA_WALK_SPEED, talk_sets=BERTA_TALK, notice_holds=True,
-                scale=BERTA_V_SCALE, egg=True, pet_finish=True)
+                scale=BERTA_V_SCALE, egg=True, pet_finish=True, egg_idle=True)
 # ♥300 부화 뒤(기획 12-05 — 새캐릭터_SD.md '알 없는 판 장 번호', stages/300 세트, scripts/build_berta_video HATCHED):
 # 끌기만 알 없는 판(hdrag). 용 날갯짓은 같은 이름 wing_*(stages/300 = F2-3 빈손 용), 연기·흐름은 알 판과 같음.
 BERTA_HATCHED = replace(BERTA, anims={
-    **BERTA_ANIMS,
+    **{k: v for k, v in BERTA_ANIMS.items() if k not in EGG_PET_STATES},   # 알 쓰다듬기 그림 안 읽음
     "drag_in": (*_fast("hdrag", 48), False),                 # R12-0 무릎 안고 떠오름 — 빠르게 한 번
     "drag": (*_b("hdrag", _r2(50, 94)), True),               # 떠 있기 왕복(50~94 — 이웃 장 차 2~17, 끊김 없음)
     "fly": (("hdrag_94",), (SMOKE_SWAP_TIME,), False),
-})
+}, egg_idle=False)   # 알 없음 — 앉아서 알 쓰다듬기 안 고름(R18-0 알 없이 앉기 영상이 오면 따로)
 STAGE_PROFILES = {("베르타", "hatched"): BERTA_HATCHED}
 
 
@@ -722,6 +741,7 @@ class Brain:
     egg: egg_mod.Egg | None = None    # 따라다니는 알(Profile.egg — 베르타)
     wing_feet: dict = field(default_factory=dict)   # 베르타 날갯짓 장 → 발이 놓는 자리보다 아래인 만큼(화면 px, 창이 frames.json wingFeet로 넣음)
     _smoke_dy: float = 0.0            # 착지 펑 뒤 서기로 발을 바닥에 붙인 만큼 — 연기는 착지 자리에 그대로(창이 위로 옮겨 그림)
+    egg_pet_loop: tuple[int, int] = EGG_PET_LOOP     # 앉아서 알 쓰다듬기 반복 구간(창이 세트 frames.json eggPetLoop로 넣음)
     grab_target: tuple[float, float] | None = None   # 끌기 잡는 자리(펫 발 기준 — 베르타 알 위, 창이 넣음)
     _cursor: tuple[float, float] | None = None
     _grab_at: float = 0.0
@@ -893,6 +913,8 @@ class Brain:
         """그 상태의 그림 — 이번 구석이 두 번째 자세면 앉기·앉아 있기·알아챔·일어나기는 '2' 짝(기획 11-29 아리아 옆으로 앉기)."""
         if self._sit_alt and state in SIT_ALT and state + "2" in self.profile.anims:
             return self.profile.anims[state + "2"]
+        if state == "eggpet" and self.egg_pet_loop != EGG_PET_LOOP:   # 알 단계 세트마다 쓰다듬는 구간이 다름
+            return (*_b("eggpet", egg_pet_indices(*self.egg_pet_loop)), False)
         return self.profile.anims[state]
 
     def _done(self, now: float) -> bool:
@@ -993,13 +1015,34 @@ class Brain:
         if choice is not None and self.play_motion(choice, now):
             return
         if self.profile.idle_extra:
-            state = self.rng.choice(self.profile.idle_states) if self.profile.idle_variants else self.profile.idle_extra
+            states = self.profile.idle_states + (("eggpet_go",) if self._egg_idle_ok() else ())
+            state = self.rng.choice(states) if len(states) > 1 else self.profile.idle_extra
+            if state == "eggpet_go":
+                self._start_egg_pet(now)
+                return
             laps = self.rng.randint(*self.profile.idle_laps)
             _frames, times, _loop = self.profile.anims[state]
             self._extra_until = now + laps * sum(times)
             self._go(state, now)
         else:
             self._schedule_extra(now)
+
+    def _egg_idle_ok(self) -> bool:
+        """앉아서 알 쓰다듬기를 고를 수 있나 — 알 판 세트(알이 그림에 들어 있음)이고 바닥의 알이 보일 때."""
+        egg = self.egg
+        return (self.profile.egg_idle and "eggpet" in self.profile.anims and egg is not None and egg.holds
+                and egg.kind == "egg" and egg.visible and self.pos[0] + egg.spot + 40 <= self.floor.right)   # 알 자리가 화면 안
+
+    def _start_egg_pet(self, now: float) -> None:
+        """알이 발치 오른쪽(영상 알 자리) 가까이면 그 자리에 붙이고 바로 앉음, 아니면 알이 통통 오는 동안 서서 기다림(eggpet_go)."""
+        self._target = None
+        egg = self.egg
+        spot = self.pos[0] + egg.spot
+        if abs(egg.x - spot) <= EGG_PET_NEAR and egg.state == "stop":
+            egg.x, egg.facing_left, egg._target = spot, False, None
+            self._go("eggpet", now)
+        else:
+            self._go("eggpet_go", now)
 
     # ---- 시간 --------------------------------------------------------------------------------
     # ---- 빈 바닥(진짜 창모드 — 보이는 게임 화면 피하기, QA 11-26) --------------------------------------
@@ -1120,6 +1163,9 @@ class Brain:
             self._go("talk_end", now)  # 글자가 다 나옴 → 입 다묾 잠시
         if self.state == "sidesit_loop" and (now >= self._extra_until or self._goal == "corner"):
             self._go("sidesit_rise", now)   # 다 쉼(또는 게임이 앞으로 옴) → 일어나기 → 서기(구석은 그 뒤)
+        if self.state == "eggpet_go" and (self.egg is None or self.egg.settled_at(self.pos[0] + self.egg.spot)
+                                          or now - self._t0 >= EGG_PET_WAIT):
+            self._go("eggpet", now)   # 알이 영상 알 자리에 멈춤 → 앉기(그때부터 영상 속 알 — 따라다니는 알 숨김)
         if self.state in self.profile.idle_states and self.state not in IDLE_SIT and now >= self._extra_until:
             self._go("stand", now)  # 대기 동작(머리 쓰다듬기·시계 보기) 끝 → 서 있기
             self._schedule_extra(now)
@@ -1207,7 +1253,7 @@ class Brain:
                 self._walk_to((self._nearest_free(self.pos[0]), self.floor.y), now)   # 막힌 곳에 서 있음 → 가까운 빈 곳으로
         if self.state == "walk":
             self._step(dt, now)
-        elif self.state != "stand" and self.state in (rare, "motion", *self.profile.idle_states):
+        elif self.state != "stand" and self.state in (rare, "motion", *self.profile.idle_states, *EGG_PET_STATES):
             pass   # 대기·드문 동작·모션은 끝까지 — 걷기(돌아다니기·구석 가기)는 서 있기로 돌아온 뒤(사용자 11-28 'idle 중에는 끝나고 걷게')
         elif self.state == "stand":
             if self._goal == "corner":
