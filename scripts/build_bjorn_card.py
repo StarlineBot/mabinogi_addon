@@ -13,6 +13,7 @@
   배경만 지우고 흰 테두리 벗기기는 안 함(안쪽 틈까지 지우면 털에 구멍).
 - 카드: 머리 꼭대기~허리 4:5, 438×547, 위에 24 저장 px(논리 약 12) 비워 머리 위 여백(사용자 '약간 아래로').
   착장 카드는 자르는 틀을 옆으로 옮겨 얼굴을 기본 카드 얼굴 자리에(착장 카드 테스트 ±6px — 처음엔 셔츠 20·예복 18px 어긋남).
+- 머리 바깥선: 회색 배경이 섞인 반투명 칸을 가까운 머리카락 색으로(dehalo, QA 12-07 반려 — 흰 털 가장자리는 그대로).
 """
 from __future__ import annotations
 
@@ -119,6 +120,36 @@ def defringe(im: Image.Image) -> Image.Image:
     return Image.fromarray(np.dstack([rgb, alpha]).astype(np.uint8), "RGBA")
 
 
+def dehalo(card: Image.Image, solid: float = 0.85) -> Image.Image:
+    """머리 바깥선 회색 점(QA 12-07 반려 — 베르타 12-06과 같은 결함) 걷기: 회색 배경이 섞인 가장자리 칸(반투명 칸 중 채도 < 60 — 보라·갈색 끼인 것 포함,
+    투명과 맞닿은 불투명 밝은 무채색 점) 중 둘레 11×11에 검은 머리(알파 ≥ 0.8·밝기 < 60) 칸이 흰 털(불투명 밝은 무채색) 칸보다
+    많은 칸만 RGB를 가까운 불투명 칸의 채널별 최솟값(머리카락 색)으로. 알파는 그대로. 흰 털 깃·목도리 가장자리는 둘레가
+    털이라 그대로(털 안 어두워짐). 피부는 유채색이라 털로 안 셈(귀 위 머리 가닥도 고침)."""
+    import cv2
+
+    img = np.array(card.convert("RGBA"))
+    a = img[..., 3].astype(np.float32) / 255
+    lum = img[..., :3].astype(np.float32).mean(2)
+    sat = cv2.cvtColor(img[..., :3], cv2.COLOR_RGB2HSV)[..., 1]
+    solid_px = a >= solid
+    grey = sat < 40
+    k = np.ones((11, 11), np.float32)
+    hair = cv2.filter2D(((a >= 0.8) & (lum < 60)).astype(np.float32), -1, k, borderType=cv2.BORDER_CONSTANT)
+    fur = cv2.filter2D((solid_px & grey & (lum > 150)).astype(np.float32), -1, k, borderType=cv2.BORDER_CONSTANT)
+    touch = cv2.dilate((a < 0.5).astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+    speck = solid_px & touch & grey & (lum > 55)
+    todo = (((a > 0) & ~solid_px & (sat < 60)) | speck) & (hair >= 1) & (hair > fur)
+    filled = img[..., :3].copy()
+    filled[~solid_px | speck] = 255
+    out = img.copy()
+    for size in (7, 11, 15, 21):
+        low = cv2.erode(filled, np.ones((size, size), np.uint8))
+        hit = todo & (low.mean(2) < lum)
+        out[hit, :3] = low[hit]
+        todo &= ~hit
+    return Image.fromarray(out, "RGBA")
+
+
 def make_card(c: Image.Image, shift: float = 0.0) -> Image.Image:
     """shift = 카드 px만큼 자르는 틀을 옆으로(착장 얼굴을 기본 카드 얼굴 자리에 — face_shift)."""
     w, h = c.size
@@ -189,7 +220,7 @@ def build(out: Path = OUT) -> dict:
             base = card
         else:   # 착장 카드는 얼굴을 기본 카드 얼굴 자리에(옷을 바꿔도 얼굴이 옆으로 튀지 않게)
             card = make_card(cut, face_shift(base, card))
-        card.save(out / f"{name}.png", optimize=True)
+        dehalo(dehalo(card)).save(out / f"{name}.png", optimize=True)
     return meta
 
 

@@ -200,3 +200,28 @@ def test_rise_joins_crouch_and_stand_and_feet_stay_on_floor(built):
         bottoms[i] = rows[-1] - image.shape[0] + anchors[f"rise_{i}"][1]
     assert all(abs(v) <= 3 for v in bottoms.values()), bottoms
     assert anchors["rise_34"][1] - anchors["rise_0"][1] >= 5   # 뜬 장은 내림
+
+
+@pytest.mark.parametrize(("card", "fur_before"), [("card.png", 51197), ("outfits/shirt/card.png", 16220),
+                                                  ("outfits/formal/card.png", 5828)])
+def test_card_hair_edge_has_no_grey_halo_and_fur_stays_white(card, fur_before):
+    """QA 12-07 반려(베르타 12-06 '머리 끝 하얗게'와 같은 결함): 어두운 바탕에 얹었을 때 검은 머리 바깥선(위쪽 y<150)에
+    회색 배경이 섞인 반투명 칸이 없음. 흰 털 깃(y≥150) 밝은 칸 수는 고치기 전과 거의 같음(털 안 어두워짐)."""
+    import cv2
+
+    from mabinogi_addon.image_io import imread
+
+    from scripts.build_bjorn_video import OUT
+
+    im = imread(OUT / card, cv2.IMREAD_UNCHANGED)
+    a = im[..., 3].astype(np.float32) / 255
+    rgb = im[..., :3].astype(np.float32)
+    bg = np.array([45, 30, 40], np.float32)
+    lum = (rgb * a[..., None] + bg * (1 - a[..., None])).mean(2)
+    hsv = cv2.cvtColor(im[..., :3], cv2.COLOR_BGR2HSV)
+    hair = ((hsv[..., 2] < 60) & (a > 0.8)).astype(np.uint8)
+    near = cv2.dilate(hair, np.ones((7, 7), np.uint8)) > 0
+    halo = (a > 0.02) & (a < 0.85) & near & (lum > bg.mean() + 12)
+    assert int(halo[:150].sum()) == 0
+    fur = int(((lum > 150) & (a > 0.5))[150:].sum())
+    assert fur >= fur_before * 0.99

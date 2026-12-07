@@ -385,6 +385,13 @@
         "tests/test_pet_game_lines.py"
       ],
       "reason": "비요른 대사집 호감도 전 판(12-07 확정) — 26키 70줄, 알림·인사 14개 = 팩 녹음"
+    },
+    "src/mabinogi_addon/assets/characters/비요른/card.png": {
+      "tests": [
+        "tests/test_bjorn_video.py",
+        "tests/test_character.py"
+      ],
+      "reason": "비요른 카드·착장 카드(셔츠·예복) 머리 바깥선 회색 기운 걷기(build_bjorn_card.dehalo — 둘레가 검은 머리인 가장자리 칸만 머리카락 색으로, 흰 털 깃 그대로, QA 12-07 반려)"
     }
   }
 }
