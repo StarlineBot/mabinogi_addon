@@ -6060,3 +6060,4 @@
 - 12-07 QA → DEV: 비요른 호감도 바탕(db7e51ef, 노출 없음) main 반영 허락 — 후보 47736442661은 c86b2ab9 고정, 0.67.0 게시는 비요른 뒤라 비요른 끝나면 새 후보. 비요른 작업은 main 반영 뒤 QA 알림.
 - 12-07 QA 비요른 호감도 바탕(db7e51ef, main 1c5958d2) 통과: test_bjorn_affinity·bjorn_video·affinity_quests·pet_game_lines·character·berta_video·quests_more 470 passed, 배포 검사 1176 passed. 재현(QA): roster·ui에 비요른 없음, assets/characters/비요른 폴더 없음 — 노출 없음. 후보는 비요른 끝난 뒤.
 - 12-07 QA 자연스러운 남성 폐기(880858fb, main b4ed1d02) 통과: character·berta_video·tab_layout·card_menu·목소리 관련 544 passed, 배포 검사 통과. 재현(QA): 목소리 목록 c86b2ab9 8팩 → 7팩(자연스러운 남성만 빠짐, 무뚝뚝한 남성 안 보임), 캐릭터 탭 렌더 카드 7장(끝 베르타, ??? 없음), 남은 참조는 주석·_VOICE_RETIRED뿐. 노트 한 줄 확인.
+- 12-07 사용자 '비요른 확정사항 다 오면 후보' — 0.67.0 다음 후보는 비요른 확정 항목(기획 → DEV) 전부 QA 통과 뒤 한 번만. 그 전엔 후보 안 만듦.
