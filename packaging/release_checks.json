@@ -94,7 +94,7 @@
         "tests/test_ciel_video.py",
         "tests/test_berta_video.py"
       ],
-      "reason": "여러 줄 대사(lines 묶음·▼), 퀘스트 대사 stage 선택, 구간 150 · 구간 100·300(베르타)"
+      "reason": "여러 줄 대사(lines 묶음·▼), 퀘스트 대사 stage 선택, 구간 150 · 구간 100·300(베르타) + 줄 키 until(그 구간부터 무작위 후보에서 뺌 — 베르타 알 대사 ♥300 전까지, 12-06)"
     },
     "src/mabinogi_addon/character/brain.py": {
       "tests": [
@@ -329,7 +329,7 @@
       "tests": [
         "tests/test_berta_video.py"
       ],
-      "reason": "베르타 대사·알림·퀘스트(베르타_대사.md) — 구간 50·100·150·300, 팩 녹음 14개(알림 12·인사 2)"
+      "reason": "베르타 대사·알림·퀘스트(베르타_대사.md) — 구간 50·100·150·300, 팩 녹음 14개(알림 12·인사 2) + 알 대사 6줄 until 300, ♥300 새 대사 3줄(12-06)"
     },
     "scripts/build_card_frames.py": {
       "tests": [

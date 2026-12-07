@@ -11,6 +11,8 @@
 schemaVersion 2(호감도 구간 대사, 사용자 11-24): 줄 객체에 선택 키 `stage`(0/25/50/75/150 — A안 12-03, 베르타는 50/100/150/300, 없거나 잘못되면 0)와
 `voice`(팩 폴더 기준 상대 경로 예 "대사/구간_25.mp3" — 지금은 보관만, 재생은 녹음 뒤). 1도 그대로 읽는다.
 고르기: 지금 구간 이하 stage 줄만 후보, 지금 구간과 같은 stage(>0) 줄은 2배 자주. 구간이 오르는 순간은 `stage_up`.
+선택 키 `until`(STAGES 값, >0 — 사용자 12-06 베르타 알 대사): 지금 구간이 until 이상이면 후보에서 뺌(= until 구간 전까지만).
+없거나 잘못되면 상한 없음. 무작위 고르기(pick)에만 — stage_up·퀘스트는 정확한 구간 줄만이라 그대로.
 여러 줄 대사(퀘스트 8절, 12-03): 줄 객체에 `"lines": ["첫 줄", "다음 줄", …]`(각 30자 안) — 누르면 다음 줄. 하나라도 길면 그 묶음을 버림.
 퀘스트 대사 quest_offer·quest_progress·quest_thanks는 stage가 그 구간인 줄만(Picker.quest).
 """
@@ -51,6 +53,7 @@ class Line:
     stage: int = 0              # 이 구간부터 나옴
     voice: str | None = None    # 목소리 파일(팩 폴더 기준) — 보관만
     more: tuple[str, ...] = ()  # 여러 줄 대사의 다음 줄들(누르면 하나씩)
+    until: int | None = None    # 이 구간부터는 안 나옴(베르타 알 대사 — ♥300 부화 뒤엔 없음)
 
 
 def _voice(value) -> str | None:
@@ -73,7 +76,7 @@ class Lines:
 
 
 def _line(item) -> Line | None:
-    stage, voice = 0, None
+    stage, voice, until = 0, None, None
     more: tuple[str, ...] = ()
     if isinstance(item, dict):
         text, mood = item.get("text"), item.get("mood", "normal")
@@ -85,11 +88,13 @@ def _line(item) -> Line | None:
         raw = item.get("stage", 0)
         stage = raw if type(raw) is int and raw in STAGES else 0
         voice = _voice(item.get("voice"))
+        cap = item.get("until")
+        until = cap if type(cap) is int and cap in STAGES and cap > 0 else None
     else:
         text, mood = item, "normal"
     if not _ok(text):
         return None
-    return Line(text, mood if mood in MOODS else "normal", stage, voice, more)
+    return Line(text, mood if mood in MOODS else "normal", stage, voice, more, until)
 
 
 def parse(data: bytes) -> Lines:
@@ -134,8 +139,9 @@ class Picker:
     _last: dict[str, Line] = field(default_factory=dict)
 
     def pick(self, situation: str, stage: int = 0) -> Line | None:
-        """지금 구간(stage) 이하 줄 중 무작위 — 지금 구간과 같은 구간(>0) 줄은 2배. 바로 앞 줄은 다시 안 고름."""
-        items = [line for line in self.data.lines.get(situation, ()) if line.stage <= stage]
+        """지금 구간(stage) 이하 줄 중 무작위(until 구간부터는 뺌) — 지금 구간과 같은 구간(>0) 줄은 2배. 바로 앞 줄은 다시 안 고름."""
+        items = [line for line in self.data.lines.get(situation, ())
+                 if line.stage <= stage and (line.until is None or stage < line.until)]
         if not items:
             return None
         choices = [line for line in items if line != self._last.get(situation)] or items

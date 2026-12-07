@@ -198,6 +198,49 @@ def test_berta_lines_follow_dialogue_doc():
     assert a.next_stage() == 50 and qs.state(a, "베르타") == "offer"
 
 
+def test_picker_until_drops_line_from_that_stage():
+    """대사 키 until(사용자 12-06 '알 대사는 ♥300에선 안 나오게'): 지금 구간이 until 이상이면 후보에서 뺌, 없으면·잘못되면 상한 없음.
+    stage_up·퀘스트(정확한 구간 줄만)는 그대로."""
+    from mabinogi_addon.character import lines as ln
+    data = ln.parse(json.dumps({"schemaVersion": 2, "character": "x", "lines": {
+        "idle": [{"text": "알 줄", "until": 300}, "늘 줄", {"text": "엉터리 상한", "until": 7}, {"text": "글자 상한", "until": "300"},
+                 {"text": "영 상한", "until": 0}, {"text": "부화 뒤", "stage": 300}],
+        "stage_up": [{"text": "부화", "stage": 300, "until": 300}]}}, ensure_ascii=False).encode())
+    by = {line.text: line for line in data.lines["idle"]}
+    assert by["알 줄"].until == 300 and by["늘 줄"].until is None
+    assert by["엉터리 상한"].until is None and by["글자 상한"].until is None and by["영 상한"].until is None
+
+    def pool(stage):
+        picker, seen = ln.Picker(data, rng=random.Random(1)), set()
+        for _ in range(200):
+            seen.add(picker.pick("idle", stage).text)
+        return seen
+    assert pool(150) == {"알 줄", "늘 줄", "엉터리 상한", "글자 상한", "영 상한"}
+    assert pool(300) == {"늘 줄", "엉터리 상한", "글자 상한", "영 상한", "부화 뒤"}
+    assert ln.Picker(data).stage_up(300).text == "부화"
+
+
+def test_berta_egg_lines_stop_at_hatch_and_hatched_lines_join():
+    """베르타 lines.json(기획 12-06 — 베르타_대사.md '(300 전까지)'): ♥300 후보에 '알' 들어간 줄 없음(stage_up 빼고),
+    그 전 구간엔 알 줄이 나옴, ♥300 새 줄 3개(30자 안)."""
+    from mabinogi_addon.character import lines as ln
+    data = ln.read(DIR / "lines.json")
+    until = {line.text for items in data.lines.values() for line in items if line.until == 300}
+    assert until == {"알은 오늘도 세상 구경할 마음이 없나 봐요.", "알이 기분 좋게 따뜻해요. 다행이에요.", "알은 놓치지 않게 제가 잘 안고 갈게요.",
+                     "기다리고 있었어요. 알도 당신을 반기는걸요.", "후후, 알이 질투하면 어쩌려고 그래요.",
+                     "당신 목소리는 알 속의 아이에게도 들릴 거예요."}
+    for situation, items in data.lines.items():
+        if situation == "stage_up" or situation in ln.QUEST_SITUATIONS:
+            continue
+        hatched = [line.text for line in items if line.stage <= 300 and (line.until is None or 300 < line.until)]
+        assert not [t for t in hatched if "알" in t.replace("알림", "")], situation
+    new = {(s, line.text) for s, items in data.lines.items() for line in items if line.stage == 300 and s in ("idle", "drag")}
+    assert new == {("idle", "아이가 세상 구경에 푹 빠졌네요. 후후."), ("idle", "아이 날갯짓이 제법 힘차졌어요. 다행이에요."),
+                   ("drag", "아이는 그 자리에서 기다릴 거예요. 걱정 마요.")}
+    picker = ln.Picker(data, rng=random.Random(2))
+    assert "알은 오늘도 세상 구경할 마음이 없나 봐요." in {picker.pick("idle", 150).text for _ in range(300)}
+
+
 def test_berta_voice_pack_has_alerts_and_greetings():
     """목소리 팩 '자연스러운 여성' = 베르타 녹음 14개(알림 12 + 인사 2, 기획 12-05 정정 — 다른 팩과 같은 구성).
     파티 알림·대사/ 녹음은 없음(다른 팩도 대사 폴더 없음 — 없으면 voice_file None → 말풍선만, 파티는 기본 소리)."""
