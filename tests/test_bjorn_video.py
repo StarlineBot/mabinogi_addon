@@ -25,15 +25,40 @@ def _image(path):
     return imread(path, cv2.IMREAD_UNCHANGED)
 
 
-def test_stand_and_walk_frames_and_anchors(built):
+EXPECTED = {   # 동작 → 원본 장 번호(기획 12-07 — B8 90장·B12 91장 판, B13 떨어지기 한 장 + 착지 16~68)
+    **{p: range(0, 96, 2) for p in ("stand", "walk", "cross", "drag", "crouch", "rise", "pet", "petwarm", "alert")},
+    "surprise": range(0, 90, 2), "stretch": range(0, 91, 2), "fall": (8,), "land": range(16, 69, 2),
+}
+TALK = {"base", "blink", "m1", "m2", "mid", "emph", "emph2", "end1", "end2"}
+
+
+def test_clip_frames_and_anchors(built):
     _bj, out, meta = built
     anchors = json.loads((out / "anchors.json").read_text(encoding="utf-8"))
-    for prefix in ("stand", "walk", "cross", "drag", "crouch", "rise"):
+    for prefix, indices in EXPECTED.items():
         names = {p.stem for p in out.glob(f"{prefix}_*.webp")}
-        assert names == {f"{prefix}_{i}" for i in range(0, 96, 2)}, prefix
+        assert names == {f"{prefix}_{i}" for i in indices}, prefix
         assert names <= set(anchors)
-    assert {p.stem.rsplit("_", 1)[0] for p in out.glob("*.webp")} == {"stand", "walk", "cross", "drag", "crouch", "rise"}
+    talk = {p.stem for p in out.glob("talk_*.webp")}
+    assert talk == {f"talk_{k}_0" for k in TALK} and talk <= set(anchors)
+    assert {p.stem.rsplit("_", 1)[0] for p in out.glob("*.webp") if not p.stem.startswith("talk_")} == set(EXPECTED)
     assert meta["frameStep"] == 2 and meta == json.loads((out / "frames.json").read_text(encoding="utf-8"))
+    assert meta["petLoop"] == [50, 88] and meta["petWarmPingPong"] == [40, 66] and meta["fall"] == 8
+
+
+def test_standing_clips_and_landing_feet_on_floor(built):
+    """서서 하는 동작(놀람·쓰다듬기 둘·알림·기지개·말하기)과 착지(16~68 — 뜬 장은 내림) 모든 장 몸 맨 아래가 바닥 ±3 저장 px."""
+    _bj, out, _meta = built
+    anchors = json.loads((out / "anchors.json").read_text(encoding="utf-8"))
+    names = [f"{p}_{i}" for p in ("surprise", "pet", "petwarm", "alert", "stretch", "land") for i in EXPECTED[p]]
+    names += [f"talk_{k}_0" for k in TALK]
+    off = {}
+    for name in names:
+        image = _image(out / f"{name}.webp")
+        rows = np.flatnonzero((image[..., 3] > 128).sum(1) >= 3)
+        off[name] = int(rows[-1] - image.shape[0] + anchors[name][1])
+    bad = {n: v for n, v in off.items() if abs(v) > 3}
+    assert not bad, bad
 
 
 def test_loops_join_within_limit(built):
@@ -41,7 +66,7 @@ def test_loops_join_within_limit(built):
     JOIN_LIMIT배 안(베르타와 같은 기준 — 넘으면 빌드가 멈춤)."""
     bj, _out, meta = built
     assert meta["crossLoop"] == [24, 42] and meta["dragLoop"] == [64, 84]
-    for prefix in ("stand", "walk", "cross", "drag"):
+    for prefix in ("stand", "walk", "cross", "drag", "pet"):
         join, near = meta["loopJoin"][prefix]
         assert 0 < join <= bj.JOIN_LIMIT * near, prefix
 
@@ -105,8 +130,8 @@ def test_drag_face_stays_put_and_grab_is_under_chin(built):
     x0, y0, x1, y1 = (round((v - o) * bj.K) for v, o in zip(bj.FACE_BOX, (bx0, by0, bx0, by0)))
     tmpl = ref[ry + y0:ry + y1, rx + x0:rx + x1]
     spots = []
-    for i in range(0, 96, 2):
-        g, _o = _placed_grey(out, anchors, f"drag_{i}")
+    for name in [*(f"drag_{i}" for i in range(0, 96, 2)), "fall_8"]:   # 놓으면 떨어지는 장도 같은 얼굴 자리(기획 12-07 B13)
+        g, _o = _placed_grey(out, anchors, name)
         _lo, _hi, _l, loc = cv2.minMaxLoc(cv2.matchTemplate(g, tmpl, cv2.TM_CCOEFF_NORMED))
         spots.append(loc)
     xs, ys = zip(*spots)
@@ -139,7 +164,7 @@ def test_rise_joins_crouch_and_stand_and_feet_stay_on_floor(built):
     """B6 일어나기(기획 12-07): 구석 앉기 58장 → rise 0장, rise 94장 → 서 있기 0장 이음이 JOIN_LIMIT 안(같은 카메라 영상째),
     28~36장 뜬 발(영상 최대 약 12px)을 장마다 내려 모든 장 몸 맨 아래가 바닥 ±3 저장 px."""
     bj, out, meta = built
-    for label in ("crouch→rise", "rise→stand"):
+    for label in ("crouch→rise", "rise→stand", "land→stand"):
         join, near = meta["loopJoin"][label]
         assert join <= bj.JOIN_LIMIT * near, label
     anchors = json.loads((out / "anchors.json").read_text(encoding="utf-8"))
