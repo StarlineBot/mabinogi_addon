@@ -700,7 +700,7 @@ BJORN_V_SCALE = round(STARLINE_SCALE * BJORN_STAND_H / 524, 4)
 BJORN_WALK_SPEED = round(STARLINE_WALK_SPEED * 25.2 / 19.2, 1)
 BJORN_ANIMS = {
     "stand": (*_b("stand", range(0, 96, 2)), True),      # B1(94 → 0 이음 1.98 / 이웃 1.83)
-    "walk": (*_b("walk", range(0, 96, 2)), True),        # B3 오른쪽 보는 제자리 걸음
+    "walk": (*_b("walk", range(18, 48, 2)), True),       # B3 오른쪽 보는 제자리 걸음 — 팔 한 주기 18~46(48 ≈ 18, QA 12-07: 0~94는 이음에서 팔이 두 번 휘두름)
     # B4 팔짱(사용자 12-07 '가끔 팔짱 끼고 서 있기'): 0~22 끼기 → 24~40 두 번(팔짱 낀 채 숨쉬기) → 42~94 풀고 서기
     "cross": (*_b("cross", (*range(0, 24, 2), *range(24, 42, 2), *range(24, 42, 2), *range(42, 96, 2))), False),
     "stretch": (*_b("stretch", range(0, 92, 2)), False),  # B12 기지개(91장 판) — 팔짱과 번갈아 대기

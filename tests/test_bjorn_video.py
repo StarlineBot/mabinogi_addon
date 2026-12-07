@@ -229,3 +229,36 @@ def test_card_hair_edge_has_no_grey_halo_and_fur_stays_white(card, fur_before):
     assert int(halo[:150].sum()) == 0
     fur = int(((lum > 150) & (a > 0.5))[150:].sum())
     assert fur >= fur_before * 0.99
+
+
+def _sleeve_x(out, anchors, name, foot=600):
+    """앞쪽 소매 털(채도 < 40·밝기 > 170, 가로 ≥ 세로, 키의 50~66% 높이 덩어리 중 가장 큰 것) 가로 가운데 — 놓는 자리 기준."""
+    import cv2
+    image = _image(out / f"{name}.webp").astype(np.uint8)
+    h, w = image.shape[:2]
+    hsv = cv2.cvtColor(np.ascontiguousarray(image[..., :3]), cv2.COLOR_BGR2HSV)
+    fur = ((image[..., 3] > 128) & (hsv[..., 1] < 40) & (hsv[..., 2] > 170)).astype(np.uint8)
+    n, _lab, st, cen = cv2.connectedComponentsWithStats(fur, 8)
+    blobs = [(st[i, cv2.CC_STAT_AREA], cen[i][0]) for i in range(1, n)
+             if st[i, cv2.CC_STAT_WIDTH] >= st[i, cv2.CC_STAT_HEIGHT] and st[i, cv2.CC_STAT_AREA] > 200
+             and 0.5 * h < cen[i][1] < 0.66 * h]
+    return foot - w / 2 + anchors[name][0] + max(blobs)[1]
+
+
+def test_walk_loop_is_one_arm_cycle_without_double_swing(built):
+    """QA 12-07 반려(사용자 '걸을 때 두 번째에서 팔이 딱딱 두 번'): 걷기 반복 = 팔 흔들기 주기(원본 30장)의 정수배,
+    반복 이음 ≤ 이웃 중앙값 × 0.5, 앞 소매가 한 바퀴에 앞 끝·뒤 끝 한 번씩(극값 수 = 주기 수 × 2)."""
+    from mabinogi_addon.character import brain as br
+    _bj, out, meta = built
+    start, end = meta["walkLoop"]
+    names = br.BJORN.anims["walk"][0]
+    assert names == tuple(f"walk_{i}" for i in range(start, end, 2))
+    cycles, rest = divmod(end - start, 30)
+    assert cycles >= 1 and rest == 0
+    join, near = meta["loopJoin"]["walk"]
+    assert join <= near * 0.5
+    anchors = json.loads((out / "anchors.json").read_text(encoding="utf-8"))
+    xs = [_sleeve_x(out, anchors, n) for n in names]
+    turns = sum(1 for i, x in enumerate(xs) if (x - xs[i - 1]) * (xs[(i + 1) % len(xs)] - x) < 0)
+    assert turns == cycles * 2, [round(x) for x in xs]
+    assert max(xs) - min(xs) > 40                                  # 팔이 실제로 흔들림(앞뒤 약 70 저장 px)
