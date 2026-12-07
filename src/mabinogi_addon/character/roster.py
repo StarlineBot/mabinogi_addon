@@ -50,6 +50,10 @@ CIEL = Character("시엘", "시엘", "부드러운 남성", "#8FB8DE", "시엘/c
 DEV_CHARACTERS_ENV = "MABINOGI_DEV_CHARACTERS"
 BERTA = Character("베르타", "베르타", "자연스러운 여성", "#6B7A2E", "베르타/card.png", True, True, outline="#D8AA5E",
                   max_affinity=300)
+# 비요른(기획 12-07 공개): 영상판·호감도 최대 300(♥200 반응 문턱 — affinity.WARM_BY_KEY). 목소리 팩 '무뚝뚝한 남성'(14개), 저장 키 '비요른'.
+# 색은 액자(검은 강철·붉은 보석·서리)에 맞춘 회청색 + 서리빛 외곽선
+BJORN = Character("비요른", "비요른", "무뚝뚝한 남성", "#5B6B7F", "비요른/card.png", True, True, outline="#C9D6E2",
+                  max_affinity=300)
 # 공개 전 캐릭터(dev_only=True) — 지금은 없음. 새 캐릭터를 숨겨 넣을 땐 여기와 packaging/build_windows DEV_ONLY_ASSETS에 함께 넣음
 DEV_ONLY: tuple[Character, ...] = ()
 
@@ -70,9 +74,10 @@ def dev_characters() -> tuple[Character, ...]:
     return tuple(c for c in DEV_ONLY if dev_enabled() and _bundled(c))
 
 
-# 카드 순서(사용자 11-24, 시엘 11-30, 베르타 12-05): Starline → 레나 → 다래 → 이안 → 아리아 → 시엘 → 베르타(자연스러운 남성 12-07 폐기).
+# 카드 순서(사용자 11-24, 시엘 11-30, 베르타 12-05, 비요른 12-07): Starline → 레나 → 다래 → 이안 → 아리아 → 시엘 → 베르타 → 비요른
+# (자연스러운 남성 12-07 폐기).
 # 베르타는 예전 '자연스러운 여성' 실루엣 자리(시엘 다음). 저장 키는 순서와 무관.
-ROSTER: tuple[Character, ...] = (_STARLINE, _LENA, DARE, _IAN, _ARIA, CIEL, BERTA) + dev_characters()
+ROSTER: tuple[Character, ...] = (_STARLINE, _LENA, DARE, _IAN, _ARIA, CIEL, BERTA, BJORN) + dev_characters()
 
 
 def playable() -> tuple[Character, ...]:

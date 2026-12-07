@@ -159,7 +159,7 @@ def test_berta_public_with_natural_female_pack(monkeypatch):
     monkeypatch.delenv(roster.DEV_CHARACTERS_ENV, raising=False)
     r = importlib.reload(roster)
     keys = [c.key for c in r.ROSTER]
-    assert keys.index("베르타") == keys.index("시엘") + 1 and keys[-1] == "베르타"   # 자연스러운 남성 12-07 폐기
+    assert keys.index("베르타") == keys.index("시엘") + 1 and keys[-1] == "비요른"   # 자연스러운 남성 12-07 폐기, 비요른 12-07 공개(베르타 다음)
     berta = r.by_pack("자연스러운 여성")
     assert berta is r.BERTA and not berta.dev_only and berta.known and berta.has_pet and r.folder(berta) == "베르타"
     assert r.by_key("자연스러운 여성") is None and r.DEV_ONLY == () and r.dev_characters() == ()

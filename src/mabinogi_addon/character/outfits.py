@@ -28,11 +28,13 @@ OUTFITS: dict[str, tuple[Outfit, ...]] = {
     "이안": (_BASE, Outfit("vest_tie", "넥타이 조끼", 50), Outfit("guild_uniform", "길드 고위 정복", 150)),
     # 시엘(기획 12-03): 50 흰 후드 코트, 150 니트 머플러는 그림 전이라 card.png 없음 → 퀘스트·서랍 잠김(quests.ready)
     "시엘": (_BASE, Outfit("hood_coat", "흰 후드 코트", 50), Outfit("knit_muffler", "니트 머플러", 150)),
+    # 비요른(기획 12-07 공개): 최대 300이라 100·300에서 열림. 카드만(SD 착장 영상은 다음 버전 — 입어도 펫은 기본 옷 그림)
+    "비요른": (_BASE, Outfit("shirt", "걷어 올린 셔츠", 100), Outfit("formal", "북부 대공 예복", 300)),
 }
 
 
 def of(folder: str) -> tuple[Outfit, ...]:
-    """그 캐릭터 착장(기본 포함, 기본 → 50 → 150). 착장이 없으면 ()."""
+    """그 캐릭터 착장(기본 포함, 기본 → 50 → 150 — 비요른 100 → 300). 착장이 없으면 ()."""
     return OUTFITS.get(folder, ())
 
 

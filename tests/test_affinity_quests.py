@@ -59,8 +59,8 @@ def test_a_plan_max_150_stage_table_stops_and_floor():
 
 
 def test_hundred_level_outfits_and_lines_moved_to_150():
-    for items in outfits.OUTFITS.values():
-        assert [o.level for o in items] == [0, 50, 150]
+    for folder, items in outfits.OUTFITS.items():   # 비요른은 최대 300이라 100·300(12-07)
+        assert [o.level for o in items] == ([0, 100, 300] if folder == "비요른" else [0, 50, 150])
     for folder in ("Starline", "다래", "레나", "아리아", "이안", "시엘"):
         data = ln.read(paths.resource_dir() / "characters" / folder / "lines.json")
         stages = {line.stage for items in data.lines.values() for line in items}

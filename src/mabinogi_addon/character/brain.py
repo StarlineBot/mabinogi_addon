@@ -693,13 +693,46 @@ BJORN_PET_WARM = {
 }
 BJORN_WARM_IDLE = ("warmidle",)   # ♥200 이상에서만 섞이는 대기 동작 자리(영상 오면 anims에 'warmidle' 그림 — 그 전엔 안 나옴)
 
+# 비요른 영상판(기획 12-07 공개 — scripts/build_bjorn_video, 영상 24fps 짝수 장 = 12fps B초): 서 있기 상자 키 599(그림 키 약 580),
+# 그리기 배율은 베르타처럼 Starline 기준(STARLINE 524). 걷기는 0.1초에 디딘 발 25.2 저장 px(Starline 19.2와 같은 잼).
+BJORN_STAND_H = 599
+BJORN_V_SCALE = round(STARLINE_SCALE * BJORN_STAND_H / 524, 4)
+BJORN_WALK_SPEED = round(STARLINE_WALK_SPEED * 25.2 / 19.2, 1)
+BJORN_ANIMS = {
+    "stand": (*_b("stand", range(0, 96, 2)), True),      # B1(94 → 0 이음 1.98 / 이웃 1.83)
+    "walk": (*_b("walk", range(0, 96, 2)), True),        # B3 오른쪽 보는 제자리 걸음
+    # B4 팔짱(사용자 12-07 '가끔 팔짱 끼고 서 있기'): 0~22 끼기 → 24~40 두 번(팔짱 낀 채 숨쉬기) → 42~94 풀고 서기
+    "cross": (*_b("cross", (*range(0, 24, 2), *range(24, 42, 2), *range(24, 42, 2), *range(42, 96, 2))), False),
+    "stretch": (*_b("stretch", range(0, 92, 2)), False),  # B12 기지개(91장 판) — 팔짱과 번갈아 대기
+    "surprise": (*_b("surprise", range(0, 90, 2)), False),  # B8 놀람(90장 판)
+    "alert": (*_b("alert", range(0, 96, 2)), False),     # B11 알림 말하기
+    **BJORN_PET,                                          # B9 무심(♥200 이상은 warm_anims B9-2)
+    "drag_in": (*_fast("drag", 62), False),               # B7 깃 잡혀 들림 한 번(빠르게) → 매달림 반복
+    "drag": (*_b("drag", range(64, 84, 2)), True),        # 체념한 매달림 64~82(84 ≈ 64)
+    "fall": (("fall_8",), (1.0,), True),                  # B13 떨어지는 장(끌기 얼굴 자리 그대로)
+    "land": (*_b("land", range(16, 69, 2)), False),       # 무릎 받고 서기(68 → 서 있기 이음 1.71)
+    "crouch": (*_b("crouch", range(0, 48, 2)), False),    # B5 한쪽 무릎 앉기
+    "sit_loop": (*_b("crouch", _r2(48, 68)), True),       # 앉아 있기 왕복(머리 흔들림 ≤ 6 저장 px)
+    "sit_notice": (("crouch_58",), (1.2,), False),        # 그때 장 그대로(notice_holds)
+    "rise": (*_b("rise", range(0, 96, 2)), False),        # B6(0장 = B5 58장 — 왕복 어느 장에서도 머리 차 작음)
+}
+BJORN_TALK = ({**talk_set(), "end1": "talk_end1_0", "end2": "talk_end2_0"},)
+BJORN_ANIMS.update(_talk_anims(BJORN_TALK))
+BJORN = Profile(BJORN_ANIMS,
+                {"surprise": "stand", "alert": "stand", "land": "stand", "pet_in": "pet_loop", "pet_out": "stand",
+                 "crouch": "sit_loop", "sit_notice": "sit_loop", "rise": "stand", "talk_end": "stand", "cross": "stand",
+                 "stretch": "stand", "warmidle": "stand"},
+                ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="cross", idle_variants=("stretch",),
+                idle_laps=(1, 1), walk_speed=BJORN_WALK_SPEED, talk_sets=BJORN_TALK, notice_holds=True,
+                scale=BJORN_V_SCALE, warm_anims=BJORN_PET_WARM, warm_idle=BJORN_WARM_IDLE)
+
 
 def stage_profile(folder: str, variant: str, profile: Profile) -> Profile:
     """호감도 단계 세트가 동작 표를 바꾸면(egg_stages.variant — 베르타 ♥300 'hatched') 그 프로필, 아니면 그대로."""
     return STAGE_PROFILES.get((folder, variant), profile) if variant else profile
 
 
-PROFILES = {"다래": DARE, "아리아": ARIA, "이안": IAN, "레나": LENA, "Starline": STARLINE, "시엘": CIEL, "베르타": BERTA}
+PROFILES = {"다래": DARE, "아리아": ARIA, "이안": IAN, "레나": LENA, "Starline": STARLINE, "시엘": CIEL, "베르타": BERTA, "비요른": BJORN}
 SHEET_PROFILES = {"다래": DARE_SHEET, "레나": LENA_SHEET, "아리아": ARIA_SHEET, "이안": IAN_SHEET}   # 착장(영상판 그림 없음)을 입었을 때
 
 

@@ -502,14 +502,14 @@ def test_character_tab_cards_choose_voice_and_toggle_pet(app, cfg, monkeypatch):
     tab.voice_pack_changed.connect(lambda: changed.append(1))
     tab.pet_toggled.connect(toggled.append)
     # 카드 순서(사용자 11-24, 베르타 12-05 — 예전 자연스러운 여성 ??? 자리): Starline → 레나 → 다래 → 이안 → 아리아 → 시엘 → 베르타(??? 자연스러운 남성 12-07 폐기)
-    assert [c.character.name for c in tab.cards] == ["Starline", "레나", "다래", "이안", "아리아", "시엘", "베르타"]
+    assert [c.character.name for c in tab.cards] == ["Starline", "레나", "다래", "이안", "아리아", "시엘", "베르타", "비요른"]
     assert not any(c.selected() for c in tab.cards)  # 기본 녹음 — 고른 카드 없음
     tab.cards[6].clicked.emit(tab.cards[6].character)  # 누르면 인사만(사용자 11-25 B안) — 선택은 그대로
     assert config.load_voice_pack() == "" and played == ["자연스러운 여성"] and changed == []
     assert tab.cards[6].pending() and tab.cards[6].apply_button.isVisibleTo(tab.cards[6])
     tab.cards[6].apply_button.click()                  # 카드 안 '이 캐릭터로 적용' → 그 목소리로(베르타 = 자연스러운 여성 팩)
     assert config.load_voice_pack() == "자연스러운 여성" and changed == [1] and played == ["자연스러운 여성"]
-    assert [c.selected() for c in tab.cards] == [False, False, False, False, False, False, True]
+    assert [c.selected() for c in tab.cards] == [False, False, False, False, False, False, True, False]
     assert not tab.cards[6].pending()
     tab.choose(roster.DARE)
     assert tab.cards[2].selected() and "돌아다녀요" in tab.pet_hint.text()
@@ -587,7 +587,7 @@ def test_aria_roster_card_and_frames():
     aria = roster.by_pack("부드러운 여성")
     assert (aria.name, aria.known, aria.has_pet, aria.color) == ("아리아", True, True, "#F5A25D")
     assert (ASSETS / aria.card).is_file() and roster.folder(aria) == "아리아"
-    assert [c.name for c in roster.ROSTER] == ["Starline", "레나", "다래", "이안", "아리아", "시엘", "베르타"]   # 카드 순서(사용자 11-24, 시엘 11-30, 베르타 12-05)
+    assert [c.name for c in roster.ROSTER] == ["Starline", "레나", "다래", "이안", "아리아", "시엘", "베르타", "비요른"]   # 카드 순서(사용자 11-24, 시엘 11-30, 베르타 12-05)
     names = {n for frames, _t, _l in br.ARIA_SHEET.anims.values() for n in frames}
     assert not [n for n in names if not (ARIA_SHEET_DIR / f"{n}.png").exists()]
 
@@ -1521,7 +1521,7 @@ def _starline(profile=br.STARLINE, **kw):
 def test_starline_roster_english_name_gold_outline_and_frames():
     sl = roster.ROSTER[0]   # 카드 맨 앞(11-24)
     assert (sl.key, sl.name, sl.pack, sl.color, sl.outline) == ("장난스러운 남성", "Starline", "장난스러운 남성", "#3A0729", "#D8AA5E")
-    assert len(roster.ROSTER) == 7 and all(c.outline == "#FFFFFF" for c in roster.ROSTER[1:] if c is not roster.BERTA)   # 베르타도 금 외곽선(12-05)
+    assert len(roster.ROSTER) == 8 and all(c.outline == "#FFFFFF" for c in roster.ROSTER[1:] if c not in (roster.BERTA, roster.BJORN))   # 베르타도 금 외곽선(12-05)
     assert sl.name.isascii() and roster.folder(sl) == "Starline"
     card = _img_of(SL_DIR / "card.png")
     assert abs(card.shape[1] / card.shape[0] - 224 / 260) < 0.005   # 손 전체 보이게(기획 11-25) — 카드 비율 그대로
@@ -2002,9 +2002,9 @@ def test_outfit_unlock_levels_and_drawer_order():
     assert names(outfits.drawer("레나", "red_dress")) == ["", "lab"]
     assert names(outfits.drawer("레나", "모름")) == ["lab", "red_dress"]       # 모르는 값 = 기본
     assert outfits.drawer("Starline", "") == [] and outfits.of("Starline") == ()
-    assert sorted(outfits.OUTFITS) == sorted(["다래", "아리아", "레나", "이안", "시엘"])
-    for folder, items in outfits.OUTFITS.items():
-        assert [o.level for o in items] == [0, 50, 150]   # A안(12-03) — 100 옷이 150으로
+    assert sorted(outfits.OUTFITS) == sorted(["다래", "아리아", "레나", "이안", "시엘", "비요른"])
+    for folder, items in outfits.OUTFITS.items():   # A안(12-03) — 100 옷이 150으로, 비요른은 최대 300이라 100·300(12-07)
+        assert [o.level for o in items] == ([0, 100, 300] if folder == "비요른" else [0, 50, 150])
         for o in items[1:]:   # 착장 카드 9장(상반신을 얼굴로 맞춰 card.png 틀로)
             card = ASSETS / outfits.asset(folder, o.key, "card.png")
             if (folder, o.key) == ("시엘", "knit_muffler"):   # 그림 전 — 카드 없어 잠김(기획 12-03)
@@ -2013,7 +2013,10 @@ def test_outfit_unlock_levels_and_drawer_order():
             assert card.is_file(), card
             from scripts.build_outfit_cards import BY_EYES
             source = BY_EYES[(folder, o.key)][0] if (folder, o.key) in BY_EYES else SRC_ASSETS / folder / "의상" / o.name / "상반신.png"
-            assert source.is_file()
+            if folder == "비요른":   # 전신 원본에서 scripts/build_bjorn_card가 만듦(12-07 — 스크립트 CARDS와 같은 파일)
+                ids = {"shirt": "b7f8f20c", "formal": "a2b776a7"}
+                source = SRC_ASSETS / folder / f"비요른_최종_전신.png_{ids[o.key]}_2K.png"
+            assert source.is_file(), source
 
 
 SRC_ASSETS = Path(__file__).resolve().parents[1] / "docs" / "characters" / "assets"
@@ -2349,13 +2352,12 @@ def test_natural_male_candidate_retired_and_saved_pack_moves_to_default(app, cfg
     assert notifier.greeting_path("") == notifier.SOUND_DIR / notifier.SAMPLE_FILE
 
 
-def test_unreleased_character_pack_not_in_voice_list():
-    """노출 전 캐릭터 팩(비요른 '무뚝뚝한 남성', 12-07)은 폴더가 있어도 설정 목소리 목록에 없음 — 목록 = 캐릭터 목록 팩."""
+def test_voice_list_is_roster_packs_with_bjorn():
+    """설정 목소리 목록 = 캐릭터 목록 팩(880858fb) — 비요른 공개(12-07)로 '무뚝뚝한 남성'도 보임."""
     from mabinogi_addon.ui import notifier
     packs = notifier.list_voice_packs(include_empty=True)
-    assert "무뚝뚝한 남성" not in packs
     assert set(packs) <= {c.pack for c in roster.playable()}
-    assert {"부드러운 남성", "차분한 남성", "자연스러운 여성"} <= set(notifier.list_voice_packs())
+    assert {"부드러운 남성", "차분한 남성", "자연스러운 여성", "무뚝뚝한 남성"} <= set(notifier.list_voice_packs())
 
 
 def test_lena_corner_sit_loop_without_side_glance():

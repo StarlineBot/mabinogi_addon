@@ -12,6 +12,7 @@
 - 셔츠·예복: 회색 배경·팔 사이 틈·워터마크 지움 → 흰 테두리 벗김. 기본 털 코트는 털이 배경 회색과 같아 바깥에서 이어진
   배경만 지우고 흰 테두리 벗기기는 안 함(안쪽 틈까지 지우면 털에 구멍).
 - 카드: 머리 꼭대기~허리 4:5, 438×547, 위에 24 저장 px(논리 약 12) 비워 머리 위 여백(사용자 '약간 아래로').
+  착장 카드는 자르는 틀을 옆으로 옮겨 얼굴을 기본 카드 얼굴 자리에(착장 카드 테스트 ±6px — 처음엔 셔츠 20·예복 18px 어긋남).
 """
 from __future__ import annotations
 
@@ -118,11 +119,12 @@ def defringe(im: Image.Image) -> Image.Image:
     return Image.fromarray(np.dstack([rgb, alpha]).astype(np.uint8), "RGBA")
 
 
-def make_card(c: Image.Image) -> Image.Image:
+def make_card(c: Image.Image, shift: float = 0.0) -> Image.Image:
+    """shift = 카드 px만큼 자르는 틀을 옆으로(착장 얼굴을 기본 카드 얼굴 자리에 — face_shift)."""
     w, h = c.size
     a = np.array(c.getchannel("A"))
     cols = np.nonzero(a[: int(h * 0.12)].max(0) > 20)[0]
-    cx = (cols[0] + cols[-1]) // 2
+    cx = (cols[0] + cols[-1]) // 2 + round(shift * int(h * 0.40) * 0.8 / 438)
     ch = int(h * 0.40)
     cw = int(ch * 0.8)
     x0 = cx - cw // 2
@@ -132,6 +134,23 @@ def make_card(c: Image.Image) -> Image.Image:
     out = Image.new("RGBA", card.size)
     out.alpha_composite(card.crop((0, 0, card.width, card.height - TOP_PAD)), (0, TOP_PAD))
     return out
+
+
+def face_shift(base: Image.Image, card: Image.Image) -> int:
+    """착장 카드 얼굴이 기본 카드 얼굴보다 옆으로 몇 px(카드 px) — 얼굴 틀(build_outfit_cards.FACE, 착장 카드 테스트와 같은 틀) 맞춤."""
+    import cv2
+
+    from scripts.build_outfit_cards import FACE
+
+    def gray(im: Image.Image) -> np.ndarray:
+        arr = np.array(im.convert("RGBA")).astype(np.float32)
+        a = arr[..., 3:4] / 255
+        return (arr[..., :3].mean(2, keepdims=True) * a + 255 * (1 - a))[..., 0].astype(np.uint8)
+
+    h, w = base.height, base.width
+    y0, y1, x0, x1 = int(FACE[0] * h), int(FACE[1] * h), int(FACE[2] * w), int(FACE[3] * w)
+    _lo, _hi, _l, loc = cv2.minMaxLoc(cv2.matchTemplate(gray(card), gray(base)[y0:y1, x0:x1], cv2.TM_CCOEFF_NORMED))
+    return loc[0] - x0
 
 
 def build_frame(src: Image.Image) -> tuple[Image.Image, dict]:
@@ -161,9 +180,16 @@ def build(out: Path = OUT) -> dict:
     frame, meta = build_frame(Image.open(SRC / FRAME_SRC))
     frame.save(out / "frame.png", optimize=True)
     (out / "frame.json").write_text(json.dumps(meta), encoding="utf-8")
+    base = None
     for name, (file, mode) in CARDS.items():
         cut = char_alpha(Image.open(SRC / file), holes=mode == "full")
-        make_card(defringe(cut) if mode == "full" else cut).save(out / f"{name}.png", optimize=True)
+        cut = defringe(cut) if mode == "full" else cut
+        card = make_card(cut)
+        if base is None:
+            base = card
+        else:   # 착장 카드는 얼굴을 기본 카드 얼굴 자리에(옷을 바꿔도 얼굴이 옆으로 튀지 않게)
+            card = make_card(cut, face_shift(base, card))
+        card.save(out / f"{name}.png", optimize=True)
     return meta
 
 

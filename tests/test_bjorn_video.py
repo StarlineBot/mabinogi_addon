@@ -1,5 +1,5 @@
-"""비요른 영상판 빌드 준비(기획 12-07 — B1 서 있기·B3 걷기 통과, 앱 노출은 나머지 동작이 온 뒤).
-빌드 결과는 앱 폴더에 넣지 않으므로(노출 전 — exe 변화 없음) 영상에서 임시 폴더로 빌드해 봄."""
+"""비요른 영상판(기획 12-07 공개 — scripts/build_bjorn_video 결과를 앱 폴더 assets/characters/비요른/에).
+베르타처럼 앱 폴더 그림을 검사(영상에서 다시 빌드하면 75초 넘어 배포 검사 한 건 시간을 넘김)."""
 from __future__ import annotations
 
 import json
@@ -11,11 +11,10 @@ from mabinogi_addon.character import roster
 
 
 @pytest.fixture(scope="module")
-def built(tmp_path_factory):
+def built():
     from scripts import build_bjorn_video as bj
-    out = tmp_path_factory.mktemp("bjorn")
-    meta = bj.build(out)
-    return bj, out, meta
+    out = bj.OUT
+    return bj, out, json.loads((out / "frames.json").read_text(encoding="utf-8"))
 
 
 def _image(path):
@@ -97,11 +96,37 @@ def test_walk_speed_matches_stride(built):
     assert meta["walk01"] == pytest.approx(round(16.5 * 2.4 * bj.K, 1), abs=2)
 
 
-def test_not_exposed_yet():
-    """노출 전: 캐릭터 목록·앱 그림 폴더에 없음(기획 12-07 — 나머지 동작이 온 뒤)."""
-    from scripts import build_bjorn_video as bj
-    assert all(c.name != "비요른" for c in (*roster.ROSTER, *roster.DEV_ONLY))
-    assert not (bj.OUT / "frames.json").exists()
+def test_public_app_folder_matches_build_and_profile(built):
+    """공개(기획 12-07): 베르타 다음 카드, 프로필 모든 장이 앱 폴더에 있음, 카드·액자·착장 카드·대사(알림 = 팩 녹음 이름)."""
+    from mabinogi_addon.character import brain as br
+    from mabinogi_addon.character import lines as ln
+    from mabinogi_addon.character import outfits
+
+    bj, out, meta = built
+    keys = [c.key for c in roster.ROSTER]
+    assert keys.index("비요른") == keys.index("베르타") + 1 and roster.by_pack("무뚝뚝한 남성") is roster.BJORN
+    assert roster.BJORN.max_affinity == 300 and roster.folder(roster.BJORN) == "비요른"
+    app = out
+    assert br.profile_for("비요른") is br.BJORN and meta["standH"] == br.BJORN_STAND_H
+    names = {n for frames, _t, _l in (*br.BJORN.anims.values(), *br.BJORN_PET_WARM.values()) for n in frames}
+    assert names <= {p.stem for p in app.glob("*.webp")}, names - {p.stem for p in app.glob("*.webp")}
+    for name in ("card.png", "frame.png", "frame.json", "outfits/shirt/card.png", "outfits/formal/card.png"):
+        assert (app / name).is_file(), name
+    assert [(o.key, o.level) for o in outfits.of("비요른")] == [("", 0), ("shirt", 100), ("formal", 300)]
+    data = ln.read(app / "lines.json")
+    sounds = app.parents[1] / "sounds" / "무뚝뚝한 남성"
+    files = {p.name for p in sounds.glob("*.mp3")}   # 알림 12 + 인사 2
+    assert data.character == "비요른" and set(data.alerts) == files
+
+
+def test_no_quest_yet_stops_at_49():
+    """이번 버전엔 비요른 퀘스트 없음(호감도 대사 묶음과 다음 버전) — 첫 구간 끝 49에서 멈추고 표시 없음."""
+    from mabinogi_addon.character import affinity as aff
+    from mabinogi_addon.character import quests
+
+    a = aff.Affinity.load({"value": 49}, key="비요른")
+    assert a.at_ceiling() and a.next_stage() == 50 and quests.of("비요른", 50) is None
+    assert a.ceiling() == 49 and quests.state(a, "비요른") is None
 
 
 def _placed_grey(out, anchors, name, size=(1200, 1600), foot=(600, 1300)):
