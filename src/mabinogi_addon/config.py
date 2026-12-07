@@ -595,6 +595,9 @@ def save_party_alert_sound(on: bool, path: Path = LOCAL_CONFIG_PATH) -> None:
 # '차분한 남성' — 11-25 전 TTS 시절)이라 한 번만 '차분한 남성'으로 옮겨 v=2와 함께 저장 — 그 뒤 '부드러운 남성'은 시엘 그대로.
 VOICE_VERSION = 2
 _VOICE_BEFORE_V2 = {"부드러운 남성": "차분한 남성"}
+# 없앤 팩(판과 무관하게 볼 때마다) → 기본 목소리(빈 값)로 한 번 옮겨 저장: 자연스러운 남성(??? 후보, 12-07 폐기 — 폴더가 없어
+# 알림이 기본 녹음으로 폴백은 되지만 고른 값이 목록에 없는 팩으로 남지 않게)
+_VOICE_RETIRED = frozenset({"자연스러운 남성"})
 
 
 def load_voice_pack(path: Path = LOCAL_CONFIG_PATH) -> str:
@@ -604,6 +607,12 @@ def load_voice_pack(path: Path = LOCAL_CONFIG_PATH) -> str:
     pack = pack if isinstance(pack, str) else ""
     if pack and not (isinstance(v, dict) and v.get("v") == VOICE_VERSION):
         pack = _VOICE_BEFORE_V2.get(pack, pack)
+        try:
+            save_voice_pack(pack, path)
+        except OSError:
+            pass
+    if pack in _VOICE_RETIRED:
+        pack = ""
         try:
             save_voice_pack(pack, path)
         except OSError:

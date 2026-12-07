@@ -77,7 +77,7 @@
         "tests/test_startup_build.py",
         "tests/test_character.py"
       ],
-      "reason": "베르타 공개(12-05) — 시엘 다음 카드, 팩 '자연스러운 여성'(실루엣 카드 없앰), DEV_ONLY 비움 · by_key 시험·추억"
+      "reason": "베르타 공개(12-05) — 시엘 다음 카드, 팩 '자연스러운 여성'(실루엣 카드 없앰), DEV_ONLY 비움 · by_key 시험·추억 · 자연스러운 남성(??? 후보) 폐기 — 카드 7장, 끝은 베르타(12-07)"
     },
     "src/mabinogi_addon/character/outfits.py": {
       "tests": [
@@ -110,9 +110,10 @@
     },
     "src/mabinogi_addon/config.py": {
       "tests": [
-        "tests/test_card_menu.py"
+        "tests/test_card_menu.py",
+        "tests/test_character.py"
       ],
-      "reason": "testBackup — 시험 전 호감도·옷 저장(껐다 켜도 되돌리기)"
+      "reason": "testBackup — 시험 전 호감도·옷 저장(껐다 켜도 되돌리기) · 없앤 목소리 팩(자연스러운 남성) 저장값 → 기본(빈 값) 한 번 옮김(12-07)"
     },
     "src/mabinogi_addon/ui/quest_marks.py": {
       "tests": [
@@ -367,6 +368,12 @@
         "tests/test_startup_build.py"
       ],
       "reason": "시작 때 단일 인스턴스 넘겨받기(request_handover → acquire HANDOVER_WAIT)·watch on_quit"
+    },
+    "src/mabinogi_addon/ui/notifier.py": {
+      "tests": [
+        "tests/test_character.py"
+      ],
+      "reason": "설정 목소리 목록 = 캐릭터 목록(playable) 팩만 — 노출 전 비요른 '무뚝뚝한 남성' 폴더 안 보임(12-07)"
     }
   }
 }

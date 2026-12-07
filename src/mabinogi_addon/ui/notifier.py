@@ -51,9 +51,10 @@ def list_voice_packs(include_empty: bool = False) -> list[str]:
     if not SOUND_DIR.exists():
         return []
     from ..character import roster
-    soon = {c.pack for c in roster.ROSTER if c.coming_soon}   # 준비 중 캐릭터(시엘) 팩은 녹음이 있어도 고를 수 없음(11-30)
+    # 목록에 있는 캐릭터 팩만(준비 중 빼고 — 시엘 11-30). 노출 전 캐릭터 팩(비요른 '무뚝뚝한 남성', 12-07)은 폴더가 있어도 안 보임
+    packs = {c.pack for c in roster.playable()}
     return sorted(p.name for p in SOUND_DIR.iterdir()
-                  if p.is_dir() and p.name not in soon and (include_empty or any(p.glob("*.mp3"))))
+                  if p.is_dir() and p.name in packs and (include_empty or any(p.glob("*.mp3"))))
 
 
 # 캐릭터 카드를 누를 때 나오는 인사 녹음(캐릭터 명세 '카드 인사 녹음', 사용자 11-24). 알림 소리가 아니다 —

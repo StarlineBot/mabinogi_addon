@@ -501,15 +501,15 @@ def test_character_tab_cards_choose_voice_and_toggle_pet(app, cfg, monkeypatch):
     changed, toggled = [], []
     tab.voice_pack_changed.connect(lambda: changed.append(1))
     tab.pet_toggled.connect(toggled.append)
-    # 카드 순서(사용자 11-24, 베르타 12-05 — 예전 자연스러운 여성 ??? 자리): Starline → 레나 → 다래 → 이안 → 아리아 → 시엘 → 베르타 → 나머지
-    assert [c.character.name for c in tab.cards] == ["Starline", "레나", "다래", "이안", "아리아", "시엘", "베르타", "???"]
+    # 카드 순서(사용자 11-24, 베르타 12-05 — 예전 자연스러운 여성 ??? 자리): Starline → 레나 → 다래 → 이안 → 아리아 → 시엘 → 베르타(??? 자연스러운 남성 12-07 폐기)
+    assert [c.character.name for c in tab.cards] == ["Starline", "레나", "다래", "이안", "아리아", "시엘", "베르타"]
     assert not any(c.selected() for c in tab.cards)  # 기본 녹음 — 고른 카드 없음
     tab.cards[6].clicked.emit(tab.cards[6].character)  # 누르면 인사만(사용자 11-25 B안) — 선택은 그대로
     assert config.load_voice_pack() == "" and played == ["자연스러운 여성"] and changed == []
     assert tab.cards[6].pending() and tab.cards[6].apply_button.isVisibleTo(tab.cards[6])
     tab.cards[6].apply_button.click()                  # 카드 안 '이 캐릭터로 적용' → 그 목소리로(베르타 = 자연스러운 여성 팩)
     assert config.load_voice_pack() == "자연스러운 여성" and changed == [1] and played == ["자연스러운 여성"]
-    assert [c.selected() for c in tab.cards] == [False, False, False, False, False, False, True, False]
+    assert [c.selected() for c in tab.cards] == [False, False, False, False, False, False, True]
     assert not tab.cards[6].pending()
     tab.choose(roster.DARE)
     assert tab.cards[2].selected() and "돌아다녀요" in tab.pet_hint.text()
@@ -587,7 +587,7 @@ def test_aria_roster_card_and_frames():
     aria = roster.by_pack("부드러운 여성")
     assert (aria.name, aria.known, aria.has_pet, aria.color) == ("아리아", True, True, "#F5A25D")
     assert (ASSETS / aria.card).is_file() and roster.folder(aria) == "아리아"
-    assert [c.name for c in roster.ROSTER] == ["Starline", "레나", "다래", "이안", "아리아", "시엘", "베르타", "???"]   # 카드 순서(사용자 11-24, 시엘 11-30, 베르타 12-05)
+    assert [c.name for c in roster.ROSTER] == ["Starline", "레나", "다래", "이안", "아리아", "시엘", "베르타"]   # 카드 순서(사용자 11-24, 시엘 11-30, 베르타 12-05)
     names = {n for frames, _t, _l in br.ARIA_SHEET.anims.values() for n in frames}
     assert not [n for n in names if not (ARIA_SHEET_DIR / f"{n}.png").exists()]
 
@@ -701,9 +701,9 @@ def test_choosing_other_character_swaps_the_pet(app, cfg, monkeypatch):
         ctrl.voice_changed()
         assert ctrl.window is not None and ctrl.window is not first and ctrl.window.brain.profile.idle_extra == "hairstroke"
         assert ctrl.window.tint.name() == "#f5a25d" and ctrl.picker().data.character == "아리아"
-        config.save_voice_pack("자연스러운 남성")
+        config.save_voice_pack("")
         ctrl.voice_changed()
-        assert ctrl.window is None  # 그림 없는 캐릭터(??? 실루엣) → 펫 없음
+        assert ctrl.window is None  # 기본 목소리(캐릭터 없음) → 펫 없음
     finally:
         ctrl.shutdown()
 
@@ -1521,7 +1521,7 @@ def _starline(profile=br.STARLINE, **kw):
 def test_starline_roster_english_name_gold_outline_and_frames():
     sl = roster.ROSTER[0]   # 카드 맨 앞(11-24)
     assert (sl.key, sl.name, sl.pack, sl.color, sl.outline) == ("장난스러운 남성", "Starline", "장난스러운 남성", "#3A0729", "#D8AA5E")
-    assert len(roster.ROSTER) == 8 and all(c.outline == "#FFFFFF" for c in roster.ROSTER[1:] if c is not roster.BERTA)   # 베르타도 금 외곽선(12-05)
+    assert len(roster.ROSTER) == 7 and all(c.outline == "#FFFFFF" for c in roster.ROSTER[1:] if c is not roster.BERTA)   # 베르타도 금 외곽선(12-05)
     assert sl.name.isascii() and roster.folder(sl) == "Starline"
     card = _img_of(SL_DIR / "card.png")
     assert abs(card.shape[1] / card.shape[0] - 224 / 260) < 0.005   # 손 전체 보이게(기획 11-25) — 카드 비율 그대로
@@ -1576,6 +1576,8 @@ def test_starline_lines_alerts_and_stage_lines():
 
 def test_empty_voice_pack_hidden_from_settings_and_falls_back_to_default(monkeypatch, tmp_path):
     """목소리 팩 자리만(11-24 Starline 처음): 폴더는 있지만 녹음이 없으면 설정 목록에 안 보이고, 알림·카드 미리듣기는 기본 녹음."""
+    from dataclasses import replace
+
     from mabinogi_addon import config
     from mabinogi_addon.ui import notifier
 
@@ -1585,6 +1587,9 @@ def test_empty_voice_pack_hidden_from_settings_and_falls_back_to_default(monkeyp
     (tmp_path / "빈 팩" / ".gitkeep").write_bytes(b"")
     (tmp_path / "찬 팩").mkdir()
     (tmp_path / "찬 팩" / "비바체 연장.mp3").write_bytes(b"x")
+    (tmp_path / "목록 밖 팩").mkdir()   # 캐릭터 목록에 없는 팩(노출 전 비요른 등)은 녹음이 있어도 안 보임(12-07)
+    (tmp_path / "목록 밖 팩" / "비바체 연장.mp3").write_bytes(b"x")
+    monkeypatch.setattr(roster, "ROSTER", (replace(roster.DARE, pack="빈 팩"), replace(roster.DARE, pack="찬 팩")))
     for name in ("비바체 연장.mp3", "투아림 부스트 발동 직전.mp3"):
         (tmp_path / name).write_bytes(b"x")
     monkeypatch.setattr(notifier, "SOUND_DIR", tmp_path)
@@ -2061,8 +2066,6 @@ def test_drawer_direction_starline_none_and_closes_outside(app, cfg):
     tab, cards = _drawer_tab(cfg)
     tab.open_drawer(cards["Starline"])
     assert not tab.drawer.isVisible()                       # 착장 없음 → 서랍 없음
-    tab.open_drawer(cards["???"])
-    assert not tab.drawer.isVisible()
     tab.open_drawer(cards["레나"])                            # 가운데 줄 → 오른쪽
     lena = cards["레나"].geometry()
     assert not tab.drawer.opens_left
@@ -2325,28 +2328,34 @@ def test_ciel_pack_has_recordings_and_is_chosen():
     assert {"부드러운 남성", "차분한 남성"} <= set(notifier.list_voice_packs())
 
 
-def test_natural_male_candidate_silhouette_and_pack(app, cfg, monkeypatch):
-    """자연스러운 남성: 실루엣·??? 카드(자연스러운 여성 다음), 인사 녹음 없음(투아림 녹음으로 대신)."""
+def test_natural_male_candidate_retired_and_saved_pack_moves_to_default(app, cfg, monkeypatch):
+    """자연스러운 남성(??? 후보, 예전 이안 TTS 팩) 12-07 폐기: 카드·팩 폴더·목소리 목록에 없음, 골라 뒀던 저장값은
+    기본 목소리(빈 값)로 한 번 옮겨 저장 → 알림은 기본 녹음(flat)."""
     from mabinogi_addon.ui import character_tab as ct
     from mabinogi_addon.ui import notifier
 
-    names = [c.pack for c in roster.ROSTER]
-    assert names.index("자연스러운 남성") == names.index("자연스러운 여성") + 1
-    nm = roster.by_pack("자연스러운 남성")
-    assert (nm.name, nm.known, nm.has_pet, nm.card) == (roster.UNKNOWN_NAME, False, False, "silhouette_m.png")
-    pack_dir = paths.resource_dir() / "sounds" / "자연스러운 남성"
-    assert not list(pack_dir.glob("인사*.mp3")) and len(list(pack_dir.glob("*.mp3"))) == 12   # 12-05 팩별 파티 알림 지움
-    assert notifier.greeting_path("자연스러운 남성").name == notifier.SAMPLE_FILE
-    packs = notifier.list_voice_packs()
-    assert {"부드러운 남성", "차분한 남성", "자연스러운 남성"} <= set(packs)   # 시엘 팩도 목록에(12-01 공개)
-    played = []
-    monkeypatch.setattr(ct.CharacterTab, "_play_sample", lambda self, pack: played.append(pack))
+    assert "자연스러운 남성" not in {c.pack for c in roster.ROSTER} and roster.by_pack("자연스러운 남성") is None
+    assert not (paths.resource_dir() / "sounds" / "자연스러운 남성").exists()
+    assert not list((paths.resource_dir() / "characters").glob("silhouette_*.png"))
+    assert "자연스러운 남성" not in notifier.list_voice_packs(include_empty=True)
     tab = ct.CharacterTab()
-    card = next(c for c in tab.cards if c.character is nm)
-    assert ct.card_frame(nm) is None
-    tab.preview(nm)
-    card.applied.emit(nm)
-    assert played == ["자연스러운 남성"] and config.load_voice_pack() == "자연스러운 남성"
+    assert all(c.character.known for c in tab.cards)   # ??? 카드 없음
+    local = config.LOCAL_CONFIG_PATH
+    local.write_text(json.dumps({"voice": {"pack": "자연스러운 남성", "v": config.VOICE_VERSION}}), encoding="utf-8")
+    assert config.load_voice_pack() == ""
+    assert json.loads(local.read_text(encoding="utf-8"))["voice"]["pack"] == ""   # 한 번 옮겨 저장
+    local.write_text(json.dumps({"voice": {"pack": "자연스러운 남성"}}), encoding="utf-8")   # 판 표시 없는 예전 값도
+    assert config.load_voice_pack() == ""
+    assert notifier.greeting_path("") == notifier.SOUND_DIR / notifier.SAMPLE_FILE
+
+
+def test_unreleased_character_pack_not_in_voice_list():
+    """노출 전 캐릭터 팩(비요른 '무뚝뚝한 남성', 12-07)은 폴더가 있어도 설정 목소리 목록에 없음 — 목록 = 캐릭터 목록 팩."""
+    from mabinogi_addon.ui import notifier
+    packs = notifier.list_voice_packs(include_empty=True)
+    assert "무뚝뚝한 남성" not in packs
+    assert set(packs) <= {c.pack for c in roster.playable()}
+    assert {"부드러운 남성", "차분한 남성", "자연스러운 여성"} <= set(notifier.list_voice_packs())
 
 
 def test_lena_corner_sit_loop_without_side_glance():
@@ -2392,7 +2401,6 @@ def test_silhouette_card_preview_uses_its_own_pack_not_selected_one(monkeypatch)
 
     monkeypatch.setattr(config, "load_voice_pack", lambda *a, **k: "화난 여성")
     sounds = notifier.SOUND_DIR
-    assert notifier.greeting_path("자연스러운 남성") == sounds / "자연스러운 남성" / notifier.SAMPLE_FILE
     # 자연스러운 여성 = 베르타 녹음(12-05) — 인사가 생겨 그 팩의 인사가 나옴(고른 팩 아님)
     assert notifier.greeting_path("자연스러운 여성").parent == sounds / "자연스러운 여성"
     assert notifier.greeting_path("") == sounds / notifier.SAMPLE_FILE
