@@ -1480,3 +1480,42 @@ def test_window_reads_egg_pet_loop_of_stage_set(app):
             assert all(n in w.frames for n in b._anim("eggpet")[0]) and "eggrise_94" in w.frames
         finally:
             w.close()
+
+
+# ---- 재채기(R19 — 사용자 12-06 '에취! 하는데 가린 손 양옆으로 불꽃이 펑') ------------------------------------
+def test_sneeze_is_rare_motion_in_every_set_with_fire_pieces(app):
+    """드문 기본 동작(Starline처럼 게임 밖 서 있기 3~6분에 한 번, 1바퀴, 말풍선 없음) — ♥300 프로필도. 그림은 원본 한 벌을
+    모든 알 단계 세트가 씀(세트에 없는 장은 원본). 손 양옆 불꽃(주황 조각)이 빌드에서 남음."""
+    import cv2
+    import numpy as np
+    from mabinogi_addon.image_io import imread
+    from mabinogi_addon.ui import pet_window as pw
+    for profile in (P, br.BERTA_HATCHED):
+        assert profile.rare_extra == "sneeze" and profile.rare_say is None and profile.next_map["sneeze"] == "stand"
+        assert profile.anims["sneeze"][0] == tuple(f"sneeze_{i}" for i in range(0, 96, 2)) and not profile.anims["sneeze"][2]
+    assert {p.stem for p in DIR.glob("sneeze_*.webp")} == {f"sneeze_{i}" for i in range(0, 96, 2)}
+    for stage in (0, 100, 150, 300):
+        profile = br.BERTA_HATCHED if stage >= 300 else P
+        frames = pw.load_frames("베르타", profile, stage=stage)
+        assert all(f"sneeze_{i}" in frames for i in range(0, 96, 2)), stage
+    fire = 0
+    for i in range(34, 50, 2):
+        image = imread(DIR / f"sneeze_{i}.webp", cv2.IMREAD_UNCHANGED)
+        hsv = cv2.cvtColor(np.ascontiguousarray(image[..., :3]), cv2.COLOR_BGR2HSV)
+        fire = max(fire, int(((image[..., 3] > 128) & (hsv[..., 0] >= 5) & (hsv[..., 0] <= 22)
+                              & (hsv[..., 1] > 150) & (hsv[..., 2] > 200)).sum()))
+    assert fire > 0
+
+
+def test_sneeze_plays_once_while_standing_then_stands():
+    b = _brain()
+    b._next_walk = b._next_extra = 1e9
+    b._next_rare, b._next_idle = 1.0, 1e9   # 혼잣말 차례가 가까우면 드문 동작을 미룸(RARE_DEFER)
+    t, states, says = 0.5, [], []
+    while t < 12 and not ("sneeze" in states and b.state != "sneeze"):
+        t += 0.05
+        says += [e for e in b.tick(t, False) if e[0] == "say" and e[1] == "sneeze"]
+        states.append(b.state)
+    assert "sneeze" in states and b.state == "stand" and not says   # 한 바퀴 뒤 서기(걷기는 그 뒤 차례)
+    run = sum(1 for s in states if s == "sneeze") * 0.05
+    assert run == pytest.approx(48 * br.B, abs=0.1)

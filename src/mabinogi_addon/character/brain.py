@@ -603,6 +603,7 @@ BERTA_ANIMS = {
     "stretch": (*_b("stretch", range(0, 96, 2)), False),
     "surprise": (*_b("surprise", range(0, 96, 2)), False),   # R7
     "alert": (*_b("alert", range(0, 96, 2)), False),         # R9 알림 말하기
+    "sneeze": (*_b("sneeze", range(0, 96, 2)), False),       # R19 재채기 — 가린 손 양옆 불꽃 펑(드문 동작, 사용자 12-06)
     # R10-3 살랑(사용자 12-06 '쓰다듬기는 원본으로' — 기획): 0 → 94 앞으로만 반복(94 → 0 이음), 손 떼면 그 회차를 94까지 → 서기
     "pet_in": (*_b("pet", range(0, 12, 2)), False),         # 알아채는 앞부분(0.5초) — 대사는 pet_loop부터
     "pet_loop": (*_b("pet", (*range(12, 96, 2), *range(0, 12, 2))), True),
@@ -629,10 +630,12 @@ BERTA_ANIMS.update(_talk_anims(BERTA_TALK))
 BERTA = Profile(BERTA_ANIMS,
                 {"surprise": "stand", "alert": "stand", "pet_in": "pet_loop", "pet_out": "stand", "crouch": "sit_loop",
                  "sit_notice": "sit_loop", "rise": "stand", "talk_end": "stand", "cross": "stand", "cross2": "stand",
-                 "stretch": "stand", "fly": "fly_loop", "poof": "stand", "eggpet": "eggrise", "eggrise": "stand"},
+                 "stretch": "stand", "fly": "fly_loop", "poof": "stand", "eggpet": "eggrise", "eggrise": "stand",
+                 "sneeze": "stand"},
                 ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="cross", idle_variants=("cross2", "stretch"),
                 idle_laps=(1, 1), walk_speed=BERTA_WALK_SPEED, talk_sets=BERTA_TALK, notice_holds=True,
-                scale=BERTA_V_SCALE, egg=True, pet_finish=True, egg_idle=True)
+                scale=BERTA_V_SCALE, egg=True, pet_finish=True, egg_idle=True,
+                rare_extra="sneeze")   # 게임 밖 서 있기에서 3~6분에 한 번 재채기(Starline처럼, 말풍선 없음 — 기획 12-07)
 # ♥300 부화 뒤(기획 12-05 — 새캐릭터_SD.md '알 없는 판 장 번호', stages/300 세트, scripts/build_berta_video HATCHED):
 # 끌기만 알 없는 판(hdrag). 용 날갯짓은 같은 이름 wing_*(stages/300 = F2-3 빈손 용), 연기·흐름은 알 판과 같음.
 BERTA_HATCHED = replace(BERTA, anims={
