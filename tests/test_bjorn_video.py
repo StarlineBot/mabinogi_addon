@@ -28,11 +28,11 @@ def _image(path):
 def test_stand_and_walk_frames_and_anchors(built):
     _bj, out, meta = built
     anchors = json.loads((out / "anchors.json").read_text(encoding="utf-8"))
-    for prefix in ("stand", "walk", "cross", "drag", "crouch"):
+    for prefix in ("stand", "walk", "cross", "drag", "crouch", "rise"):
         names = {p.stem for p in out.glob(f"{prefix}_*.webp")}
         assert names == {f"{prefix}_{i}" for i in range(0, 96, 2)}, prefix
         assert names <= set(anchors)
-    assert {p.stem.rsplit("_", 1)[0] for p in out.glob("*.webp")} == {"stand", "walk", "cross", "drag", "crouch"}
+    assert {p.stem.rsplit("_", 1)[0] for p in out.glob("*.webp")} == {"stand", "walk", "cross", "drag", "crouch", "rise"}
     assert meta["frameStep"] == 2 and meta == json.loads((out / "frames.json").read_text(encoding="utf-8"))
 
 
@@ -133,3 +133,20 @@ def test_crouch_sits_on_floor_and_pingpong_head_is_still(built):
     loop = [tops[i] for i in range(48, 70, 2)]
     assert max(loop) - min(loop) <= 6, loop
     assert tops[48] - tops[94] >= 10   # 한 방향(48~94)이었다면 머리가 크게 올라감
+
+
+def test_rise_joins_crouch_and_stand_and_feet_stay_on_floor(built):
+    """B6 일어나기(기획 12-07): 구석 앉기 58장 → rise 0장, rise 94장 → 서 있기 0장 이음이 JOIN_LIMIT 안(같은 카메라 영상째),
+    28~36장 뜬 발(영상 최대 약 12px)을 장마다 내려 모든 장 몸 맨 아래가 바닥 ±3 저장 px."""
+    bj, out, meta = built
+    for label in ("crouch→rise", "rise→stand"):
+        join, near = meta["loopJoin"][label]
+        assert join <= bj.JOIN_LIMIT * near, label
+    anchors = json.loads((out / "anchors.json").read_text(encoding="utf-8"))
+    bottoms = {}
+    for i in range(0, 96, 2):
+        image = _image(out / f"rise_{i}.webp")
+        rows = np.flatnonzero((image[..., 3] > 128).sum(1) >= 3)
+        bottoms[i] = rows[-1] - image.shape[0] + anchors[f"rise_{i}"][1]
+    assert all(abs(v) <= 3 for v in bottoms.values()), bottoms
+    assert anchors["rise_34"][1] - anchors["rise_0"][1] >= 5   # 뜬 장은 내림

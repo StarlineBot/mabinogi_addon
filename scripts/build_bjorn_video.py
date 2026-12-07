@@ -47,7 +47,14 @@ CLIPS = {
     # 구석 앉기(사용자 12-07 '한쪽 무릎만 바닥, 다른 무릎 위로 같은 쪽 손 걸쳐 쉬기' — 기획이 다리 줄인 판): 0~44 앉기,
     # 앉은 뒤 머리가 48~94에 서서히 올라가 한 방향 반복은 안 맞음 → 48~68 왕복(SIT_PINGPONG). 몸 맨 아래는 영상에서 바닥에 붙여 둠.
     "crouch": ("B5_구석앉기", EVEN),
+    # 일어나기(B6 — 0장 = B5 58장 무릎 앉기, 95장 = 서 있기): 0~44 일어남, 52~60 코트 털기, 72~ 서 있기.
+    # 28~36장 발이 바닥에서 최대 약 12 영상 px 뜸 → 장마다 틈만큼 내림(floor_drops).
+    "rise": ("B6_일어나기", EVEN),
 }
+FLOORED = ("rise",)          # 장마다 몸 맨 아래를 바닥(서 있기 발 줄)에 붙이는 동작
+FLOOR_Y = 1095               # 서 있기 몸 맨 아래 줄(영상 px — 알파 칸 3개 이상, STAND 1096은 상자 아래 끝)
+# 동작 사이 이음(앞 동작 장 → 뒤 동작 첫 장)이 뒤 동작 이웃 짝수 장 차 중앙값의 JOIN_LIMIT배 안인지(같은 카메라 영상째 비교)
+JOINS = {"crouch→rise": ("crouch", 58, "rise", 0), "rise→stand": ("rise", 94, "stand", 0)}
 SIT_PINGPONG = (48, 68)      # 앉아 있기 왕복(베르타 R14 SIT_LOOP 왕복과 같은 방식)
 RISE_FROM = 58               # 일어나기 B6 시작 그림 = B5 58장(비요른_영상시작_무릎앉기.png) — 앱은 왕복 중 이 장에서 넘어감
 LOOPS = ("stand", "walk")    # 끝 → 처음 반복
@@ -118,6 +125,23 @@ def face_shift(frames: list[np.ndarray], indices) -> dict[int, tuple[int, int]]:
     return out
 
 
+def floor_drops(frames: list[np.ndarray], indices) -> dict[int, float]:
+    """장마다 내릴 양(영상 px) = 바닥 줄 − 몸 맨 아래(뜬 만큼, 0 이상), 이웃 장 중앙값으로 튐 줄임."""
+    gaps = []
+    for i in indices:
+        rows = np.flatnonzero((frames[i][..., 3] > 128).sum(1) >= 3)
+        gaps.append(max(0.0, float(FLOOR_Y - rows[-1])))
+    gaps = np.array(gaps)
+    return {i: float(np.median(gaps[max(0, j - 1):j + 2])) for j, i in enumerate(indices)}
+
+
+def _diff(a: np.ndarray, b: np.ndarray) -> float:
+    def grey(im):
+        al = im[..., 3:4].astype(np.float32) / 255
+        return im[..., :3].astype(np.float32) * al + 128 * (1 - al)
+    return float(np.abs(grey(a) - grey(b)).mean())
+
+
 def build(out=None) -> dict:
     dest = out or OUT
     dest.mkdir(parents=True, exist_ok=True)
@@ -127,8 +151,10 @@ def build(out=None) -> dict:
     step = 0.0
     grab: list[float] = []
     faces: dict[str, list[int]] = {}
+    keyed: dict[str, list[np.ndarray]] = {}
     for prefix, (folder, indices) in CLIPS.items():
         frames = [key(f) for f in read_video(folder)]
+        keyed[prefix] = frames
         if prefix in LOOPS:
             join, near = loop_join(frames, indices[0], indices[-1])
             assert join <= JOIN_LIMIT * near, f"{prefix} 반복 이음 {join:.2f} > 이웃 {near:.2f} × {JOIN_LIMIT}"
@@ -140,6 +166,8 @@ def build(out=None) -> dict:
         if prefix == "walk":
             step = walk_step(frames)
         shift = face_shift(frames, indices) if prefix == "drag" else {}
+        if prefix in FLOORED:
+            shift = {i: (0, d) for i, d in floor_drops(frames, indices).items()}
         box = union([frames[i] for i in indices])
         ax, ay = (-v for v in rel(STAND, box, K))
         for i in indices:
@@ -151,6 +179,12 @@ def build(out=None) -> dict:
             gx, gy = rel(GRAB, box, K)
             grab = [round(float(ref[0] + gx), 1), round(float(ref[1] + gy), 1)]
             faces = {str(i): list(v) for i, v in shift.items()}
+    for label, (pa, ia, pb, ib) in JOINS.items():
+        frames = keyed[pb]
+        near = float(np.median([_diff(frames[i], frames[i + 2]) for i in range(0, 94, 2)]))
+        join = _diff(keyed[pa][ia], frames[ib])
+        assert join <= JOIN_LIMIT * near, f"{label} 이음 {join:.2f} > 이웃 {near:.2f} × {JOIN_LIMIT}"
+        joins[label] = [round(join, 2), round(near, 2)]
     half, up, below = 0.0, 0.0, 0.0
     for name, image in made.items():
         h, w = image.shape[:2]
