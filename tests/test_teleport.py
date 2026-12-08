@@ -129,14 +129,14 @@ def test_lena_air_falls_and_lands_without_dropped_line():
 
 def test_teleport_comes_when_due_only_while_roaming_and_quiet():
     b = _brain(br.STARLINE)
-    assert br.TELEPORT_GAP == (180.0, 360.0) and 180.0 <= b._next_tp <= 360.0   # 3~6분에 한 번(사용자 12-08)
+    assert 300.0 <= b._next_tp <= 600.0                              # 5~10분에 한 번
     b._next_walk = b._next_extra = b._next_idle = b._next_rare = 10_000.0
     b._next_tp = 5.0
     b._bubble_until = 6.0                                            # 말풍선이 떠 있으면 기다림
     _run(b, 0.0, 5.5)
     assert b.state == "stand"
     t, _ = _run(b, 5.5, 6.2)
-    assert b.state == "tp_out" and b._next_tp >= t + br.TELEPORT_GAP[0] - 10.0
+    assert b.state == "tp_out" and b._next_tp >= t + 290.0
     g = _brain(br.STARLINE)                                          # 게임 중(구석 가기)엔 안 함
     g._next_walk = g._next_extra = g._next_idle = g._next_rare = 10_000.0
     g._next_tp = 3.0

@@ -64,7 +64,7 @@ TP_FRAMES = tuple(range(8, 58, 2))
 TP_FRAME = 1 / 12
 TP_LEN = len(TP_FRAMES) * TP_FRAME                 # 효과 한 번 ≈2.1초
 TP_SWAP_T = TP_FRAMES.index(24) * TP_FRAME          # 가장 밝은 장(24) — 출발은 여기서 숨김, 도착은 여기서 보임
-TELEPORT_GAP = (180.0, 360.0)                       # 순간이동 간격(초, 무작위 — 3~6분, 사용자 12-08)
+TELEPORT_GAP = (300.0, 600.0)                       # 순간이동 간격(초, 무작위 — 5~10분)
 TP_AIR_CHANCE = 0.4                                 # 공중에 나타날 확률
 TP_AIR = (0.4, 1.1)                                 # 공중 높이 = 그리는 서기 키(FIGURE_H × 배율) × 이 범위
 TP_FLOAT_SPEED = 70.0                               # Starline 둥실 내려오기(논리 px/초)
