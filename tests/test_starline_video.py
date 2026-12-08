@@ -215,7 +215,7 @@ def test_landing_drawn_at_stand_size():
     assert frames.draw_scale == meta["drawScale"]
     w = pw.PetWindow(br.Brain(br.Floor(0, 1600, 700), profile=SB), frames, "#3A0729")
     try:
-        floor = pw.WIN_H - pw.FOOT
+        floor = w._wh - w._foot   # 창 높이는 순간이동 효과에 맞춰 커질 수 있음(12-08) — 그 창의 바닥
         for name in ("stand_0", "land_29", "land_12"):
             rect = w._rect(name)
             a = _read(name)

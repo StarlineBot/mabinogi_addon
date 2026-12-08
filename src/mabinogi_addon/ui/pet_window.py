@@ -36,6 +36,7 @@ MAX_SCALE = 1.2              # 캐릭터 그리기 배율(Profile.scale — Star
 SCALE_CAP = 1.5              # 그리기 배율 상한(베르타 1.28 — 서 있기 상자 585, 창은 frames.json extent로 키움)
 WIN_H = round(brain_mod.FIGURE_H * MAX_SCALE) + BUBBLE_H + 40
 FOOT = 6                     # 창 아래에서 발 밑까지
+TELEPORT_DIR = paths.resource_dir() / "effects" / "teleport"   # 순간이동 효과(scripts/build_teleport_effect)
 BUBBLE_SECONDS = 4.5
 MORE_SECONDS = 30.0          # 여러 줄 대사(▼ — 누르면 다음 줄)는 이만큼 떠 있음(퀘스트 8절, 지나도 다음에 누르면 이어서)
 NOTE_PX = 11                 # 퀘스트 진행 글(말풍선 아래 작은 회색 글)
@@ -417,10 +418,89 @@ class PetWindow(QWidget):
 
     def _window_size(self) -> tuple[int, int]:
         extent = getattr(self.frames, "extra", {}).get("extent")
-        if not extent:
-            return WIN_W, WIN_H
-        k = self._k()
-        return max(WIN_W, math.ceil(2 * extent[0] * k) + 20), max(WIN_H, math.ceil(extent[1] * k) + self._foot + 10)
+        w, h = WIN_W, WIN_H
+        if extent:
+            k = self._k()
+            w, h = max(w, math.ceil(2 * extent[0] * k) + 20), max(h, math.ceil(extent[1] * k) + self._foot + 10)
+        tp = self._tp_box()
+        if tp is not None:   # 순간이동 효과가 창 안에 다 들어오게(창은 입력을 받지 않아 넓혀도 클릭은 그대로)
+            half, up = tp
+            w, h = max(w, math.ceil(2 * half) + 10), max(h, math.ceil(up) + self._foot + 10)
+        return w, h
+
+    # ---- 순간이동 '뿅'(기획 12-08 P2, 사용자 12-08 알파로) ---------------------------------------------
+    def _tp_meta(self) -> dict | None:
+        """효과 meta.json(빌드 scripts/build_teleport_effect) — 순간이동하는 캐릭터만, 한 번 읽음."""
+        if self.brain.profile.teleport is None:
+            return None
+        if getattr(self, "_tp_meta_cache", None) is None:
+            import json
+            try:
+                self._tp_meta_cache = json.loads((TELEPORT_DIR / "meta.json").read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                self._tp_meta_cache = {}
+        return self._tp_meta_cache or None
+
+    def _tp_scale(self) -> float:
+        """효과 저장 px → 화면 논리 px(구름 지름 = 서기 키 × TP_CLOUD_H)."""
+        meta = self._tp_meta() or {"cloud": 1}
+        stand_h = brain_mod.FIGURE_H * min(SCALE_CAP, self.brain.profile.scale)
+        return brain_mod.TP_CLOUD_H * stand_h / meta["cloud"]
+
+    def _tp_box(self) -> tuple[float, float] | None:
+        """효과가 차지하는 (가로 절반, 발 위로 높이) 논리 px — 창 크기용."""
+        meta = self._tp_meta()
+        if meta is None:
+            return None
+        k = self._tp_scale()
+        (cx, cy), (w, _h) = meta["centre"], meta["size"]
+        stand_h = brain_mod.FIGURE_H * min(SCALE_CAP, self.brain.profile.scale)
+        return max(cx, w - cx) * k, brain_mod.TP_CLOUD_Y * stand_h + cy * k
+
+    def _tp_image(self, name: str) -> QImage | None:
+        """효과 장을 화면 크기로 한 번만 줄여 둠(25장 — 다 해도 작음)."""
+        cache = self.__dict__.setdefault("_tp_cache", {})
+        if name in cache:
+            return cache[name]
+        image = None
+        colour = self.brain.profile.teleport[0] if self.brain.profile.teleport else None
+        path = TELEPORT_DIR / str(colour) / f"{name}.webp"
+        if colour and path.is_file():
+            import cv2
+
+            from .. import image_io
+            data = image_io.imread(path, cv2.IMREAD_UNCHANGED)
+            if data is not None and data.ndim == 3 and data.shape[2] == 4:
+                h, w = data.shape[:2]
+                raw = QImage(data.data, w, h, w * 4, QImage.Format.Format_ARGB32).copy()
+                dpr = max(1.0, self.devicePixelRatioF())
+                k = self._tp_scale() * dpr
+                image = raw.scaled(round(w * k), round(h * k), Qt.AspectRatioMode.IgnoreAspectRatio,
+                                   Qt.TransformationMode.SmoothTransformation)
+                image.setDevicePixelRatio(dpr)
+        cache[name] = image
+        return image
+
+    def _tp_key(self, now: float):
+        fx = self.brain.teleport_fx(now)
+        return (fx[0], round(fx[1]), round(fx[2]), self.brain.teleport_hidden(now)) if fx else None
+
+    def _paint_teleport(self, p: QPainter, now: float) -> None:
+        """순간이동 효과 — 캐릭터 위에 알파로 얹음(구름 가운데 = 효과가 시작된 발 자리 위 서기 키 × TP_CLOUD_Y)."""
+        fx = self.brain.teleport_fx(now)
+        meta = self._tp_meta()
+        if fx is None or meta is None:
+            return
+        image = self._tp_image(fx[0])
+        if image is None:
+            return
+        _name, dx, dy = fx
+        k = self._tp_scale()
+        cx, cy = meta["centre"]
+        stand_h = brain_mod.FIGURE_H * min(SCALE_CAP, self.brain.profile.scale)
+        foot_x, foot_y = self._ww / 2 + dx, self._wh - self._foot + dy
+        w, h = image.width() / image.devicePixelRatio(), image.height() / image.devicePixelRatio()
+        p.drawImage(QRectF(foot_x - cx * k, foot_y - brain_mod.TP_CLOUD_Y * stand_h - cy * k, w, h), image)
 
     def _setup_extra(self) -> None:
         """베르타: 끌기 잡는 자리(알 위)·알 발치 자리·알이 갈 수 있는 거리(창 안)를 화면 px로 넘김."""
@@ -586,7 +666,8 @@ class PetWindow(QWidget):
                  round(self.brain.float_offset(now)), None if self._bubble else self.marks.index(now),
                  (egg.frame(now), round(egg.x), egg.facing_left, round(self.brain.pos[1]), round(egg.tilt(now)),
                   round(egg.height(now)))
-                 if egg is not None and egg.visible else None)
+                 if egg is not None and egg.visible else None,
+                 self._tp_key(now))
         if shown != self._shown or self.brain.zzz():
             self._shown = shown
             self.update()
@@ -877,7 +958,10 @@ class PetWindow(QWidget):
         egg_front = self._egg_in_front()
         if not egg_front:
             self._paint_egg(p, now)
-        if image is not None:
+        if image is not None and self.brain.teleport_hidden(now):   # 순간이동으로 사라진 동안 — 효과만
+            self._sprite = QRectF()
+            self._paint_teleport(p, now)
+        elif image is not None:
             lift = self.brain.float_offset(now)   # 레나 앉아 떠 있기(마법) — 그림·클릭 판정 같이 위로
             self._sprite = self._rect(name).translated(0, lift)
             for layer, opacity in self.layers(now):
@@ -897,6 +981,7 @@ class PetWindow(QWidget):
             if egg_front:
                 self._paint_egg(p, now)
             self._paint_smoke(p, now)
+            self._paint_teleport(p, now)
             rect = self._sprite
             if self.brain.zzz():
                 self._paint_zzz(p, rect, now)
@@ -904,7 +989,7 @@ class PetWindow(QWidget):
         if self._bubble:
             self._mark_rect = QRectF()
             self._paint_bubble(p, self._bubble[0], self.bubble_shown(now))
-        elif self.marks.kind is not None and image is not None:
+        elif self.marks.kind is not None and image is not None and not self.brain.teleport_hidden(now):
             self._mark_rect = self.marks.paint(p, self._mark_tail(name), now)
         p.end()
 

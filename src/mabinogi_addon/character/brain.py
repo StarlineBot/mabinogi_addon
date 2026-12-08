@@ -57,6 +57,20 @@ IDLE_LINE = (240.0, 480.0)  # 혼잣말 간격(초) — 몇 분에 한 번
 # 드문 기본 동작(기획 11-25 — 아리아 기지개·레나 마법 펑·Starline 재채기): 게임 밖 서 있기에서만 3~6분에 한 번, 1바퀴.
 # 혼잣말·대기 동작과 겹치면 다음 차례로 미룸. 숫자는 설정(character.idle.rareGap)으로 바꿀 수 있음
 RARE_GAP = (180.0, 360.0)
+# 순간이동 '뿅'(기획 12-08 P2 — docs/characters/assets/공용/요청/P2_뿅/요청.md, 사용자 12-08 알파로 얹음): 돌아다니다 가끔 그 자리에서
+# 뿅(가장 밝은 장에서 사라짐) → 같은 화면 무작위 자리에 뿅(가장 밝은 장에서 나타남). 효과 그림은 assets/effects/teleport(빌드
+# scripts/build_teleport_effect — 12fps 8~56장, swap 24). 공중에 나타나면 Profile.teleport 방식대로(Starline 둥실·레나 떨어짐).
+TP_FRAMES = tuple(range(8, 58, 2))
+TP_FRAME = 1 / 12
+TP_LEN = len(TP_FRAMES) * TP_FRAME                 # 효과 한 번 ≈2.1초
+TP_SWAP_T = TP_FRAMES.index(24) * TP_FRAME          # 가장 밝은 장(24) — 출발은 여기서 숨김, 도착은 여기서 보임
+TELEPORT_GAP = (300.0, 600.0)                       # 순간이동 간격(초, 무작위 — 5~10분)
+TP_AIR_CHANCE = 0.4                                 # 공중에 나타날 확률
+TP_AIR = (0.4, 1.1)                                 # 공중 높이 = 그리는 서기 키(FIGURE_H × 배율) × 이 범위
+TP_FLOAT_SPEED = 70.0                               # Starline 둥실 내려오기(논리 px/초)
+TP_CLOUD_H = 1.1                                    # 그리는 구름 지름 = 서기 키 × 이 값(사용자 확인 렌더 12-08)
+TP_CLOUD_Y = 0.6                                    # 구름 가운데 = 발 위 서기 키 × 이 값
+TELEPORTING = ("tp_out", "tp_in", "tp_float")       # 순간이동 중(누르기·끌기 안 받음)
 RARE_DEFER = 30.0          # 혼잣말이 곧 나올 차례면 이만큼 미룸
 # 다래 엎드려 자기(기획 11-25 정정 — '구석에서는 자주 보이게'): 구석에 앉아 있는 동안 3~6분에 한 번 엎드려
 # 20~40초 숨쉬다 다시 앉음(설정 character.idle.sleepGap·sleepHold)
@@ -189,6 +203,7 @@ class Profile:
     warm_idle: tuple[str, ...] = ()
     warm: bool = False
     cool: tuple | None = None             # (anims, idle_variants) — 문턱 넘기 전 것
+    teleport: tuple[str, str] | None = None   # 순간이동(효과 색 assets/effects/teleport/<색>, 공중 등장 'float' 둥실·'fall' 떨어짐)
     scale: float = 1.0                    # 그리기 배율(사용자 11-24 B안 — 얼굴 크기 맞춤: Starline 1.15·레나 0.95). 그림 파일은 그대로
 
     @property
@@ -362,6 +377,7 @@ STARLINE_ANIMS = {
 }
 STARLINE_TALK = ({**talk_set(), "end1": "talk_end1_0", "end2": "talk_end2_0"},)
 STARLINE_ANIMS.update(_talk_anims(STARLINE_TALK))
+STARLINE_ANIMS.update({k: STARLINE_ANIMS["stand"] for k in TELEPORTING})   # 순간이동 중 보이는 동안은 서 있기 그림
 STARLINE = Profile(STARLINE_ANIMS,
                    {"surprise": "stand", "land": "stand", "pet_in": "pet_loop", "pet_out": "stand", "alert": "stand",
                     "crouch": "sit_loop", "sit_notice": "sit_loop", "rise": "stand", "talk_end": "stand",
@@ -371,7 +387,7 @@ STARLINE = Profile(STARLINE_ANIMS,
                    idle_variants=("laugh", "chin", "rampage", "tidy", "tidy2"),
                    idle_laps=(1, 1),   # 대기 불꽃·웃음(새 영상 11-28)·턱괴기 셋 중 무작위
                    click_talks=True, walk_speed=STARLINE_WALK_SPEED, talk_sets=STARLINE_TALK, scale=STARLINE_SCALE,
-                   rare_extra="sneeze", rare_say=(22, "sneeze"), notice_holds=True,
+                   rare_extra="sneeze", rare_say=(22, "sneeze"), notice_holds=True, teleport=("gold", "float"),
                    # 힘 폭주 대사(사용자 11-30): 0.07초/자 — 2번 장(0.2초)에서 시작하면 '라고'(19자 뒤)가 15번 장(표정 풀림 15~17)
                    idle_say={"rampage": (2, "rampage")},
                    sit_settle=(STARLINE_SIT_DROP, 1.5))
@@ -455,6 +471,7 @@ LENA_V_ANIMS = {
 }
 LENA_V_TALK = ({**talk_set(), "end1": "talk_end1_0", "end2": "talk_end2_0"},)
 LENA_V_ANIMS.update(_talk_anims(LENA_V_TALK))
+LENA_V_ANIMS.update({k: LENA_V_ANIMS["stand"] for k in TELEPORTING})
 LENA = Profile(LENA_V_ANIMS,
                {"surprise": "stand", "land": "stand", "pet_in": "pet_loop", "pet_out": "stand", "alert": "stand",
                 "crouch": "sit_loop", "sit_notice": "sit_loop", "rise": "stand", "talk_end": "stand", "magic": "stand",
@@ -462,7 +479,7 @@ LENA = Profile(LENA_V_ANIMS,
                ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="tidy", idle_variants=("spell",), idle_laps=(1, 1),
                click_talks=True, walk_speed=LENA_V_WALK_SPEED,
                talk_sets=LENA_V_TALK, scale=LENA_V_SCALE, sit_float=(14.0, 3.0, 2.4, 0.4), rare_extra="magic",
-               notice_holds=True)
+               notice_holds=True, teleport=("red", "fall"))
 # 아리아 영상판(기획 11-29 — docs/status.md 아리아 '원본크기', scripts/build_aria_video): 원본크기 30장 0.1초, 그리기 배율은
 # Starline·다래·레나와 같은 화면 px/저장 px. 걷기: 디딘 발 가운데가 장마다 약 11.1 저장 px 뒤로(Starline 같은 잼 19.2).
 ARIA_STAND_H = 409   # 서 있기 상자 키(둘레 투명 여백판, 기획 11-29 — 그림 키는 391 그대로)
@@ -850,6 +867,10 @@ class Brain:
     _edge: tuple[float, float] | None = None   # 끌어서 정한 구석이 없을 때 이번 게임에 앉을 화면 끝
     egg: egg_mod.Egg | None = None    # 따라다니는 알(Profile.egg — 베르타)
     wing_feet: dict = field(default_factory=dict)   # 베르타 날갯짓 장 → 발이 놓는 자리보다 아래인 만큼(화면 px, 창이 frames.json wingFeet로 넣음)
+    _next_tp: float = 0.0             # 다음 순간이동 시각(Profile.teleport — 0 = 아직 안 정함)
+    _tp_dest: tuple[float, float] | None = None   # 순간이동 도착 자리(발)
+    _tp_fx: tuple[float, float, float] | None = None   # 지금 효과 (시작 시각, 발 x, 발 y) — 캐릭터가 떨어져도 효과는 그 자리
+    _tp_fall: bool = False            # 순간이동 공중 등장으로 떨어지는 중(레나 — 착지 때 dropped 대사 없음)
     _smoke_dy: float = 0.0            # 착지 펑 뒤 서기로 발을 바닥에 붙인 만큼 — 연기는 착지 자리에 그대로(창이 위로 옮겨 그림)
     egg_pet_loop: tuple = EGG_PET_LOOP     # 앉아서 알 쓰다듬기 반복 구간(창이 세트 frames.json eggPetLoop로 넣음)
     grab_target: tuple[float, float] | None = None   # 끌기 잡는 자리(펫 발 기준 — 베르타 알 위, 창이 넣음)
@@ -1221,6 +1242,8 @@ class Brain:
             self._schedule_extra(now)
         if self.profile.rare_extra and self._next_rare == 0.0:
             self._next_rare = now + self.rng.uniform(*self.profile.rare_gap)
+        if self.profile.teleport and self._next_tp == 0.0:
+            self._next_tp = now + self.rng.uniform(*TELEPORT_GAP)
         if game_front != self._front:
             self._front, self._front_since = game_front, now
         if self._front and self._game_front:
@@ -1287,8 +1310,12 @@ class Brain:
             self.pos = (self.pos[0], y)
             if y >= self.floor.y:
                 self._go("land", now)
-                if not self._front:   # 게임 중엔 대사 없음(게임 중 놓기는 예전처럼 조용히)
-                    events.append(("say", "dropped"))
+                if not self._front and not self._tp_fall:   # 게임 중엔 대사 없음(게임 중 놓기는 예전처럼 조용히)·순간이동
+                    events.append(("say", "dropped"))       # 공중 등장으로 떨어진 착지도 없음(나타날 때 teleport_air — 12-08)
+                self._tp_fall = False
+            return events
+        if self.state in TELEPORTING:
+            self._tick_teleport(now, dt, events)
             return events
         if self.state in TALKING and self.state != "talk_end" and now >= self._talk_until:
             self._go("talk_end", now)  # 글자가 다 나옴 → 입 다묾 잠시
@@ -1392,6 +1419,8 @@ class Brain:
                     self._go("crouch", now)
                 else:
                     self._walk_to(self.home(), now)
+            elif self._teleport_due(now):
+                self._start_teleport(now)
             elif now >= self._next_walk:
                 self._walk_to((self._roam_x(), self.floor.y), now)
             elif self.state == "stand" and rare and now >= self._next_rare > 0:
@@ -1418,6 +1447,70 @@ class Brain:
             if self.state in STANDING or quiet or self.state == "sidesit_loop":
                 events.append(("say", "idle"))
         return events
+
+    # ---- 순간이동 '뿅'(기획 12-08 P2) -------------------------------------------------------------
+    def _teleport_due(self, now: float) -> bool:
+        """돌아다니는 중 순간이동 차례 — 게임·보스 구석 오가기 아님, 말풍선이 떠 있지 않을 때(대사 중 사라지지 않게)."""
+        return (self.profile.teleport is not None and not self._front and self._goal != "corner" and self.egg is None
+                and now >= self._next_tp > 0 and now >= self._bubble_until)
+
+    def _start_teleport(self, now: float) -> None:
+        """그 자리에 뿅 → 가장 밝은 장에서 사라짐 → 효과가 끝나면 도착 자리(같은 바닥 무작위 x, 가끔 공중)에 뿅."""
+        self._next_tp = now + self.rng.uniform(*TELEPORT_GAP)
+        x = self._roam_x()
+        lift = 0.0
+        if self.rng.random() < TP_AIR_CHANCE:
+            lift = self.rng.uniform(*TP_AIR) * FIGURE_H * self.profile.scale
+        self._tp_dest = (x, self.floor.y - lift)
+        self._target = None
+        self._tp_fx = (now, *self.pos)
+        self._go("tp_out", now)
+
+    def _tick_teleport(self, now: float, dt: float, events: list) -> None:
+        t = now - self._t0
+        if self.state == "tp_out":
+            if t >= TP_LEN:   # 출발 효과 끝 → 도착 자리에서 다시 뿅
+                self.pos = self._tp_dest or self.pos
+                self.facing_left = self.rng.random() < 0.5
+                self._tp_fx = (now, *self.pos)
+                self._go("tp_in", now)
+            return
+        if self.state == "tp_in":
+            air = self.pos[1] < self.floor.y - 1
+            if air and t >= TP_SWAP_T:   # 공중에 나타남 → 대사 한 줄 + Starline 둥실·레나 떨어짐(효과는 나타난 자리에 계속)
+                events.append(("say", "teleport_air"))
+                if self.profile.teleport and self.profile.teleport[1] == "fall":
+                    self._vy, self._tp_fall = 0.0, True
+                    self._go("fall", now)
+                else:
+                    self._go("tp_float", now)
+            elif not air and t >= TP_LEN:
+                self._go("stand", now)
+                self._schedule_walk(now)
+            return
+        y = min(self.floor.y, self.pos[1] + TP_FLOAT_SPEED * dt)   # tp_float — 서 있는 그림 그대로 천천히 바닥까지
+        self.pos = (self.pos[0], y)
+        if y >= self.floor.y:
+            self._go("stand", now)
+            self._schedule_walk(now)
+
+    def teleport_hidden(self, now: float) -> bool:
+        """순간이동으로 캐릭터를 안 그리는 동안(출발 가장 밝은 장부터 ~ 도착 가장 밝은 장 전)."""
+        if self.state == "tp_out":
+            return now - self._t0 >= TP_SWAP_T
+        return self.state == "tp_in" and now - self._t0 < TP_SWAP_T
+
+    def teleport_fx(self, now: float) -> tuple[str, float, float] | None:
+        """지금 얹을 효과 장(tp_<원본 장>)과 지금 발 자리 기준 효과 자리(dx, dy) — 없으면 None."""
+        if self._tp_fx is None:
+            return None
+        t0, x, y = self._tp_fx
+        k = int((now - t0) / TP_FRAME)
+        if k < 0 or k >= len(TP_FRAMES):
+            if self.state not in ("tp_out", "tp_in"):
+                self._tp_fx = None
+            return None
+        return f"tp_{TP_FRAMES[k]}", x - self.pos[0], y - self.pos[1]
 
     def _near(self, point: tuple[float, float]) -> bool:
         return math.dist(self.pos, point) < 2.0
@@ -1456,6 +1549,8 @@ class Brain:
             return []
         events: list[tuple] = []
         self._cursor = (x, y)
+        if not self._dragging and self.state in TELEPORTING:
+            return []   # 순간이동 중엔 안 잡힘(사라진 동안·둥실 내려오는 몇 초)
         if not self._dragging and math.dist(self._press, (x, y)) >= DRAG_START:
             self._dragging = True
             # 베르타(사용자 12-05): 알을 불러들이며 기다리지 않고 바로 끌기 그림 — 따로 그린 알은 drag 동안 숨고 R12 그림 속 알이 품으로.
@@ -1528,6 +1623,8 @@ class Brain:
             return []
         self._press = None
         events: list[tuple] = []
+        if not self._dragging and self.state in TELEPORTING:
+            return events   # 순간이동 중 클릭은 받지 않음
         if self._dragging:
             self._dragging = False
             self._target = None

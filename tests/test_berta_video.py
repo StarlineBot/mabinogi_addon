@@ -530,7 +530,13 @@ def test_other_windows_keep_default_size(app):
         b = br.Brain(br.Floor(0, 1000, 700), rng=random.Random(1), profile=profile)
         w = pw.PetWindow(b, pw.load_frames(folder, profile), "#888888")
         try:
-            assert (w.width(), w.height()) == (pw.WIN_W, pw.WIN_H) and b.egg is None and b.grab_target is None
+            if profile.teleport is None:
+                assert (w.width(), w.height()) == (pw.WIN_W, pw.WIN_H)
+            else:   # Starline: 순간이동 효과(12-08)만큼만 넓힘 — 용·알 몫 아님
+                half, up = w._tp_box()
+                assert (w.width(), w.height()) == (max(pw.WIN_W, math.ceil(2 * half) + 10),
+                                                   max(pw.WIN_H, math.ceil(up) + w._foot + 10))
+            assert b.egg is None and b.grab_target is None
         finally:
             w.close()
 
