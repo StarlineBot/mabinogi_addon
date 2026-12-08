@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from . import motions, quests
-from .affinity import QUEST_KINDS, STAGES, Affinity
+from .affinity import STAGES, Affinity
 
 TEST_KINDS = ("offer", "progress", "done")
 TEST_STAGES = STAGES[1:]
@@ -62,11 +62,11 @@ def arrange(raw, folder: str, stage: int, kind: str) -> dict:
     a.cleared, a.value = i - 1, stage - 1
     a.taken, a.progress, a.progress_day = kind != "offer", {}, ""
     quest = quests.of(folder, stage)
-    if stage == STAGES[1]:
-        filled = {"offer": (), "progress": QUEST_KINDS[:1], "done": QUEST_KINDS}[kind]
-        a.quest = {k: {"last": "", "run": a.rules.quest_days, "done": True} for k in filled}
+    if stage == STAGES[1]:   # 첫 퀘스트 — 하루 할 일을 다 한 날 0·1·2일
+        days = {"offer": 0, "progress": 1, "done": a.rules.quest_days}[kind]
+        a.quest = {"days": days, "day": "", "today": []}
     else:
-        a.quest = {k: {"last": "", "run": a.rules.quest_days, "done": True} for k in QUEST_KINDS}
+        a.quest = {"days": a.rules.quest_days, "day": "", "today": []}
         goals = quest.goals if quest is not None else ()
         if len(goals) == 1 and kind == "progress":   # 칸 하나짜리 — 한 번 센 상태(1/5)
             a.progress = {goals[0][0]: 1}

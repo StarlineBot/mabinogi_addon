@@ -65,12 +65,10 @@ def test_stops_at_24_until_quest_and_49_after():
     a = _a(value=23)
     a.action("click", 0, DAY)
     a.action("click", 600, DAY)
-    assert a.value == 24 and a.stage == 0 and a.quest_text().startswith("퀘스트: 2일 연속")
+    assert a.value == 24 and a.stage == 0 and a.quest_text().startswith("오늘 할 일 — 0/2일 채움")
     for d in (DAY, NEXT):
         a.petted(1000, d)
         a.poked(2000, d)
-        for _ in range(30):
-            a.corner_minute(d)
     assert a.cleared == 0 and a.value == 24 and a.quest_complete()   # 다 채워도 저절로 끝나지 않음(8절 — 노란 ? 눌러 받기)
     assert a.take() and a.claim()
     assert a.cleared == 1 and a.value == 25 and a.stage == 25        # 받기 → 구간 오름
@@ -80,25 +78,35 @@ def test_stops_at_24_until_quest_and_49_after():
     assert b.value == 49 and b.stage == 25            # 50 퀘스트 아직 없음 → 49에서 멈춤
 
 
-def test_quest_25_needs_two_consecutive_days_of_all_three():
+def test_first_quest_counts_days_with_pet_and_click_not_consecutive():
     a = _a()
+    assert a.quest_text(today=DAY) == "오늘 할 일 — 0/2일 채움\n☐ 쓰다듬기  ☐ 찔러 보기(캐릭터 누르기)"
     a.petted(0, DAY)
-    a.poked(0, DAY)
-    for _ in range(29):
-        a.corner_minute(DAY)                          # 29분 — 같이 게임하기 아직
-    assert a.quest_text() == "퀘스트: 2일 연속 — 쓰다듬기 1/2 · 찔러 보기 1/2 · 같이 게임하기 0/2"
-    a.petted(0, NEXT2)                                # 하루 건너뜀 → 다시 1
-    assert a.quest_run("pet") == 1
-    a.petted(0, "2026-11-27")
-    a.poked(0, NEXT2)
-    a.poked(0, "2026-11-27")
-    assert a.cleared == 0
-    for d in (NEXT2, "2026-11-27"):
-        for _ in range(30):
-            a.corner_minute(d)
-    assert a.cleared == 0 and all(a.quest[k]["done"] for k in aff.QUEST_KINDS)
-    a.petted(0, "2026-11-29")                         # 다 채운 뒤엔 끊겨도 그대로
-    assert a.quest_run("pet") == 2 and a.quest_complete()
+    for _ in range(60):
+        a.corner_minute(DAY)                          # 같이 게임하기는 조건 아님(8-4절)
+    assert a.first_days() == 0 and a.quest_text(today=DAY) == "오늘 할 일 — 0/2일 채움\n✓ 쓰다듬기  ☐ 찔러 보기(캐릭터 누르기)"
+    a.poked(0, NEXT)                                  # 다른 날 찔러 보기만 → 그날 0일(어제 쓰다듬기와 안 합침)
+    assert a.first_days() == 0 and a.first_today(NEXT) == ("click",)
+    a.petted(0, NEXT)                                 # 같은 날 둘 다 → 1일
+    assert a.first_days() == 1 and a.quest_text(today=NEXT) == "오늘 몫 끝 — 다른 날 한 번 더(1/2일)"
+    a.petted(0, NEXT)
+    a.poked(0, NEXT)                                  # 같은 날 또 해도 그대로
+    assert a.first_days() == 1 and not a.quest_complete()
+    a.poked(0, "2026-11-30")                          # 며칠 건너뛰어도 됨(연속 아님)
+    a.petted(0, "2026-11-30")
+    assert a.first_days() == 2 and a.quest_complete() and a.cleared == 0
+    assert a.quest_text(today="2026-11-30") == "다 채웠어요 — 2/2일"
+    b = aff.Affinity.load(a.to_dict())
+    assert b.first_days() == 2 and b.quest_complete()
+
+
+def test_first_quest_old_save_moves_to_days():
+    old = {"pet": {"last": DAY, "run": 2, "done": True}, "click": {"done": True}, "game": {"last": DAY, "run": 1}}
+    assert aff.Affinity.load({"rules": 2, "value": 24, "quest": old}).quest_complete()           # 둘 다 끝 → 완료
+    one = {"pet": {"last": DAY, "run": 1}, "click": {"done": True}, "game": {"done": True}}
+    b = aff.Affinity.load({"rules": 2, "value": 24, "quest": one})
+    assert b.first_days() == 1 and not b.quest_complete()                            # 작은 쪽 연속 날 → 채운 날
+    assert aff.Affinity.load({"rules": 2, "value": 24, "quest": {"pet": {"run": 1}}}).first_days() == 0
 
 
 def test_decay_after_three_days_floor_is_cleared_stage():

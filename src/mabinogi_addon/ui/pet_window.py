@@ -401,6 +401,7 @@ class PetWindow(QWidget):
         self._mark_rect = QRectF()
         self._bubble_rect = QRectF()  # 마지막으로 그린 말풍선(퀘스트 대화 중 누르면 다음 줄)
         self._sprite = QRectF()
+        self._egg_hold = False        # 알을 누른 채(끌기 없음 — 놓을 때까지 움직임·놓기 무시, 8-6절)
         self._shown = None            # 마지막으로 그린 것(프레임·위치·말풍선) — 같으면 다시 안 그림(CPU)
         self._cur_name: str | None = None
         self._scaled: OrderedDict[str, QImage] = OrderedDict()   # 화면 크기로 줄인 장(그때그때 읽는 캐릭터는 최근 것만)
@@ -1002,8 +1003,12 @@ class PetWindow(QWidget):
                                    int(Qt.TextFlag.TextWordWrap | Qt.AlignmentFlag.AlignLeft), text)
         note_font = QFont(self.font())
         note_font.setPixelSize(NOTE_PX)
-        note_h = QFontMetricsF(note_font).height() + 3 if self._note else 0.0
-        note_w = QFontMetricsF(note_font).horizontalAdvance(self._note) if self._note else 0.0
+        # 진행 목록은 여러 줄(줄바꿈) — 줄마다 그리고 넓으면 접는다
+        note_box = QFontMetricsF(note_font).boundingRect(QRectF(0, 0, WIN_W - 40, 400),
+                                                         int(Qt.TextFlag.TextWordWrap | Qt.AlignmentFlag.AlignLeft),
+                                                         self._note) if self._note else QRectF()
+        note_h = note_box.height() + 3 if self._note else 0.0
+        note_w = note_box.width()
         more_w = 12.0 if self._more else 0.0
         w, h = max(box.width() + more_w, note_w) + 22, box.height() + 14 + note_h
         head = self._sprite.top() if not self._sprite.isNull() else BUBBLE_H
@@ -1043,7 +1048,7 @@ class PetWindow(QWidget):
             p.setFont(note_font)
             p.setPen(QColor(NOTE_COLOR))
             p.drawText(QRectF(inner.left(), inner.bottom() + 3, inner.width() + 1, note_h),
-                       int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop), self._note)
+                       int(Qt.TextFlag.TextWordWrap | Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop), self._note)
 
     # ---- 마우스(캐릭터 위만) ------------------------------------------------------------------
     def _on_figure(self, pos) -> bool:
@@ -1071,15 +1076,29 @@ class PetWindow(QWidget):
                 and self._bubble_rect.contains(event.position())):
             self.events.emit([("quest_click", "bubble")])   # 퀘스트 대화 중 말풍선 누름 → 다음 줄(클릭 모션·찔러 보기 없음, 12-04)
             return
+        if event.button() == Qt.MouseButton.LeftButton and not self._on_figure(event.position()) \
+                and self._on_egg(event.position()):
+            self._egg_hold = self.brain.egg.poke(self._clock())   # 알 누르기 → 톡톡(끌기·찔러 보기·점수 없음, 8-6절)
+            self.update()
+            if self._egg_hold:
+                self.events.emit([("egg_click",)])   # 베르타 300 '아무거나 만지기'만 셈
+            return
         if event.button() != Qt.MouseButton.LeftButton or not self._on_figure(event.position()):
             event.ignore()
             return
         g = event.globalPosition()
         self.brain.press(self._clock(), g.x(), g.y())
 
+    def _on_egg(self, pos) -> bool:
+        """마우스가 누르기·쓰다듬기를 받는 알 위(부화 전·보일 때만)."""
+        egg = self.brain.egg
+        return egg is not None and egg.touchable() and self.egg_rect().contains(pos)
+
     def mouseMoveEvent(self, event) -> None:  # noqa: N802
         now = self._clock()
         g = event.globalPosition()
+        if self._egg_hold:
+            return   # 알은 끌리지 않음
         if event.buttons() & Qt.MouseButton.LeftButton:
             events = self.brain.move(now, g.x(), g.y())
             if ("drag_start",) in events:
@@ -1091,11 +1110,21 @@ class PetWindow(QWidget):
             on_head = (self._on_figure(pos) or self._sprite.contains(pos)) and \
                 pos.y() < self._sprite.top() + self._sprite.height() * 0.4
             events = self.brain.hover(now, g.x(), on_head)
+            egg = self.brain.egg
+            if egg is not None:
+                if not on_head and self._on_egg(pos):
+                    events = events + egg.rub(now, g.x())   # 알 쓰다듬기(베르타 200 egg_pet 칸)
+                    self.update()
+                else:
+                    egg.rub_reset()
         if events:
             self.events.emit(events)
 
     def mouseReleaseEvent(self, event) -> None:  # noqa: N802
         if event.button() != Qt.MouseButton.LeftButton:
+            return
+        if self._egg_hold:
+            self._egg_hold = False
             return
         self._keep_head_on_release()
         self._release_shift()

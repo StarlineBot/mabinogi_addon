@@ -16,12 +16,13 @@ from mabinogi_addon.character import lines as ln
 from mabinogi_addon.character import outfits, quests
 from tests.test_quests_more import KEY, _controller, app, cfg, video150  # noqa: F401 — 픽스처
 
-SPEC = {("베르타", 100): ("베르타의 편한 하루", ("app_day", 3), "knit"),
-        ("베르타", 200): ("알에게 온기 나눠 주기", ("pet", 4), None),
-        ("베르타", 300): ("함께 맞이하는 날", ("erinn_night", 5), "gold_gown"),
-        ("비요른", 150): ("비요른의 경계 근무", ("voice_alert", 5), "shirt"),
-        ("비요른", 200): ("손을 떼지 마라", ("pet", 3), None),
-        ("비요른", 300): ("북부 대공의 예우", ("late_night", 5), "formal")}
+SPEC = {("베르타", 100): ("베르타의 편한 하루", (("app_day", 3),), "knit"),
+        ("베르타", 200): ("알에게 온기 나눠 주기", (("egg_pet", 5),), None),
+        ("베르타", 300): ("용족의 연회 준비", (("any_touch", 5),), "gold_gown"),
+        ("비요른", 150): ("비요른의 경계 근무", (("voice_alert", 5),), "shirt"),
+        ("비요른", 200): ("손을 떼지 마라", (("pet", 5), ("click", 5)), None),
+        ("비요른", 300): ("북부 대공의 예우", (("late_night", 5),), "formal")}
+OFFER_LINES = {("베르타", 300): 4}   # 30자 안으로 나눈 줄(12-08)
 
 
 def _lines(folder):
@@ -30,22 +31,22 @@ def _lines(folder):
 
 @pytest.mark.parametrize(("folder", "stage"), list(SPEC))
 def test_quest_data_and_lines(folder, stage):
-    title, goal, outfit = SPEC[(folder, stage)]
+    title, goals, outfit = SPEC[(folder, stage)]
     quest = quests.QUESTS[folder][stage]
-    assert (quest.title, quest.goals, quest.outfit) == (title, (goal,), outfit)
+    assert (quest.title, quest.goals, quest.outfit) == (title, goals, outfit)
     assert quest.picture is None and quest.memory == ""   # 완료 그림 아직 없음
-    assert goal[0] in quests.GOAL_KINDS and stage in aff.stages_for(folder)
+    assert all(kind in quests.GOAL_KINDS for kind, _ in goals) and stage in aff.stages_for(folder)
     data = _lines(folder)
     for situation in ("quest_offer", "quest_progress", "quest_thanks"):
         group = [line for line in data.lines[situation] if line.stage == stage]
         assert len(group) == 1, situation
         assert all(0 < len(t) <= ln.MAX_CHARS for t in (group[0].text, *group[0].more)), situation
     offer = [line for line in data.lines["quest_offer"] if line.stage == stage][0]
-    assert len(offer.more) == 2                                    # 받기 첫 줄들 세 줄(대사집)
+    assert len(offer.more) == OFFER_LINES.get((folder, stage), 3) - 1   # 받기 첫 줄들(대사집)
     thanks = [line for line in data.lines["quest_thanks"] if line.stage == stage][0]
     if outfit:
         assert outfits.find(folder, outfit).level == stage
-        assert quest.reveal_after == 1 <= len(thanks.more)         # 첫 줄 뒤 옷, 남은 줄 있음
+        assert 1 <= quest.reveal_after <= len(thanks.more)         # 옷 뒤에도 남은 줄
         assert (paths.resource_dir() / "characters" / outfits.asset(folder, outfit, "card.png")).exists()
         assert not quests.ready(folder, quest) and quests.of(folder, stage) is None   # SD 전
     else:
@@ -72,8 +73,7 @@ def test_berta_49_then_50_quest_then_stops_at_99_without_mark():
     _grow(a)
     assert a.value == 49 and quests.state(a, "베르타") == "offer"   # 50 퀘스트(공통 2일 연속)
     assert a.take()
-    for kind in aff.QUEST_KINDS:
-        a.quest[kind] = {"last": "", "run": 2, "done": True}
+    a.quest = {"days": 2, "day": "", "today": []}      # 서로 다른 날 2일 채움(8-4절)
     assert a.claim() and a.stage == 50
     _grow(a)
     assert a.value == 99 and a.at_ceiling() and a.next_stage() == 100
@@ -118,3 +118,107 @@ def test_controller_offer_then_claim_reveals_outfit_after_first_line(app, cfg, m
     finally:
         ctrl.window = None
         ctrl.shutdown()
+
+
+# ---- 퀘스트별 하루 제한(8-5절)·75 구간 퀘스트 없이 열림(8-7절) ----------------------------------------------
+@pytest.mark.parametrize(("key", "folder", "stage", "daily", "days"),
+                         [("비요른", "비요른", 150, 2, 3), ("화난 여성", "레나", 50, 3, 2)])
+def test_voice_alert_daily_limit_per_quest(key, folder, stage, daily, days):
+    quest = quests.QUESTS[folder][stage]
+    assert quest.daily_limit("voice_alert") == daily and quests.DAILY_GOALS.get("voice_alert") is None
+    a = aff.Affinity.load({"rules": 2, "value": stage - 1, "cleared": aff.stages_for(key).index(stage) - 1}, key=key)
+    a.take()
+    used = []
+    for day in ("2026-12-08", "2026-12-09", "2026-12-10"):
+        n = sum(a.count("voice_alert", quest.goals, day, daily=quest.daily_limit("voice_alert")) for _ in range(5))
+        used.append(n)
+        if a.quest_complete(quest.goals):
+            break
+    assert used[0] == daily and len(used) == days and a.quest_complete(quest.goals)   # 같은 날 넘치면 안 셈 → 다음 날 이어서
+    b = aff.Affinity.load({"rules": 2, "value": stage - 1, "cleared": aff.stages_for(key).index(stage) - 1}, key=key)
+    b.take()
+    for _ in range(daily):
+        b.count("voice_alert", quest.goals, "2026-12-08", daily=daily)
+    name = "비요른" if folder == "비요른" else "레나"
+    assert quests.goal_lines(b, quest, name, "2026-12-08") == [
+        f"{name} 목소리로 버프 알림 받기(하루 {daily}번까지) {daily}/5 ({5 - daily}번 남음) · 오늘 몫 끝"]
+
+
+def test_berta_200_counts_egg_pet_not_head_pet():
+    quest = quests.QUESTS["베르타"][200]
+    assert quest.goals == (("egg_pet", 5),) and quest.daily_limit("egg_pet") == 2
+    a = aff.Affinity.load({"rules": 2, "value": 199, "cleared": 2}, key="베르타")
+    a.take()
+    assert not a.count("pet", quest.goals, "2026-12-08", daily=quest.daily_limit("pet"))   # 머리 쓰다듬기는 안 셈
+    got = [a.count("egg_pet", quest.goals, d, daily=2) for d in ("2026-12-08",) * 3 + ("2026-12-09",) * 3]
+    assert got == [True, True, False, True, True, False] and not a.quest_complete(quest.goals)   # 하루 2번 → 4/5
+    assert a.count("egg_pet", quest.goals, "2026-12-11", daily=2) and a.quest_complete(quest.goals)   # 3일째 끝
+    assert quests.goal_lines(aff.Affinity.load({"rules": 2, "value": 199, "cleared": 2, "taken": True}, key="베르타"),
+                             quest, "베르타", "2026-12-08") == ["알 쓰다듬기(하루 2번까지) 0/5 (5번 남음)"]
+
+
+def test_stage_75_opens_without_quest_and_stops_at_149():
+    a = aff.Affinity.load({"rules": 2, "value": 74, "cleared": 2}, key="조용한 여성")   # 0.67.0에서 74에 멈춘 저장값
+    assert a.stage == 50 and not a.at_ceiling() and quests.state(a, "다래") is None    # 75엔 ! 없음
+    a._roll("2026-12-08")
+    assert a._add(1) == 1 and a.value == 75 and a.stage == 75 and a.cleared == 3       # 다음에 오를 때 바로 열림
+    for _ in range(20):
+        a.day = ""
+        a._roll(f"2026-12-{_ + 9:02d}")
+        a._add(10)
+    assert a.value == 149 and a.at_ceiling() and a.next_stage() == 150                 # 150 퀘스트 앞에서 멈춤
+    assert quests.state(a, "다래") is None or quests.of("다래", 150) is not None        # 옷 SD 없으면 ! 없음(ready)
+    b = aff.Affinity.load({"rules": 2, "value": 140, "cleared": 2}, key="화난 여성")
+    assert b.cleared == 3 and b.stage == 75                                            # 이미 넘은 값은 읽을 때 열림
+
+
+def _days(a, n, start=1):
+    for day in range(start, start + n):
+        a._roll(f"2026-11-{day:02d}")
+        a._add(10)
+
+
+def test_starline_first_quest_then_50_75_open_and_stops_at_149():
+    a = aff.Affinity.load({"rules": 2, "value": 0}, key="장난스러운 남성")
+    assert quests.of("Starline", 25) is quests.FIRST
+    _days(a, 5)
+    assert a.value == 24 and a.at_ceiling() and quests.state(a, "Starline") == "offer"   # 25 첫 퀘스트는 그대로
+    assert a.take()
+    a.quest = {"days": 2, "day": "", "today": []}
+    assert a.claim() and a.stage == 25
+    stages = []
+    for day in range(6, 26):
+        _days(a, 1, day)
+        stages.append(a.stage)
+    assert {50, 75} <= set(stages) and a.value == 149 and a.stage == 75 and a.ceiling() == 149   # 150은 퀘스트 없어 막힘
+    assert quests.state(a, "Starline") is None and quests.of("Starline", 150) is None
+    old = aff.Affinity.load({"rules": 2, "value": 49, "cleared": 1}, key="장난스러운 남성")   # 0.67.0에서 49에 멈춘 저장값
+    old._roll("2026-12-08")
+    assert old._add(1) == 1 and old.stage == 50                                         # 다음 오름부터 이어서
+    assert aff.Affinity.load({"rules": 2, "value": 99, "cleared": 1}, key="베르타").ceiling() == 99   # 베르타·비요른 막힘 그대로
+    assert aff.Affinity.load({"rules": 2, "value": 149}, key="비요른").ceiling() == 149
+
+
+def test_berta_300_any_touch_once_a_day_and_bjorn_200_each_goal_once_a_day():
+    berta = quests.QUESTS["베르타"][300]
+    a = aff.Affinity.load({"rules": 2, "value": 299, "cleared": 3}, key="베르타")
+    a.take()
+    for day in ("2026-12-01", "2026-12-02", "2026-12-04", "2026-12-07"):   # 하루 건너뛰어도 이어짐
+        assert a.count("any_touch", berta.goals, day, daily=berta.daily_limit("any_touch"))
+        assert not a.count("any_touch", berta.goals, day, daily=berta.daily_limit("any_touch"))   # 같은 날 두 번째(알 누르기 등)
+    assert not a.quest_complete(berta.goals)
+    assert quests.goal_lines(a, berta, "베르타", "2026-12-07") == [
+        "쓰다듬기 또는 찔러 보기 또는 알 만지기(하루 1번) 4/5 (1번 남음) · 오늘 몫 끝"]
+    assert a.count("any_touch", berta.goals, "2026-12-09", daily=1) and a.quest_complete(berta.goals)
+    bjorn = quests.QUESTS["비요른"][200]
+    b = aff.Affinity.load({"rules": 2, "value": 199, "cleared": 1}, key="비요른")
+    b.take()
+    for i in range(5):
+        day = f"2026-12-{i + 1:02d}"
+        got = [b.count(k, bjorn.goals, day, daily=bjorn.daily_limit(k)) for k in ("pet", "pet", "click", "click")]
+        assert got == [True, False, True, False]                                       # 칸마다 하루 1(공통 pet 2번보다 먼저)
+        assert b.quest_complete(bjorn.goals) == (i == 4)
+    c = aff.Affinity.load({"rules": 2, "value": 199, "cleared": 1, "taken": True}, key="비요른")
+    c.count("pet", bjorn.goals, "2026-12-01", daily=1)
+    assert quests.goal_lines(c, bjorn, "비요른", "2026-12-01") == [
+        "쓰다듬기(하루 1번) 1/5 (4번 남음) · 오늘 몫 끝", "찔러 보기(캐릭터 누르기) (하루 1번) 0/5 (5번 남음)"]

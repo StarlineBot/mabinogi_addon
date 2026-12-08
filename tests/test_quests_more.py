@@ -60,7 +60,8 @@ def test_quest_data_lines_progress_outfit_picture(folder, stage):
     assert target == TARGETS[(folder, stage)] and kind in quests.GOAL_KINDS
     assert f"{quest.label(folder)} {a.quest_count(quest.goals)[0]}/{target}" == f"{quest.title} 0/{target}"   # 진행 글
     if quests.ready(folder, quest):
-        assert quests.progress_text(a, folder, folder) == f"{quest.title} 0/{target}"
+        label = quests.daily_label(kind, folder, quest.daily_limit(kind))
+        assert quests.progress_text(a, folder, folder) == f"{label} 0/{target} ({target}번 남음)"   # 8-4절
     reader = QImageReader(str(paths.resource_dir() / quest.picture))
     assert (reader.size().width(), reader.size().height()) == (2432, 1368)  # 완료 그림(16:9)
     assert quest.memory
@@ -153,7 +154,7 @@ def test_controller_counts_aria_pet_lena_voice_ian_day_dare_erinn(app, cfg, monk
         assert ctrl.affinity.progress == {}                             # 받기 전엔 안 셈
         ctrl._on_events([("quest_click",)])                             # ! 받기 — 첫 줄 + 진행 글
         assert ctrl.affinity.taken and fake.said[-1] == "저기, 잠깐 숨 좀 돌리고 있어?"
-        assert fake.notes[-1] == "아리아와 여유롭게 시간 보내기 0/3"
+        assert fake.notes[-1] == "쓰다듬기(하루 2번까지) 0/3 (3번 남음)"
         for _ in range(3):
             ctrl.affinity.last_action = -1e18
             ctrl._on_events([("pet_done",)])

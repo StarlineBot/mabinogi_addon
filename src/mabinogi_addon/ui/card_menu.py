@@ -167,9 +167,22 @@ class BubblePanel(SidePanel):
         font.setPixelSize(13)
         box = QFontMetricsF(font).boundingRect(QRectF(0, 0, BUBBLE_W - 40, 400),
                                                int(Qt.TextFlag.TextWordWrap), text)
-        height = round(box.height() + 30 + (18 if note else 0))
+        height = round(box.height() + 30 + self._note_h())
         self.place(card, BUBBLE_W, height, animate=not self.isVisible() or self.card is not card)
         self.update()
+
+    def _note_font(self) -> QFont:
+        small = QFont(self.font())
+        small.setPixelSize(11)
+        return small
+
+    def _note_h(self) -> float:
+        """진행 목록(여러 줄, 넓으면 접음) 높이 + 위 간격 — 없으면 0."""
+        if not self.note:
+            return 0.0
+        box = QFontMetricsF(self._note_font()).boundingRect(QRectF(0, 0, BUBBLE_W - 40, 400),
+                                                            int(Qt.TextFlag.TextWordWrap), self.note)
+        return box.height() + 4
 
     def paintEvent(self, _event) -> None:  # noqa: N802
         p = QPainter(self)
@@ -197,7 +210,8 @@ class BubblePanel(SidePanel):
         font.setPixelSize(13)
         p.setFont(font)
         p.setPen(QColor("#2b2d33"))
-        inner = body.adjusted(12, 9, -12, -9 - (18 if self.note else 0))
+        note_h = self._note_h()
+        inner = body.adjusted(12, 9, -12, -9 - note_h)
         p.drawText(inner, int(Qt.TextFlag.TextWordWrap | Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop), self.text)
         if self.more:
             tri = QPainterPath()
@@ -210,12 +224,10 @@ class BubblePanel(SidePanel):
             p.setBrush(self.tint)
             p.drawPath(tri)
         if self.note:
-            small = QFont(self.font())
-            small.setPixelSize(11)
-            p.setFont(small)
+            p.setFont(self._note_font())
             p.setPen(QColor("#8a8f98"))
-            p.drawText(QRectF(inner.left(), inner.bottom() + 3, inner.width(), 16),
-                       int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop), self.note)
+            p.drawText(QRectF(inner.left(), inner.bottom() + 4, inner.width() + 1, note_h),
+                       int(Qt.TextFlag.TextWordWrap | Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop), self.note)
         p.end()
 
     def mouseReleaseEvent(self, event) -> None:  # noqa: N802
