@@ -17,7 +17,7 @@ from mabinogi_addon.character import outfits, quests
 from tests.test_quests_more import KEY, _controller, app, cfg, video150  # noqa: F401 — 픽스처
 
 SPEC = {("베르타", 100): ("베르타의 편한 하루", ("app_day", 3), "knit"),
-        ("베르타", 200): ("알에게 온기 나눠 주기", ("pet", 4), None),
+        ("베르타", 200): ("알에게 온기 나눠 주기", ("egg_pet", 4), None),
         ("베르타", 300): ("함께 맞이하는 날", ("erinn_night", 5), "gold_gown"),
         ("비요른", 150): ("비요른의 경계 근무", ("voice_alert", 5), "shirt"),
         ("비요른", 200): ("손을 떼지 마라", ("pet", 3), None),
@@ -72,8 +72,7 @@ def test_berta_49_then_50_quest_then_stops_at_99_without_mark():
     _grow(a)
     assert a.value == 49 and quests.state(a, "베르타") == "offer"   # 50 퀘스트(공통 2일 연속)
     assert a.take()
-    for kind in aff.QUEST_KINDS:
-        a.quest[kind] = {"last": "", "run": 2, "done": True}
+    a.quest = {"days": 2, "day": "", "today": []}      # 서로 다른 날 2일 채움(8-4절)
     assert a.claim() and a.stage == 50
     _grow(a)
     assert a.value == 99 and a.at_ceiling() and a.next_stage() == 100
@@ -118,3 +117,66 @@ def test_controller_offer_then_claim_reveals_outfit_after_first_line(app, cfg, m
     finally:
         ctrl.window = None
         ctrl.shutdown()
+
+
+# ---- 퀘스트별 하루 제한(8-5절)·75 구간 퀘스트 없이 열림(8-7절) ----------------------------------------------
+@pytest.mark.parametrize(("key", "folder", "stage", "daily", "days"),
+                         [("비요른", "비요른", 150, 2, 3), ("화난 여성", "레나", 50, 3, 2)])
+def test_voice_alert_daily_limit_per_quest(key, folder, stage, daily, days):
+    quest = quests.QUESTS[folder][stage]
+    assert quest.daily_limit("voice_alert") == daily and quests.DAILY_GOALS.get("voice_alert") is None
+    a = aff.Affinity.load({"rules": 2, "value": stage - 1, "cleared": aff.stages_for(key).index(stage) - 1}, key=key)
+    a.take()
+    used = []
+    for day in ("2026-12-08", "2026-12-09", "2026-12-10"):
+        n = sum(a.count("voice_alert", quest.goals, day, daily=quest.daily_limit("voice_alert")) for _ in range(5))
+        used.append(n)
+        if a.quest_complete(quest.goals):
+            break
+    assert used[0] == daily and len(used) == days and a.quest_complete(quest.goals)   # 같은 날 넘치면 안 셈 → 다음 날 이어서
+    b = aff.Affinity.load({"rules": 2, "value": stage - 1, "cleared": aff.stages_for(key).index(stage) - 1}, key=key)
+    b.take()
+    for _ in range(daily):
+        b.count("voice_alert", quest.goals, "2026-12-08", daily=daily)
+    name = "비요른" if folder == "비요른" else "레나"
+    assert quests.goal_lines(b, quest, name, "2026-12-08") == [
+        f"{name} 목소리로 버프 알림 받기(하루 {daily}번까지) {daily}/5 ({5 - daily}번 남음) · 오늘 몫 끝"]
+
+
+def test_berta_200_counts_egg_pet_not_head_pet():
+    quest = quests.QUESTS["베르타"][200]
+    assert quest.goals == (("egg_pet", 4),) and quest.daily_limit("egg_pet") == 2
+    a = aff.Affinity.load({"rules": 2, "value": 199, "cleared": 2}, key="베르타")
+    a.take()
+    assert not a.count("pet", quest.goals, "2026-12-08", daily=quest.daily_limit("pet"))   # 머리 쓰다듬기는 안 셈
+    got = [a.count("egg_pet", quest.goals, d, daily=2) for d in ("2026-12-08",) * 3 + ("2026-12-09",) * 3]
+    assert got == [True, True, False, True, True, False] and a.quest_complete(quest.goals)
+    assert quests.goal_lines(aff.Affinity.load({"rules": 2, "value": 199, "cleared": 2, "taken": True}, key="베르타"),
+                             quest, "베르타", "2026-12-08") == ["알 쓰다듬기(하루 2번까지) 0/4 (4번 남음)"]
+
+
+def test_stage_75_opens_without_quest_and_stops_at_149():
+    a = aff.Affinity.load({"rules": 2, "value": 74, "cleared": 2}, key="조용한 여성")   # 0.67.0에서 74에 멈춘 저장값
+    assert a.stage == 50 and not a.at_ceiling() and quests.state(a, "다래") is None    # 75엔 ! 없음
+    a._roll("2026-12-08")
+    assert a._add(1) == 1 and a.value == 75 and a.stage == 75 and a.cleared == 3       # 다음에 오를 때 바로 열림
+    for _ in range(20):
+        a.day = ""
+        a._roll(f"2026-12-{_ + 9:02d}")
+        a._add(10)
+    assert a.value == 149 and a.at_ceiling() and a.next_stage() == 150                 # 150 퀘스트 앞에서 멈춤
+    assert quests.state(a, "다래") is None or quests.of("다래", 150) is not None        # 옷 SD 없으면 ! 없음(ready)
+    b = aff.Affinity.load({"rules": 2, "value": 140, "cleared": 2}, key="화난 여성")
+    assert b.cleared == 3 and b.stage == 75                                            # 이미 넘은 값은 읽을 때 열림
+
+
+def test_starline_has_no_quests_and_climbs_to_max():
+    a = aff.Affinity.load({"rules": 2, "value": 0}, key="장난스러운 남성")
+    assert a.ceiling() == 150 and quests.of("Starline", 25) is None
+    stages = []
+    for day in range(16):
+        a._roll(f"2026-11-{day + 1:02d}")
+        a._add(10)
+        stages.append(a.stage)
+    assert a.value == 150 and a.stage == 150 and quests.state(a, "Starline") is None
+    assert {25, 50, 75, 150} <= set(stages)

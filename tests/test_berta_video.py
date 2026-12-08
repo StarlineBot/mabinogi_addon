@@ -554,7 +554,7 @@ def test_other_characters_keep_150(key):
     a = af.Affinity.load({"rules": 2, "value": 999, "cleared": 9}, key=key)
     assert a.stages == af.STAGES == (0, 25, 50, 75, 150) and a.value == 150 and a.max_value == af.MAX_VALUE
     a = af.Affinity.load({"rules": 2, "value": 60, "cleared": 2}, key=key)
-    assert a.stage == 50 and a.ceiling() == 74
+    assert a.stage == 50 and a.ceiling() == (150 if key == "장난스러운 남성" else 149)   # 75 퀘스트 없음·Starline 퀘스트 없음(8-7절)
     assert af.Affinity.load({"rules": 2, "value": 60, "cleared": 2}).to_dict() == a.to_dict()
 
 
@@ -1645,3 +1645,72 @@ def test_sneeze_plays_once_while_standing_then_stands():
     assert "sneeze" in states and b.state == "stand" and not says   # 한 바퀴 뒤 서기(걷기는 그 뒤 차례)
     run = sum(1 for s in states if s == "sneeze") * 0.05
     assert run == pytest.approx(48 * br.B, abs=0.1)
+
+
+# ---- 알 누르기·쓰다듬기(사용자 12-08, 8-6절) ----------------------------------------------------------
+def _rub(egg, t0, x0, width=30, turns=8, step=0.1):
+    events, t, x = [], t0, x0
+    for i in range(turns * 2):
+        x = x0 + (width if i % 2 == 0 else 0)
+        t += step
+        events += egg.rub(t, x)
+    return events, t
+
+
+def test_egg_poke_wobbles_and_rub_sways_then_done():
+    from mabinogi_addon.character import egg as eg
+    e = eg.Egg(x=100.0)
+    assert e.poke(10.0) and e.tilt(10.1) != 0 and e.tilt(10.01 + eg.WOBBLE_TIME) == 0   # 누르기 → 톡톡 한 번
+    events, t = _rub(e, 20.0, 100.0, turns=3)
+    assert events == [] and e.petting(t) and e.tilt(t + 0.4) != 0                     # 문지르는 동안 살랑
+    done = []
+    while t < 20.0 + eg.EGG_PET_TIME + 2 and not done:
+        t += 0.1
+        done = e.rub(t, 100.0 + (15 if int(t * 10) % 2 else 0))
+    assert done == [("egg_pet_done",)] and not e.petting(t + 0.01)                     # 끝까지 → 칸 하나 + 톡톡
+    e2 = eg.Egg(x=0.0)
+    _, t = _rub(e2, 0.0, 0.0, turns=3)
+    assert e2.petting(t) and not e2.petting(t + eg.EGG_RUB_STOP + 0.1)                 # 손 떼면 끝까지 아님
+    assert e2.rub(t + 5, 0.0) == [] and not e2.petting(t + 5)
+    for hidden in ({"visible": False}, {"kind": "baby"}):                               # 숨김·부화 뒤엔 없음
+        e3 = eg.Egg(x=0.0, **hidden)
+        assert not e3.poke(1.0) and _rub(e3, 0.0, 0.0)[0] == [] and e3.tilt(0.5) == 0
+
+
+def test_window_egg_press_pokes_without_drag_and_hover_rub_emits(app):
+    from PySide6.QtCore import QEvent, QPointF, Qt
+    from PySide6.QtGui import QMouseEvent
+    from mabinogi_addon.ui import pet_window as pw
+    b = _brain()
+    w = pw.PetWindow(b, pw.load_frames("베르타", P), "#6B7A2E")
+    clock = [50.0]
+    w._clock = lambda: clock[0]
+    got = []
+    w.events.connect(got.extend)
+    try:
+        b.egg.x = b.pos[0] + b.egg.spot
+        w.step()
+        rect = w.egg_rect()
+        center = rect.center()
+        assert w._on_egg(center) and not w._on_figure(center)
+
+        def ev(kind, pos, buttons):
+            g = w.mapToGlobal(pos.toPoint())
+            button = Qt.MouseButton.LeftButton if kind != QEvent.Type.MouseMove else Qt.MouseButton.NoButton
+            return QMouseEvent(kind, pos, QPointF(g), button, buttons, Qt.KeyboardModifier.NoModifier)
+        state, pos0 = b.state, tuple(b.pos)
+        w.mousePressEvent(ev(QEvent.Type.MouseButtonPress, center, Qt.MouseButton.LeftButton))
+        assert w._egg_hold and b.egg.tilt(clock[0] + 0.1) != 0
+        w.mouseMoveEvent(ev(QEvent.Type.MouseMove, center + QPointF(80, -60), Qt.MouseButton.LeftButton))
+        w.mouseReleaseEvent(ev(QEvent.Type.MouseButtonRelease, center + QPointF(80, -60), Qt.MouseButton.NoButton))
+        assert b.state == state and tuple(b.pos) == pos0 and not w._egg_hold                # 끌기 안 됨
+        assert all(e[0] not in ("drag_start", "click", "poke") for e in got)
+        for i in range(80):
+            clock[0] += 0.08
+            dx = 8 if i % 2 == 0 else -8
+            w.mouseMoveEvent(ev(QEvent.Type.MouseMove, center + QPointF(dx, 0), Qt.MouseButton.NoButton))
+        assert ("egg_pet_done",) in got and not any(e[0] in ("pet_done", "doze_pet") for e in got)
+        b.egg.visible = False
+        assert not w._on_egg(center)
+    finally:
+        w.close()

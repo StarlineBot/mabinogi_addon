@@ -60,6 +60,14 @@ WOBBLE_GAP = (6.0, 12.0)   # ♥50부터 서 있는 알이 톡톡 흔들리는 �
 WOBBLE_TIME = 0.6          # 한 번 흔들림 길이(톡·톡 두 번)
 WOBBLE_DEG = 7.0           # 가장 크게 기울 때(도, 바닥 가운데 기준)
 WALKING = ("walk",)
+# 알 누르기·쓰다듬기(사용자 12-08, 8-6절 — 새 영상 없이 기울기로): 누르면 톡톡, 알 위를 좌우로 문지르면 살랑, 끝까지 하면 톡톡.
+EGG_RUB_MIN = 10.0         # 한 번 돌아설 때 지난 방향으로 움직인 폭(논리 px — 알은 머리보다 작음)
+EGG_RUB_REVERSALS = 3      # 이만큼 돌아서면 쓰다듬기 시작
+EGG_RUB_WINDOW = 2.0
+EGG_RUB_STOP = 0.9         # 이만큼 안 문지르면 손 뗀 것(끝까지 안 함)
+EGG_PET_TIME = 2.5         # 문지르기를 이만큼 이어 하면 끝까지(egg_pet 칸 하나)
+SWAY_DEG = 4.0             # 문지르는 동안 좌우 살랑(도)
+SWAY_PERIOD = 1.6
 
 
 @dataclass
@@ -85,6 +93,12 @@ class Egg:
     wobble: bool = False           # ♥50부터 서 있을 때 가끔 톡톡(알일 때만)
     _next_wobble: float = 0.0
     _wobble_t0: float | None = None
+    _rub_x: float | None = None
+    _rub_dir: int = 0
+    _rub_from: float = 0.0
+    _rub_turns: list = field(default_factory=list)
+    _pet_t0: float | None = None   # 알 쓰다듬기 시작(문지르는 중)
+    _last_rub: float = 0.0
     hop: tuple = HOP               # 뜀 고리 장(알 단계 세트마다 — frames.json eggHop, 창이 덮어씀)
     history: list = field(default_factory=list)   # 테스트·진단용(쓰지 않으면 비어 있음)
 
@@ -95,13 +109,69 @@ class Egg:
         return self.alt + BABY_BOB * math.sin(2 * math.pi * now / BABY_BOB_PERIOD)
 
     def tilt(self, now: float) -> float:
-        """지금 기울기(도) — 톡톡 흔들리는 동안만 0이 아님(그림 없이 창이 바닥 가운데를 축으로 돌려 그림)."""
-        if self._wobble_t0 is None:
-            return 0.0
-        t = now - self._wobble_t0
-        if not 0.0 <= t < WOBBLE_TIME:
-            return 0.0
-        return WOBBLE_DEG * math.sin(4 * math.pi * t / WOBBLE_TIME) * (1 - t / WOBBLE_TIME)
+        """지금 기울기(도) — 톡톡 흔들리는 동안·쓰다듬는 동안만 0이 아님(그림 없이 창이 바닥 가운데를 축으로 돌려 그림)."""
+        t = now - self._wobble_t0 if self._wobble_t0 is not None else -1.0
+        if 0.0 <= t < WOBBLE_TIME:
+            return WOBBLE_DEG * math.sin(4 * math.pi * t / WOBBLE_TIME) * (1 - t / WOBBLE_TIME)
+        if self.petting(now):
+            return SWAY_DEG * math.sin(2 * math.pi * (now - self._pet_t0) / SWAY_PERIOD)
+        return 0.0
+
+    # ---- 누르기·쓰다듬기(8-6절) -------------------------------------------------------------------
+    def touchable(self) -> bool:
+        """누르기·쓰다듬기를 받는 알 — 보이고 부화 전(새끼 용·숨김 동안은 아님)."""
+        return self.visible and self.kind == "egg"
+
+    def poke(self, now: float) -> bool:
+        """알을 누름 → 톡톡 한 번(끌기 없음). 받았으면 True."""
+        if not self.touchable():
+            return False
+        self._wobble_t0 = now
+        return True
+
+    def petting(self, now: float) -> bool:
+        """지금 문지르는 중(손 뗀 지 EGG_RUB_STOP 안)."""
+        return self._pet_t0 is not None and now - self._last_rub <= EGG_RUB_STOP
+
+    def rub_reset(self) -> None:
+        """손이 알을 벗어남 — 왕복 셈을 처음부터(쓰다듬기는 EGG_RUB_STOP 뒤 저절로 끝)."""
+        self._rub_x, self._rub_dir, self._rub_turns = None, 0, []
+
+    def rub(self, now: float, x: float) -> list[tuple]:
+        """누르지 않은 채 알 위를 움직임(x = 화면 가로). 좌우로 EGG_RUB_REVERSALS번 돌아서면 쓰다듬기 시작,
+        EGG_PET_TIME 이어 하면 끝까지 → 톡톡 + [("egg_pet_done",)]. 호감도·첫 퀘스트와 따로(베르타 200 egg_pet 칸만)."""
+        if not self.touchable():
+            self.rub_reset()
+            self._pet_t0 = None
+            return []
+        if self._pet_t0 is not None and not self.petting(now):
+            self._pet_t0 = None   # 손 뗐다가 다시 — 처음부터
+        if self._pet_t0 is not None:
+            self._last_rub = now
+            if now - self._pet_t0 >= EGG_PET_TIME:
+                self._pet_t0 = None
+                self._wobble_t0 = now
+                self.rub_reset()
+                return [("egg_pet_done",)]
+            return []
+        if self._rub_x is None:
+            self._rub_x, self._rub_dir, self._rub_from = x, 0, x
+            return []
+        d = x - self._rub_x
+        if d == 0:
+            return []
+        direction = 1 if d > 0 else -1
+        if self._rub_dir and direction != self._rub_dir:
+            if abs(self._rub_x - self._rub_from) >= EGG_RUB_MIN:
+                self._rub_turns = [t for t in self._rub_turns if now - t <= EGG_RUB_WINDOW] + [now]
+            self._rub_from = self._rub_x
+        elif not self._rub_dir:
+            self._rub_from = self._rub_x
+        self._rub_dir, self._rub_x = direction, x
+        if len(self._rub_turns) >= EGG_RUB_REVERSALS:
+            self._rub_turns = []
+            self._pet_t0 = self._last_rub = now
+        return []
 
     def frame(self, now: float) -> str:
         if self.kind == "baby":

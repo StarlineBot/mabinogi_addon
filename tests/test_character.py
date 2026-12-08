@@ -540,7 +540,7 @@ def test_creator_sets_affinity_directly_with_number_and_stage_buttons(app, cfg, 
     assert saved["value"] == 75 and saved["cleared"] == 3  # 25·50·75 구간 깬 것으로
     assert saved["gained"] == 3 and saved["actionPoints"] == 3  # 오늘 값은 그대로(하루 상한과 무관)
     assert tab.cards[2]._affinity == 75 and tab.cards[2]._quest == "다음 이야기는 준비 중이에요" and edited == [1]   # 다래 150 — 영상판 옷 전(QA 12-04)
-    assert tab.cards[4]._quest.startswith("퀘스트: 2일 연속 — 쓰다듬기 0/2")
+    assert tab.cards[4]._quest.startswith("오늘 할 일 — 0/2일 채움")
     editor.spin.setValue(42)
     assert config.load_affinity("조용한 여성")["value"] == 42
     tab.menu_pressed(tab.cards[3], "test")   # 이안
@@ -710,7 +710,7 @@ def test_choosing_other_character_swaps_the_pet(app, cfg, monkeypatch):
 
 def test_quest_text_shows_25_quest_progress_then_next_story():
     a = aff.Affinity()
-    assert a.quest_text("아리아") == "퀘스트: 2일 연속 — 쓰다듬기 0/2 · 찔러 보기 0/2 · 같이 게임하기 0/2"
+    assert a.quest_text("아리아", "2026-12-08") == "오늘 할 일 — 0/2일 채움\n☐ 쓰다듬기  ☐ 찔러 보기(캐릭터 누르기)"
     b = aff.Affinity.load({"value": 30, "cleared": 1})
     assert b.quest_text("다래") == "다음 이야기는 준비 중이에요"
     assert aff._has_final("곰") and not aff._has_final("다래") and aff._has_final("Starline")
@@ -906,17 +906,18 @@ def test_quest_clear_triggers_stage_up_line(growth, app, cfg):
     config.save_voice_pack("부드러운 여성")
     config.save_character(rules={"action_chance": 1})
     config.save_character(affinity=("부드러운 여성", {"rules": 2, "value": 24, "quest": {
-        "pet": {"last": yesterday, "run": 1}, "click": {"done": True}, "game": {"done": True}}}))
+        "pet": {"last": yesterday, "run": 1}, "click": {"done": True}, "game": {"done": True}}}))   # 옛 저장값 → 1일 채움
     ctrl = cc.CharacterController()
     ctrl.set_enabled(True)
     ctrl.window = fake = _FakeWindow()
     try:
-        ctrl._on_events([("pet_done",)])  # 이틀째 쓰다듬기 → 25 퀘스트 다 채움 — 저절로 끝나지 않음(8절)
+        ctrl._on_events([("pet_done",)])  # 이틀째 쓰다듬기 + 찔러 보기 → 25 퀘스트 다 채움 — 저절로 끝나지 않음(8절)
+        ctrl.affinity.poked(0, cc.today())
         assert ctrl.affinity.stage == 0 and ctrl.affinity.value == 24 and fake.said == []
         ctrl._refresh_quest()
         assert fake.marks[-1] == "offer" and fake.brain.quest_click   # 아직 안 받음 → 노란 !
         ctrl._on_events([("quest_click",)])   # ! → 받기 + 퀘스트 대사(이미 다 채웠으니 바로 노란 ?)
-        assert ctrl.affinity.taken and fake.notes[-1] == "아리아와 친해지기 3/3"
+        assert ctrl.affinity.taken and fake.notes[-1] == "다 채웠어요 — 2/2일"
         while ctrl._queue:
             ctrl._on_events([("quest_click",)])
         assert fake.marks[-1] == "done"

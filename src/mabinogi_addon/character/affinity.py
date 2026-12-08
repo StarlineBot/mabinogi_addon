@@ -32,6 +32,10 @@ SEGMENT = 25    # 첫 구간(25 퀘스트 이전 판단용) — 구간 사이 �
 # 베르타(사용자 12-07): 0·50·100(금 간 알, 1차 옷)·200(빛 새는 알)·300(부화, 2차 옷) — 구간마다 퀘스트(quests.QUESTS).
 # 비요른(사용자 12-07): 0·150(셔츠)·200·300(예복) — 50·100은 일부러 없음(구간·대사·바닥 모두).
 STAGES_BY_KEY = {"베르타": (0, 50, 100, 200, 300), "비요른": (0, 150, 200, 300)}
+# 퀘스트 없이 열리는 구간(사용자 12-08, 8-7절): 값이 닿으면 바로 열림(멈춤·! 없음, stage_up·모션·줄·추억은 그대로).
+# 기본 표는 75만, Starline(장난스러운 남성)은 퀘스트가 하나도 없어 모두. 베르타·비요른 표엔 없음.
+FREE_STAGES = (75,)
+FREE_BY_KEY = {"장난스러운 남성": (25, 50, 75, 150)}
 # 반응 문턱(기획 12-07 비요른 ♥200): 이 구간을 깨면(200 퀘스트 끝 — 값 문턱 아님) 반응이 바뀜 — 쓰다듬기 그림·대기 동작.
 WARM_BY_KEY = {"비요른": 200}
 
@@ -39,6 +43,13 @@ WARM_BY_KEY = {"비요른": 200}
 def stages_for(key: str | None) -> tuple[int, ...]:
     """그 캐릭터(저장 키)의 구간 — 표에 없으면 기본(0·25·50·75·150)."""
     return STAGES_BY_KEY.get(key or "", STAGES)
+
+
+def free_for(key: str | None) -> tuple[int, ...]:
+    """그 캐릭터의 퀘스트 없이 열리는 구간 — 따로 정한 구간 표(베르타·비요른)는 없음."""
+    if key in FREE_BY_KEY:
+        return FREE_BY_KEY[key]
+    return () if key in STAGES_BY_KEY else FREE_STAGES
 
 
 def max_for(key: str | None) -> int:
@@ -49,7 +60,7 @@ def warm(key: str | None, stage: int) -> bool:
     """그 캐릭터의 반응 문턱 구간(WARM_BY_KEY)을 열었나(stage = Affinity.stage — 그 구간 퀘스트를 깸) — 문턱이 없는 캐릭터는 늘 False."""
     limit = WARM_BY_KEY.get(key or "")
     return limit is not None and stage >= limit
-QUEST_KINDS = ("pet", "click", "game")     # 25 퀘스트 세 가지(2일 연속)
+QUEST_KINDS = ("pet", "click")             # 첫 퀘스트(25, 베르타 50) 하루 할 일 두 가지 — 둘 다 한 날 × 서로 다른 날 2일(8-4절)
 ACTIONS = ("launch", "click", "pet", "speech", "alert")   # 확률로 오르는 행동
 AVAILABLE_QUESTS = 1                       # 지금 있는 구간 퀘스트 수(25만) — 그 위 구간은 준비 중
 
@@ -62,8 +73,7 @@ class Rules:
     action_chance: float = 0.25
     action_cooldown: float = 300.0  # 행동으로 오른 뒤 이 초 동안은 안 오름
     action_cap: int = 6
-    quest_days: int = 2             # 25 퀘스트 — 연속 날 수
-    quest_game_minutes: int = 30    # 같이 게임하기로 칠 그날 분
+    quest_days: int = 2             # 첫 퀘스트 — 하루 할 일을 다 한 날 수(서로 다른 날, 연속 아니어도 됨 — 8-4절)
     pet_times: int = 3              # 쓰다듬기 하루 이만큼 넘으면 짜증
     repeat_clicks: int = 5          # 이 횟수 이상이면
     repeat_window: float = 10.0     # 이 초 안에
@@ -85,7 +95,7 @@ class Rules:
         return cls(**out)
 
 
-QUEST_LABELS = {"pet": "쓰다듬기", "click": "찔러 보기", "game": "같이 게임하기"}
+QUEST_LABELS = {"pet": "쓰다듬기", "click": "찔러 보기(캐릭터 누르기)"}
 READINGS = {"Starline": "스타라인"}   # 영어 이름의 읽는 소리(조사 고르기용)
 
 
@@ -104,13 +114,6 @@ def _int(value, default: int = 0) -> int:
 
 def _str(value) -> str:
     return value if isinstance(value, str) else ""
-
-
-def _yesterday(day: str) -> str:
-    try:
-        return (datetime.date.fromisoformat(day) - datetime.timedelta(days=1)).isoformat()
-    except ValueError:
-        return ""
 
 
 def days_between(earlier: str, later: str) -> int:
@@ -132,7 +135,7 @@ class Affinity:
     action_points: int = 0                            # 오늘 행동으로 오른 양
     game_minutes: int = 0                             # 오늘 같이 게임한 분
     pets_today: int = 0                               # 오늘 쓰다듬기 횟수(3번 넘으면 짜증)
-    quest: dict = field(default_factory=dict)         # 25 퀘스트: 종류 → {"last": 날짜, "run": 연속 날, "done": bool}
+    quest: dict = field(default_factory=dict)         # 첫 퀘스트: {"days": 다 한 날 수, "day": 오늘 날짜, "today": [오늘 한 종류]}
     taken: bool = False                               # 다음 구간 퀘스트를 받음(! 누름, 8절) — 받은 뒤엔 ? 표시
     progress: dict = field(default_factory=dict)      # 받은 뒤부터 세는 퀘스트 칸(다래 50 등) — 종류 → 횟수
     progress_day: str = ""                            # 하루 한 번 세는 칸의 마지막 날(밤 10시 넘어 함께)
@@ -143,6 +146,7 @@ class Affinity:
     rng: random.Random = field(default_factory=random.Random)
     _clicks: deque = field(default_factory=deque)
     stages: tuple = STAGES                            # 이 캐릭터 구간(stages_for — 베르타 0·50·100·200·300, 비요른 0·150·200·300)
+    free: tuple = FREE_STAGES                         # 퀘스트 없이 열리는 구간(free_for — 8-7절)
 
     @property
     def max_value(self) -> int:
@@ -158,6 +162,7 @@ class Affinity:
         """key = 캐릭터 저장 키(구간·최대가 캐릭터마다 — stages_for)."""
         a = cls(rules or Rules())
         a.stages = stages_for(key)
+        a.free = free_for(key)
         if rng is not None:
             a.rng = rng
         if isinstance(raw, dict):
@@ -173,13 +178,13 @@ class Affinity:
                 a.action_points = _int(raw.get("actionPoints"))
                 a.game_minutes = _int(raw.get("gameMinutes"))
                 a.pets_today = _int(raw.get("petsToday"))
-                q = raw.get("quest")
-                if isinstance(q, dict):
-                    for kind in QUEST_KINDS:
-                        item = q.get(kind)
-                        if isinstance(item, dict):
-                            a.quest[kind] = {"last": _str(item.get("last")), "run": _int(item.get("run")),
-                                             "done": item.get("done") is True}
+                first = raw.get("first")
+                if isinstance(first, dict):
+                    today_kinds = first.get("today") if isinstance(first.get("today"), list) else []
+                    a.quest = {"days": min(a.rules.quest_days, _int(first.get("days"))), "day": _str(first.get("day")),
+                               "today": [k for k in QUEST_KINDS if k in today_kinds]}
+                elif isinstance(raw.get("quest"), dict):   # 옛 저장(종류별 연속 날, 12-08 전) → 쓰다듬기·찔러 보기 중 작은 쪽을 채운 날로
+                    a.quest = {"days": min(a._old_run(raw["quest"].get(k)) for k in QUEST_KINDS), "day": "", "today": []}
             else:   # 알파 규칙 저장 → 이전(점수 그대로, 25 이상이면 25 퀘스트 깬 것으로, 오늘 횟수는 새로)
                 a.gained = 0
                 a.day = ""
@@ -190,12 +195,14 @@ class Affinity:
             if a.taken and isinstance(prog, dict):
                 a.progress = {k: _int(v) for k, v in prog.items() if isinstance(k, str)}
                 a.progress_day = _str(raw.get("questDay"))
+            a._open_free()   # 값이 이미 닿은 퀘스트 없는 구간(제작자 값 등)
         return a
 
     def to_dict(self) -> dict:
         return {"rules": 2, "value": self.value, "cleared": self.cleared, "day": self.day, "gained": self.gained,
                 "gamePoints": self.game_points, "actionPoints": self.action_points, "gameMinutes": self.game_minutes,
-                "petsToday": self.pets_today, "quest": {k: dict(v) for k, v in self.quest.items()},
+                "petsToday": self.pets_today, "first": {"days": self.first_days(), "day": self.quest.get("day", ""),
+                                                        "today": list(self.quest.get("today", []))},
                 "leftDay": self.left_day, "sulky": self.sulky, "taken": self.taken,
                 "questProgress": dict(self.progress), "questDay": self.progress_day}
 
@@ -206,10 +213,17 @@ class Affinity:
         return max(s for s in self.stages[:self.cleared + 1] if s <= self.value)
 
     def ceiling(self) -> int:
-        """지금 멈추는 값 — 다음 구간 퀘스트를 깨기 전엔 그 구간 끝 바로 아래(24·49·74·149)."""
-        if self.cleared >= len(self.stages) - 1:
-            return self.max_value
-        return self.stages[self.cleared + 1] - 1
+        """지금 멈추는 값 — 다음 퀘스트 구간을 깨기 전엔 그 구간 끝 바로 아래(24·49·149). 퀘스트 없는 구간(75 등)은 건너뜀."""
+        i = self.cleared + 1
+        while i < len(self.stages) and self.stages[i] in self.free:
+            i += 1
+        return self.max_value if i >= len(self.stages) else self.stages[i] - 1
+
+    def _open_free(self) -> None:
+        """값이 닿은 퀘스트 없는 구간을 바로 엶(8-7절) — 그 구간은 받을 퀘스트가 없으니 받은 상태도 비움."""
+        while self.next_stage() in self.free and self.value >= self.next_stage():
+            self.cleared += 1
+            self.taken, self.progress, self.progress_day = False, {}, ""
 
     def floor(self) -> int:
         """줄어들기·바꾸기·반복 −1의 바닥 — 퀘스트를 깬 구간."""
@@ -223,27 +237,41 @@ class Affinity:
         """구간 끝에서 멈춤(다음 구간 퀘스트를 받아 끝내야 오름)."""
         return self.next_stage() is not None and self.value >= self.ceiling()
 
-    def quest_run(self, kind: str) -> int:
-        item = self.quest.get(kind) or {}
-        return self.rules.quest_days if item.get("done") else int(item.get("run", 0))
+    def _old_run(self, item) -> int:
+        if not isinstance(item, dict):
+            return 0
+        return self.rules.quest_days if item.get("done") is True else min(self.rules.quest_days, _int(item.get("run")))
 
-    def quest_text(self, name: str | None = None) -> str:
-        """동행 탭 카드 아래 한 줄 — 25 퀘스트 진행, 깬 뒤엔 다음 이야기 준비 중."""
+    def first_days(self) -> int:
+        """첫 퀘스트 — 하루 할 일(쓰다듬기 + 찔러 보기)을 다 한 날 수(0~quest_days)."""
+        return min(self.rules.quest_days, int(self.quest.get("days", 0)))
+
+    def first_today(self, today: str) -> tuple[str, ...]:
+        """첫 퀘스트 — 오늘 한 종류(QUEST_KINDS 순서)."""
+        if self.quest.get("day") != today:
+            return ()
+        done = self.quest.get("today", [])
+        return tuple(k for k in QUEST_KINDS if k in done)
+
+    def quest_text(self, name: str | None = None, today: str = "") -> str:
+        """첫 퀘스트 진행 목록(8-4절 — quests.first_lines와 같은 글), 깬 뒤엔 다음 이야기 준비 중."""
         if self.cleared >= AVAILABLE_QUESTS:
             return "다음 이야기는 준비 중이에요"
-        goal = self.rules.quest_days
-        parts = [f"{QUEST_LABELS[k]} {min(goal, self.quest_run(k))}/{goal}" for k in QUEST_KINDS]
-        return f"퀘스트: {goal}일 연속 — " + " · ".join(parts)
+        from .quests import first_lines
+        return "\n".join(first_lines(self, today))
 
     def _mark(self, kind: str, today: str) -> None:
-        """25 퀘스트 — 그날 그 종류를 함(연속 날 셈, 하루 건너뛰면 다시 1부터)."""
-        item = self.quest.setdefault(kind, {"last": "", "run": 0, "done": False})
-        if item["done"] or item["last"] == today:
+        """첫 퀘스트 — 그날 그 종류를 함. 그날 두 가지를 다 하면 1일(서로 다른 날 quest_days일이면 끝, 연속 아니어도 됨)."""
+        if kind not in QUEST_KINDS or self.first_days() >= self.rules.quest_days:
             return
-        item["run"] = item["run"] + 1 if item["last"] and item["last"] == _yesterday(today) else 1
-        item["last"] = today
-        if item["run"] >= self.rules.quest_days:
-            item["done"] = True
+        if self.quest.get("day") != today:
+            self.quest = {"days": self.first_days(), "day": today, "today": []}
+        done = self.quest["today"]
+        if kind in done:
+            return
+        done.append(kind)
+        if all(k in done for k in QUEST_KINDS):
+            self.quest["days"] = self.first_days() + 1
         self._settle()
 
     def _settle(self) -> None:
@@ -251,15 +279,15 @@ class Affinity:
 
     # ---- 퀘스트 받기(8절) -----------------------------------------------------------------------
     def quest_complete(self, goals: tuple = ()) -> bool:
-        """다음 구간 퀘스트 조건을 다 채웠는지. goals 없음 = 25 퀘스트(2일 연속 세 가지), 있으면 받은 뒤 센 칸."""
+        """다음 구간 퀘스트 조건을 다 채웠는지. goals 없음 = 첫 퀘스트(하루 할 일 × 2일), 있으면 받은 뒤 센 칸."""
         if not goals:
-            return all((self.quest.get(k) or {}).get("done") for k in QUEST_KINDS)
+            return self.first_days() >= self.rules.quest_days
         return all(self.progress.get(kind, 0) >= count for kind, count in goals)
 
     def quest_count(self, goals: tuple = ()) -> tuple[int, int]:
         """진행 글용 (채운 칸, 전체 칸)."""
         if not goals:
-            return sum(1 for k in QUEST_KINDS if (self.quest.get(k) or {}).get("done")), len(QUEST_KINDS)
+            return self.first_days(), self.rules.quest_days
         if len(goals) == 1:   # 칸 하나짜리(8-3절) — 센 횟수/목표('0/5')
             kind, count = goals[0]
             return min(count, self.progress.get(kind, 0)), count
@@ -313,6 +341,7 @@ class Affinity:
             return 0
         self.value += room
         self.gained += room
+        self._open_free()
         return room
 
     def _lower(self, amount: int) -> None:
@@ -337,13 +366,11 @@ class Affinity:
         return got
 
     def corner_minute(self, today: str) -> int:
-        """게임 중 구석에서 함께 1분 — 30분마다 +1(하루 4), 그날 30분이면 25 퀘스트 '같이 게임하기'."""
+        """게임 중 구석에서 함께 1분 — 30분마다 +1(하루 4). 첫 퀘스트 조건에선 빠짐(8-4절)."""
         if not GROWTH:
             return 0
         self._roll(today)
         self.game_minutes += 1
-        if self.game_minutes >= self.rules.quest_game_minutes:
-            self._mark("game", today)
         got = 0
         if self.game_minutes % max(1, self.rules.game_minutes) == 0 and self.game_points < self.rules.game_cap:
             got = self._add(1)

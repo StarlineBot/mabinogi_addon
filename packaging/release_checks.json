@@ -1,5 +1,5 @@
 {
-  "version": "0.67.0",
+  "version": "0.68.0",
   "tests": [
     "tests/test_affinity_motions.py",
     "tests/test_affinity_quests.py",
@@ -43,7 +43,7 @@
         "tests/test_bjorn_affinity.py",
         "tests/test_berta_bjorn_quests.py"
       ],
-      "reason": "호감도 A안(최대 150·구간 0·25·50·75·150·끝 24/49/74/149 멈춤) + 퀘스트 받기·셈·끝내기(take/count/claim), 칸 하나짜리 진행 수, 하루 n칸(아리아 2) + 비요른 최대 300·구간 0·50·100·150·300, ♥200 반응 문턱(WARM_BY_KEY·warm — 구간 아님, 12-07) · 베르타 구간 0·50·100·200·300 + 50 퀘스트 뒤 100·200·300은 퀘스트 없이 값만으로 열림·멈춤 없음(AUTO_FROM_BY_KEY, 옛 99 멈춤 이어서, 사용자 12-07) · (12-07 정정) 베르타 '퀘스트 없이 열기' 되돌림 — 구간마다 퀘스트, 비요른 구간 0·150·200·300, warm = 200 구간 깸"
+      "reason": "호감도 A안(최대 150·구간 0·25·50·75·150·끝 24/49/74/149 멈춤) + 퀘스트 받기·셈·끝내기(take/count/claim), 칸 하나짜리 진행 수, 하루 n칸(아리아 2) + 비요른 최대 300·구간 0·50·100·150·300, ♥200 반응 문턱(WARM_BY_KEY·warm — 구간 아님, 12-07) · 베르타 구간 0·50·100·200·300 + 50 퀘스트 뒤 100·200·300은 퀘스트 없이 값만으로 열림·멈춤 없음(AUTO_FROM_BY_KEY, 옛 99 멈춤 이어서, 사용자 12-07) · (12-07 정정) 베르타 '퀘스트 없이 열기' 되돌림 — 구간마다 퀘스트, 비요른 구간 0·150·200·300, warm = 200 구간 깸 · 첫 퀘스트 하루(쓰다듬기+찔러 보기)×서로 다른 날 2일·옛 저장값 옮기기, 75 구간 퀘스트 없이 열림·Starline 퀘스트 없음(free_for, 12-08)"
     },
     "src/mabinogi_addon/character/quests.py": {
       "tests": [
@@ -59,14 +59,14 @@
         "tests/test_bjorn_video.py",
         "tests/test_berta_bjorn_quests.py"
       ],
-      "reason": "구간 퀘스트 데이터 — 다래 50(8-1) + 나머지 9개(8-3), 옷 그림 없는 단계(시엘) 잠김, 진행 글·카드 글 — 완료 그림은 캐릭터 프레임 폴더 밖(영상판 프레임 목록 검사) · 베르타 첫 퀘스트 50(2일 연속) · 비요른 퀘스트 없음(다음 버전) — 49에서 멈춤, 표시 없음(12-07) · 베르타 100·200·300·비요른 150·200·300 퀘스트(옷 SD 전엔 ready가 막음 — 베르타 99·비요른 149 멈춤, 12-07)"
+      "reason": "구간 퀘스트 데이터 — 다래 50(8-1) + 나머지 9개(8-3), 옷 그림 없는 단계(시엘) 잠김, 진행 글·카드 글 — 완료 그림은 캐릭터 프레임 폴더 밖(영상판 프레임 목록 검사) · 베르타 첫 퀘스트 50(2일 연속) · 비요른 퀘스트 없음(다음 버전) — 49에서 멈춤, 표시 없음(12-07) · 베르타 100·200·300·비요른 150·200·300 퀘스트(옷 SD 전엔 ready가 막음 — 베르타 99·비요른 149 멈춤, 12-07) · 진행 목록(first_lines·goal_lines·daily_label)·퀘스트별 하루 제한(Quest.daily — 비요른 150 하루 2·레나 50 하루 3)·베르타 200 egg_pet(12-08)"
     },
     "src/mabinogi_addon/character/memories.py": {
       "tests": [
         "tests/test_card_menu.py",
         "tests/test_quests_more.py"
       ],
-      "reason": "추억 칸(그림 50 → 25·75 모션 → 그림 150)·시험 맞추기(칸 하나짜리 진행 1칸)"
+      "reason": "추억 칸(그림 50 → 25·75 모션 → 그림 150)·시험 맞추기(칸 하나짜리 진행 1칸) · 첫 퀘스트 저장 형태(days) 맞추기(12-08)"
     },
     "src/mabinogi_addon/character/motions.py": {
       "tests": [
@@ -152,7 +152,7 @@
         "tests/test_berta_video.py",
         "tests/test_starline_video.py"
       ],
-      "reason": "말풍선 ▼·진행 글(작은 회색)·머리 위 ! ? 표시·누름·brain에 말풍선 사라지는 시각 알림(12-06)·단계 세트 chain·eggHop + 변신 연기 얹어 그리기(_paint_smoke, 12-06) + anchors 한도 2000·frames.json below만큼 창을 발 밑으로 늘림(_foot) + 줄인 장 캐시 적중이면 원본 안 읽음(그때그때 읽는 캐릭터 전부) + 끄는 동안 변신 장 백그라운드 미리 읽기(_warm) + 앉아 있을 때 알을 앞에 + frames.json wingFeet를 brain에(화면 px), 연기를 smoke_offset만큼 위로 + frames.json eggPetLoop(세트별 쓰다듬는 반복 구간)를 brain에(12-06)"
+      "reason": "말풍선 ▼·진행 글(작은 회색)·머리 위 ! ? 표시·누름·brain에 말풍선 사라지는 시각 알림(12-06)·단계 세트 chain·eggHop + 변신 연기 얹어 그리기(_paint_smoke, 12-06) + anchors 한도 2000·frames.json below만큼 창을 발 밑으로 늘림(_foot) + 줄인 장 캐시 적중이면 원본 안 읽음(그때그때 읽는 캐릭터 전부) + 끄는 동안 변신 장 백그라운드 미리 읽기(_warm) + 앉아 있을 때 알을 앞에 + frames.json wingFeet를 brain에(화면 px), 연기를 smoke_offset만큼 위로 + frames.json eggPetLoop(세트별 쓰다듬는 반복 구간)를 brain에(12-06) · 진행 목록 여러 줄·알 자리 누르기(끌기 없음)·알 위 문지르기(12-08)"
     },
     "src/mabinogi_addon/ui/character_controller.py": {
       "tests": [
@@ -165,7 +165,7 @@
         "tests/test_bjorn_affinity.py",
         "tests/test_berta_bjorn_quests.py"
       ],
-      "reason": "퀘스트 셈 연결 — 에린 밤·밤 10시·졸 때 쓰다듬기·구석 30분(시엘)·앱 켠 날(이안)·쓰다듬기(아리아)·목소리 알림(레나) + 대사 고르기에 호감도 값·♥200 문턱을 펫에(값이 바뀔 때마다, 12-07) · 비요른 ♥200 반응 = 200 구간(값 아님, 12-07)"
+      "reason": "퀘스트 셈 연결 — 에린 밤·밤 10시·졸 때 쓰다듬기·구석 30분(시엘)·앱 켠 날(이안)·쓰다듬기(아리아)·목소리 알림(레나) + 대사 고르기에 호감도 값·♥200 문턱을 펫에(값이 바뀔 때마다, 12-07) · 비요른 ♥200 반응 = 200 구간(값 아님, 12-07) · 퀘스트 하루 제한 퀘스트 값 먼저·egg_pet 칸 셈(12-08)"
     },
     "src/mabinogi_addon/ui/card_menu.py": {
       "tests": [
@@ -173,7 +173,7 @@
         "tests/test_character.py",
         "tests/test_affinity_motions.py"
       ],
-      "reason": "카드 메뉴 버튼 줄·추억·시험(맞추기 표·그림 50/150 보기·되돌리기·호감도·모션 바로 보기)·부탁 말풍선"
+      "reason": "카드 메뉴 버튼 줄·추억·시험(맞추기 표·그림 50/150 보기·되돌리기·호감도·모션 바로 보기)·부탁 말풍선 · 부탁 말풍선 진행 목록 여러 줄(12-08)"
     },
     "src/mabinogi_addon/ui/character_tab.py": {
       "tests": [
@@ -314,7 +314,7 @@
       "tests": [
         "tests/test_berta_video.py"
       ],
-      "reason": "베르타(숨김 캐릭터) 따라다니는 알 — 따라 뛰기·혼자 돌아다니기·팽이·끌기/용 동안 숨김·펑에서 다시 나타남·단계 세트별 뜀 고리(Egg.hop, eggHop) + 연기 동안 숨김·서기에서 다시(12-06) + 앉아서 알 쓰다듬기: eggpet_go 때 발치 오른쪽으로 통통 와서 오른쪽 보고 멈춤(settled_at), eggpet·eggrise 동안 숨김(12-06)"
+      "reason": "베르타(숨김 캐릭터) 따라다니는 알 — 따라 뛰기·혼자 돌아다니기·팽이·끌기/용 동안 숨김·펑에서 다시 나타남·단계 세트별 뜀 고리(Egg.hop, eggHop) + 연기 동안 숨김·서기에서 다시(12-06) + 앉아서 알 쓰다듬기: eggpet_go 때 발치 오른쪽으로 통통 와서 오른쪽 보고 멈춤(settled_at), eggpet·eggrise 동안 숨김(12-06) · 알 누르기(톡톡)·쓰다듬기(문지르는 동안 살랑, 끝까지 egg_pet_done) — 숨김·부화 뒤 없음(12-08)"
     },
     "scripts/build_berta_video.py": {
       "tests": [

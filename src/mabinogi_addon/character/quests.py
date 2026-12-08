@@ -1,7 +1,7 @@
 """호감도 구간 퀘스트 데이터(기획 12-03 — docs/pet-game-awareness-spec.md 8절·8-1절).
 
 캐릭터마다 구간(25·50·75·150, 베르타 50·100·200·300, 비요른 150·200·300) → Quest. 퀘스트가 없는 구간은 그 끝(49·74·149)에서 멈추고 표시(! ?)도 없음.
-25 = 모든 캐릭터 같은 퀘스트(2일 연속 쓰다듬기·찔러 보기·같이 게임하기 — 셈은 affinity.quest, 받기 전에도 미리 셈).
+25 = 모든 캐릭터 같은 첫 퀘스트(하루에 쓰다듬기 + 찔러 보기 × 서로 다른 날 2일 — 8-4절, 셈은 affinity.quest, 받기 전에도 미리 셈).
 50 이상은 캐릭터마다(받은 뒤부터 셈): goals = ((칸 종류, 횟수), ...). 다른 캐릭터 50 퀘스트가 오면 여기 데이터만 더한다.
 대사는 lines.json `quest_offer`·`quest_progress`·`quest_thanks`(줄의 stage = 그 구간, 여러 줄이면 "lines" 목록).
 
@@ -23,8 +23,12 @@ from dataclasses import dataclass
 from .. import paths
 from .affinity import _has_final
 
-GOAL_KINDS = ("erinn_night", "late_night", "doze_pet", "corner_30m", "app_day", "pet", "voice_alert")
-DAILY_GOALS = {"late_night": 1, "app_day": 1, "pet": 2}   # 하루에 셀 수 있는 칸 수
+GOAL_KINDS = ("erinn_night", "late_night", "doze_pet", "corner_30m", "app_day", "pet", "voice_alert", "egg_pet")
+DAILY_GOALS = {"late_night": 1, "app_day": 1, "pet": 2, "egg_pet": 2}   # 하루에 셀 수 있는 칸 수(종류 공통 — 퀘스트마다 Quest.daily로 더)
+# 진행 목록 할 일 이름(8-4절 — 하루 제한은 daily_label이 이름 뒤 괄호로, voice_alert는 {name})
+GOAL_LABELS = {"erinn_night": "게임 중 에린의 밤 맞이하기", "late_night": "밤 10시 넘어 함께 있기",
+               "doze_pet": "졸 때 쓰다듬기", "corner_30m": "게임 중 구석에서 30분 함께", "app_day": "앱 켠 날",
+               "pet": "쓰다듬기", "voice_alert": "{name} 목소리로 버프 알림 받기", "egg_pet": "알 쓰다듬기"}
 LATE_HOUR = 22
 CORNER_MINUTES = 30
 
@@ -34,10 +38,15 @@ class Quest:
     stage: int
     title: str = ""                  # 진행 글 앞부분(비면 '<이름>와/과 친해지기')
     goals: tuple = ()                # ((종류, 횟수), ...) — 비면 25 퀘스트(affinity.quest)
+    daily: tuple = ()                # ((종류, 하루 수), ...) — 이 퀘스트만의 하루 제한(8-5절, 없으면 DAILY_GOALS)
     outfit: str | None = None        # 끝낼 때 열고 바로 입히는 옷(착장 key)
     picture: str | None = None       # 끝낼 때 화면 가운데 3초 그림(assets 기준 상대 경로)
     reveal_after: int = 1            # quest_thanks 몇 줄 뒤에 옷·그림(그림 뒤 남은 줄)
     memory: str = ""                 # 동행 탭 추억 칸 이름(완료 그림이 있는 퀘스트, 8-2절)
+
+    def daily_limit(self, kind: str) -> int:
+        """그 칸을 하루에 셀 수 있는 수(0 = 제한 없음) — 퀘스트 값 먼저, 없으면 종류 공통."""
+        return dict(self.daily).get(kind, DAILY_GOALS.get(kind, 0))
 
     def label(self, name: str) -> str:
         if self.title:
@@ -74,8 +83,9 @@ QUESTS: dict[str, dict[int, Quest]] = {
                          outfit="tshirt", picture=_pic("아리아", 50), memory="가벼운 차림"),
                150: Quest(150, "아리아와 함께하는 휴식", (("pet", 5),),
                           outfit="summer_dress", picture=_pic("아리아", 150), memory="소풍 가는 날")},
+    "Starline": {},   # 퀘스트 없음(사용자 12-08, 8-7절) — 구간은 값이 닿으면 바로 열림(affinity.FREE_BY_KEY)
     "레나": {25: FIRST,
-             50: Quest(50, "레나의 패턴 분석 협조", (("voice_alert", 5),),
+             50: Quest(50, "레나의 패턴 분석 협조", (("voice_alert", 5),), daily=(("voice_alert", 3),),   # 하루 3번(8-5절)
                        outfit="lab", picture=_pic("레나", 50), reveal_after=2, memory="분석 시간"),
              150: Quest(150, "수석 마법사의 특별 점검", (("voice_alert", 10),),
                         outfit="red_dress", picture=_pic("레나", 150), reveal_after=2, memory="마탑 연회")},
@@ -83,10 +93,10 @@ QUESTS: dict[str, dict[int, Quest]] = {
     # 100 니트·300 금빛 드레스(부화도 300 구간)는 옷 SD(frames.json) 전엔 ready가 막음 → 99에서 멈춤(사용자 12-07). 완료 그림 아직 없음.
     "베르타": {50: Quest(50),
                100: Quest(100, "베르타의 편한 하루", (("app_day", 3),), outfit="knit"),
-               200: Quest(200, "알에게 온기 나눠 주기", (("pet", 4),)),
+               200: Quest(200, "알에게 온기 나눠 주기", (("egg_pet", 4),)),   # 알 쓰다듬기 하루 2번(8-6절)
                300: Quest(300, "함께 맞이하는 날", (("erinn_night", 5),), outfit="gold_gown")},
     # 비요른(기획 12-07 docs/characters/비요른_대사.md '호감도·퀘스트'): 구간 150·200·300만. 셔츠 SD 전엔 149에서 멈춤(ready).
-    "비요른": {150: Quest(150, "비요른의 경계 근무", (("voice_alert", 5),), outfit="shirt"),
+    "비요른": {150: Quest(150, "비요른의 경계 근무", (("voice_alert", 5),), daily=(("voice_alert", 2),), outfit="shirt"),   # 하루 2번(8-5절)
                200: Quest(200, "손을 떼지 마라", (("pet", 3),)),
                300: Quest(300, "북부 대공의 예우", (("late_night", 5),), outfit="formal")},
 }
@@ -136,13 +146,64 @@ def state(affinity, folder: str) -> str | None:
     return "done" if affinity.quest_complete(quest.goals) else "progress"
 
 
-def progress_text(affinity, folder: str, name: str) -> str:
-    """'다래와 조금 더 친해지기 1/3' — 받은 퀘스트(또는 받을 퀘스트)의 진행."""
+def _today() -> str:
+    import datetime
+    return datetime.datetime.now().strftime("%Y-%m-%d")
+
+
+def first_lines(affinity, today: str = "") -> list[str]:
+    """첫 퀘스트 진행 목록(8-4절): 'n/2일 채움' + 오늘 한 것 ✓/☐, 그날 다 했으면 '오늘 몫 끝', 다 채웠으면 끝 한 줄."""
+    from .affinity import QUEST_KINDS, QUEST_LABELS
+    today = today or _today()
+    days, goal = affinity.first_days(), affinity.rules.quest_days
+    if days >= goal:
+        return [f"다 채웠어요 — {goal}/{goal}일"]
+    done = affinity.first_today(today)
+    if len(done) == len(QUEST_KINDS):
+        return [f"오늘 몫 끝 — 다른 날 한 번 더({days}/{goal}일)"]
+    marks = "  ".join(f"{'✓' if k in done else '☐'} {QUEST_LABELS[k]}" for k in QUEST_KINDS)
+    return [f"오늘 할 일 — {days}/{goal}일 채움", marks]
+
+
+def daily_label(kind: str, name: str, limit: int) -> str:
+    """할 일 이름 + 하루 제한 괄호(8-4절 — '(하루 1번)'·'(하루 2번까지)')."""
+    label = GOAL_LABELS.get(kind, kind).format(name=name)
+    if limit == 1:
+        return f"{label}(하루 1번)"
+    return f"{label}(하루 {limit}번까지)" if limit > 1 else label
+
+
+def goal_lines(affinity, quest: Quest, name: str, today: str = "") -> list[str]:
+    """횟수 퀘스트 진행 목록(8-4절): 칸마다 '할 일 이름 한/목표 (n번 남음)' — 다 했으면 '(다 했어요)',
+    하루 제한 칸을 오늘 다 셌으면 '오늘 몫 끝'."""
+    today = today or _today()
+    counted_today = affinity.progress_day.split(",").count(today) if affinity.progress_day else 0
+    out = []
+    for kind, count in quest.goals:
+        limit = quest.daily_limit(kind)
+        label = daily_label(kind, name, limit)
+        done = min(count, affinity.progress.get(kind, 0))
+        if done >= count:
+            out.append(f"{label} {count}/{count} (다 했어요)")
+            continue
+        line = f"{label} {done}/{count} ({count - done}번 남음)"
+        if limit and counted_today >= limit:
+            line += " · 오늘 몫 끝"
+        out.append(line)
+    return out
+
+
+def progress_lines(affinity, folder: str, name: str, today: str = "") -> list[str]:
+    """받은 퀘스트(또는 받을 퀘스트)의 진행 목록 — 퀘스트 대사 말풍선 아래 회색 작은 글(줄마다)."""
     quest = of(folder, affinity.next_stage()) if affinity is not None else None
     if quest is None:
-        return ""
-    done, total = affinity.quest_count(quest.goals)
-    return f"{quest.label(name)} {done}/{total}"
+        return []
+    return goal_lines(affinity, quest, name, today) if quest.goals else first_lines(affinity, today)
+
+
+def progress_text(affinity, folder: str, name: str, today: str = "") -> str:
+    """진행 목록을 줄바꿈으로 이은 글(말풍선 note)."""
+    return "\n".join(progress_lines(affinity, folder, name, today))
 
 
 def card_text(affinity, folder: str, name: str) -> str:
@@ -150,9 +211,9 @@ def card_text(affinity, folder: str, name: str) -> str:
     받을 퀘스트가 있으면 안내, 없으면 준비 중."""
     if affinity is None:
         return ""
-    if affinity.cleared == 0 and not affinity.taken:
-        return affinity.quest_text(name)
     quest = of(folder, affinity.next_stage())
+    if quest is not None and not quest.goals and affinity.cleared == 0 and not affinity.taken:
+        return affinity.quest_text(name)
     if quest is None:
         return "다음 이야기는 준비 중이에요"
     if affinity.taken:

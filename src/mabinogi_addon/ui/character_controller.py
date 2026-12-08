@@ -476,6 +476,8 @@ class CharacterController(QObject):
                 self.voice.stop()
             elif kind == "quest_click":
                 self.quest_click(poke=len(event) < 2 or event[1] != "bubble")
+            elif kind == "egg_pet_done":
+                self._count("egg_pet")   # 베르타 200 — 알 쓰다듬기 끝까지(하루 2번, 8-6절 — 호감도·첫 퀘스트엔 안 셈)
             elif kind == "doze_pet" and now - self._doze_counted >= DOZE_PET_GAP:
                 if self._count("doze_pet"):
                     self._doze_counted = now
@@ -614,7 +616,7 @@ class CharacterController(QObject):
         if quest is None or not quest.goals:
             return False
         if not self.affinity.count(kind, quest.goals, today(datetime.datetime.fromtimestamp(self._wall())),
-                                   daily=quests.DAILY_GOALS.get(kind, 0)):
+                                   daily=quest.daily_limit(kind)):   # 퀘스트 하루 제한 먼저(8-5절)
             return False
         self._save_affinity()
         return True

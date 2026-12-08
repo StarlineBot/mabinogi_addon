@@ -41,11 +41,12 @@ def _at(value, cleared, **extra):
 def test_a_plan_max_150_stage_table_stops_and_floor():
     assert aff.MAX_VALUE == 150 and aff.STAGES == (0, 25, 50, 75, 150) and set(aff.STAGES) <= set(ln.STAGES)
     assert all(set(st) <= set(ln.STAGES) for st in aff.STAGES_BY_KEY.values())   # 베르타 100·300 구간 대사도 버리지 않음
-    for cleared, stop in enumerate((24, 49, 74, 149, 150)):
+    for cleared, stop in enumerate((24, 49, 149, 149, 150)):   # 75는 퀘스트 없이 열림(8-7절) — 50 뒤 149까지
         a = _at(0, cleared)
         a.value = aff.STAGES[cleared]
         assert a.ceiling() == stop and a.floor() == aff.STAGES[cleared]
     a = _at(140, 3)
+    a.free = aff.FREE_STAGES
     assert a.stage == 75 and a.next_stage() == 150 and not a.at_ceiling()
     a.value = 149
     assert a.at_ceiling()
@@ -75,8 +76,7 @@ def test_quest_flow_offer_take_progress_done_claim_without_auto_clear():
     assert quests.state(a, "레나") == "offer"               # 구간 끝 + 안 받음 → 노란 !
     assert not a.claim()                                   # 받기 전엔 끝낼 수 없음
     assert a.take() and quests.state(a, "레나") == "progress" and not a.take()
-    for kind in aff.QUEST_KINDS:
-        a.quest[kind] = {"last": "", "run": 2, "done": True}
+    a.quest = {"days": 2, "day": "", "today": []}
     a._settle()
     assert a.cleared == 0 and a.stage == 0 and quests.state(a, "레나") == "done"   # 다 채워도 저절로 안 끝남
     assert a.claim() and a.cleared == 1 and a.value == 25 and a.stage == 25 and not a.taken
@@ -89,12 +89,13 @@ def test_quest_flow_offer_take_progress_done_claim_without_auto_clear():
 def test_no_marker_below_ceiling_and_text_lines():
     a = _at(20, 0)
     assert quests.state(a, "다래") is None
-    assert quests.card_text(a, "다래", "다래").startswith("퀘스트: 2일 연속")
+    assert quests.card_text(a, "다래", "다래").startswith("오늘 할 일 — 0/2일 채움")
     b = _at(30, 1)
     assert quests.card_text(b, "다래", "다래") == "♥ 49에서 다음 이야기" and quests.card_text(b, "Starline", "Starline") == "다음 이야기는 준비 중이에요"
     b.value = 49
     b.take()
-    assert quests.progress_text(b, "다래", "다래") == "다래와 조금 더 친해지기 0/3"
+    assert quests.progress_text(b, "다래", "다래") == (   # 칸마다 한 줄(8-4절)
+        "게임 중 에린의 밤 맞이하기 0/3 (3번 남음)\n밤 10시 넘어 함께 있기(하루 1번) 0/2 (2번 남음)\n졸 때 쓰다듬기 0/3 (3번 남음)")
 
 
 def test_dare_50_counts_only_after_taking_daily_late_night_and_claim():
@@ -207,7 +208,9 @@ def test_controller_dare_50_offer_pages_with_more_and_counts(app, cfg, monkeypat
         assert fake.marks[-1] == "offer" and fake.brain.quest_click
         ctrl._on_events([("quest_click",)])
         assert ctrl.affinity.taken and fake.said == ["…저기, 잠깐 시간 괜찮아?"]
-        assert fake.more == [True] and fake.notes == ["다래와 조금 더 친해지기 0/3"]
+        assert fake.more == [True] and fake.notes == [   # 칸마다 한 줄(8-4절)
+            "게임 중 에린의 밤 맞이하기 0/3 (3번 남음)\n밤 10시 넘어 함께 있기(하루 1번) 0/2 (2번 남음)\n"
+            "졸 때 쓰다듬기 0/3 (3번 남음)"]
         assert fake.marks[-1] is None                       # 여러 줄 대사 중엔 표시 숨김
         for _ in range(4):
             ctrl._on_events([("quest_click",)])
@@ -221,7 +224,8 @@ def test_controller_dare_50_offer_pages_with_more_and_counts(app, cfg, monkeypat
         ctrl.check_erinn()
         assert ctrl.affinity.progress["late_night"] == 1
         ctrl._on_events([("quest_click",)])                 # 회색 ? → 진행 대사 + 진행 글
-        assert fake.said[-1] == "아직 조금 남았어… 천천히 해도 돼." and fake.notes[-1] == "다래와 조금 더 친해지기 0/3"
+        assert fake.said[-1] == "아직 조금 남았어… 천천히 해도 돼." and fake.notes[-1].splitlines()[1:] == [
+            "밤 10시 넘어 함께 있기(하루 1번) 1/2 (1번 남음)", "졸 때 쓰다듬기 1/3 (2번 남음)"]
     finally:
         ctrl.window = None
         ctrl.shutdown()
