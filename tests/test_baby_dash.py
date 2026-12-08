@@ -95,7 +95,7 @@ def test_dash_flies_away_from_centre_wraps_from_berta_side_and_returns_home():
     v_out = (out[-1][2] - out[0][2]) / (out[-1][0] - out[0][0])
     v_in = (back[-1][2] - back[0][2]) / (back[-1][0] - back[0][0])
     assert v_in > v_out > 0                                                    # 돌아오는 길이 더 빠름
-    assert eg.DASH_GAP[0] <= b.egg._next_dash - seen[-1][0] <= eg.DASH_GAP[1]  # 다음은 5~10분 뒤
+    assert eg.DASH_GAP[0] <= b.egg._next_dash - seen[-1][0] <= eg.DASH_GAP[1]  # 다음은 3~6분 뒤
 
 
 def test_dash_goes_left_when_berta_is_right_of_centre():
