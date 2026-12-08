@@ -139,7 +139,7 @@ def _talk_anims(sets) -> dict:
 DARE_TALK = (talk_set(),)
 ANIMS.update(_talk_anims(DARE_TALK))
 SITTING = ("crouch", "sit_drowsy", "sit_doze", "sit_half", "sit_notice") + SLEEPING
-STANDING = ("stand", "walk", "hairstroke", "watch", "flame", "laugh", "chin", "rampage", "stretch", "magic", "sneeze", "motion",
+STANDING = ("stand", "walk", "hairstroke", "watch", "flame", "laugh", "chin", "rampage", "tidy", "tidy2", "stretch", "magic", "sneeze", "motion",
             "lookup", "bird", "cross", "cross2")   # 서서 대기 동작(아리아 머리 쓰다듬기·이안 시계 보기)도 서 있는 것
 UPRIGHT = STANDING + TALKING   # 서 있는 자세(클릭 놀람·쓰다듬기·알림 알아챔이 되는 상태)
 # 한 번 도는 동작이 끝나면 다음 동작
@@ -355,6 +355,8 @@ STARLINE_ANIMS = {
     "laugh": (*_v("laugh", range(30)), False),
     "chin": (*_v("chin", range(30)), False),
     "rampage": (*_v("rampage", range(30)), False),   # 새 대기(11-30): 힘이 폭주하는 척하다 '장난이야~'(서기 → 서기)
+    "tidy": (*_v("tidy", range(30)), False),         # 옷매무새 — 어깨 금장(대기, 12-08)
+    "tidy2": (*_v("tidy2", range(30)), False),       # 옷매무새 — 소매·팔찌(대기, 12-08)
     # 큰 재채기: 22번(두리번 시작)에서 말풍선 '누가 내 욕하나?'
     "sneeze": (*_v("sneeze", range(30)), False),
 }
@@ -364,8 +366,9 @@ STARLINE = Profile(STARLINE_ANIMS,
                    {"surprise": "stand", "land": "stand", "pet_in": "pet_loop", "pet_out": "stand", "alert": "stand",
                     "crouch": "sit_loop", "sit_notice": "sit_loop", "rise": "stand", "talk_end": "stand",
                     "sneeze": "stand", "flame": "stand", "laugh": "stand", "chin": "stand",
-                    "rampage": "stand"},
-                   ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="flame", idle_variants=("laugh", "chin", "rampage"),
+                    "rampage": "stand", "tidy": "stand", "tidy2": "stand"},
+                   ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="flame",
+                   idle_variants=("laugh", "chin", "rampage", "tidy", "tidy2"),
                    idle_laps=(1, 1),   # 대기 불꽃·웃음(새 영상 11-28)·턱괴기 셋 중 무작위
                    click_talks=True, walk_speed=STARLINE_WALK_SPEED, talk_sets=STARLINE_TALK, scale=STARLINE_SCALE,
                    rare_extra="sneeze", rare_say=(22, "sneeze"), notice_holds=True,

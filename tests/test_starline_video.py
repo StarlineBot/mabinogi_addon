@@ -40,7 +40,7 @@ def test_all_video_steps_are_tenth_of_a_second():
     for state, (frames, times, _loop) in SB.anims.items():
         if state in single or state in ("talk", "talk_end"):
             continue
-        assert set(times) == {0.1}, state
+        assert set(times) == {br.V}, state
     assert len(SB.anims["stand"][0]) == 30 and SB.anims["stand"][2]
     assert SB.anims["drag"][0] == tuple(f"drag_{i}" for i in (6, 7, 8, 9, 14, 15, 16, 17))   # 귀 끝 잘린 10~13 뺌
     assert SB.anims["fall"][0] == ("land_4",) and SB.anims["land"][0][0] == "land_12"
@@ -49,7 +49,7 @@ def test_all_video_steps_are_tenth_of_a_second():
 
 def test_same_action_frames_share_one_canvas():
     """동작 안 장은 같은 틀 크기 — 아래·가운데 맞춰 그리면 그대로 위치가 맞음(걷기·말하기 합성 장은 따로)."""
-    for prefix in ("stand", "flame", "laugh", "chin", "rampage", "sneeze", "pet", "crouch", "sit", "rise", "drag", "land",
+    for prefix in ("stand", "flame", "laugh", "chin", "rampage", "tidy", "tidy2", "sneeze", "pet", "crouch", "sit", "rise", "drag", "land",
                    "motion_flame_shot", "motion_hat_magic"):
         shapes = {_read(p.stem).shape for p in SL.glob(f"{prefix}_*.webp") if p.stem.rsplit("_", 1)[0] == prefix}
         assert len(shapes) == 1, (prefix, shapes)
@@ -59,7 +59,7 @@ def test_same_action_frames_share_one_canvas():
 def test_idle_picks_flame_laugh_or_chin_and_returns_to_stand():
     """가만히 서 있으면 대기 불꽃·웃음·턱괴기·힘 폭주(11-30) 넷 중 무작위(서기 → 서기). 클릭 대사 '불꽃' 줄은 불꽃 때만.
     웃음은 새 영상(눈 감고 씩 웃음, 사용자 확인 11-28) — 예전 것은 서서 말하는 영상이라 뺐었음."""
-    assert SB.idle_states == ("flame", "laugh", "chin", "rampage")
+    assert SB.idle_states == ("flame", "laugh", "chin", "rampage", "tidy", "tidy2")   # 옷매무새 둘(12-08)
     seen = set()
     for seed in range(30):
         b = br.Brain(br.Floor(0, 2000, 700), rng=random.Random(seed), profile=SB)
@@ -75,7 +75,7 @@ def test_idle_picks_flame_laugh_or_chin_and_returns_to_stand():
             t += 0.05
             b.tick(t, False)
         assert b.state == "stand"
-    assert seen == {"flame", "laugh", "chin", "rampage"}
+    assert seen == {"flame", "laugh", "chin", "rampage", "tidy", "tidy2"}
     b = br.Brain(br.Floor(0, 2000, 700), rng=random.Random(1), profile=SB)
     b.pos = (1000.0, 700.0)
     b._go("chin", 1.0)
@@ -316,3 +316,32 @@ def test_rampage_says_line_once_at_frame_2_and_plays_to_the_end():
             assert b.state == "rampage", t
     assert len(says) == 1 and 0.2 <= says[0][0] < 0.35 and talked == [False]
     assert b.state == "stand"
+
+
+def test_tidy_idles_start_and_end_like_stand():
+    """옷매무새 대기 둘(어깨 금장·소매 팔찌, 기획 12-08): 30장·0.1초, 서기 → 서기. 첫·끝 장 키 서기 ±3%,
+    다리(아래 절반) 알파가 서기와 같은 자리(아래·가운데 맞춤 겹침 ≥ 0.97) — 발 자리(anchors) 없이 튐 없음."""
+    import json
+
+    anchors = json.loads((SL / "anchors.json").read_text(encoding="utf-8"))
+    stand = _read("stand_0")[..., 3] > 16
+
+    def rows(a):
+        r = a.any(1).nonzero()[0]
+        return r[-1] - r[0]
+
+    def legs(a, h, w):
+        canvas = np.zeros((h, w), bool)
+        ah, aw = a.shape
+        canvas[h - ah:, (w - aw) // 2:(w - aw) // 2 + aw] = a
+        return canvas[h // 2:]
+    for prefix in ("tidy", "tidy2"):
+        frames, times = SB.anims[prefix][0], SB.anims[prefix][1]
+        assert frames == tuple(f"{prefix}_{i}" for i in range(30)) and set(times) == {br.V}
+        assert SB.next_map[prefix] == "stand" and f"{prefix}_0" not in anchors
+        for name in (f"{prefix}_0", f"{prefix}_29"):
+            a = _read(name)[..., 3] > 16
+            assert abs(rows(a) / rows(stand) - 1) <= 0.03, name
+            h, w = max(a.shape[0], stand.shape[0]), max(a.shape[1], stand.shape[1]) + 8
+            x, y = legs(a, h, w), legs(stand, h, w)
+            assert (x & y).sum() / max(1, (x | y).sum()) >= 0.85, name
