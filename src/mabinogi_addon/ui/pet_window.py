@@ -448,14 +448,16 @@ class PetWindow(QWidget):
         return brain_mod.TP_CLOUD_H * stand_h / meta["cloud"]
 
     def _tp_box(self) -> tuple[float, float] | None:
-        """효과가 차지하는 (가로 절반, 발 위로 높이) 논리 px — 창 크기용."""
+        """효과가 차지하는 (가로 절반, 발 위로 높이) 논리 px — 창 크기용. 공중 등장(QA 12-08 반려 — 창은 떨어지는·내려오는 발을
+        따라가고 효과는 나타난 자리에 남아 위 끝이 잘림)이면 효과가 발보다 가장 높은 공중 높이(TP_AIR 최대 — brain과 같은 식)만큼 위."""
         meta = self._tp_meta()
         if meta is None:
             return None
         k = self._tp_scale()
         (cx, cy), (w, _h) = meta["centre"], meta["size"]
         stand_h = brain_mod.FIGURE_H * min(SCALE_CAP, self.brain.profile.scale)
-        return max(cx, w - cx) * k, brain_mod.TP_CLOUD_Y * stand_h + cy * k
+        lift = brain_mod.TP_AIR[1] * brain_mod.FIGURE_H * self.brain.profile.scale
+        return max(cx, w - cx) * k, brain_mod.TP_CLOUD_Y * stand_h + cy * k + lift
 
     def _tp_image(self, name: str) -> QImage | None:
         """효과 장을 화면 크기로 한 번만 줄여 둠(25장 — 다 해도 작음)."""

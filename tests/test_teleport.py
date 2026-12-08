@@ -192,6 +192,43 @@ def test_window_fits_effect_and_draws_it_alone_while_hidden(app, folder, profile
         w.close()
 
 
+@pytest.mark.parametrize("folder,profile", [("Starline", br.STARLINE), ("레나", br.LENA)])
+def test_highest_air_arrival_effect_stays_inside_window_while_falling(app, folder, profile):
+    """QA 12-08 반려: 공중 등장 뒤 창은 떨어지는·내려오는 발을 따라가고 효과는 나타난 자리에 남음 → 가장 높은 공중(TP_AIR 최대)
+    에서도 효과가 남아 있는 모든 장에서 효과 그림이 창 안."""
+    from mabinogi_addon.ui import pet_window as pw
+    b = br.Brain(br.Floor(0, 1600, FLOOR_Y), rng=random.Random(1), profile=profile)
+    b.pos = (800.0, FLOOR_Y)
+    w = pw.PetWindow(b, pw.load_frames(folder, profile), "#B48CE6")
+    try:
+        meta, k = w._tp_meta(), w._tp_scale()
+        cx, cy = meta["centre"]
+        stand_h = br.FIGURE_H * min(pw.SCALE_CAP, profile.scale)
+        lift = br.TP_AIR[1] * br.FIGURE_H * profile.scale
+        b._go("stand", 0.0)
+        _start(b, 0.0, lift=lift, x=900.0)
+        t, seen, tops = 0.0, set(), []
+        while t < 12.0:
+            t = round(t + 1 / 60, 6)
+            b.tick(t, False)
+            fx = b.teleport_fx(t)
+            if fx is None:
+                if seen and b.state not in br.TELEPORTING:
+                    break
+                continue
+            name, dx, dy = fx
+            image = w._tp_image(name)
+            ww, hh = image.width() / image.devicePixelRatio(), image.height() / image.devicePixelRatio()
+            left = w._ww / 2 + dx - cx * k
+            top = w._wh - w._foot + dy - br.TP_CLOUD_Y * stand_h - cy * k
+            assert top >= -0.5 and left >= -0.5 and left + ww <= w._ww + 0.5 and top + hh <= w._wh + 0.5, (name, top, left)
+            seen.add(name)
+            tops.append(dy)
+        assert seen and min(tops) < -lift * 0.3                     # 실제로 발이 효과보다 한참 내려간 장까지 봄(Starline은 천천히)
+    finally:
+        w.close()
+
+
 def test_teleport_air_lines_are_in_both_line_sets():
     for folder in ("Starline", "레나"):
         data = ln.read(CHARS / folder / "lines.json")
