@@ -1,0 +1,44 @@
+# (기획 12-08) 실행: scratchpad에 영상검증.py.txt를 vcheck.py로 복사한 뒤 uv run --with pillow python -I 이파일.py
+# 다래 대기 동작 D21~D24(12-08) 원본크기 — 기본 옷·프릴 잠옷 같은 상자·배율·틀. 24fps 96장 → 10fps 40장(i×2.4), 줄인 뒤 투명 8px.
+# 몸 덩어리(알파>40, 12px 넓힘) 밖 옅은 조각(발밑 반짝이·워터마크)은 지움.
+import sys, os, json, shutil, numpy as np, cv2
+SP="/tmp/claude-0/-home-user-mabinogi-addon/5eadae52-74cf-5bff-9103-5e037310a3e4/scratchpad/"; sys.path.insert(0,SP); import vcheck as V
+PAD=8
+def fade(a):
+    a=a.copy(); h,w=a.shape[:2]; r=np.ones((h,w),np.float32); n=10; ramp=np.linspace(0,1,n,endpoint=False)
+    r[:,:n]*=ramp[None,:]; r[:,-n:]*=ramp[::-1][None,:]; r[:n,:]*=ramp[:,None]; a[...,3]=(a[...,3]*r).astype(np.uint8); return a
+def body_only(a):
+    m=(a[...,3]>40).astype(np.uint8); n,l,st,_=cv2.connectedComponentsWithStats(m)
+    if n<=1: return a
+    bi=1+int(np.argmax(st[1:,4])); keep=cv2.dilate((l==bi).astype(np.uint8),np.ones((25,25),np.uint8))
+    a=a.copy(); a[...,3]=(a[...,3]*keep).astype(np.uint8); return a
+def hgt(a): ys=np.where((a[...,3]>128).any(1))[0]; return ys.max()-ys.min()+1
+R="/home/user/mabinogi_addon/docs/characters/assets/다래/"; OUT=R+"영상/원본크기/"; PF=R+"의상/프릴 잠옷 원피스/원본크기/"
+j=json.load(open(OUT+"배율.json",encoding="utf-8")); K=j["k_서있기"]
+mj=json.load(open(PF+"맞춤.json",encoding="utf-8"))
+SH=None
+ITEMS=[("11_졸다깸","D21_꾸벅졸다깸","서서 꾸벅 졸다 깜짝 깸"),("12_두손머뭇","D22_두손머뭇","가슴에 두 손 얹고 머뭇머뭇"),
+       ("13_기지개","D23_기지개","크게 기지개 펴기"),("14_사탕","D24_사탕","사탕 입에 쏙 넣고 우물우물")]
+for name,req,memo in ITEMS:
+    B=V.load(R+f"요청/{req}/결과.mp4"); O=V.load(R+f"요청/{req}/착장_결과.mp4")
+    idx=[min(len(B)-1,round(i*2.4)) for i in range(40)]
+    FB=[fade(body_only(B[i])) for i in idx]; FO=[fade(body_only(O[min(len(O)-1,i)])) for i in idx]
+    sh0=hgt(cv2.imdecode(np.fromfile(OUT+"stand_00.png",np.uint8),-1)); k=sh0/hgt(FB[0]); s=k/K
+    U=np.any([a[...,3]>20 for a in FB+FO],axis=0); yy,xx=np.where(U); box=(yy.min(),yy.max()+1,xx.min(),xx.max()+1)
+    ious=[]
+    for root,F in ((OUT,FB),(PF,FO)):
+        d=root+name+"/"; shutil.rmtree(d,ignore_errors=True); os.makedirs(d)
+        for i,a in enumerate(F):
+            g=cv2.resize(a[box[0]:box[1],box[2]:box[3]],None,fx=k,fy=k,interpolation=cv2.INTER_AREA)
+            cv2.imencode(".png",np.pad(g,((PAD,PAD),(PAD,PAD),(0,0))))[1].tofile(d+f"{i:02d}.png")
+    for i in range(40):
+        a=cv2.imdecode(np.fromfile(PF+name+f"/{i:02d}.png",np.uint8),-1)[...,3]>128; b=cv2.imdecode(np.fromfile(OUT+name+f"/{i:02d}.png",np.uint8),-1)[...,3]>128
+        ious.append((a&b).sum()/max(1,(a|b).sum()))
+    j[name]=dict(원본=f"요청/{req}/결과.mp4",배율=round(float(k),4),머리보정=round(float(s),3),틀=list(g.shape[:2]),장수=40,
+                 메모=f"12-08 대기 동작 {req[:3]} — {memo}. 24fps→10fps(i×2.4), 00·39 = 서기. 몸 밖 옅은 조각 지움")
+    mj["장"][name]=dict(장수=40,틀=[g.shape[0]+2*PAD,g.shape[1]+2*PAD],둘레=PAD,기본옷과_겹침_최소=round(float(min(ious)),3),평균=round(float(np.mean(ious)),3),원본=f"요청/{req}/착장_결과.mp4")
+    sh=hgt(cv2.imdecode(np.fromfile(OUT+"stand_00.png",np.uint8),-1))
+    e0=cv2.imdecode(np.fromfile(OUT+name+"/00.png",np.uint8),-1); e1=cv2.imdecode(np.fromfile(OUT+name+"/39.png",np.uint8),-1)
+    print(name,j[name]["배율"],j[name]["틀"],"키비 첫/끝",round(hgt(e0)/sh,3),round(hgt(e1)/sh,3),"착장 겹침",mj["장"][name]["기본옷과_겹침_최소"],mj["장"][name]["평균"],flush=True)
+json.dump(j,open(OUT+"배율.json","w",encoding="utf-8"),ensure_ascii=False,indent=1)
+json.dump(mj,open(PF+"맞춤.json","w",encoding="utf-8"),ensure_ascii=False,indent=1)
