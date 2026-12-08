@@ -1080,6 +1080,8 @@ class PetWindow(QWidget):
                 and self._on_egg(event.position()):
             self._egg_hold = self.brain.egg.poke(self._clock())   # 알 누르기 → 톡톡(끌기·찔러 보기·점수 없음, 8-6절)
             self.update()
+            if self._egg_hold:
+                self.events.emit([("egg_click",)])   # 베르타 300 '아무거나 만지기'만 셈
             return
         if event.button() != Qt.MouseButton.LeftButton or not self._on_figure(event.position()):
             event.ignore()

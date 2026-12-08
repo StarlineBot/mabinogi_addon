@@ -554,7 +554,7 @@ def test_other_characters_keep_150(key):
     a = af.Affinity.load({"rules": 2, "value": 999, "cleared": 9}, key=key)
     assert a.stages == af.STAGES == (0, 25, 50, 75, 150) and a.value == 150 and a.max_value == af.MAX_VALUE
     a = af.Affinity.load({"rules": 2, "value": 60, "cleared": 2}, key=key)
-    assert a.stage == 50 and a.ceiling() == (150 if key == "장난스러운 남성" else 149)   # 75 퀘스트 없음·Starline 퀘스트 없음(8-7절)
+    assert a.stage == 50 and a.ceiling() == 149   # 75 퀘스트 없음(Starline은 50도) — 150 퀘스트 앞(8-7절)
     assert af.Affinity.load({"rules": 2, "value": 60, "cleared": 2}).to_dict() == a.to_dict()
 
 

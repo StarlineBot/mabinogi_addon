@@ -33,9 +33,9 @@ SEGMENT = 25    # 첫 구간(25 퀘스트 이전 판단용) — 구간 사이 �
 # 비요른(사용자 12-07): 0·150(셔츠)·200·300(예복) — 50·100은 일부러 없음(구간·대사·바닥 모두).
 STAGES_BY_KEY = {"베르타": (0, 50, 100, 200, 300), "비요른": (0, 150, 200, 300)}
 # 퀘스트 없이 열리는 구간(사용자 12-08, 8-7절): 값이 닿으면 바로 열림(멈춤·! 없음, stage_up·모션·줄·추억은 그대로).
-# 기본 표는 75만, Starline(장난스러운 남성)은 퀘스트가 하나도 없어 모두. 베르타·비요른 표엔 없음.
+# 기본 표는 75만, Starline(장난스러운 남성)은 50·75. 베르타·비요른 표엔 없음.
 FREE_STAGES = (75,)
-FREE_BY_KEY = {"장난스러운 남성": (25, 50, 75, 150)}
+FREE_BY_KEY = {"장난스러운 남성": (50, 75)}   # Starline: 25 첫 퀘스트는 그대로, 50 퀘스트 없음 → 바로 열림, 150은 퀘스트 없어 149 막힘(사용자 12-08 정정)
 # 반응 문턱(기획 12-07 비요른 ♥200): 이 구간을 깨면(200 퀘스트 끝 — 값 문턱 아님) 반응이 바뀜 — 쓰다듬기 그림·대기 동작.
 WARM_BY_KEY = {"비요른": 200}
 
@@ -138,7 +138,7 @@ class Affinity:
     quest: dict = field(default_factory=dict)         # 첫 퀘스트: {"days": 다 한 날 수, "day": 오늘 날짜, "today": [오늘 한 종류]}
     taken: bool = False                               # 다음 구간 퀘스트를 받음(! 누름, 8절) — 받은 뒤엔 ? 표시
     progress: dict = field(default_factory=dict)      # 받은 뒤부터 세는 퀘스트 칸(다래 50 등) — 종류 → 횟수
-    progress_day: str = ""                            # 하루 한 번 세는 칸의 마지막 날(밤 10시 넘어 함께)
+    progress_day: str = ""                            # 하루 제한 칸을 센 기록 '종류@날짜'를 쉼표로(옛 저장은 날짜만 — 모든 종류에 셈)
     left_day: str = ""                                # 떠나서 −3 깎인 날(하루 한 번)
     sulky: bool = False                               # 떠났다가 다시 돌아오면 서운함 한 줄
     last_action: float = -1e18                        # 행동으로 오른 때(이 실행 안에서만 — 5분 쿨다운)
@@ -306,12 +306,17 @@ class Affinity:
         if not self.taken or target is None or self.progress.get(kind, 0) >= target:
             return False
         if daily:
-            days = self.progress_day.split(",") if self.progress_day else []
-            if days.count(today) >= int(daily):
+            if self.counted_today(kind, today) >= int(daily):
                 return False
-            self.progress_day = ",".join(days + [today])
+            days = self.progress_day.split(",") if self.progress_day else []
+            self.progress_day = ",".join(days + [f"{kind}@{today}"])
         self.progress[kind] = self.progress.get(kind, 0) + 1
         return True
+
+    def counted_today(self, kind: str, today: str) -> int:
+        """오늘 그 칸을 하루 제한 안에서 센 수(칸마다 따로 — 비요른 200 쓰다듬기·찔러 보기, 12-08)."""
+        days = self.progress_day.split(",") if self.progress_day else []
+        return sum(1 for d in days if d == f"{kind}@{today}" or d == today)
 
     def claim(self, goals: tuple = ()) -> bool:
         """노란 ? 누름 — 퀘스트 끝: 구간을 열고 값을 그 구간 시작으로(구간 오름). 끝냈으면 True."""

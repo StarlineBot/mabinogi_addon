@@ -455,6 +455,7 @@ class CharacterController(QObject):
                 self.affinity.poked(now, today())   # 25 퀘스트 '찔러 보기' + 행동 점수(25%)
                 if self.affinity.to_dict() != before:
                     self._save_affinity()
+                self._count_touch("click")
                 if self.affinity.click(now):
                     self._save_affinity()
                     if picker is not None and self.window is not None:
@@ -463,7 +464,7 @@ class CharacterController(QObject):
                 result = self.affinity.petted(now, today())
                 self._save_affinity()
                 if result != "annoyed":
-                    self._count("pet")   # 아리아 50·150 — 쓰다듬기 끝까지(하루 2칸까지, 8-3절)
+                    self._count_touch("pet")   # 아리아 50·150·비요른 200 — 쓰다듬기 끝까지(하루 제한은 퀘스트 값 먼저)
                 if result == "annoyed" and picker is not None and self.window is not None:
                     self._say(self._pick("annoyed_pet"))
             elif kind == "corner_minute" and self.affinity is not None:
@@ -477,7 +478,9 @@ class CharacterController(QObject):
             elif kind == "quest_click":
                 self.quest_click(poke=len(event) < 2 or event[1] != "bubble")
             elif kind == "egg_pet_done":
-                self._count("egg_pet")   # 베르타 200 — 알 쓰다듬기 끝까지(하루 2번, 8-6절 — 호감도·첫 퀘스트엔 안 셈)
+                self._count_touch("egg_pet")   # 베르타 200 — 알 쓰다듬기 끝까지(하루 2번, 8-6절 — 호감도·첫 퀘스트엔 안 셈)
+            elif kind == "egg_click":
+                self._count("any_touch")   # 베르타 300 — 알 누르기도 '아무거나 만지기'(하루 1번)
             elif kind == "doze_pet" and now - self._doze_counted >= DOZE_PET_GAP:
                 if self._count("doze_pet"):
                     self._doze_counted = now
@@ -610,6 +613,11 @@ class CharacterController(QObject):
         if minutes % 10 == 0:
             self._save_affinity()
 
+    def _count_touch(self, kind: str) -> None:
+        """만지기 하나(쓰다듬기·찔러 보기·알 쓰다듬기) — 그 칸 + 베르타 300 '아무거나 만지기'(하루 1번, 12-08)."""
+        self._count(kind)
+        self._count("any_touch")
+
     def _count(self, kind: str) -> bool:
         """받은 퀘스트 칸 하나 셈(그 퀘스트에 그 칸이 있을 때만) → 저장·표시."""
         quest = self._quest()
@@ -649,6 +657,8 @@ class CharacterController(QObject):
             self.affinity.poked(now, today())   # 누름은 그대로 25 퀘스트 '찔러 보기' + 행동 점수(짜증 셈은 없음)
         if self.affinity.to_dict() != before:
             self._save_affinity()
+        if poke:
+            self._count_touch("click")
         if not self.talk.click():
             self._refresh_quest()
             self._say(self._pick("click_stand"))
