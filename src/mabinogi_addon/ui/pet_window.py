@@ -318,11 +318,22 @@ class FollowerWindow(QWidget):
         owner.destroyed.connect(self.deleteLater)
         self._image: QImage | None = None
         self._flip, self._tilt = False, 0.0
+        self._box = QRectF()
 
-    def show_at(self, x: float, y: float, w: float, h: float, image: QImage | None, flip: bool, tilt: float) -> None:
+    def show_at(self, x: float, y: float, w: float, h: float, image: QImage | None, flip: bool, tilt: float,
+                lo: float | None = None, hi: float | None = None) -> None:
+        """그림을 화면 (x, y, w, h)에 — lo~hi(펫이 있는 모니터 가로 범위)를 넘는 부분은 잘라 그림(QA 12-08 — 새끼 용 빠르게 날기가
+        옆 모니터에 그려졌다 툭 사라지던 것). 다 넘으면 숨김."""
         pad = self.PAD
-        self.setGeometry(round(x) - pad, round(y) - pad, math.ceil(w) + 2 * pad, math.ceil(h) + 2 * pad)
+        left, right = round(x) - pad, round(x) + math.ceil(w) + pad
+        x0 = left if lo is None else max(left, math.floor(lo))
+        x1 = right if hi is None else min(right, math.ceil(hi))
+        if x1 <= x0:
+            self.hide()
+            return
+        self.setGeometry(x0, round(y) - pad, x1 - x0, math.ceil(h) + 2 * pad)
         self._image, self._flip, self._tilt = image, flip, tilt
+        self._box = QRectF(left - x0 + pad, pad, math.ceil(w), math.ceil(h))   # 창 안 그림 자리(잘린 쪽은 창 밖)
         if not self.isVisible():
             self.show()
         self.update()
@@ -332,8 +343,7 @@ class FollowerWindow(QWidget):
             return
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-        pad = self.PAD
-        paint_follower(p, QRectF(pad, pad, self.width() - 2 * pad, self.height() - 2 * pad), self._image, self._flip, self._tilt)
+        paint_follower(p, self._box, self._image, self._flip, self._tilt)
         p.end()
 
 
@@ -1035,8 +1045,9 @@ class PetWindow(QWidget):
         if self._follower is None:
             self._follower = FollowerWindow(self)
         rect = self.egg_rect(now)
+        floor = self.brain.floor   # 펫이 있는 모니터 가로 범위 밖(옆 모니터)엔 안 그림 — 화면 끝에서 잘리며 나가고 들어옴
         self._follower.show_at(self.x() + rect.left(), self.y() + rect.top(), rect.width(), rect.height(),
-                               self._image(egg.frame(now)), egg.facing_left, egg.tilt(now))
+                               self._image(egg.frame(now)), egg.facing_left, egg.tilt(now), floor.left, floor.right)
 
     def _egg_in_front(self) -> bool:
         """구석에 앉기·앉아 있기·일어나기 동안은 알을 캐릭터 앞에 — 앉은 그림의 꼬리가 몸 오른쪽으로 뻗어

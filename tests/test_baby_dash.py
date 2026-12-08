@@ -169,3 +169,44 @@ def test_window_enables_dash_and_draws_it_outside_in_follower(app):
         assert not w._follower.isVisible()
     finally:
         w.close()
+
+
+@pytest.mark.parametrize("x", [1400.0, 500.0])
+def test_follower_never_draws_beyond_this_monitor(app, x):
+    """QA 12-08 반려: 바닥(펫이 있는 모니터) 가로 범위 밖에 작은 창이 놓여 옆 모니터에 그려졌다 툭 사라짐 → 범위 안으로 잘라 그림,
+    화면 끝에 걸친 틱은 끝 열까지 그림이 있음(잘리며 나가고 들어옴)."""
+    import numpy as np
+    from PySide6.QtGui import QImage
+
+    from mabinogi_addon.ui import pet_window as pw
+    b = br.Brain(br.Floor(0, 1920, 1040), rng=random.Random(1), profile=H)
+    b.pos, b.state = (x, 1040.0), "stand"
+    w = pw.PetWindow(b, pw.load_frames("베르타", H, stage=300), "#6B7A2E")
+    try:
+        w._place()
+        egg = b.egg
+        assert egg.can_dash
+        egg.x, egg._next_dash, egg._next_wander = x + 70, 1.0, 10 ** 6
+        t, started, shown, edges = 0.0, False, 0, set()
+        while t < 20.0:
+            t += 1 / 60
+            egg.tick(t, b)
+            w._sync_follower(t)
+            started = started or egg.dash is not None
+            f = w._follower
+            if f is not None and f.isVisible():
+                g = f.geometry()
+                assert g.left() >= 0 and g.right() + 1 <= 1920, (egg.dash, g)
+                shown += 1
+                at = "R" if g.right() + 1 == 1920 else "L" if g.left() == 0 else None
+                if at and egg.dash in ("out", "in"):
+                    image = f.grab().toImage().convertToFormat(QImage.Format.Format_ARGB32)
+                    arr = np.frombuffer(image.constBits(), np.uint8).reshape(image.height(), image.bytesPerLine())
+                    col = arr[:, (image.width() - 1) * 4 + 3] if at == "R" else arr[:, 3]
+                    if col.max() > 0:
+                        edges.add(at)
+            if started and egg.dash is None:
+                break
+        assert shown and edges == {"L", "R"}          # 나가는 쪽·들어오는 쪽 화면 끝에서 잘린 그림
+    finally:
+        w.close()
