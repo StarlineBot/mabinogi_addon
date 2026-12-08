@@ -139,7 +139,7 @@ def _talk_anims(sets) -> dict:
 DARE_TALK = (talk_set(),)
 ANIMS.update(_talk_anims(DARE_TALK))
 SITTING = ("crouch", "sit_drowsy", "sit_doze", "sit_half", "sit_notice") + SLEEPING
-STANDING = ("stand", "walk", "hairstroke", "watch", "flame", "laugh", "chin", "rampage", "tidy", "tidy2", "think", "stretch", "magic", "sneeze", "motion",
+STANDING = ("stand", "walk", "hairstroke", "watch", "flame", "laugh", "chin", "rampage", "tidy", "tidy2", "think", "stretch", "nod", "fidget", "candy", "magic", "sneeze", "motion",
             "lookup", "bird", "cross", "cross2")   # 서서 대기 동작(아리아 머리 쓰다듬기·이안 시계 보기)도 서 있는 것
 UPRIGHT = STANDING + TALKING   # 서 있는 자세(클릭 놀람·쓰다듬기·알림 알아챔이 되는 상태)
 # 한 번 도는 동작이 끝나면 다음 동작
@@ -409,14 +409,21 @@ DARE_ANIMS = {
     "sleep_up": (*_v("sleepup", range(30)), False),     # 엎드려 있다 깨어 일어나 섬
     "wake": (*_v("wake", range(30)), False),            # 앉아 졸다 깨어 일어나 섬
     "rise": (*_v("wake", range(30)), False),            # 게임 끝 — 졸다 깨어 일어남(기획 11-28 DEV 질문 답: 20~29는 자세가 툭 바뀜)
+    # 서 있기 대기 넷(기획 12-08 — 40장 4초, 첫·끝 = 서기, 기본·프릴 잠옷 같은 이름) — 넷 중 무작위 한 번
+    "nod": (*_v("nod", range(40)), False),
+    "fidget": (*_v("fidget", range(40)), False),
+    "stretch": (*_v("stretch", range(40)), False),
+    "candy": (*_v("candy", range(40)), False),
 }
 DARE_V_TALK = (talk_set(),)
 DARE_ANIMS.update(_talk_anims(DARE_V_TALK))
 DARE = Profile(DARE_ANIMS,
                {"surprise": "stand", "alert": "stand", "land": "stand", "pet_in": "pet_loop", "pet_out": "stand",
                 "crouch": "sit_loop", "sit_notice": "sit_loop", "sleep_down": "sleep_loop", "sleep_up": "stand",
-                "wake": "stand", "rise": "stand", "talk_end": "stand"},
+                "wake": "stand", "rise": "stand", "talk_end": "stand",
+                "nod": "stand", "fidget": "stand", "stretch": "stand", "candy": "stand"},
                ("crouch", "sit_loop", "sit_notice") + SLEEPING, "sit_loop", doze_state="sit_loop",
+               idle_extra="nod", idle_variants=("fidget", "stretch", "candy"), idle_laps=(1, 1),
                walk_speed=DARE_WALK_V_SPEED, talk_sets=DARE_V_TALK, sleep_gap=SLEEP_GAP, notice_holds=True,
                scale=DARE_SCALE)
 # 레나 영상판(기획 11-28 — docs/status.md '레나 원본크기', scripts/build_lena_video): 원본크기 30장 0.1초, 그리기 배율은

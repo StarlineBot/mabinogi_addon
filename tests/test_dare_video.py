@@ -60,6 +60,8 @@ def test_mapping_matches_plan_table():
     assert idx("crouch") == list(range(21)) and idx("sit_loop") == list(range(21, 28))
     assert idx("sleep_down") == list(range(20)) and idx("sleep_loop") == list(range(20, 28))
     assert DB.anims["sleep_up"][0][0].startswith("sleepup_") and idx("sleep_up") == list(range(30))
+    for state in ("nod", "fidget", "stretch", "candy"):   # 서 있기 대기 넷(기획 12-08 — 40장, 첫·끝 = 서기)
+        assert idx(state) == list(range(40)) and DB.anims[state][2] is False and DB.next_map[state] == "stand", state
     assert idx("wake") == idx("rise") == list(range(30))   # 일어나기도 졸다 깨어 일어남(기획 11-28 — 20~29는 자세가 툭 바뀜)
     for state, (frames, times, _loop) in DB.anims.items():
         if state not in ("fall", "sit_notice", "talk", "talk_end"):
@@ -96,6 +98,7 @@ def test_action_edges_keep_height_and_head_with_stand():
     stand = _read("다래", "stand_0")
     for name in ("surprise_0", "surprise_29", "pet_0", "pet_29", "drag_0", "land_39", "crouch_0", "sleepup_29",
                  "wake_29", "motion_sheep_doll_0", "motion_sheep_doll_29", "motion_bubbles_0", "motion_bubbles_29",
+                 "nod_0", "nod_39", "fidget_0", "fidget_39", "stretch_0", "stretch_39", "candy_0", "candy_39",
                  "talk_base_0"):
         other = _read("다래", name)
         assert abs(_alpha_h(other) / _alpha_h(stand) - 1) <= 0.03, name
@@ -110,9 +113,16 @@ def test_anchors_put_reference_frames_on_stand_feet():
     anchors = json.loads((DA / "anchors.json").read_text(encoding="utf-8"))
     ref = shape(_read("다래", "stand_0"), (0, 0))
     for name in ("surprise_0", "pet_0", "drag_0", "land_39", "crouch_0", "sleepup_29", "wake_29", "talk_base_0",
-                 "motion_sheep_doll_0", "motion_bubbles_0"):
+                 "motion_sheep_doll_0", "motion_bubbles_0", "nod_0", "fidget_0", "stretch_0", "candy_0"):
         got = shape(_read("다래", name), tuple(anchors.get(name, (0, 0))))
         assert abs(got.foot_y - ref.foot_y) <= 1 and abs(got.foot_x - ref.foot_x) <= 1, (name, got.foot_y, got.foot_x)
+    # 서 있기 대기 넷 끝 장(기획 12-08 — 서기로 돌아가는 장): 기본·프릴 모두 발 2 저장 px 안(졸다 깸 끝 1.5 ≈ 화면 0.6px)
+    for folder in (DA, DA / "outfits" / "frill_pajama"):
+        table = json.loads((folder / "anchors.json").read_text(encoding="utf-8"))
+        base = shape(image_io.imread(folder / "stand_0.webp", cv2.IMREAD_UNCHANGED), (0, 0))
+        for name in ("nod_39", "fidget_39", "stretch_39", "candy_39"):
+            got = shape(image_io.imread(folder / f"{name}.webp", cv2.IMREAD_UNCHANGED), tuple(table[name]))
+            assert abs(got.foot_y - base.foot_y) <= 1 and abs(got.foot_x - base.foot_x) <= 2, (folder.name, name)
     assert len({tuple(anchors[f"pet_{i}"]) for i in range(30)}) == 1   # 같은 동작은 한 오프셋(장마다 다시 맞추지 않음)
 
 
@@ -279,3 +289,22 @@ def test_new_walk_ring_closed_and_height_face_close_to_stand():
     walk = [v * 0.965 for v in (_eye_height(_read("다래", f"walk_{i}")) for i in range(12, 28)) if v]
     ratio = np.mean(walk) / np.median(stand)
     assert len(walk) >= 12 and abs(ratio - 1) <= 0.03, ratio
+
+
+def test_standing_idles_pick_all_four_and_sheet_outfit_has_none():
+    """서 있기 대기 넷(기획 12-08): 기본·프릴 잠옷(영상판 착장 = 같은 프로필) 서 있다 넷 중 하나를 한 번 → 서기.
+    ♥100 하얀 오프숄더(시트 착장 DARE_SHEET)엔 없음 — 시트 프로필은 대기 동작 없이 그대로."""
+    assert DB.idle_states == ("nod", "fidget", "stretch", "candy") and DB.idle_laps == (1, 1)
+    assert {"nod", "fidget", "stretch", "candy"} <= set(br.STANDING)
+    assert br.profile_for("다래", dressed=False) is DB and br.profile_for("다래", dressed=True) is br.DARE_SHEET
+    assert br.DARE_SHEET.idle_states == () and not {"nod", "fidget", "candy"} & set(br.DARE_SHEET.anims)
+    picked = set()
+    for seed in range(40):
+        b = br.Brain(br.Floor(0, 1600, 700), rng=random.Random(seed), profile=DB)
+        b._pick_idle(10.0)
+        picked.add(b.state)
+    assert {"nod", "fidget", "stretch", "candy"} <= picked, picked
+    frill = DA / "outfits" / "frill_pajama"
+    for state in ("nod", "fidget", "stretch", "candy"):
+        for name in DB.anims[state][0]:
+            assert (frill / f"{name}.webp").is_file(), name
