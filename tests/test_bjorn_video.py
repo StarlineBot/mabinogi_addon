@@ -24,8 +24,9 @@ def _image(path):
     return imread(path, cv2.IMREAD_UNCHANGED)
 
 
-EXPECTED = {   # 동작 → 원본 장 번호(기획 12-07 — B8 90장·B12 91장 판, B13 떨어지기 한 장 + 착지 16~68)
-    **{p: range(0, 96, 2) for p in ("stand", "walk", "cross", "drag", "crouch", "rise", "pet", "petwarm", "alert")},
+EXPECTED = {   # 동작 → 원본 장 번호(기획 12-07 — B8 90장·B12 91장 판, B13 떨어지기 한 장 + 착지 16~68; 12-08 대기 B17·B18)
+    **{p: range(0, 96, 2) for p in ("stand", "walk", "cross", "drag", "crouch", "rise", "pet", "petwarm", "alert",
+                                    "watch", "think")},
     "surprise": range(0, 90, 2), "stretch": range(0, 91, 2), "fall": (8,), "land": range(16, 69, 2),
 }
 TALK = {"base", "blink", "m1", "m2", "mid", "emph", "emph2", "end1", "end2"}
@@ -49,7 +50,7 @@ def test_standing_clips_and_landing_feet_on_floor(built):
     """서서 하는 동작(놀람·쓰다듬기 둘·알림·기지개·말하기)과 착지(16~68 — 뜬 장은 내림) 모든 장 몸 맨 아래가 바닥 ±3 저장 px."""
     _bj, out, _meta = built
     anchors = json.loads((out / "anchors.json").read_text(encoding="utf-8"))
-    names = [f"{p}_{i}" for p in ("surprise", "pet", "petwarm", "alert", "stretch", "land") for i in EXPECTED[p]]
+    names = [f"{p}_{i}" for p in ("surprise", "pet", "petwarm", "alert", "stretch", "watch", "think", "land") for i in EXPECTED[p]]
     names += [f"talk_{k}_0" for k in TALK]
     off = {}
     for name in names:
@@ -262,3 +263,29 @@ def test_walk_loop_is_one_arm_cycle_without_double_swing(built):
     turns = sum(1 for i, x in enumerate(xs) if (x - xs[i - 1]) * (xs[(i + 1) % len(xs)] - x) < 0)
     assert turns == cycles * 2, [round(x) for x in xs]
     assert max(xs) - min(xs) > 40                                  # 팔이 실제로 흔들림(앞뒤 약 70 저장 px)
+
+
+def test_idle_watch_and_think_join_stand(built):
+    """대기 B17 경계 살피기·B18 생각 잠기기(기획 12-08): 서 있기 중 기지개와 섞여 나오고, 첫·끝 장이 stand_0과
+    이웃 장 차 수준으로 이어짐(시작·끝 튐 없음)."""
+    from mabinogi_addon.character import brain as br
+
+    _bj, out, _meta = built
+    assert set(br.BJORN.idle_variants) == {"stretch", "watch", "think"}
+    anchors = json.loads((out / "anchors.json").read_text(encoding="utf-8"))
+
+    def placed(name):   # 장 상자 아래 가운데 + anchors 오프셋으로 발을 한 자리에 맞춘 같은 캔버스의 알파
+        image = _image(out / f"{name}.webp")
+        ax, ay = (int(round(v)) for v in anchors[name][:2])
+        canvas = np.zeros((1000, 1000), np.int32)
+        top, left = 900 + ay - image.shape[0], 500 + ax - image.shape[1] // 2
+        canvas[top:top + image.shape[0], left:left + image.shape[1]] = image[..., 3]
+        return canvas
+
+    stand = placed("stand_0")
+    for prefix in ("watch", "think"):
+        assert br.BJORN.next_map[prefix] == "stand" and br.BJORN.anims[prefix][2] is False
+        frames = [placed(f"{prefix}_{i}") for i in EXPECTED[prefix]]
+        near = float(np.median([np.abs(a - b).mean() for a, b in zip(frames, frames[1:])]))
+        for edge in (frames[0], frames[-1]):
+            assert np.abs(edge - stand).mean() <= 3 * near, (prefix, np.abs(edge - stand).mean(), near)

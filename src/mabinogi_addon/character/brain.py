@@ -139,7 +139,7 @@ def _talk_anims(sets) -> dict:
 DARE_TALK = (talk_set(),)
 ANIMS.update(_talk_anims(DARE_TALK))
 SITTING = ("crouch", "sit_drowsy", "sit_doze", "sit_half", "sit_notice") + SLEEPING
-STANDING = ("stand", "walk", "hairstroke", "watch", "flame", "laugh", "chin", "rampage", "tidy", "tidy2", "stretch", "magic", "sneeze", "motion",
+STANDING = ("stand", "walk", "hairstroke", "watch", "flame", "laugh", "chin", "rampage", "tidy", "tidy2", "think", "stretch", "magic", "sneeze", "motion",
             "lookup", "bird", "cross", "cross2")   # 서서 대기 동작(아리아 머리 쓰다듬기·이안 시계 보기)도 서 있는 것
 UPRIGHT = STANDING + TALKING   # 서 있는 자세(클릭 놀람·쓰다듬기·알림 알아챔이 되는 상태)
 # 한 번 도는 동작이 끝나면 다음 동작
@@ -707,6 +707,8 @@ BJORN_ANIMS = {
     # B4 팔짱(사용자 12-07 '가끔 팔짱 끼고 서 있기'): 0~22 끼기 → 24~40 두 번(팔짱 낀 채 숨쉬기) → 42~94 풀고 서기
     "cross": (*_b("cross", (*range(0, 24, 2), *range(24, 42, 2), *range(24, 42, 2), *range(42, 96, 2))), False),
     "stretch": (*_b("stretch", range(0, 92, 2)), False),  # B12 기지개(91장 판) — 팔짱과 번갈아 대기
+    "watch": (*_b("watch", range(0, 96, 2)), False),     # B17 경계 살피기 — 대기(12-08)
+    "think": (*_b("think", range(0, 96, 2)), False),     # B18 생각에 잠기기 — 대기(12-08)
     "surprise": (*_b("surprise", range(0, 90, 2)), False),  # B8 놀람(90장 판)
     "alert": (*_b("alert", range(0, 96, 2)), False),     # B11 알림 말하기
     **BJORN_PET,                                          # B9 무심(♥200 이상은 warm_anims B9-2)
@@ -724,8 +726,8 @@ BJORN_ANIMS.update(_talk_anims(BJORN_TALK))
 BJORN = Profile(BJORN_ANIMS,
                 {"surprise": "stand", "alert": "stand", "land": "stand", "pet_in": "pet_loop", "pet_out": "stand",
                  "crouch": "sit_loop", "sit_notice": "sit_loop", "rise": "stand", "talk_end": "stand", "cross": "stand",
-                 "stretch": "stand", "warmidle": "stand"},
-                ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="cross", idle_variants=("stretch",),
+                 "stretch": "stand", "watch": "stand", "think": "stand", "warmidle": "stand"},
+                ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="cross", idle_variants=("stretch", "watch", "think"),
                 idle_laps=(1, 1), walk_speed=BJORN_WALK_SPEED, talk_sets=BJORN_TALK, notice_holds=True,
                 scale=BJORN_V_SCALE, warm_anims=BJORN_PET_WARM, warm_idle=BJORN_WARM_IDLE)
 

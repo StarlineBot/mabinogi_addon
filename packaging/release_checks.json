@@ -114,7 +114,7 @@
         "tests/test_bjorn_affinity.py",
         "tests/test_bjorn_video.py"
       ],
-      "reason": "quest_click(펫·머리 위 ! ? 누름)·졸 때 쓰다듬기 doze_pet·쓰다듬는 중 대사는 앞 말풍선이 사라진 뒤(12-06) + 베르타 변신: 그때 장 그대로 + 연기(Brain.smoke) → 12장 섬광(≈0.17초)에 바로 날갯짓·서기, 바닥에 닿자마자 연기(12-06 기획) + 쓰다듬기 앞으로 한 번·72장 멈춤 + 바꾼 뒤 연기 2배속(SMOKE_AFTER_SPEED, 끝 ≈1.5초) + 용 발이 바닥에 닿으면 펑(wing_feet), 펑 뒤 서기는 바닥에·연기는 착지 자리(smoke_offset) + 베르타 쓰다듬기 R10-3: 0→94 앞으로만 반복, 손 떼면 그 회차 94까지 → 서기(pet_finish, 12-06) + 베르타 앉아서 알 쓰다듬기 대기(R18·R18-2, 12-06): eggpet_go(알이 영상 알 자리로) → eggpet(반복 구간 합 6초 이상, egg_pet_loop) → eggrise → 서기 + ♥300 알 없이 앉아 쉬기(R18-0·R18-0-2, 12-07): 알 기다림 없이 바로 eggpet, 새끼 용 그대로 + ♥100 금감 쓰다듬기 반복을 홀수 장까지 한 바퀴 1.75초(eggPetLoop [49,72,1,1.75] — egg_pet_times, QA 12-07) + 베르타 재채기 R19 드문 동작(rare_extra sneeze, ♥300도, 말풍선 없음 — 12-07) + 호감도 문턱 프로필(warm_anims·warm_idle·warmed, Brain.set_warm — 쓰다듬기·대기 중이면 끝난 뒤 바꿈) · 비요른 쓰다듬기 표 B9/B9-2(12-07, 노출 전) · 비요른 영상판 프로필 BJORN(12-07): 팔짱 24~40 두 번·기지개 대기, 끌기 0~62 빠르게 → 64~82, 앉기 48~68 왕복, ♥200 쓰다듬기 B9-2(warm_anims) · 비요른 걷기 반복 18~46(팔 한 주기 — 0~94는 이음에서 팔 두 번, QA 12-07) · Starline 옷매무새 대기 둘(tidy·tidy2, 12-08)"
+      "reason": "quest_click(펫·머리 위 ! ? 누름)·졸 때 쓰다듬기 doze_pet·쓰다듬는 중 대사는 앞 말풍선이 사라진 뒤(12-06) + 베르타 변신: 그때 장 그대로 + 연기(Brain.smoke) → 12장 섬광(≈0.17초)에 바로 날갯짓·서기, 바닥에 닿자마자 연기(12-06 기획) + 쓰다듬기 앞으로 한 번·72장 멈춤 + 바꾼 뒤 연기 2배속(SMOKE_AFTER_SPEED, 끝 ≈1.5초) + 용 발이 바닥에 닿으면 펑(wing_feet), 펑 뒤 서기는 바닥에·연기는 착지 자리(smoke_offset) + 베르타 쓰다듬기 R10-3: 0→94 앞으로만 반복, 손 떼면 그 회차 94까지 → 서기(pet_finish, 12-06) + 베르타 앉아서 알 쓰다듬기 대기(R18·R18-2, 12-06): eggpet_go(알이 영상 알 자리로) → eggpet(반복 구간 합 6초 이상, egg_pet_loop) → eggrise → 서기 + ♥300 알 없이 앉아 쉬기(R18-0·R18-0-2, 12-07): 알 기다림 없이 바로 eggpet, 새끼 용 그대로 + ♥100 금감 쓰다듬기 반복을 홀수 장까지 한 바퀴 1.75초(eggPetLoop [49,72,1,1.75] — egg_pet_times, QA 12-07) + 베르타 재채기 R19 드문 동작(rare_extra sneeze, ♥300도, 말풍선 없음 — 12-07) + 호감도 문턱 프로필(warm_anims·warm_idle·warmed, Brain.set_warm — 쓰다듬기·대기 중이면 끝난 뒤 바꿈) · 비요른 쓰다듬기 표 B9/B9-2(12-07, 노출 전) · 비요른 영상판 프로필 BJORN(12-07): 팔짱 24~40 두 번·기지개 대기, 끌기 0~62 빠르게 → 64~82, 앉기 48~68 왕복, ♥200 쓰다듬기 B9-2(warm_anims) · 비요른 걷기 반복 18~46(팔 한 주기 — 0~94는 이음에서 팔 두 번, QA 12-07) · Starline 옷매무새 대기 둘(tidy·tidy2, 12-08) · 비요른 대기 경계 살피기·생각 잠기기(watch·think, 기지개와 무작위 — 12-08)"
     },
     "src/mabinogi_addon/config.py": {
       "tests": [
@@ -411,7 +411,7 @@
       "tests": [
         "tests/test_bjorn_video.py"
       ],
-      "reason": "비요른 영상판 빌드 — 걷기 SUB_LOOPS 18~48·frames.json walkLoop(팔 한 주기, QA 12-07)"
+      "reason": "비요른 영상판 빌드 — 걷기 SUB_LOOPS 18~48·frames.json walkLoop(팔 한 주기, QA 12-07) · B17 경계 살피기·B18 생각 잠기기 대기 클립(watch·think, 12-08)"
     },
     "src/mabinogi_addon/assets/characters/비요른/frames.json": {
       "tests": [
