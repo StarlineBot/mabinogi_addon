@@ -14,6 +14,9 @@
 - ♥300 부화(기획 12-05 정정): 새끼 용(kind baby)은 걷지 않고 상반신 높이 근처를 떠다님(_tick_baby·height), 그림은 N3 날갯짓
   한 영상 반복, 크기는 알 키 × BABY_SCALE. 알 없는 판 세트라 끌기·용 동안 숨기지 않고 그 자리에 떠서 기다림.
   (새끼 용 그림이 아직 없는 300 세트면 알 그대로 — 그때는 바닥 제자리에서 기다림.)
+- 새끼 용 빠르게 날기(기획 12-08 N4 — 새캐릭터_SD.md): 베르타가 서 있을 때 DASH_GAP마다 모니터 가운데 기준 반대쪽으로 N4 장
+  (babydash_*, 오른쪽 보는 그림 — 왼쪽은 창이 좌우 뒤집기)으로 날아가 화면 끝 밖으로 → DASH_AWAY 동안 안 보임 → 베르타 쪽 화면 끝에서
+  같은 방향으로 더 빠르게 들어와 원래 자리(그때 베르타 곁)에서 N3로. 창 밖은 FollowerWindow가 그림(작은 창 하나 옮기기 — CPU 영향 없음).
 """
 from __future__ import annotations
 
@@ -56,6 +59,13 @@ BABY_DRIFT_GAP = (3.0, 6.0)   # 다음 자리로 천천히 옮겨 가는 간격(
 BABY_SPEED = 28.0          # 떠다니는 빠르기(논리 px/초) — 걸을 때 따라붙기는 걷는 빠르기에 맞춤
 BABY_BOB = 6.0             # 위아래 둥실 폭(논리 px)
 BABY_BOB_PERIOD = 1.8      # 둥실 한 번(초)
+DASH = tuple(f"babydash_{i}" for i in range(0, 96, 2))   # N4 빠른 날갯짓(오른쪽 봄) 반복
+DASH_GAP = (300.0, 600.0)  # 빠르게 날기 간격(초 — 기획 시작값 5~10분에 한 번)
+DASH_OUT = 650.0           # 나가는 빠르기(논리 px/초)
+DASH_IN = 950.0            # 돌아오는 빠르기(더 빠르게)
+DASH_AWAY = (1.0, 2.0)     # 화면 밖에 있는 시간(초)
+DASH_MARGIN = 160.0        # 화면 끝 밖 이만큼(그림이 다 나가게 — 그림 폭보다 넉넉히)
+DASH_RATE = 1.5            # 날 때 날갯짓 재생 배속
 WOBBLE_GAP = (6.0, 12.0)   # ♥50부터 서 있는 알이 톡톡 흔들리는 간격(초)
 WOBBLE_TIME = 0.6          # 한 번 흔들림 길이(톡·톡 두 번)
 WOBBLE_DEG = 7.0           # 가장 크게 기울 때(도, 바닥 가운데 기준)
@@ -99,6 +109,12 @@ class Egg:
     _rub_turns: list = field(default_factory=list)
     _pet_t0: float | None = None   # 알 쓰다듬기 시작(문지르는 중)
     _last_rub: float = 0.0
+    can_dash: bool = False         # N4 빠른 날기 장(babydash_*)이 세트에 있음(창이 정함)
+    dash: str | None = None        # 빠르게 날기 단계: out(나감) / away(화면 밖) / in(들어옴)
+    _dash_dir: int = 1
+    _dash_home: float = 0.0        # 돌아올 자리 = 베르타 발 x + 이 값(떠날 때 곁 자리)
+    _dash_back: float = 0.0        # away: 이때 들어오기 시작
+    _next_dash: float = 0.0
     hop: tuple = HOP               # 뜀 고리 장(알 단계 세트마다 — frames.json eggHop, 창이 덮어씀)
     history: list = field(default_factory=list)   # 테스트·진단용(쓰지 않으면 비어 있음)
 
@@ -175,7 +191,8 @@ class Egg:
 
     def frame(self, now: float) -> str:
         if self.kind == "baby":
-            return BABY[int(self._phase / FRAME) % len(BABY)]
+            seq = DASH if self.dash in ("out", "in") else BABY
+            return seq[int(self._phase / FRAME) % len(seq)]
         if self.state in ("hop", "land"):
             return self.hop[int(self._phase / FRAME) % len(self.hop)]
         seq = SETTLE if self.state == "settle" else SPIN if self.state == "spin" else None
@@ -286,6 +303,11 @@ class Egg:
         """새끼 용: 끌기·용 동안엔 그 자리에 떠서 기다림(숨기지 않음, 바닥으로 내리지 않음), 걸으면 날아서 뒤에 따라붙고,
         서 있으면 BABY_DRIFT_GAP마다 반경 안 새 자리로 천천히. 날갯짓 재생은 빨리 옮길수록 조금 빠르게(MAX_RATE까지)."""
         state, bx = brain.state, brain.pos[0]
+        if self._next_dash == 0.0:
+            self._next_dash = now + self._uniform(*DASH_GAP)
+        if self.dash is not None or self._dash_due(now, brain):
+            self._tick_dash(now, dt, brain)
+            return
         self.visible = True
         if state in CARRIED:
             self._target = None
@@ -316,6 +338,45 @@ class Egg:
                 self.x += math.copysign(self._speed * dt, dx)
                 rate = min(MAX_RATE, max(1.0, self._speed / (BABY_SPEED * 3)))
         self._phase += dt * rate
+
+    def _dash_due(self, now: float, brain) -> bool:
+        """빠르게 날기 시작 — 서 있기·대기 중(끌기·변신·앉기·걷기 아님), 떠다니며 옮기는 중 아님, 간격이 됨."""
+        floor = getattr(brain, "floor", None)
+        if not self.can_dash or floor is None or now < self._next_dash or self._target is not None:
+            return False
+        if brain.state not in brain.STANDING_STATES or brain.state in WALKING:
+            return False
+        bx = brain.pos[0]
+        self._dash_dir = 1 if bx < (floor.left + floor.right) / 2 else -1   # 모니터 가운데 기준 반대쪽으로
+        self._dash_home = self.x - bx
+        self.dash, self.facing_left = "out", self._dash_dir < 0
+        return True
+
+    def _tick_dash(self, now: float, dt: float, brain) -> None:
+        """out: 한 방향으로 화면 끝 밖까지 → away: 안 보임 → in: 베르타 쪽 끝에서 같은 방향으로 들어와 곁 자리에서 멈춤."""
+        floor, bx, d = brain.floor, brain.pos[0], self._dash_dir
+        if self.dash == "away":
+            if now < self._dash_back:
+                return
+            self.dash, self.visible = "in", True
+            self.x = floor.left - DASH_MARGIN if d > 0 else floor.right + DASH_MARGIN
+        self.visible, self.facing_left = True, d < 0
+        self._phase += dt * DASH_RATE
+        if self.dash == "out":
+            self.x += d * DASH_OUT * dt
+            if (self.x - floor.right if d > 0 else floor.left - self.x) >= DASH_MARGIN:
+                self.dash, self.visible = "away", False
+                self._dash_back = now + self._uniform(*DASH_AWAY)
+            return
+        home = bx + self._dash_home   # 날아가는 동안 베르타가 움직였으면 그때 곁
+        if (home - self.x) * d <= DASH_IN * dt:   # 닿음(곁 자리가 들어온 끝보다 뒤인 드문 경우도 곁 자리로)
+            self.x = home
+            self.dash, self._target = None, None
+            self._next_dash = now + self._uniform(*DASH_GAP)
+            self._next_wander = now + self._uniform(*BABY_DRIFT_GAP)
+            self._phase = 0.0
+            return
+        self.x += d * DASH_IN * dt
 
     def settled_at(self, x: float) -> bool:
         """그 자리에 뛰기를 마치고(착지 장까지) 멈춰 영상 알과 같은 쪽을 봄 — 앉아서 알 쓰다듬기 시작."""

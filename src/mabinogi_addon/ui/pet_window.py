@@ -525,6 +525,7 @@ class PetWindow(QWidget):
             hatched = stage_set.isdigit() and int(stage_set) >= egg_stages.HATCH_AT
             # 새끼 용 그림(N3 날갯짓 baby_*)이 세트에 있을 때만 떠다님 — 아직 없으면 알 그대로
             egg.kind = "baby" if hatched and egg_mod.BABY[0] in self.frames else "egg"
+            egg.can_dash = egg.kind == "baby" and egg_mod.DASH[0] in self.frames   # N4 빠르게 날기(기획 12-08)
             stand = self._rect("stand_0") if "stand_0" in self.frames else QRectF()
             egg.alt = egg_mod.BABY_ALT * (stand.height() or brain_mod.FIGURE_H)
 

@@ -98,6 +98,7 @@ EGG_PET_LOOP = {"": (44, 84), "100": (49, 72, 1, 1.75), "200": (58, 94), "300": 
 # R18-0-2 48~66장(뒤로 한 발)은 두 발이 바닥에서 뜸(몸 맨 아래 영상 px 1079~1093, 서 있기 1097 — 기획 12-07) → 장마다 그만큼 내림
 RISE_FLOAT = {"300": (48, 66)}
 JOIN_LIMIT = 1.5             # 반복 이음(끝 → 시작 장 차)이 반복 안 이웃 장 차(중앙값)의 이 배를 넘으면 빌드 멈춤(기획 12-06)
+DASH_CLIP = ("N4_새끼용_빠른날기", EVEN)   # 가로 1280×720 제자리 빠른 날갯짓(오른쪽 봄) 0→95 반복 — 왼쪽은 앱이 좌우 뒤집기
 BABY_CLIP = ("N3_새끼용_날갯짓", EVEN)   # 가로 1280×720 제자리 날갯짓 0→95 반복(이음 차 2.09 < 이웃 5.56)   # 오른쪽 아래 별 표시(x0, y0, x1, y1) — 그 안의 작은 조각은 버림
 
 
@@ -153,6 +154,14 @@ def key_egg(frame: np.ndarray) -> np.ndarray:
     filled = cv2.drawContours(np.zeros_like(filled), contours, -1, 1, -1)
     alpha = cv2.GaussianBlur(filled.astype(np.float32), (3, 3), 0)
     return np.dstack([frame, (alpha * 255).clip(0, 255).astype(np.uint8)])
+
+
+def eye_area(image: np.ndarray) -> float:
+    """새끼 용 호박색 눈(가장 큰 주황 덩어리) 넓이(px²) — N3·N4 머리 크기 맞춤(BGRA, 불투명한 곳만)."""
+    hsv = cv2.cvtColor(np.ascontiguousarray(image[..., :3]), cv2.COLOR_BGR2HSV)
+    m = (hsv[..., 0] >= 8) & (hsv[..., 0] <= 28) & (hsv[..., 1] > 120) & (hsv[..., 2] > 120) & (image[..., 3] > 200)
+    n, _labels, st, _ = cv2.connectedComponentsWithStats(m.astype(np.uint8))
+    return float(st[1:, 4].max()) if n > 1 else float("nan")
 
 
 def bbox(image: np.ndarray) -> tuple[int, int, int, int]:
@@ -542,6 +551,15 @@ def build_hatched(base=None) -> dict:
     scale = EGG_H * K / float(np.median(heights))
     for i in indices:
         made[f"baby_{i}"] = crop(frames[i], bx, scale)
+    # 새끼 용 빠르게 날기(N4 — 기획 12-08): 호박색 눈 넓이를 두 영상(원본 크기)에서 재 N3 배율에 맞춤(머리 크기 같게 — 줄인 그림에서
+    # 재면 눈 가장자리가 흐려져 작게 잼). 두 영상 눈은 거의 같아(551·553 px²) 배율도 N3와 거의 같음.
+    eye3 = np.nanmedian([eye_area(frames[i]) for i in indices])
+    folder, indices = DASH_CLIP
+    fast = [key(f) for f in read_video(folder)]
+    eye4 = np.nanmedian([eye_area(fast[i]) for i in indices])
+    box = union([fast[i] for i in indices])
+    for i in indices:
+        made[f"babydash_{i}"] = crop(fast[i], box, scale * float((eye3 / eye4) ** 0.5))
     for old in dest.glob("*.webp"):
         old.unlink()
     _write(dest, made)

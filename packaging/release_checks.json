@@ -6,6 +6,7 @@
     "tests/test_affinity_v2.py",
     "tests/test_aria_video.py",
     "tests/test_berta_bjorn_quests.py",
+    "tests/test_baby_dash.py",
     "tests/test_berta_video.py",
     "tests/test_bjorn_affinity.py",
     "tests/test_bjorn_video.py",
@@ -151,13 +152,14 @@
     },
     "src/mabinogi_addon/ui/pet_window.py": {
       "tests": [
+        "tests/test_baby_dash.py",
         "tests/test_affinity_quests.py",
         "tests/test_character.py",
         "tests/test_berta_video.py",
         "tests/test_starline_video.py",
         "tests/test_teleport.py"
       ],
-      "reason": "말풍선 ▼·진행 글(작은 회색)·머리 위 ! ? 표시·누름·brain에 말풍선 사라지는 시각 알림(12-06)·단계 세트 chain·eggHop + 변신 연기 얹어 그리기(_paint_smoke, 12-06) + anchors 한도 2000·frames.json below만큼 창을 발 밑으로 늘림(_foot) + 줄인 장 캐시 적중이면 원본 안 읽음(그때그때 읽는 캐릭터 전부) + 끄는 동안 변신 장 백그라운드 미리 읽기(_warm) + 앉아 있을 때 알을 앞에 + frames.json wingFeet를 brain에(화면 px), 연기를 smoke_offset만큼 위로 + frames.json eggPetLoop(세트별 쓰다듬는 반복 구간)를 brain에(12-06) · 진행 목록 여러 줄·알 자리 누르기(끌기 없음)·알 위 문지르기(12-08) · 순간이동 효과 알파로 얹기·사라진 동안 캐릭터 안 그림·창 폭 효과만큼(12-08 P2)"
+      "reason": "말풍선 ▼·진행 글(작은 회색)·머리 위 ! ? 표시·누름·brain에 말풍선 사라지는 시각 알림(12-06)·단계 세트 chain·eggHop + 변신 연기 얹어 그리기(_paint_smoke, 12-06) + anchors 한도 2000·frames.json below만큼 창을 발 밑으로 늘림(_foot) + 줄인 장 캐시 적중이면 원본 안 읽음(그때그때 읽는 캐릭터 전부) + 끄는 동안 변신 장 백그라운드 미리 읽기(_warm) + 앉아 있을 때 알을 앞에 + frames.json wingFeet를 brain에(화면 px), 연기를 smoke_offset만큼 위로 + frames.json eggPetLoop(세트별 쓰다듬는 반복 구간)를 brain에(12-06) · 진행 목록 여러 줄·알 자리 누르기(끌기 없음)·알 위 문지르기(12-08) · 순간이동 효과 알파로 얹기·사라진 동안 캐릭터 안 그림·창 폭 효과만큼(12-08 P2) · 새끼 용 빠르게 날기 장이 있으면 켬(can_dash, 12-08 N4)"
     },
     "src/mabinogi_addon/ui/character_controller.py": {
       "tests": [
@@ -318,15 +320,17 @@
     },
     "src/mabinogi_addon/character/egg.py": {
       "tests": [
+        "tests/test_baby_dash.py",
         "tests/test_berta_video.py"
       ],
-      "reason": "베르타(숨김 캐릭터) 따라다니는 알 — 따라 뛰기·혼자 돌아다니기·팽이·끌기/용 동안 숨김·펑에서 다시 나타남·단계 세트별 뜀 고리(Egg.hop, eggHop) + 연기 동안 숨김·서기에서 다시(12-06) + 앉아서 알 쓰다듬기: eggpet_go 때 발치 오른쪽으로 통통 와서 오른쪽 보고 멈춤(settled_at), eggpet·eggrise 동안 숨김(12-06) · 알 누르기(톡톡)·쓰다듬기(문지르는 동안 살랑, 끝까지 egg_pet_done) — 숨김·부화 뒤 없음(12-08)"
+      "reason": "베르타(숨김 캐릭터) 따라다니는 알 — 따라 뛰기·혼자 돌아다니기·팽이·끌기/용 동안 숨김·펑에서 다시 나타남·단계 세트별 뜀 고리(Egg.hop, eggHop) + 연기 동안 숨김·서기에서 다시(12-06) + 앉아서 알 쓰다듬기: eggpet_go 때 발치 오른쪽으로 통통 와서 오른쪽 보고 멈춤(settled_at), eggpet·eggrise 동안 숨김(12-06) · 알 누르기(톡톡)·쓰다듬기(문지르는 동안 살랑, 끝까지 egg_pet_done) — 숨김·부화 뒤 없음(12-08) · 새끼 용 빠르게 날기 N4(모니터 가운데 반대쪽으로 화면 밖 → 1~2초 → 베르타 쪽 끝에서 같은 방향으로 더 빠르게 곁 자리로, 서 있기 중만, 12-08)"
     },
     "scripts/build_berta_video.py": {
       "tests": [
+        "tests/test_baby_dash.py",
         "tests/test_berta_video.py"
       ],
-      "reason": "베르타 영상 장 만들기 — 장 범위·용 1.5배·앉기 내림·R13/R17 이음·놓는 규칙 + ♥300 알 없는 판(hdrag·hfly·hpoof)·새끼 용(baby) 세트 + ♥100·♥150 알 단계 세트(build_stage, E5·E6·E12) + 다리 꼬기 cross = R4-가2(12-06) + 변신 P1 연기(키잉·워터마크·가장자리 흐림)·단계별 F2 날갯짓(wing, 같은 크기) — 옛 fly·poof·hfly·hpoof 뺌(12-06) + 연기 = 24장 구름 몸통 키 standH·가운데 발 위 440, 장마다 그림 있는 데만, 장 전체를 창에 담음(below) — 덮기 검사·wingCompact·아래 자름 뺌(12-06 기획) + 앉기·일어나기 장마다 앉은 몸(치마·발) 맨 아래를 바닥으로(sit_floor — 꼬리는 바닥 아래, 사용자 12-06), below = 발 밑으로 나간 모든 장(꼬리·날개) + 용 놓는 자리 = 발(wing_feet·wingFeet, 꼬리·날개 끝은 바닥 아래) + 연기 몸통 standH×0.6·가운데를 네 그림 몸 가운데로 계산(smoke_place), 세트별 below + 쓰다듬기 pet = R10-3 살랑 0~94 짝수(12-06 '원본으로') + 앉아서 알 쓰다듬기 eggpet·eggrise(R18·R18-2, 세 알 판 — 결과·금감·빛샘), 반복 이음 1.5배 넘으면 멈춤, frames.json eggPetLoop(12-06) + 재채기 sneeze = R19_재채기_불꽃 0~94 짝수(손 양옆 불꽃 조각 남음, 12-07) + ♥300 알 없이 앉기 eggpet(R18-0 2판 — 고개 거의 가만히, 반복 66~94, 12-07)·일어나기 eggrise(R18-0-2 2판) — 48~66장 발 뜸을 장마다 바닥으로(rise_floor·alpha_bottom, 12-07) + ♥100 금감 eggpet 반복 49~71 홀수 장 포함(loop_join step 1 — 이음 71→49, 12-07) · 빛샘 세트 키 150 → 200(stages/200, 12-07)"
+      "reason": "베르타 영상 장 만들기 — 장 범위·용 1.5배·앉기 내림·R13/R17 이음·놓는 규칙 + ♥300 알 없는 판(hdrag·hfly·hpoof)·새끼 용(baby) 세트 + ♥100·♥150 알 단계 세트(build_stage, E5·E6·E12) + 다리 꼬기 cross = R4-가2(12-06) + 변신 P1 연기(키잉·워터마크·가장자리 흐림)·단계별 F2 날갯짓(wing, 같은 크기) — 옛 fly·poof·hfly·hpoof 뺌(12-06) + 연기 = 24장 구름 몸통 키 standH·가운데 발 위 440, 장마다 그림 있는 데만, 장 전체를 창에 담음(below) — 덮기 검사·wingCompact·아래 자름 뺌(12-06 기획) + 앉기·일어나기 장마다 앉은 몸(치마·발) 맨 아래를 바닥으로(sit_floor — 꼬리는 바닥 아래, 사용자 12-06), below = 발 밑으로 나간 모든 장(꼬리·날개) + 용 놓는 자리 = 발(wing_feet·wingFeet, 꼬리·날개 끝은 바닥 아래) + 연기 몸통 standH×0.6·가운데를 네 그림 몸 가운데로 계산(smoke_place), 세트별 below + 쓰다듬기 pet = R10-3 살랑 0~94 짝수(12-06 '원본으로') + 앉아서 알 쓰다듬기 eggpet·eggrise(R18·R18-2, 세 알 판 — 결과·금감·빛샘), 반복 이음 1.5배 넘으면 멈춤, frames.json eggPetLoop(12-06) + 재채기 sneeze = R19_재채기_불꽃 0~94 짝수(손 양옆 불꽃 조각 남음, 12-07) + ♥300 알 없이 앉기 eggpet(R18-0 2판 — 고개 거의 가만히, 반복 66~94, 12-07)·일어나기 eggrise(R18-0-2 2판) — 48~66장 발 뜸을 장마다 바닥으로(rise_floor·alpha_bottom, 12-07) + ♥100 금감 eggpet 반복 49~71 홀수 장 포함(loop_join step 1 — 이음 71→49, 12-07) · 빛샘 세트 키 150 → 200(stages/200, 12-07) + 새끼 용 빠르게 날기 babydash(N4 — 눈 넓이로 N3 배율에 맞춤, 12-08)"
     },
     "src/mabinogi_addon/character/egg_stages.py": {
       "tests": [
