@@ -403,3 +403,17 @@ def test_pet_window_bubble_press_emits_quest_click_only_during_quest_talk(app):
     finally:
         w.close()
 
+
+
+def test_controller_idle_extra_click_without_line_says_stand_click(app, cfg, monkeypatch):
+    """대기 동작 중 클릭(idle_extra_click) 대사가 없는 캐릭터(다래 — 12-08 대기 늘리기로 idle_extra 생김)는 서서 클릭 대사."""
+    ctrl, fake = _controller(monkeypatch, value=0, cleared=0)
+    try:
+        picker = ctrl.picker()
+        assert "idle_extra_click" not in picker.data.lines and picker.data.lines["click_stand"]
+        stand = {line.text for line in picker.data.lines["click_stand"]}
+        ctrl._on_events([("say", "idle_extra_click")])
+        assert fake.said and fake.said[-1] in stand
+    finally:
+        ctrl.window = None
+        ctrl.shutdown()

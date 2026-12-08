@@ -115,12 +115,12 @@ def test_unlocked_motion_shows_up_while_standing_and_ends_standing():
 
 def test_ian_idle_mixes_watch_and_motions_new_one_twice():
     b = _brain(br.IAN, seed=4, stage=75, folder="이안")
-    picks = {"watch": 0, "motion_tidy": 0, "motion_tea": 0}
+    picks = {"idle": 0, "motion_tidy": 0, "motion_tea": 0}   # 원래 대기(시계·수첩·서류·하품 — 12-08 넷이 한 칸, 무게 1)
     for _ in range(3000):
         b.state, b._goal = "stand", "roam"
         b._pick_idle(0.0)
-        picks[b.motion_key if b.state == "motion" else b.state] += 1
-    assert picks["motion_tea"] > picks["motion_tidy"] * 1.6 and picks["motion_tea"] > picks["watch"] * 1.6
+        picks[b.motion_key if b.state == "motion" else "idle"] += 1
+    assert picks["motion_tea"] > picks["motion_tidy"] * 1.6 and picks["motion_tea"] > picks["idle"] * 1.6
 
 
 @pytest.mark.parametrize("interrupt", ["click", "drag", "talk", "game"])

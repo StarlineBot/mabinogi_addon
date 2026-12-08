@@ -178,15 +178,15 @@ def _run(b, t, until, front=False, stop=None):
 
 
 def test_sidesit_is_idle_variant_with_hairstroke():
-    assert AB.idle_states == ("hairstroke", "sidesit") and AB.idle_sit == (4.0, 8.0)
+    assert AB.idle_states == ("hairstroke", "sidesit", "hum") and AB.idle_sit == (4.0, 8.0)
     picked = set()
-    for seed in range(30):
+    for seed in range(60):
         b = br.Brain(br.Floor(0, 1000, 700), rng=random.Random(seed), profile=AB)
         b.pos = (300.0, 700.0)
         b.tick(0.0, False)
         b._pick_idle(1.0)
         picked.add(b.state)
-    assert picked == {"hairstroke", "sidesit"}   # 둘 중 무작위(열린 모션이 없을 때)
+    assert picked == {"hairstroke", "sidesit", "hum"}   # 셋 중 무작위(열린 모션이 없을 때 — 콧노래 빙글 12-08)
 
 
 def test_sidesit_sits_rests_then_rises_to_stand_without_walking():

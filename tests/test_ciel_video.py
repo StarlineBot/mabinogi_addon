@@ -125,7 +125,7 @@ def test_mapping_matches_plan_table():
     assert CB.anims["fall"][0] == ("land_12",) and idx("land") == list(range(13, 40))
     assert idx("crouch") == list(range(28)) and idx("sit_loop") == [i for i in range(28, 40) if i != 34]
     assert not CB.walk_faces_left and CB.notice_holds and not CB.click_talks
-    assert CB.idle_states == ("lookup", "bird") and CB.idle_laps == (1, 1)
+    assert CB.idle_states == ("lookup", "bird", "behind", "wave") and CB.idle_laps == (1, 1)   # 뒷짐·손 흔들기(12-08)
     bow, kneel = mo.of("시엘")
     assert (bow.stage, bow.key, bow.count, bow.frame, dict(bow.hold)) == (25, "motion_bow", 40, 0.1, {15: 1.0})
     assert (kneel.stage, kneel.key, kneel.count, kneel.frame, dict(kneel.hold)) == (75, "motion_kneel", 40, 0.1, {20: 2.0})
@@ -219,11 +219,11 @@ def test_click_surprises_then_stands():
 
 def test_idle_picks_sky_or_bird_and_click_on_sky_has_own_line():
     picked = set()
-    for seed in range(30):
+    for seed in range(60):
         b = _brain(seed)
         b._pick_idle(1.0)
         picked.add(b.state)
-    assert picked == {"lookup", "bird"}
+    assert picked == {"lookup", "bird", "behind", "wave"}   # 뒷짐 까딱·손 흔들기(기획 12-08)
     b = _brain()
     b._pick_idle(1.0)
     b.state = "lookup"

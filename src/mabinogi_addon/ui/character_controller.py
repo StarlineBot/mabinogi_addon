@@ -449,7 +449,10 @@ class CharacterController(QObject):
         for event in events:
             kind = event[0]
             if kind == "say" and picker is not None and self.window is not None:
-                self._say(self._pick(event[1]))
+                line = self._pick(event[1])
+                if line is None and event[1] == "idle_extra_click":   # 대기 동작 클릭 대사가 없는 캐릭터(다래·레나 — 12-08 대기
+                    line = self._pick("click_stand")                  # 늘리기로 idle_extra가 생김)는 서서 클릭 대사
+                self._say(line)
             elif kind == "click" and self.affinity is not None:
                 before = self.affinity.to_dict()
                 self.affinity.poked(now, today())   # 25 퀘스트 '찔러 보기' + 행동 점수(25%)

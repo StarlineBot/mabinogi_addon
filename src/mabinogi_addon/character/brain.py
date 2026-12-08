@@ -139,7 +139,7 @@ def _talk_anims(sets) -> dict:
 DARE_TALK = (talk_set(),)
 ANIMS.update(_talk_anims(DARE_TALK))
 SITTING = ("crouch", "sit_drowsy", "sit_doze", "sit_half", "sit_notice") + SLEEPING
-STANDING = ("stand", "walk", "hairstroke", "watch", "flame", "laugh", "chin", "rampage", "tidy", "tidy2", "think", "stretch", "nod", "fidget", "candy", "magic", "sneeze", "motion",
+STANDING = ("stand", "walk", "hairstroke", "watch", "flame", "laugh", "chin", "rampage", "tidy", "tidy2", "think", "stretch", "nod", "fidget", "candy", "spell", "memo", "papers", "yawn", "behind", "wave", "hum", "magic", "sneeze", "motion",
             "lookup", "bird", "cross", "cross2")   # 서서 대기 동작(아리아 머리 쓰다듬기·이안 시계 보기)도 서 있는 것
 UPRIGHT = STANDING + TALKING   # 서 있는 자세(클릭 놀람·쓰다듬기·알림 알아챔이 되는 상태)
 # 한 번 도는 동작이 끝나면 다음 동작
@@ -449,14 +449,18 @@ LENA_V_ANIMS = {
     "sit_notice": (("sit_0",), (1.2,), False),           # 그때 장 그대로(notice_holds), 말풍선만
     "rise": (*_v("rise", range(30)), False),             # 구석에서 내려오기
     "magic": (*_v("magic", range(30)), False),           # 가끔 마법 펑(드문 동작)
+    # 서 있기 대기(기획 12-08 — 40장 4초, 첫·끝 = 서기, 영상판 착장 같은 이름)
+    "tidy": (*_v("tidy", range(40)), False),
+    "spell": (*_v("spell", range(40)), False),
 }
 LENA_V_TALK = ({**talk_set(), "end1": "talk_end1_0", "end2": "talk_end2_0"},)
 LENA_V_ANIMS.update(_talk_anims(LENA_V_TALK))
 LENA = Profile(LENA_V_ANIMS,
                {"surprise": "stand", "land": "stand", "pet_in": "pet_loop", "pet_out": "stand", "alert": "stand",
                 "crouch": "sit_loop", "sit_notice": "sit_loop", "rise": "stand", "talk_end": "stand", "magic": "stand",
-                },
-               ("crouch", "sit_loop", "sit_notice"), "sit_loop", click_talks=True, walk_speed=LENA_V_WALK_SPEED,
+                "tidy": "stand", "spell": "stand"},
+               ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="tidy", idle_variants=("spell",), idle_laps=(1, 1),
+               click_talks=True, walk_speed=LENA_V_WALK_SPEED,
                talk_sets=LENA_V_TALK, scale=LENA_V_SCALE, sit_float=(14.0, 3.0, 2.4, 0.4), rare_extra="magic",
                notice_holds=True)
 # 아리아 영상판(기획 11-29 — docs/status.md 아리아 '원본크기', scripts/build_aria_video): 원본크기 30장 0.1초, 그리기 배율은
@@ -490,14 +494,16 @@ ARIA_V_ANIMS = {
     "sidesit_loop": (*_v("sidesit", _r("sidesit", 31, 39)), True),     # 앉은 채 눈 깜빡 왕복
     "sidesit_notice": (("sidesit_31",), (1.2,), False),               # 앉은 채 클릭 = 그때 장 그대로(말풍선만)
     "sidesit_rise": (*_v("sidesit_rise", range(40)), False),          # 일어나기(살짝 뿅 뜨는 장 그대로 — 사용자 12-01 '오리지널로')
+    # 서 있기 대기(기획 12-08 — 40장 4초, 첫·끝 = 서기, 영상판 착장 같은 이름)
+    "hum": (*_v("hum", range(40)), False),
 }
 ARIA_V_TALK = (talk_set("talk_a_"), talk_set("talk_b_"))   # 팔 내린 말하기(가)·두 손 모은 말하기(나) — 말 한 번마다 무작위
 ARIA_V_ANIMS.update(_talk_anims(ARIA_V_TALK))
 ARIA = Profile(ARIA_V_ANIMS,
                {"surprise": "stand", "land": "stand", "pet_in": "pet_loop", "pet_out": "stand", "alert": "stand",
                 "crouch": "sit_loop", "sit_notice": "sit_loop", "rise": "stand", "talk_end": "stand", "stretch": "stand",
-                "hairstroke": "stand", "sidesit": "sidesit_loop", "sidesit_notice": "sidesit_loop", "sidesit_rise": "stand"},
-               ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="hairstroke", idle_variants=("sidesit",),
+                "hairstroke": "stand", "sidesit": "sidesit_loop", "sidesit_notice": "sidesit_loop", "sidesit_rise": "stand", "hum": "stand"},
+               ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="hairstroke", idle_variants=("sidesit", "hum"),
                idle_laps=(1, 1), walk_speed=ARIA_V_WALK_SPEED, talk_sets=ARIA_V_TALK, rare_extra="stretch", notice_holds=True,
                scale=ARIA_V_SCALE, idle_sit=(4.0, 8.0))
 # 이안 영상판(기획 11-29 — docs/status.md 이안 '이안 영상 전부 받음', scripts/build_ian_video): 원본크기 30장 0.1초, 그리기 배율은
@@ -523,14 +529,19 @@ IAN_V_ANIMS = {
     "sit_loop": (*_v("crouch", _r("crouch", 23, 29)), True),
     "sit_notice": (("crouch_23",), (1.2,), False),      # 그때 장 그대로(notice_holds)
     "rise": (*_v("rise", range(30)), False),
+    # 서 있기 대기(기획 12-08 — 40장 4초, 첫·끝 = 서기, 영상판 착장 같은 이름)
+    "memo": (*_v("memo", range(40)), False),
+    "papers": (*_v("papers", range(40)), False),
+    "yawn": (*_v("yawn", range(40)), False),
 }
 IAN_V_TALK = ({**talk_set(), "end1": "talk_end1_0", "end2": "talk_end2_0"},)
 IAN_V_ANIMS.update(_talk_anims(IAN_V_TALK))
 IAN = Profile(IAN_V_ANIMS,
               {"surprise": "stand", "land": "stand", "pet_in": "pet_loop", "pet_out": "stand", "alert": "stand",
-               "crouch": "sit_loop", "sit_notice": "sit_loop", "rise": "stand", "talk_end": "stand", "watch": "stand"},
-              ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="watch", idle_laps=(1, 1),
-              click_talks=True, walk_speed=IAN_V_WALK_SPEED, talk_sets=IAN_V_TALK, notice_holds=True,
+               "crouch": "sit_loop", "sit_notice": "sit_loop", "rise": "stand", "talk_end": "stand", "watch": "stand",
+               "memo": "stand", "papers": "stand", "yawn": "stand"},
+              ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="watch", idle_variants=("memo", "papers", "yawn"),
+              idle_laps=(1, 1), click_talks=True, walk_speed=IAN_V_WALK_SPEED, talk_sets=IAN_V_TALK, notice_holds=True,
               scale=IAN_V_SCALE)
 # 시엘 영상판(기획 12-01 — docs/status.md 시엘 '원본크기', scripts/build_ciel_video): 원본크기 40장 0.1초(Flow 24fps → 10fps),
 # 그리기 배율은 다섯과 같은 화면 px/저장 px(서 있기 그림 키 450 — 이안 504보다 작게, 사용자 11-30). 걷기는 오른쪽 보는 옆걸음 32장 —
@@ -558,14 +569,17 @@ CIEL_V_ANIMS = {
     "sit_loop": (tuple(f"crouch_{i}" for i in range(28, 40) if i != 34), (0.25,) * 11, True),
     "sit_notice": (("crouch_28",), (1.2,), False),      # 그때 장 그대로(notice_holds)
     "rise": (*_v("rise", range(40)), False),
+    # 서 있기 대기(기획 12-08 — 40장 4초, 첫·끝 = 서기, 영상판 착장 같은 이름)
+    "behind": (*_v("behind", range(40)), False),
+    "wave": (*_v("wave", range(40)), False),
 }
 CIEL_V_TALK = ({**talk_set(), "end1": "talk_end1_0", "end2": "talk_end2_0"},)
 CIEL_V_ANIMS.update(_talk_anims(CIEL_V_TALK))
 CIEL = Profile(CIEL_V_ANIMS,
                {"surprise": "stand", "land": "stand", "pet_in": "pet_loop", "pet_out": "stand", "alert": "stand",
                 "crouch": "sit_loop", "sit_notice": "sit_loop", "rise": "stand", "talk_end": "stand", "lookup": "stand",
-                "bird": "stand"},
-               ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="lookup", idle_variants=("bird",),
+                "bird": "stand", "behind": "stand", "wave": "stand"},
+               ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="lookup", idle_variants=("bird", "behind", "wave"),
                idle_laps=(1, 1), walk_speed=CIEL_V_WALK_SPEED, talk_sets=CIEL_V_TALK, notice_holds=True,
                scale=CIEL_V_SCALE)
 # 베르타 영상판(기획 12-05 — docs/status.md 베르타 '개발 묶음 DEV에 보냄', scripts/build_berta_video): 영상 24fps → 12fps(장 이름 = 원본
