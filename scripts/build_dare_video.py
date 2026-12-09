@@ -188,6 +188,32 @@ def anchors(made: dict[str, np.ndarray], src=None) -> dict[str, tuple[int, int]]
     return out
 
 
+# 서기 → 서기 대기 동작: 영상 끝 장에서 몸이 옆으로 밀려 있으면(DRIFT_MAX 넘게) 가로 오프셋을 첫 장 → 끝 장으로 고르게 옮겨
+# 끝 장 발이 서기 발에 오게(12-09 프릴 잠옷 기지개 다시 그림 — 끝 장 5.5 저장 px 왼쪽, 40장에 나누면 한 장 0.14px로 안 보임).
+# 넘지 않는 동작(기본 옷 넷 모두 — 졸다 깸 끝 1.5)은 예전처럼 한 오프셋.
+DRIFT = ("nod", "fidget", "stretch", "candy")
+DRIFT_MAX = 2.0
+
+
+def drift(made: dict[str, np.ndarray], by_prefix: dict[str, tuple[int, int]]) -> dict[str, tuple[int, int]]:
+    """DRIFT 동작 중 끝 장 발이 서기와 DRIFT_MAX 넘게 어긋난 것 → 장마다 (x, y) 오프셋(가로만 고르게 옮김)."""
+    _sy, sx = foot(made["stand_0"])
+    out: dict[str, tuple[int, int]] = {}
+    for prefix in DRIFT:
+        names = sorted((n for n in made if n.rsplit("_", 1)[0] == prefix), key=lambda n: int(n.rsplit("_", 1)[1]))
+        if not names or prefix not in by_prefix:
+            continue
+        x0, y0 = by_prefix[prefix]
+        _fy, fx = foot(made[names[-1]])
+        end = sx - fx                                  # 끝 장 발을 서기 발에 놓는 가로 오프셋
+        if abs(end - x0) <= DRIFT_MAX:
+            continue
+        last = len(names) - 1
+        for i, name in enumerate(names):
+            out[name] = (round(x0 + (end - x0) * i / last), y0)
+    return out
+
+
 def build(src=None, out=None, keep=KEEP, colors: bool = False, label: str = "다래") -> None:
     """src(원본크기 폴더) → out(앱 폴더). 기본 옷: build(), 착장: build(FRILL_SRC, FRILL_OUT, {"card.png"}, colors=True)."""
     src, dest = src or SRC, out or OUT
@@ -203,11 +229,14 @@ def build(src=None, out=None, keep=KEEP, colors: bool = False, label: str = "다
             raise SystemExit(f"{name} WebP로 못 바꿨어요")
         (dest / f"{name}.webp").write_bytes(data.tobytes())
     by_prefix = anchors(made, src)
+    per_frame = drift(made, by_prefix)
     table = {}
     for name in sorted(made):
         prefix = name.rsplit("_", 1)[0]
         key = "talk" if prefix.startswith("talk_") else prefix
-        if key in by_prefix and by_prefix[key] != (0, 0):
+        if name in per_frame:
+            table[name] = list(per_frame[name])
+        elif key in by_prefix and by_prefix[key] != (0, 0):
             table[name] = list(by_prefix[key])
     (dest / "anchors.json").write_text(json.dumps(table, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     stand_h = int(made["stand_0"].shape[0])   # 저장 그림 서 있는 키 — 앱(ui/pet_window)이 여기서 한 번만 줄임

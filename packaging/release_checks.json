@@ -325,6 +325,12 @@
       ],
       "reason": "베르타(숨김 캐릭터) 따라다니는 알 — 따라 뛰기·혼자 돌아다니기·팽이·끌기/용 동안 숨김·펑에서 다시 나타남·단계 세트별 뜀 고리(Egg.hop, eggHop) + 연기 동안 숨김·서기에서 다시(12-06) + 앉아서 알 쓰다듬기: eggpet_go 때 발치 오른쪽으로 통통 와서 오른쪽 보고 멈춤(settled_at), eggpet·eggrise 동안 숨김(12-06) · 알 누르기(톡톡)·쓰다듬기(문지르는 동안 살랑, 끝까지 egg_pet_done) — 숨김·부화 뒤 없음(12-08) · 새끼 용 빠르게 날기 N4(모니터 가운데 반대쪽으로 화면 밖 → 1~2초 → 베르타 쪽 끝에서 같은 방향으로 더 빠르게 곁 자리로, 서 있기 중만, 12-08)"
     },
+    "scripts/build_dare_video.py": {
+      "tests": [
+        "tests/test_dare_video.py"
+      ],
+      "reason": "다래 영상판 장 만들기 — 프릴 잠옷 8개 동작 꼬리 없는 판으로 다시 빌드, 서기→서기 대기 끝 장이 2 저장 px 넘게 밀리면 가로 오프셋을 장마다 고르게(drift, 12-09)"
+    },
     "scripts/build_berta_video.py": {
       "tests": [
         "tests/test_baby_dash.py",
