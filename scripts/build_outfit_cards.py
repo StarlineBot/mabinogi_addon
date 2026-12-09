@@ -63,7 +63,11 @@ def fit(card: np.ndarray, upper: np.ndarray, max_k: float = 1.2, step: float = 0
 # 검은 배경 RGB 그림이라 얼굴 템플릿 맞춤이 안 되는 옷(일치 0.4~0.6) → 눈 가운데·배율을 손으로 잰 값으로 놓음(기획 12-03)
 # (원본 경로, 원본 두 눈 가운데 (x, y), 기본 card.png 두 눈 가운데 (x, y), 배율 — 눈 사이·눈~턱 길이 비)
 BY_EYES = {("시엘", "hood_coat"): (SRC / "시엘" / "의상" / "흰 후드 코트" / "영상편집" / "2_옷참고_상반신.png",
-                                   (487.5, 246.0), (216.0, 150.5), 0.655)}
+                                   (487.5, 246.0), (216.0, 150.5), 0.655),
+           # 니트 머플러(12-09 사용자 '컨셉3차' — 초록 배경): 얼굴 템플릿 일치 0.47뿐(고개 각도) → 눈. 눈 사이 109·눈~입 75 →
+           # 기본 카드 61·42 → 배율 0.56(둘 다 같음)
+           ("시엘", "knit_muffler"): (SRC / "시엘" / "의상" / "니트 머플러" / "영상편집" / "2_옷참고_상반신.png",
+                                      (451.5, 252.0), (216.0, 150.5), 0.56)}
 
 
 def cut_black(rgb: np.ndarray) -> np.ndarray:
@@ -79,9 +83,33 @@ def cut_black(rgb: np.ndarray) -> np.ndarray:
     return np.dstack([rgb[..., :3], body])
 
 
+def cut_green(rgb: np.ndarray) -> np.ndarray:
+    """초록 배경 RGB → RGBA(build_berta_video.key와 같은 식): 초록이 빨강·파랑보다 25 넘게 크면 투명 쪽, 가장 큰 덩어리(몸)만,
+    가장자리 초록 기운 걷음(g ≤ max(r, b) + 8) — 은발 테두리에 초록·회색 띠 남지 않게."""
+    f = rgb[..., :3].astype(np.float32)
+    b, g, r = f[..., 0], f[..., 1], f[..., 2]
+    al = np.clip(1 - ((g - np.maximum(r, b)) - 25) / 70, 0, 1)
+    _n, lab, stats, _ = cv2.connectedComponentsWithStats((al > 0.5).astype(np.uint8), connectivity=8)
+    body = lab == 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
+    al = al * cv2.dilate(body.astype(np.uint8), np.ones((3, 3), np.uint8))
+    # 반투명 가장자리는 배경 초록이 섞인 색 → 둘레 불투명 픽셀 색 평균으로(빼기는 분홍 띠가 남음)
+    solid = (al >= 0.999).astype(np.float32)
+    near = cv2.blur(f * solid[..., None], (7, 7)) / np.maximum(cv2.blur(solid, (7, 7)), 1e-3)[..., None]
+    edge = ((al < 0.999) & (cv2.blur(solid, (7, 7)) > 0))[..., None]
+    f = np.where(edge, near, f)
+    b, g, r = f[..., 0], f[..., 1], f[..., 2]
+    g2 = np.minimum(g, np.maximum(r, b) + 8)
+    # 테두리 4px 띠는 더 세게(초록 ≤ 빨강·파랑 평균 + 4) — 은발 바깥 가닥에 청록 기운 남지 않게
+    band = cv2.dilate((al < 0.999).astype(np.uint8), np.ones((9, 9), np.uint8)) > 0
+    g2 = np.where(band, np.minimum(g2, (r + b) / 2 + 4), g2)
+    return np.dstack([b, g2, r, al * 255]).clip(0, 255).astype(np.uint8)
+
+
 def by_eyes(card: np.ndarray, spec) -> np.ndarray:
     path, (ex, ey), (bx, by), k = spec
-    rgba = cut_black(imread(path, cv2.IMREAD_UNCHANGED))
+    rgb = imread(path, cv2.IMREAD_UNCHANGED)
+    corner = rgb[0, 0, :3].astype(int)
+    rgba = cut_green(rgb) if corner[1] > 200 and corner[1] - max(corner[0], corner[2]) > 100 else cut_black(rgb)
     m = np.float32([[k, 0, bx - ex * k], [0, k, by - ey * k]])
     h, w = card.shape[:2]
     return cv2.warpAffine(rgba, m, (w, h), flags=cv2.INTER_AREA, borderMode=cv2.BORDER_CONSTANT, borderValue=(0, 0, 0, 0))
@@ -102,7 +130,7 @@ def build(only: set[tuple[str, str]] | None = None) -> list[tuple[str, str, floa
                 done.append((folder, outfit.name, 1.0, BY_EYES[(folder, outfit.key)][3]))
                 continue
             if not (SRC / folder / "의상" / outfit.name).is_dir():
-                continue   # 그림 없는 옷(시엘 니트 머플러 — 잠김 그대로)
+                continue   # 그림 없는 옷 — 잠김 그대로
             source, max_k = FROM_FULL.get((folder, outfit.key), ("상반신.png", 1.2))
             upper = imread(SRC / folder / "의상" / outfit.name / source, cv2.IMREAD_UNCHANGED)
             image, score, k = fit(card, upper, max_k, 0.002 if (folder, outfit.key) in FROM_FULL else 0.01)

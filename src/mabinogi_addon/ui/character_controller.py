@@ -289,8 +289,10 @@ class CharacterController(QObject):
         window = self.window
         if window is None or self.character is None or getattr(window.brain, "egg", None) is None:
             return
+        from .pet_window import staged
         folder = roster.folder(self.character)
-        chosen = egg_stages.set_dir(folder, self._current_stage(), paths.resource_dir() / "characters")
+        chosen = (egg_stages.set_dir(folder, self._current_stage(), paths.resource_dir() / "characters")
+                  if staged(folder, config.load_outfit(self.character.key)) else None)   # load_frames와 같은 조건
         if (chosen.name if chosen is not None else "") != getattr(window.frames, "extra", {}).get("stageSet", ""):
             self._window_for = None
             self.sync_window()

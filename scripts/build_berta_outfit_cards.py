@@ -1,6 +1,6 @@
 """베르타 착장 카드(기획 12-07 — 사용자 확정 옷 이름): ♥100 knit '오프숄더 니트', ♥300 gold_gown '금빛 자수 드레스'.
 
-원본(docs/characters/assets/베르타/): 베르타_최종_전신.png_1743fea7_2K.png(니트), 베르타_최종_전신.png_125e1c0e.png_0d73751b_2K.png(드레스)
+원본(docs/characters/assets/베르타/): 베르타_최종_전신.png_1743fea7_2K.png(니트), 베르타_착장시안_티아라_눈수정.png(드레스 — 기획 12-06 눈만 고친 판, 12-09 QA)
 — 1792×2400 회색 배경 전신. 회색 배경·팔 사이 틈·워터마크(오른쪽 아래 별) 지움(build_bjorn_card.char_alpha) → 기본 card.png
 얼굴에 맞춰(build_outfit_cards.fit — 얼굴 템플릿 배율·위치) 같은 자리·크기로 → 머리 가장자리 회색 기운 걷기(build_berta_card.defringe).
 결과: src/mabinogi_addon/assets/characters/베르타/outfits/<key>/card.png(438×547).
@@ -23,7 +23,7 @@ from scripts.build_outfit_cards import fit
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "docs" / "characters" / "assets" / "베르타"
 APP = ROOT / "src" / "mabinogi_addon" / "assets" / "characters" / "베르타"
-CARDS = {"knit": "베르타_최종_전신.png_1743fea7_2K.png", "gold_gown": "베르타_최종_전신.png_125e1c0e.png_0d73751b_2K.png"}
+CARDS = {"knit": "베르타_최종_전신.png_1743fea7_2K.png", "gold_gown": "베르타_착장시안_티아라_눈수정.png"}
 MIN_HOLE = 20   # 머리 웨이브 사이로 보이는 작은 회색 틈도 지움(300이면 왼쪽 머리 가장자리에 흰 조각이 남음)
 MAX_K = 1.6     # 전신(1792×2400) → 카드 배율 찾는 상한(얼굴 템플릿 맞춤, 0.01 단위)
 
