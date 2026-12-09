@@ -858,18 +858,36 @@ class CharacterTab(QWidget):
         if not self._creator and self.test_panel.isVisible():
             self.close_panels()
 
-    def motion_keys(self, character: roster.Character) -> list[tuple[str, str]]:
-        """제작자 '모션 바로 보기' — 그 캐릭터·입은 옷에 그림이 다 있는 호감도 모션 (key, 버튼 글)."""
-        from ..character import motions
+    def motion_keys(self, character: roster.Character) -> list[tuple[str, str, str]]:
+        """제작자 '모션 보기'(기획 12-09 8-2절) — 그 캐릭터·입은 옷에 그림이 다 있는 동작 전부 (묶음, 키, 글)."""
+        from ..character import brain as brain_mod
+        from ..character import egg as egg_mod
+        from ..character import egg_stages, motion_catalog, motions
+        from . import pet_window as pw
         if not character.has_pet:
             return []
         folder = roster.folder(character)
         outfit = outfits.wearing(folder, config.load_outfit(character.key))
-        base = paths.resource_dir() / "characters" / folder
+        dressed = pw.dressed(folder, outfit)
+        root = paths.resource_dir() / "characters"
+        base = root / folder
         where = base / "outfits" / outfit if outfit and (base / "outfits" / outfit).is_dir() else base
-        from .pet_window import frame_file
-        return [(m.key, f"♥ {m.stage} 모션") for m in motions.of(folder, where != base)   # 영상판 다래 착장 = 예전 시트 모션
-                if all(frame_file(where, n) is not None for n in m.names())]
+        dirs = [where]
+        if folder in egg_stages.SETS and not outfit:   # 베르타 알 단계 세트(지금 호감도 구간)
+            value = self._affinity_of(character).value
+            dirs = [*egg_stages.chain(egg_stages.set_dir(folder, value, root)), base]
+        elif dressed and folder not in brain_mod.SHEET_PROFILES:   # 시트 그림 착장 — 없는 장은 기본 옷(load_frames와 같게)
+            dirs.append(base)
+
+        def has(name: str) -> bool:
+            return any(pw.frame_file(d, name) is not None for d in dirs)
+        profile = brain_mod.profile_for(folder, dressed)
+        stage_set = next((d.name for d in dirs if d.parent.name == "stages"), "")
+        hatched = stage_set.isdigit() and int(stage_set) >= egg_stages.HATCH_AT
+        if hatched:
+            profile = brain_mod.stage_profile(folder, "hatched", profile)
+        extra = ["babydash"] if profile.egg and has(egg_mod.DASH[0]) and has(egg_mod.BABY[0]) else []
+        return motion_catalog.entries(folder, profile, motions.of(folder, dressed), has, extra, hatched)
 
     def refresh(self) -> None:
         """고른 캐릭터 강조·호감도 바·안내 글을 저장 값으로 다시 맞춘다(적용 대기는 풀림)."""
