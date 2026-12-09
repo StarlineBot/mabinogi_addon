@@ -574,6 +574,27 @@ def test_card_bar_shows_ratio_not_number(app):
     assert editor.spin.value() == 200
 
 
+
+def test_affinity_editor_shows_only_that_characters_stages(app):
+    """QA 12-09: 5구간 캐릭터 → 비요른(4구간)이면 5번째 버튼에 앞 값이 남아 '300' 두 번·안 눌림 — 모든 A → B 순서쌍에서
+    보이는 버튼 글자 = stages_for(B), 누르면 그 구간."""
+    from mabinogi_addon.character import roster
+    from mabinogi_addon.character.affinity import stages_for
+    from mabinogi_addon.ui.character_tab import AffinityEditor
+    keys = [c.key for c in roster.ROSTER]
+    for a in keys:
+        editor = AffinityEditor(a)
+        for b in keys:
+            editor.set_key(b)
+            shown = [x for x in editor.buttons if x.isVisibleTo(editor)]
+            assert [x.text() for x in shown] == [str(v) for v in stages_for(b)], (a, b)
+            for button, stage in zip(shown, stages_for(b)):
+                editor.spin.setValue(1 if stage == 0 else 0)
+                button.click()
+                assert editor.spin.value() == stage, (a, b, stage)
+        editor._pick(99)   # 범위 밖은 무시
+        editor.deleteLater()
+
 # ---- 알 단계 세트·부화 뒤(기획 12-05 보탬) ------------------------------------------------------
 def _stage_root(tmp_path, sets: dict) -> object:
     """가짜 자산 폴더 — 베르타 원본 일부(frames·anchors·두 장) + stages/<구간>/ (frames.json 값, 넣을 장 이름)."""
@@ -1329,12 +1350,14 @@ def test_card_is_cut_from_the_wider_box():
     assert card.shape == (547, 438, 4)
 
 
-def test_card_hair_edge_has_no_grey_halo():
-    """사용자 12-06 '아직도 머리에 하얀게 남았음'(QA 반려): 어두운 바탕에 합성했을 때 머리카락 바깥 반투명 칸이 밝게 뜨지 않음."""
+@pytest.mark.parametrize("card", ["card.png", "outfits/knit/card.png"])
+def test_card_hair_edge_has_no_grey_halo(card):
+    """사용자 12-06 '아직도 머리에 하얀게 남았음'(QA 반려): 어두운 바탕에 합성했을 때 머리카락 바깥 반투명 칸이 밝게 뜨지 않음.
+    니트 카드도(12-09). 드레스는 12-07 빌드부터 그림 테두리 선 1칸(회색 61, 합성 밝기 55)이 기준(50.7)을 살짝 넘어 뺌."""
     import cv2
     import numpy as np
     from mabinogi_addon.image_io import imread
-    im = imread(DIR / "card.png", cv2.IMREAD_UNCHANGED)
+    im = imread(DIR / card, cv2.IMREAD_UNCHANGED)
     a = im[..., 3].astype(np.float32) / 255
     bg = np.array([45, 30, 40], np.float32)
     lum = (im[..., :3].astype(np.float32) * a[..., None] + bg * (1 - a[..., None])).mean(2)
@@ -1720,3 +1743,4 @@ def test_window_egg_press_pokes_without_drag_and_hover_rub_emits(app):
         assert not w._on_egg(center)
     finally:
         w.close()
+

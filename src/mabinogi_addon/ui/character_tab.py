@@ -727,23 +727,34 @@ class AffinityEditor(QWidget):
         self.spin.setFixedWidth(54)
         self.spin.valueChanged.connect(lambda v: self.edited.emit(self.key, int(v)))
         row.addWidget(self.spin)
-        self.buttons = []
-        for i in range(len(stages_for(key))):
-            button = QPushButton()
-            button.setFixedWidth(31)
-            button.clicked.connect(lambda _c=False, n=i: self.spin.setValue(stages_for(self.key)[n]))
-            row.addWidget(button)
-            self.buttons.append(button)
+        self.buttons: list[QPushButton] = []
+        self._row = row
         row.addStretch(1)
         self.set_key(key)
 
+    def _pick(self, n: int) -> None:
+        stages = stages_for(self.key)
+        if n < len(stages):   # 숨은 버튼(구간이 적은 캐릭터)은 무시
+            self.spin.setValue(stages[n])
+
     def set_key(self, key: str) -> None:
-        """그 캐릭터 구간으로(베르타 0·50·100·150·300 — 최대가 캐릭터마다, 12-05)."""
+        """그 캐릭터 구간으로(베르타 0·50·100·150·300 — 최대가 캐릭터마다, 12-05). 구간 수만큼만 버튼을 보임
+        (12-09 QA: 5구간 캐릭터 → 비요른(4구간)이면 5번째 버튼에 앞 캐릭터 값이 남아 '300' 두 번·안 눌림)."""
         self.key = key
         self.spin.setRange(0, max_for(key))
-        for button, stage in zip(self.buttons, stages_for(key)):
-            button.setText(str(stage))
-            button.setToolTip(f"호감도 {stage}으로")
+        stages = stages_for(key)
+        while len(self.buttons) < len(stages):
+            button = QPushButton()
+            button.setFixedWidth(31)
+            index = len(self.buttons)
+            button.clicked.connect(lambda _c=False, n=index: self._pick(n))
+            self._row.insertWidget(1 + len(self.buttons), button)   # 숫자 칸 뒤, 늘임 앞
+            self.buttons.append(button)
+        for i, button in enumerate(self.buttons):
+            if i < len(stages):
+                button.setText(str(stages[i]))
+                button.setToolTip(f"호감도 {stages[i]}으로")
+            button.setVisible(i < len(stages))
 
     def show_value(self, value: int) -> None:
         self.spin.blockSignals(True)
