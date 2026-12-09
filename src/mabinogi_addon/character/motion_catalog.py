@@ -9,23 +9,23 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 
-GROUPS = ("대기", "반응", "구석", "호감도 모션", "특수")
+GROUPS = ("대기", "이동", "반응", "구석", "호감도 모션", "특수")
 
 # 동작 상태 → 한국어 이름(만든 영상과 짝 찾기 쉽게). 캐릭터마다 다른 것은 BY_FOLDER가 이김. 없는 이름은 앱 이름만.
 NAMES = {
     "stretch": "기지개", "sneeze": "재채기", "magic": "마법 연습 펑", "watch": "시계 보기", "hairstroke": "머리 쓰다듬기",
-    "flame": "불꽃 놀이", "laugh": "웃음", "chin": "턱 괴기", "rampage": "힘 폭주하는 척", "tidy": "옷매무새(어깨)",
-    "tidy2": "옷매무새(소매)", "nod": "꾸벅 졸다 깸", "fidget": "꼼지락", "candy": "사탕 먹기", "spell": "주문 연습",
-    "memo": "메모하기", "papers": "서류 넘기기", "yawn": "하품", "lookup": "하늘 올려다보기", "bird": "작은 새",
-    "behind": "뒷짐 지기", "wave": "손 흔들기", "hum": "흥얼거리기", "sidesit": "옆으로 앉아 쉬기", "cross": "다리 꼬기",
-    "cross2": "다리 꼬기 2", "think": "생각에 잠기기", "warmidle": "친해진 대기", "eggpet": "앉아서 알 쓰다듬기",
-    "surprise": "깜짝 놀람", "pet": "쓰다듬기", "talk": "말하기", "talk_happy": "기쁘게 말하기", "talk_think": "생각하며 말하기",
+    "flame": "불꽃 놀이", "laugh": "웃음", "chin": "턱 괴기", "rampage": "힘 폭주하는 척", "tidy": "어깨 금장 정돈",
+    "tidy2": "소매 팔찌 정돈", "nod": "꾸벅 졸다 깸", "fidget": "두 손 머뭇머뭇", "candy": "사탕 먹기", "spell": "마법 성공",
+    "memo": "수첩 일정 체크", "papers": "서류 정리", "yawn": "하품 참기", "lookup": "하늘 올려다보기", "bird": "작은 새",
+    "behind": "뒷짐 까딱", "wave": "손 흔들기", "hum": "콧노래 빙글", "sidesit": "옆으로 앉아 쉬기", "cross": "다리 꼬기",
+    "cross2": "다리 꼬기 2", "think": "생각 잠김", "warmidle": "친해진 대기", "eggpet": "앉아서 알 쓰다듬기",
+    "walk": "걷기", "surprise": "깜짝 놀람", "pet": "쓰다듬기", "talk": "말하기", "talk_happy": "기쁘게 말하기", "talk_think": "생각하며 말하기",
     "alert": "알림 말하기", "drag": "끌기", "fall": "떨어지기 착지",
-    "crouch": "구석에 앉기", "sit_notice": "앉아서 알아챔", "rise": "일어나기", "sit_doze": "앉아서 졸기", "wake": "졸다 깸",
+    "crouch": "구석에 앉기", "sit_notice": "앉아서 알아챔", "rise": "일어나기", "sit_doze": "앉아서 졸기", "wake": "앉아 졸다 깨기",
     "sleep": "엎드려 자기·깨기", "getup": "일어나기(시트)",
     "teleport": "순간이동", "babydash": "새끼 용 빠르게 날기", "fly": "용 변신", "drag_egg": "알 데리고 끌기", "egg_spin": "알 팽이",
 }
-BY_FOLDER = {("비요른", "watch"): "경계 살피기", ("레나", "tidy"): "책상 정리"}
+BY_FOLDER = {("비요른", "watch"): "경계 살피기", ("레나", "tidy"): "옷 정돈 확인"}
 MOTION_NAMES = {   # 호감도 모션 key → 이름
     "motion_sheep_doll": "양 인형 안기", "motion_bubbles": "비눗방울", "motion_flame_shot": "손가락 불꽃",
     "motion_hat_magic": "모자 마술", "motion_grimoire": "마법서", "motion_float_sit": "공중 앉기", "motion_tidy": "정리하기",
@@ -69,6 +69,8 @@ def entries(folder: str, profile, motion_list: Iterable, has: Callable[[str], bo
             seen.add(state)
             text = "알 없이 앉아 쉬기 (eggpet)" if state == "eggpet" and hatched else label(folder, state)
             out.append(("대기", state, text))
+    if ok("walk"):
+        out.append(("이동", "walk", label(folder, "walk")))
     for group, table in (("반응", REACT), ("구석", CORNER)):
         for key, states in table:
             if ok(states[0]) and all(ok(s) for s in states if s in anims):
