@@ -45,7 +45,7 @@
   보내는 글: 반려 대상 SHA, 재현 근거(명령·결과), 고칠 것, 테스트, 완료 기준. 사용자 결정이 필요한 문제면 보내지 않고 사용자에게 그것만 묻는다.
   사용자에게는 '무엇을 반려해 어느 세션에 보냈는지'만 알리고, docs/status.md 해당 QA 항목에 보낸 사실을 한 줄 남긴다. 보내기 실패면 실패 사실과 보낼 내용을 사용자에게.
 - **배포 실행은 QA 세션이 직접**(사용자 결정 11-17): QA 통과 → 버전·노트·검사 목록 main 반영 → GitHub MCP `actions_run_trigger`로
-  `windows.yml` `verify-only` 실행(묻지 않음). 사용자가 후보 확인 뒤 "배포해" → 그 run을 `candidate_run`으로 `publish-existing` 실행.
+  `windows.yml` `verify-only` 실행(묻지 않음) — **단 급한 것(버그 수정 등)일 때만. 급하지 않은 변경은 QA 통과만 기록하고 후보를 만들지 않는다(사용자 지시 12-09)**; 사용자가 후보·배포를 말하거나 급한 수정이 생길 때 모아 한 번에. 사용자가 후보 확인 뒤 "배포해" → 그 run을 `candidate_run`으로 `publish-existing` 실행.
   사용자에게 `gh` 명령을 넘기지 않는다(권한 오류일 때만 오류 원문과 함께). `validate-and-publish` 금지. 자세히는 AGENTS.md 'QA 통과 후 배포 안내'.
 - 후보 실행 뒤 1~2분 안에 작업 시작(jobs 수)을 확인하고, 대기 중이면 바로 알린다.
 - **배포(publish-existing)를 시작하면 끝날 때까지 감시한다(사용자 지시 12-01).** 'Windows validation'(요청)과 그 뒤 'Publish approved Windows candidate'(실제 게시) 두 실행을 모두 끝까지 지켜보고, 실패하면 사용자가 말하기 전에 로그로 원인을 찾아 조치(일시 오류면 실패 작업 한 번 다시)·보고한다. 끝나면 태그·version.json·받은 exe 크기·sha256까지 확인해 알린다.
