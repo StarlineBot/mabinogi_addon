@@ -1,0 +1,73 @@
+# 아리아 가벼운 여름 드레스(♥150) 원본크기 — 기본 옷 원본크기와 장마다 같은 배율, 같은 자르기 방식(티셔츠 차림과 같음).
+# 밀짚모자(기본 옷에 없음)가 기본 상자 위·옆으로 나와서, 모든 동작에서 '기본 상자 ∪ 이 옷 실루엣(+기본과 같은 투명 여백)'으로 상자를 넓힘
+# (티셔츠 앉기 A36·A37 12-01과 같은 방법 — 배율 같음, 틀만 커짐, 놓는 자리는 앱 빌드가 발로 다시 계산). 늘린 양은 맞춤.json '기본틀_대비'.
+# 장 맞춤: 착장_동작_장비교(입력 장마다 결과 같은 시각 ±4장 중 윤곽 최대). 24fps 원본(끌기·착지·옆으로 앉기·일어나기)은 기본과 같이 i×2.4로 40장, 상자도 그 40장으로.
+# 물주기 결과는 0~4장을 서 있기 결과 137~141장으로 바꿔 낀 판(영상편집/결과/13_물주기.mp4, 보정 전 _모자보정전). 콧노래 빙글(대기)은 12-08 대기 방식(기본+티셔츠 결과 합 상자, 같은 배율, 투명 8px), 장은 윤곽 맞춤.
+import sys, os, json, shutil, numpy as np, cv2
+SP="/tmp/claude-0/-home-user-mabinogi-addon/5eadae52-74cf-5bff-9103-5e037310a3e4/scratchpad/"
+sys.path.insert(0,SP); import vcheck as V
+exec(open(SP+'v2vchk.py').read().split("ref=cv2.imread")[0])
+def fade(a,n=10):
+    a=a.copy(); h,w=a.shape[:2]; r=np.ones((h,w),np.float32); ramp=np.linspace(0,1,n,endpoint=False)
+    r[:,:n]*=ramp[None,:]; r[:,-n:]*=ramp[::-1][None,:]; r[:n,:]*=ramp[:,None]; a[...,3]=(a[...,3]*r).astype(np.uint8); return a
+def body_only(a,grow=25):
+    m=(a[...,3]>40).astype(np.uint8); n,l,st,_=cv2.connectedComponentsWithStats(m)
+    if n<=1: return a
+    bi=1+int(np.argmax(st[1:,4])); keep=cv2.dilate((l==bi).astype(np.uint8),np.ones((grow,grow),np.uint8))
+    a=a.copy(); a[...,3]=(a[...,3]*keep).astype(np.uint8); return a
+R="/home/user/mabinogi_addon/docs/characters/assets/아리아/"; BASE=R+"영상/원본크기/"; E=R+"의상/가벼운 여름 드레스/영상편집/"; OUT=R+"의상/가벼운 여름 드레스/원본크기/"
+OLD=SP+"oldsrc_aria/"; PAD=8; G=40
+shutil.rmtree(OUT,ignore_errors=True); os.makedirs(OUT)
+J=json.load(open(BASE+"배율.json",encoding="utf-8"))
+MAPS=json.load(open(SP+"mot_aria150_map.json"))
+O,_=frames(E+"0_기본옷_서있기.mp4"); RS,_=frames(E+"결과/00_서있기.mp4"); MR=[mask(r)>0 for r in RS]; st=[]
+for i in range(30):
+    mo=mask(O[i])>0; c=round(i*2.4); st.append(max((iou(mo,MR[j]),j) for j in range(max(0,c-4),min(len(RS),c+5)))[1])
+MAPS["00_서있기"]=st
+PAIRS=[("stand","00_서있기"),("A2_걷기","01_걷기"),("A3_머리쓰다듬기","02_머리쓰다듬기"),("A4_놀람","03_놀람"),("A5_말하기가","04_말하기가"),("A6_말하기나","05_말하기나"),
+       ("A7_기쁨웃음","06_기쁨웃음"),("A8_쓰다듬기","07_쓰다듬기"),("A9_기지개","08_기지개"),("A18_끌기다시","09_끌기"),("A19_착지다시","10_떨어지기착지"),
+       ("A12_구석앉기","11_구석앉기"),("A13_구석에서일어나기","12_구석에서일어나기"),("A14_물주기","13_물주기"),("A15_화관","14_화관"),
+       ("A36_옆으로앉기다시","15_옆으로앉기"),("A37_옆으로앉기다시에서일어나기","16_옆으로앉기에서일어나기")]
+rep={"기준":"기본 옷 원본크기와 장마다 같은 배율·자르기. 밀짚모자 때문에 상자를 '기본 상자 ∪ 이 옷 실루엣'으로 넓힘 — 기본틀_대비 = [위, 아래, 왼쪽, 오른쪽]으로 늘린 틀 px(놓는 자리는 발로)","장맞춤":{},"장":{}}
+rd=lambda p: cv2.imdecode(np.fromfile(p,np.uint8),cv2.IMREAD_UNCHANGED)
+def place(name,base_frames,frames_rgba,bb,pad,act,marg):
+    # bb: 기본 자르기 정수 사각형(결과 영상 좌표 + G). 이 옷 실루엣(+marg)이 밖으로 나가면 그만큼 정수 px로 넓히고 틀도 같은 배율로 키움
+    th,tw=base_frames[0].shape[0]-2*pad,base_frames[0].shape[1]-2*pad; sy=th/(bb[1]-bb[0]); sx=tw/(bb[3]-bb[2])
+    U=np.any([a[...,3]>20 for a in frames_rgba],axis=0); ty,tx=np.where(U)
+    eu=max(0,int(np.ceil(bb[0]-(ty.min()-marg)))); ed=max(0,int(np.ceil(ty.max()+1+marg-bb[1]))); el=max(0,int(np.ceil(bb[2]-(tx.min()-marg)))); er=max(0,int(np.ceil(tx.max()+1+marg-bb[3])))
+    up,dn,lf,rt=(int(round(eu*sy)),int(round(ed*sy)),int(round(el*sx)),int(round(er*sx)))
+    H,W=th+up+dn,tw+lf+rt; outs=[]; ious=[]
+    for i,a in enumerate(frames_rgba):
+        g=cv2.resize(a[bb[0]-eu:bb[1]+ed,bb[2]-el:bb[3]+er],(W,H),interpolation=cv2.INTER_AREA)
+        o=np.pad(g,((pad,pad),(pad,pad),(0,0))); outs.append(o)
+        b=base_frames[i]; m=np.zeros(o.shape[:2],bool); m[up:up+b.shape[0],lf:lf+b.shape[1]]=b[...,3]>128
+        ma=o[...,3]>128; ious.append((ma&m).sum()/max(1,(ma|m).sum()))
+    d=OUT if name=="stand" else OUT+name+"/"; os.makedirs(d,exist_ok=True)
+    for i,o in enumerate(outs): cv2.imencode(".png",o)[1].tofile(d+(f"stand_{i:02d}.png" if name=="stand" else f"{i:02d}.png"))
+    rep["장"][name]=dict(장수=len(outs),틀=list(outs[0].shape[:2]),기본틀=list(base_frames[0].shape[:2]),기본틀_대비=[up,dn,lf,rt],둘레=pad,
+                         기본옷과_겹침_최소=round(float(min(ious)),3),평균=round(float(np.mean(ious)),3),결과=act)
+    print(name,rep["장"][name],flush=True)
+for name,act in PAIRS:
+    src=J[name]["원본"]; B=[fade(a) for a in V.load((R if os.path.exists(R+src) else OLD)+src)]; n=J[name]["장수"]
+    if src.endswith(".mp4"): B=[B[min(len(B)-1,round(i*2.4))] for i in range(n)]
+    U=np.any([a[...,3]>20 for a in B],axis=0); yy,xx=np.where(U); box=np.array([yy.min(),yy.max()+1,xx.min(),xx.max()+1],float)
+    F,_=frames(E+"결과/"+act+".mp4"); js=MAPS[act][:n]; assert len(js)==n,(name,len(js),n); rep["장맞춤"][act]=js
+    sc=F[0].shape[0]/B[0].shape[0]
+    bfs=[rd(BASE+("" if name=="stand" else name+"/")+(f"stand_{i:02d}.png" if name=="stand" else f"{i:02d}.png")) for i in range(n)]
+    th,tw=J[name]["틀"]; pad=(bfs[0].shape[0]-th)//2; assert bfs[0].shape[1]-2*pad==tw,(name,bfs[0].shape,tw)
+    ex=0 if pad else 10; bb=((box+np.array([-ex,ex,-ex,ex]))*sc).round().astype(int)+G
+    fr=[np.pad(fade(V.key(F[j]),int(round(10*sc))),((G,G),(G,G),(0,0))) for j in js]
+    place(name,bfs,fr,bb,pad,act,ex*sc)
+def hgt(a): ys=np.where((a[...,3]>128).any(1))[0]; return ys.max()-ys.min()+1
+for req,act in (("A40_콧노래빙글","17_콧노래빙글"),):
+    Rq=R+"요청/"+req+"/"; B=V.load(Rq+"결과.mp4"); Oo=V.load(Rq+"착장_결과.mp4"); N=V.load(E+"결과/"+act+".mp4")
+    idx=[min(len(B)-1,round(i*2.4)) for i in range(40)]
+    FB=[fade(body_only(B[i])) for i in idx]; FO=[fade(body_only(Oo[min(len(Oo)-1,i)])) for i in idx]
+    FN=[np.pad(fade(body_only(N[j])),((G,G),(G,G),(0,0))) for j in MAPS[act]]   # 결과 장은 윤곽 맞춤(빙글 도는 빠르기가 조금 다름)
+    k=hgt(rd(BASE+"stand_00.png"))/hgt(FB[0]); assert abs(k-J[req]["배율"])<1e-3,(req,k,J[req]["배율"])
+    U=np.any([a[...,3]>20 for a in FB+FO],axis=0); yy,xx=np.where(U); bb=np.array([yy.min(),yy.max()+1,xx.min(),xx.max()+1])+G
+    bfs=[rd(BASE+req+f"/{i:02d}.png") for i in range(40)]
+    assert abs(bfs[0].shape[0]-2*PAD-round((bb[1]-bb[0])*k))<=1,(bfs[0].shape,bb,k)
+    rep["장맞춤"][act]=MAPS[act]
+    place(req,bfs,FN,bb,PAD,act,0)
+json.dump(rep,open(OUT+"맞춤.json","w",encoding="utf-8"),ensure_ascii=False,indent=1)
