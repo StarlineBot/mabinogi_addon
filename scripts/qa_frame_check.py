@@ -119,11 +119,21 @@ def _stand_h(directory: Path) -> float:
     return float(value) if isinstance(value, (int, float)) else 0.0
 
 
+def recolored_sources(folder: str, outfit: str = "") -> dict[str, np.ndarray]:
+    """빌드가 머리색을 서 있기에 맞춘 착장(다래 영상판 착장 — build_dare_video colors=True)은 그 맞춘 원본과 비교.
+    머리색 맞춤은 일부러 바꾼 것(하얀 오프숄더 깨기 머리 ΔE 19 → 2, 기획 D27) — 원본과 다름 검사는 장 섞임·번짐을 봄."""
+    if folder != "다래" or not outfit:
+        return {}
+    from scripts import build_dare_video as d
+    src = {"frill_pajama": d.FRILL_SRC, "white_offshoulder": d.WS_SRC}.get(outfit)
+    return d.frames(src, colors=True) if src is not None else {}
+
+
 def source_map(folder: str, outfit: str = "") -> dict[str, Path]:
-    """앱 장 이름 → 기획 원본 파일(빌드 스크립트 표 그대로). Starline·다래·시엘 영상판, 영상판 착장(다래 frill_pajama·레나 lab·아리아 tshirt·이안 vest_tie·시엘 hood_coat)."""
+    """앱 장 이름 → 기획 원본 파일(빌드 스크립트 표 그대로). Starline·다래·시엘 영상판, 영상판 착장(다래 frill_pajama·white_offshoulder·레나 lab·red_dress·아리아 tshirt·이안 vest_tie·guild_uniform·시엘 hood_coat)."""
     if folder == "다래":
         from scripts import build_dare_video as d
-        src = {"frill_pajama": d.FRILL_SRC}.get(outfit, d.SRC)
+        src = {"frill_pajama": d.FRILL_SRC, "white_offshoulder": d.WS_SRC}.get(outfit, d.SRC)
         out = {f"stand_{i}": src / f"stand_{i:02d}.png" for i in range(30)}
         for prefix, (sub, indices, _ref) in d.FOLDERS.items():
             out.update({f"{prefix}_{i}": src / sub / f"{i:02d}.png" for i in indices})
@@ -141,11 +151,12 @@ def source_map(folder: str, outfit: str = "") -> dict[str, Path]:
         return {k: v for k, v in out.items() if v.is_file()}
     if folder == "이안":
         from scripts import build_ian_video as e
-        src = {"vest_tie": e.VEST_SRC}.get(outfit, e.SRC)
+        src = {"vest_tie": e.VEST_SRC, "guild_uniform": e.GUILD_SRC}.get(outfit, e.SRC)
         out = {f"stand_{i}": src / f"stand_{i:02d}.png" for i in range(30)}
         for prefix, (sub, indices, _ref) in e.FOLDERS.items():
             out.update({f"{prefix}_{i}": src / sub / f"{i:02d}.png" for i in indices})
-        out.update({f"talk_{k}_0": src / e.TALK / f"{i:02d}.png" for k, i in e.TALK_PICK.items()})
+        over = e.TALK_OVERRIDE.get(src, {})
+        out.update({f"talk_{k}_0": src / e.TALK / f"{over.get(k, i):02d}.png" for k, i in e.TALK_PICK.items()})
         out["talk_base_0"] = src / e.TALK / f"{e._talk_table(src)[0]:02d}.png"
         return {k: v for k, v in out.items() if v.is_file()}
     if folder == "아리아":
@@ -160,14 +171,14 @@ def source_map(folder: str, outfit: str = "") -> dict[str, Path]:
         return {k: v for k, v in out.items() if v.is_file()}
     if folder == "레나":
         from scripts import build_lena_video as e
-        src = {"lab": e.LAB_SRC}.get(outfit, e.SRC)
+        src = {"lab": e.LAB_SRC, "red_dress": e.RED_SRC}.get(outfit, e.SRC)
         out = {f"stand_{i}": src / f"stand_{i:02d}.png" for i in range(30)}
         for prefix, (sub, indices, _ref) in e.FOLDERS.items():
             out.update({f"{prefix}_{i}": src / sub / f"{i:02d}.png" for i in indices})
         for part, (sub, _ref) in enumerate(e.GRIMOIRE):
             out.update({f"motion_grimoire_{part * 30 + i}": src / sub / f"{i:02d}.png" for i in range(30)})
         out.update({f"talk_{k}_0": src / e.TALK / f"{i:02d}.png" for k, i in e._talk_table(src)[1].items()})
-        out["talk_base_0"] = src / e.TALK / f"{e.TALK_BODY:02d}.png"
+        out["talk_base_0"] = src / e.TALK / f"{e._body(src):02d}.png"
         return {k: v for k, v in out.items() if v.is_file()}
     if folder != "Starline":
         return {}
@@ -341,6 +352,22 @@ def check(folder: str, outfit: str = "", source: Path | None = None, base: str |
             return False
         return abs(int(ia) - int(ib)) == step or (step > 1 and (int(ia) + step) % VIDEO_FRAMES == int(ib) == 0)
 
+    def upper_steady(a: str, b: str) -> bool:
+        """두 장을 앱 자리에 놓았을 때 윗몸이 그대로인지 — 머리 꼭대기 높이 차 ≤ FOOT_Y_LIMIT, 윗몸 가로(알파 위상 상관) ≤ FOOT_X_LIMIT.
+        빨간 원피스 레나(12-10): 구석에 걸터앉아 굽 구두를 흔드는 반복 → 내려오기 첫 장에서 발 띠만 5~9 저장 px 차이, 머리·몸은 1px 안."""
+        from scripts.build_dare_video import body_dx
+        ga, gb = get(a), get(b)
+        if ga is None or gb is None or ga[0].shape[0] > 800 or gb[0].shape[0] > 800:
+            return False
+        (ia, _pa), (ib, _pb) = ga, gb
+        (axa, aya), (axb, ayb) = anchors.get(a, (0, 0)), anchors.get(b, (0, 0))
+
+        def top(image: np.ndarray, ay: float) -> float:
+            rows = np.where((image[..., 3] > 128).any(1))[0]
+            return float(image.shape[0] - rows[0]) - ay
+        dx = body_dx(ia, (round(axa - axb), round(aya - ayb)), ib)
+        return abs(top(ia, aya) - top(ib, ayb)) <= FOOT_Y_LIMIT * px and abs(dx) <= FOOT_X_LIMIT * px
+
     def compare(label: str, a: str, b: str, moving: bool, stand_edge: bool = False) -> None:
         if held(a) != held(b):   # 알이 든 장 ↔ 알 없는 장: 알 없는 쪽에 따라다니는 알을 합쳐서
             a, b = (a, with_egg(b)) if held(a) else (with_egg(a), b)
@@ -353,6 +380,10 @@ def check(folder: str, outfit: str = "", source: Path | None = None, base: str |
             return
         sa, sb = shapes[a], shapes[b]
         dy, dx = abs(sa.foot_y - sb.foot_y), abs(sa.foot_x - sb.foot_x)
+        if "(아무 장)→" in label and (dy > FOOT_Y_LIMIT * px or dx > FOOT_X_LIMIT * px) and upper_steady(a, b):
+            # 앉아 다리 흔드는 반복 → 일어나기: 발 띠가 흔들리는 구두·치마 끝을 잼 — 윗몸(머리 꼭대기·몸 가로)이 그대로면 튐 아님
+            info.append((f"{label}(윗몸 그대로)", a, b))
+            return
         if not moving and dy > FOOT_Y_LIMIT * px:
             problems.append(f"{label}: {a}→{b} 발 높이 {dy / px:.0f}px 튐(서기 키 285 기준)")
             flagged.append((a, b))
@@ -410,9 +441,10 @@ def check(folder: str, outfit: str = "", source: Path | None = None, base: str |
 
     if source is not None or (folder in ("Starline", "다래", "레나", "아리아", "이안", "시엘") and (not outfit or video_outfit)):
         pairs = source_map(folder, outfit if video_outfit else "")
+        recolored = recolored_sources(folder, outfit if video_outfit else "")
         for name, src in sorted(pairs.items()):
             got = get(name)
-            original = read(src)
+            original = recolored.get(name) if name in recolored else read(src)
             if got is None or original is None:
                 continue
             value, (x, y) = block_diff(got[0], original)

@@ -232,7 +232,41 @@ def body_fix(made: dict[str, np.ndarray], by_prefix: dict[str, tuple[int, int]])
     return out
 
 
-def build(src=None, out=None, keep=KEEP, colors: bool = False, label: str = "다래") -> None:
+CROUCH_LOOP = range(21, 28)   # 구석 졸기 반복(brain DARE sit_loop) — 여기 아무 장에서 깨기 첫 장으로 감
+SLIDE_MIN = 5                # 저장 px — 이보다 작은 차이는 그대로(기본·프릴은 4 — qa 발 높이 한도 4×412/285 ≈ 5.8 안이라 예전 값 그대로)
+
+
+def wake_slide(made: dict[str, np.ndarray], by_prefix: dict[str, tuple[int, int]]) -> dict[str, tuple[int, int]]:
+    """깨기(wake)는 끝 장을 서기 발에 맞춤(ref 29) — 첫 장 앉은 발 높이가 구석 졸기 반복과 SLIDE_MIN 넘게 다르면
+    장마다 세로 오프셋을 첫 장 = 졸기 발 높이 → 끝 장 = 원래 값으로 고르게 옮김(30장 3초 동안 조금씩, 화면 1px 안팎씩).
+    하얀 오프숄더(12-10): Flow 깨기 첫 장 앉은 바닥이 졸기보다 6 저장 px 높음 → 졸다 깰 때 툭(qa 4px)."""
+    if "wake" not in by_prefix or "crouch" not in by_prefix:
+        return {}
+    cy = by_prefix["crouch"][1]
+    sit = float(np.mean([foot(made[f"crouch_{i}"])[0] for i in CROUCH_LOOP])) - cy   # 놓인 바닥 틈(저장 px)
+    names = sorted((n for n in made if n.rsplit("_", 1)[0] == "wake"), key=lambda n: int(n.rsplit("_", 1)[1]))
+    wx, wy = by_prefix["wake"]
+    need = foot(made[names[0]])[0] - sit   # 첫 장 세로 오프셋이 이 값이면 졸기와 같은 바닥
+    if abs(need - wy) < SLIDE_MIN:
+        return {}
+    last = len(names) - 1
+    return {n: (wx, round(wy + (need - wy) * (1 - i / last))) for i, n in enumerate(names)}
+
+
+def talk_fix(made: dict[str, np.ndarray], talk: tuple[int, int]) -> dict[str, tuple[int, int]]:
+    """말하기 고른 장(TALK_PICK)이 몸 장(talk_base)과 발 가로가 DRIFT_MAX 넘게 다르면 그 장만 몸 장 발 자리로(저장 px).
+    하얀 오프숄더(12-10): Flow가 8·11번 장을 몸 장보다 9~10 저장 px 옆에 그림 → 말하다 옆으로 툭. 기본·프릴은 차이 ≤ 1.5라 그대로."""
+    _by, bx = foot(made["talk_base_0"])
+    out: dict[str, tuple[int, int]] = {}
+    for key in TALK_PICK:
+        name = f"talk_{key}_0"
+        _fy, fx = foot(made[name])
+        if abs(fx - bx) > DRIFT_MAX:
+            out[name] = (talk[0] + round(bx - fx), talk[1])
+    return out
+
+
+def build(src=None, out=None, keep=KEEP, colors: bool = False, label: str = "다래", scale: dict | None = None) -> None:
     """src(원본크기 폴더) → out(앱 폴더). 기본 옷: build(), 착장: build(FRILL_SRC, FRILL_OUT, {"card.png"}, colors=True)."""
     src, dest = src or SRC, out or OUT
     made = frames(src, colors)
@@ -254,9 +288,11 @@ def build(src=None, out=None, keep=KEEP, colors: bool = False, label: str = "다
         key = "talk" if prefix.startswith("talk_") else prefix
         if key in by_prefix and by_prefix[key] != (0, 0):
             table[name] = list(by_prefix[key])
+    for name, offset in {**talk_fix(made, by_prefix.get("talk", (0, 0))), **wake_slide(made, by_prefix)}.items():
+        table[name] = list(offset)
     (dest / "anchors.json").write_text(json.dumps(table, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     stand_h = int(made["stand_0"].shape[0])   # 저장 그림 서 있는 키 — 앱(ui/pet_window)이 여기서 한 번만 줄임
-    (dest / "frames.json").write_text(json.dumps({"standH": stand_h, "drawScale": DRAW_SCALE}) + "\n", encoding="utf-8")
+    (dest / "frames.json").write_text(json.dumps({"standH": stand_h, "drawScale": {**DRAW_SCALE, **(scale or {})}}) + "\n", encoding="utf-8")
     from mabinogi_addon.character import brain
     from scripts.drag_steady import steady
     steady(dest, brain.DARE)   # 잡을 때 위로 튀지 않게(사용자 11-30) — 끌기 장 세로값만(착장도 같은 장 이름)
@@ -266,11 +302,18 @@ def build(src=None, out=None, keep=KEEP, colors: bool = False, label: str = "다
 # 착장 '프릴 잠옷 원피스'(기획 11-30, 사용자 '기존 애니메이션을 옷만 바꿔'): 기본 옷 영상과 같은 폴더 구조·틀·인물 자리 → 같은 규칙으로
 FRILL_SRC = ASSETS / "다래" / "의상" / "프릴 잠옷 원피스" / "원본크기"
 FRILL_OUT = OUT / "outfits" / "frill_pajama"
+# 착장 '하얀 오프숄더 프릴 원피스'(♥150, 기획 12-10 D27 — 기본 옷과 같은 상자·배율·틀). colors: 깨기 머리 잿빛(Flow) → 서 있기 머리색으로
+WS_SRC = ASSETS / "다래" / "의상" / "하얀 오프숄더 프릴 원피스" / "원본크기"
+WS_OUT = OUT / "outfits" / "white_offshoulder"
+# 깨기 그리기 배율: 이 옷 깨기 영상은 끝 장(선 자세)이 서기보다 약 1.4% 작게 그려짐 — 기본 0.98이면 깨기 끝 → 서기 키 0.966(±3% 밖).
+# 졸기 → 깨기 첫 장 머리(0.99부터 0.95)와 둘 다 통과하는 0.986~0.988의 가운데(12-10)
+WS_SCALE = {"wake": 0.987}
 
 
 def main() -> None:
     build()
     build(FRILL_SRC, FRILL_OUT, {"card.png"}, colors=True, label="다래 프릴 잠옷")
+    build(WS_SRC, WS_OUT, {"card.png"}, colors=True, label="다래 하얀 오프숄더", scale=WS_SCALE)
 
 
 if __name__ == "__main__":

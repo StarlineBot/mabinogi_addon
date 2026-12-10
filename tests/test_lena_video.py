@@ -9,6 +9,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+import pytest
 
 from mabinogi_addon import image_io
 from mabinogi_addon.character import brain as br
@@ -145,37 +146,39 @@ def test_float_sit_motion_rises_head_high_and_comes_down():
     assert b.frame(10.05) == "crouch_0" and b.frame(10.0 + total - 0.05) == "rise_29"
 
 
-def test_outfits_keep_sheet_pictures_and_profile():
+def test_no_sheet_outfit_left_and_red_dress_quest_opens():
+    """레나 착장은 모두 영상판(연구실 차림 11-30·빨간 원피스 12-10, 기획 L30~L42) — 시트 그림을 입는 옷 없음.
+    ♥150 퀘스트(옷 red_dress)는 영상판 옷(frames.json standH + card.png)이 생겨 149에서 열림."""
     _app()
+    from mabinogi_addon.character import affinity as aff
+    from mabinogi_addon.character import quests
     from mabinogi_addon.ui import pet_window as pw
 
-    assert br.profile_for("레나") is LB and br.profile_for("레나", True) is br.LENA_SHEET
-    assert br.LENA_SHEET.scale == 0.95 and br.LENA_SHEET.pet_shake   # 착장은 예전 그대로
-    for outfit in ("red_dress",):   # 연구실 차림은 영상판(11-30, 아래 테스트)
-        frames = pw.load_frames("레나", outfit=outfit)
-        assert isinstance(frames, dict)
-        names = {n for f, _t, _l in br.LENA_SHEET.anims.values() for n in f}
-        assert names <= set(frames) and "motion_grimoire_7" in frames and "motion_grimoire_8" not in frames
-    base = pw.load_frames("레나")
-    assert isinstance(base, pw.LazyFrames) and base.frame_h == br.LENA_STAND_H and set(base) == _used()
+    assert br.profile_for("레나") is LB
+    for folder in (LA / "outfits").iterdir():
+        assert pw.video_outfit("레나", folder.name) and not pw.dressed("레나", folder.name), folder.name
+    quest = quests.of("레나", 150)
+    assert quest is not None and quest.outfit == "red_dress" and quests.ready("레나", quest)
+    assert quests.state(aff.Affinity.load({"rules": 2, "value": 149, "cleared": 3}), "레나") == "offer"
 
 
-def test_lab_is_video_outfit_with_every_base_frame():
-    """기획 11-30(다래 프릴 잠옷과 같은 방식): 연구실 차림 = 기본 옷 영상과 같은 장 이름·놓는 규칙의 한 벌.
+@pytest.mark.parametrize("outfit", ["lab", "red_dress"])
+def test_video_outfit_has_every_base_frame(outfit):
+    """기획 11-30·12-10(다래 프릴 잠옷과 같은 방식): 연구실 차림·빨간 원피스 = 기본 옷 영상과 같은 장 이름·놓는 규칙의 한 벌.
     기본 레나 장 중 빠진 것 0, 예전 시트 장·PNG는 card.png만, 기본 영상 프로필."""
     _app()
     from mabinogi_addon import paths
     from mabinogi_addon.ui import pet_window as pw
 
     root = paths.resource_dir() / "characters" / "레나"
-    lab = root / "outfits" / "lab"
-    assert pw.video_outfit("레나", "lab") and not pw.dressed("레나", "lab")
+    lab = root / "outfits" / outfit
+    assert pw.video_outfit("레나", outfit) and not pw.dressed("레나", outfit)
     assert {p.stem for p in lab.glob("*.webp")} == {p.stem for p in root.glob("*.webp")}
     assert sorted(p.name for p in lab.glob("*.png")) == ["card.png"]
-    frames = pw.load_frames("레나", outfit="lab")
+    frames = pw.load_frames("레나", outfit=outfit)
     assert isinstance(frames, pw.LazyFrames) and set(frames) == _used()
     assert all(frames._paths[n].parent == lab for n in frames._paths)
-    assert br.profile_for("레나", pw.dressed("레나", "lab")) is LB
+    assert br.profile_for("레나", pw.dressed("레나", outfit)) is LB
 
 
 def test_lab_talk_picks_and_hair_color():
@@ -189,6 +192,29 @@ def test_lab_talk_picks_and_hair_color():
     assert mouth == {"m1": 21, "m2": 15} and pick["emph"] == pick["alert"] == 20
     assert e._talk_table(e.SRC) == (e.TALK_MOUTH, e.TALK_PICK)   # 기본 옷은 그대로
     read = lambda n: cv2.imdecode(np.fromfile(str(e.LAB_OUT / f"{n}.webp"), np.uint8), cv2.IMREAD_UNCHANGED)   # noqa: E731
+    stand = read("stand_0")
+    for name in [f"{k}_{v[1][0]}" for k, v in e.FOLDERS.items()] + ["talk_base_0", "motion_grimoire_0"]:
+        hair = report({name: read(name)}, stand, PARTS["레나"])[name][0]
+        assert hair is None or hair < 3, (name, hair)
+
+
+def test_red_dress_talk_body_hair_and_shoe_room():
+    """빨간 원피스 말하기: 영상이 7번부터 입을 벌려 몸 = 입 다문 6번(8번은 동그란 입), 입 21·11·고르는 장은 기본 그대로.
+    머리색은 동작 폴더마다 서기에(ΔE < 3). 굽 밑창 때문에 원본 틀이 기본보다 아래로 4px 큼(가로 같음) — 자르지 않고 그대로."""
+    from scripts import build_lena_video as e
+    from scripts.color_parts import PARTS
+    from scripts.sheet_colors import report
+
+    assert e._body(e.RED_SRC) == 6 and e._body(e.SRC) == e.TALK_BODY == 8
+    assert e._talk_table(e.RED_SRC) == (e.TALK_MOUTH, e.TALK_PICK)
+    base, red = e._src(e.TALK, 0, e.SRC), e._src(e.TALK, 0, e.RED_SRC)
+    assert red.shape[1] == base.shape[1] and red.shape[0] == base.shape[0] + 4
+    read = lambda n: cv2.imdecode(np.fromfile(str(e.RED_OUT / f"{n}.webp"), np.uint8), cv2.IMREAD_UNCHANGED)   # noqa: E731
+    stand_src = image_io.imread(e.RED_SRC / "stand_00.png", cv2.IMREAD_UNCHANGED)
+    assert read("stand_0").shape == stand_src.shape and read("talk_mid_0").shape == red.shape   # 밑창 자리 그대로(잘라 맞추지 않음)
+    x, y, w, h = e.MOUTH_BOX
+    dark = lambda n: int((cv2.cvtColor(read(n)[y:y + h, x:x + w, :3], cv2.COLOR_BGR2GRAY) < 120).sum())   # noqa: E731
+    assert dark("talk_m2_0") > dark("talk_base_0") and dark("talk_m1_0") > dark("talk_base_0")
     stand = read("stand_0")
     for name in [f"{k}_{v[1][0]}" for k, v in e.FOLDERS.items()] + ["talk_base_0", "motion_grimoire_0"]:
         hair = report({name: read(name)}, stand, PARTS["레나"])[name][0]
@@ -214,3 +240,5 @@ def test_lazy_frames_memory_like_starline():
 def test_qa_frame_check_passes():
     from scripts.qa_frame_check import check
     assert check("레나") == []
+    assert check("레나", "lab") == []
+    assert check("레나", "red_dress") == []   # 걸터앉아 구두 흔들다 내려오기 — 윗몸 그대로면 발 띠 차이는 튐 아님(upper_steady)

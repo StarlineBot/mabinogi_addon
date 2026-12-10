@@ -92,10 +92,10 @@ def test_memory_cells_lock_by_stage_and_picture_cell_opens_picture(app, cfg, mon
     a = aff.Affinity.load({"rules": 2, "value": 30, "cleared": 1})
     items = memories.memories("다래", a)
     assert [(m.kind, m.stage, m.unlocked) for m in items] == [("picture", 50, False), ("motion", 25, True),
-                                                              ("motion", 75, False)]   # 150 그림은 영상판 옷 전이라 없음(QA 12-04)
+                                                              ("motion", 75, False), ("picture", 150, False)]   # 150 그림 — 하얀 오프숄더 영상판(12-10)으로 퀘스트가 생겨 보임
     assert items[0].title == "편한 옷으로" and items[1].title == "양 인형" and items[2].title == "비눗방울"
     a = aff.Affinity.load({"rules": 2, "value": 80, "cleared": 3})
-    assert [m.unlocked for m in memories.memories("다래", a)] == [True, True, True]
+    assert [m.unlocked for m in memories.memories("다래", a)] == [True, True, True, False]   # 150 그림은 150에서
     a = aff.Affinity.load({"rules": 2, "value": 150, "cleared": 4})
     assert all(m.unlocked for m in memories.memories("다래", a))
     assert [(m.kind, m.stage) for m in memories.memories("시엘", a)] == [("picture", 50), ("motion", 25), ("motion", 75),
@@ -107,7 +107,7 @@ def test_memory_cells_lock_by_stage_and_picture_cell_opens_picture(app, cfg, mon
     tab, cards = _tab(cfg, {DARE: {"rules": 2, "value": 60, "cleared": 2}})
     dare = cards["다래"]
     tab.menu_pressed(dare, "memory")
-    assert [c.item.unlocked for c in tab.memory.cells] == [True, True, False]
+    assert [c.item.unlocked for c in tab.memory.cells] == [True, True, False, False]
     shown = []
     from mabinogi_addon.ui import quest_talk
     monkeypatch.setattr(quest_talk.QuestTalk, "show_picture", lambda self, q: shown.append(q.stage) or None)
@@ -145,7 +145,7 @@ def test_test_panel_arrange_restore_exact_even_after_restart_and_creator_only(ap
     tab.menu_pressed(dare, "test")
     panel = tab.test_panel
     assert panel.isVisible() and not panel.testing.isVisible()
-    assert not panel.buttons[(75, "offer")].isEnabled() and not panel.buttons[(150, "offer")].isEnabled()   # 퀘스트 없는 줄은 잠김(150 — 영상판 옷 전)
+    assert not panel.buttons[(75, "offer")].isEnabled() and panel.buttons[(150, "offer")].isEnabled()   # 퀘스트 없는 줄(75)은 잠김, 150은 하얀 오프숄더 영상판(12-10)이라 열림
     panel.buttons[(50, "done")].click()
     a = tab._affinity_of(dare.character)
     assert a.value == 49 and quests.state(a, "다래") == "done" and tab.testing(DARE)
@@ -197,7 +197,7 @@ def test_memory_locked_cell_tooltip_and_drawer_captions_use_orders(app, cfg):
     tab.menu_pressed(dare, "memory")
     cells = tab.panels["memory"].cells
     assert [c.toolTip() for c in cells if not c.item.unlocked] == [
-        "1차 옷은 더 친해지면 열려요", "2차 모션은 더 친해지면 열려요"]
+        "1차 옷은 더 친해지면 열려요", "2차 모션은 더 친해지면 열려요", "2차 옷은 더 친해지면 열려요"]
     tab.menu_pressed(dare, "wardrobe")
     captions = [c.caption() for c in tab.drawer.cells]
     assert captions == ["1차", "2차"] and [c.locked_text() for c in tab.drawer.cells] == [

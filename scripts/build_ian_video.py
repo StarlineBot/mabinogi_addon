@@ -73,7 +73,8 @@ def frames(src=None) -> dict[str, np.ndarray]:
     out["talk_blink_0"] = body   # 말하며 깜빡이는 장 없음 — base 그대로(Starline·다래와 같음)
     for key, index in mouth.items():
         out[f"talk_{key}_0"] = mouth_on(body, _src(TALK, index, src), MOUTH_BOX, EYES_BOX)
-    out.update({f"talk_{key}_0": _src(TALK, index, src) for key, index in TALK_PICK.items()})
+    picks = {k: TALK_OVERRIDE.get(src, {}).get(k, v) for k, v in TALK_PICK.items()}
+    out.update({f"talk_{key}_0": _src(TALK, index, src) for key, index in picks.items()})
     missing = [n for n, im in out.items() if im is None]
     if missing:
         raise SystemExit(f"소스가 없어요: {missing}")
@@ -138,11 +139,17 @@ TALK_OVERRIDE: dict = {}
 VEST_OUT = OUT / "outfits" / "vest_tie"
 
 TALK_OVERRIDE[VEST_SRC] = {"m1": 19}
+# 착장 '길드 고위 정복'(♥150, 기획 12-10 I45 — 넥타이 조끼와 같은 폴더 구성·상자·배율·틀). 말하기 영상은 입 여는 때가 14~23으로 밀림:
+# 기본 m1 12·m2 10은 입 다묾 → 작은 입 16·큰 입 18, 말 끝 end1 22는 입 벌림 → 입 다문 24·end2 25(팔 내린 서기 자세)
+GUILD_SRC = ASSETS / "이안" / "의상" / "길드 고위 정복" / "원본크기"
+GUILD_OUT = OUT / "outfits" / "guild_uniform"
+TALK_OVERRIDE[GUILD_SRC] = {"m1": 16, "m2": 18, "end1": 24, "end2": 25}
 
 
 def main() -> None:
     build()
     build(VEST_SRC, VEST_OUT, {"card.png"}, label="이안 넥타이 조끼")
+    build(GUILD_SRC, GUILD_OUT, {"card.png"}, label="이안 길드 고위 정복")
 
 
 if __name__ == "__main__":

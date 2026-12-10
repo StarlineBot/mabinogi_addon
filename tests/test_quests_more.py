@@ -20,6 +20,7 @@ TARGETS = {("시엘", 50): 5, ("시엘", 150): 10, ("이안", 50): 2, ("이안",
 NEW = [("시엘", 50), ("시엘", 150), ("이안", 50), ("이안", 150), ("아리아", 50), ("아리아", 150),
        ("레나", 50), ("레나", 150), ("다래", 150)]
 KEY = {roster.folder(c): c.key for c in roster.playable()}
+VIDEO150 = {"다래", "이안", "레나"}   # 150 옷이 영상판 한 벌(다래 하얀 오프숄더·이안 길드 고위 정복·레나 빨간 원피스 12-10) — 150 퀘스트 열림
 
 
 @pytest.fixture
@@ -66,8 +67,9 @@ def test_quest_data_lines_progress_outfit_picture(folder, stage):
     assert (reader.size().width(), reader.size().height()) == (2432, 1368)  # 완료 그림(16:9)
     assert quest.memory
     assert outfits.find(folder, quest.outfit).level == stage
-    # 150은 아직 영상판 옷이 없어 잠김(시엘은 카드만 — 12-09, 나머지는 예전 시트판 — QA 12-04). 50은 모두 영상판이라 열림
-    assert quests.ready(folder, quest) == (stage == 50)
+    # 150은 아직 영상판 옷이 없어 잠김(시엘은 카드만 — 12-09, 나머지는 예전 시트판 — QA 12-04). 50은 모두 영상판이라 열림.
+    # 다래 150 하얀 오프숄더는 12-10 영상판(기획 D27)이라 열림
+    assert quests.ready(folder, quest) == (stage == 50 or folder in VIDEO150)
 
 
 def test_counts_only_after_taking_aria_two_a_day_ian_once_a_day():
@@ -198,7 +200,7 @@ def test_controller_siel_corner_30_minutes_is_one_count(app, cfg, monkeypatch):
         ctrl.shutdown()
 
 
-SHEET150 = ["다래", "레나", "아리아", "이안"]   # 150 옷이 예전 시트판(frames.json 없음)
+SHEET150 = ["아리아"]   # 150 옷이 예전 시트판(frames.json 없음) — 다래·이안·레나는 12-10 영상판(VIDEO150)
 
 
 @pytest.mark.parametrize("folder", SHEET150 + ["시엘"])
@@ -211,7 +213,15 @@ def test_150_quest_stays_closed_until_video_outfit(folder):
     assert quests.card_text(aff.Affinity.load({"rules": 2, "value": 149, "cleared": 3}), folder, folder) == "다음 이야기는 준비 중이에요"
 
 
-@pytest.mark.parametrize("folder", SHEET150)
+@pytest.mark.parametrize("folder", sorted(VIDEO150))
+def test_150_quest_opens_for_real_video_outfit(folder):
+    """실제 자산: 150 옷이 영상판이면(모의 없이) 149에서 150 퀘스트 받기."""
+    assert quests.of(folder, 150) is quests.QUESTS[folder][150]
+    a = aff.Affinity.load({"rules": 2, "value": 149, "cleared": 3})
+    assert quests.state(a, folder) == "offer" and quests.card_text(a, folder, folder) == "새 이야기가 있어요 — 화면의 캐릭터를 눌러 보세요"
+
+
+@pytest.mark.parametrize("folder", SHEET150 + sorted(VIDEO150))
 def test_50_quest_still_opens(folder):
     assert quests.of(folder, 50) is not None
     a = aff.Affinity.load({"rules": 2, "value": 49, "cleared": 1})

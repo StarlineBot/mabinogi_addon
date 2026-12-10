@@ -96,12 +96,21 @@ def _run(b, t0, seconds, front, step=0.05):
     return t, events
 
 
+# 다래 기본 옷·착장은 모두 영상판(프릴 잠옷 11-30·하얀 오프숄더 12-10 — test_dare_video). 아래 일반 펫 창 테스트는 앱 밖에 보관한
+# 예전 시트 다래 그림(서 있기 키 285 = FRAME_DIR_H 기준)으로 본다.
+SHEET_DIR = Path(__file__).resolve().parents[1] / "docs/characters/assets/다래/시트_앱크기"
+
+
+def _sheet_frames():
+    from mabinogi_addon.ui.pet_window import QImage
+    return {p.stem: QImage(str(p)) for p in SHEET_DIR.glob("*.png")}
+
+
 def test_every_animation_frame_exists_in_assets():
-    """예전 시트 다래 그림은 착장 폴더마다 한 벌(기본 옷은 영상판 — test_dare_video)."""
+    """예전 시트 다래 그림(앱 밖 보관)에 시트 프로필 동작 장이 모두 있음 — 아래 펫 창 테스트가 쓰는 그림."""
     names = {n for frames, _t, _l in br.ANIMS.values() for n in frames}
-    for outfit in ("white_offshoulder",):   # 프릴 잠옷은 영상판(11-30, test_dare_video)
-        missing = [n for n in names if not (ASSETS / "다래" / "outfits" / outfit / f"{n}.png").exists()]
-        assert not missing, outfit
+    missing = [n for n in names if not (SHEET_DIR / f"{n}.png").exists()]
+    assert not missing
 
 
 def test_game_front_walks_to_corner_crouches_and_dozes_then_rises_when_game_goes_back():
@@ -398,13 +407,13 @@ def test_pet_window_is_excluded_from_capture_and_takes_no_focus(app, monkeypatch
 
     from mabinogi_addon.system import capture_exclusion
     from mabinogi_addon.ui import overlay_capture
-    from mabinogi_addon.ui.pet_window import PetWindow, load_frames
+    from mabinogi_addon.ui.pet_window import PetWindow
 
     calls = []
     monkeypatch.setattr(capture_exclusion, "available", lambda: True)
     monkeypatch.setattr(capture_exclusion, "set_excluded", lambda hwnd, on: calls.append(on) or True)
     assert "PetWindow" in overlay_capture.OVERLAYS
-    w = PetWindow(_brain(), load_frames("다래", br.DARE_SHEET, "white_offshoulder"), roster.DARE.color)
+    w = PetWindow(_brain(), _sheet_frames(), roster.DARE.color)
     try:
         assert overlay_capture.is_overlay(w)
         w.show()
@@ -418,16 +427,16 @@ def test_pet_window_is_excluded_from_capture_and_takes_no_focus(app, monkeypatch
 
 
 def test_pet_window_draws_figure_190px_and_follows_feet(app):
-    from mabinogi_addon.ui.pet_window import FOOT, WIN_H, PetWindow, load_frames
+    from mabinogi_addon.ui.pet_window import FOOT, WIN_H, PetWindow
 
     clock = [5.0]
     b = _brain()
-    w = PetWindow(b, load_frames("다래", br.DARE_SHEET, "white_offshoulder"), roster.DARE.color, clock=lambda: clock[0])
+    w = PetWindow(b, _sheet_frames(), roster.DARE.color, clock=lambda: clock[0])
     try:
         w.grab()
         from mabinogi_addon.ui.pet_window import FRAME_DIR_H
-        stand_h = _img_of(ASSETS / "다래" / "outfits" / "white_offshoulder" / "stand_0.png").shape[0]
-        # 시트 그림은 기준 키 FRAME_DIR_H(285)를 190으로 — 오프숄더 서 있기는 그림 키만큼(프릴 잠옷 시트는 11-30 영상판으로 바뀜)
+        stand_h = _img_of(SHEET_DIR / "stand_0.png").shape[0]
+        # 시트 그림은 기준 키 FRAME_DIR_H(285)를 190으로 — 서 있기는 그림 키만큼
         assert abs(w._sprite.height() - br.FIGURE_H * stand_h / FRAME_DIR_H) <= 1
         assert (w.x() + w.width() / 2, w.y() + WIN_H - FOOT) == b.pos
         w.say(ln.Line("응… 안녕.", "happy"))
@@ -539,7 +548,7 @@ def test_creator_sets_affinity_directly_with_number_and_stage_buttons(app, cfg, 
     saved = config.load_affinity("조용한 여성")
     assert saved["value"] == 75 and saved["cleared"] == 3  # 25·50·75 구간 깬 것으로
     assert saved["gained"] == 3 and saved["actionPoints"] == 3  # 오늘 값은 그대로(하루 상한과 무관)
-    assert tab.cards[2]._affinity == 75 and tab.cards[2]._quest == "다음 이야기는 준비 중이에요" and edited == [1]   # 다래 150 — 영상판 옷 전(QA 12-04)
+    assert tab.cards[2]._affinity == 75 and tab.cards[2]._quest == "♥ 149에서 다음 이야기" and edited == [1]   # 다래 150 — 하얀 오프숄더 영상판(12-10)이라 열림
     assert tab.cards[4]._quest.startswith("오늘 할 일 — 0/2일 채움")
     editor.spin.setValue(42)
     assert config.load_affinity("조용한 여성")["value"] == 42
@@ -1025,11 +1034,11 @@ def test_voice_player_skips_while_alert_plays_or_volume_zero(app, monkeypatch, t
 
 
 def test_talking_picture_lasts_as_long_as_the_voice(app):
-    from mabinogi_addon.ui.pet_window import PetWindow, load_frames
+    from mabinogi_addon.ui.pet_window import PetWindow
 
     clock = [10.0]
     b = _brain()
-    w = PetWindow(b, load_frames("다래", br.DARE_SHEET, "white_offshoulder"), roster.DARE.color, clock=lambda: clock[0])
+    w = PetWindow(b, _sheet_frames(), roster.DARE.color, clock=lambda: clock[0])
     try:
         w.say(ln.Line("응… 안녕."))  # 6글자 → 글자 기준 약 0.4초
         w.hold_talk(2.5)  # 가짜 소리 길이 2.5초
@@ -1214,7 +1223,8 @@ def test_frame_anchor_loader_is_harmless_without_or_with_bad_file(app, tmp_path)
     assert (ASSETS / "레나" / "anchors.json").exists()   # 레나 영상판(11-28)
     assert (ASSETS / "다래" / "anchors.json").exists()   # 다래 영상판(11-28)도 동작 상자마다 발 자리 맞춤 — test_dare_video
     assert (ASSETS / "Starline" / "anchors.json").exists()   # 영상판(11-27) 동작 틀마다 발 자리 맞춤 — test_starline_video
-    frames = pet_window.load_frames("이안", br.IAN_SHEET, "guild_uniform")   # 기준점 없는 시트 그림(착장)
+    sheet = Path(__file__).resolve().parents[1] / "docs/characters/assets/이안/시트_앱크기"   # 기준점 없는 예전 시트 그림(앱 밖 보관)
+    frames = {p.stem: pet_window.QImage(str(p)) for p in sheet.glob("*.png")}
     w = pet_window.PetWindow(_ian(), frames, "#3B5B9A")
     try:
         assert all(w._frame_rect(image).bottom() == w.height() - 6 for image in frames.values())
@@ -2410,12 +2420,6 @@ def test_silhouette_card_preview_uses_its_own_pack_not_selected_one(monkeypatch)
     assert notifier.greeting_path("자연스러운 여성").parent == sounds / "자연스러운 여성"
     assert notifier.greeting_path("") == sounds / notifier.SAMPLE_FILE
     assert notifier.greeting_path("없는 팩") == sounds / notifier.SAMPLE_FILE
-
-
-def test_dare_outfit_stand_keeps_sheet_height():
-    """다래 시트 착장(오프숄더)은 예전 시트 그림 그대로 — 예전 앱 크기(서 있기 키 약 285, 영상판 412 아님). 프릴 잠옷은 11-30 영상판."""
-    for outfit in ("white_offshoulder",):
-        assert 270 <= _img_of(ASSETS / "다래" / "outfits" / outfit / "stand_0.png").shape[0] <= 290
 
 
 def test_ian_walk_v3_eight_frames_alternate_legs():
