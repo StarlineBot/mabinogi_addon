@@ -159,7 +159,7 @@ def source_map(folder: str, outfit: str = "") -> dict[str, Path]:
         out.update({f"talk_{k}_0": src / e.TALK / f"{over.get(k, i):02d}.png" for k, i in e.TALK_PICK.items()})
         out["talk_base_0"] = src / e.TALK / f"{e._talk_table(src)[0]:02d}.png"
         lands = list(e.FOLDERS["land"][1])
-        for i in lands[len(lands) - e.LAND_BLEND.get(src, 0):]:   # 서기로 겹쳐 바꾼 끝 장(빌드가 만든 그림) — 원본 비교 안 함
+        for i in lands[len(lands) - e.LAND_STAND.get(src, 0):]:   # 서기 첫 장으로 바꾼 끝 장 — 원본 비교 안 함
             out.pop(f"land_{i}", None)
         return {k: v for k, v in out.items() if v.is_file()}
     if folder == "아리아":
