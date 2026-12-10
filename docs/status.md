@@ -6261,3 +6261,5 @@
     qa_frame_check 다래 세 옷·레나 세 옷 0건.
 - 12-10 QA 레나 마법서 이음(main 90456b37) 코드·그림 통과 — 재현(QA) 그린 배율 29→30 차 기본 +0.48%·lab +0.22%·red +0.64%(전 +1.0/+1.0/+1.8%, 머리 1px 눈금 안), test_lena_video·qa_frame_check·character 257 passed·2 skipped. 노트 v0.71.1 '레나가 책을 읽다 덮을 때…' 줄은 규칙(누구·무엇 금지) 위반으로 반려 → '어색했던 모션을 수정했어요.' 한 줄로, DEV에 보냄.
 - 12-10 기획: 레나 빨간 원피스 공중앉기 다시판 통과·원본크기 L8만 다시(main 63f2b4ce), DEV에 red_dress sit 빌드 보냄. 기획 측정 sit_29→rise_0 아래 45% 0.931→0.992, crouch_29→sit_0 0.984→0.925(구두 끝 5px) — DEV SHA 오면 QA에서 이 이음(앉기 끝→앉은 반복) 앱 자리로 다시 잼.
+  - (12-10 DEV) red_dress 다시 빌드(build_lena_video) — 바뀐 건 sit_0~29 그림뿐(anchors·frames.json·다른 옷 그대로). qa_frame_check 처음엔 crouch_29→sit_0 발 높이 4px(crouch→sit_loop·motion_float_sit 두 곳) — 앱 자리에서 머리 꼭대기 1px·윗몸 위상 상관 dx −0.08·dy −0.78, 맨 아래 줄만 7 저장 px(crouch_29 흔드는 구두 끝)라 sit 자리는 그대로 두고, qa_frame_check에 '앉기 → 앉은 반복 첫 장 이음은 윗몸이 그대로면 발 높이 튐 아님'(머리 크기·가로는 그대로 검사) 추가 → 레나 세 옷·Starline·다래·아리아·시엘·이안·비요른 0건. test_red_dress_sit_starts_with_body_on_crouch_end. 렌더(기본 옷과 나란히) docs/assets/qa-20261210/lena_red_sit_rebuild.png 사용자에게 보냄. 노트 새 줄 없음.
+  - (12-10 DEV) QA 노트 반려 반영: v0.71.1 '어색했던 모션과 일부 그림을 다듬었어요' → '어색했던 모션을 수정했어요.'(마법서 줄 묶음 그대로).

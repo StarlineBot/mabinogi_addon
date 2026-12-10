@@ -244,6 +244,28 @@ def test_qa_frame_check_passes():
     assert check("레나", "red_dress") == []   # 걸터앉아 구두 흔들다 내려오기 — 윗몸 그대로면 발 띠 차이는 튐 아님(upper_steady)
 
 
+def test_red_dress_sit_starts_with_body_on_crouch_end():
+    """빨간 원피스 공중 앉기(L8 원본 다시, 12-10): crouch_29→sit_0 — 구두 끝만 몇 px 다르고 머리 꼭대기·윗몸은 1px 안.
+    qa_frame_check는 앉은 반복 첫 장 이음에서 윗몸이 그대로면 발 높이 튐으로 보지 않는다(머리 크기는 그대로 검사)."""
+    d = LA / "outfits" / "red_dress"
+    anchors = json.loads((d / "anchors.json").read_text(encoding="utf-8"))
+
+    def placed(name):
+        im = image_io.imread(d / f"{name}.webp", cv2.IMREAD_UNCHANGED)
+        ax, ay = anchors[name]
+        h, w = im.shape[:2]
+        can = np.zeros((800, 600), np.float32)
+        x0, y0 = 300 - w // 2 + round(ax), 760 - h + round(ay)
+        can[y0:y0 + h, x0:x0 + w] = im[..., 3] / 255.0
+        return can
+    a, b = placed("crouch_29"), placed("sit_0")
+    rows_a, rows_b = np.where(a.max(1) > 0.5)[0], np.where(b.max(1) > 0.5)[0]
+    assert abs(int(rows_a[0]) - int(rows_b[0])) <= 1          # 머리 꼭대기
+    cut = rows_a[0] + int((rows_a[-1] - rows_a[0]) * 0.55)
+    (dx, dy), _ = cv2.phaseCorrelate(a[:cut].copy(), b[:cut].copy())
+    assert abs(dx) <= 1 and abs(dy) <= 1                       # 윗몸
+
+
 @pytest.mark.parametrize("outfit", ["", "lab", "red_dress"])
 def test_grimoire_two_parts_meet_at_one_head_size(outfit):
     """마법서 두 부분(책 펴기 0~29·덮기 30~59)은 따로 찍힌 영상이라 29→30에서 머리가 튐(QA 12-10) —

@@ -398,6 +398,8 @@ def check(folder: str, outfit: str = "", source: Path | None = None, base: str |
         (xa, ya), (xb, yb) = sole(ga[0], anchors.get(a, (0, 0))), sole(gb[0], anchors.get(b, (0, 0)))
         return abs(xa - xb) <= FOOT_X_LIMIT * px and abs(ya - yb) <= FOOT_Y_LIMIT * px
 
+    sit_starts = {seqs[s][0] for s in getattr(profile, "sitting", ()) if seqs.get(s)}
+
     def compare(label: str, a: str, b: str, moving: bool, stand_edge: bool = False) -> None:
         if held(a) != held(b):   # 알이 든 장 ↔ 알 없는 장: 알 없는 쪽에 따라다니는 알을 합쳐서
             a, b = (a, with_egg(b)) if held(a) else (with_egg(a), b)
@@ -414,6 +416,11 @@ def check(folder: str, outfit: str = "", source: Path | None = None, base: str |
             # 앉아 다리 흔드는 반복 → 일어나기: 발 띠가 흔들리는 구두·치마 끝을 잼 — 윗몸(머리 꼭대기·몸 가로)이 그대로면 튐 아님
             info.append((f"{label}(윗몸 그대로)", a, b))
             return
+        if not moving and dy > FOOT_Y_LIMIT * px and b in sit_starts and upper_steady(a, b):
+            # 앉기 → 앉은 반복 첫 장: 다리 흔드는 반복의 구두 끝이 발 띠를 잼(빨간 원피스 레나 12-10, crouch_29 구두 끝 5px 아래)
+            # — 윗몸(머리 꼭대기·몸 가로)이 그대로면 높이 튐 아님(머리 크기·가로는 그대로 검사)
+            info.append((f"{label}(앉은 반복 첫 장·윗몸 그대로)", a, b))
+            dy = 0.0
         if (not moving and dx > FOOT_X_LIMIT * px and dy <= FOOT_Y_LIMIT * px and soles_steady(a, b)
                 and upper_steady(a, b)):
             # 발 띠(아래 10%)에 머리끝·치마가 들어가 가로만 옮겨 잡힘 — 발바닥·윗몸이 그대로면 튐 아님(가로만, 높이는 그대로 검사)

@@ -377,7 +377,7 @@
         "tests/test_ian_video.py",
         "tests/test_lena_video.py"
       ],
-      "reason": "호감도 단계 세트 검사(--stage 300 베르타 알 없는 판, --stage 100·150 알 단계 세트·뜀 고리 eggHop) + 연기 바꿈(fly→fly_loop, poof→stand)·96장 영상 94→0 이어짐(12-06) + 알이 든 eggpet·eggrise ↔ 서기는 서기 + 따라다니는 알(eggSpot) 합성으로 비교, 세트 eggPetLoop 반복(12-06) · 다래 영상판 착장은 머리색 맞춘 원본과 비교, 이안 정복 원본·TALK_OVERRIDE 고른 장(12-10) · 앉은 반복(아무 장)→일어나기: 발 띠가 넘어도 윗몸(머리 꼭대기·몸 가로)이 그대로면 튐 아님(upper_steady, 빨간 원피스 12-10) · 이안 착지 끝 서기로 바꾼 장(LAND_STAND)은 원본 비교 안 함 · 아리아 여름 드레스 원본·말하기 장(talk_spec)·늘린 틀 입 상자(talk_boxes) · 발 띠 가로만 넘고 발바닥(맨 아래 12줄)·윗몸이 그대로면 튐 아님(soles_steady) · 모자 착장 서기 이음 머리 배율 ±5%(HAT_OUTFITS) · drawScale 장 이름 먼저(레나 마법서) · 다래 착지 연기 옅게 한 장은 같은 처리 원본과 비교 · 엎드려 자는 반복 아무 장 → 클릭 엎드려 깨기 이음(12-10)"
+      "reason": "호감도 단계 세트 검사(--stage 300 베르타 알 없는 판, --stage 100·150 알 단계 세트·뜀 고리 eggHop) + 연기 바꿈(fly→fly_loop, poof→stand)·96장 영상 94→0 이어짐(12-06) + 알이 든 eggpet·eggrise ↔ 서기는 서기 + 따라다니는 알(eggSpot) 합성으로 비교, 세트 eggPetLoop 반복(12-06) · 다래 영상판 착장은 머리색 맞춘 원본과 비교, 이안 정복 원본·TALK_OVERRIDE 고른 장(12-10) · 앉은 반복(아무 장)→일어나기: 발 띠가 넘어도 윗몸(머리 꼭대기·몸 가로)이 그대로면 튐 아님(upper_steady, 빨간 원피스 12-10) · 이안 착지 끝 서기로 바꾼 장(LAND_STAND)은 원본 비교 안 함 · 아리아 여름 드레스 원본·말하기 장(talk_spec)·늘린 틀 입 상자(talk_boxes) · 발 띠 가로만 넘고 발바닥(맨 아래 12줄)·윗몸이 그대로면 튐 아님(soles_steady) · 모자 착장 서기 이음 머리 배율 ±5%(HAT_OUTFITS) · drawScale 장 이름 먼저(레나 마법서) · 다래 착지 연기 옅게 한 장은 같은 처리 원본과 비교 · 엎드려 자는 반복 아무 장 → 클릭 엎드려 깨기 이음(12-10) · 앉기 → 앉은 반복 첫 장 이음은 윗몸이 그대로면 발 높이 튐 아님(구두 끝, 빨간 원피스 L8 다시 12-10 — 머리 크기·가로는 그대로 검사)"
     },
     "src/mabinogi_addon/assets/characters/베르타/lines.json": {
       "tests": [
