@@ -1,0 +1,73 @@
+# 이안 길드 고위 정복(♥150) 원본크기 — 넥타이 조끼와 같은 방법: 기본 옷 원본크기와 장마다 같은 상자·배율·틀(바꿔 끼우면 자리 그대로).
+# 장 맞춤: 착장_동작_장비교(입력 장마다 결과 같은 시각 ±4장 중 윤곽 최대). 착지는 자리 보정판, 서류 정리는 다시판. 대기 셋(수첩·서류·하품)은 12-08 대기 방식(기본+조끼 결과 합 상자, 같은 배율).
+import sys, os, json, shutil, numpy as np, cv2
+SP="/tmp/claude-0/-home-user-mabinogi-addon/5eadae52-74cf-5bff-9103-5e037310a3e4/scratchpad/"
+sys.path.insert(0,SP); import vcheck as V
+exec(open(SP+'v2vchk.py').read().split("ref=cv2.imread")[0])
+def fade(a,n=10):
+    a=a.copy(); h,w=a.shape[:2]; r=np.ones((h,w),np.float32); ramp=np.linspace(0,1,n,endpoint=False)
+    r[:,:n]*=ramp[None,:]; r[:,-n:]*=ramp[::-1][None,:]; r[:n,:]*=ramp[:,None]; a[...,3]=(a[...,3]*r).astype(np.uint8); return a
+def body_only(a,grow=25):
+    m=(a[...,3]>40).astype(np.uint8); n,l,st,_=cv2.connectedComponentsWithStats(m)
+    if n<=1: return a
+    bi=1+int(np.argmax(st[1:,4])); keep=cv2.dilate((l==bi).astype(np.uint8),np.ones((grow,grow),np.uint8))
+    a=a.copy(); a[...,3]=(a[...,3]*keep).astype(np.uint8); return a
+R="/home/user/mabinogi_addon/docs/characters/assets/이안/"; BASE=R+"영상/원본크기/"; E=R+"의상/길드 고위 정복/영상편집/"; OUT=R+"의상/길드 고위 정복/원본크기/"
+OLD=SP+"oldsrc_ian/"; PAD=8
+shutil.rmtree(OUT,ignore_errors=True); os.makedirs(OUT)
+J=json.load(open(BASE+"배율.json",encoding="utf-8"))
+MAPS=json.load(open(SP+"mot_ian150_map.json")); MAPS.update(json.load(open(SP+"mot_ian150b_map.json"))); MAPS.update(json.load(open(SP+"mot_ian150c_map.json")))
+O,_=frames(E+"0_기본옷_서있기.mp4"); RS,_=frames(E+"결과/00_서있기.mp4"); MR=[mask(r)>0 for r in RS]; st=[]
+for i in range(30):
+    mo=mask(O[i])>0; c=round(i*2.4); st.append(max((iou(mo,MR[j]),j) for j in range(max(0,c-4),min(len(RS),c+5)))[1])
+MAPS["00_서있기"]=st
+PAIRS=[("stand","00_서있기"),("I2_걷기","01_걷기"),("I3_시계보기","02_시계보기"),("I4_말하기","03_말하기"),("I5_알림말하기","04_알림말하기"),("I6_쓰다듬기","05_쓰다듬기"),
+       ("I13_끌기다시","06_끌기"),("I14_착지다시","07_떨어지기착지"),("I9_구석앉기","08_구석앉기"),("I10_구석에서일어나기","09_구석에서일어나기"),("I11_옷매무새","10_옷매무새"),("I12_차마시기","11_차마시기")]
+rep={"기준":"기본 옷 원본크기와 장마다 같은 상자·배율·틀(바꿔 끼우면 자리 그대로) — 넥타이 조끼와 같은 방법","장맞춤":{},"장":{}}
+def save(name,outs,extra):
+    d=OUT if name=="stand" else OUT+name+"/"; os.makedirs(d,exist_ok=True); ious=[]
+    for i,o in enumerate(outs):
+        fn=f"stand_{i:02d}.png" if name=="stand" else f"{i:02d}.png"
+        base=cv2.imdecode(np.fromfile(BASE+("" if name=="stand" else name+"/")+fn,np.uint8),cv2.IMREAD_UNCHANGED)
+        assert base.shape==o.shape,(name,i,base.shape,o.shape)
+        cv2.imencode(".png",o)[1].tofile(d+fn); ma,mb=o[...,3]>128,base[...,3]>128; ious.append((ma&mb).sum()/max(1,(ma|mb).sum()))
+    rep["장"][name]=dict(장수=len(outs),틀=list(outs[0].shape[:2]),기본옷과_겹침_최소=round(float(min(ious)),3),평균=round(float(np.mean(ious)),3),**extra)
+    print(name,rep["장"][name],flush=True)
+def dust_fix(outs,L=102,Rr=277,E=40,H=200):
+    w=outs[0].shape[1]; xs=np.arange(w,dtype=np.float32); ramp=np.clip(np.minimum(xs/E,(w-1-xs)/E),0,1)
+    body=(xs>=L)&(xs<=Rr); res=[]
+    for t,a in enumerate(outs):
+        a=a.copy()
+        if t>=10:
+            ww=np.where(body,1.0,ramp if t<=21 else 0.0)
+            a[-H:,:,3]=(a[-H:,:,3].astype(np.float32)*ww[None,:]).astype(np.uint8)
+        res.append(a)
+    return res
+for name,act in PAIRS:
+    F,_=frames(E+"결과/"+act+".mp4"); n=J[name]["장수"]; js=MAPS[act][:n]; assert len(js)==n,(name,len(js),n); rep["장맞춤"][act]=js
+    src=J[name]["원본"]; B=[fade(a) for a in V.load((R if src.endswith(".mp4") else OLD)+src)]
+    U=np.any([a[...,3]>20 for a in B],axis=0); yy,xx=np.where(U); box=np.array([yy.min(),yy.max()+1,xx.min(),xx.max()+1])
+    sc=F[0].shape[0]/B[0].shape[0]; outs=[]; clip=0
+    for i,j in enumerate(js):
+        fn=f"stand_{i:02d}.png" if name=="stand" else f"{i:02d}.png"
+        base=cv2.imdecode(np.fromfile(BASE+("" if name=="stand" else name+"/")+fn,np.uint8),cv2.IMREAD_UNCHANGED); th,tw=J[name]["틀"]; pad=(base.shape[0]-th)//2
+        a=fade(V.key(F[j]),int(round(10*sc))); bb=(box*sc).round().astype(int); P=0 if name in ("I13_끌기다시","I14_착지다시") else int(round(10*sc))
+        m=a[...,3]>20; inside=np.zeros_like(m); inside[bb[0]:bb[1],bb[2]:bb[3]]=True; clip=max(clip,int((m&~inside).sum()))
+        if name=='I14_착지다시' and (m&~inside).sum()>50: ys,xs=np.where(m&~inside); print('  착지',i,j,int((m&~inside).sum()),'y',ys.min(),ys.max(),'x',xs.min(),xs.max(),'상자',bb.tolist())
+        c=np.pad(a[bb[0]:bb[1],bb[2]:bb[3]],((P,P),(P,P),(0,0)))
+        g=cv2.resize(c,(tw,th),interpolation=cv2.INTER_AREA); outs.append(np.pad(g,((pad,pad),(pad,pad),(0,0))))
+    extra=dict(결과=act,상자밖_최대칸=clip)
+    if name=="I14_착지다시": outs=dust_fix(outs); extra["먼지"]="몸 기둥(x 102~277) 밖 아래 200줄: 10~21장은 틀 양끝 40px에서 0까지 옅게(상자 끝 일자 잘림 없앰), 22장부터 지움(조끼처럼 21장에서 끝 — 결과 영상은 22·23장에 먼지가 다시 보임)"
+    save(name,outs,extra)
+def hgt(a): ys=np.where((a[...,3]>128).any(1))[0]; return ys.max()-ys.min()+1
+rd=lambda p: cv2.imdecode(np.fromfile(p,np.uint8),cv2.IMREAD_UNCHANGED)
+for req,act in (("I28_수첩","12_수첩"),("I29_서류정리","13_서류정리"),("I30_하품참기","14_하품참기")):
+    Rq=R+"요청/"+req+"/"; B=V.load(Rq+"결과.mp4"); Oo=V.load(Rq+"착장_결과.mp4"); N=V.load(E+"결과/"+act+".mp4")
+    idx=[min(len(B)-1,round(i*2.4)) for i in range(40)]
+    FB=[fade(body_only(B[i])) for i in idx]; FO=[fade(body_only(Oo[min(len(Oo)-1,i)])) for i in idx]; FN=[fade(body_only(N[min(len(N)-1,i)])) for i in idx]
+    k=hgt(rd(BASE+"stand_00.png"))/hgt(FB[0]); assert abs(k-J[req]["배율"])<1e-3,(req,k,J[req]["배율"])
+    U=np.any([a[...,3]>20 for a in FB+FO],axis=0); yy,xx=np.where(U); box=(yy.min(),yy.max()+1,xx.min(),xx.max()+1)
+    inb=np.zeros(U.shape,bool); inb[box[0]:box[1],box[2]:box[3]]=True; clip=max(int(((a[...,3]>20)&~inb).sum()) for a in FN)
+    outs=[np.pad(cv2.resize(a[box[0]:box[1],box[2]:box[3]],None,fx=k,fy=k,interpolation=cv2.INTER_AREA),((PAD,PAD),(PAD,PAD),(0,0))) for a in FN]
+    save(req,outs,dict(결과=act,상자밖_최대칸=clip))
+json.dump(rep,open(OUT+"맞춤.json","w",encoding="utf-8"),ensure_ascii=False,indent=1)
