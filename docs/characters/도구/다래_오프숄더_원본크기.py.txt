@@ -1,0 +1,76 @@
+# 다래 하얀 오프숄더 프릴 원피스(♥150) 원본크기 — 기본 옷 원본크기와 장마다 같은 상자·배율·틀(프릴 잠옷과 같은 방식).
+# 30장 동작: Flow 결과(24fps)를 입력(10fps) 장마다 실루엣 겹침이 가장 큰 장으로 맞춤(±4장). 끌기·착지: 기본 D17·D18 결과 40장에 맞춤. 대기 넷: 같은 장 번호.
+import sys, os, json, glob, shutil, numpy as np, cv2
+SP="/tmp/claude-0/-home-user-mabinogi-addon/5eadae52-74cf-5bff-9103-5e037310a3e4/scratchpad/"; sys.path.insert(0,SP); import vcheck as V
+exec(open(SP+"v2vchk.py").read().split("ref=cv2.imread")[0])          # frames, mask, box, iou
+exec(open(SP+"d1718_build.py").read().split("def build(")[0].split("j=json.load")[0])   # fade, hgt
+_s=open(SP+"d1718_build.py").read(); exec("def dust_fade"+_s.split("def dust_fade")[1].split("def build(")[0])
+R="/home/user/mabinogi_addon/docs/characters/assets/다래/"; BASE=R+"영상/원본크기/"; WS=R+"의상/하얀 오프숄더 프릴 원피스/"
+INP=WS+"영상편집/"; RES=INP+"결과/"; OUT=WS+"원본크기/"; PAD=8
+J=json.load(open(BASE+"배율.json",encoding="utf-8"))
+def vid(p): return frames(p)[0]
+def fadeN(a,n=10):
+    a=a.copy(); h,w=a.shape[:2]; r=np.ones((h,w),np.float32); ramp=np.linspace(0,1,n,endpoint=False)
+    r[:,:n]*=ramp[None,:]; r[:,-n:]*=ramp[::-1][None,:]; r[:n,:]*=ramp[:,None]; a[...,3]=(a[...,3]*r).astype(np.uint8); return a
+def body_only(a):
+    m=(a[...,3]>40).astype(np.uint8); n,l,st,_=cv2.connectedComponentsWithStats(m)
+    if n<=1: return a
+    bi=1+int(np.argmax(st[1:,4])); keep=cv2.dilate((l==bi).astype(np.uint8),np.ones((25,25),np.uint8))
+    a=a.copy(); a[...,3]=(a[...,3]*keep).astype(np.uint8); return a
+def match(O,ofps,Rf,fps,idx):
+    MR=[mask(r) for r in Rf]; js=[]; best=[]
+    for oi in idx:
+        mo=mask(O[oi]); bo=box(mo); hy=bo[1]+int(0.45*(bo[3]-bo[1])); c=oi/ofps*fps
+        sc=[(iou(mo>0,MR[j]>0),iou(mo[:hy]>0,MR[j][:hy]>0),j) for j in range(max(0,int(round(c))-4),min(len(Rf),int(round(c))+5))]
+        a,h,j=max(sc); js.append(j); best.append(a)
+    return js,best
+shutil.rmtree(OUT,ignore_errors=True); os.makedirs(OUT)
+rep={"기준":"기본 옷 원본크기(영상/원본크기)와 장마다 같은 상자·배율·틀 — 바꿔 끼우면 자리 그대로(프릴 잠옷과 같은 방식)","장":{}}
+def save(name,outs,extra):
+    d=OUT if name=="stand" else OUT+name+"/"; os.makedirs(d,exist_ok=True); ious=[]
+    for i,o in enumerate(outs):
+        fn=f"stand_{i:02d}.png" if name=="stand" else f"{i:02d}.png"
+        cv2.imencode(".png",o)[1].tofile(d+fn)
+        base=cv2.imdecode(np.fromfile(BASE+("" if name=="stand" else name+"/")+fn,np.uint8),-1)
+        assert base.shape==o.shape,(name,i,base.shape,o.shape)
+        ma,mb=o[...,3]>128,base[...,3]>128; ious.append((ma&mb).sum()/max(1,(ma|mb).sum()))
+    nb=len(glob.glob(BASE+("stand_*.png" if name=="stand" else name+"/*.png"))); assert nb==len(outs),(name,nb,len(outs))
+    rep["장"][name]=dict(장수=len(outs),틀=list(outs[0].shape[:2]),기본옷과_겹침_최소=round(float(min(ious)),3),평균=round(float(np.mean(ious)),3),**extra)
+    print(name,rep["장"][name],"낮은 장",[f"{i}:{v:.2f}" for i,v in enumerate(ious) if v<0.85],flush=True)
+# 1) 30장 동작
+for name,v,inp in (("stand","00_서있기","0_기본옷_서있기"),("W_걷기2","01_걷기",None),("1_놀람","02_놀람",None),("2_쓰다듬기","03_쓰다듬기",None),
+                   ("5_구석졸기","06_구석졸기",None),("6_엎드려자기","07_엎드려자기",None),("7_깨기","08_깨기",None),("7B_엎드려깨기","09_엎드려깨기",None),
+                   ("8_말하기","10_말하기",None),("9_양인형","11_양인형",None),("10_비눗방울","12_비눗방울",None)):
+    if os.environ.get("ONLY") and name not in os.environ["ONLY"].split(","): continue
+    O,ofps=frames(INP+(inp or v)+".mp4"); Rf,fps=frames(RES+v+".mp4")
+    js,best=match(O,ofps,Rf,fps,range(30)); PFR=[Rf[j] for j in js]
+    B=[fadeN(a) for a in V.load(SP+"oldsrc/"+J[name]["원본"])]
+    U=np.any([a[...,3]>20 for a in B],axis=0); yy,xx=np.where(U); bx=np.array([yy.min(),yy.max()+1,xx.min(),xx.max()+1])
+    sc=PFR[0].shape[0]/B[0].shape[0]; th,tw=J[name]["틀"]; outs=[]
+    b0=cv2.imdecode(np.fromfile(BASE+("stand_00.png" if name=="stand" else name+"/00.png"),np.uint8),-1); pad=(b0.shape[0]-th)//2   # 기본 옷과 같은 둘레(30장 동작은 0)
+    for f in PFR:
+        a=fadeN(V.key(f),int(round(10*sc))); bb=(bx*sc).round().astype(int)
+        g=cv2.resize(a[bb[0]:bb[1],bb[2]:bb[3]],(tw,th),interpolation=cv2.INTER_AREA); outs.append(np.pad(g,((pad,pad),(pad,pad),(0,0))))
+    save(name,outs,dict(결과=v,입력과_겹침_최소=round(float(min(best)),3)))
+# 2) 끌기·착지(40장)
+for name,bsrc,v,pre in (("3_끌기","요청/D17_끌기다시/결과.mp4","13_끌기다시",None),("4_착지","요청/D18_착지다시2/결과.mp4","14_착지다시",dust_fade)):
+    if os.environ.get("ONLY") and name not in os.environ["ONLY"].split(","): continue
+    A=V.load(R+bsrc); A=pre(A) if pre else A
+    idx=[min(len(A)-1,round(i*2.4)) for i in range(40)]; Bf=[fade(A[i]) for i in idx]
+    U=np.any([a[...,3]>20 for a in Bf],axis=0); yy,xx=np.where(U); bx=(yy.min(),yy.max()+1,xx.min(),xx.max()+1)
+    O,ofps=frames(R+bsrc); Rf,fps=frames(RES+v+".mp4"); js,best=match(O,ofps,Rf,fps,idx)
+    FK=[V.key(f) for f in Rf]; FK=pre(FK) if pre else FK; outs=[]
+    for i in range(40):
+        base=cv2.imdecode(np.fromfile(BASE+f"{name}/{i:02d}.png",np.uint8),-1); gh,gw=base.shape[0]-2*PAD,base.shape[1]-2*PAD
+        g=cv2.resize(fade(FK[js[i]])[bx[0]:bx[1],bx[2]:bx[3]],(gw,gh),interpolation=cv2.INTER_AREA); outs.append(np.pad(g,((PAD,PAD),(PAD,PAD),(0,0))))
+    save(name,outs,dict(결과=v,입력과_겹침_최소=round(float(min(best)),3)))
+# 3) 대기 넷(40장) — 상자는 기본·예전 착장 결과의 합(기본 옷·프릴 잠옷과 같음)
+for name,req,v in (("11_졸다깸","D21_꾸벅졸다깸","15_꾸벅졸다깸"),("12_두손머뭇","D22_두손머뭇","16_두손머뭇"),("13_기지개","D23_기지개","17_기지개"),("14_사탕","D24_사탕","18_사탕")):
+    if os.environ.get("ONLY") and name not in os.environ["ONLY"].split(","): continue
+    B=V.load(R+f"요청/{req}/결과.mp4"); Oo=V.load(R+f"요청/{req}/착장_결과.mp4"); N=V.load(RES+v+".mp4")
+    idx=[min(len(B)-1,round(i*2.4)) for i in range(40)]
+    FB=[fadeN(body_only(B[i])) for i in idx]; FO=[fadeN(body_only(Oo[min(len(Oo)-1,i)])) for i in idx]; FN=[fadeN(body_only(N[min(len(N)-1,i)])) for i in idx]
+    k=J[name]["배율"]; U=np.any([a[...,3]>20 for a in FB+FO],axis=0); yy,xx=np.where(U); bx=(yy.min(),yy.max()+1,xx.min(),xx.max()+1)
+    outs=[np.pad(cv2.resize(a[bx[0]:bx[1],bx[2]:bx[3]],None,fx=k,fy=k,interpolation=cv2.INTER_AREA),((PAD,PAD),(PAD,PAD),(0,0))) for a in FN]
+    save(name,outs,dict(결과=v))
+if not os.environ.get("ONLY"): json.dump(rep,open(OUT+"맞춤.json","w",encoding="utf-8"),ensure_ascii=False,indent=1)
