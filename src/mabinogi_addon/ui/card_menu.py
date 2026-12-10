@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import QEasingCurve, QPoint, QPointF, QPropertyAnimation, QRect, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QImage, QPainter, QPainterPath, QPen, QPixmap
-from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QComboBox, QGridLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from .. import paths
 from ..character import memories, quests, roster
@@ -370,7 +370,12 @@ class TestPanel(SidePanel):
 
     def __init__(self, parent: QWidget) -> None:
         super().__init__(parent)
-        self.setStyleSheet("QLabel { color:#e8eaee; } QPushButton { padding:3px 8px; }")
+        self.setStyleSheet("QLabel { color:#e8eaee; } QPushButton { padding:3px 8px; }"
+                           "QComboBox { background:#2b2f36; color:#e8eaee; border:1px solid #5a606b; border-radius:4px;"
+                           " padding:3px 8px; }"
+                           "QComboBox:disabled { color:#6b7079; border-color:#3a3f47; }"
+                           "QComboBox QAbstractItemView { background:#23262c; color:#e8eaee; selection-background-color:#3d4552;"
+                           " outline:0; }")
         self.title = QLabel(self)
         self.title.setStyleSheet("color:#ffffff; font-weight:700; font-size:14px;")
         self.grid = QGridLayout()
@@ -406,10 +411,20 @@ class TestPanel(SidePanel):
         self.editor.setFixedWidth(300)   # 카드 아래 칸(폭 224)보다 넓게 — '150'이 잘리지 않게
         for button in self.editor.buttons:
             button.setFixedWidth(40)
+        # 모션 보기(기획 12-09 — 8-2절): 그 캐릭터·입은 옷의 동작 전부를 묶음별 선택 상자로, 고르면 바로 재생·'다시'는 한 번 더
         self.motion_row = QHBoxLayout()
         self.motion_row.setSpacing(6)
-        self.motion_label = QLabel("모션 바로 보기")
+        self.motion_label = QLabel("모션 보기")
         self.motion_label.setStyleSheet("color:#a8adb6; font-size:12px;")
+        self.motion_box = QComboBox()
+        self.motion_box.setMaxVisibleItems(24)
+        self.motion_box.setMinimumWidth(230)
+        self.motion_box.activated.connect(self._pick_motion)   # 사용자가 고를 때만(키보드로 훑는 동안은 재생 안 함)
+        self.again_button = QPushButton("다시")
+        self.again_button.clicked.connect(self._again)
+        self.motion_row.addWidget(self.motion_label)
+        self.motion_row.addWidget(self.motion_box, 1)
+        self.motion_row.addWidget(self.again_button)
         v = QVBoxLayout(self)
         v.setContentsMargins(16, 14, 16, 14)
         v.setSpacing(8)
@@ -426,9 +441,45 @@ class TestPanel(SidePanel):
         hint.setStyleSheet("color:#a8adb6; font-size:12px;")
         v.addWidget(hint)
         v.addWidget(self.editor)
-        v.addWidget(self.motion_label)
         v.addLayout(self.motion_row)
-        self._motion_buttons: list[QPushButton] = []
+
+    def fill_motions(self, entries: list[tuple[str, str, str]], companion: bool) -> None:
+        """(묶음, 키, 글) → 선택 상자. 묶음 제목은 고를 수 없는 칸, 첫 칸은 안내(고를 수 없음)."""
+        box = self.motion_box
+        box.clear()
+        box.addItem("동작 고르기")
+        model = box.model()
+        heads = [0]
+        group = None
+        for g, key, text in entries:
+            if g != group:
+                group = g
+                box.addItem(f"— {g} —")
+                heads.append(box.count() - 1)
+            box.addItem("   " + text, key)
+        for row in heads:
+            item = model.item(row)
+            item.setEnabled(False)
+            item.setSelectable(False)
+        box.setCurrentIndex(0)
+        tip = "" if companion else NOT_COMPANION
+        for widget in (box, self.again_button, self.motion_label):
+            widget.setEnabled(companion)
+            widget.setToolTip(tip)
+        self.again_button.setEnabled(False)
+        for widget in (box, self.again_button, self.motion_label):
+            widget.setVisible(bool(entries))
+
+    def _pick_motion(self, index: int) -> None:
+        key = self.motion_box.itemData(index)
+        if key:
+            self.again_button.setEnabled(True)
+            self.motion.emit(key)
+
+    def _again(self) -> None:
+        key = self.motion_box.currentData()
+        if key:
+            self.motion.emit(key)
 
     def _arrange(self, stage: int, kind: str) -> None:
         if self.card is not None:
@@ -457,19 +508,7 @@ class TestPanel(SidePanel):
         self.testing.setVisible(testing)
         self.editor.set_key(card.character.key)
         self.editor.show_value(value)
-        for b in self._motion_buttons:
-            self.motion_row.removeWidget(b)
-            b.hide()
-            b.deleteLater()
-        self._motion_buttons = []
-        for key, label in motion_keys:
-            b = QPushButton(label)
-            b.setEnabled(companion)
-            b.setToolTip("" if companion else NOT_COMPANION)
-            b.clicked.connect(lambda _=False, k=key: self.motion.emit(k))
-            self.motion_row.addWidget(b)
-            self._motion_buttons.append(b)
-        self.motion_label.setVisible(bool(motion_keys))
+        self.fill_motions(motion_keys, companion)
         self.layout().activate()
         size = self.sizeHint()
         self.place(card, max(340, size.width()), size.height(), animate)

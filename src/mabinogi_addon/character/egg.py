@@ -223,6 +223,8 @@ class Egg:
             return
         if self._next_wobble == 0.0:
             self._next_wobble = now + self._uniform(*WOBBLE_GAP)
+        if state == "motion" and getattr(brain, "preview_key", None) in HIDDEN:
+            state = brain.preview_key   # 제작자 '모션 보기'로 끌기 장만 돌리는 중 — 그 그림에도 알이 있음
         hidden = self.holds and state in HIDDEN   # 바닥 연기가 가장 짙을 때 서기로 바뀌면 발치 옆에 다시 보임
         if hidden:
             self.visible, self._target = False, None

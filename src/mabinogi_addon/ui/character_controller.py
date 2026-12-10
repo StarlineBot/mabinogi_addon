@@ -258,9 +258,12 @@ class CharacterController(QObject):
                 self.window.brain.show_motion(new[0], self._clock())
 
     def preview_motion(self, key: str) -> bool:
-        """제작자 '모션 바로 보기' — 해금과 무관하게 지금 옷에 그림이 있으면 바로 한 번(구석·말하기 중이면 안 함)."""
+        """제작자 '모션 보기' — 호감도 모션(motion_*)은 해금과 무관하게 지금 옷에 그림이 있으면 바로 한 번(구석·말하기 중이면 안 함),
+        그 밖의 목록 키(대기·이동·반응·구석·특수 — character/motion_catalog)는 Brain.preview로 지금 자리에서 한 번."""
         if self.window is None or self.character is None:
             return False
+        if not key.startswith("motion_"):
+            return self.window.brain.preview(key, self._clock())
         spec = next((m for m in self._motions() if m.key == key), None)
         if spec is None or not all(n in self.window.frames for n in spec.names()):
             return False
