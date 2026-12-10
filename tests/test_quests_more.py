@@ -218,7 +218,7 @@ def test_150_quest_opens_for_real_video_outfit(folder):
     """실제 자산: 150 옷이 영상판이면(모의 없이) 149에서 150 퀘스트 받기."""
     assert quests.of(folder, 150) is quests.QUESTS[folder][150]
     a = aff.Affinity.load({"rules": 2, "value": 149, "cleared": 3})
-    assert quests.state(a, folder) == "offer" and quests.card_text(a, folder, folder) == "♥ 149에서 다음 이야기"
+    assert quests.state(a, folder) == "offer" and quests.card_text(a, folder, folder) == "새 이야기가 있어요 — 화면의 캐릭터를 눌러 보세요"
 
 
 @pytest.mark.parametrize("folder", SHEET150 + sorted(VIDEO150))

@@ -223,7 +223,7 @@ def test_no_sheet_outfit_left_and_offshoulder_quest_opens():
     quest = quests.of("다래", 150)
     assert quest is not None and quest.outfit == "white_offshoulder" and quests.ready("다래", quest)
     b = aff.Affinity.load({"rules": 2, "value": 149, "cleared": 3})
-    assert quests.card_text(b, "다래", "다래") == "♥ 149에서 다음 이야기"
+    assert quests.state(b, "다래") == "offer" and quests.card_text(b, "다래", "다래") == "새 이야기가 있어요 — 화면의 캐릭터를 눌러 보세요"
 
 
 @pytest.mark.parametrize("outfit", ["frill_pajama", "white_offshoulder"])
@@ -331,3 +331,22 @@ def test_standing_idles_pick_all_four_and_sheet_outfit_has_none():
         for state in ("nod", "fidget", "stretch", "candy"):
             for name in DB.anims[state][0]:
                 assert (DA / "outfits" / outfit / f"{name}.webp").is_file(), (outfit, name)
+
+
+def test_offshoulder_talk_and_wake_seams_fixed_only_where_needed():
+    """하얀 오프숄더(12-10): 말하기 8·11번 장이 몸 장보다 9~10 저장 px 옆(Flow) → 그 장만 몸 장 발 자리로(talk_fix),
+    깨기 첫 장 앉은 바닥이 졸기보다 6 저장 px 높음 → 장마다 세로 오프셋을 졸기 → 서기로 고르게(wake_slide), 깨기 배율 0.987.
+    기본·프릴은 둘 다 해당 없음(예전 값 그대로)."""
+    import json
+
+    from scripts import build_dare_video as d
+    for src, colors in ((d.SRC, False), (d.FRILL_SRC, True)):
+        made = d.frames(src, colors)
+        table = d.anchors(made, src)
+        assert d.talk_fix(made, table["talk"]) == {} and d.wake_slide(made, table) == {}
+    ws = DA / "outfits" / "white_offshoulder"
+    anchors = json.loads((ws / "anchors.json").read_text(encoding="utf-8"))
+    assert anchors["talk_emph_0"] != anchors["talk_base_0"] and anchors["talk_m2_0"] == anchors["talk_base_0"]
+    ys = [anchors[f"wake_{i}"][1] for i in range(30)]
+    assert ys == sorted(ys) and ys[0] < ys[-1] and len({anchors[f"wake_{i}"][0] for i in range(30)}) == 1
+    assert json.loads((ws / "frames.json").read_text(encoding="utf-8"))["drawScale"]["wake"] == d.WS_SCALE["wake"]
