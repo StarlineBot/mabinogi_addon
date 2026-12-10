@@ -26,7 +26,7 @@ OUTFITS: dict[str, tuple[Outfit, ...]] = {
     "아리아": (_BASE, Outfit("tshirt", "티셔츠 차림", 50), Outfit("summer_dress", "가벼운 여름 드레스", 150)),
     "레나": (_BASE, Outfit("lab", "연구실 차림", 50), Outfit("red_dress", "빨간 원피스", 150)),
     "이안": (_BASE, Outfit("vest_tie", "넥타이 조끼", 50), Outfit("guild_uniform", "길드 고위 정복", 150)),
-    # 시엘(기획 12-03): 50 흰 후드 코트, 150 니트 머플러는 그림 전이라 card.png 없음 → 퀘스트·서랍 잠김(quests.ready)
+    # 시엘(기획 12-03): 50 흰 후드 코트, 150 니트 머플러(영상판 12-10) — 둘 다 퀘스트로 열림
     "시엘": (_BASE, Outfit("hood_coat", "흰 후드 코트", 50), Outfit("knit_muffler", "니트 머플러", 150)),
     # 비요른(사용자 12-07): 150·300 퀘스트로 열림. 카드만(SD 착장 영상 전 — 그 퀘스트도 안 뜸, quests.ready)
     "비요른": (_BASE, Outfit("shirt", "걷어 올린 셔츠", 150), Outfit("formal", "북부 대공 예복", 300)),

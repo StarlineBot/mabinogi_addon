@@ -143,10 +143,15 @@ HOOD_OUT = OUT / "outfits" / "hood_coat"
 
 TALK_OVERRIDE[HOOD_SRC] = {"body": 20, "m1": 12, "m2": 5}
 
+# 착장 '니트 머플러'(♥150, 기획 12-10 C37~C51) — 흰 후드 코트와 같은 폴더 구조·장 수·틀·배율(C34 손흔들기만 밑창 몫 아래 +2px, 발로 놓으니 그대로)
+KNIT_SRC = ASSETS / "시엘" / "의상" / "니트 머플러" / "원본크기"
+KNIT_OUT = OUT / "outfits" / "knit_muffler"
+
 
 def main() -> None:
     build()
     build(HOOD_SRC, HOOD_OUT, {"card.png"}, label="시엘 흰 후드 코트")
+    build(KNIT_SRC, KNIT_OUT, {"card.png"}, label="시엘 니트 머플러")
 
 
 if __name__ == "__main__":

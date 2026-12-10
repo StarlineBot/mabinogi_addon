@@ -145,7 +145,7 @@ def source_map(folder: str, outfit: str = "") -> dict[str, Path]:
         return {k: v for k, v in out.items() if v.is_file()}
     if folder == "시엘":
         from scripts import build_ciel_video as e
-        src = {"hood_coat": e.HOOD_SRC}.get(outfit, e.SRC)
+        src = {"hood_coat": e.HOOD_SRC, "knit_muffler": e.KNIT_SRC}.get(outfit, e.SRC)
         out = {f"stand_{i}": src / f"stand_{i:02d}.png" for i in range(40)}
         for prefix, (sub, indices, _ref) in e.FOLDERS.items():
             out.update({f"{prefix}_{i}": src / sub / f"{i:02d}.png" for i in indices})

@@ -475,6 +475,14 @@
       ],
       "reason": "제작자 '모션 보기' 목록(무리·이름·알 동작, 12-10)"
     },
+    "scripts/build_ciel_video.py": {
+      "tests": [
+        "tests/test_ciel_video.py",
+        "tests/test_quests_more.py",
+        "tests/test_card_menu.py"
+      ],
+      "reason": "시엘 니트 머플러 영상판(KNIT_SRC, 기획 12-10 C37~C51) — 흰 후드 코트와 같은 틀·장 쓰임, 말하기 기본 규칙 그대로(0번 몸·12·5번 입), ♥150 퀘스트 열림"
+    },
     "scripts/build_aria_video.py": {
       "tests": [
         "tests/test_aria_video.py",

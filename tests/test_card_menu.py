@@ -101,8 +101,9 @@ def test_memory_cells_lock_by_stage_and_picture_cell_opens_picture(app, cfg, mon
     assert [(m.kind, m.stage) for m in memories.memories("시엘", a)] == [("picture", 50), ("motion", 25), ("motion", 75),
                                                                      ("picture", 150)]   # 이미 깬 그림은 그대로
     b = aff.Affinity.load({"rules": 2, "value": 149, "cleared": 3})
-    assert [(m.kind, m.stage) for m in memories.memories("시엘", b)] == [("picture", 50), ("motion", 25), ("motion", 75)]
-    # 150(영상판 옷 전) 퀘스트 그림은 깨기 전엔 추억에 없음 — 50은 흰 후드 코트로 열림(기획 12-03, QA 12-04)
+    assert [(m.kind, m.stage) for m in memories.memories("시엘", b)] == [("picture", 50), ("motion", 25), ("motion", 75),
+                                                                     ("picture", 150)]
+    # 150 퀘스트 그림은 니트 머플러 영상판(12-10)으로 퀘스트가 생겨 잠긴 칸으로 보임 — 50은 흰 후드 코트(기획 12-03)
 
     tab, cards = _tab(cfg, {DARE: {"rules": 2, "value": 60, "cleared": 2}})
     dare = cards["다래"]
@@ -187,8 +188,8 @@ def test_memory_labels_are_orders_without_affinity_numbers(folder):
         assert all(m.locked_text() == f"{m.order}차 {'옷' if m.kind == 'picture' else '모션'}은 더 친해지면 열려요"
                    for m in items)
     ciel = memories.memories("시엘", aff.Affinity.load({"rules": 2, "value": 0}))
-    if folder == "시엘":   # 150 그림(니트 머플러) 전 — 그림 칸은 1차 하나, 모션은 1·2차
-        assert [(m.kind, m.order) for m in ciel] == [("picture", 1), ("motion", 1), ("motion", 2)]
+    if folder == "시엘":   # 니트 머플러 영상판(12-10) — 그림 칸 1·2차, 모션 1·2차
+        assert sorted((m.kind, m.order) for m in ciel) == [("motion", 1), ("motion", 2), ("picture", 1), ("picture", 2)]
 
 
 def test_memory_locked_cell_tooltip_and_drawer_captions_use_orders(app, cfg):

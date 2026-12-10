@@ -20,7 +20,7 @@ TARGETS = {("시엘", 50): 5, ("시엘", 150): 10, ("이안", 50): 2, ("이안",
 NEW = [("시엘", 50), ("시엘", 150), ("이안", 50), ("이안", 150), ("아리아", 50), ("아리아", 150),
        ("레나", 50), ("레나", 150), ("다래", 150)]
 KEY = {roster.folder(c): c.key for c in roster.playable()}
-VIDEO150 = {"다래", "이안", "레나", "아리아"}   # 150 옷이 영상판 한 벌(다래 하얀 오프숄더·이안 길드 고위 정복·레나 빨간 원피스·아리아 가벼운 여름 드레스 12-10) — 150 퀘스트 열림
+VIDEO150 = {"다래", "이안", "레나", "아리아", "시엘"}   # 150 옷이 영상판 한 벌(다래 하얀 오프숄더·이안 길드 고위 정복·레나 빨간 원피스·아리아 가벼운 여름 드레스 12-10) — 150 퀘스트 열림
 
 
 @pytest.fixture
@@ -98,7 +98,7 @@ def test_counts_only_after_taking_aria_two_a_day_ian_once_a_day():
     assert not b.count("pet", ian, "2026-12-08", 2)                      # 그 퀘스트에 없는 칸은 안 셈
 
 
-def test_siel_50_opens_with_hood_coat_but_150_stops_at_149_without_muffler_card():
+def test_siel_50_opens_with_hood_coat_and_150_with_knit_muffler():
     a = aff.Affinity.load({"rules": 2, "value": 40, "cleared": 1})
     a.game_points = 0
     for _ in range(20):
@@ -106,13 +106,13 @@ def test_siel_50_opens_with_hood_coat_but_150_stops_at_149_without_muffler_card(
         a.gained = 0
     assert a.value == 49 and a.at_ceiling()                              # 49에서 멈춤
     assert quests.state(a, "시엘") == "offer"                           # 흰 후드 코트 카드가 있으니 !(기획 12-03)
-    assert memories.testable("시엘", 50) and not memories.testable("시엘", 150)
+    assert memories.testable("시엘", 50) and memories.testable("시엘", 150)
     b = aff.Affinity.load({"rules": 2, "value": 149, "cleared": 3})
-    assert b.at_ceiling() and quests.state(b, "시엘") is None           # 니트 머플러 그림 전 — ! 없이 149에서 멈춤
-    assert not quests.card_text(b, "시엘", "시엘").startswith("새 이야기")
+    assert b.at_ceiling() and quests.state(b, "시엘") == "offer"        # 니트 머플러 영상판(12-10) — 149에서 !
+    assert quests.card_text(b, "시엘", "시엘").startswith("새 이야기")
 
 
-@pytest.mark.parametrize("folder,stage", [f for f in NEW if f != ("시엘", 150)])
+@pytest.mark.parametrize("folder,stage", NEW)
 def test_arrange_offer_progress_done_then_claim_opens_stage(folder, stage, video150):
     quest = quests.QUESTS[folder][stage]
     for kind in memories.TEST_KINDS:
@@ -208,7 +208,7 @@ def sheet150(monkeypatch):
     monkeypatch.setattr(quests, "_video_outfit", lambda base: False)
 
 
-@pytest.mark.parametrize("folder", SHEET150 + ["시엘"])
+@pytest.mark.parametrize("folder", SHEET150)
 def test_150_quest_stays_closed_until_video_outfit(folder, sheet150):
     """150 옷이 영상판 한 벌이 아니면 150 퀘스트 없음 — 149에서 멈추고 ! 없음(QA 12-04)."""
     assert quests.of(folder, 150) is None

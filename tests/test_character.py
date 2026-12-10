@@ -1691,7 +1691,7 @@ def test_known_cards_fill_down_to_card_bottom():
     assert (ct.CARD_W, ct.CARD_H, ct.HEAD_ROOM) == (224, 280, 20)
     paths = [ASSETS / c.card for c in roster.ROSTER if c.known]
     paths += [ASSETS / outfits.asset(f, o.key, "card.png") for f, items in outfits.OUTFITS.items() for o in items[1:]]
-    paths = [p for p in paths if p.exists() or "knit_muffler" not in str(p)]   # 시엘 니트 머플러는 그림 전(잠김, 기획 12-03)
+    paths = [p for p in paths if p.exists() or "knit_muffler" not in str(p)]   # 카드 없는 옷은 건너뜀(지금은 모두 있음)
     for path in paths:
         art = _img_of(path)
         assert art.shape[1] >= art.shape[0] * ct.CARD_W / ct.CARD_H, path
