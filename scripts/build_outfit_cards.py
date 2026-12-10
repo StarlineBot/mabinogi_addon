@@ -88,6 +88,31 @@ def clean_hair(im: np.ndarray) -> tuple[np.ndarray, int, int]:
     return out, int(edge.sum()), int(hole.sum())
 
 
+def chain_cut(bgra: np.ndarray, LO: int = 12, HI: int = 45) -> tuple[np.ndarray, int]:
+    """원본 해상도(잘라낸 BGRA)에서 뿔 금 사슬 사이로 보이는 회색 배경·밝은 테두리를 투명으로.
+    사슬은 금색(채도 높음), 배경·테두리는 무채색 → 채도로 불투명도(LO 이하 0, HI 이상 그대로). 뿔·옷(큰 무채색 덩어리)·뿔 보석 둘레 상자 밖은 그대로.
+    기획 12-10 R24(docs/characters/assets/베르타/요청/R24_니트_포트레이트_다시/사슬자르기.py.txt와 같음) → (그림, 바뀐 칸 수)."""
+    a=bgra[...,3]; hsv=cv2.cvtColor(np.ascontiguousarray(bgra[...,:3]),cv2.COLOR_BGR2HSV)
+    h,s,v=hsv[...,0].astype(int),hsv[...,1].astype(int),hsv[...,2].astype(int)
+    gold=((h>=10)&(h<=32)&(s>=60)&(v>=120)&(a>=128)).astype(np.uint8)
+    neu=((s<55)&(a>=128)).astype(np.uint8)
+    core=cv2.erode(neu,np.ones((11,11),np.uint8))
+    n,l,st,_=cv2.connectedComponentsWithStats(core,connectivity=8)
+    big=np.zeros(n,bool); big[1:]=st[1:,4]>3000
+    body=(cv2.dilate(big[l].astype(np.uint8),np.ones((15,15),np.uint8))>0)&(neu>0)   # 뿔·옷·피부 등 큰 덩어리
+    nearbg=cv2.dilate((a==0).astype(np.uint8),np.ones((31,31),np.uint8))>0     # 사슬은 바탕 위에 걸림(목걸이·귀걸이는 피부·머리 위)
+    zone=(cv2.dilate(gold&nearbg.astype(np.uint8),np.ones((9,9),np.uint8))>0)&~body&nearbg
+    rn,_rl,rst,_=cv2.connectedComponentsWithStats((((h<8)|(h>170))&(s>=120)&(a>=128)).astype(np.uint8),connectivity=8)
+    bigr=[i for i in range(1,rn) if rst[i,4]>=0.3*rst[1:,4].max()]; j=min(bigr,key=lambda i:rst[i,1])
+    jx,jy=rst[j,0]+rst[j,2]//2,rst[j,1]+rst[j,3]//2   # 뿔 보석(큰 빨강 중 가장 위 — 목걸이 보석은 아래) 가운데
+    top=np.zeros(a.shape,bool); top[max(0,jy-60):jy+180,max(0,jx-80):jx+220]=True     # 보석 장식에 달린 사슬 자리만
+    pale=zone&top&(v>=150)&(a>0)                     # 어두운 사슬 외곽선은 그대로
+    f=np.clip((s-LO)/float(HI-LO),0,1)
+    out=bgra.copy(); na=(a*f).astype(np.uint8)
+    out[pale,3]=np.minimum(a[pale],na[pale])
+    return out,int((pale&(out[...,3]<a)).sum())
+
+
 # 검은 배경 RGB 그림이라 얼굴 템플릿 맞춤이 안 되는 옷(일치 0.4~0.6) → 눈 가운데·배율을 손으로 잰 값으로 놓음(기획 12-03)
 # (원본 경로, 원본 두 눈 가운데 (x, y), 기본 card.png 두 눈 가운데 (x, y), 배율 — 눈 사이·눈~턱 길이 비)
 BY_EYES = {("시엘", "hood_coat"): (SRC / "시엘" / "의상" / "흰 후드 코트" / "영상편집" / "2_옷참고_상반신.png",

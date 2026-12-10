@@ -18,13 +18,14 @@ from PIL import Image
 from mabinogi_addon.image_io import imread, write_sprite
 from scripts.build_berta_card import defringe
 from scripts.build_bjorn_card import char_alpha
-from scripts.build_outfit_cards import clean_hair, fit
+from scripts.build_outfit_cards import chain_cut, clean_hair, fit
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "docs" / "characters" / "assets" / "베르타"
 APP = ROOT / "src" / "mabinogi_addon" / "assets" / "characters" / "베르타"
 CARDS = {"knit": "베르타_니트_얼굴기본.png", "gold_gown": "베르타_착장시안_티아라_눈수정.png"}
-CLEAN = {"knit"}   # 머리 둘레·가닥 틈 회색 점 지우기(기획 12-10 R24 — 사용자가 본 건 니트만, 드레스는 그대로)
+CLEAN = {"knit"}   # 뿔 사슬 사이 회색 자르기(원본 해상도, chain_cut) + 머리 둘레·가닥 틈 회색 점 지우기(clean_hair) — 기획 12-10 R24,
+#                    사용자가 본 건 니트만(드레스는 그대로)
 MIN_HOLE = 20   # 머리 웨이브 사이로 보이는 작은 회색 틈도 지움(300이면 왼쪽 머리 가장자리에 흰 조각이 남음)
 MAX_K = 1.6     # 전신(1792×2400) → 카드 배율 찾는 상한(얼굴 템플릿 맞춤, 0.01 단위)
 
@@ -57,7 +58,10 @@ def build(out: Path = APP) -> dict[str, tuple[float, float]]:
     card = imread(APP / "card.png", cv2.IMREAD_UNCHANGED)
     done = {}
     for key, file in CARDS.items():
-        image, score, k = fit(card, cutout(SRC / file), MAX_K)
+        body = cutout(SRC / file)
+        if key in CLEAN:
+            body = chain_cut(body)[0]
+        image, score, k = fit(card, body, MAX_K)
         image = defringe(image)
         if key in CLEAN:
             image = clean_hair(image)[0]

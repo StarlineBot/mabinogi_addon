@@ -1760,3 +1760,40 @@ def test_knit_card_has_base_face_and_no_grey_dots_in_hair():
     assert (edge, hole) == (0, 0)
     gold = (DIR / "outfits" / "gold_gown" / "card.png").read_bytes()
     assert hashlib.sha256(gold).hexdigest() == "5d2b35e00820296c2658a95bd3d90797f1c369e03f42df29b131c1db1dadc8c8"
+
+
+def test_knit_card_horn_chain_has_no_pale_gaps():
+    """기획 12-10 R24 사슬 자르기(사용자 '훨씬 낫다 좋아'): 뿔 사슬 다발(카드 y 30~70, x 375~395)에 회색 배경 흰 칸이 없음
+    (채도<30·밝기≥180·알파≥128 — 자르기 전 판 5칸)."""
+    import cv2
+    import numpy as np
+
+    from mabinogi_addon.image_io import imread
+    im = imread(DIR / "outfits" / "knit" / "card.png", cv2.IMREAD_UNCHANGED)
+    hsv = cv2.cvtColor(np.ascontiguousarray(im[..., :3]), cv2.COLOR_BGR2HSV)
+    pale = (hsv[..., 1] < 30) & (hsv[..., 2] >= 180) & (im[..., 3] >= 128)
+    assert int(pale[30:70, 375:395].sum()) == 0
+
+
+def test_chain_cut_only_touches_pale_cells_by_the_horn_jewel():
+    """chain_cut은 뿔 보석(큰 빨강 중 가장 위) 둘레 상자 안·금 사슬 곁·바탕 가까운 밝은 무채색 칸만 투명 쪽으로 —
+    상자 밖 같은 칸, 아래 보석(목걸이) 곁 칸은 그대로."""
+    import numpy as np
+
+    from scripts.build_outfit_cards import chain_cut
+    im = np.zeros((900, 900, 4), np.uint8)
+    def put(y, x, h, w, bgr):
+        im[y:y + h, x:x + w, :3] = bgr
+        im[y:y + h, x:x + w, 3] = 255
+    put(100, 300, 20, 20, (20, 20, 220))        # 뿔 보석(위)
+    put(700, 300, 20, 20, (20, 20, 220))        # 목걸이 보석(아래, 같은 크기)
+    for y0 in (140, 740):                       # 보석 아래 금 사슬 + 사이 회색 틈
+        put(y0, 330, 40, 3, (40, 170, 220))
+        put(y0, 336, 40, 3, (40, 170, 220))
+        put(y0, 333, 40, 3, (200, 200, 200))
+    put(140, 600, 40, 3, (40, 170, 220))        # 상자 밖 사슬
+    put(140, 603, 40, 3, (200, 200, 200))
+    out, n = chain_cut(im)
+    assert n > 0 and (out[150:170, 333:336, 3] < 255).all()
+    assert (out[750:770, 333:336, 3] == 255).all() and (out[150:170, 603:606, 3] == 255).all()
+    assert (out[..., :3] == im[..., :3]).all()   # 색은 그대로, 알파만
