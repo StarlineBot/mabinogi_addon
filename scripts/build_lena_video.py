@@ -112,6 +112,60 @@ def frames(src=None, colors: bool = False) -> dict[str, np.ndarray]:
     return out
 
 
+HEAD_ROWS = range(0, 80, 5)   # 머리 폭을 재는 줄(머리 기준 줄에서 아래로, 저장 px)
+HEAD_START = 100              # 머리 기준 줄 = 그림 폭이 처음 이만큼 되는 줄(머리 위 반짝이·책 끝은 좁아서 안 걸림)
+
+
+def head_widths(image: np.ndarray) -> np.ndarray:
+    """머리 기준 줄부터 HEAD_ROWS 줄마다 머리(진한 알파 > 200) 폭."""
+    alpha = image[..., 3] > 200
+    span = np.array([(xs[-1] - xs[0]) if xs.size else 0 for xs in (np.where(row)[0] for row in alpha)])
+    top = int(np.argmax(span >= HEAD_START))
+    return span[[top + r for r in HEAD_ROWS]].astype(float)
+
+
+def head_ratio(made: dict[str, np.ndarray], name: str) -> float:
+    """그 장 머리 크기 ÷ 서기 머리 크기(줄마다 폭 비의 중앙값 — 반짝이·책이 끼는 줄은 중앙값이 버림)."""
+    return float(np.median(head_widths(made[name]) / head_widths(made["stand_0"])))
+
+
+def head_silhouette(made: dict[str, np.ndarray], name: str) -> float:
+    """그 장 머리 크기 ÷ 서기 머리 크기(그림 위 30% 실루엣이 가장 잘 겹치는 배율 — QA 잼과 같은 방식)."""
+    from scripts.silhouette import best_scale
+
+    def head(image: np.ndarray) -> np.ndarray:
+        ys, xs = np.nonzero(image[..., 3] > 128)
+        tight = image[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+        return tight[:round(tight.shape[0] * 0.30)]
+
+    return 1 / best_scale(head(made["stand_0"]), head(made[name]), 0.94, 1.06, 121)
+
+
+def seam_ratio(made: dict[str, np.ndarray]) -> float:
+    """마법서 29 → 30(펼치기 끝 → 덮기 처음) 머리 크기 비 — 폭·실루엣 두 잼의 기하 평균."""
+    a, b = "motion_grimoire_29", "motion_grimoire_30"
+    width = head_ratio(made, b) / head_ratio(made, a)
+    shape = head_silhouette(made, b) / head_silhouette(made, a)
+    return float(np.sqrt(width * shape))
+
+
+GRIMOIRE_RAMP = 10   # 덮기 처음 배율을 이만큼 장(1초)에 걸쳐 1로 — 서서히라 눈에 안 띔, 덮기 끝 → 서기는 그대로
+
+
+def grimoire_scale(made: dict[str, np.ndarray]) -> dict[str, float]:
+    """마법서 두 부분(L11 펼치기·L12 덮기)은 따로 찍힌 영상이라 29 → 30에서 머리가 ≈1% 커짐(사용자 제보 0.71.0
+    '미묘하게 커졌다가 작아짐', QA 12-10). 덮기 처음 장을 펼치기 끝 장 크기로 그리고 GRIMOIRE_RAMP 장에 걸쳐 1로.
+    두 부분 전체 크기는 서기와 같음(±1%) — 차이는 이음 한 장뿐이라 이음만 맞춤.
+    drawScale은 장 이름 키(앱 _scale_of는 장 이름 먼저) — 그림 파일은 원본 그대로."""
+    k0 = 1 / seam_ratio(made)
+    out: dict[str, float] = {}
+    for i in range(GRIMOIRE_RAMP):
+        k = round(1 + (k0 - 1) * (1 - i / GRIMOIRE_RAMP), 4)
+        if k != 1.0:
+            out[f"motion_grimoire_{30 + i}"] = k
+    return out
+
+
 def anchors(made: dict[str, np.ndarray], src=None) -> dict[str, tuple[int, int]]:
     """장 이름 → 놓는 오프셋(저장 px)."""
     sy, sx = foot(made["stand_0"])
@@ -161,7 +215,8 @@ def build(src=None, out=None, keep=KEEP, colors: bool = False, label: str = "레
     table = {name: list(v) for name, v in sorted(anchors(made, src).items()) if v != (0, 0)}
     (dest / "anchors.json").write_text(json.dumps(table, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     stand_h = int(made["stand_0"].shape[0])
-    meta = {"standH": stand_h, **({"drawScale": DRAW_SCALE} if DRAW_SCALE else {})}
+    scale = {**DRAW_SCALE, **grimoire_scale(made)}
+    meta = {"standH": stand_h, **({"drawScale": scale} if scale else {})}
     (dest / "frames.json").write_text(json.dumps(meta) + "\n", encoding="utf-8")
     print(label, len(made), "anchors", sorted({tuple(v) for v in table.values()}))
 

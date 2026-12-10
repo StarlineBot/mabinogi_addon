@@ -316,7 +316,7 @@ def check(folder: str, outfit: str = "", source: Path | None = None, base: str |
                 problems.append(f"{state}: {name} 그림 없음")
                 continue
             sh = shape(got[0], tuple(anchors.get(name, (0, 0))))
-            k = draw_scale.get(name.rsplit("_", 1)[0], 1.0)   # 앱이 그릴 때 곱하는 배율(frames.json drawScale)
+            k = draw_scale.get(name, draw_scale.get(name.rsplit("_", 1)[0], 1.0))   # 앱이 그릴 때 곱하는 배율(frames.json drawScale — 장 이름 먼저)
             if k != 1.0:
                 head = cv2.resize(sh.head, None, fx=k, fy=k, interpolation=cv2.INTER_AREA)
                 sh = Shape(foot_y=sh.foot_y * k, foot_x=sh.foot_x * k, head=head, height=sh.height * k)
