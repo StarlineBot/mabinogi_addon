@@ -108,10 +108,54 @@ def anchors(made: dict[str, np.ndarray], src=None) -> dict[str, tuple[int, int]]
     return out
 
 
+# 착지 끝 자세가 그 옷 서기와 다른 옷(12-10 QA 반려 — 길드 고위 정복: 착지 끝 코트 폭 219·팔 붙임 vs 서기 234·장갑 벌림, 윗몸 +5.8 저장 px)
+# → 착지 오프셋을 윗몸 기준으로(끝 장 윗몸 = 서기), 끝 LAND_BLEND[원본]장을 착지 → 서기 첫 장으로 서서히 겹쳐 바꿈(끝 장 = 서기 그대로).
+LAND_BLEND: dict = {}
+BLEND_PAD = 12   # 겹친 장 둘레 여백(저장 px) — 착지 장이 서기 틀 밖으로 나가도 잘리지 않게
+
+
+def _blend(land: np.ndarray, anchor: tuple[int, int], stand: np.ndarray, t: float) -> tuple[np.ndarray, tuple[int, int]]:
+    """land(anchor 자리)와 stand(0, 0 자리)를 앱이 그리는 자리대로 한 판에 놓고 t(0 → land, 1 → stand)로 겹침(곱한 알파).
+    돌려주는 (그림, 오프셋)을 앱에 놓으면 서기 발 자리 그대로."""
+    ax, ay = anchor
+    hs, ws = stand.shape[:2]
+    hl, wl = land.shape[:2]
+    pad = BLEND_PAD + max(abs(ax), abs(ay))
+    h, w = max(hs, hl) + 2 * pad, max(ws, wl) + 2 * pad
+    w += w % 2
+    canvas = np.zeros((2, h, w, 4), np.float32)
+    for k, (im, (dx, dy)) in enumerate(((land, (ax, ay)), (stand, (0, 0)))):
+        y0, x0 = h - pad - im.shape[0] + dy, w // 2 - im.shape[1] // 2 + dx
+        canvas[k, y0:y0 + im.shape[0], x0:x0 + im.shape[1]] = im.astype(np.float32)
+    a = canvas[..., 3:4] / 255.0
+    alpha = a[0] * (1 - t) + a[1] * t
+    rgb = canvas[0, ..., :3] * a[0] * (1 - t) + canvas[1, ..., :3] * a[1] * t
+    rgb = np.where(alpha > 0, rgb / np.maximum(alpha, 1e-6), 0)
+    out = np.dstack([rgb, alpha * 255]).clip(0, 255).astype(np.uint8)
+    return out, (0, pad)
+
+
+def land_fix(made: dict[str, np.ndarray], table: dict[str, tuple[int, int]], src) -> dict[str, tuple[int, int]]:
+    """LAND_BLEND 옷: 착지 오프셋 가로를 끝 장 윗몸 기준으로 고치고, 끝 n장을 서기 첫 장으로 겹쳐 바꿈(made를 고침)."""
+    n = LAND_BLEND.get(src, 0)
+    if not n:
+        return {}
+    from scripts.build_dare_video import body_dx
+    stand = made["stand_0"]
+    names = sorted((k for k in made if k.rsplit("_", 1)[0] == "land"), key=lambda k: int(k.rsplit("_", 1)[1]))
+    x0, y0 = table[names[-1]]
+    x = round(x0 - body_dx(made[names[-1]], (x0, y0), stand))
+    out = {k: (x, y0) for k in names}
+    for i, k in enumerate(names[-n:]):
+        made[k], out[k] = _blend(made[k], (x, y0), stand, (i + 1) / n)
+    return out
+
+
 def build(src=None, out=None, keep=KEEP, label: str = "이안") -> None:
     """src(원본크기 폴더) → out(앱 폴더). 기본 옷: build(), 착장: build(<착장 원본크기>, <outfits/key>, {"card.png"})."""
     src, dest = src or SRC, out or OUT
     made = frames(src)
+    fixed = land_fix(made, anchors(made, src), src)
     for old in [*dest.glob("*.png"), *dest.glob("*.webp")]:
         if old.name not in keep:
             old.unlink()
@@ -121,7 +165,7 @@ def build(src=None, out=None, keep=KEEP, label: str = "이안") -> None:
         if not ok:
             raise SystemExit(f"{name} WebP로 못 바꿨어요")
         (dest / f"{name}.webp").write_bytes(data.tobytes())
-    table = {name: list(v) for name, v in sorted(anchors(made, src).items()) if v != (0, 0)}
+    table = {name: list(v) for name, v in sorted({**anchors(made, src), **fixed}.items()) if v != (0, 0)}
     (dest / "anchors.json").write_text(json.dumps(table, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     stand_h = int(made["stand_0"].shape[0])
     meta = {"standH": stand_h, **({"drawScale": DRAW_SCALE} if DRAW_SCALE else {})}
@@ -144,6 +188,7 @@ TALK_OVERRIDE[VEST_SRC] = {"m1": 19}
 GUILD_SRC = ASSETS / "이안" / "의상" / "길드 고위 정복" / "원본크기"
 GUILD_OUT = OUT / "outfits" / "guild_uniform"
 TALK_OVERRIDE[GUILD_SRC] = {"m1": 16, "m2": 18, "end1": 24, "end2": 25}
+LAND_BLEND[GUILD_SRC] = 6   # land_34~39(0.6초) 착지 → 서기 첫 장
 
 
 def main() -> None:

@@ -145,6 +145,23 @@ def test_idle_motions_seam_on_stand_by_body():
                 dx = body_dx(image, tuple(table.get(name, (0, 0))), stand)
                 assert abs(dx) <= 2, (folder.name, name, round(dx, 1))
 
+
+def test_offshoulder_stand_motions_start_on_stand_by_body():
+    """오프셋숄더 서기에서 바로 나가는 동작(쓰다듬기·비눗방울·양 인형·놀람)도 윗몸 기준 2 저장 px 안(12-10 QA 반려 — −1.7~−3.2 px).
+    놀람은 끝 포즈가 서기가 아니라 첫 장만."""
+    import json
+
+    from scripts.build_dare_video import body_dx
+    folder = DA / "outfits" / "white_offshoulder"
+    table = json.loads((folder / "anchors.json").read_text(encoding="utf-8"))
+    stand = image_io.imread(folder / "stand_0.webp", cv2.IMREAD_UNCHANGED)
+    for prefix, ends in (("pet", (0, 29)), ("motion_bubbles", (0, 29)), ("motion_sheep_doll", (0, 29)), ("surprise", (0,))):
+        for i in ends:
+            name = f"{prefix}_{i}"
+            image = image_io.imread(folder / f"{name}.webp", cv2.IMREAD_UNCHANGED)
+            dx = body_dx(image, tuple(table.get(name, (0, 0))), stand)
+            assert abs(dx) <= 2, (name, round(dx, 1))
+
 def test_talk_mouth_only_frames_keep_one_body():
     """말하기는 Starline 방식 — 입 다문 0번 몸에 25·26번 입만(입 둘레 밖은 픽셀 그대로)."""
     base = _read("다래", "talk_base_0")

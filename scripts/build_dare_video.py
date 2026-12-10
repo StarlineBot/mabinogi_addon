@@ -212,22 +212,29 @@ def body_dx(image: np.ndarray, anchor: tuple[int, int], stand: np.ndarray) -> fl
 # 몸 기준 −2.5/−2.6). 넘지 않는 동작(기본 옷 넷 모두)은 예전 값 그대로.
 DRIFT = ("nod", "fidget", "stretch", "candy")
 DRIFT_MAX = 2.0
+# 서기에서 바로 시작하는 반응·모션을 윗몸으로 놓는 옷(build body_all=True — 12-10 QA 반려: 하얀 오프숄더 쓰다듬기·비눗방울·양 인형·
+# 놀람·기지개·사탕이 발 띠 잼으로는 맞는데 윗몸이 서기보다 −1.7~−3.2 저장 px 옆). 서기로 돌아오는 동작은 첫·끝 장 평균, 놀람은
+# 끝 자세가 서기와 달라 첫 장만. 기본·프릴은 그대로(DRIFT 규칙만).
+BODY_CHECK = {"pet": True, "surprise": False, "motion_bubbles": True, "motion_sheep_doll": True,
+              "nod": True, "fidget": True, "stretch": True, "candy": True}
 
 
-def body_fix(made: dict[str, np.ndarray], by_prefix: dict[str, tuple[int, int]]) -> dict[str, tuple[int, int]]:
-    """DRIFT 동작 중 발 띠 잼이 첫 장·끝 장에서 어긋난 것 → 윗몸 기준 한 (x, y) 오프셋."""
+def body_fix(made: dict[str, np.ndarray], by_prefix: dict[str, tuple[int, int]], body_all: bool = False) -> dict[str, tuple[int, int]]:
+    """DRIFT 동작 중 발 띠 잼이 첫 장·끝 장에서 어긋난 것, BODY_CHECK 동작 중 윗몸이 서기와 BODY_MAX 넘게 옆인 것
+    → 윗몸 기준 한 (x, y) 오프셋."""
     stand = made["stand_0"]
     _sy, sx = foot(stand)
     out: dict[str, tuple[int, int]] = {}
-    for prefix in DRIFT:
+    for prefix, both_ends in BODY_CHECK.items():
         names = sorted((n for n in made if n.rsplit("_", 1)[0] == prefix), key=lambda n: int(n.rsplit("_", 1)[1]))
         if not names or prefix not in by_prefix:
             continue
         x0, y0 = by_prefix[prefix]
         _fy, fx = foot(made[names[-1]])
-        if abs((sx - fx) - x0) <= DRIFT_MAX:
+        if not body_all and not (prefix in DRIFT and abs((sx - fx) - x0) > DRIFT_MAX):
             continue
-        xs = [x0 - body_dx(made[n], (x0, y0), stand) for n in (names[0], names[-1])]
+        ends = (names[0], names[-1]) if both_ends else (names[0],)
+        xs = [x0 - body_dx(made[n], (x0, y0), stand) for n in ends]
         out[prefix] = (round(sum(xs) / len(xs)), y0)
     return out
 
@@ -266,7 +273,8 @@ def talk_fix(made: dict[str, np.ndarray], talk: tuple[int, int]) -> dict[str, tu
     return out
 
 
-def build(src=None, out=None, keep=KEEP, colors: bool = False, label: str = "다래", scale: dict | None = None) -> None:
+def build(src=None, out=None, keep=KEEP, colors: bool = False, label: str = "다래", scale: dict | None = None,
+          body_all: bool = False) -> None:
     """src(원본크기 폴더) → out(앱 폴더). 기본 옷: build(), 착장: build(FRILL_SRC, FRILL_OUT, {"card.png"}, colors=True)."""
     src, dest = src or SRC, out or OUT
     made = frames(src, colors)
@@ -281,7 +289,7 @@ def build(src=None, out=None, keep=KEEP, colors: bool = False, label: str = "다
             raise SystemExit(f"{name} WebP로 못 바꿨어요")
         (dest / f"{name}.webp").write_bytes(data.tobytes())
     by_prefix = anchors(made, src)
-    by_prefix.update(body_fix(made, by_prefix))
+    by_prefix.update(body_fix(made, by_prefix, body_all))
     table = {}
     for name in sorted(made):
         prefix = name.rsplit("_", 1)[0]
@@ -313,7 +321,7 @@ WS_SCALE = {"wake": 0.987}
 def main() -> None:
     build()
     build(FRILL_SRC, FRILL_OUT, {"card.png"}, colors=True, label="다래 프릴 잠옷")
-    build(WS_SRC, WS_OUT, {"card.png"}, colors=True, label="다래 하얀 오프숄더", scale=WS_SCALE)
+    build(WS_SRC, WS_OUT, {"card.png"}, colors=True, label="다래 하얀 오프숄더", scale=WS_SCALE, body_all=True)
 
 
 if __name__ == "__main__":
