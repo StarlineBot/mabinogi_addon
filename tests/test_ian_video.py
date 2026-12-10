@@ -229,3 +229,29 @@ def test_qa_frame_check_passes():
     assert check("이안") == []
     assert check("이안", "vest_tie") == []
     assert check("이안", "guild_uniform") == []
+
+
+def test_guild_landing_ends_on_stand_by_body():
+    """길드 착지 끝 장이 서기로 이어짐(12-10 QA 반려 — land_39 → 서기 윗몸 +5.8 저장 px, 끝 포즈 폭 219 vs 234).
+    착지 중간도 윗몸 기준 2 저장 px 안, 끝 장은 서기 그림 그대로(같은 자리·같은 모양)."""
+    from scripts import build_ian_video as b
+    from scripts.build_dare_video import body_dx
+    folder = LA / "outfits" / "guild_uniform"
+    table = json.loads((folder / "anchors.json").read_text(encoding="utf-8"))
+    stand = image_io.imread(folder / "stand_0.webp", cv2.IMREAD_UNCHANGED)
+    lands = sorted((int(p.stem.rsplit("_", 1)[1]) for p in folder.glob("land_*.webp")))
+    assert b.LAND_BLEND[b.GUILD_SRC] == 6 and lands[-1] == 39
+    for i in (lands[-7], *lands[-6:]):
+        image = image_io.imread(folder / f"land_{i}.webp", cv2.IMREAD_UNCHANGED)
+        dx = body_dx(image, tuple(table.get(f"land_{i}", (0, 0))), stand)
+        assert abs(dx) <= 2, (i, round(dx, 1))
+    last = image_io.imread(folder / "land_39.webp", cv2.IMREAD_UNCHANGED)
+    ys, xs = np.nonzero(last[..., 3] > 128)
+    sy, sx = np.nonzero(stand[..., 3] > 128)
+    assert abs((xs.max() - xs.min()) - (sx.max() - sx.min())) <= 1 and abs((ys.max() - ys.min()) - (sy.max() - sy.min())) <= 1
+
+
+def test_land_blend_only_for_guild():
+    """끝 장 겹치기는 길드 옷만 — 기본·넥타이 조끼 착지는 원본 그대로."""
+    from scripts import build_ian_video as b
+    assert b.LAND_BLEND == {b.GUILD_SRC: 6}
