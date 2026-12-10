@@ -415,6 +415,7 @@ class PetWindow(QWidget):
         self._fg_before = ""
         self._fg_now = ""
         self._bubble: tuple[str, float, float] | None = None   # (글, 나오기 시작, 사라질 때)
+        self._waiting: list[tuple] = []   # 동작이 끝나길 기다리는 말풍선(say 인자, 온 순서 — 사용자 12-10)
         self._more = False            # 말풍선 끝 ▼(여러 줄 대사가 남음 — 누르면 다음 줄)
         self._note = ""               # 말풍선 아래 작은 회색 진행 글(퀘스트)
         from .quest_marks import QuestMarks
@@ -438,7 +439,7 @@ class PetWindow(QWidget):
 
     def _window_size(self) -> tuple[int, int]:
         extent = getattr(self.frames, "extra", {}).get("extent")
-        w, h = WIN_W, WIN_H
+        w, h = WIN_W, WIN_H + self._foot - FOOT   # 발 밑으로 늘린 만큼(frames.json below) 창도 키움 — 머리 위 자리는 그대로
         if extent:
             k = self._k()
             w, h = max(w, math.ceil(2 * extent[0] * k) + 20), max(h, math.ceil(extent[1] * k) + self._foot + 10)
@@ -570,21 +571,42 @@ class PetWindow(QWidget):
             self._warm_pool = None
         super().closeEvent(event)
 
-    def say(self, line, mood: str = "normal", more: bool = False, note: str = "") -> None:
+    def say(self, line, mood: str = "normal", more: bool = False, note: str = "", on_show=None) -> bool:
         """말풍선 — 글자가 한 자씩 나오고(TYPE_SECONDS), 서 있으면 그동안 말하기 그림(분위기별).
-        line은 글(str) 또는 character.lines.Line. more = 끝에 ▼(다음 줄이 남음), note = 아래 작은 회색 진행 글."""
+        line은 글(str) 또는 character.lines.Line. more = 끝에 ▼(다음 줄이 남음), note = 아래 작은 회색 진행 글.
+        서서 하는 대기 동작·호감도 모션 중이면 동작이 끝나 서기로 돌아올 때까지 미룸(사용자 12-10 — 여러 개면 온 순서대로,
+        반복 긴 모션은 이번 바퀴에서 마무리). on_show = 말풍선이 실제로 뜰 때 부를 것(대사 목소리). 바로 떴으면 True."""
         if not line:
-            return
-        text, mood = (line, mood) if isinstance(line, str) else (line.text, line.mood)
+            return False
         now = self._clock()
+        if self.brain.talk_waits():
+            self._waiting.append((line, mood, more, note, on_show))
+            self.brain.hurry(now)
+            return False
+        text, mood = (line, mood) if isinstance(line, str) else (line.text, line.mood)
         self._more, self._note = bool(more), note or ""
         self._bubble = (text, now, now + len(text) * brain_mod.TYPE_SECONDS + (MORE_SECONDS if more else BUBBLE_SECONDS))
         self.brain.bubble_until(self._bubble[2])   # 말풍선이 사라지는 시각(타이핑 + 떠 있는 시간)
         self.brain.talk(now, len(text), mood)
         self.update()
+        if on_show is not None:
+            on_show()
+        return True
+
+    def waiting(self) -> int:
+        """동작이 끝나길 기다리는 말풍선 수."""
+        return len(self._waiting)
+
+    def _say_waiting(self) -> None:
+        """기다리던 말풍선 — 동작이 끝나 서기로 돌아왔고 떠 있는 말풍선이 없으면 다음 것(온 순서)."""
+        if self._waiting and not self._bubble and not self.brain.talk_waits():
+            line, mood, more, note, on_show = self._waiting.pop(0)
+            self.say(line, mood, more, note, on_show)
 
     def hush(self) -> None:
-        """말풍선 지움 — 잡혀서 하던 말이 끊김(사용자 11-28). 대사 목소리는 컨트롤러가 drag_start 사건으로 멈춤."""
+        """말풍선 지움 — 잡혀서 하던 말이 끊김(사용자 11-28). 대사 목소리는 컨트롤러가 drag_start 사건으로 멈춤.
+        기다리던 말풍선도 버림(끌면 동작이 끊김 — 지난 말을 나중에 꺼내지 않음)."""
+        self._waiting.clear()
         if self._bubble:
             self._bubble = None
             self._more, self._note = False, ""
@@ -678,6 +700,7 @@ class PetWindow(QWidget):
         if self._bubble and now >= self._bubble[2]:
             self._bubble = None
             self._more, self._note = False, ""
+        self._say_waiting()
         self._place()
         # 서 있기·앉아 있기처럼 그림이 그대로면 다시 그리지 않는다(Zzz가 떠오르는 동안만 매번).
         # 그림은 늘 바로 바뀜 — 덮기 전환(앞 그림 위에 새 그림 0.13초)은 없앰(사용자 11-24 '잔상' — QA 전수 조사: 포즈가 다른

@@ -321,21 +321,24 @@ class CharacterController(QObject):
         more = 끝에 ▼(누르면 다음 줄), note = 아래 작은 회색 진행 글(퀘스트)."""
         if self.window is None or not line:
             return
-        self.voice.stop()  # 앞 대사 소리는 멈추고 새 것
+
+        def speak() -> None:   # 말풍선이 실제로 뜰 때(동작 중이면 끝난 뒤 — 사용자 12-10) 목소리도 같이
+            self.voice.stop()  # 앞 대사 소리는 멈추고 새 것
+            voice = getattr(line, "voice", None)
+            if not voice or self._paused or not config.load_voice_lines() or self.character is None:
+                return
+            from .voice_lines import voice_file
+
+            path = voice_file(self.character.pack, voice)
+            if path is not None:
+                self.voice.play(path)
+
         if more or note:
-            self.window.say(line, more=more, note=note)
+            self.window.say(line, more=more, note=note, on_show=speak)
         else:
-            self.window.say(line)
+            self.window.say(line, on_show=speak)
         if self.affinity is not None and self.affinity.spoke(self._clock(), today()):   # 말풍선 대사 — 행동 점수(25%)
             self._save_affinity()
-        voice = getattr(line, "voice", None)
-        if not voice or self._paused or not config.load_voice_lines() or self.character is None:
-            return
-        from .voice_lines import voice_file
-
-        path = voice_file(self.character.pack, voice)
-        if path is not None:
-            self.voice.play(path)
 
     def _hold_talk(self, seconds: float) -> None:
         if self.window is not None:

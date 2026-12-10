@@ -123,13 +123,18 @@ def _stand_h(directory: Path) -> float:
 
 
 def recolored_sources(folder: str, outfit: str = "") -> dict[str, np.ndarray]:
-    """빌드가 머리색을 서 있기에 맞춘 착장(다래 영상판 착장 — build_dare_video colors=True)은 그 맞춘 원본과 비교.
+    """빌드가 머리색을 서 있기에 맞춘 착장(다래 영상판 착장 — build_dare_video colors=True)·착지 연기 끝을 옅게 한 장은 그 맞춘 원본과 비교.
     머리색 맞춤은 일부러 바꾼 것(하얀 오프숄더 깨기 머리 ΔE 19 → 2, 기획 D27) — 원본과 다름 검사는 장 섞임·번짐을 봄."""
-    if folder != "다래" or not outfit:
+    if folder != "다래":
         return {}
     from scripts import build_dare_video as d
-    src = {"frill_pajama": d.FRILL_SRC, "white_offshoulder": d.WS_SRC}.get(outfit)
-    return d.frames(src, colors=True) if src is not None else {}
+    src = {"": d.SRC, "frill_pajama": d.FRILL_SRC, "white_offshoulder": d.WS_SRC}.get(outfit)
+    if src is None:
+        return {}
+    made = d.frames(src, colors=bool(outfit))
+    # 착지 연기 좌우 끝 옅게(smoke_fade, 12-10)도 일부러 바꾼 것 — 같은 처리를 한 원본과 비교
+    made.update({n: d.smoke_fade(im) for n, im in made.items() if n.startswith("land_")})
+    return made if outfit else {n: im for n, im in made.items() if n.startswith("land_")}
 
 
 def source_map(folder: str, outfit: str = "") -> dict[str, Path]:
@@ -464,6 +469,10 @@ def check(folder: str, outfit: str = "", source: Path | None = None, base: str |
     if seqs.get("sidesit_rise") and seqs.get("sidesit_loop"):
         for name in dict.fromkeys(seqs["sidesit_loop"]):
             compare("sidesit_loop(아무 장)→sidesit_rise", name, seqs["sidesit_rise"][0], False)
+    # 엎드려 자는 중 클릭(brain click — 사용자 12-10 '잘 때에서 깨기로 바뀔 때 위치가 바뀜'): 반복 아무 장 → 엎드려 깨기 첫 장
+    if seqs.get("sleep_up") and seqs.get("sleep_loop") and getattr(profile, "doze_state", None):
+        for name in dict.fromkeys(seqs["sleep_loop"]):
+            compare("sleep_loop(아무 장)→클릭 sleep_up", name, seqs["sleep_up"][0], False)
     # 두 번째 앉는 자세(아리아 옆으로 앉기, 11-29): 그 반복의 모든 장 → 그 자세 일어나기 첫 장
     if seqs.get("rise2") and seqs.get("sit_loop2"):
         for name in dict.fromkeys(seqs["sit_loop2"]):

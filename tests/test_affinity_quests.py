@@ -164,10 +164,12 @@ class _Window:
         self.said, self.more, self.notes, self.marks = [], [], [], []
         self.brain = br.Brain(br.Floor(0, 1000, 700))
 
-    def say(self, line, mood="normal", more=False, note=""):
+    def say(self, line, mood="normal", more=False, note="", on_show=None):
         self.said.append(line.text if not isinstance(line, str) else line)
         self.more.append(more)
         self.notes.append(note)
+        if on_show is not None:
+            on_show()
 
     def set_mark(self, kind):
         self.marks.append(kind)

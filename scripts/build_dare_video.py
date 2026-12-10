@@ -17,6 +17,7 @@ import numpy as np
 
 from scripts.build_dare_frames import imread
 from scripts.build_outfit_frames import APP_ROOT, ASSETS
+from scripts.frame_below import add_below
 
 SRC = ASSETS / "다래" / "영상" / "원본크기"
 OUT = APP_ROOT / "다래"
@@ -260,6 +261,125 @@ def wake_slide(made: dict[str, np.ndarray], by_prefix: dict[str, tuple[int, int]
     return {n: (wx, round(wy + (need - wy) * (1 - i / last))) for i, n in enumerate(names)}
 
 
+# 서기로 돌아가는 구간(쓰다듬기 끝 pet_out 12~29·깨기 0~29): 끝 장 머리가 서기보다 작게 찍힘(QA 12-10 — 하얀 오프숄더 pet_29 0.985·
+# wake_29 0.98, 기본·프릴도 0.98~0.99) → 그 구간 장마다 drawScale을 첫 장 배율에서 끝 장 = 서기 머리 크기까지 고르게 올림.
+# 발 밑 가운데 기준으로 키우므로 윗몸 높이도 같이 맞음(윗몸 dy ≈ 머리 차 × 키). 첫 장 배율은 그대로(깨기 첫 장 = 졸기에 맞춘 값).
+END_MATCH = {"pet": range(12, 30), "wake": range(30)}
+END_MIN = 0.003   # 이보다 작은 차이는 그대로
+
+
+def end_scale(made: dict[str, np.ndarray], scale: dict[str, float]) -> dict[str, float]:
+    """END_MATCH 구간 장 이름 → 그리기 배율(첫 장 = 동작 배율, 끝 장 = 서기 머리에 맞춘 배율)."""
+    from scripts.silhouette import head_size
+
+    out: dict[str, float] = {}
+    for prefix, indices in END_MATCH.items():
+        first = scale.get(prefix, 1.0)
+        last = 1 / head_size(made["stand_0"], made[f"{prefix}_{indices[-1]}"])
+        if abs(last - first) < END_MIN:
+            continue
+        n = len(indices) - 1
+        out.update({f"{prefix}_{i}": round(first + (last - first) * j / n, 4) for j, i in enumerate(indices)})
+    return out
+
+
+END_LIFT_MAX = 2.0   # 저장 px — 끝 장 윗몸이 서기와 이보다 위아래로 다르면 구간 세로 오프셋을 고르게 옮김
+
+
+def body_dy(image: np.ndarray, anchor: tuple[int, int], scale: float, stand: np.ndarray) -> float:
+    """image를 anchor·그리기 배율(발 밑 가운데 기준)로 놓았을 때 서기 윗몸(머리끝~키 절반) 대비 세로 차(저장 px, +면 아래)."""
+    def place(im: np.ndarray, ax: float, ay: float, k: float) -> np.ndarray:
+        canvas = np.zeros((1000, 1000), np.float32)
+        if k != 1.0:
+            im = cv2.resize(im, (round(im.shape[1] * k), round(im.shape[0] * k)), interpolation=cv2.INTER_AREA)
+        h, w = im.shape[:2]
+        x0, y0 = 500 - w // 2 + round(ax * k), 1000 - 60 - h + round(ay * k)
+        canvas[y0:y0 + h, x0:x0 + w] = im[..., 3] / 255.0
+        return canvas
+
+    a, b = place(image, *anchor, scale), place(stand, 0, 0, 1.0)
+    rows = np.where(b.max(1) > 0.5)[0]
+    top, mid = rows[0], rows[0] + (rows[-1] - rows[0]) // 2
+    (_dx, dy), _ = cv2.phaseCorrelate(b[top:mid], a[top:mid])
+    return float(dy)
+
+
+def end_lift(made: dict[str, np.ndarray], table: dict[str, list], draw: dict[str, float]) -> dict[str, tuple[int, int]]:
+    """END_MATCH 구간 끝 장 윗몸이 서기와 END_LIFT_MAX 넘게 위아래로 다르면 구간 장마다 세로 오프셋을 첫 장 0 → 끝 장 −차로 고르게
+    (QA 12-10 — 하얀 오프숄더 깨기 끝 윗몸 +5 저장 px 아래, 서기로 바뀔 때 툭)."""
+    out: dict[str, tuple[int, int]] = {}
+    for prefix, indices in END_MATCH.items():
+        last = f"{prefix}_{indices[-1]}"
+        anchor = tuple(table.get(last, (0, 0)))
+        dy = body_dy(made[last], anchor, draw.get(last, draw.get(prefix, 1.0)), made["stand_0"])
+        if abs(dy) <= END_LIFT_MAX:
+            continue
+        n = len(indices) - 1
+        for j, i in enumerate(indices):
+            name = f"{prefix}_{i}"
+            x, y = table.get(name, (0, 0))
+            out[name] = (x, round(y - dy * j / n))
+    return out
+
+
+# 착지 연기(4_착지 12~16장 무렵): 원본 상자 끝까지 번져 좌우 끝이 세로 일자로 잘림(사용자 12-10 '양옆 가기 전에 안 보이는 게 나을 듯')
+# → 아래 SMOKE_BAND 줄의 연기 빛깔(옅은 무채색) 픽셀만 상자 좌우 끝 SMOKE_EDGE 안에서 끝으로 갈수록 알파를 0까지(이안 길드 착지 먼지와
+# 같은 방식). 인물(검은 신발·옷·진한 색)은 그대로 — 연기가 없는 장은 바뀌는 픽셀 없음.
+SMOKE_BAND = 130
+SMOKE_EDGE = 56
+SMOKE_GAP = 8   # 상자 끝 여백(원본 상자 끝 = 그림 끝 8px 안)
+
+
+def smoke_mask(image: np.ndarray) -> np.ndarray:
+    """연기로 보고 옅게 할 픽셀 — 아래 띠의 옅은 무채색 덩어리 중 상자 끝(SMOKE_GAP + 8 안)까지 닿은 것만, 좌우 끝 SMOKE_EDGE 안.
+    (다래 머리도 옅은 무채색이라 끝에 안 닿는 머리 끝은 그대로 — 연기가 없는 장은 바뀌는 픽셀 없음.)"""
+    h, w = image.shape[:2]
+    hsv = cv2.cvtColor(np.ascontiguousarray(image[..., :3]), cv2.COLOR_BGR2HSV)
+    dist = np.minimum(np.arange(w), w - 1 - np.arange(w))[None, :]
+    band = (np.arange(h) >= h - SMOKE_BAND)[:, None]
+    pale = (hsv[..., 1] < 70) & (hsv[..., 2] > 110) & band & (image[..., 3] > 8)
+    count, labels = cv2.connectedComponents(pale.astype(np.uint8))
+    touching = np.unique(labels[pale & (dist < SMOKE_GAP + 8)])
+    touching = touching[touching > 0]
+    return np.isin(labels, touching) & (dist < SMOKE_EDGE) & (image[..., 3] > 0) if touching.size else np.zeros_like(pale)
+
+
+def smoke_fade(image: np.ndarray) -> np.ndarray:
+    w = image.shape[1]
+    mask = smoke_mask(image)
+    if not mask.any():
+        return image
+    dist = np.minimum(np.arange(w), w - 1 - np.arange(w)).astype(np.float32)
+    ramp = np.broadcast_to(np.clip((dist - SMOKE_GAP) / (SMOKE_EDGE - SMOKE_GAP), 0, 1)[None, :], mask.shape)
+    out = image.copy()
+    alpha = out[..., 3].astype(np.float32)
+    alpha[mask] *= ramp[mask]
+    out[..., 3] = alpha.round().astype(np.uint8)
+    return out
+
+
+def sleepup_slide(made: dict[str, np.ndarray], by_prefix: dict[str, tuple[int, int]]) -> tuple[dict, dict]:
+    """엎드려 깨기(sleepup, 끝 장 = 서기 발)는 첫 장이 엎드려 자기 장보다 ≈2.5% 크고 15 저장 px 옆·14 위에 놓여 자다 깰 때
+    한 장에 자리가 바뀜(사용자 12-10 '잘 때에서 깨기로 바뀔 때 위치가 바뀜' — 클릭·시간 다 됨 둘 다 이 이음). 첫 장을
+    자는 반복 끝 장(sleep_27)에 실루엣이 가장 잘 겹치는 배율·자리로 놓고 끝 장까지 고르게 원래 값으로(3초, wake_slide와 같은 방식).
+    반환: (장 이름 → 놓는 오프셋, 장 이름 → 그리기 배율)."""
+    from scripts.silhouette import best_scale
+
+    if "sleepup" not in by_prefix or "sleep" not in by_prefix:
+        return {}, {}
+    names = sorted((n for n in made if n.rsplit("_", 1)[0] == "sleepup"), key=lambda n: int(n.rsplit("_", 1)[1]))
+    ref = made[f"sleep_{FOLDERS['sleep'][1][-1]}"]
+    first = made[names[0]]
+    k0 = round(best_scale(ref, first, 0.85, 1.15, 61), 4)
+    scaled = cv2.resize(first, (round(first.shape[1] * k0), round(first.shape[0] * k0)), interpolation=cv2.INTER_AREA)
+    ox, oy = (v / k0 for v in _overlap_anchor(scaled, ref, by_prefix["sleep"]))
+    wx, wy = by_prefix["sleepup"]
+    last = len(names) - 1
+    offsets = {n: (round(ox + (wx - ox) * j / last), round(oy + (wy - oy) * j / last)) for j, n in enumerate(names)}
+    scales = {n: round(k0 + (1.0 - k0) * j / last, 4) for j, n in enumerate(names) if j < last}
+    return offsets, scales
+
+
 def talk_fix(made: dict[str, np.ndarray], talk: tuple[int, int]) -> dict[str, tuple[int, int]]:
     """말하기 고른 장(TALK_PICK)이 몸 장(talk_base)과 발 가로가 DRIFT_MAX 넘게 다르면 그 장만 몸 장 발 자리로(저장 px).
     하얀 오프숄더(12-10): Flow가 8·11번 장을 몸 장보다 9~10 저장 px 옆에 그림 → 말하다 옆으로 툭. 기본·프릴은 차이 ≤ 1.5라 그대로."""
@@ -278,6 +398,7 @@ def build(src=None, out=None, keep=KEEP, colors: bool = False, label: str = "다
     """src(원본크기 폴더) → out(앱 폴더). 기본 옷: build(), 착장: build(FRILL_SRC, FRILL_OUT, {"card.png"}, colors=True)."""
     src, dest = src or SRC, out or OUT
     made = frames(src, colors)
+    made.update({n: smoke_fade(im) for n, im in made.items() if n.startswith("land_")})
     for old in [*dest.glob("*.png"), *dest.glob("*.webp")]:
         if old.name not in keep:
             old.unlink()
@@ -298,12 +419,21 @@ def build(src=None, out=None, keep=KEEP, colors: bool = False, label: str = "다
             table[name] = list(by_prefix[key])
     for name, offset in {**talk_fix(made, by_prefix.get("talk", (0, 0))), **wake_slide(made, by_prefix)}.items():
         table[name] = list(offset)
+    draw = {**DRAW_SCALE, **(scale or {})}
+    draw.update(end_scale(made, draw))
+    up_offsets, up_scales = sleepup_slide(made, by_prefix)
+    draw.update(up_scales)
+    for name, offset in up_offsets.items():
+        table[name] = list(offset)
+    for name, offset in end_lift(made, table, draw).items():
+        table[name] = list(offset)
     (dest / "anchors.json").write_text(json.dumps(table, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     stand_h = int(made["stand_0"].shape[0])   # 저장 그림 서 있는 키 — 앱(ui/pet_window)이 여기서 한 번만 줄임
-    (dest / "frames.json").write_text(json.dumps({"standH": stand_h, "drawScale": {**DRAW_SCALE, **(scale or {})}}) + "\n", encoding="utf-8")
+    (dest / "frames.json").write_text(json.dumps({"standH": stand_h, "drawScale": draw}) + "\n", encoding="utf-8")
     from mabinogi_addon.character import brain
     from scripts.drag_steady import steady
     steady(dest, brain.DARE)   # 잡을 때 위로 튀지 않게(사용자 11-30) — 끌기 장 세로값만(착장도 같은 장 이름)
+    add_below(dest)   # 끌기·착지 발이 창 아래로 나가는 만큼(QA 12-10)
     print(label, len(made), "anchors", {k: v for k, v in by_prefix.items()})
 
 

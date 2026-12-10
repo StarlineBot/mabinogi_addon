@@ -263,7 +263,8 @@ def test_summer_dress_is_video_outfit_and_quest_opens():
 
     folder = CHARS / "아리아" / "outfits" / "summer_dress"
     assert [p.name for p in folder.glob("*.png")] == ["card.png"]
-    assert json.loads((folder / "frames.json").read_text(encoding="utf-8")) == {"standH": br.ARIA_STAND_H}
+    meta = json.loads((folder / "frames.json").read_text(encoding="utf-8"))
+    assert meta["standH"] == br.ARIA_STAND_H and set(meta) <= {"standH", "below"}   # below = 발 밑으로 나간 장(12-10)
     assert pw.video_outfit("아리아", "summer_dress") and br.profile_for("아리아") is AB
     frames = pw.load_frames("아리아", AB, outfit="summer_dress")
     assert set(frames) == _used() and frames.frame_h == br.ARIA_STAND_H

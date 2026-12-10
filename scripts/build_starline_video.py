@@ -18,6 +18,7 @@ import numpy as np
 
 from scripts.build_dare_frames import imread, imwrite
 from scripts.build_outfit_frames import APP_ROOT, ASSETS
+from scripts.frame_below import add_below
 
 # 원본 크기(사용자 11-27 '앱에 들어오니 구려짐' — 서기 키 286으로 줄여 저장한 뒤 앱이 화면배율 1.25 이상에서 다시 키워 흐림):
 # 기획이 같은 처리를 원본 해상도로 다시 한 세트(앱크기 × K, 서기 키 약 518). 앱은 frames.json standH에서 한 번만 줄여 그림
@@ -138,6 +139,7 @@ def main() -> None:
     (OUT / "anchors.json").write_text(json.dumps(anchors, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     stand_h = int(made["stand_0"].shape[0])   # 저장 그림 서 있는 키 — 앱(ui/pet_window)이 여기서 한 번만 줄임
     (OUT / "frames.json").write_text(json.dumps({"standH": stand_h, "drawScale": DRAW_SCALE}) + "\n", encoding="utf-8")
+    add_below(OUT)   # 끌기·착지 발이 창 아래로 나가는 만큼(QA 12-10)
     print("Starline", len(made), "anchors", len(anchors))
 
 

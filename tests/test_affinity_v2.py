@@ -208,8 +208,10 @@ class _Fake:
         self.said = []
         self.brain = br.Brain(br.Floor(0, 1000, 700))
 
-    def say(self, line, mood="normal"):
+    def say(self, line, mood="normal", on_show=None):
         self.said.append(line.text if line is not None and not isinstance(line, str) else line)
+        if on_show is not None:
+            on_show()
 
     def set_mark(self, *a, **k):   # 머리 위 퀘스트 ! ?(0.66.0) — 이 테스트는 보지 않음
         pass

@@ -2,6 +2,7 @@
 착장(프릴 잠옷·하얀 오프숄더)도 같은 장 이름의 영상판 한 벌."""
 from __future__ import annotations
 
+import itertools
 import os
 import random
 from pathlib import Path
@@ -79,7 +80,8 @@ def test_draw_scale_same_as_starline_and_height_is_0787():
     sl_h = json.loads((CHARS / "Starline" / "frames.json").read_text(encoding="utf-8"))["standH"]
     assert stand_h == br.DARE_STAND_H == 412
     # 깨기·일어나기(7_깨기)만 0.98로 그림 — 앉은 자세에서 원본이 졸기보다 약 3.5% 크게 찍힘(기획 11-28, 그림 파일은 그대로)
-    assert json.loads((DA / "frames.json").read_text(encoding="utf-8"))["drawScale"] == {"wake": 0.98, "walk": 0.965}
+    scale = json.loads((DA / "frames.json").read_text(encoding="utf-8"))["drawScale"]
+    assert {k: v for k, v in scale.items() if "_" not in k} == {"wake": 0.98, "walk": 0.965}   # 장별 키는 이음 맞춤(12-10)
     assert abs(br.FIGURE_H / stand_h * DB.scale - br.FIGURE_H / sl_h * br.STARLINE_SCALE) < 1e-3 * br.FIGURE_H / sl_h
     ratio = _alpha_h(_read("다래", "stand_0")) / _alpha_h(_read("Starline", "stand_0"))
     assert abs(ratio / 0.787 - 1) <= 0.02, ratio
@@ -365,5 +367,111 @@ def test_offshoulder_talk_and_wake_seams_fixed_only_where_needed():
     anchors = json.loads((ws / "anchors.json").read_text(encoding="utf-8"))
     assert anchors["talk_emph_0"] != anchors["talk_base_0"] and anchors["talk_m2_0"] == anchors["talk_base_0"]
     ys = [anchors[f"wake_{i}"][1] for i in range(30)]
-    assert ys == sorted(ys) and ys[0] < ys[-1] and len({anchors[f"wake_{i}"][0] for i in range(30)}) == 1
+    # 졸기 바닥(wake_slide) → 서기 윗몸(end_lift, 12-10)으로 장마다 1 저장 px 안쪽씩만 옮김
+    assert max(abs(a - b) for a, b in itertools.pairwise(ys)) <= 1 and len({anchors[f"wake_{i}"][0] for i in range(30)}) == 1
     assert json.loads((ws / "frames.json").read_text(encoding="utf-8"))["drawScale"]["wake"] == d.WS_SCALE["wake"]
+
+
+OUTFITS = ["", "frill_pajama", "white_offshoulder"]
+
+
+def _dir(outfit):
+    return DA / "outfits" / outfit if outfit else DA
+
+
+def _meta(outfit):
+    import json
+    d = _dir(outfit)
+    return (json.loads((d / "anchors.json").read_text(encoding="utf-8")),
+            json.loads((d / "frames.json").read_text(encoding="utf-8")).get("drawScale", {}))
+
+
+def _drawn(outfit, name):
+    anchors, scale = _meta(outfit)
+    image = _read("다래" + (f"/outfits/{outfit}" if outfit else ""), name)
+    return image, tuple(anchors.get(name, (0, 0))), scale.get(name, scale.get(name.rsplit("_", 1)[0], 1.0))
+
+
+@pytest.mark.parametrize("outfit", OUTFITS)
+def test_pet_and_wake_end_on_stand_head_and_body(outfit):
+    """쓰다듬기 끝(pet_out)·깨기 끝 → 서기(QA 12-10 — 하얀 오프숄더 pet_29 머리 0.985·윗몸 6.5 아래, wake_29 윗몸 4.9 아래·배율
+    0.987): 끝 장을 그린 머리 크기 서기 대비 0.995~1.005, 윗몸 위아래 ≤ 2 저장 px. 구간 첫 장 배율은 그대로(깨기 첫 장 = 졸기)."""
+    from scripts import build_dare_video as d
+    from scripts.silhouette import head_size
+
+    stand = _read("다래" + (f"/outfits/{outfit}" if outfit else ""), "stand_0")
+    _anchors, scale = _meta(outfit)
+    for name in ("pet_29", "wake_29"):
+        image, anchor, k = _drawn(outfit, name)
+        assert 0.995 <= head_size(stand, image) * k <= 1.005, (name, k)
+        assert abs(d.body_dy(image, anchor, k, stand)) <= 2.0, name
+    assert scale.get("pet_12", 1.0) == 1.0 and scale.get("pet_11", 1.0) == 1.0
+    assert scale.get("wake_0") == scale.get("wake", 1.0) == (d.WS_SCALE["wake"] if outfit == "white_offshoulder" else d.DRAW_SCALE["wake"])
+
+
+@pytest.mark.parametrize("outfit", OUTFITS)
+def test_sleep_click_wakes_from_lying_pose(outfit):
+    """엎드려 자는 중 클릭(사용자 12-10 '잘 때에서 깨기로 바뀔 때 위치가 바뀜'): 엎드려 깨기(sleep_up)로 — 다음 장이 엎드린 자세,
+    그린 자리·크기로 자던 장과 실루엣 겹침 ≥ 0.6(앉아 졸다 깨기 wake_0은 0.5)."""
+    from scripts.silhouette import iou_at
+
+    def canvas(name):
+        image, (ax, ay), k = _drawn(outfit, name)
+        im = cv2.resize(image, (round(image.shape[1] * k), round(image.shape[0] * k)), interpolation=cv2.INTER_AREA)
+        out = np.zeros((1000, 1000, 4), np.uint8)
+        h, w = im.shape[:2]
+        x0, y0 = 500 - w // 2 + round(ax * k), 940 - h + round(ay * k)
+        out[y0:y0 + h, x0:x0 + w] = im
+        return out
+
+    for i in range(20, 28):
+        assert iou_at(canvas(f"sleep_{i}"), canvas("sleepup_0"), 1.0) >= 0.6, i
+
+    b = _video(corner=(900.0, 700.0))
+    t = 0.0
+    while b.state != "sleep_loop":
+        t += 0.25
+        b.tick(t, True)
+    x, y = b.pos
+    b.press(t, x, y - 40)
+    assert ("say", "click_sleep") in b.release(t) and b.state == "sleep_up" and b.frame(t) == "sleepup_0"
+
+
+def test_sleep_down_first_half_click_still_wakes_sitting():
+    """엎드리는 중 앞 절반(아직 앉은 자세에 가까움)은 예전처럼 앉아 깨기, 뒤 절반은 엎드려 깨기."""
+    for late, want in ((False, "wake"), (True, "sleep_up")):
+        b = _video(corner=(900.0, 700.0))
+        t = 0.0
+        while b.state != "sleep_down":
+            t += 0.05
+            b.tick(t, True)
+        if late:
+            t += sum(DB.anims["sleep_down"][1]) * 0.6
+            b.tick(t, True)
+        assert b.state == "sleep_down"
+        x, y = b.pos
+        b.press(t, x, y - 40)
+        b.release(t)
+        assert b.state == want, late
+
+
+@pytest.mark.parametrize("outfit", OUTFITS)
+def test_landing_smoke_fades_before_box_edges(outfit):
+    """착지 연기(사용자 12-10 '양옆에서 잘리는데 양옆에 가기 전에 안 보이는 게 나을 듯'): 아래 띠 좌우 끝 열(상자 끝 여백 + 2)에
+    연기가 보이지 않음(연기 픽셀 알파 > 8 ≤ 3칸), 연기 아닌 픽셀은 그대로(바이트 같음), 연기가 있는 장(12~15)은 실제로 옅어짐."""
+    from scripts import build_dare_video as d
+    src = {"": d.SRC, "frill_pajama": d.FRILL_SRC, "white_offshoulder": d.WS_SRC}[outfit]
+    made = d.frames(src, colors=bool(outfit))
+    faded = 0
+    for name, image in made.items():
+        if not name.startswith("land_"):
+            continue
+        mask = d.smoke_mask(image)
+        out = d.smoke_fade(image)
+        assert np.array_equal(out[~mask], image[~mask]) and np.array_equal(out[..., :3], image[..., :3]), name
+        if mask.any():
+            faded += 1
+            seen = (out[..., 3] > 8) & mask   # 연기 픽셀만(머리끝이 띠 위에서 끝에 닿는 장은 몸이라 그대로)
+            g = d.SMOKE_GAP + 2
+            assert int(seen[:, :g].sum() + seen[:, -g:].sum()) <= 3, name
+    assert faded >= 4

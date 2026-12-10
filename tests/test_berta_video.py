@@ -531,7 +531,8 @@ def test_other_windows_keep_default_size(app):
         w = pw.PetWindow(b, pw.load_frames(folder, profile), "#888888")
         try:
             if profile.teleport is None:
-                assert (w.width(), w.height()) == (pw.WIN_W, pw.WIN_H)
+                # 발 밑으로 나가는 장(frames.json below — 끌기·착지 발, QA 12-10)만큼만 아래로 늘림
+                assert (w.width(), w.height()) == (pw.WIN_W, pw.WIN_H + w._foot - pw.FOOT)
             else:   # Starline: 순간이동 효과(12-08)만큼만 넓힘 — 용·알 몫 아님
                 half, up = w._tp_box()
                 assert (w.width(), w.height()) == (max(pw.WIN_W, math.ceil(2 * half) + 10),

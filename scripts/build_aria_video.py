@@ -21,6 +21,7 @@ import numpy as np
 from scripts.build_dare_frames import imread
 from scripts.build_dare_video import _overlap_anchor, foot, mouth_on
 from scripts.build_outfit_frames import APP_ROOT, ASSETS
+from scripts.frame_below import add_below
 
 SRC = ASSETS / "아리아" / "영상" / "원본크기"
 OUT = APP_ROOT / "아리아"
@@ -215,6 +216,7 @@ def build(src=None, out=None, keep=KEEP, colors: bool = False, label: str = "아
     from mabinogi_addon.character import brain
     from scripts.drag_steady import steady
     steady(dest, brain.ARIA)   # 잡을 때 위로 튀지 않게(사용자 11-30) — 끌기 장 세로값만(착장도 같은 장 이름)
+    add_below(dest)   # 끌기·착지 발이 창 아래로 나가는 만큼(QA 12-10)
     print(label, len(made), "anchors", sorted({tuple(v) for v in table.values()}))
 
 

@@ -18,6 +18,7 @@ import numpy as np
 from scripts.build_dare_frames import imread
 from scripts.build_dare_video import _overlap_anchor, foot, mouth_on
 from scripts.build_outfit_frames import APP_ROOT, ASSETS
+from scripts.frame_below import add_below
 
 SRC = ASSETS / "레나" / "영상" / "원본크기"
 OUT = APP_ROOT / "레나"
@@ -131,14 +132,9 @@ def head_ratio(made: dict[str, np.ndarray], name: str) -> float:
 
 def head_silhouette(made: dict[str, np.ndarray], name: str) -> float:
     """그 장 머리 크기 ÷ 서기 머리 크기(그림 위 30% 실루엣이 가장 잘 겹치는 배율 — QA 잼과 같은 방식)."""
-    from scripts.silhouette import best_scale
+    from scripts.silhouette import head_size
 
-    def head(image: np.ndarray) -> np.ndarray:
-        ys, xs = np.nonzero(image[..., 3] > 128)
-        tight = image[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
-        return tight[:round(tight.shape[0] * 0.30)]
-
-    return 1 / best_scale(head(made["stand_0"]), head(made[name]), 0.94, 1.06, 121)
+    return head_size(made["stand_0"], made[name])
 
 
 def seam_ratio(made: dict[str, np.ndarray]) -> float:
@@ -218,6 +214,7 @@ def build(src=None, out=None, keep=KEEP, colors: bool = False, label: str = "레
     scale = {**DRAW_SCALE, **grimoire_scale(made)}
     meta = {"standH": stand_h, **({"drawScale": scale} if scale else {})}
     (dest / "frames.json").write_text(json.dumps(meta) + "\n", encoding="utf-8")
+    add_below(dest)   # 끌기·착지 발이 창 아래로 나가는 만큼(QA 12-10)
     print(label, len(made), "anchors", sorted({tuple(v) for v in table.values()}))
 
 

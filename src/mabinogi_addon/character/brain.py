@@ -212,6 +212,7 @@ class Profile:
     warm: bool = False
     cool: tuple | None = None             # (anims, idle_variants) — 문턱 넘기 전 것
     teleport: tuple[str, str] | None = None   # 순간이동(효과 색 assets/effects/teleport/<색>, 공중 등장 'float' 둥실·'fall' 떨어짐)
+    lying_click_up: bool = False          # 엎드려 자는 중 클릭 = 엎드려 깨기(sleep_up) — 다래 영상판(사용자 12-10), 시트판은 깨기
     scale: float = 1.0                    # 그리기 배율(사용자 11-24 B안 — 얼굴 크기 맞춤: Starline 1.15·레나 0.95). 그림 파일은 그대로
 
     @property
@@ -449,7 +450,7 @@ DARE = Profile(DARE_ANIMS,
                ("crouch", "sit_loop", "sit_notice") + SLEEPING, "sit_loop", doze_state="sit_loop",
                idle_extra="nod", idle_variants=("fidget", "stretch", "candy"), idle_laps=(1, 1),
                walk_speed=DARE_WALK_V_SPEED, talk_sets=DARE_V_TALK, sleep_gap=SLEEP_GAP, notice_holds=True,
-               scale=DARE_SCALE)
+               lying_click_up=True, scale=DARE_SCALE)
 # 레나 영상판(기획 11-28 — docs/status.md '레나 원본크기', scripts/build_lena_video): 원본크기 30장 0.1초, 그리기 배율은
 # Starline·다래와 같은 화면 px/저장 px(예전 LENA_SCALE 0.95는 착장 시트만). 걷기: 디딘 발 가운데가 장마다 약 11.3 저장 px
 # 뒤로(Starline 같은 잼 19.2) → Starline 걷기 빠르기 × 11.3/19.2.
@@ -852,6 +853,7 @@ class Brain:
     motions: dict = field(default_factory=dict)          # 열린 호감도 모션 key → character.motions.Motion
     motion_weights: dict = field(default_factory=dict)   # key → 고를 무게(새로 열린 것 2배)
     _motion_seq: tuple = ()                              # 지금 하는 모션 (프레임, 초) 순서
+    _motion_loop: tuple | None = None                    # 반복 구간(시작, 한 바퀴 장 수, 뒤 장 수) — hurry(말풍선이 기다릴 때)
     motion_key: str | None = None
     preview_key: str | None = None   # 제작자 '모션 보기'로 재생 중인 키(motion 상태로 장만 돌릴 때 — 알 숨김 판단에 씀)
     _queued_motion: str | None = None
@@ -1153,6 +1155,8 @@ class Brain:
                 or self.state not in ("stand", "motion", *self.profile.idle_states) or self.state in IDLE_SIT):
             return False
         self._motion_seq = motion.sequence(self.rng)
+        # 반복 구간(시작, 한 바퀴 장 수, 뒤 장 수) — 말풍선이 기다리면 hurry가 이번 바퀴에서 끊음
+        self._motion_loop = (motion.loop[0], motion.loop[1] - motion.loop[0], motion.count - motion.loop[1]) if motion.loop else None
         self.motion_key, self.preview_key = key, None
         length = sum(d for _n, d in self._motion_seq)
         self._target = None
@@ -1220,6 +1224,7 @@ class Brain:
         if not seq:
             return False
         self._motion_seq = seq
+        self._motion_loop = None
         self.motion_key, self.preview_key = None, key
         length = sum(d for _n, d in seq)
         self._next_walk = max(self._next_walk, now + length + 1.0)
@@ -1749,7 +1754,11 @@ class Brain:
             events.append(("say", "idle_extra_click" if stroking else "click_stand"))
         elif self.profile.doze_state is not None and (self.state == self.profile.doze_state
                                                       or self.state in ("sleep_down", "sleep_loop")):
-            self._go("wake", now)
+            # 엎드려 자는 중이면 엎드린 자세에서 일어나는 영상으로(사용자 12-10 '잘 때에서 깨기로 바뀔 때 위치가 바뀜' — 앉아 졸다
+            # 깨기 첫 장은 앉은 자세라 엎드린 장에서 한 장에 바뀜). 엎드리는 중 앞 절반은 아직 앉은 자세에 가까워 깨기 그대로
+            lying = self.state == "sleep_loop" or (
+                self.state == "sleep_down" and now - self._t0 >= sum(self._anim("sleep_down")[1]) / 2)
+            self._go("sleep_up" if lying and self.profile.lying_click_up else "wake", now)
             events.append(("say", "click_sleep"))
         elif self.state in self.profile.sitting:
             self._go("sit_notice", now)
@@ -1812,7 +1821,7 @@ class Brain:
         """목소리 알림 — 앉아 있으면 알아챔, 서 있으면 알아챔(!) 한 번(말풍선은 창이 띄움)."""
         if self.state in self.profile.sitting:
             self._go("sit_notice", now)
-        elif self.state in UPRIGHT:
+        elif self.state in UPRIGHT and not self.talk_waits():   # 대기 동작·모션 중이면 끝까지(말풍선은 끝난 뒤, 사용자 12-10)
             self._target = None
             self._go("alert", now)
 
@@ -1824,6 +1833,8 @@ class Brain:
             return False
         if self.state not in UPRIGHT or self._dragging:
             return False
+        if self.talk_waits():
+            return False   # 대기 동작·모션은 끝까지 — 창(PetWindow.say)이 말풍선을 끝난 뒤로 미룸(사용자 12-10)
         if self.profile.rare_extra and self.state == self.profile.rare_extra:
             return False   # 드문 동작 중 말풍선(Starline 재채기 '누가 내 욕하나?')은 그림 위에만 — 동작은 끝까지(QA 11-25)
         if self.state in (self.profile.idle_say or {}):
@@ -1832,6 +1843,40 @@ class Brain:
         # 그 분위기 그림이 없는 캐릭터(아리아 '생각', 이안 생각·기쁨)는 보통 말하기로
         self._start_talk(now, now + max(0.6, chars * TYPE_SECONDS), mood, chars)
         return True
+
+    def talk_waits(self) -> bool:
+        """서서 하는 대기 동작·호감도 모션 중 — 말풍선(혼잣말·알림·퀘스트 대사)은 동작이 끝난 뒤에(사용자 12-10 '동작은 끝까지,
+        말풍선은 끝난 뒤'). 드문 동작·대사 있는 대기 동작(말풍선만 그림 위)·끌기 중은 아님 — 클릭·끌기는 예전처럼 바로 끊음."""
+        if self._dragging or self.state in ("stand", "walk") or self.state not in STANDING:
+            return False
+        if self.profile.rare_extra and self.state == self.profile.rare_extra:
+            return False
+        return self.state not in (self.profile.idle_say or {})
+
+    def hurry(self, now: float) -> None:
+        """말풍선이 기다리면 반복 구간이 긴 모션(레나 공중 앉기 10~20초)은 이번 바퀴에서 반복을 끝내고 마무리로.
+        여러 바퀴 도는 대기 동작(laps)도 이번 바퀴 끝에서 서기로."""
+        if self.state in self.profile.idle_states and self.state not in IDLE_SIT:
+            _frames, times, loop = self._anim(self.state)
+            lap = sum(times)
+            if loop and lap > 0:
+                laps = math.floor((now - self._t0) / lap) + 1
+                self._extra_until = min(self._extra_until, self._t0 + laps * lap)
+            return
+        if self.state != "motion" or self._motion_loop is None:
+            return
+        start, size, tail = self._motion_loop
+        seq = list(self._motion_seq)
+        t, i = now - self._t0, 0
+        while i < len(seq) and t >= seq[i][1]:
+            t -= seq[i][1]
+            i += 1
+        loop_end = len(seq) - tail
+        if i >= loop_end:
+            return
+        cut = start + ((max(i, start) - start) // size + 1) * size
+        if cut < loop_end:
+            self._motion_seq = tuple(seq[:cut] + seq[loop_end:])
 
     def hold_talk(self, until: float) -> None:
         """대사 목소리가 글자보다 길면 말하기 그림을 소리 끝까지 유지(입 움직임). 짧으면 글자 기준 그대로."""

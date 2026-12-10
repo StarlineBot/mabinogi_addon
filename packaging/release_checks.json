@@ -35,7 +35,9 @@
     "tests/test_test_boundaries.py",
     "tests/test_unicode_io_contract.py",
     "tests/test_walk_v2.py",
-    "tests/test_windows_ci.py"
+    "tests/test_windows_ci.py",
+    "tests/test_frame_below.py",
+    "tests/test_talk_waits.py"
   ],
   "coverage": {
     "src/mabinogi_addon/character/affinity.py": {
@@ -119,9 +121,12 @@
         "tests/test_bjorn_video.py",
         "tests/test_idle_variants_1208.py",
         "tests/test_teleport.py",
-        "tests/test_motion_preview.py"
+        "tests/test_motion_preview.py",
+        "tests/test_talk_waits.py",
+        "tests/test_affinity_motions.py",
+        "tests/test_dare_video.py"
       ],
-      "reason": "quest_click(펫·머리 위 ! ? 누름)·졸 때 쓰다듬기 doze_pet·쓰다듬는 중 대사는 앞 말풍선이 사라진 뒤(12-06) + 베르타 변신: 그때 장 그대로 + 연기(Brain.smoke) → 12장 섬광(≈0.17초)에 바로 날갯짓·서기, 바닥에 닿자마자 연기(12-06 기획) + 쓰다듬기 앞으로 한 번·72장 멈춤 + 바꾼 뒤 연기 2배속(SMOKE_AFTER_SPEED, 끝 ≈1.5초) + 용 발이 바닥에 닿으면 펑(wing_feet), 펑 뒤 서기는 바닥에·연기는 착지 자리(smoke_offset) + 베르타 쓰다듬기 R10-3: 0→94 앞으로만 반복, 손 떼면 그 회차 94까지 → 서기(pet_finish, 12-06) + 베르타 앉아서 알 쓰다듬기 대기(R18·R18-2, 12-06): eggpet_go(알이 영상 알 자리로) → eggpet(반복 구간 합 6초 이상, egg_pet_loop) → eggrise → 서기 + ♥300 알 없이 앉아 쉬기(R18-0·R18-0-2, 12-07): 알 기다림 없이 바로 eggpet, 새끼 용 그대로 + ♥100 금감 쓰다듬기 반복을 홀수 장까지 한 바퀴 1.75초(eggPetLoop [49,72,1,1.75] — egg_pet_times, QA 12-07) + 베르타 재채기 R19 드문 동작(rare_extra sneeze, ♥300도, 말풍선 없음 — 12-07) + 호감도 문턱 프로필(warm_anims·warm_idle·warmed, Brain.set_warm — 쓰다듬기·대기 중이면 끝난 뒤 바꿈) · 비요른 쓰다듬기 표 B9/B9-2(12-07, 노출 전) · 비요른 영상판 프로필 BJORN(12-07): 팔짱 24~40 두 번·기지개 대기, 끌기 0~62 빠르게 → 64~82, 앉기 48~68 왕복, ♥200 쓰다듬기 B9-2(warm_anims) · 비요른 걷기 반복 18~46(팔 한 주기 — 0~94는 이음에서 팔 두 번, QA 12-07) · Starline 옷매무새 대기 둘(tidy·tidy2, 12-08) · 비요른 대기 경계 살피기·생각 잠기기(watch·think, 기지개와 무작위 — 12-08) · 다래 서 있기 대기 넷(nod·fidget·stretch·candy — 기본·프릴 잠옷, 시트 착장 없음, 12-08) · 레나 tidy·spell·이안 memo·papers·yawn·시엘 behind·wave·아리아 hum 대기(기본·영상판 착장, 시트 착장 없음, 12-08) · 순간이동 뿅(tp_out·tp_in·tp_float, 5~10분, 공중 Starline 둥실·레나 떨어짐 dropped 없음 teleport_air, 12-08 P2) · 제작자 '모션 보기' 고른 동작 바로 재생(Brain.preview — 반복 3번·걷기·떨어짐·순간이동·날기·알 동작, 바쁠 땐 안 함, 12-10)"
+      "reason": "quest_click(펫·머리 위 ! ? 누름)·졸 때 쓰다듬기 doze_pet·쓰다듬는 중 대사는 앞 말풍선이 사라진 뒤(12-06) + 베르타 변신: 그때 장 그대로 + 연기(Brain.smoke) → 12장 섬광(≈0.17초)에 바로 날갯짓·서기, 바닥에 닿자마자 연기(12-06 기획) + 쓰다듬기 앞으로 한 번·72장 멈춤 + 바꾼 뒤 연기 2배속(SMOKE_AFTER_SPEED, 끝 ≈1.5초) + 용 발이 바닥에 닿으면 펑(wing_feet), 펑 뒤 서기는 바닥에·연기는 착지 자리(smoke_offset) + 베르타 쓰다듬기 R10-3: 0→94 앞으로만 반복, 손 떼면 그 회차 94까지 → 서기(pet_finish, 12-06) + 베르타 앉아서 알 쓰다듬기 대기(R18·R18-2, 12-06): eggpet_go(알이 영상 알 자리로) → eggpet(반복 구간 합 6초 이상, egg_pet_loop) → eggrise → 서기 + ♥300 알 없이 앉아 쉬기(R18-0·R18-0-2, 12-07): 알 기다림 없이 바로 eggpet, 새끼 용 그대로 + ♥100 금감 쓰다듬기 반복을 홀수 장까지 한 바퀴 1.75초(eggPetLoop [49,72,1,1.75] — egg_pet_times, QA 12-07) + 베르타 재채기 R19 드문 동작(rare_extra sneeze, ♥300도, 말풍선 없음 — 12-07) + 호감도 문턱 프로필(warm_anims·warm_idle·warmed, Brain.set_warm — 쓰다듬기·대기 중이면 끝난 뒤 바꿈) · 비요른 쓰다듬기 표 B9/B9-2(12-07, 노출 전) · 비요른 영상판 프로필 BJORN(12-07): 팔짱 24~40 두 번·기지개 대기, 끌기 0~62 빠르게 → 64~82, 앉기 48~68 왕복, ♥200 쓰다듬기 B9-2(warm_anims) · 비요른 걷기 반복 18~46(팔 한 주기 — 0~94는 이음에서 팔 두 번, QA 12-07) · Starline 옷매무새 대기 둘(tidy·tidy2, 12-08) · 비요른 대기 경계 살피기·생각 잠기기(watch·think, 기지개와 무작위 — 12-08) · 다래 서 있기 대기 넷(nod·fidget·stretch·candy — 기본·프릴 잠옷, 시트 착장 없음, 12-08) · 레나 tidy·spell·이안 memo·papers·yawn·시엘 behind·wave·아리아 hum 대기(기본·영상판 착장, 시트 착장 없음, 12-08) · 순간이동 뿅(tp_out·tp_in·tp_float, 5~10분, 공중 Starline 둥실·레나 떨어짐 dropped 없음 teleport_air, 12-08 P2) · 제작자 '모션 보기' 고른 동작 바로 재생(Brain.preview — 반복 3번·걷기·떨어짐·순간이동·날기·알 동작, 바쁠 땐 안 함, 12-10) · 대기 동작·모션 중 말풍선은 끝난 뒤(talk_waits·hurry — 반복 모션 이번 바퀴에서 마무리, 알림 알아챔도 안 끊음, 사용자 12-10) · 엎드려 자는 중 클릭은 엎드려 깨기(sleep_up, 엎드리는 중 앞 절반은 깨기, 12-10)"
     },
     "src/mabinogi_addon/config.py": {
       "tests": [
@@ -160,9 +165,11 @@
         "tests/test_berta_video.py",
         "tests/test_starline_video.py",
         "tests/test_teleport.py",
-        "tests/test_lena_video.py"
+        "tests/test_lena_video.py",
+        "tests/test_talk_waits.py",
+        "tests/test_frame_below.py"
       ],
-      "reason": "말풍선 ▼·진행 글(작은 회색)·머리 위 ! ? 표시·누름·brain에 말풍선 사라지는 시각 알림(12-06)·단계 세트 chain·eggHop + 변신 연기 얹어 그리기(_paint_smoke, 12-06) + anchors 한도 2000·frames.json below만큼 창을 발 밑으로 늘림(_foot) + 줄인 장 캐시 적중이면 원본 안 읽음(그때그때 읽는 캐릭터 전부) + 끄는 동안 변신 장 백그라운드 미리 읽기(_warm) + 앉아 있을 때 알을 앞에 + frames.json wingFeet를 brain에(화면 px), 연기를 smoke_offset만큼 위로 + frames.json eggPetLoop(세트별 쓰다듬는 반복 구간)를 brain에(12-06) · 진행 목록 여러 줄·알 자리 누르기(끌기 없음)·알 위 문지르기(12-08) · 순간이동 효과 알파로 얹기·사라진 동안 캐릭터 안 그림·창 폭 효과만큼(12-08 P2) · 공중 등장 효과가 창 위에서 안 잘리게 창 높이 + 가장 높은 공중(QA 12-08 반려) · 새끼 용 빠르게 날기 장이 있으면 켬(can_dash, 12-08 N4) · 창 밖 작은 창(FollowerWindow)을 펫이 있는 모니터 가로 범위로 잘라 그림(QA 12-08 반려) · staged(카드만 있는 옷은 알 단계 세트 그대로 — ♥300 옷 고르면 알로 돌아가던 것, 12-09) · drawScale 장 이름 먼저 찾고 없으면 동작(레나 마법서 두 부분 이음, QA 12-10)"
+      "reason": "말풍선 ▼·진행 글(작은 회색)·머리 위 ! ? 표시·누름·brain에 말풍선 사라지는 시각 알림(12-06)·단계 세트 chain·eggHop + 변신 연기 얹어 그리기(_paint_smoke, 12-06) + anchors 한도 2000·frames.json below만큼 창을 발 밑으로 늘림(_foot) + 줄인 장 캐시 적중이면 원본 안 읽음(그때그때 읽는 캐릭터 전부) + 끄는 동안 변신 장 백그라운드 미리 읽기(_warm) + 앉아 있을 때 알을 앞에 + frames.json wingFeet를 brain에(화면 px), 연기를 smoke_offset만큼 위로 + frames.json eggPetLoop(세트별 쓰다듬는 반복 구간)를 brain에(12-06) · 진행 목록 여러 줄·알 자리 누르기(끌기 없음)·알 위 문지르기(12-08) · 순간이동 효과 알파로 얹기·사라진 동안 캐릭터 안 그림·창 폭 효과만큼(12-08 P2) · 공중 등장 효과가 창 위에서 안 잘리게 창 높이 + 가장 높은 공중(QA 12-08 반려) · 새끼 용 빠르게 날기 장이 있으면 켬(can_dash, 12-08 N4) · 창 밖 작은 창(FollowerWindow)을 펫이 있는 모니터 가로 범위로 잘라 그림(QA 12-08 반려) · staged(카드만 있는 옷은 알 단계 세트 그대로 — ♥300 옷 고르면 알로 돌아가던 것, 12-09) · drawScale 장 이름 먼저 찾고 없으면 동작(레나 마법서 두 부분 이음, QA 12-10) · 기다리는 말풍선(_waiting — 동작이 끝나 서기로 오면 온 순서대로, on_show로 목소리 같이, 끌면 버림, 12-10) · frames.json below만큼 창 높이도 키움(머리 위 자리 그대로, QA 12-10)"
     },
     "src/mabinogi_addon/ui/character_controller.py": {
       "tests": [
@@ -174,9 +181,11 @@
         "tests/test_berta_video.py",
         "tests/test_bjorn_affinity.py",
         "tests/test_berta_bjorn_quests.py",
-        "tests/test_motion_preview.py"
+        "tests/test_motion_preview.py",
+        "tests/test_talk_waits.py",
+        "tests/test_affinity_v2.py"
       ],
-      "reason": "퀘스트 셈 연결 — 에린 밤·밤 10시·졸 때 쓰다듬기·구석 30분(시엘)·앱 켠 날(이안)·쓰다듬기(아리아)·목소리 알림(레나) + 대사 고르기에 호감도 값·♥200 문턱을 펫에(값이 바뀔 때마다, 12-07) · 비요른 ♥200 반응 = 200 구간(값 아님, 12-07) · 퀘스트 하루 제한 퀘스트 값 먼저·egg_pet 칸 셈(12-08) · 대기 동작 클릭 대사(idle_extra_click) 없으면 서서 클릭 대사(다래·레나, 12-08) · _egg_stage_changed도 staged 조건(12-09) · 제작자 '모션 보기' 고른 동작 바로 재생(Brain.preview — 반복 3번·걷기·떨어짐·순간이동·날기·알 동작, 바쁠 땐 안 함, 12-10)"
+      "reason": "퀘스트 셈 연결 — 에린 밤·밤 10시·졸 때 쓰다듬기·구석 30분(시엘)·앱 켠 날(이안)·쓰다듬기(아리아)·목소리 알림(레나) + 대사 고르기에 호감도 값·♥200 문턱을 펫에(값이 바뀔 때마다, 12-07) · 비요른 ♥200 반응 = 200 구간(값 아님, 12-07) · 퀘스트 하루 제한 퀘스트 값 먼저·egg_pet 칸 셈(12-08) · 대기 동작 클릭 대사(idle_extra_click) 없으면 서서 클릭 대사(다래·레나, 12-08) · _egg_stage_changed도 staged 조건(12-09) · 제작자 '모션 보기' 고른 동작 바로 재생(Brain.preview — 반복 3번·걷기·떨어짐·순간이동·날기·알 동작, 바쁠 땐 안 함, 12-10) · 대사 목소리를 말풍선이 실제로 뜰 때(on_show — 동작 중이면 끝난 뒤, 12-10)"
     },
     "src/mabinogi_addon/ui/card_menu.py": {
       "tests": [
@@ -337,9 +346,10 @@
       "tests": [
         "tests/test_dare_video.py",
         "tests/test_quests_more.py",
-        "tests/test_card_menu.py"
+        "tests/test_card_menu.py",
+        "tests/test_frame_below.py"
       ],
-      "reason": "다래 영상판 장 만들기 — 프릴 잠옷 8개 동작 꼬리 없는 판으로 다시 빌드, 서기→서기 대기 발 띠 잼이 첫·끝 장 2 저장 px 넘게 어긋나면 윗몸 기준 한 오프셋(body_fix — 프릴 기지개 −3, 12-09 QA 반려 수정) · 다래 하얀 오프숄더 영상판(WS_SRC, 깨기 배율 0.987·wake_slide·talk_fix — 12-10) · 오프숄더는 서기에서 나가는 동작 전부 윗몸 기준 오프셋(body_all·BODY_CHECK — 쓰다듬기·비눗방울·양 인형·놀람 첫 장, 12-10 QA 반려 수정)"
+      "reason": "다래 영상판 장 만들기 — 프릴 잠옷 8개 동작 꼬리 없는 판으로 다시 빌드, 서기→서기 대기 발 띠 잼이 첫·끝 장 2 저장 px 넘게 어긋나면 윗몸 기준 한 오프셋(body_fix — 프릴 기지개 −3, 12-09 QA 반려 수정) · 다래 하얀 오프숄더 영상판(WS_SRC, 깨기 배율 0.987·wake_slide·talk_fix — 12-10) · 오프숄더는 서기에서 나가는 동작 전부 윗몸 기준 오프셋(body_all·BODY_CHECK — 쓰다듬기·비눗방울·양 인형·놀람 첫 장, 12-10 QA 반려 수정) · 쓰다듬기 끝·깨기 끝 머리·윗몸을 서기에(end_scale·end_lift), 엎드려 깨기 첫 장을 자는 장에 겹침(sleepup_slide), 착지 연기 좌우 끝 옅게(smoke_fade), frames.json below(QA 12-10)"
     },
     "scripts/build_berta_video.py": {
       "tests": [
@@ -367,7 +377,7 @@
         "tests/test_ian_video.py",
         "tests/test_lena_video.py"
       ],
-      "reason": "호감도 단계 세트 검사(--stage 300 베르타 알 없는 판, --stage 100·150 알 단계 세트·뜀 고리 eggHop) + 연기 바꿈(fly→fly_loop, poof→stand)·96장 영상 94→0 이어짐(12-06) + 알이 든 eggpet·eggrise ↔ 서기는 서기 + 따라다니는 알(eggSpot) 합성으로 비교, 세트 eggPetLoop 반복(12-06) · 다래 영상판 착장은 머리색 맞춘 원본과 비교, 이안 정복 원본·TALK_OVERRIDE 고른 장(12-10) · 앉은 반복(아무 장)→일어나기: 발 띠가 넘어도 윗몸(머리 꼭대기·몸 가로)이 그대로면 튐 아님(upper_steady, 빨간 원피스 12-10) · 이안 착지 끝 서기로 바꾼 장(LAND_STAND)은 원본 비교 안 함 · 아리아 여름 드레스 원본·말하기 장(talk_spec)·늘린 틀 입 상자(talk_boxes) · 발 띠 가로만 넘고 발바닥(맨 아래 12줄)·윗몸이 그대로면 튐 아님(soles_steady) · 모자 착장 서기 이음 머리 배율 ±5%(HAT_OUTFITS) · drawScale 장 이름 먼저(레나 마법서)"
+      "reason": "호감도 단계 세트 검사(--stage 300 베르타 알 없는 판, --stage 100·150 알 단계 세트·뜀 고리 eggHop) + 연기 바꿈(fly→fly_loop, poof→stand)·96장 영상 94→0 이어짐(12-06) + 알이 든 eggpet·eggrise ↔ 서기는 서기 + 따라다니는 알(eggSpot) 합성으로 비교, 세트 eggPetLoop 반복(12-06) · 다래 영상판 착장은 머리색 맞춘 원본과 비교, 이안 정복 원본·TALK_OVERRIDE 고른 장(12-10) · 앉은 반복(아무 장)→일어나기: 발 띠가 넘어도 윗몸(머리 꼭대기·몸 가로)이 그대로면 튐 아님(upper_steady, 빨간 원피스 12-10) · 이안 착지 끝 서기로 바꾼 장(LAND_STAND)은 원본 비교 안 함 · 아리아 여름 드레스 원본·말하기 장(talk_spec)·늘린 틀 입 상자(talk_boxes) · 발 띠 가로만 넘고 발바닥(맨 아래 12줄)·윗몸이 그대로면 튐 아님(soles_steady) · 모자 착장 서기 이음 머리 배율 ±5%(HAT_OUTFITS) · drawScale 장 이름 먼저(레나 마법서) · 다래 착지 연기 옅게 한 장은 같은 처리 원본과 비교 · 엎드려 자는 반복 아무 장 → 클릭 엎드려 깨기 이음(12-10)"
     },
     "src/mabinogi_addon/assets/characters/베르타/lines.json": {
       "tests": [
@@ -480,31 +490,55 @@
       "tests": [
         "tests/test_ciel_video.py",
         "tests/test_quests_more.py",
-        "tests/test_card_menu.py"
+        "tests/test_card_menu.py",
+        "tests/test_frame_below.py"
       ],
-      "reason": "시엘 니트 머플러 영상판(KNIT_SRC, 기획 12-10 C37~C51) — 흰 후드 코트와 같은 틀·장 쓰임, 말하기 기본 규칙 그대로(0번 몸·12·5번 입), ♥150 퀘스트 열림"
+      "reason": "시엘 니트 머플러 영상판(KNIT_SRC, 기획 12-10 C37~C51) — 흰 후드 코트와 같은 틀·장 쓰임, 말하기 기본 규칙 그대로(0번 몸·12·5번 입), ♥150 퀘스트 열림 · frames.json below(add_below — 끌기·착지 발 창 아래 잘림, QA 12-10)"
     },
     "scripts/build_aria_video.py": {
       "tests": [
         "tests/test_aria_video.py",
         "tests/test_quests_more.py",
-        "tests/test_starline_video.py"
+        "tests/test_starline_video.py",
+        "tests/test_frame_below.py"
       ],
-      "reason": "아리아 가벼운 여름 드레스 영상판(SUMMER_SRC, 기획 12-10 A57) — 밀짚모자로 늘린 틀(맞춤.json 기본틀_대비): 오프셋 = 기본 옷 + 틀 차이(_padded_anchors), standH = 기본 틀 키 409, 입 상자 옮김, 말하기 장 TALK_OVERRIDE(가 m1 7·m2 5·mid 3, 나 몸 19)"
+      "reason": "아리아 가벼운 여름 드레스 영상판(SUMMER_SRC, 기획 12-10 A57) — 밀짚모자로 늘린 틀(맞춤.json 기본틀_대비): 오프셋 = 기본 옷 + 틀 차이(_padded_anchors), standH = 기본 틀 키 409, 입 상자 옮김, 말하기 장 TALK_OVERRIDE(가 m1 7·m2 5·mid 3, 나 몸 19) · frames.json below(add_below — 끌기·착지 발 창 아래 잘림, QA 12-10)"
     },
     "scripts/build_ian_video.py": {
       "tests": [
         "tests/test_ian_video.py",
-        "tests/test_quests_more.py"
+        "tests/test_quests_more.py",
+        "tests/test_frame_below.py"
       ],
-      "reason": "이안 길드 고위 정복 영상판(GUILD_SRC, 말하기 m1 16·m2 18·말 끝 24·25 — TALK_OVERRIDE가 TALK_PICK도, 12-10) · 길드 착지 끝 6장을 서기 첫 장으로 바꿈·착지 오프셋 윗몸 기준(LAND_STAND·land_fix — 섞지 않고 서기 첫 장 그대로, 12-10 QA 반려 수정)"
+      "reason": "이안 길드 고위 정복 영상판(GUILD_SRC, 말하기 m1 16·m2 18·말 끝 24·25 — TALK_OVERRIDE가 TALK_PICK도, 12-10) · 길드 착지 끝 6장을 서기 첫 장으로 바꿈·착지 오프셋 윗몸 기준(LAND_STAND·land_fix — 섞지 않고 서기 첫 장 그대로, 12-10 QA 반려 수정) · frames.json below(add_below — 끌기·착지 발 창 아래 잘림, QA 12-10)"
     },
     "scripts/build_lena_video.py": {
       "tests": [
         "tests/test_lena_video.py",
-        "tests/test_quests_more.py"
+        "tests/test_quests_more.py",
+        "tests/test_frame_below.py"
       ],
-      "reason": "레나 빨간 원피스 영상판(RED_SRC, 말하기 몸 6번 — TALK_OVERRIDE body, 굽 밑창 틀 +4 그대로, 12-10) · 마법서 펼치기 끝 → 덮기 처음 이음 머리 크기 맞춤 — 덮기 처음 10장 장별 drawScale(머리 폭·위 30% 실루엣 기하 평균, 1초에 걸쳐 1로, 세 옷, QA 12-10)"
+      "reason": "레나 빨간 원피스 영상판(RED_SRC, 말하기 몸 6번 — TALK_OVERRIDE body, 굽 밑창 틀 +4 그대로, 12-10) · 마법서 펼치기 끝 → 덮기 처음 이음 머리 크기 맞춤 — 덮기 처음 10장 장별 drawScale(머리 폭·위 30% 실루엣 기하 평균, 1초에 걸쳐 1로, 세 옷, QA 12-10) · frames.json below(add_below — 끌기·착지 발 창 아래 잘림, QA 12-10)"
+    },
+    "scripts/frame_below.py": {
+      "tests": [
+        "tests/test_frame_below.py"
+      ],
+      "reason": "영상판 frames.json below = 장이 발 줄 아래로 나가는 가장 큰 만큼(끌기·착지 발 잘림, QA 12-10)"
+    },
+    "scripts/silhouette.py": {
+      "tests": [
+        "tests/test_dare_video.py",
+        "tests/test_lena_video.py"
+      ],
+      "reason": "head_size(위 30% 실루엣 머리 크기 비 — 다래 끝 장 맞춤·레나 마법서 이음, 12-10)"
+    },
+    "scripts/build_starline_video.py": {
+      "tests": [
+        "tests/test_frame_below.py",
+        "tests/test_starline_video.py"
+      ],
+      "reason": "frames.json below(add_below — 착지 발 창 아래 잘림, QA 12-10)"
     }
   }
 }

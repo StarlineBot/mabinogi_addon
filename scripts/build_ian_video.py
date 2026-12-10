@@ -17,6 +17,7 @@ import numpy as np
 from scripts.build_dare_frames import imread
 from scripts.build_dare_video import foot, mouth_on
 from scripts.build_outfit_frames import APP_ROOT, ASSETS
+from scripts.frame_below import add_below
 
 SRC = ASSETS / "이안" / "영상" / "원본크기"
 OUT = APP_ROOT / "이안"
@@ -152,6 +153,7 @@ def build(src=None, out=None, keep=KEEP, label: str = "이안") -> None:
     from mabinogi_addon.character import brain
     from scripts.drag_steady import steady
     steady(dest, brain.IAN)   # 잡을 때 위로 튀지 않게(사용자 11-30) — 끌기 장 세로값만
+    add_below(dest)   # 끌기·착지 발이 창 아래로 나가는 만큼(QA 12-10)
     print(label, len(made), "anchors", sorted({tuple(v) for v in table.values()}))
 
 

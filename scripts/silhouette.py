@@ -29,3 +29,14 @@ def best_scale(ref: np.ndarray, other: np.ndarray, lo: float = 0.8, hi: float = 
     """other에 곱하면 ref와 실루엣이 가장 잘 겹치는 배율."""
     scales = np.linspace(lo, hi, steps)
     return float(scales[int(np.argmax([iou_at(ref, other, s) for s in scales]))])
+
+
+def head_size(stand: np.ndarray, other: np.ndarray, frac: float = 0.30, lo: float = 0.94, hi: float = 1.06,
+              steps: int = 121) -> float:
+    """other 머리 크기 ÷ stand 머리 크기 — 두 그림 알파 상자 위 frac만 잘라 실루엣이 가장 잘 겹치는 배율의 역수(QA 잼과 같음)."""
+    def head(image: np.ndarray) -> np.ndarray:
+        ys, xs = np.nonzero(image[..., 3] > 128)
+        tight = image[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+        return tight[:round(tight.shape[0] * frac)]
+
+    return 1 / best_scale(head(stand), head(other), lo, hi, steps)

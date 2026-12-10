@@ -136,9 +136,9 @@ def test_motion_stops_at_once(interrupt):
         b.press(1.1, 900, 950)
         b.move(1.2, 960, 900)
         assert b.state == "drag"
-    elif interrupt == "talk":
-        assert b.talk(1.2, 10)
-        assert b.state != "motion"
+    elif interrupt == "talk":   # 사용자 12-10: 말풍선이 와도 동작은 끝까지(창이 말풍선을 끝난 뒤로 미룸)
+        assert b.talk_waits() and not b.talk(1.2, 10)
+        assert b.state == "motion"
     else:   # 게임이 와도 모션은 끝까지, 끝나면 구석으로(사용자 11-28 'idle 중에는 끝나고 걷게')
         length = sum(d for _n, d in b._motion_seq)
         _run(b, length - 0.5, start=1.2, game=True)
