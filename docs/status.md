@@ -6206,3 +6206,4 @@
 - 12-10 기획 R24 사슬: 사용자 '하얀 거 못 자른 걸로 보임' → 물들이기 대신 원본 해상도 자르기(chain_cut, b13f7ec3 `사슬자르기.py.txt`, 카드 443칸·사슬 상자 밖 0) → 사용자 '훨씬 낫다 좋아' → DEV(session_01SbFuD9LBQUw7gFTz2Mmv9g)에 보냄: cutout → chain_cut(knit) → fit → defringe → clean_hair(knit), 드레스 불변, 0.71.0 묶음·노트 없음·후보 X.
 
 - 12-10 QA 0.71.0 ⑤ 베르타 니트 카드 새 그림(main 2a8c2397/b41c82de, 기획 R24·사용자 '좋아') 통과: 바뀐 src는 knit/card.png 하나, 얼굴 확대 비교에서 기본 카드와 같은 얼굴·어두운 바탕 머리 흰 점 없음, gold_gown 바이트 그대로, test_berta_video·test_character 337 passed·2 skipped, run_release_checks --version 0.70.0 1282 passed·6 skipped. 0.71.0 다섯 가지 모두 통과 — 후보는 사용자 요청 때(사슬 물들이기 시안은 기획 확정 전).
+- 12-10 사용자 '이것도 패치노트에 누구 뭘 바꿨고 사슬을 지웠고 구구절절 쓰지 않게' → CLAUDE.md 릴리즈 노트 규칙에 추가(그림·포트레이트·옷 수정도 누가·무엇을 금지, 비공개 옷은 아예 안 씀). 0.71.0 노트에 베르타·시엘 포트레이트·사슬 줄 없음 확인, DEV·기획에 알림.
