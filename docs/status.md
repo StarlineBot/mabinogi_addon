@@ -6202,3 +6202,4 @@
 - 12-10 기획 R24 사용자 '목에 이어 붙인 티' → 붙이는 범위를 턱선까지로 줄인 2차(목은 받은 그림 그대로 — 턱선 자리는 두 그림이 같음), 카드 확대 다시 보여 줌. 사용자 확인 뒤 DEV에 CARDS['knit'] = 베르타_니트_얼굴기본.png 교체 보냄.
 - 12-10 기획 R24 사용자 '좋아'(얼굴 붙인 니트 + 머리 흰 점 지우기) → DEV(session_01SbFuD9LBQUw7gFTz2Mmv9g)에 CARDS['knit']=베르타_니트_얼굴기본.png + 카드 빌드 뒤 머리 점 지우기(knit만, gold_gown 불변) 보냄(0.71.0 묶음, 노트 없음, 후보 X). 이어 사용자 '금장 쪽도' → 사슬 둘레 회색 점 지우기 시안, 사용자 확인 대기.
 - 12-10 DEV 베르타 니트 카드 교체(기획 R24, main 67e7824c 근거): build_berta_outfit_cards CARDS knit → 베르타_니트_얼굴기본.png, 기획 clean()을 build_outfit_cards.clean_hair로 넣어 defringe 뒤 니트만(CLEAN). 빌드 얼굴 맞춤 0.913·배율 0.69(기획 임시값과 같음), 드레스 card.png 바이트 그대로(sha256 테스트), 다시 돌려도 지울 칸 0(둘레 0·틈 0). 테스트 test_knit_card_has_base_face_and_no_grey_dots_in_hair + 회색 띠 검사(니트 포함). 노트 없음.
+- 12-10 기획 R24 사슬: 사용자 '양 끝에'·'좀만 더' → chain_tint(75,100,17,1.3) 다듬음(da86402e, 942칸·사슬 상자 밖 0), 전후 확대 보여 줌 — 사용자 확인 대기. DEV 회신(main 2a8c2397, 니트 얼굴+머리 점만 넣고 QA로, 사슬은 확정 뒤 받기로) 받음.
