@@ -150,6 +150,16 @@ def dressed(folder: str, outfit: str) -> bool:
     return _outfit_dir(folder, outfit) is not None and not video_outfit(folder, outfit)
 
 
+def staged(folder: str, outfit: str) -> bool:
+    """베르타 알 단계 세트를 쓰는지 — 세트가 있는 캐릭터이고 몸이 기본 그림으로 나올 때(옷을 안 입었거나 카드만 있는 옷,
+    12-09 QA: ♥300 니트·금빛 드레스를 고르면 새끼 용이 알로 돌아가던 것 — 옷 폴더에 card.png뿐). 옷 SD 장이 있으면 그 옷 그림."""
+    from ..character import egg_stages
+    if folder not in egg_stages.SETS:
+        return False
+    path = _outfit_dir(folder, outfit)
+    return path is None or not any(f.stem != "card" for f in [*path.glob("*.webp"), *path.glob("*.png")])
+
+
 def load_frames(folder: str, profile: brain_mod.Profile | None = None, outfit: str = "", stage: int = 0) -> Mapping[str, QImage]:
     """그 캐릭터 동작에 쓰는 프레임만 읽는다(assets/characters/<폴더>/<이름>.png).
     stage(호감도 구간): 베르타 알 단계 세트(character/egg_stages) — 그 구간 세트 폴더에 있는 장은 원본 대신(같은 이름·놓는 자리).
@@ -169,8 +179,8 @@ def load_frames(folder: str, profile: brain_mod.Profile | None = None, outfit: s
     motion_names = motions.frame_names(folder, wearing)   # 호감도 모션 — 입은 옷 폴더에 있는 것만(기본 옷 모션으로 대신하지 않음)
     anchors = _anchors(base)
     from ..character import egg_stages
-    staged = folder in egg_stages.SETS and not outfit
-    chosen = egg_stages.set_dir(folder, stage, paths.resource_dir() / "characters") if staged else None
+    use_sets = staged(folder, outfit)
+    chosen = egg_stages.set_dir(folder, stage, paths.resource_dir() / "characters") if use_sets else None
     anchors.update(egg_stages.anchors_over(chosen))
     sets = egg_stages.chain(chosen)   # 고른 세트 → 아래 단계 세트(없는 장은 아래에서, 그래도 없으면 원본)
     for where in sets:   # 세트에만 있는 장(♥300 새끼 용 N3 날갯짓 baby_* — 프로필 동작 표에는 없음)
@@ -185,7 +195,7 @@ def load_frames(folder: str, profile: brain_mod.Profile | None = None, outfit: s
             found[name] = path
         pinned = {n for state in PINNED if state in profile.anims for n in profile.anims[state][0]}
         extra = _extra(base)
-        if staged:   # 이 세트 그림에 알이 들어 있는지(끌기·용 동안 따라다니는 알 숨김) + 어느 세트인지(구간이 바뀌면 다시 만들지)
+        if use_sets:   # 이 세트 그림에 알이 들어 있는지(끌기·용 동안 따라다니는 알 숨김) + 어느 세트인지(구간이 바뀌면 다시 만들지)
             for where in reversed(sets):   # 세트가 정한 잡는 자리·놓을 때 이음·창 크기·알 뜀 고리(높은 세트가 이김)
                 extra.update(_extra(where))
             extra.update(holdsEgg=egg_stages.holds_egg(base, chosen), stageSet=chosen.name if chosen is not None else "")

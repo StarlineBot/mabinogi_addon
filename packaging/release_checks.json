@@ -159,7 +159,7 @@
         "tests/test_starline_video.py",
         "tests/test_teleport.py"
       ],
-      "reason": "말풍선 ▼·진행 글(작은 회색)·머리 위 ! ? 표시·누름·brain에 말풍선 사라지는 시각 알림(12-06)·단계 세트 chain·eggHop + 변신 연기 얹어 그리기(_paint_smoke, 12-06) + anchors 한도 2000·frames.json below만큼 창을 발 밑으로 늘림(_foot) + 줄인 장 캐시 적중이면 원본 안 읽음(그때그때 읽는 캐릭터 전부) + 끄는 동안 변신 장 백그라운드 미리 읽기(_warm) + 앉아 있을 때 알을 앞에 + frames.json wingFeet를 brain에(화면 px), 연기를 smoke_offset만큼 위로 + frames.json eggPetLoop(세트별 쓰다듬는 반복 구간)를 brain에(12-06) · 진행 목록 여러 줄·알 자리 누르기(끌기 없음)·알 위 문지르기(12-08) · 순간이동 효과 알파로 얹기·사라진 동안 캐릭터 안 그림·창 폭 효과만큼(12-08 P2) · 공중 등장 효과가 창 위에서 안 잘리게 창 높이 + 가장 높은 공중(QA 12-08 반려) · 새끼 용 빠르게 날기 장이 있으면 켬(can_dash, 12-08 N4) · 창 밖 작은 창(FollowerWindow)을 펫이 있는 모니터 가로 범위로 잘라 그림(QA 12-08 반려)"
+      "reason": "말풍선 ▼·진행 글(작은 회색)·머리 위 ! ? 표시·누름·brain에 말풍선 사라지는 시각 알림(12-06)·단계 세트 chain·eggHop + 변신 연기 얹어 그리기(_paint_smoke, 12-06) + anchors 한도 2000·frames.json below만큼 창을 발 밑으로 늘림(_foot) + 줄인 장 캐시 적중이면 원본 안 읽음(그때그때 읽는 캐릭터 전부) + 끄는 동안 변신 장 백그라운드 미리 읽기(_warm) + 앉아 있을 때 알을 앞에 + frames.json wingFeet를 brain에(화면 px), 연기를 smoke_offset만큼 위로 + frames.json eggPetLoop(세트별 쓰다듬는 반복 구간)를 brain에(12-06) · 진행 목록 여러 줄·알 자리 누르기(끌기 없음)·알 위 문지르기(12-08) · 순간이동 효과 알파로 얹기·사라진 동안 캐릭터 안 그림·창 폭 효과만큼(12-08 P2) · 공중 등장 효과가 창 위에서 안 잘리게 창 높이 + 가장 높은 공중(QA 12-08 반려) · 새끼 용 빠르게 날기 장이 있으면 켬(can_dash, 12-08 N4) · 창 밖 작은 창(FollowerWindow)을 펫이 있는 모니터 가로 범위로 잘라 그림(QA 12-08 반려) · staged(카드만 있는 옷은 알 단계 세트 그대로 — ♥300 옷 고르면 알로 돌아가던 것, 12-09)"
     },
     "src/mabinogi_addon/ui/character_controller.py": {
       "tests": [
@@ -172,7 +172,7 @@
         "tests/test_bjorn_affinity.py",
         "tests/test_berta_bjorn_quests.py"
       ],
-      "reason": "퀘스트 셈 연결 — 에린 밤·밤 10시·졸 때 쓰다듬기·구석 30분(시엘)·앱 켠 날(이안)·쓰다듬기(아리아)·목소리 알림(레나) + 대사 고르기에 호감도 값·♥200 문턱을 펫에(값이 바뀔 때마다, 12-07) · 비요른 ♥200 반응 = 200 구간(값 아님, 12-07) · 퀘스트 하루 제한 퀘스트 값 먼저·egg_pet 칸 셈(12-08) · 대기 동작 클릭 대사(idle_extra_click) 없으면 서서 클릭 대사(다래·레나, 12-08)"
+      "reason": "퀘스트 셈 연결 — 에린 밤·밤 10시·졸 때 쓰다듬기·구석 30분(시엘)·앱 켠 날(이안)·쓰다듬기(아리아)·목소리 알림(레나) + 대사 고르기에 호감도 값·♥200 문턱을 펫에(값이 바뀔 때마다, 12-07) · 비요른 ♥200 반응 = 200 구간(값 아님, 12-07) · 퀘스트 하루 제한 퀘스트 값 먼저·egg_pet 칸 셈(12-08) · 대기 동작 클릭 대사(idle_extra_click) 없으면 서서 클릭 대사(다래·레나, 12-08) · _egg_stage_changed도 staged 조건(12-09)"
     },
     "src/mabinogi_addon/ui/card_menu.py": {
       "tests": [
@@ -189,9 +189,10 @@
         "tests/test_affinity_motions.py",
         "tests/test_character_tab_layout.py",
         "tests/test_affinity_quests.py",
-        "tests/test_navigation.py"
+        "tests/test_navigation.py",
+        "tests/test_berta_video.py"
       ],
-      "reason": "카드 ! ? 표시, 호버 0.3초 메뉴(서랍은 옷장으로만), 칸 하나씩, 시험·되돌리기"
+      "reason": "카드 ! ? 표시, 호버 0.3초 메뉴(서랍은 옷장으로만), 칸 하나씩, 시험·되돌리기 · AffinityEditor 구간 수만큼만 버튼(비요른 300 두 번, 12-09 QA)"
     },
     "src/mabinogi_addon/ui/main_window.py": {
       "tests": [
@@ -325,6 +326,12 @@
       ],
       "reason": "베르타(숨김 캐릭터) 따라다니는 알 — 따라 뛰기·혼자 돌아다니기·팽이·끌기/용 동안 숨김·펑에서 다시 나타남·단계 세트별 뜀 고리(Egg.hop, eggHop) + 연기 동안 숨김·서기에서 다시(12-06) + 앉아서 알 쓰다듬기: eggpet_go 때 발치 오른쪽으로 통통 와서 오른쪽 보고 멈춤(settled_at), eggpet·eggrise 동안 숨김(12-06) · 알 누르기(톡톡)·쓰다듬기(문지르는 동안 살랑, 끝까지 egg_pet_done) — 숨김·부화 뒤 없음(12-08) · 새끼 용 빠르게 날기 N4(모니터 가운데 반대쪽으로 화면 밖 → 1~2초 → 베르타 쪽 끝에서 같은 방향으로 더 빠르게 곁 자리로, 서 있기 중만, 12-08)"
     },
+    "scripts/build_dare_video.py": {
+      "tests": [
+        "tests/test_dare_video.py"
+      ],
+      "reason": "다래 영상판 장 만들기 — 프릴 잠옷 8개 동작 꼬리 없는 판으로 다시 빌드, 서기→서기 대기 발 띠 잼이 첫·끝 장 2 저장 px 넘게 어긋나면 윗몸 기준 한 오프셋(body_fix — 프릴 기지개 −3, 12-09 QA 반려 수정)"
+    },
     "scripts/build_berta_video.py": {
       "tests": [
         "tests/test_baby_dash.py",
@@ -413,9 +420,10 @@
     "scripts/build_berta_outfit_cards.py": {
       "tests": [
         "tests/test_character.py",
-        "tests/test_berta_bjorn_quests.py"
+        "tests/test_berta_bjorn_quests.py",
+        "tests/test_berta_video.py"
       ],
-      "reason": "베르타 착장 카드(전신 → 기본 카드 얼굴 맞춤·작은 회색 틈 지움·defringe, 12-07)"
+      "reason": "베르타 착장 카드(전신 → 기본 카드 얼굴 맞춤·작은 회색 틈 지움·defringe, 12-07) · 금빛 드레스 원본을 눈 고친 판(티아라_눈수정)으로(12-09 QA) · 니트 원본 → 베르타_니트_얼굴기본.png + 머리 회색 점 지우기(CLEAN, 기획 12-10 R24) · 뿔 사슬 회색 틈 자르기 chain_cut(니트만, 12-10)"
     },
     "scripts/build_bjorn_video.py": {
       "tests": [
@@ -440,6 +448,14 @@
         "tests/test_teleport.py"
       ],
       "reason": "teleport_air 3줄 — 순간이동 공중 등장(12-08)"
+    },
+    "scripts/build_outfit_cards.py": {
+      "tests": [
+        "tests/test_character.py",
+        "tests/test_quests_more.py",
+        "tests/test_berta_video.py"
+      ],
+      "reason": "시엘 니트 머플러 카드 — 초록 배경 cut_green(가장자리 둘레 색·청록 띠 없앰)·눈 맞춤 0.56(12-09) · clean_hair(머리 둘레·틈 회색 점, 기획 12-10 R24) · chain_cut(12-10)"
     }
   }
 }

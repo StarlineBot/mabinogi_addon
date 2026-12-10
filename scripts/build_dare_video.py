@@ -67,7 +67,7 @@ def _src(folder: str, index: int, src=None) -> np.ndarray:
 def _shift(src: np.ndarray, base: np.ndarray, eyes_box=None) -> tuple[int, int]:
     """src 눈 줄을 base에서 찾아 (dx, dy) — src 좌표 + 이 값 = base 좌표."""
     x, y, w, h = eyes_box or EYES_BOX
-    g = lambda im: cv2.cvtColor(np.ascontiguousarray(im[..., :3]), cv2.COLOR_BGR2GRAY)   # noqa: E731
+    g = lambda im: cv2.cvtColor(np.ascontiguousarray(im[..., :3]), cv2.COLOR_BGR2GRAY)
     t = g(src)[y:y + h, x:x + w]
     pad = 12
     area = g(base)[y - pad:y + h + pad, x - pad:x + w + pad]
@@ -188,6 +188,50 @@ def anchors(made: dict[str, np.ndarray], src=None) -> dict[str, tuple[int, int]]
     return out
 
 
+def body_dx(image: np.ndarray, anchor: tuple[int, int], stand: np.ndarray) -> float:
+    """image를 anchor(아래 가운데 기준)에 놓았을 때 서기(stand, 오프셋 0) 몸 윗부분(머리·후광·몸통) 대비 가로 차(저장 px, +면 오른쪽).
+
+    발 띠 가운데(foot)는 치마 밑단 모양이 바뀌면 틀림(12-09 프릴 잠옷 기지개 첫 장) — 윗몸 알파 위상 상관으로 잰다.
+    """
+    def place(im: np.ndarray, ax: int, ay: int) -> np.ndarray:
+        canvas = np.zeros((900, 900), np.float32)
+        h, w = im.shape[:2]
+        x0, y0 = 450 - w // 2 + ax, 900 - 60 - h + ay
+        canvas[y0:y0 + h, x0:x0 + w] = im[..., 3] / 255.0
+        return canvas
+
+    a, b = place(image, *anchor), place(stand, 0, 0)
+    rows = np.where(b.max(1) > 0.5)[0]
+    top, mid = rows[0], rows[0] + (rows[-1] - rows[0]) // 2
+    (dx, _dy), _ = cv2.phaseCorrelate(b[top:mid], a[top:mid])
+    return float(dx)
+
+
+# 서기 → 서기 대기 동작: 발 띠로 잰 오프셋이 첫 장·끝 장에서 DRIFT_MAX 넘게 다르면 발 띠 잼이 옷 모양에 속은 것 —
+# 윗몸 기준(body_dx)으로 첫 장·끝 장을 서기에 맞춘 한 값으로 바꾼다(12-09 QA: 프릴 잠옷 기지개 첫 장 치마 밑단 때문에 −9로 잼,
+# 몸 기준 −2.5/−2.6). 넘지 않는 동작(기본 옷 넷 모두)은 예전 값 그대로.
+DRIFT = ("nod", "fidget", "stretch", "candy")
+DRIFT_MAX = 2.0
+
+
+def body_fix(made: dict[str, np.ndarray], by_prefix: dict[str, tuple[int, int]]) -> dict[str, tuple[int, int]]:
+    """DRIFT 동작 중 발 띠 잼이 첫 장·끝 장에서 어긋난 것 → 윗몸 기준 한 (x, y) 오프셋."""
+    stand = made["stand_0"]
+    _sy, sx = foot(stand)
+    out: dict[str, tuple[int, int]] = {}
+    for prefix in DRIFT:
+        names = sorted((n for n in made if n.rsplit("_", 1)[0] == prefix), key=lambda n: int(n.rsplit("_", 1)[1]))
+        if not names or prefix not in by_prefix:
+            continue
+        x0, y0 = by_prefix[prefix]
+        _fy, fx = foot(made[names[-1]])
+        if abs((sx - fx) - x0) <= DRIFT_MAX:
+            continue
+        xs = [x0 - body_dx(made[n], (x0, y0), stand) for n in (names[0], names[-1])]
+        out[prefix] = (round(sum(xs) / len(xs)), y0)
+    return out
+
+
 def build(src=None, out=None, keep=KEEP, colors: bool = False, label: str = "다래") -> None:
     """src(원본크기 폴더) → out(앱 폴더). 기본 옷: build(), 착장: build(FRILL_SRC, FRILL_OUT, {"card.png"}, colors=True)."""
     src, dest = src or SRC, out or OUT
@@ -203,6 +247,7 @@ def build(src=None, out=None, keep=KEEP, colors: bool = False, label: str = "다
             raise SystemExit(f"{name} WebP로 못 바꿨어요")
         (dest / f"{name}.webp").write_bytes(data.tobytes())
     by_prefix = anchors(made, src)
+    by_prefix.update(body_fix(made, by_prefix))
     table = {}
     for name in sorted(made):
         prefix = name.rsplit("_", 1)[0]

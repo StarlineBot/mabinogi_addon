@@ -169,7 +169,7 @@ def test_qa_frame_check_passes():
 
 
 def test_hood_coat_is_video_outfit_and_muffler_stays_locked(app):
-    """기획 12-03: 흰 후드 코트(50) = 기본 옷 영상과 같은 장 이름·놓는 규칙의 한 벌 + 카드, 니트 머플러(150)는 그림 전이라 잠김."""
+    """기획 12-03: 흰 후드 코트(50) = 기본 옷 영상과 같은 장 이름·놓는 규칙의 한 벌 + 카드, 니트 머플러(150)는 카드만 있고 영상판 전이라 잠김."""
     from mabinogi_addon.character import outfits, quests
     from mabinogi_addon.ui import pet_window as pw
 
@@ -182,7 +182,8 @@ def test_hood_coat_is_video_outfit_and_muffler_stays_locked(app):
     assert isinstance(frames, pw.LazyFrames) and set(frames) == _used()
     assert all(frames._paths[n].parent == hood for n in frames._paths)
     assert quests.ready("시엘", quests.QUESTS["시엘"][50]) and not quests.ready("시엘", quests.QUESTS["시엘"][150])
-    assert not (CA / "outfits" / "knit_muffler").exists()
+    knit = CA / "outfits" / "knit_muffler"   # 12-09: 카드만(영상판 전) — 퀘스트는 위처럼 계속 안 뜸
+    assert [p.name for p in knit.iterdir()] == ["card.png"] and not pw.video_outfit("시엘", "knit_muffler")
 
 
 def test_hood_coat_card_same_frame_as_base_card(app):

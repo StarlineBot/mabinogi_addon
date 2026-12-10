@@ -574,6 +574,27 @@ def test_card_bar_shows_ratio_not_number(app):
     assert editor.spin.value() == 200
 
 
+
+def test_affinity_editor_shows_only_that_characters_stages(app):
+    """QA 12-09: 5구간 캐릭터 → 비요른(4구간)이면 5번째 버튼에 앞 값이 남아 '300' 두 번·안 눌림 — 모든 A → B 순서쌍에서
+    보이는 버튼 글자 = stages_for(B), 누르면 그 구간."""
+    from mabinogi_addon.character import roster
+    from mabinogi_addon.character.affinity import stages_for
+    from mabinogi_addon.ui.character_tab import AffinityEditor
+    keys = [c.key for c in roster.ROSTER]
+    for a in keys:
+        editor = AffinityEditor(a)
+        for b in keys:
+            editor.set_key(b)
+            shown = [x for x in editor.buttons if x.isVisibleTo(editor)]
+            assert [x.text() for x in shown] == [str(v) for v in stages_for(b)], (a, b)
+            for button, stage in zip(shown, stages_for(b)):
+                editor.spin.setValue(1 if stage == 0 else 0)
+                button.click()
+                assert editor.spin.value() == stage, (a, b, stage)
+        editor._pick(99)   # 범위 밖은 무시
+        editor.deleteLater()
+
 # ---- 알 단계 세트·부화 뒤(기획 12-05 보탬) ------------------------------------------------------
 def _stage_root(tmp_path, sets: dict) -> object:
     """가짜 자산 폴더 — 베르타 원본 일부(frames·anchors·두 장) + stages/<구간>/ (frames.json 값, 넣을 장 이름)."""
@@ -1329,12 +1350,14 @@ def test_card_is_cut_from_the_wider_box():
     assert card.shape == (547, 438, 4)
 
 
-def test_card_hair_edge_has_no_grey_halo():
-    """사용자 12-06 '아직도 머리에 하얀게 남았음'(QA 반려): 어두운 바탕에 합성했을 때 머리카락 바깥 반투명 칸이 밝게 뜨지 않음."""
+@pytest.mark.parametrize("card", ["card.png", "outfits/knit/card.png"])
+def test_card_hair_edge_has_no_grey_halo(card):
+    """사용자 12-06 '아직도 머리에 하얀게 남았음'(QA 반려): 어두운 바탕에 합성했을 때 머리카락 바깥 반투명 칸이 밝게 뜨지 않음.
+    니트 카드도(12-09). 드레스는 12-07 빌드부터 그림 테두리 선 1칸(회색 61, 합성 밝기 55)이 기준(50.7)을 살짝 넘어 뺌."""
     import cv2
     import numpy as np
     from mabinogi_addon.image_io import imread
-    im = imread(DIR / "card.png", cv2.IMREAD_UNCHANGED)
+    im = imread(DIR / card, cv2.IMREAD_UNCHANGED)
     a = im[..., 3].astype(np.float32) / 255
     bg = np.array([45, 30, 40], np.float32)
     lum = (im[..., :3].astype(np.float32) * a[..., None] + bg * (1 - a[..., None])).mean(2)
@@ -1720,3 +1743,57 @@ def test_window_egg_press_pokes_without_drag_and_hover_rub_emits(app):
         assert not w._on_egg(center)
     finally:
         w.close()
+
+
+
+def test_knit_card_has_base_face_and_no_grey_dots_in_hair():
+    """기획 12-10 R24(사용자 '좋아'): 니트 카드 = 기본 전신 얼굴을 붙인 원본 + 머리 둘레·가닥 틈 회색 점 지움(clean_hair, 니트만).
+    다시 돌려도 지울 칸 0, 드레스 카드는 바이트 그대로(이번에 손대지 않음)."""
+    import hashlib
+
+    import cv2
+
+    from mabinogi_addon.image_io import imread
+    from scripts.build_outfit_cards import clean_hair
+    knit = imread(DIR / "outfits" / "knit" / "card.png", cv2.IMREAD_UNCHANGED)
+    _out, edge, hole = clean_hair(knit)
+    assert (edge, hole) == (0, 0)
+    gold = (DIR / "outfits" / "gold_gown" / "card.png").read_bytes()
+    assert hashlib.sha256(gold).hexdigest() == "5d2b35e00820296c2658a95bd3d90797f1c369e03f42df29b131c1db1dadc8c8"
+
+
+def test_knit_card_horn_chain_has_no_pale_gaps():
+    """기획 12-10 R24 사슬 자르기(사용자 '훨씬 낫다 좋아'): 뿔 사슬 다발(카드 y 30~70, x 375~395)에 회색 배경 흰 칸이 없음
+    (채도<30·밝기≥180·알파≥128 — 자르기 전 판 5칸)."""
+    import cv2
+    import numpy as np
+
+    from mabinogi_addon.image_io import imread
+    im = imread(DIR / "outfits" / "knit" / "card.png", cv2.IMREAD_UNCHANGED)
+    hsv = cv2.cvtColor(np.ascontiguousarray(im[..., :3]), cv2.COLOR_BGR2HSV)
+    pale = (hsv[..., 1] < 30) & (hsv[..., 2] >= 180) & (im[..., 3] >= 128)
+    assert int(pale[30:70, 375:395].sum()) == 0
+
+
+def test_chain_cut_only_touches_pale_cells_by_the_horn_jewel():
+    """chain_cut은 뿔 보석(큰 빨강 중 가장 위) 둘레 상자 안·금 사슬 곁·바탕 가까운 밝은 무채색 칸만 투명 쪽으로 —
+    상자 밖 같은 칸, 아래 보석(목걸이) 곁 칸은 그대로."""
+    import numpy as np
+
+    from scripts.build_outfit_cards import chain_cut
+    im = np.zeros((900, 900, 4), np.uint8)
+    def put(y, x, h, w, bgr):
+        im[y:y + h, x:x + w, :3] = bgr
+        im[y:y + h, x:x + w, 3] = 255
+    put(100, 300, 20, 20, (20, 20, 220))        # 뿔 보석(위)
+    put(700, 300, 20, 20, (20, 20, 220))        # 목걸이 보석(아래, 같은 크기)
+    for y0 in (140, 740):                       # 보석 아래 금 사슬 + 사이 회색 틈
+        put(y0, 330, 40, 3, (40, 170, 220))
+        put(y0, 336, 40, 3, (40, 170, 220))
+        put(y0, 333, 40, 3, (200, 200, 200))
+    put(140, 600, 40, 3, (40, 170, 220))        # 상자 밖 사슬
+    put(140, 603, 40, 3, (200, 200, 200))
+    out, n = chain_cut(im)
+    assert n > 0 and (out[150:170, 333:336, 3] < 255).all()
+    assert (out[750:770, 333:336, 3] == 255).all() and (out[150:170, 603:606, 3] == 255).all()
+    assert (out[..., :3] == im[..., :3]).all()   # 색은 그대로, 알파만

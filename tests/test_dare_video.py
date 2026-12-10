@@ -126,6 +126,24 @@ def test_anchors_put_reference_frames_on_stand_feet():
     assert len({tuple(anchors[f"pet_{i}"]) for i in range(30)}) == 1   # 같은 동작은 한 오프셋(장마다 다시 맞추지 않음)
 
 
+
+def test_idle_motions_seam_on_stand_by_body():
+    """서 있기 대기 넷 첫·끝 장이 서기와 윗몸(머리·후광·몸통) 기준 가로 2 저장 px 안(화면 ≈0.8px) — 기본·프릴 모두.
+
+    발 띠 잼은 치마 밑단에 속을 수 있음(12-09 QA 반려 — 프릴 기지개 첫 장이 서기에서 6.5 저장 px 툭 옆으로).
+    """
+    import json
+
+    from scripts.build_dare_video import body_dx
+    for folder in (DA, DA / "outfits" / "frill_pajama"):
+        table = json.loads((folder / "anchors.json").read_text(encoding="utf-8"))
+        stand = image_io.imread(folder / "stand_0.webp", cv2.IMREAD_UNCHANGED)
+        for prefix in ("nod", "fidget", "stretch", "candy"):
+            for name in (f"{prefix}_0", f"{prefix}_39"):
+                image = image_io.imread(folder / f"{name}.webp", cv2.IMREAD_UNCHANGED)
+                dx = body_dx(image, tuple(table.get(name, (0, 0))), stand)
+                assert abs(dx) <= 2, (folder.name, name, round(dx, 1))
+
 def test_talk_mouth_only_frames_keep_one_body():
     """말하기는 Starline 방식 — 입 다문 0번 몸에 25·26번 입만(입 둘레 밖은 픽셀 그대로)."""
     base = _read("다래", "talk_base_0")
@@ -236,7 +254,7 @@ def test_frill_pajama_hair_matches_stand_and_qa_passes():
     from scripts.sheet_colors import report
 
     frill = d.FRILL_OUT
-    read = lambda n: cv2.imdecode(np.fromfile(str(frill / f"{n}.webp"), np.uint8), cv2.IMREAD_UNCHANGED)   # noqa: E731
+    read = lambda n: cv2.imdecode(np.fromfile(str(frill / f"{n}.webp"), np.uint8), cv2.IMREAD_UNCHANGED)
     stand = read("stand_0")
     firsts = [f"{k}_{v[1][0]}" for k, v in d.FOLDERS.items()] + ["talk_base_0"]
     for name in firsts:

@@ -60,10 +60,67 @@ def fit(card: np.ndarray, upper: np.ndarray, max_k: float = 1.2, step: float = 0
     return out, score, k
 
 
+def clean_hair(im: np.ndarray) -> tuple[np.ndarray, int, int]:
+    """머리 둘레·머리 가닥 틈의 밝은 회색 점(회색 배경이 남은 것)을 둘레 머리 외곽선 색으로 → (그림, 둘레 수, 틈 수). im BGRA uint8.
+    머리 = 둘레 불투명 칸 대부분이 어두움(밝기<60). 무채색만(배경 회색) — 귀걸이·눈·뿔·피부는 건드리지 않음.
+    기획 12-10 R24(docs/characters/assets/베르타/요청/R24_니트_포트레이트_다시/머리점지우기.py.txt clean과 같음)."""
+    a=im[...,3].astype(np.float32)/255; bgr=im[...,:3].astype(np.int16)
+    lum=bgr.mean(2); b,g,r=bgr[...,0],bgr[...,1],bgr[...,2]
+    neutral=(np.abs(r-b)<14)&(np.abs(g-b)<16)&(np.abs(r-g)<14)
+    opq=(a>=0.5).astype(np.float32); dark=((lum<60)&(a>=0.5)).astype(np.float32)
+    k=np.ones((9,9),np.float32)
+    darkfrac=cv2.filter2D(dark,-1,k)/np.maximum(cv2.filter2D(opq,-1,k),1)
+    skin=((r>g+15)&(lum>100)).astype(np.uint8)
+    nearskin=cv2.dilate(skin,np.ones((9,9),np.uint8))>0
+    hair=(darkfrac>0.55)&~nearskin
+    near=cv2.dilate((a<0.05).astype(np.uint8),np.ones((5,5),np.uint8))>0
+    edge=near&(a>0.05)&hair&neutral&(lum>45)                 # ① 바깥 둘레 회색 점
+    light=((lum>80)&neutral&(a>0.05)).astype(np.uint8)        # ② 가닥 틈 밝은 회색 조각
+    n,l,st,_=cv2.connectedComponentsWithStats(light,connectivity=8)
+    small=np.zeros(n,bool); small[1:]=st[1:,4]<=80
+    hole=small[l]&hair
+    bad=edge|hole
+    known=(a>=0.5)&~bad&(lum<70)
+    out=im.copy(); todo=bad.copy(); rgb=im[...,:3].copy(); rgb[~known]=255
+    for kk in (3,5,9,17):
+        low=cv2.erode(rgb,np.ones((kk,kk),np.uint8)); reach=cv2.dilate(known.astype(np.uint8),np.ones((kk,kk),np.uint8))>0
+        hit=todo&reach; out[hit,:3]=low[hit]; todo&=~hit
+    return out, int(edge.sum()), int(hole.sum())
+
+
+def chain_cut(bgra: np.ndarray, LO: int = 12, HI: int = 45) -> tuple[np.ndarray, int]:
+    """원본 해상도(잘라낸 BGRA)에서 뿔 금 사슬 사이로 보이는 회색 배경·밝은 테두리를 투명으로.
+    사슬은 금색(채도 높음), 배경·테두리는 무채색 → 채도로 불투명도(LO 이하 0, HI 이상 그대로). 뿔·옷(큰 무채색 덩어리)·뿔 보석 둘레 상자 밖은 그대로.
+    기획 12-10 R24(docs/characters/assets/베르타/요청/R24_니트_포트레이트_다시/사슬자르기.py.txt와 같음) → (그림, 바뀐 칸 수)."""
+    a=bgra[...,3]; hsv=cv2.cvtColor(np.ascontiguousarray(bgra[...,:3]),cv2.COLOR_BGR2HSV)
+    h,s,v=hsv[...,0].astype(int),hsv[...,1].astype(int),hsv[...,2].astype(int)
+    gold=((h>=10)&(h<=32)&(s>=60)&(v>=120)&(a>=128)).astype(np.uint8)
+    neu=((s<55)&(a>=128)).astype(np.uint8)
+    core=cv2.erode(neu,np.ones((11,11),np.uint8))
+    n,l,st,_=cv2.connectedComponentsWithStats(core,connectivity=8)
+    big=np.zeros(n,bool); big[1:]=st[1:,4]>3000
+    body=(cv2.dilate(big[l].astype(np.uint8),np.ones((15,15),np.uint8))>0)&(neu>0)   # 뿔·옷·피부 등 큰 덩어리
+    nearbg=cv2.dilate((a==0).astype(np.uint8),np.ones((31,31),np.uint8))>0     # 사슬은 바탕 위에 걸림(목걸이·귀걸이는 피부·머리 위)
+    zone=(cv2.dilate(gold&nearbg.astype(np.uint8),np.ones((9,9),np.uint8))>0)&~body&nearbg
+    rn,_rl,rst,_=cv2.connectedComponentsWithStats((((h<8)|(h>170))&(s>=120)&(a>=128)).astype(np.uint8),connectivity=8)
+    bigr=[i for i in range(1,rn) if rst[i,4]>=0.3*rst[1:,4].max()]; j=min(bigr,key=lambda i:rst[i,1])
+    jx,jy=rst[j,0]+rst[j,2]//2,rst[j,1]+rst[j,3]//2   # 뿔 보석(큰 빨강 중 가장 위 — 목걸이 보석은 아래) 가운데
+    top=np.zeros(a.shape,bool); top[max(0,jy-60):jy+180,max(0,jx-80):jx+220]=True     # 보석 장식에 달린 사슬 자리만
+    pale=zone&top&(v>=150)&(a>0)                     # 어두운 사슬 외곽선은 그대로
+    f=np.clip((s-LO)/float(HI-LO),0,1)
+    out=bgra.copy(); na=(a*f).astype(np.uint8)
+    out[pale,3]=np.minimum(a[pale],na[pale])
+    return out,int((pale&(out[...,3]<a)).sum())
+
+
 # 검은 배경 RGB 그림이라 얼굴 템플릿 맞춤이 안 되는 옷(일치 0.4~0.6) → 눈 가운데·배율을 손으로 잰 값으로 놓음(기획 12-03)
 # (원본 경로, 원본 두 눈 가운데 (x, y), 기본 card.png 두 눈 가운데 (x, y), 배율 — 눈 사이·눈~턱 길이 비)
 BY_EYES = {("시엘", "hood_coat"): (SRC / "시엘" / "의상" / "흰 후드 코트" / "영상편집" / "2_옷참고_상반신.png",
-                                   (487.5, 246.0), (216.0, 150.5), 0.655)}
+                                   (487.5, 246.0), (216.0, 150.5), 0.655),
+           # 니트 머플러(12-09 사용자 '컨셉3차' — 초록 배경): 얼굴 템플릿 일치 0.47뿐(고개 각도) → 눈. 눈 사이 109·눈~입 75 →
+           # 기본 카드 61·42 → 배율 0.56(둘 다 같음)
+           ("시엘", "knit_muffler"): (SRC / "시엘" / "의상" / "니트 머플러" / "영상편집" / "2_옷참고_상반신.png",
+                                      (451.5, 252.0), (216.0, 150.5), 0.56)}
 
 
 def cut_black(rgb: np.ndarray) -> np.ndarray:
@@ -79,9 +136,33 @@ def cut_black(rgb: np.ndarray) -> np.ndarray:
     return np.dstack([rgb[..., :3], body])
 
 
+def cut_green(rgb: np.ndarray) -> np.ndarray:
+    """초록 배경 RGB → RGBA(build_berta_video.key와 같은 식): 초록이 빨강·파랑보다 25 넘게 크면 투명 쪽, 가장 큰 덩어리(몸)만,
+    가장자리 초록 기운 걷음(g ≤ max(r, b) + 8) — 은발 테두리에 초록·회색 띠 남지 않게."""
+    f = rgb[..., :3].astype(np.float32)
+    b, g, r = f[..., 0], f[..., 1], f[..., 2]
+    al = np.clip(1 - ((g - np.maximum(r, b)) - 25) / 70, 0, 1)
+    _n, lab, stats, _ = cv2.connectedComponentsWithStats((al > 0.5).astype(np.uint8), connectivity=8)
+    body = lab == 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
+    al = al * cv2.dilate(body.astype(np.uint8), np.ones((3, 3), np.uint8))
+    # 반투명 가장자리는 배경 초록이 섞인 색 → 둘레 불투명 픽셀 색 평균으로(빼기는 분홍 띠가 남음)
+    solid = (al >= 0.999).astype(np.float32)
+    near = cv2.blur(f * solid[..., None], (7, 7)) / np.maximum(cv2.blur(solid, (7, 7)), 1e-3)[..., None]
+    edge = ((al < 0.999) & (cv2.blur(solid, (7, 7)) > 0))[..., None]
+    f = np.where(edge, near, f)
+    b, g, r = f[..., 0], f[..., 1], f[..., 2]
+    g2 = np.minimum(g, np.maximum(r, b) + 8)
+    # 테두리 4px 띠는 더 세게(초록 ≤ 빨강·파랑 평균 + 4) — 은발 바깥 가닥에 청록 기운 남지 않게
+    band = cv2.dilate((al < 0.999).astype(np.uint8), np.ones((9, 9), np.uint8)) > 0
+    g2 = np.where(band, np.minimum(g2, (r + b) / 2 + 4), g2)
+    return np.dstack([b, g2, r, al * 255]).clip(0, 255).astype(np.uint8)
+
+
 def by_eyes(card: np.ndarray, spec) -> np.ndarray:
     path, (ex, ey), (bx, by), k = spec
-    rgba = cut_black(imread(path, cv2.IMREAD_UNCHANGED))
+    rgb = imread(path, cv2.IMREAD_UNCHANGED)
+    corner = rgb[0, 0, :3].astype(int)
+    rgba = cut_green(rgb) if corner[1] > 200 and corner[1] - max(corner[0], corner[2]) > 100 else cut_black(rgb)
     m = np.float32([[k, 0, bx - ex * k], [0, k, by - ey * k]])
     h, w = card.shape[:2]
     return cv2.warpAffine(rgba, m, (w, h), flags=cv2.INTER_AREA, borderMode=cv2.BORDER_CONSTANT, borderValue=(0, 0, 0, 0))
@@ -102,7 +183,7 @@ def build(only: set[tuple[str, str]] | None = None) -> list[tuple[str, str, floa
                 done.append((folder, outfit.name, 1.0, BY_EYES[(folder, outfit.key)][3]))
                 continue
             if not (SRC / folder / "의상" / outfit.name).is_dir():
-                continue   # 그림 없는 옷(시엘 니트 머플러 — 잠김 그대로)
+                continue   # 그림 없는 옷 — 잠김 그대로
             source, max_k = FROM_FULL.get((folder, outfit.key), ("상반신.png", 1.2))
             upper = imread(SRC / folder / "의상" / outfit.name / source, cv2.IMREAD_UNCHANGED)
             image, score, k = fit(card, upper, max_k, 0.002 if (folder, outfit.key) in FROM_FULL else 0.01)

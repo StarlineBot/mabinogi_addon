@@ -2008,9 +2008,6 @@ def test_outfit_unlock_levels_and_drawer_order():
         assert [o.level for o in items] == {"비요른": [0, 150, 300], "베르타": [0, 100, 300]}.get(folder, [0, 50, 150])
         for o in items[1:]:   # 착장 카드 9장(상반신을 얼굴로 맞춰 card.png 틀로)
             card = ASSETS / outfits.asset(folder, o.key, "card.png")
-            if (folder, o.key) == ("시엘", "knit_muffler"):   # 그림 전 — 카드 없어 잠김(기획 12-03)
-                assert not card.exists()
-                continue
             assert card.is_file(), card
             from scripts.build_outfit_cards import BY_EYES
             source = BY_EYES[(folder, o.key)][0] if (folder, o.key) in BY_EYES else SRC_ASSETS / folder / "의상" / o.name / "상반신.png"
@@ -2018,8 +2015,10 @@ def test_outfit_unlock_levels_and_drawer_order():
                 ids = {"shirt": "b7f8f20c", "formal": "a2b776a7"}
                 source = SRC_ASSETS / folder / f"비요른_최종_전신.png_{ids[o.key]}_2K.png"
             if folder == "베르타":   # 전신 원본에서 scripts/build_berta_outfit_cards가 만듦(12-07 — 스크립트 CARDS와 같은 파일)
-                ids = {"knit": "1743fea7", "gold_gown": "125e1c0e.png_0d73751b"}
-                source = SRC_ASSETS / folder / f"베르타_최종_전신.png_{ids[o.key]}_2K.png"
+                import ast   # 스크립트는 PIL이 있어야 읽혀서 CARDS 줄만 읽음
+                script = (SRC_ASSETS.parents[2] / "scripts" / "build_berta_outfit_cards.py").read_text(encoding="utf-8")
+                line = next(t for t in script.splitlines() if t.startswith("CARDS = "))
+                source = SRC_ASSETS / folder / ast.literal_eval(line.split("=", 1)[1].strip())[o.key]   # 드레스는 눈 고친 판(12-09)
             assert source.is_file(), source
 
 

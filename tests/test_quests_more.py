@@ -66,7 +66,7 @@ def test_quest_data_lines_progress_outfit_picture(folder, stage):
     assert (reader.size().width(), reader.size().height()) == (2432, 1368)  # 완료 그림(16:9)
     assert quest.memory
     assert outfits.find(folder, quest.outfit).level == stage
-    # 150은 아직 영상판 옷이 없어 잠김(시엘은 그림 전, 나머지는 예전 시트판 — QA 12-04). 50은 모두 영상판이라 열림
+    # 150은 아직 영상판 옷이 없어 잠김(시엘은 카드만 — 12-09, 나머지는 예전 시트판 — QA 12-04). 50은 모두 영상판이라 열림
     assert quests.ready(folder, quest) == (stage == 50)
 
 

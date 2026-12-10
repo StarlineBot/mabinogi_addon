@@ -210,3 +210,50 @@ def test_follower_never_draws_beyond_this_monitor(app, x):
         assert shown and edges == {"L", "R"}          # 나가는 쪽·들어오는 쪽 화면 끝에서 잘린 그림
     finally:
         w.close()
+
+
+@pytest.mark.parametrize("outfit", ["", "knit", "gold_gown"])
+def test_card_only_outfit_keeps_hatched_baby(app, outfit):
+    """QA 12-09: ♥300에서 1차·2차 옷(카드만 — SD 없음)을 고르면 새끼 용이 알로 돌아가던 것 — 몸은 기본 그림이니 알 단계 세트 그대로."""
+    from mabinogi_addon.ui import pet_window as pw
+    assert pw.staged("베르타", outfit)
+    frames = pw.load_frames("베르타", H, outfit=outfit, stage=300)
+    assert frames.extra.get("stageSet") == "300" and "baby_0" in frames
+    b = br.Brain(br.Floor(0, 3000, 900), rng=random.Random(1), profile=H)
+    b.pos = (1000.0, 900.0)
+    w = pw.PetWindow(b, frames, "#6B7A2E")
+    try:
+        assert b.egg.kind == "baby" and b.egg.can_dash
+    finally:
+        w.close()
+    below = pw.load_frames("베르타", br.BERTA, outfit=outfit, stage=299)   # 부화 전 구간은 옷을 입어도 알
+    assert below.extra.get("stageSet") != "300" and "baby_0" not in below
+
+
+def test_stage_sets_off_only_for_outfits_with_their_own_sd(monkeypatch, tmp_path):
+    """옷 폴더에 SD 장이 있을 때만 세트를 끔 — 지금 베르타 옷은 둘 다 카드뿐, 세트 없는 캐릭터는 늘 끔."""
+    from mabinogi_addon.ui import pet_window as pw
+    assert not pw.staged("다래", "") and not pw.staged("다래", "frill_pajama")
+    assert pw.staged("베르타", "knit") and pw.staged("베르타", "nope")   # 카드뿐·없는 옷 = 기본 그림
+    (tmp_path / "card.png").write_bytes(b"")
+    monkeypatch.setattr(pw, "_outfit_dir", lambda folder, outfit: tmp_path)
+    assert pw.staged("베르타", "sd")
+    (tmp_path / "stand_0.webp").write_bytes(b"")
+    assert not pw.staged("베르타", "sd")
+
+
+@pytest.mark.parametrize(("outfit", "shown", "rebuilt"), [("knit", "300", False), ("knit", "", True), ("", "300", False)])
+def test_stage_change_compares_with_same_rule(monkeypatch, outfit, shown, rebuilt):
+    """character_controller._egg_stage_changed도 load_frames와 같은 조건 — 카드만 있는 옷이면 세트 이름 그대로 비교(창 다시 만들기 맞게)."""
+    from types import SimpleNamespace
+
+    from mabinogi_addon import config
+    from mabinogi_addon.character import roster
+    from mabinogi_addon.ui import character_controller as cc
+    monkeypatch.setattr(config, "load_outfit", lambda key, *a, **k: outfit)
+    calls = []
+    window = SimpleNamespace(brain=SimpleNamespace(egg=object()), frames=SimpleNamespace(extra={"stageSet": shown}))
+    me = SimpleNamespace(window=window, character=roster.BERTA, _window_for="x", _current_stage=lambda: 300,
+                         sync_window=lambda: calls.append("sync"), _apply_egg_stage=lambda w: calls.append("apply"))
+    cc.CharacterController._egg_stage_changed(me)
+    assert calls == (["sync"] if rebuilt else ["apply"])
