@@ -1,5 +1,5 @@
 {
-  "version": "0.70.0",
+  "version": "0.71.0",
   "tests": [
     "tests/test_affinity_motions.py",
     "tests/test_affinity_quests.py",
@@ -322,7 +322,7 @@
       "tests": [
         "tests/test_outfit_v2_frames.py"
       ],
-      "reason": "예전 시트 착장 빌드에서 이안 넥타이 조끼를 뺌(영상판으로 — 덮어쓰지 않게)"
+      "reason": "예전 시트 착장 빌드에서 이안 넥타이 조끼를 뺌(영상판으로 — 덮어쓰지 않게) · 다래 하얀 오프숄더·이안 길드 고위 정복을 시트 빌드 표에서 뺌(영상판, 12-10)"
     },
     "src/mabinogi_addon/character/egg.py": {
       "tests": [
@@ -334,9 +334,11 @@
     },
     "scripts/build_dare_video.py": {
       "tests": [
-        "tests/test_dare_video.py"
+        "tests/test_dare_video.py",
+        "tests/test_quests_more.py",
+        "tests/test_card_menu.py"
       ],
-      "reason": "다래 영상판 장 만들기 — 프릴 잠옷 8개 동작 꼬리 없는 판으로 다시 빌드, 서기→서기 대기 발 띠 잼이 첫·끝 장 2 저장 px 넘게 어긋나면 윗몸 기준 한 오프셋(body_fix — 프릴 기지개 −3, 12-09 QA 반려 수정)"
+      "reason": "다래 영상판 장 만들기 — 프릴 잠옷 8개 동작 꼬리 없는 판으로 다시 빌드, 서기→서기 대기 발 띠 잼이 첫·끝 장 2 저장 px 넘게 어긋나면 윗몸 기준 한 오프셋(body_fix — 프릴 기지개 −3, 12-09 QA 반려 수정) · 다래 하얀 오프숄더 영상판(WS_SRC, 깨기 배율 0.987·wake_slide·talk_fix — 12-10)"
     },
     "scripts/build_berta_video.py": {
       "tests": [
@@ -359,9 +361,11 @@
     },
     "scripts/qa_frame_check.py": {
       "tests": [
-        "tests/test_berta_video.py"
+        "tests/test_berta_video.py",
+        "tests/test_dare_video.py",
+        "tests/test_ian_video.py"
       ],
-      "reason": "호감도 단계 세트 검사(--stage 300 베르타 알 없는 판, --stage 100·150 알 단계 세트·뜀 고리 eggHop) + 연기 바꿈(fly→fly_loop, poof→stand)·96장 영상 94→0 이어짐(12-06) + 알이 든 eggpet·eggrise ↔ 서기는 서기 + 따라다니는 알(eggSpot) 합성으로 비교, 세트 eggPetLoop 반복(12-06)"
+      "reason": "호감도 단계 세트 검사(--stage 300 베르타 알 없는 판, --stage 100·150 알 단계 세트·뜀 고리 eggHop) + 연기 바꿈(fly→fly_loop, poof→stand)·96장 영상 94→0 이어짐(12-06) + 알이 든 eggpet·eggrise ↔ 서기는 서기 + 따라다니는 알(eggSpot) 합성으로 비교, 세트 eggPetLoop 반복(12-06) · 다래 영상판 착장은 머리색 맞춘 원본과 비교, 이안 정복 원본·TALK_OVERRIDE 고른 장(12-10)"
     },
     "src/mabinogi_addon/assets/characters/베르타/lines.json": {
       "tests": [
@@ -469,6 +473,13 @@
         "tests/test_motion_preview.py"
       ],
       "reason": "제작자 '모션 보기' 목록(무리·이름·알 동작, 12-10)"
+    },
+    "scripts/build_ian_video.py": {
+      "tests": [
+        "tests/test_ian_video.py",
+        "tests/test_quests_more.py"
+      ],
+      "reason": "이안 길드 고위 정복 영상판(GUILD_SRC, 말하기 m1 16·m2 18·말 끝 24·25 — TALK_OVERRIDE가 TALK_PICK도, 12-10)"
     }
   }
 }
