@@ -1,23 +1,15 @@
+# 12-10 v2: 붙이는 범위를 기본 얼굴 피부(턱선 안쪽) + 테두리 선까지로 — 목은 받은 그림 그대로(턱선 자리가 두 그림 같음: 열마다 턱 끝 y 차 0~1px)
 from PIL import Image
-import numpy as np, cv2, sys
+import numpy as np, cv2
 D="/home/user/mabinogi_addon/docs/characters/assets/베르타/"
 B=np.array(Image.open(D+"베르타_최종_전신.png").convert("RGB"))
 K=np.array(Image.open(D+"요청/R24_니트_포트레이트_다시/1_편집할그림.png_65e5538d.png").convert("RGB").resize((1792,2400),Image.LANCZOS))
-y0,y1,x0,x1=300,640,650,1100
 hsv=cv2.cvtColor(B,cv2.COLOR_RGB2HSV); h,s,v=[hsv[...,i].astype(int) for i in range(3)]
-skin=((h<=25)|(h>=170))&(s>=15)&(s<=120)&(v>=150)
-m=np.zeros(B.shape[:2],np.uint8); m[y0:y1,x0:x1]=skin[y0:y1,x0:x1]
-# 목은 옷깃 시작 위까지만
-COL=int(sys.argv[1]) if len(sys.argv)>1 else 560
-m[COL:]=0
-m=cv2.morphologyEx(m,cv2.MORPH_CLOSE,np.ones((9,9),np.uint8))
-n,l,st,_=cv2.connectedComponentsWithStats(m); c=l[470,860]; m=(l==c).astype(np.uint8)
-m=cv2.morphologyEx(m,cv2.MORPH_CLOSE,np.ones((25,25),np.uint8))
-# 구멍(눈·입·눈썹) 채움
+skin=(((h<=25)|(h>=170))&(s>=10)&(s<=130)&(v>=140)).astype(np.uint8); skin[:300]=0; skin[700:]=0
+n,l,st,_=cv2.connectedComponentsWithStats(skin,connectivity=4); m=(l==l[470,860]).astype(np.uint8)
+m=cv2.morphologyEx(m,cv2.MORPH_CLOSE,np.ones((15,15),np.uint8))
 ff=m.copy(); hh,ww=m.shape; mk=np.zeros((hh+2,ww+2),np.uint8); cv2.floodFill(ff,mk,(0,0),1); m=m|(1-ff)
-m=cv2.dilate(m,np.ones((9,9),np.uint8))
-a=cv2.GaussianBlur(m.astype(np.float32),(0,0),5)[...,None]
+m=cv2.dilate(m,np.ones((7,7),np.uint8))        # 턱 테두리 선(약 3px)까지
+a=cv2.GaussianBlur(m.astype(np.float32),(0,0),2.5)[...,None]
 O=(B*a+K*(1-a)).astype(np.uint8)
-Image.fromarray(O).save("r24_face_paste.png")
-c=lambda X:X[y0:y1+60,x0:x1]
-Image.fromarray(np.hstack([c(B),c(K),c(O),np.dstack([c((m*255).astype(np.uint8))]*3)])).save("r24_paste_cmp.png")
+np.save("alpha2.npy",a[...,0]); Image.fromarray(O).save("r24_face_paste2.png")
