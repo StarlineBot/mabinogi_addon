@@ -11,29 +11,41 @@ def chain_clean(im):
     dark=(v<70)&(a>=128)
     zone=(cv2.dilate(gold,np.ones((5,5),np.uint8))>0)&~horn
     nearbg=cv2.dilate((a==0).astype(np.uint8),np.ones((5,5),np.uint8))>0
-    bad=zone&neutral&(v>=70)&~dark&nearbg
+    top=np.zeros(a.shape,bool); top[:int(a.shape[0]*0.4)]=True
+    bad=zone&neutral&(v>=70)&~dark&nearbg&top
     out=im.copy(); out[bad,3]=0
     # 사슬 가장자리 반투명 칸이 회색이면 금색 쪽으로(가까운 금 칸 색)
     return out,int(bad.sum())
 
 
-def chain_tint(im):
+def chain_tint(im, SAT=60, VAL=110, NB=9, KEEP=1.3):
     """사슬 안 연한 회색·흰 칸(사슬 다발 양 끝 등)을 둘레 금색으로 물들임 — 지우면 사슬이 끊기므로 색만 바꿈.
     뿔(큰 회색 덩어리)·보석(빨강) 둘레는 그대로."""
     a=im[...,3]; bgr=im[...,:3].astype(np.float32); hsv=cv2.cvtColor(np.ascontiguousarray(im[...,:3]),cv2.COLOR_BGR2HSV)
     h,s,v=hsv[...,0].astype(int),hsv[...,1].astype(int),hsv[...,2].astype(int)
     gold=((h>=10)&(h<=35)&(s>=70)&(v>=90)&(a>=128))
-    n,l,st,_=cv2.connectedComponentsWithStats(((s<55)&(a>=128)).astype(np.uint8),connectivity=8)
-    big=np.zeros(n,bool); big[1:]=st[1:,4]>400
-    horn=cv2.dilate(big[l].astype(np.uint8),np.ones((3,3),np.uint8))>0
+    neu=((s<55)&(a>=128)).astype(np.uint8)
+    core=cv2.erode(neu,np.ones((5,5),np.uint8))          # 가는 사슬은 깎여 사라지고 뿔 몸통만 남음
+    n,l,st,_=cv2.connectedComponentsWithStats(core,connectivity=8)
+    big=np.zeros(n,bool); big[1:]=st[1:,4]>200
+    horn=(cv2.dilate(big[l].astype(np.uint8),np.ones((7,7),np.uint8))>0)&(neu>0)
     red=cv2.dilate((((h<8)|(h>170))&(s>=120)&(a>=128)).astype(np.uint8),np.ones((9,9),np.uint8))>0
     zone=cv2.dilate(gold.astype(np.uint8),np.ones((7,7),np.uint8))>0
-    nearbg=cv2.dilate((a==0).astype(np.uint8),np.ones((9,9),np.uint8))>0   # 사슬은 바탕 위에 걸림(목걸이·귀걸이·옷은 안 닿음)
-    m=(s<60)&(a>0)&(v>=110)&zone&~horn&~red&nearbg
+    bg0=(a==0).astype(np.uint8)
+    nearbg=cv2.dilate(bg0,np.ones((9,9),np.uint8))>0   # 사슬은 바탕 위에 걸림(목걸이·귀걸이·옷은 안 닿음)
+    rn,rl,rst,_=cv2.connectedComponentsWithStats((((h<8)|(h>170))&(s>=120)&(a>=128)).astype(np.uint8),connectivity=8)
+    jewel=np.zeros(a.shape,np.uint8)
+    if rn>1: jewel[rl==1+int(np.argmax(rst[1:,4]))]=1        # 가장 큰 빨강 = 뿔 보석
+    ornament=cv2.dilate(jewel,np.ones((61,61),np.uint8))>0
+    nearbg|=(cv2.dilate(bg0,np.ones((NB,NB),np.uint8))>0)&~ornament   # 빽빽한 사슬 다발 속 흰 칸까지(보석 장식 둘레는 제외)
+    top=np.zeros(a.shape,bool); top[:int(a.shape[0]*0.4)]=True   # 뿔 장식은 카드 위 40% 안(아래 옷 주름의 금빛 칸 제외)
+    m=(s<SAT)&(a>0)&(v>=VAL)&zone&~horn&~red&nearbg&top
     g=gold.astype(np.float32)
     out=im.copy(); todo=m.copy()
     for k in (5,9,15):
         w=cv2.blur(g,(k,k)); col=cv2.blur(bgr*g[...,None],(k,k))/np.maximum(w,1e-6)[...,None]
         hit=todo&(w>0)
-        out[hit,:3]=np.clip(col[hit],0,255).astype(np.uint8); todo&=~hit
+        c=col[hit]; cv_=np.maximum(c.max(1),1)            # 둘레 금색 밝기
+        sc=np.minimum(v[hit]/cv_, KEEP)[:,None]             # 반짝임은 '밝은 금색'으로 남김(흰색만 금빛으로)
+        out[hit,:3]=np.clip(c*np.maximum(sc,1.0),0,255).astype(np.uint8); todo&=~hit
     return out,int(m.sum())
