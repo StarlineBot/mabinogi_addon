@@ -57,6 +57,11 @@ def _src(folder: str, index: int, src=None) -> np.ndarray:
     return image
 
 
+def _body(src) -> int:
+    """입 다문 몸 장 번호 — 착장 원본이 기본(8번)과 다르면 TALK_OVERRIDE['body']."""
+    return TALK_OVERRIDE.get(src, {}).get("body", TALK_BODY)
+
+
 def _talk_table(src) -> tuple[dict, dict]:
     """(입 합성 장, 고르기 장) — 착장 원본이 기본 옷과 다른 장만 바꿈(TALK_OVERRIDE)."""
     over = TALK_OVERRIDE.get(src, {})
@@ -71,7 +76,7 @@ def _sources(src) -> dict[str, list[tuple[str, np.ndarray]]]:
     for part, (folder, _ref) in enumerate(GRIMOIRE):
         out[f"grimoire{part}"] = [(f"motion_grimoire_{part * 30 + i}", _src(folder, i, src)) for i in range(30)]
     mouth, pick = _talk_table(src)
-    talk = sorted({TALK_BODY, *mouth.values(), *pick.values()})
+    talk = sorted({_body(src), *mouth.values(), *pick.values()})
     out["talk"] = [(f"@talk{i}", _src(TALK, i, src)) for i in talk]
     return out
 
@@ -95,7 +100,7 @@ def frames(src=None, colors: bool = False) -> dict[str, np.ndarray]:
     out: dict[str, np.ndarray] = {n: im for k, items in sources.items() if k != "talk" for n, im in items}
     talk = {int(n[5:]): im for n, im in sources["talk"]}
     mouth, pick = _talk_table(src or SRC)
-    body = talk[TALK_BODY]
+    body = talk[_body(src or SRC)]
     out["talk_base_0"] = body
     out["talk_blink_0"] = body   # 말하며 깜빡이는 장 없음 — base 그대로(Starline·다래와 같음)
     for key, index in mouth.items():
@@ -167,11 +172,17 @@ LAB_OUT = OUT / "outfits" / "lab"
 # 착장 원본에서 기본 옷과 다른 말하기 장(원본 폴더 → {이름: 장 번호}). 연구실 차림: 11번은 눈을 감아 눈 줄 맞춤이 12px 틀림 →
 # 큰 입은 눈 뜬 15번, 13번은 오른쪽 머리끝이 발 높이까지 내려와 발 띠가 9px 옆으로 잡힘 → 강조·알림은 검지 세운 20번(발 같음)
 TALK_OVERRIDE = {LAB_SRC: {"m2": 15, "emph": 20, "alert": 20}}
+# 착장 '빨간 원피스'(♥150, 기획 12-10 L30~L42 — 연구실 차림과 같은 폴더 구성·상자·배율, 굽 밑창 때문에 틀만 아래로 4px 큼):
+# 말하기 영상이 7번부터 입을 벌려 몸 장 8번은 동그랗게 벌린 입 → 입 다문 6번을 몸으로. 입 21·11, 고르는 장은 기본 그대로 맞음
+RED_SRC = ASSETS / "레나" / "의상" / "빨간 원피스" / "원본크기"
+RED_OUT = OUT / "outfits" / "red_dress"
+TALK_OVERRIDE[RED_SRC] = {"body": 6}
 
 
 def main() -> None:
     build()
     build(LAB_SRC, LAB_OUT, {"card.png"}, colors=True, label="레나 연구실 차림")
+    build(RED_SRC, RED_OUT, {"card.png"}, colors=True, label="레나 빨간 원피스")
 
 
 if __name__ == "__main__":

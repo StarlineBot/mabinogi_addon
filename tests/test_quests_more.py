@@ -20,7 +20,7 @@ TARGETS = {("시엘", 50): 5, ("시엘", 150): 10, ("이안", 50): 2, ("이안",
 NEW = [("시엘", 50), ("시엘", 150), ("이안", 50), ("이안", 150), ("아리아", 50), ("아리아", 150),
        ("레나", 50), ("레나", 150), ("다래", 150)]
 KEY = {roster.folder(c): c.key for c in roster.playable()}
-VIDEO150 = {"다래", "이안"}   # 150 옷이 영상판 한 벌(다래 하얀 오프숄더·이안 길드 고위 정복 12-10) — 150 퀘스트 열림
+VIDEO150 = {"다래", "이안", "레나"}   # 150 옷이 영상판 한 벌(다래 하얀 오프숄더·이안 길드 고위 정복·레나 빨간 원피스 12-10) — 150 퀘스트 열림
 
 
 @pytest.fixture
@@ -200,7 +200,7 @@ def test_controller_siel_corner_30_minutes_is_one_count(app, cfg, monkeypatch):
         ctrl.shutdown()
 
 
-SHEET150 = ["레나", "아리아"]   # 150 옷이 예전 시트판(frames.json 없음) — 다래·이안은 12-10 영상판(VIDEO150)
+SHEET150 = ["아리아"]   # 150 옷이 예전 시트판(frames.json 없음) — 다래·이안·레나는 12-10 영상판(VIDEO150)
 
 
 @pytest.mark.parametrize("folder", SHEET150 + ["시엘"])

@@ -1,5 +1,5 @@
 """프레임표 v2 착장 펫 SD(기획 11-26, docs/characters/새옷_전체프레임_한번에.md) — 호감도 50 레나 '연구실 차림'(lab)·다래 '프릴 잠옷 원피스'
-(프릴 잠옷은 11-30부터 영상판 — tests/test_dare_video), 호감도 100 이안 '길드 고위 정복'(12-10부터 영상판)·아리아 '가벼운 여름 드레스'·다래 '하얀 오프숄더'(12-10부터 영상판)·레나 '빨간 원피스'.
+(프릴 잠옷은 11-30부터 영상판 — tests/test_dare_video), 호감도 100 이안 '길드 고위 정복'(12-10부터 영상판)·아리아 '가벼운 여름 드레스'·다래 '하얀 오프숄더'(12-10부터 영상판)·레나 '빨간 원피스'(12-10부터 영상판).
 
 프레임표 v2(3×4) + 바뀐 옷, 칸마다 머리(위 42%) 맞춤. 기본 캐릭터와 같은 프레임 이름 전부 + 모션 2개(8장씩).
 """
@@ -24,7 +24,6 @@ def _base(char):
     return SHEET_BASE.get(char, CHARS / char)
 OUTFITS = {   # (캐릭터, 옷) → (펫 프로필, 모션 이름 두 개, 색 기준)
     ("아리아", "summer_dress"): (br.ARIA_SHEET, ("motion_water", "motion_wreath"), "stand_0"),
-    ("레나", "red_dress"): (br.LENA_SHEET, ("motion_grimoire", "motion_float_sit"), "stand_0"),
 }
 HAT = {("아리아", "summer_dress")}   # 밀짚모자 — 머리 실루엣 대신 '서 있기 대비 키 비율 = 기본 같은 장 ±6%'(전체 다시 그림 11-26)
 
@@ -153,11 +152,6 @@ def test_walk_height_range_within_two_percent(char, outfit):
         base = [_read(_base(char) / f"walk_{i}.png").shape[0] for i in range(8)]
         assert all(abs((h / stand) / (b / base_stand) - 1) <= 0.02 for h, b in zip(heights, base)), (heights, base)
         assert abs(float(np.median(heights)) / stand - float(np.median(base)) / base_stand) <= 0.01
-        return
-    if outfit == "red_dress":
-        # 전체 다시 그림(11-26)은 기본 레나 걷기(286~291)처럼 장마다 오르내림 — 같은 장 기본 키와 1.5% 안이면 크기 튐 아님
-        base = [_read(_base(char) / f"walk_{i}.png").shape[0] for i in range(8)]
-        assert all(abs(h - b) / b <= 0.015 for h, b in zip(heights, base)), (heights, base)
         return
     assert (max(heights) - min(heights)) / min(heights) <= 0.021, heights
 
