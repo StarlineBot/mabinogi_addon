@@ -119,11 +119,21 @@ def _stand_h(directory: Path) -> float:
     return float(value) if isinstance(value, (int, float)) else 0.0
 
 
+def recolored_sources(folder: str, outfit: str = "") -> dict[str, np.ndarray]:
+    """빌드가 머리색을 서 있기에 맞춘 착장(다래 영상판 착장 — build_dare_video colors=True)은 그 맞춘 원본과 비교.
+    머리색 맞춤은 일부러 바꾼 것(하얀 오프숄더 깨기 머리 ΔE 19 → 2, 기획 D27) — 원본과 다름 검사는 장 섞임·번짐을 봄."""
+    if folder != "다래" or not outfit:
+        return {}
+    from scripts import build_dare_video as d
+    src = {"frill_pajama": d.FRILL_SRC, "white_offshoulder": d.WS_SRC}.get(outfit)
+    return d.frames(src, colors=True) if src is not None else {}
+
+
 def source_map(folder: str, outfit: str = "") -> dict[str, Path]:
-    """앱 장 이름 → 기획 원본 파일(빌드 스크립트 표 그대로). Starline·다래·시엘 영상판, 영상판 착장(다래 frill_pajama·레나 lab·아리아 tshirt·이안 vest_tie·시엘 hood_coat)."""
+    """앱 장 이름 → 기획 원본 파일(빌드 스크립트 표 그대로). Starline·다래·시엘 영상판, 영상판 착장(다래 frill_pajama·white_offshoulder·레나 lab·아리아 tshirt·이안 vest_tie·시엘 hood_coat)."""
     if folder == "다래":
         from scripts import build_dare_video as d
-        src = {"frill_pajama": d.FRILL_SRC}.get(outfit, d.SRC)
+        src = {"frill_pajama": d.FRILL_SRC, "white_offshoulder": d.WS_SRC}.get(outfit, d.SRC)
         out = {f"stand_{i}": src / f"stand_{i:02d}.png" for i in range(30)}
         for prefix, (sub, indices, _ref) in d.FOLDERS.items():
             out.update({f"{prefix}_{i}": src / sub / f"{i:02d}.png" for i in indices})
@@ -410,9 +420,10 @@ def check(folder: str, outfit: str = "", source: Path | None = None, base: str |
 
     if source is not None or (folder in ("Starline", "다래", "레나", "아리아", "이안", "시엘") and (not outfit or video_outfit)):
         pairs = source_map(folder, outfit if video_outfit else "")
+        recolored = recolored_sources(folder, outfit if video_outfit else "")
         for name, src in sorted(pairs.items()):
             got = get(name)
-            original = read(src)
+            original = recolored.get(name) if name in recolored else read(src)
             if got is None or original is None:
                 continue
             value, (x, y) = block_diff(got[0], original)

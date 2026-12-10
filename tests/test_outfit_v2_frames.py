@@ -1,5 +1,5 @@
 """프레임표 v2 착장 펫 SD(기획 11-26, docs/characters/새옷_전체프레임_한번에.md) — 호감도 50 레나 '연구실 차림'(lab)·다래 '프릴 잠옷 원피스'
-(프릴 잠옷은 11-30부터 영상판 — tests/test_dare_video), 호감도 100 이안 '길드 고위 정복'·아리아 '가벼운 여름 드레스'·다래 '하얀 오프숄더'·레나 '빨간 원피스'.
+(프릴 잠옷은 11-30부터 영상판 — tests/test_dare_video), 호감도 100 이안 '길드 고위 정복'·아리아 '가벼운 여름 드레스'·다래 '하얀 오프숄더'(12-10부터 영상판)·레나 '빨간 원피스'.
 
 프레임표 v2(3×4) + 바뀐 옷, 칸마다 머리(위 42%) 맞춤. 기본 캐릭터와 같은 프레임 이름 전부 + 모션 2개(8장씩).
 """
@@ -14,9 +14,8 @@ from mabinogi_addon.character import brain as br
 from scripts.silhouette import best_scale
 
 CHARS = Path(__file__).resolve().parents[1] / "src/mabinogi_addon/assets/characters"
-# 다래 기본 옷은 영상판(0.60.0) — 착장 비교 기준은 예전 시트 기본 옷(앱 밖 보관)
-SHEET_BASE = {"다래": Path(__file__).resolve().parents[1] / "docs/characters/assets/다래/시트_앱크기",
-              "레나": Path(__file__).resolve().parents[1] / "docs/characters/assets/레나/시트_앱크기",
+# 착장 비교 기준은 예전 시트 기본 옷(앱 밖 보관). 다래 착장은 모두 영상판(프릴 잠옷 11-30·하얀 오프숄더 12-10 — test_dare_video)
+SHEET_BASE = {"레나": Path(__file__).resolve().parents[1] / "docs/characters/assets/레나/시트_앱크기",
               "아리아": Path(__file__).resolve().parents[1] / "docs/characters/assets/아리아/시트_앱크기",
               "이안": Path(__file__).resolve().parents[1] / "docs/characters/assets/이안/시트_앱크기"}
 
@@ -26,7 +25,6 @@ def _base(char):
 OUTFITS = {   # (캐릭터, 옷) → (펫 프로필, 모션 이름 두 개, 색 기준)
     ("이안", "guild_uniform"): (br.IAN_SHEET, ("motion_tidy", ("motion_tea", 6)), "stand_1"),   # 차 6장(조끼와 같음)
     ("아리아", "summer_dress"): (br.ARIA_SHEET, ("motion_water", "motion_wreath"), "stand_0"),
-    ("다래", "white_offshoulder"): (br.DARE_SHEET, ("motion_sheep_doll", "motion_bubbles"), "stand_0"),
     ("레나", "red_dress"): (br.LENA_SHEET, ("motion_grimoire", "motion_float_sit"), "stand_0"),
 }
 HAT = {("아리아", "summer_dress")}   # 밀짚모자 — 머리 실루엣 대신 '서 있기 대비 키 비율 = 기본 같은 장 ±6%'(전체 다시 그림 11-26)
@@ -49,14 +47,9 @@ def _names(folder):
     return {p.stem for p in folder.glob("*.png") if p.stem not in ("card", "frame") and not p.stem.startswith("motion_")}
 
 
-# 머리는 맞지만 자세가 낮아 키만 6% 넘게 다른 칸(렌더 확인 11-26): 다래 sleep_5 엎드림 — 기본 옷 머리카락·꼬리 장식이 더 내려옴(163 vs 176)
-# 다래 오프숄더 sleep_1·wake_3도 같은 까닭(−7.6%, 렌더 확인). 아리아 여름 드레스는 밀짚모자만큼 키가 큼(getup·walk_2 +6~8%).
-HEIGHT_TOL = {("다래", "sleep_5"): 0.08, ("다래", "sleep_1"): 0.08, ("다래", "wake_3"): 0.08,
-              ("다래", "crouch_2"): 0.09}   # 오프숄더 다시 그림(11-26) 쪼그림 끝은 머리 맞춤 1.08(기획 측정)
-# 한 동작 안 배율을 하나로 맞춘 뒤(QA 11-26) 옷 그림 자체의 머리가 그 동작 다른 칸보다 6~9% 큰 칸 — 칸마다 따로 맞추면
-# 동작 안에서 크기가 들쭉날쭉해지므로 이 칸들은 머리 0.90까지(그림 그대로, 렌더 확인)
-HEAD_TOL = {("다래", "white_offshoulder", "sleep_1"): 0.90, ("다래", "white_offshoulder", "sleep_7"): 0.90,
-            ("다래", "white_offshoulder", "wake_3"): 0.90}
+# 아리아 여름 드레스는 밀짚모자만큼 키가 큼(getup·walk_2 +6~8%) — HAT으로 따로 봄.
+HEIGHT_TOL: dict = {}
+HEAD_TOL: dict = {}
 FRAMES = [(c, o, n) for (c, o) in OUTFITS for n in sorted(_names(_base(c)))]
 
 
@@ -73,8 +66,6 @@ def test_outfit_has_every_base_frame_and_motions(char, outfit):
 
 @pytest.mark.parametrize("char,outfit,name", FRAMES, ids=[f"{c}-{o}-{n}" for c, o, n in FRAMES])
 def test_outfit_frame_matches_base_head_and_height(char, outfit, name):
-    if char == "다래" and name.startswith("drag_"):
-        pytest.skip("다래 끌기는 후광 폭으로 맞춤(QA 11-26) — test_dare_drag_halo_width_steady가 봄")
     base, dressed = _read(_base(char) / f"{name}.png"), _read(CHARS / char / "outfits" / outfit / f"{name}.png")
     if (char, outfit) in HAT:   # 모자 옷: 서 있기 대비 키 비율이 기본 같은 장과 ±6%(기획 크기 규칙 11-26)
         mine = dressed.shape[0] / _read(CHARS / char / "outfits" / outfit / "stand_0.png").shape[0]
@@ -144,13 +135,11 @@ def test_one_scale_per_animation_group():
 
 @pytest.mark.parametrize("char,outfit", list(OUTFITS))
 def test_drag_and_pet_height_close_to_base_range(char, outfit):
-    """QA 11-26 다래 오프숄더 잡아 들기 크기 들쭉날쭉: 끌기·쓰다듬기 키 범위 ≤ 2.5%(기본 캐릭터가 더 크면 그만큼)."""
+    """QA 11-26 잡아 들기 크기 들쭉날쭉: 끌기·쓰다듬기 키 범위 ≤ 2.5%(기본 캐릭터가 더 크면 그만큼)."""
     def spread(folder, prefix):
         hs = [_read(p).shape[0] for p in folder.glob(f"{prefix}_*.png")]
         return (max(hs) - min(hs)) / min(hs)
     for prefix in ("drag", "pet"):
-        if char == "다래" and (prefix == "drag" or outfit == "white_offshoulder"):
-            continue   # 키는 자세(다리 폄·머리 기울임)로 달라 — 후광 폭으로 봄(test_dare_drag_halo_width_steady)
         allowed = max(0.025, spread(_base(char), prefix) + 0.005)
         assert spread(CHARS / char / "outfits" / outfit, prefix) <= allowed, prefix
 
@@ -172,43 +161,6 @@ def test_walk_height_range_within_two_percent(char, outfit):
         assert all(abs(h - b) / b <= 0.015 for h, b in zip(heights, base)), (heights, base)
         return
     assert (max(heights) - min(heights)) / min(heights) <= 0.021, heights
-
-
-@pytest.mark.parametrize("outfit", ["white_offshoulder"])
-def test_dare_pet_halo_width_steady(outfit):
-    """다래 오프숄더(다시 그림) 쓰다듬기 크기: 후광 폭 범위 ≤ 3% — 키가 자세로 285~301이라 후광으로 봄.
-    (잠옷·기본 다래는 쓰다듬는 손이 후광을 가리는 칸이 있어 이 측정이 안 맞음)"""
-    from scripts.build_outfit_frames import halo_width
-    widths = [halo_width(_read(CHARS / "다래" / "outfits" / outfit / f"pet_{i}.png")) for i in range(6)]
-    assert (max(widths) - min(widths)) / min(widths) <= 0.03, widths
-
-
-@pytest.mark.parametrize("outfit", ["white_offshoulder"])   # 프릴 잠옷은 영상판(기본 옷 영상과 같은 장, test_dare_video)
-def test_dare_drag_halo_width_steady(outfit):
-    """QA 11-26 다래 오프숄더 잡아 들기 크기 들쭉날쭉(후광 폭 142→163): 끌기 묶음 안 후광 폭 범위 ≤ 3%,
-    후광 폭 ÷ 서 있기 후광 폭이 기본 다래 같은 칸과 ±3%."""
-    from scripts.build_outfit_frames import halo_width
-    base, dressed = _base("다래"), CHARS / "다래" / "outfits" / outfit
-    widths = [halo_width(_read(dressed / f"drag_{i}.png")) for i in range(4)]
-    assert (max(widths) - min(widths)) / min(widths) <= 0.03, widths
-    for i, w in enumerate(widths):
-        mine = w / halo_width(_read(dressed / "stand_0.png"))
-        ref = halo_width(_read(base / f"drag_{i}.png")) / halo_width(_read(base / "stand_0.png"))
-        assert abs(mine / ref - 1) <= 0.03, (i, mine, ref)
-
-
-def test_dare_offshoulder_drag_body_width_close_to_base():
-    """QA 11-26 오프숄더 잡을 때 몸이 커지는 칸(drag_0 다른 자세) → drag_1로 대신: 몸통 폭(키 40~70%) 180/180/184/192.
-    drag_3은 치마가 더 퍼진 그림이라 192 — 범위 6.7%(기본 다래 2.5%), 전 drag_0 198이 있던 때(10%)보다 줄어든 값으로 고정."""
-    def body(frame):
-        h = frame.shape[0]
-        xs = np.where((frame[round(h * 0.4):round(h * 0.7), :, 3] > 128).any(axis=0))[0]
-        return xs.max() - xs.min() + 1
-
-    def spread(folder):
-        ws = [body(_read(folder / f"drag_{i}.png")) for i in range(4)]
-        return (max(ws) - min(ws)) / min(ws)
-    assert spread(CHARS / "다래" / "outfits" / "white_offshoulder") <= spread(_base("다래")) + 0.045
 
 
 def test_ian_guild_coat_has_one_front_gold_line_and_drag_uses_two_drawings():

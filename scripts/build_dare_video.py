@@ -266,11 +266,15 @@ def build(src=None, out=None, keep=KEEP, colors: bool = False, label: str = "다
 # 착장 '프릴 잠옷 원피스'(기획 11-30, 사용자 '기존 애니메이션을 옷만 바꿔'): 기본 옷 영상과 같은 폴더 구조·틀·인물 자리 → 같은 규칙으로
 FRILL_SRC = ASSETS / "다래" / "의상" / "프릴 잠옷 원피스" / "원본크기"
 FRILL_OUT = OUT / "outfits" / "frill_pajama"
+# 착장 '하얀 오프숄더 프릴 원피스'(♥150, 기획 12-10 D27 — 기본 옷과 같은 상자·배율·틀). colors: 깨기 머리 잿빛(Flow) → 서 있기 머리색으로
+WS_SRC = ASSETS / "다래" / "의상" / "하얀 오프숄더 프릴 원피스" / "원본크기"
+WS_OUT = OUT / "outfits" / "white_offshoulder"
 
 
 def main() -> None:
     build()
     build(FRILL_SRC, FRILL_OUT, {"card.png"}, colors=True, label="다래 프릴 잠옷")
+    build(WS_SRC, WS_OUT, {"card.png"}, colors=True, label="다래 하얀 오프숄더")
 
 
 if __name__ == "__main__":

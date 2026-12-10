@@ -1,5 +1,5 @@
 """다래 영상판(기획 11-28 — docs/status.md '다래 영상판 원본크기·DEV 넘김'): 원본크기 30장 0.1초, 그리기 배율은 Starline과 같음,
-착장은 예전 시트 그림 그대로."""
+착장(프릴 잠옷·하얀 오프숄더)도 같은 장 이름의 영상판 한 벌."""
 from __future__ import annotations
 
 import os
@@ -8,6 +8,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+import pytest
 
 from mabinogi_addon import image_io
 from mabinogi_addon.character import brain as br
@@ -117,7 +118,7 @@ def test_anchors_put_reference_frames_on_stand_feet():
         got = shape(_read("다래", name), tuple(anchors.get(name, (0, 0))))
         assert abs(got.foot_y - ref.foot_y) <= 1 and abs(got.foot_x - ref.foot_x) <= 1, (name, got.foot_y, got.foot_x)
     # 서 있기 대기 넷 끝 장(기획 12-08 — 서기로 돌아가는 장): 기본·프릴 모두 발 2 저장 px 안(졸다 깸 끝 1.5 ≈ 화면 0.6px)
-    for folder in (DA, DA / "outfits" / "frill_pajama"):
+    for folder in (DA, DA / "outfits" / "frill_pajama", DA / "outfits" / "white_offshoulder"):
         table = json.loads((folder / "anchors.json").read_text(encoding="utf-8"))
         base = shape(image_io.imread(folder / "stand_0.webp", cv2.IMREAD_UNCHANGED), (0, 0))
         for name in ("nod_39", "fidget_39", "stretch_39", "candy_39"):
@@ -128,14 +129,14 @@ def test_anchors_put_reference_frames_on_stand_feet():
 
 
 def test_idle_motions_seam_on_stand_by_body():
-    """서 있기 대기 넷 첫·끝 장이 서기와 윗몸(머리·후광·몸통) 기준 가로 2 저장 px 안(화면 ≈0.8px) — 기본·프릴 모두.
+    """서 있기 대기 넷 첫·끝 장이 서기와 윗몸(머리·후광·몸통) 기준 가로 2 저장 px 안(화면 ≈0.8px) — 기본·프릴·오프숄더 모두.
 
     발 띠 잼은 치마 밑단에 속을 수 있음(12-09 QA 반려 — 프릴 기지개 첫 장이 서기에서 6.5 저장 px 툭 옆으로).
     """
     import json
 
     from scripts.build_dare_video import body_dx
-    for folder in (DA, DA / "outfits" / "frill_pajama"):
+    for folder in (DA, DA / "outfits" / "frill_pajama", DA / "outfits" / "white_offshoulder"):
         table = json.loads((folder / "anchors.json").read_text(encoding="utf-8"))
         stand = image_io.imread(folder / "stand_0.webp", cv2.IMREAD_UNCHANGED)
         for prefix in ("nod", "fidget", "stretch", "candy"):
@@ -207,44 +208,48 @@ def test_lying_down_wakes_standing_then_crouches_again_in_game():
     assert "sleep_up" in seen and seen[seen.index("sleep_up") - 1] == "sleep_loop" and "stand" in seen and "rise" not in seen
 
 
-def test_outfits_keep_sheet_pictures_and_profile():
-    """예전 시트 착장(오프숄더)은 그 옷 폴더 그림만, 예전 크기·시트 프로필·8장 모션."""
+def test_no_sheet_outfit_left_and_offshoulder_quest_opens():
+    """다래 착장은 모두 영상판(프릴 잠옷 11-30·하얀 오프숄더 12-10, 기획 D27) — 시트 그림을 입는 옷 없음, 영상판 프로필.
+    ♥150 퀘스트(옷 white_offshoulder)는 영상판 옷(frames.json standH + card.png)이 생겨 열림."""
     _app()
+    from mabinogi_addon import paths
+    from mabinogi_addon.character import affinity as aff
+    from mabinogi_addon.character import quests
     from mabinogi_addon.ui import pet_window as pw
 
-    assert br.profile_for("다래") is DB and br.profile_for("다래", True) is br.DARE_SHEET
-    assert br.profile_for("이안", True) is br.IAN_SHEET and br.profile_for("이안") is br.IAN
-    assert pw.dressed("다래", "white_offshoulder") and not pw.video_outfit("다래", "white_offshoulder")
-    frames = pw.load_frames("다래", outfit="white_offshoulder")
-    assert isinstance(frames, dict) and not hasattr(frames, "frame_h")   # 예전 기준 키(FRAME_DIR_H)
-    names = {n for f, _t, _l in br.DARE_SHEET.anims.values() for n in f}
-    assert names <= set(frames) and "motion_sheep_doll_7" in frames and "motion_sheep_doll_8" not in frames
-    base = pw.load_frames("다래")
-    assert isinstance(base, pw.LazyFrames) and base.frame_h == 412 and set(base) == _used()
+    assert br.profile_for("다래") is DB and br.profile_for("이안", True) is br.IAN_SHEET and br.profile_for("이안") is br.IAN
+    for folder in (paths.resource_dir() / "characters" / "다래" / "outfits").iterdir():
+        assert pw.video_outfit("다래", folder.name) and not pw.dressed("다래", folder.name), folder.name
+    quest = quests.of("다래", 150)
+    assert quest is not None and quest.outfit == "white_offshoulder" and quests.ready("다래", quest)
+    b = aff.Affinity.load({"rules": 2, "value": 149, "cleared": 3})
+    assert quests.card_text(b, "다래", "다래") == "♥ 149에서 다음 이야기"
 
 
-def test_frill_pajama_is_video_outfit_with_every_base_frame():
-    """기획 11-30(사용자 '기존 애니메이션을 옷만 바꿔'): 프릴 잠옷 = 기본 옷 영상과 같은 장 이름·놓는 규칙의 한 벌.
+@pytest.mark.parametrize("outfit", ["frill_pajama", "white_offshoulder"])
+def test_video_outfit_has_every_base_frame(outfit):
+    """기획 11-30·12-10(사용자 '기존 애니메이션을 옷만 바꿔'): 프릴 잠옷·하얀 오프숄더 = 기본 옷 영상과 같은 장 이름·놓는 규칙의 한 벌.
     기본 다래 장 중 프릴에 없는 것 0(있으면 펫 창이 그 장만 기본 옷 — 동작 중 옷이 바뀜), 예전 시트 장·PNG는 card.png만."""
     _app()
     from mabinogi_addon import paths
     from mabinogi_addon.ui import pet_window as pw
 
     root = paths.resource_dir() / "characters" / "다래"
-    frill = root / "outfits" / "frill_pajama"
-    assert pw.video_outfit("다래", "frill_pajama") and not pw.dressed("다래", "frill_pajama")
+    frill = root / "outfits" / outfit
+    assert pw.video_outfit("다래", outfit) and not pw.dressed("다래", outfit)
     base_names = {p.stem for p in root.glob("*.webp")}
     assert base_names - {p.stem for p in frill.glob("*.webp")} == set()
     assert {p.stem for p in frill.glob("*.webp")} == base_names
     assert sorted(p.name for p in frill.glob("*.png")) == ["card.png"]
-    frames = pw.load_frames("다래", outfit="frill_pajama")
+    frames = pw.load_frames("다래", outfit=outfit)
     assert isinstance(frames, pw.LazyFrames) and frames.frame_h == 412 and set(frames) == _used()
     assert all(frames._paths[n].parent == frill for n in frames._paths)   # 기본 옷 장과 섞지 않음
-    assert br.profile_for("다래", pw.dressed("다래", "frill_pajama")) is DB   # 컨트롤러와 같은 규칙 — 영상판 프로필
+    assert br.profile_for("다래", pw.dressed("다래", outfit)) is DB   # 컨트롤러와 같은 규칙 — 영상판 프로필
 
 
-def test_frill_pajama_hair_matches_stand_and_qa_passes():
-    """동작 폴더마다 머리색을 프릴 서 있기에 맞춤(목표 ΔE < 3), qa_frame_check(틀 끝·이음·원본과 다름) 통과."""
+@pytest.mark.parametrize("outfit", ["frill_pajama", "white_offshoulder"])
+def test_video_outfit_hair_matches_stand_and_qa_passes(outfit):
+    """동작 폴더마다 머리색을 그 옷 서 있기에 맞춤(목표 ΔE < 3), qa_frame_check(틀 끝·이음·원본과 다름) 통과."""
     import cv2
     import numpy as np
 
@@ -253,14 +258,14 @@ def test_frill_pajama_hair_matches_stand_and_qa_passes():
     from scripts.qa_frame_check import check
     from scripts.sheet_colors import report
 
-    frill = d.FRILL_OUT
+    frill = d.OUT / "outfits" / outfit
     read = lambda n: cv2.imdecode(np.fromfile(str(frill / f"{n}.webp"), np.uint8), cv2.IMREAD_UNCHANGED)
     stand = read("stand_0")
     firsts = [f"{k}_{v[1][0]}" for k, v in d.FOLDERS.items()] + ["talk_base_0"]
     for name in firsts:
         delta = report({name: read(name)}, stand, PARTS["다래"])[name][0]
         assert delta is None or delta < 3, (name, delta)
-    assert check("다래", "frill_pajama") == []
+    assert check("다래", outfit) == []
 
 
 def test_lazy_frames_memory_like_starline():
@@ -310,8 +315,8 @@ def test_new_walk_ring_closed_and_height_face_close_to_stand():
 
 
 def test_standing_idles_pick_all_four_and_sheet_outfit_has_none():
-    """서 있기 대기 넷(기획 12-08): 기본·프릴 잠옷(영상판 착장 = 같은 프로필) 서 있다 넷 중 하나를 한 번 → 서기.
-    ♥100 하얀 오프숄더(시트 착장 DARE_SHEET)엔 없음 — 시트 프로필은 대기 동작 없이 그대로."""
+    """서 있기 대기 넷(기획 12-08): 기본·프릴 잠옷·하얀 오프숄더(영상판 착장 = 같은 프로필) 서 있다 넷 중 하나를 한 번 → 서기.
+    하얀 오프숄더도 12-10부터 영상판(같은 프로필). 시트 프로필 DARE_SHEET은 대기 동작 없이 그대로(지금 입는 옷 없음)."""
     assert DB.idle_states == ("nod", "fidget", "stretch", "candy") and DB.idle_laps == (1, 1)
     assert {"nod", "fidget", "stretch", "candy"} <= set(br.STANDING)
     assert br.profile_for("다래", dressed=False) is DB and br.profile_for("다래", dressed=True) is br.DARE_SHEET
@@ -322,7 +327,7 @@ def test_standing_idles_pick_all_four_and_sheet_outfit_has_none():
         b._pick_idle(10.0)
         picked.add(b.state)
     assert {"nod", "fidget", "stretch", "candy"} <= picked, picked
-    frill = DA / "outfits" / "frill_pajama"
-    for state in ("nod", "fidget", "stretch", "candy"):
-        for name in DB.anims[state][0]:
-            assert (frill / f"{name}.webp").is_file(), name
+    for outfit in ("frill_pajama", "white_offshoulder"):
+        for state in ("nod", "fidget", "stretch", "candy"):
+            for name in DB.anims[state][0]:
+                assert (DA / "outfits" / outfit / f"{name}.webp").is_file(), (outfit, name)
