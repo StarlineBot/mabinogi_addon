@@ -1,0 +1,26 @@
+import numpy as np, cv2
+def clean(im):
+    """머리 둘레·머리 가닥 틈의 밝은 회색 점(회색 배경이 남은 것)을 둘레 머리 외곽선 색으로. im BGRA uint8.
+    머리 = 둘레 불투명 칸 대부분이 어두움(밝기<60). 무채색만(배경 회색) — 귀걸이·눈·뿔·피부는 건드리지 않음."""
+    a=im[...,3].astype(np.float32)/255; bgr=im[...,:3].astype(np.int16)
+    lum=bgr.mean(2); b,g,r=bgr[...,0],bgr[...,1],bgr[...,2]
+    neutral=(np.abs(r-b)<14)&(np.abs(g-b)<16)&(np.abs(r-g)<14)
+    opq=(a>=0.5).astype(np.float32); dark=((lum<60)&(a>=0.5)).astype(np.float32)
+    k=np.ones((9,9),np.float32)
+    darkfrac=cv2.filter2D(dark,-1,k)/np.maximum(cv2.filter2D(opq,-1,k),1)
+    skin=((r>g+15)&(lum>100)).astype(np.uint8)
+    nearskin=cv2.dilate(skin,np.ones((9,9),np.uint8))>0
+    hair=(darkfrac>0.55)&~nearskin
+    near=cv2.dilate((a<0.05).astype(np.uint8),np.ones((5,5),np.uint8))>0
+    edge=near&(a>0.05)&hair&neutral&(lum>45)                 # ① 바깥 둘레 회색 점
+    light=((lum>80)&neutral&(a>0.05)).astype(np.uint8)        # ② 가닥 틈 밝은 회색 조각
+    n,l,st,_=cv2.connectedComponentsWithStats(light,connectivity=8)
+    small=np.zeros(n,bool); small[1:]=st[1:,4]<=80
+    hole=small[l]&hair
+    bad=edge|hole
+    known=(a>=0.5)&~bad&(lum<70)
+    out=im.copy(); todo=bad.copy(); rgb=im[...,:3].copy(); rgb[~known]=255
+    for kk in (3,5,9,17):
+        low=cv2.erode(rgb,np.ones((kk,kk),np.uint8)); reach=cv2.dilate(known.astype(np.uint8),np.ones((kk,kk),np.uint8))>0
+        hit=todo&reach; out[hit,:3]=low[hit]; todo&=~hit
+    return out, int(edge.sum()), int(hole.sum())
