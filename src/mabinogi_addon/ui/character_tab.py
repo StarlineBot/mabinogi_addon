@@ -884,7 +884,7 @@ class CharacterTab(QWidget):
         base = root / folder
         where = base / "outfits" / outfit if outfit and (base / "outfits" / outfit).is_dir() else base
         dirs = [where]
-        if folder in egg_stages.SETS and not outfit:   # 베르타 알 단계 세트(지금 호감도 구간)
+        if pw.staged(folder, outfit):   # 베르타 알 단계 세트(지금 호감도 구간 — 카드만 있는 옷도, load_frames와 같은 조건)
             value = self._affinity_of(character).value
             dirs = [*egg_stages.chain(egg_stages.set_dir(folder, value, root)), base]
         elif dressed and folder not in brain_mod.SHEET_PROFILES:   # 시트 그림 착장 — 없는 장은 기본 옷(load_frames와 같게)
@@ -1160,6 +1160,8 @@ class CharacterTab(QWidget):
         card.set_outfit(key)
         self.drawer.open_for(card, animate=False)   # 서랍은 '지금 옷 뺀 두 벌'로 다시
         self.outfit_changed.emit(card.character.key)
+        if self.test_panel.card is card and self.test_panel.isVisible():
+            self._open_test(card, animate=False)   # 모션 보기 목록을 새 옷 그림으로
 
     def preview(self, character: roster.Character) -> None:
         """카드 누름 → 그 캐릭터 인사만 듣기(선택은 그대로). 쓰는 중이 아니면 그 카드에 '이 캐릭터로 적용'(한 번에 하나)."""

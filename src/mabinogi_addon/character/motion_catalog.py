@@ -23,7 +23,7 @@ NAMES = {
     "alert": "알림 말하기", "drag": "끌기", "fall": "떨어지기 착지",
     "crouch": "구석에 앉기", "sit_notice": "앉아서 알아챔", "rise": "일어나기", "sit_doze": "앉아서 졸기", "wake": "앉아 졸다 깨기",
     "sleep": "엎드려 자기·깨기", "getup": "일어나기(시트)",
-    "teleport": "순간이동", "babydash": "새끼 용 빠르게 날기", "fly": "용 변신", "drag_egg": "알 데리고 끌기", "egg_spin": "알 팽이",
+    "teleport": "순간이동", "babydash": "새끼 용 빠르게 날기", "fly": "용 변신", "egg_spin": "알 팽이",
 }
 BY_FOLDER = {("비요른", "watch"): "경계 살피기", ("레나", "tidy"): "옷 정돈 확인"}
 MOTION_NAMES = {   # 호감도 모션 key → 이름
@@ -82,7 +82,9 @@ def entries(folder: str, profile, motion_list: Iterable, has: Callable[[str], bo
     if profile.teleport is not None and ok("tp_out", "tp_in"):
         special.append("teleport")
     if profile.egg:
-        special += [s for s in ("fly", *(() if hatched else ("drag_egg", "egg_spin"))) if ok(s)]
+        special += [s for s in ("fly",) if ok(s)]
+        if not hatched:
+            special.append("egg_spin")   # 알이 혼자 도는 동작(알 그림 — 베르타 프로필 동작 표가 아님)
     special += list(extra)
     for key in special:
         out.append(("특수", key, label(folder, key)))

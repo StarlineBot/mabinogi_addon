@@ -214,9 +214,7 @@ def test_controller_stage_up_unlocks_and_shows_motion(app, tmp_path, monkeypatch
 
 
 def test_creator_motion_buttons_play_now(app, tmp_path, monkeypatch):
-    """기획 11-26: 제작자 '모션 바로 보기' — 지금 캐릭터·옷에 그림이 있는 모션 버튼, 누르면 펫이 바로 한 번(해금 무관)."""
-    from PySide6.QtWidgets import QPushButton
-
+    """기획 11-26: 제작자 '모션 바로 보기' — 지금 캐릭터·옷에 그림이 있는 모션, 고르면 펫이 바로 한 번(해금 무관)."""
     from mabinogi_addon import config
     from mabinogi_addon.ui import character_controller as cc
     from mabinogi_addon.ui import character_tab as ct
@@ -236,13 +234,14 @@ def test_creator_motion_buttons_play_now(app, tmp_path, monkeypatch):
     ctrl.start()
     tab.companion_check = ctrl.companion
     tab.motion_requested.connect(ctrl.preview_motion)
-    tab.menu_pressed(dare, "test")                                # 모션 바로 보기는 시험 칸으로(8-2절)
-    buttons = lambda: [b.text() for b in tab.test_panel._motion_buttons]  # noqa: E731
-    assert buttons() == ["♥ 25 모션", "♥ 75 모션"] and all(b.isEnabled() for b in tab.test_panel._motion_buttons)
+    tab.menu_pressed(dare, "test")                                # 모션 보기는 시험 칸으로(8-2절)
+    box = tab.test_panel.motion_box
+    keys = [box.itemData(i) for i in range(box.count())]
+    assert {"motion_sheep_doll", "motion_bubbles"} <= set(keys) and box.isEnabled()   # 선택 상자(기획 12-09)
     try:
         brain = ctrl.window.brain
         brain.state, brain._goal = "stand", "roam"
-        next(b for b in tab.test_panel._motion_buttons if b.text() == "♥ 75 모션").click()
+        box.activated.emit(keys.index("motion_bubbles"))          # 사용자가 고름 → 바로 한 번
         assert brain.state == "motion" and brain.motion_key == "motion_bubbles"   # 75 해금 전이어도 바로
     finally:
         ctrl.shutdown()

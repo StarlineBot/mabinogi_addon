@@ -5,8 +5,8 @@
     "tests/test_affinity_quests.py",
     "tests/test_affinity_v2.py",
     "tests/test_aria_video.py",
-    "tests/test_berta_bjorn_quests.py",
     "tests/test_baby_dash.py",
+    "tests/test_berta_bjorn_quests.py",
     "tests/test_berta_video.py",
     "tests/test_bjorn_affinity.py",
     "tests/test_bjorn_video.py",
@@ -18,6 +18,7 @@
     "tests/test_ian_video.py",
     "tests/test_idle_variants_1208.py",
     "tests/test_lena_video.py",
+    "tests/test_motion_preview.py",
     "tests/test_navigation.py",
     "tests/test_outfit_v2_frames.py",
     "tests/test_overlay_capture.py",
@@ -117,9 +118,10 @@
         "tests/test_bjorn_affinity.py",
         "tests/test_bjorn_video.py",
         "tests/test_idle_variants_1208.py",
-        "tests/test_teleport.py"
+        "tests/test_teleport.py",
+        "tests/test_motion_preview.py"
       ],
-      "reason": "quest_click(펫·머리 위 ! ? 누름)·졸 때 쓰다듬기 doze_pet·쓰다듬는 중 대사는 앞 말풍선이 사라진 뒤(12-06) + 베르타 변신: 그때 장 그대로 + 연기(Brain.smoke) → 12장 섬광(≈0.17초)에 바로 날갯짓·서기, 바닥에 닿자마자 연기(12-06 기획) + 쓰다듬기 앞으로 한 번·72장 멈춤 + 바꾼 뒤 연기 2배속(SMOKE_AFTER_SPEED, 끝 ≈1.5초) + 용 발이 바닥에 닿으면 펑(wing_feet), 펑 뒤 서기는 바닥에·연기는 착지 자리(smoke_offset) + 베르타 쓰다듬기 R10-3: 0→94 앞으로만 반복, 손 떼면 그 회차 94까지 → 서기(pet_finish, 12-06) + 베르타 앉아서 알 쓰다듬기 대기(R18·R18-2, 12-06): eggpet_go(알이 영상 알 자리로) → eggpet(반복 구간 합 6초 이상, egg_pet_loop) → eggrise → 서기 + ♥300 알 없이 앉아 쉬기(R18-0·R18-0-2, 12-07): 알 기다림 없이 바로 eggpet, 새끼 용 그대로 + ♥100 금감 쓰다듬기 반복을 홀수 장까지 한 바퀴 1.75초(eggPetLoop [49,72,1,1.75] — egg_pet_times, QA 12-07) + 베르타 재채기 R19 드문 동작(rare_extra sneeze, ♥300도, 말풍선 없음 — 12-07) + 호감도 문턱 프로필(warm_anims·warm_idle·warmed, Brain.set_warm — 쓰다듬기·대기 중이면 끝난 뒤 바꿈) · 비요른 쓰다듬기 표 B9/B9-2(12-07, 노출 전) · 비요른 영상판 프로필 BJORN(12-07): 팔짱 24~40 두 번·기지개 대기, 끌기 0~62 빠르게 → 64~82, 앉기 48~68 왕복, ♥200 쓰다듬기 B9-2(warm_anims) · 비요른 걷기 반복 18~46(팔 한 주기 — 0~94는 이음에서 팔 두 번, QA 12-07) · Starline 옷매무새 대기 둘(tidy·tidy2, 12-08) · 비요른 대기 경계 살피기·생각 잠기기(watch·think, 기지개와 무작위 — 12-08) · 다래 서 있기 대기 넷(nod·fidget·stretch·candy — 기본·프릴 잠옷, 시트 착장 없음, 12-08) · 레나 tidy·spell·이안 memo·papers·yawn·시엘 behind·wave·아리아 hum 대기(기본·영상판 착장, 시트 착장 없음, 12-08) · 순간이동 뿅(tp_out·tp_in·tp_float, 5~10분, 공중 Starline 둥실·레나 떨어짐 dropped 없음 teleport_air, 12-08 P2)"
+      "reason": "quest_click(펫·머리 위 ! ? 누름)·졸 때 쓰다듬기 doze_pet·쓰다듬는 중 대사는 앞 말풍선이 사라진 뒤(12-06) + 베르타 변신: 그때 장 그대로 + 연기(Brain.smoke) → 12장 섬광(≈0.17초)에 바로 날갯짓·서기, 바닥에 닿자마자 연기(12-06 기획) + 쓰다듬기 앞으로 한 번·72장 멈춤 + 바꾼 뒤 연기 2배속(SMOKE_AFTER_SPEED, 끝 ≈1.5초) + 용 발이 바닥에 닿으면 펑(wing_feet), 펑 뒤 서기는 바닥에·연기는 착지 자리(smoke_offset) + 베르타 쓰다듬기 R10-3: 0→94 앞으로만 반복, 손 떼면 그 회차 94까지 → 서기(pet_finish, 12-06) + 베르타 앉아서 알 쓰다듬기 대기(R18·R18-2, 12-06): eggpet_go(알이 영상 알 자리로) → eggpet(반복 구간 합 6초 이상, egg_pet_loop) → eggrise → 서기 + ♥300 알 없이 앉아 쉬기(R18-0·R18-0-2, 12-07): 알 기다림 없이 바로 eggpet, 새끼 용 그대로 + ♥100 금감 쓰다듬기 반복을 홀수 장까지 한 바퀴 1.75초(eggPetLoop [49,72,1,1.75] — egg_pet_times, QA 12-07) + 베르타 재채기 R19 드문 동작(rare_extra sneeze, ♥300도, 말풍선 없음 — 12-07) + 호감도 문턱 프로필(warm_anims·warm_idle·warmed, Brain.set_warm — 쓰다듬기·대기 중이면 끝난 뒤 바꿈) · 비요른 쓰다듬기 표 B9/B9-2(12-07, 노출 전) · 비요른 영상판 프로필 BJORN(12-07): 팔짱 24~40 두 번·기지개 대기, 끌기 0~62 빠르게 → 64~82, 앉기 48~68 왕복, ♥200 쓰다듬기 B9-2(warm_anims) · 비요른 걷기 반복 18~46(팔 한 주기 — 0~94는 이음에서 팔 두 번, QA 12-07) · Starline 옷매무새 대기 둘(tidy·tidy2, 12-08) · 비요른 대기 경계 살피기·생각 잠기기(watch·think, 기지개와 무작위 — 12-08) · 다래 서 있기 대기 넷(nod·fidget·stretch·candy — 기본·프릴 잠옷, 시트 착장 없음, 12-08) · 레나 tidy·spell·이안 memo·papers·yawn·시엘 behind·wave·아리아 hum 대기(기본·영상판 착장, 시트 착장 없음, 12-08) · 순간이동 뿅(tp_out·tp_in·tp_float, 5~10분, 공중 Starline 둥실·레나 떨어짐 dropped 없음 teleport_air, 12-08 P2) · 제작자 '모션 보기' 고른 동작 바로 재생(Brain.preview — 반복 3번·걷기·떨어짐·순간이동·날기·알 동작, 바쁠 땐 안 함, 12-10)"
     },
     "src/mabinogi_addon/config.py": {
       "tests": [
@@ -170,17 +172,19 @@
         "tests/test_pet_game_lines.py",
         "tests/test_berta_video.py",
         "tests/test_bjorn_affinity.py",
-        "tests/test_berta_bjorn_quests.py"
+        "tests/test_berta_bjorn_quests.py",
+        "tests/test_motion_preview.py"
       ],
-      "reason": "퀘스트 셈 연결 — 에린 밤·밤 10시·졸 때 쓰다듬기·구석 30분(시엘)·앱 켠 날(이안)·쓰다듬기(아리아)·목소리 알림(레나) + 대사 고르기에 호감도 값·♥200 문턱을 펫에(값이 바뀔 때마다, 12-07) · 비요른 ♥200 반응 = 200 구간(값 아님, 12-07) · 퀘스트 하루 제한 퀘스트 값 먼저·egg_pet 칸 셈(12-08) · 대기 동작 클릭 대사(idle_extra_click) 없으면 서서 클릭 대사(다래·레나, 12-08) · _egg_stage_changed도 staged 조건(12-09)"
+      "reason": "퀘스트 셈 연결 — 에린 밤·밤 10시·졸 때 쓰다듬기·구석 30분(시엘)·앱 켠 날(이안)·쓰다듬기(아리아)·목소리 알림(레나) + 대사 고르기에 호감도 값·♥200 문턱을 펫에(값이 바뀔 때마다, 12-07) · 비요른 ♥200 반응 = 200 구간(값 아님, 12-07) · 퀘스트 하루 제한 퀘스트 값 먼저·egg_pet 칸 셈(12-08) · 대기 동작 클릭 대사(idle_extra_click) 없으면 서서 클릭 대사(다래·레나, 12-08) · _egg_stage_changed도 staged 조건(12-09) · 제작자 '모션 보기' 고른 동작 바로 재생(Brain.preview — 반복 3번·걷기·떨어짐·순간이동·날기·알 동작, 바쁠 땐 안 함, 12-10)"
     },
     "src/mabinogi_addon/ui/card_menu.py": {
       "tests": [
         "tests/test_card_menu.py",
         "tests/test_character.py",
-        "tests/test_affinity_motions.py"
+        "tests/test_affinity_motions.py",
+        "tests/test_motion_preview.py"
       ],
-      "reason": "카드 메뉴 버튼 줄·추억·시험(맞추기 표·그림 50/150 보기·되돌리기·호감도·모션 바로 보기)·부탁 말풍선 · 부탁 말풍선 진행 목록 여러 줄(12-08)"
+      "reason": "카드 메뉴 버튼 줄·추억·시험(맞추기 표·그림 50/150 보기·되돌리기·호감도·모션 바로 보기)·부탁 말풍선 · 부탁 말풍선 진행 목록 여러 줄(12-08) · 제작자 '모션 보기' 고른 동작 바로 재생(Brain.preview — 반복 3번·걷기·떨어짐·순간이동·날기·알 동작, 바쁠 땐 안 함, 12-10)"
     },
     "src/mabinogi_addon/ui/character_tab.py": {
       "tests": [
@@ -190,9 +194,10 @@
         "tests/test_character_tab_layout.py",
         "tests/test_affinity_quests.py",
         "tests/test_navigation.py",
-        "tests/test_berta_video.py"
+        "tests/test_berta_video.py",
+        "tests/test_motion_preview.py"
       ],
-      "reason": "카드 ! ? 표시, 호버 0.3초 메뉴(서랍은 옷장으로만), 칸 하나씩, 시험·되돌리기 · AffinityEditor 구간 수만큼만 버튼(비요른 300 두 번, 12-09 QA)"
+      "reason": "카드 ! ? 표시, 호버 0.3초 메뉴(서랍은 옷장으로만), 칸 하나씩, 시험·되돌리기 · AffinityEditor 구간 수만큼만 버튼(비요른 300 두 번, 12-09 QA) · 제작자 '모션 보기' 고른 동작 바로 재생(Brain.preview — 반복 3번·걷기·떨어짐·순간이동·날기·알 동작, 바쁠 땐 안 함, 12-10)"
     },
     "src/mabinogi_addon/ui/main_window.py": {
       "tests": [
@@ -322,9 +327,10 @@
     "src/mabinogi_addon/character/egg.py": {
       "tests": [
         "tests/test_baby_dash.py",
-        "tests/test_berta_video.py"
+        "tests/test_berta_video.py",
+        "tests/test_motion_preview.py"
       ],
-      "reason": "베르타(숨김 캐릭터) 따라다니는 알 — 따라 뛰기·혼자 돌아다니기·팽이·끌기/용 동안 숨김·펑에서 다시 나타남·단계 세트별 뜀 고리(Egg.hop, eggHop) + 연기 동안 숨김·서기에서 다시(12-06) + 앉아서 알 쓰다듬기: eggpet_go 때 발치 오른쪽으로 통통 와서 오른쪽 보고 멈춤(settled_at), eggpet·eggrise 동안 숨김(12-06) · 알 누르기(톡톡)·쓰다듬기(문지르는 동안 살랑, 끝까지 egg_pet_done) — 숨김·부화 뒤 없음(12-08) · 새끼 용 빠르게 날기 N4(모니터 가운데 반대쪽으로 화면 밖 → 1~2초 → 베르타 쪽 끝에서 같은 방향으로 더 빠르게 곁 자리로, 서 있기 중만, 12-08)"
+      "reason": "베르타(숨김 캐릭터) 따라다니는 알 — 따라 뛰기·혼자 돌아다니기·팽이·끌기/용 동안 숨김·펑에서 다시 나타남·단계 세트별 뜀 고리(Egg.hop, eggHop) + 연기 동안 숨김·서기에서 다시(12-06) + 앉아서 알 쓰다듬기: eggpet_go 때 발치 오른쪽으로 통통 와서 오른쪽 보고 멈춤(settled_at), eggpet·eggrise 동안 숨김(12-06) · 알 누르기(톡톡)·쓰다듬기(문지르는 동안 살랑, 끝까지 egg_pet_done) — 숨김·부화 뒤 없음(12-08) · 새끼 용 빠르게 날기 N4(모니터 가운데 반대쪽으로 화면 밖 → 1~2초 → 베르타 쪽 끝에서 같은 방향으로 더 빠르게 곁 자리로, 서 있기 중만, 12-08) · 제작자 '모션 보기' 고른 동작 바로 재생(Brain.preview — 반복 3번·걷기·떨어짐·순간이동·날기·알 동작, 바쁠 땐 안 함, 12-10)"
     },
     "scripts/build_dare_video.py": {
       "tests": [
@@ -456,6 +462,13 @@
         "tests/test_berta_video.py"
       ],
       "reason": "시엘 니트 머플러 카드 — 초록 배경 cut_green(가장자리 둘레 색·청록 띠 없앰)·눈 맞춤 0.56(12-09) · clean_hair(머리 둘레·틈 회색 점, 기획 12-10 R24) · chain_cut(12-10)"
+    },
+    "src/mabinogi_addon/character/motion_catalog.py": {
+      "tests": [
+        "tests/test_affinity_motions.py",
+        "tests/test_motion_preview.py"
+      ],
+      "reason": "제작자 '모션 보기' 목록(무리·이름·알 동작, 12-10)"
     }
   }
 }

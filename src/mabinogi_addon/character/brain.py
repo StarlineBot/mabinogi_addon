@@ -114,6 +114,14 @@ ANIMS: dict[str, tuple[tuple[str, ...], tuple[float, ...], bool]] = {
 TYPE_SECONDS = 0.07        # 말풍선 글자 한 자가 나오는 시간(창이 같은 값으로 한 글자씩 보여 줌)
 READ_GAP = 0.6             # 앞 말풍선이 사라진 뒤 짧은 틈 — 그 전엔 다음 쓰다듬기 대사로 덮지 않음(QA 11-28, 사용자 12-06)
 TALKING = ("talk", "talk_think", "talk_happy", "talk_end")
+# 제작자 '모션 보기'(기획 12-09): 한 항목 = 이 상태들 그림을 차례로(있는 것만), 반복 상태는 PREVIEW_LOOPS번
+PREVIEW_CHAIN = {"pet": ("pet_in", "pet_loop", "pet_out"), "talk": ("talk", "talk_end"), "drag": ("drag_in", "drag"),
+                 "crouch": ("crouch", "sit_loop"), "sit_doze": ("sit_drowsy", "sit_doze"),
+                 "sleep": ("sleep_down", "sleep_loop", "sleep_up"), "sidesit": ("sidesit", "sidesit_loop", "sidesit_rise")}
+PREVIEW_LOOPS = 3
+PREVIEW_LONG = 4.0      # 한 바퀴가 이보다 긴 반복(아리아 말하기 14초 등)은 한 번만
+PREVIEW_WALK = 160.0    # 걷기 보기 — 이만큼(논리 px) 걷고 섬
+PREVIEW_DROP = 220.0    # 떨어지기·용 변신 보기 — 바닥 위 이 높이에서 시작
 # 새 말하기(사용자 11-24 '말할 때 모션이 어색' — docs/character-pet-spec.md '말하기 모션 어색함'):
 # 서 있기 → 사이(0.2초) → 입만 바꾸기(m1·m2·m1·base 0.2초씩, m2 때 1px 끄덕임) → 강조(한 문장 최대 1번) → base → 사이 → 서 있기.
 # 그림은 늘 바로 바뀜(예전 덮기 전환은 포즈가 다른 두 그림이 겹쳐 잔상 — 사용자 11-24, QA ghost_survey로 없앰).
@@ -845,6 +853,7 @@ class Brain:
     motion_weights: dict = field(default_factory=dict)   # key → 고를 무게(새로 열린 것 2배)
     _motion_seq: tuple = ()                              # 지금 하는 모션 (프레임, 초) 순서
     motion_key: str | None = None
+    preview_key: str | None = None   # 제작자 '모션 보기'로 재생 중인 키(motion 상태로 장만 돌릴 때 — 알 숨김 판단에 씀)
     _queued_motion: str | None = None
     _float_since: float = 0.0                            # 앉아 떠 있기 시작(레나)
     _float_from: float = 0.0                             # 일어나기 시작 때 떠 있던 높이                    # 구간 오름 대사를 말하는 중 → 끝나고 서면 바로
@@ -1144,10 +1153,76 @@ class Brain:
                 or self.state not in ("stand", "motion", *self.profile.idle_states) or self.state in IDLE_SIT):
             return False
         self._motion_seq = motion.sequence(self.rng)
-        self.motion_key = key
+        self.motion_key, self.preview_key = key, None
         length = sum(d for _n, d in self._motion_seq)
         self._target = None
         self._next_walk = max(self._next_walk, now + length + 1.0)   # 끝까지 하고 걷기
+        self._next_extra = max(self._next_extra, now + length + 1.0)
+        self._go("motion", now)
+        return True
+
+    def preview(self, key: str, now: float) -> bool:
+        """제작자 '모션 보기'(기획 12-09 — character/motion_catalog 키): 지금 자리에서 그 동작을 한 번 보여 줌.
+        보통 동작은 그림 장만 차례로(motion 상태 — 반복 동작은 PREVIEW_LOOPS번), 실제 움직임이 있는 것은 진짜 흐름으로:
+        걷기는 몇 걸음, 떨어지기는 공중에서 떨어져 착지, 용 변신은 공중에서 변신해 내려옴, 순간이동·새끼 용 날기·알 팽이·
+        앉아서 알 쓰다듬기는 평소처럼 바로 시작. 끌기·떨어지는 중·순간이동 중이면 안 함."""
+        if self._dragging or self.state in (*TELEPORTING, "fall", "fly", "fly_loop", "poof"):
+            return False
+        anims, x = self.profile.anims, self.pos[0]
+        if key.startswith("motion_"):
+            return self.play_motion(key, now)
+        self._target, self._goal = None, "roam"
+        self._next_walk = max(self._next_walk, now + 1.0)
+        if key == "walk":
+            side = -1.0 if x > (self.floor.left + self.floor.right) / 2 else 1.0   # 넓은 쪽으로
+            self._walk_to((self.floor.clamp_x(x + side * PREVIEW_WALK), self.floor.y), now)
+            self._speed = self.profile.walk_speed
+            return True
+        if key in ("fall", "fly"):
+            if key == "fly" and "fly" not in anims:
+                return False
+            self.pos = (x, self.floor.y - PREVIEW_DROP)
+            if key == "fall":
+                self._vy, self._tp_fall = 0.0, True   # 대사 없이(제작자 확인용)
+                self._go("fall", now)
+            else:
+                self._transform("fly", now)
+            return True
+        if key == "teleport":
+            if self.profile.teleport is None:
+                return False
+            self._go("stand", now)
+            self._start_teleport(now)
+            return True
+        egg = self.egg
+        if key in ("babydash", "egg_spin", "eggpet") and egg is None:
+            return False
+        if key == "babydash":
+            if not egg.can_dash:
+                return False
+            egg._next_dash, egg._next_wander = now, max(egg._next_wander, now + 5.0)
+            self._go("stand", now)
+            return True
+        if key == "egg_spin":
+            egg._next_spin, egg._next_wander = now, max(egg._next_wander, now + 5.0)
+            self._go("stand", now)
+            return True
+        if key == "eggpet":
+            self._go("stand", now)
+            self._start_egg_pet(now)
+            return True
+        seq: list[tuple[str, float]] = []
+        for state in PREVIEW_CHAIN.get(key, (key,)):
+            if state not in anims:
+                continue
+            frames, times, loop = self._anim(state)
+            seq += list(zip(frames, times)) * (PREVIEW_LOOPS if loop and sum(times) <= PREVIEW_LONG else 1)
+        if not seq:
+            return False
+        self._motion_seq = seq
+        self.motion_key, self.preview_key = None, key
+        length = sum(d for _n, d in seq)
+        self._next_walk = max(self._next_walk, now + length + 1.0)
         self._next_extra = max(self._next_extra, now + length + 1.0)
         self._go("motion", now)
         return True
