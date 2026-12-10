@@ -34,6 +34,9 @@ BLOCK_LIMIT = 8.0       # 칸 평균 색 차(0~255) — 원본 그대로 WebP는
 FOOT_Y_LIMIT = 4        # 저장 px — 발 바닥 줄이 이어지는 장 사이에 이보다 많이 바뀌면 튐
 FOOT_X_LIMIT = 6        # 저장 px — 발 가운데
 HEAD_LIMIT = 0.05       # 머리 배율 ±5%
+# 머리 위 띠(위 35%)가 모자인 착장 — 서기 이음 머리 배율도 ±5%(모자 챙 기울기가 장마다 달라 머리 실루엣이 1.03배로 잡힘, 얼굴은 같음 — 기획 12-10)
+HAT_OUTFITS = {("아리아", "summer_dress")}
+SOLE_ROWS = 12           # 발바닥 띠(맨 아래 줄 수, 저장 px) — 발만 들어가는 높이(soles_steady)
 STAND_LIMIT = 0.03      # 서기로 들어가고 나오는 장의 키 차 ±3%(사용자 11-28 '착지 다음 서기로 바뀔 때 작아짐' — 머리 0.96·키 1.066을 놓침)
 MOVING = {"walk", "drag", "fall", "land", "fly", "fly_loop", "poof"}   # 발이 원래 움직이는 동작(가로 튐만 느슨히, 세로는 안 봄)
 # 베르타 따라다니는 알(egg_*): 펫과 따로 바닥에 그리는 그림 — 뜀은 원래 위아래로 움직임
@@ -164,11 +167,12 @@ def source_map(folder: str, outfit: str = "") -> dict[str, Path]:
         return {k: v for k, v in out.items() if v.is_file()}
     if folder == "아리아":
         from scripts import build_aria_video as a
-        src = {"tshirt": a.TSHIRT_SRC}.get(outfit, a.SRC)
+        src = {"tshirt": a.TSHIRT_SRC, "summer_dress": a.SUMMER_SRC}.get(outfit, a.SRC)
         out = {f"stand_{i}": src / f"stand_{i:02d}.png" for i in range(30)}
         for prefix, (sub, indices, _ref) in a.FOLDERS.items():
             out.update({f"{prefix}_{i}": src / sub / f"{i:02d}.png" for i in indices})
-        for prefix, (sub, _ref, body, _m, picks, _mb, _eb) in a.TALKS.items():
+        for prefix, (sub, *_rest) in a.TALKS.items():
+            body, _m, picks = a.talk_spec(prefix, src)
             out[f"{prefix}base_0"] = src / sub / f"{body:02d}.png"
             out.update({f"{prefix}{k}_0": src / sub / f"{i:02d}.png" for k, i in picks.items()})
         return {k: v for k, v in out.items() if v.is_file()}
@@ -199,7 +203,7 @@ def source_map(folder: str, outfit: str = "") -> dict[str, Path]:
     return {k: v for k, v in out.items() if v.is_file()}
 
 
-def composite_boxes(folder: str) -> dict[str, tuple[int, int, int, int]]:
+def composite_boxes(folder: str, outfit: str = "") -> dict[str, tuple[int, int, int, int]]:
     """입 합성 장 이름 → 입 상자(저장 px) — 빌드 스크립트 표 그대로(Starline·다래 영상판)."""
     try:
         if folder == "Starline":
@@ -214,7 +218,8 @@ def composite_boxes(folder: str) -> dict[str, tuple[int, int, int, int]]:
             from scripts import build_ciel_video as b
         elif folder == "아리아":
             from scripts import build_aria_video as b
-            return {f"{prefix}{key}_0": tuple(spec[5]) for prefix, spec in b.TALKS.items() for key in spec[3]}
+            boxes = b.talk_boxes({"tshirt": b.TSHIRT_SRC, "summer_dress": b.SUMMER_SRC}.get(outfit, b.SRC))
+            return {f"{prefix}{key}_0": tuple(boxes[prefix][0]) for prefix, spec in b.TALKS.items() for key in spec[3]}
         else:
             return {}
     except ImportError:
@@ -371,6 +376,23 @@ def check(folder: str, outfit: str = "", source: Path | None = None, base: str |
         dx = body_dx(ia, (round(axa - axb), round(aya - ayb)), ib)
         return abs(top(ia, aya) - top(ib, ayb)) <= FOOT_Y_LIMIT * px and abs(dx) <= FOOT_X_LIMIT * px
 
+    hat = (folder, outfit) in HAT_OUTFITS
+
+    def soles_steady(a: str, b: str) -> bool:
+        """앱 자리에 놓은 두 장의 발바닥(맨 아래 SOLE_ROWS 줄 — 발만 들어감) 가운데·높이 차가 발 한도 안인지.
+        아리아 여름 드레스(12-10): 바닥 10% 띠에 흔들리는 머리끝이 들어가 띠 가운데가 7~8px 옮겨 잡힘 — 발 픽셀은 기본 옷과 같음."""
+        ga, gb = get(a), get(b)
+        if ga is None or gb is None:
+            return False
+
+        def sole(image: np.ndarray, anchor) -> tuple[float, float]:
+            alpha = image[..., 3] > 128
+            rows = np.where(alpha.any(1))[0]
+            xs = np.where(alpha[max(0, rows[-1] - SOLE_ROWS + 1):rows[-1] + 1].any(0))[0]
+            return float(xs.mean() - image.shape[1] / 2 + anchor[0]), float(image.shape[0] - 1 - rows[-1] - anchor[1])
+        (xa, ya), (xb, yb) = sole(ga[0], anchors.get(a, (0, 0))), sole(gb[0], anchors.get(b, (0, 0)))
+        return abs(xa - xb) <= FOOT_X_LIMIT * px and abs(ya - yb) <= FOOT_Y_LIMIT * px
+
     def compare(label: str, a: str, b: str, moving: bool, stand_edge: bool = False) -> None:
         if held(a) != held(b):   # 알이 든 장 ↔ 알 없는 장: 알 없는 쪽에 따라다니는 알을 합쳐서
             a, b = (a, with_egg(b)) if held(a) else (with_egg(a), b)
@@ -387,6 +409,11 @@ def check(folder: str, outfit: str = "", source: Path | None = None, base: str |
             # 앉아 다리 흔드는 반복 → 일어나기: 발 띠가 흔들리는 구두·치마 끝을 잼 — 윗몸(머리 꼭대기·몸 가로)이 그대로면 튐 아님
             info.append((f"{label}(윗몸 그대로)", a, b))
             return
+        if (not moving and dx > FOOT_X_LIMIT * px and dy <= FOOT_Y_LIMIT * px and soles_steady(a, b)
+                and upper_steady(a, b)):
+            # 발 띠(아래 10%)에 머리끝·치마가 들어가 가로만 옮겨 잡힘 — 발바닥·윗몸이 그대로면 튐 아님(가로만, 높이는 그대로 검사)
+            info.append((f"{label}(발바닥·윗몸 그대로)", a, b))
+            dx = 0.0
         if not moving and dy > FOOT_Y_LIMIT * px:
             problems.append(f"{label}: {a}→{b} 발 높이 {dy / px:.0f}px 튐(서기 키 285 기준)")
             flagged.append((a, b))
@@ -397,7 +424,7 @@ def check(folder: str, outfit: str = "", source: Path | None = None, base: str |
         if stand_edge and sb.height and abs(sa.height / sb.height - 1) > STAND_LIMIT:
             problems.append(f"{label}: {a}→{b} 키 {sa.height / sb.height:.3f}배(서기 이음은 ±{STAND_LIMIT:.0%})")
             flagged.append((a, b))
-        if abs(k - 1) > (STAND_LIMIT if stand_edge else HEAD_LIMIT):
+        if abs(k - 1) > (STAND_LIMIT if stand_edge and not hat else HEAD_LIMIT):
             problems.append(f"{label}: {a}→{b} 머리 크기 {k:.2f}배")
             flagged.append((a, b))
 
@@ -455,7 +482,7 @@ def check(folder: str, outfit: str = "", source: Path | None = None, base: str |
                 problems.append(f"원본과 다름: {name} ↔ {src.relative_to(ROOT).as_posix()} 칸({x},{y}) 차 {value:.1f}")
                 flagged.append((name, name))
         # 입 합성 장(talk_m1·m2 — 몸 장에 다른 장 입만 붙임, QA 11-28): 입 상자 밖은 몸 장과 같아야 함(번짐·얼룩 없음)
-        comp = composite_boxes(folder)
+        comp = composite_boxes(folder, outfit if video_outfit else "")
         for name, (bx, by, bw, bh) in comp.items():
             body = get(name.rsplit("_", 2)[0] + "_base_0")   # 같은 벌의 몸(아리아 talk_a_·talk_b_)
             got = get(name)

@@ -322,7 +322,7 @@
       "tests": [
         "tests/test_outfit_v2_frames.py"
       ],
-      "reason": "예전 시트 착장 빌드에서 이안 넥타이 조끼를 뺌(영상판으로 — 덮어쓰지 않게) · 다래 하얀 오프숄더·이안 길드 고위 정복을 시트 빌드 표에서 뺌(영상판, 12-10) · 레나 빨간 원피스도 시트 빌드 표에서 뺌(12-10)"
+      "reason": "예전 시트 착장 빌드에서 이안 넥타이 조끼를 뺌(영상판으로 — 덮어쓰지 않게) · 다래 하얀 오프숄더·이안 길드 고위 정복을 시트 빌드 표에서 뺌(영상판, 12-10) · 레나 빨간 원피스도 시트 빌드 표에서 뺌(12-10) · 아리아 가벼운 여름 드레스도 영상판으로 — 시트 빌드 표 비움, 테스트는 묶음 배율 계산만(12-10)"
     },
     "src/mabinogi_addon/character/egg.py": {
       "tests": [
@@ -366,7 +366,7 @@
         "tests/test_ian_video.py",
         "tests/test_lena_video.py"
       ],
-      "reason": "호감도 단계 세트 검사(--stage 300 베르타 알 없는 판, --stage 100·150 알 단계 세트·뜀 고리 eggHop) + 연기 바꿈(fly→fly_loop, poof→stand)·96장 영상 94→0 이어짐(12-06) + 알이 든 eggpet·eggrise ↔ 서기는 서기 + 따라다니는 알(eggSpot) 합성으로 비교, 세트 eggPetLoop 반복(12-06) · 다래 영상판 착장은 머리색 맞춘 원본과 비교, 이안 정복 원본·TALK_OVERRIDE 고른 장(12-10) · 앉은 반복(아무 장)→일어나기: 발 띠가 넘어도 윗몸(머리 꼭대기·몸 가로)이 그대로면 튐 아님(upper_steady, 빨간 원피스 12-10) · 이안 착지 끝 서기로 바꾼 장(LAND_STAND)은 원본 비교 안 함"
+      "reason": "호감도 단계 세트 검사(--stage 300 베르타 알 없는 판, --stage 100·150 알 단계 세트·뜀 고리 eggHop) + 연기 바꿈(fly→fly_loop, poof→stand)·96장 영상 94→0 이어짐(12-06) + 알이 든 eggpet·eggrise ↔ 서기는 서기 + 따라다니는 알(eggSpot) 합성으로 비교, 세트 eggPetLoop 반복(12-06) · 다래 영상판 착장은 머리색 맞춘 원본과 비교, 이안 정복 원본·TALK_OVERRIDE 고른 장(12-10) · 앉은 반복(아무 장)→일어나기: 발 띠가 넘어도 윗몸(머리 꼭대기·몸 가로)이 그대로면 튐 아님(upper_steady, 빨간 원피스 12-10) · 이안 착지 끝 서기로 바꾼 장(LAND_STAND)은 원본 비교 안 함 · 아리아 여름 드레스 원본·말하기 장(talk_spec)·늘린 틀 입 상자(talk_boxes) · 발 띠 가로만 넘고 발바닥(맨 아래 12줄)·윗몸이 그대로면 튐 아님(soles_steady) · 모자 착장 서기 이음 머리 배율 ±5%(HAT_OUTFITS)"
     },
     "src/mabinogi_addon/assets/characters/베르타/lines.json": {
       "tests": [
@@ -474,6 +474,14 @@
         "tests/test_motion_preview.py"
       ],
       "reason": "제작자 '모션 보기' 목록(무리·이름·알 동작, 12-10)"
+    },
+    "scripts/build_aria_video.py": {
+      "tests": [
+        "tests/test_aria_video.py",
+        "tests/test_quests_more.py",
+        "tests/test_starline_video.py"
+      ],
+      "reason": "아리아 가벼운 여름 드레스 영상판(SUMMER_SRC, 기획 12-10 A57) — 밀짚모자로 늘린 틀(맞춤.json 기본틀_대비): 오프셋 = 기본 옷 + 틀 차이(_padded_anchors), standH = 기본 틀 키 409, 입 상자 옮김, 말하기 장 TALK_OVERRIDE(가 m1 7·m2 5·mid 3, 나 몸 19)"
     },
     "scripts/build_ian_video.py": {
       "tests": [

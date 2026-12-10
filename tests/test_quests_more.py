@@ -20,7 +20,7 @@ TARGETS = {("시엘", 50): 5, ("시엘", 150): 10, ("이안", 50): 2, ("이안",
 NEW = [("시엘", 50), ("시엘", 150), ("이안", 50), ("이안", 150), ("아리아", 50), ("아리아", 150),
        ("레나", 50), ("레나", 150), ("다래", 150)]
 KEY = {roster.folder(c): c.key for c in roster.playable()}
-VIDEO150 = {"다래", "이안", "레나"}   # 150 옷이 영상판 한 벌(다래 하얀 오프숄더·이안 길드 고위 정복·레나 빨간 원피스 12-10) — 150 퀘스트 열림
+VIDEO150 = {"다래", "이안", "레나", "아리아"}   # 150 옷이 영상판 한 벌(다래 하얀 오프숄더·이안 길드 고위 정복·레나 빨간 원피스·아리아 가벼운 여름 드레스 12-10) — 150 퀘스트 열림
 
 
 @pytest.fixture
@@ -110,7 +110,6 @@ def test_siel_50_opens_with_hood_coat_but_150_stops_at_149_without_muffler_card(
     b = aff.Affinity.load({"rules": 2, "value": 149, "cleared": 3})
     assert b.at_ceiling() and quests.state(b, "시엘") is None           # 니트 머플러 그림 전 — ! 없이 149에서 멈춤
     assert not quests.card_text(b, "시엘", "시엘").startswith("새 이야기")
-    assert quests.state(b, "아리아") is None                            # 150 옷이 예전 시트판이면 똑같이 멈춤(QA 12-04)
 
 
 @pytest.mark.parametrize("folder,stage", [f for f in NEW if f != ("시엘", 150)])
@@ -200,11 +199,17 @@ def test_controller_siel_corner_30_minutes_is_one_count(app, cfg, monkeypatch):
         ctrl.shutdown()
 
 
-SHEET150 = ["아리아"]   # 150 옷이 예전 시트판(frames.json 없음) — 다래·이안·레나는 12-10 영상판(VIDEO150)
+SHEET150 = ["아리아"]   # 150 옷이 예전 시트판이라고 치는 캐릭터(sheet150 — 실제 150 옷은 모두 영상판, 12-10)
+
+
+@pytest.fixture
+def sheet150(monkeypatch):
+    """150 옷이 영상판이 아니라고 치고(frames.json 없음) 저장값·추억 처리를 시험."""
+    monkeypatch.setattr(quests, "_video_outfit", lambda base: False)
 
 
 @pytest.mark.parametrize("folder", SHEET150 + ["시엘"])
-def test_150_quest_stays_closed_until_video_outfit(folder):
+def test_150_quest_stays_closed_until_video_outfit(folder, sheet150):
     """150 옷이 영상판 한 벌이 아니면 150 퀘스트 없음 — 149에서 멈추고 ! 없음(QA 12-04)."""
     assert quests.of(folder, 150) is None
     a = aff.Affinity.load({"rules": 2, "value": 149, "cleared": 3})
@@ -221,7 +226,7 @@ def test_150_quest_opens_for_real_video_outfit(folder):
     assert quests.state(a, folder) == "offer" and quests.card_text(a, folder, folder) == "새 이야기가 있어요 — 화면의 캐릭터를 눌러 보세요"
 
 
-@pytest.mark.parametrize("folder", SHEET150 + sorted(VIDEO150))
+@pytest.mark.parametrize("folder", sorted(VIDEO150))
 def test_50_quest_still_opens(folder):
     assert quests.of(folder, 50) is not None
     a = aff.Affinity.load({"rules": 2, "value": 49, "cleared": 1})
@@ -244,7 +249,7 @@ def test_150_quest_opens_with_video_outfit(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("folder", SHEET150)
-def test_saved_150_taken_or_cleared_keeps_data(folder):
+def test_saved_150_taken_or_cleared_keeps_data(folder, sheet150):
     """이미 150 퀘스트를 받은 저장값: 표시만 없고(진행 글 없음) 저장은 그대로 — 영상판 옷이 들어오면 이어서.
     이미 깬(cleared 4) 저장값: 150 그대로, 150 옷 칸 열린 채."""
     taken = aff.Affinity.load({"rules": 2, "value": 149, "cleared": 3, "taken": True})
@@ -257,7 +262,7 @@ def test_saved_150_taken_or_cleared_keeps_data(folder):
 
 
 @pytest.mark.parametrize("folder", SHEET150)
-def test_memories_hide_150_picture(folder):
+def test_memories_hide_150_picture(folder, sheet150):
     """추억: 150 그림 칸은 퀘스트가 없으니 안 보임(50 그림만)."""
     pics = [m for m in memories.memories(folder, aff.Affinity.load({"rules": 2, "value": 149, "cleared": 3}))
             if m.kind == "picture"]

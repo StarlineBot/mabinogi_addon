@@ -56,6 +56,44 @@ TALKS = {
                 (146, 180, 36, 30), (108, 148, 90, 28)),
 }
 DRAW_SCALE: dict = {}
+# 착장 말하기 장 바꿈(원본 폴더 → 앞부분 → {"body"·입·고르기 키: 장}) — 옷 영상마다 입 모양 장 번호가 다름
+TALK_OVERRIDE: dict = {}
+
+
+def talk_spec(prefix: str, src=None) -> tuple[int, dict, dict]:
+    """(몸 장, {입: 장}, {고른 장: 장}) — TALK_OVERRIDE 반영."""
+    _folder, _ref, body, mouths, picks, _mb, _eb = TALKS[prefix]
+    over = TALK_OVERRIDE.get(src or SRC, {}).get(prefix, {})
+    return (over.get("body", body), {k: over.get(k, i) for k, i in mouths.items()},
+            {k: over.get(k, i) for k, i in picks.items()})
+
+
+def frame_pad(src=None) -> dict[str, tuple[int, int, int, int]]:
+    """폴더 → 기본 틀 대비 늘린 px [위, 아래, 왼쪽, 오른쪽](맞춤.json '장'.<폴더>.기본틀_대비 — 여름 드레스 밀짚모자, 기획 12-10).
+    기본 틀 그림은 늘린 틀의 (왼쪽, 위) 자리에 그대로 — 기본 틀 좌표(입 상자)는 (왼쪽, 위)만큼 옮겨 씀. 없으면 {}."""
+    path = (src or SRC) / "맞춤.json"
+    if not path.is_file():
+        return {}
+    table = json.loads(path.read_text(encoding="utf-8")).get("장", {})
+    return {k: tuple(v["기본틀_대비"]) for k, v in table.items() if isinstance(v, dict) and "기본틀_대비" in v}
+
+
+def _shift(box: tuple, pad: tuple) -> tuple:
+    x, y, w, h = box
+    return x + pad[2], y + pad[0], w, h
+
+
+def talk_boxes(src=None) -> dict[str, tuple[tuple, tuple]]:
+    """말하기 앞부분 → (입 상자, 눈 상자) — 늘린 틀이면 그만큼 옮김."""
+    pads = frame_pad(src)
+    return {prefix: (_shift(mbox, pads.get(folder, (0, 0, 0, 0))), _shift(ebox, pads.get(folder, (0, 0, 0, 0))))
+            for prefix, (folder, _r, _b, _m, _p, mbox, ebox) in TALKS.items()}
+
+
+def stand_h(made: dict, src=None) -> int:
+    """frames.json standH = 기본 틀 서기 키(늘린 위·아래는 빼서 — 앱 배율이 기본 옷과 같게)."""
+    pad = frame_pad(src).get("stand", (0, 0, 0, 0))
+    return int(made["stand_0"].shape[0]) - pad[0] - pad[1]
 
 
 def _src(folder: str, index: int, src=None) -> np.ndarray:
@@ -70,7 +108,8 @@ def _sources(src) -> dict[str, list[tuple[str, np.ndarray]]]:
     out = {"stand": [(f"stand_{i}", imread(src / f"stand_{i:02d}.png", cv2.IMREAD_UNCHANGED)) for i in range(30)]}
     for prefix, (folder, indices, _ref) in FOLDERS.items():
         out[prefix] = [(f"{prefix}_{i}", _src(folder, i, src)) for i in indices]
-    for prefix, (folder, _ref, body_i, mouths, picks, _mbox, _ebox) in TALKS.items():
+    for prefix, (folder, *_rest) in TALKS.items():
+        body_i, mouths, picks = talk_spec(prefix, src)
         used = sorted({body_i, *mouths.values(), *picks.values()})
         out[prefix] = [(f"@{i}", _src(folder, i, src)) for i in used]
     return out
@@ -93,7 +132,10 @@ def frames(src=None, colors: bool = False) -> dict[str, np.ndarray]:
     if colors:
         sources = recolor(sources)
     out: dict[str, np.ndarray] = {n: im for k, items in sources.items() if k not in TALKS for n, im in items}
-    for prefix, (_folder, _ref, body_i, mouths, picks, mbox, ebox) in TALKS.items():
+    boxes = talk_boxes(src)
+    for prefix in TALKS:
+        body_i, mouths, picks = talk_spec(prefix, src)
+        mbox, ebox = boxes[prefix]
         talk = {int(n[1:]): im for n, im in sources[prefix]}
         body = talk[body_i]
         out[f"{prefix}base_0"] = body
@@ -108,7 +150,11 @@ def frames(src=None, colors: bool = False) -> dict[str, np.ndarray]:
 
 
 def anchors(made: dict[str, np.ndarray], src=None) -> dict[str, tuple[int, int]]:
-    """장 이름 → 놓는 오프셋(저장 px)."""
+    """장 이름 → 놓는 오프셋(저장 px). 늘린 틀(frame_pad) 착장은 기본 옷 오프셋 + 틀 차이 — 그림이 기본 옷과 같은 자르기라
+    몸이 기본 옷과 같은 자리(발 띠는 치마·모자 그림자에 흔들려 안 씀, 여름 드레스 12-10)."""
+    pads = frame_pad(src)
+    if pads:
+        return _padded_anchors(made, pads)
     sy, sx = foot(made["stand_0"])
 
     def to_stand(image: np.ndarray) -> tuple[int, int]:
@@ -134,6 +180,21 @@ def anchors(made: dict[str, np.ndarray], src=None) -> dict[str, tuple[int, int]]
     return out
 
 
+def _padded_anchors(made: dict[str, np.ndarray], pads: dict) -> dict[str, tuple[int, int]]:
+    """앱은 장을 가로 가운데·아래 끝으로 놓음 → 늘린 틀의 기본 그림 자리 = 가운데에서 (왼쪽 − 오른쪽)/2, 아래에서 아래 값.
+    서기와 같은 만큼만 옮겨 기본 옷 오프셋(anchors(made, SRC))에 더함."""
+    base = anchors(made)
+    folder_of = {"stand": "stand", **{p: f for p, (f, *_r) in FOLDERS.items()}, **{p: f for p, (f, *_r) in TALKS.items()}}
+    st, sb, sl, sr = pads["stand"]
+    out: dict[str, tuple[int, int]] = {}
+    for name in made:
+        prefix = next((p for p in TALKS if name.startswith(p)), None) or name.rsplit("_", 1)[0]
+        t, b, l, r = pads[folder_of[prefix]]
+        ax, ay = base.get(name, (0, 0))
+        out[name] = (round(ax - (l - r) / 2 + (sl - sr) / 2), ay + b - sb)
+    return out
+
+
 def build(src=None, out=None, keep=KEEP, colors: bool = False, label: str = "아리아") -> None:
     """src(원본크기 폴더) → out(앱 폴더). 기본 옷: build(), 착장: build(TSHIRT_SRC, TSHIRT_OUT, {"card.png"}, colors=True)."""
     src, dest = src or SRC, out or OUT
@@ -149,8 +210,7 @@ def build(src=None, out=None, keep=KEEP, colors: bool = False, label: str = "아
         (dest / f"{name}.webp").write_bytes(data.tobytes())
     table = {name: list(v) for name, v in sorted(anchors(made, src).items()) if v != (0, 0)}
     (dest / "anchors.json").write_text(json.dumps(table, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    stand_h = int(made["stand_0"].shape[0])
-    meta = {"standH": stand_h, **({"drawScale": DRAW_SCALE} if DRAW_SCALE else {})}
+    meta = {"standH": stand_h(made, src), **({"drawScale": DRAW_SCALE} if DRAW_SCALE else {})}
     (dest / "frames.json").write_text(json.dumps(meta) + "\n", encoding="utf-8")
     from mabinogi_addon.character import brain
     from scripts.drag_steady import steady
@@ -163,9 +223,18 @@ TSHIRT_SRC = ASSETS / "아리아" / "의상" / "티셔츠 차림" / "원본크�
 TSHIRT_OUT = OUT / "outfits" / "tshirt"
 
 
+# 착장 '가벼운 여름 드레스'(♥150, 기획 12-10 A57): 기본 옷 영상의 옷만 바꾼 영상 — 장 쓰임 같음. 밀짚모자 때문에 틀이
+# '기본 상자 ∪ 옷 실루엣'으로 커서(맞춤.json 기본틀_대비) 입 상자는 옮기고 standH는 기본 틀 키로(frame_pad).
+SUMMER_SRC = ASSETS / "아리아" / "의상" / "가벼운 여름 드레스" / "원본크기"
+SUMMER_OUT = OUT / "outfits" / "summer_dress"
+# 여름 드레스 말하기(12-10): 가 0·1번이 입 다문 웃음이라 m1 7·m2 5·mid 3(벌린 입), 나 8번은 입 벌림 → 두 손 모은 채 입 다문 19번이 몸
+TALK_OVERRIDE[SUMMER_SRC] = {"talk_a_": {"m1": 7, "m2": 5, "mid": 3}, "talk_b_": {"body": 19}}
+
+
 def main() -> None:
     build()
     build(TSHIRT_SRC, TSHIRT_OUT, {"card.png"}, colors=True, label="아리아 티셔츠 차림")
+    build(SUMMER_SRC, SUMMER_OUT, {"card.png"}, colors=True, label="아리아 가벼운 여름 드레스")
 
 
 if __name__ == "__main__":

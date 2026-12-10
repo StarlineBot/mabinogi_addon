@@ -253,18 +253,64 @@ def test_rise_keeps_original_little_hop():
         assert max(gaps[12:19]) - gaps[-1] >= 10, (folder.name, gaps)   # 뜨는 장(발 아래 빈 줄이 서기보다 큼)
 
 
-def test_summer_dress_keeps_sheet_pictures_and_profile():
+def test_summer_dress_is_video_outfit_and_quest_opens():
+    """기획 12-10 A57: 가벼운 여름 드레스(♥150) = 기본 옷 영상과 같은 장 이름·놓는 규칙의 한 벌 — 예전 시트 PNG는 card.png만,
+    기본 영상 프로필, ♥150 퀘스트가 149에서 열림. standH는 기본 틀 키(모자로 늘린 위 16px 뺌 — 기본 옷과 같은 크기로 그림)."""
     _app()
+    from mabinogi_addon.character import affinity as aff
+    from mabinogi_addon.character import quests
     from mabinogi_addon.ui import pet_window as pw
 
-    assert br.profile_for("아리아") is AB and br.profile_for("아리아", True) is br.ARIA_SHEET
-    frames = pw.load_frames("아리아", outfit="summer_dress")
-    assert isinstance(frames, dict)
-    names = {n for f, _t, _l in br.ARIA_SHEET.anims.values() for n in f}
-    assert names <= set(frames) and "motion_wreath_7" in frames and "motion_water_7" in frames
-    assert mo.unlocked("아리아", 100, frames, True) == {"motion_water": 1.0, "motion_wreath": 1.0}
-    base = pw.load_frames("아리아")
-    assert isinstance(base, pw.LazyFrames) and base.frame_h == br.ARIA_STAND_H and set(base) == _used()
+    folder = CHARS / "아리아" / "outfits" / "summer_dress"
+    assert [p.name for p in folder.glob("*.png")] == ["card.png"]
+    assert json.loads((folder / "frames.json").read_text(encoding="utf-8")) == {"standH": br.ARIA_STAND_H}
+    assert pw.video_outfit("아리아", "summer_dress") and br.profile_for("아리아") is AB
+    frames = pw.load_frames("아리아", AB, outfit="summer_dress")
+    assert set(frames) == _used() and frames.frame_h == br.ARIA_STAND_H
+    assert quests.of("아리아", 150) is quests.QUESTS["아리아"][150]
+    a = aff.Affinity.load({"rules": 2, "value": 149, "cleared": 3})
+    assert quests.state(a, "아리아") == "offer"
+
+
+def test_summer_dress_hat_frame_places_body_like_base():
+    """모자 때문에 늘린 틀(맞춤.json 기본틀_대비): 장마다 기본 옷과 같은 자르기라 오프셋 = 기본 옷 + 틀 차이 —
+    서기에서 나가는 동작 첫·끝 장 윗몸이 서기와 2.5 저장 px 안, 서기 그림 맨 위 16줄 안에 모자(안 잘림)."""
+    from scripts import build_aria_video as b
+    from scripts.build_dare_video import body_dx
+    folder = CHARS / "아리아" / "outfits" / "summer_dress"
+    table = json.loads((folder / "anchors.json").read_text(encoding="utf-8"))
+    stand = image_io.imread(folder / "stand_0.webp", cv2.IMREAD_UNCHANGED)
+    pads = b.frame_pad(b.SUMMER_SRC)
+    assert pads["stand"][0] == 16 and stand.shape[0] == br.ARIA_STAND_H + 16
+    assert (stand[:16, :, 3] > 128).any()
+    for prefix, ends in (("hair", (0, 29)), ("pet", (0, 29)), ("surprise", (0, 29)), ("happy", (0, 29)), ("stretch", (0, 29)),
+                         ("hum", (0, 39)), ("motion_water", (0, 29)), ("motion_wreath", (0, 29)), ("sidesit", (0,)),
+                         ("sidesit_rise", (39,)), ("rise", (29,)), ("land", (39,))):
+        for i in ends:
+            name = f"{prefix}_{i}"
+            image = image_io.imread(folder / f"{name}.webp", cv2.IMREAD_UNCHANGED)
+            dx = body_dx(image, tuple(table.get(name, (0, 0))), stand)
+            assert abs(dx) <= 2.5, (name, round(dx, 1))
+
+
+def test_summer_dress_talk_mouths_open_and_bodies_closed():
+    """여름 드레스 말하기(12-10): 나 몸 = 두 손 모은 채 입 다문 19번, 가 m1·m2 = 벌린 입 7·5번(0·1번은 입 다문 웃음)."""
+    from scripts import build_aria_video as b
+    assert b.talk_spec("talk_b_", b.SUMMER_SRC)[0] == 19
+    assert b.talk_spec("talk_a_", b.SUMMER_SRC)[1] == {"m1": 7, "m2": 5}
+    assert b.talk_spec("talk_a_") == (2, {"m1": 0, "m2": 21}, {"mid": 1, "emph": 23, "emph2": 26})   # 기본·티셔츠 그대로
+    boxes = b.talk_boxes(b.SUMMER_SRC)
+    assert boxes["talk_a_"][0] == (149, 192, 38, 30) and boxes["talk_b_"][0] == (150, 196, 36, 30)   # 기본 상자 + (왼쪽, 위)
+    folder = CHARS / "아리아" / "outfits" / "summer_dress"
+    for prefix in ("talk_a_", "talk_b_"):
+        base = image_io.imread(folder / f"{prefix}base_0.webp", cv2.IMREAD_UNCHANGED)
+        for key in ("m1", "m2"):
+            other = image_io.imread(folder / f"{prefix}{key}_0.webp", cv2.IMREAD_UNCHANGED)
+            x, y, w, h = boxes[prefix][0]
+            diff = np.abs(other.astype(int) - base.astype(int)).max(-1) > 24
+            assert diff[y:y + h, x:x + w].sum() > 30, (prefix, key)   # 입이 바뀜
+            diff[y:y + h, x:x + w] = False
+            assert diff.sum() <= 20, (prefix, key)                    # 입 상자 밖은 몸 그대로(가장자리 섞임 몇 픽셀)
 
 
 def test_tshirt_is_video_outfit_with_every_base_frame():
