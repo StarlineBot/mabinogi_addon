@@ -130,7 +130,7 @@ def recolored_sources(folder: str, outfit: str = "") -> dict[str, np.ndarray]:
 
 
 def source_map(folder: str, outfit: str = "") -> dict[str, Path]:
-    """앱 장 이름 → 기획 원본 파일(빌드 스크립트 표 그대로). Starline·다래·시엘 영상판, 영상판 착장(다래 frill_pajama·white_offshoulder·레나 lab·아리아 tshirt·이안 vest_tie·시엘 hood_coat)."""
+    """앱 장 이름 → 기획 원본 파일(빌드 스크립트 표 그대로). Starline·다래·시엘 영상판, 영상판 착장(다래 frill_pajama·white_offshoulder·레나 lab·아리아 tshirt·이안 vest_tie·guild_uniform·시엘 hood_coat)."""
     if folder == "다래":
         from scripts import build_dare_video as d
         src = {"frill_pajama": d.FRILL_SRC, "white_offshoulder": d.WS_SRC}.get(outfit, d.SRC)
@@ -151,11 +151,12 @@ def source_map(folder: str, outfit: str = "") -> dict[str, Path]:
         return {k: v for k, v in out.items() if v.is_file()}
     if folder == "이안":
         from scripts import build_ian_video as e
-        src = {"vest_tie": e.VEST_SRC}.get(outfit, e.SRC)
+        src = {"vest_tie": e.VEST_SRC, "guild_uniform": e.GUILD_SRC}.get(outfit, e.SRC)
         out = {f"stand_{i}": src / f"stand_{i:02d}.png" for i in range(30)}
         for prefix, (sub, indices, _ref) in e.FOLDERS.items():
             out.update({f"{prefix}_{i}": src / sub / f"{i:02d}.png" for i in indices})
-        out.update({f"talk_{k}_0": src / e.TALK / f"{i:02d}.png" for k, i in e.TALK_PICK.items()})
+        over = e.TALK_OVERRIDE.get(src, {})
+        out.update({f"talk_{k}_0": src / e.TALK / f"{over.get(k, i):02d}.png" for k, i in e.TALK_PICK.items()})
         out["talk_base_0"] = src / e.TALK / f"{e._talk_table(src)[0]:02d}.png"
         return {k: v for k, v in out.items() if v.is_file()}
     if folder == "아리아":

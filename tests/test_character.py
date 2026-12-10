@@ -1223,7 +1223,8 @@ def test_frame_anchor_loader_is_harmless_without_or_with_bad_file(app, tmp_path)
     assert (ASSETS / "레나" / "anchors.json").exists()   # 레나 영상판(11-28)
     assert (ASSETS / "다래" / "anchors.json").exists()   # 다래 영상판(11-28)도 동작 상자마다 발 자리 맞춤 — test_dare_video
     assert (ASSETS / "Starline" / "anchors.json").exists()   # 영상판(11-27) 동작 틀마다 발 자리 맞춤 — test_starline_video
-    frames = pet_window.load_frames("이안", br.IAN_SHEET, "guild_uniform")   # 기준점 없는 시트 그림(착장)
+    sheet = Path(__file__).resolve().parents[1] / "docs/characters/assets/이안/시트_앱크기"   # 기준점 없는 예전 시트 그림(앱 밖 보관)
+    frames = {p.stem: pet_window.QImage(str(p)) for p in sheet.glob("*.png")}
     w = pet_window.PetWindow(_ian(), frames, "#3B5B9A")
     try:
         assert all(w._frame_rect(image).bottom() == w.height() - 6 for image in frames.values())

@@ -1,5 +1,5 @@
 """프레임표 v2 착장 펫 SD(기획 11-26, docs/characters/새옷_전체프레임_한번에.md) — 호감도 50 레나 '연구실 차림'(lab)·다래 '프릴 잠옷 원피스'
-(프릴 잠옷은 11-30부터 영상판 — tests/test_dare_video), 호감도 100 이안 '길드 고위 정복'·아리아 '가벼운 여름 드레스'·다래 '하얀 오프숄더'(12-10부터 영상판)·레나 '빨간 원피스'.
+(프릴 잠옷은 11-30부터 영상판 — tests/test_dare_video), 호감도 100 이안 '길드 고위 정복'(12-10부터 영상판)·아리아 '가벼운 여름 드레스'·다래 '하얀 오프숄더'(12-10부터 영상판)·레나 '빨간 원피스'.
 
 프레임표 v2(3×4) + 바뀐 옷, 칸마다 머리(위 42%) 맞춤. 기본 캐릭터와 같은 프레임 이름 전부 + 모션 2개(8장씩).
 """
@@ -14,7 +14,7 @@ from mabinogi_addon.character import brain as br
 from scripts.silhouette import best_scale
 
 CHARS = Path(__file__).resolve().parents[1] / "src/mabinogi_addon/assets/characters"
-# 착장 비교 기준은 예전 시트 기본 옷(앱 밖 보관). 다래 착장은 모두 영상판(프릴 잠옷 11-30·하얀 오프숄더 12-10 — test_dare_video)
+# 착장 비교 기준은 예전 시트 기본 옷(앱 밖 보관). 다래 착장은 모두 영상판(프릴 잠옷 11-30·하얀 오프숄더 12-10 — test_dare_video), 이안 길드 고위 정복도 12-10 영상판
 SHEET_BASE = {"레나": Path(__file__).resolve().parents[1] / "docs/characters/assets/레나/시트_앱크기",
               "아리아": Path(__file__).resolve().parents[1] / "docs/characters/assets/아리아/시트_앱크기",
               "이안": Path(__file__).resolve().parents[1] / "docs/characters/assets/이안/시트_앱크기"}
@@ -23,7 +23,6 @@ SHEET_BASE = {"레나": Path(__file__).resolve().parents[1] / "docs/characters/a
 def _base(char):
     return SHEET_BASE.get(char, CHARS / char)
 OUTFITS = {   # (캐릭터, 옷) → (펫 프로필, 모션 이름 두 개, 색 기준)
-    ("이안", "guild_uniform"): (br.IAN_SHEET, ("motion_tidy", ("motion_tea", 6)), "stand_1"),   # 차 6장(조끼와 같음)
     ("아리아", "summer_dress"): (br.ARIA_SHEET, ("motion_water", "motion_wreath"), "stand_0"),
     ("레나", "red_dress"): (br.LENA_SHEET, ("motion_grimoire", "motion_float_sit"), "stand_0"),
 }
@@ -163,17 +162,7 @@ def test_walk_height_range_within_two_percent(char, outfit):
     assert (max(heights) - min(heights)) / min(heights) <= 0.021, heights
 
 
-def test_ian_guild_coat_has_one_front_gold_line_and_drag_uses_two_drawings():
-    """QA 11-26: 길드 정복 코트 앞자락 세로 금줄은 한 줄(원본 전신) — 두 줄로 그려진 칸은 오른쪽 줄 지움. 끌기는 다시 그린 4장."""
-    from scripts.outfit_fixes import coat_lines
-    folder = CHARS / "이안" / "outfits" / "guild_uniform"
-    for path in folder.glob("*.png"):
-        if path.stem != "card":
-            assert len(coat_lines(_read(path), min_len=15)) <= 1, path.stem
-    drags = [_read(folder / f"drag_{i}.png") for i in range(4)]   # 기획이 다시 그린 4장(11-26) — 복사 아님
-    assert not np.array_equal(drags[0], drags[1]) and not np.array_equal(drags[2], drags[3])
-
-
+# 이안 길드 고위 정복 코트 금줄·다시 그린 끌기 검사(QA 11-26)는 예전 시트 그림용 — 12-10 영상판(test_ian_video)이라 뺌
 # 이안 조끼 배지 검사(QA 11-26)는 예전 시트 그림용 — 넥타이 조끼는 12-03 영상판(배지가 그려진 영상)이라 뺌
 
 
