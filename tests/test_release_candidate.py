@@ -341,9 +341,9 @@ def test_wrong_embedded_exe_version_never_seals(bundle,tmp_path,version):
     assert not output.exists()
 
 
-def test_exe_limit_fits_0_66_0_and_rejects_over_400_mib(bundle,tmp_path):
-    # 0.66.0 exe 335,316,756 B(300 MiB 넘어 후보 실패, QA 12-04) → 한도 400 MiB
-    assert c.MAX_BYTES == 400*1024*1024 and 335_316_756 <= c.MAX_BYTES
+def test_exe_limit_fits_0_71_0_and_rejects_over_600_mib(bundle,tmp_path):
+    # 0.66.0 exe 335,316,756 B(300 MiB 넘어 실패, QA 12-04) → 400 MiB, 0.71.0 428,309,027 B(400 MiB 넘어 실패, QA 12-10) → 600 MiB
+    assert c.MAX_BYTES == 600*1024*1024 and 428_309_027 <= c.MAX_BYTES
     root,_,_,_ = bundle
     exe = root/'dist/mabinogi-addon.exe'
     with exe.open('r+b') as f:
