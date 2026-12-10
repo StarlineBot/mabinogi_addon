@@ -224,7 +224,7 @@ def _frame_h(base) -> float:
 
 
 def _draw_scale(base) -> dict[str, float]:
-    """frames.json {"drawScale": {동작: 배율}} — 원본 영상 자체가 서기보다 크게 찍힌 동작을 그릴 때만 맞춤(그림 파일은 그대로,
+    """frames.json {"drawScale": {동작 또는 장 이름: 배율}} — 원본 영상 자체가 서기보다 크게 찍힌 동작을 그릴 때만 맞춤(그림 파일은 그대로,
     Starline 착지 0.95 — 사용자 11-28 '내려놓은 뒤 서기로 바뀔 때 작아짐'). 잘못된 값은 버림."""
     import json
 
@@ -955,8 +955,8 @@ class PetWindow(QWidget):
         self.brain.pos = (x + shift[0] * k, min(self.brain.floor.y, y + shift[1] * k))
 
     def _scale_of(self, name: str) -> float:
-        table = getattr(self.frames, "draw_scale", None)
-        return table.get(name.rsplit("_", 1)[0], 1.0) if table else 1.0
+        table = getattr(self.frames, "draw_scale", None)   # 장 이름이 있으면 그 장만(레나 마법서 두 부분, 12-10), 없으면 동작
+        return table.get(name, table.get(name.rsplit("_", 1)[0], 1.0)) if table else 1.0
 
     def _frame_rect(self, image: QImage | None, meta: tuple | None = None, scale: float = 1.0) -> QRectF:
         k = self._k() * scale   # 그리기 배율 — 크기·기준점(발 자리)을 같이 늘리고 줄여 발은 그대로

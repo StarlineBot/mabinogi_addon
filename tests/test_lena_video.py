@@ -242,3 +242,35 @@ def test_qa_frame_check_passes():
     assert check("레나") == []
     assert check("레나", "lab") == []
     assert check("레나", "red_dress") == []   # 걸터앉아 구두 흔들다 내려오기 — 윗몸 그대로면 발 띠 차이는 튐 아님(upper_steady)
+
+
+@pytest.mark.parametrize("outfit", ["", "lab", "red_dress"])
+def test_grimoire_two_parts_meet_at_one_head_size(outfit):
+    """마법서 두 부분(책 펴기 0~29·덮기 30~59)은 따로 찍힌 영상이라 29→30에서 머리가 튐(QA 12-10) —
+    덮기 처음 10장 drawScale로 이음 차 0.5% 이하(머리 폭·위 30% 실루엣 두 잼 다), 두 부분 서기 대비 머리 0.99~1.01
+    (부분 중앙값 — 장마다는 폭 1px 눈금·머리 위 반짝이(52번)·책이 낀 장에서 튐, 폭은 장마다도 ±1.5%)."""
+    from scripts.build_lena_video import head_ratio, head_silhouette
+    folder = "레나" + (f"/outfits/{outfit}" if outfit else "")
+    scale = json.loads((CHARS / folder / "frames.json").read_text(encoding="utf-8")).get("drawScale", {})
+    assert set(scale) == {f"motion_grimoire_{i}" for i in range(30, 40)}
+    made = {"stand_0": _read(folder, "stand_0")}
+    names = [f"motion_grimoire_{i}" for i in range(60)]
+    made.update({n: _read(folder, n) for n in names})
+    width = [head_ratio(made, n) * scale.get(n, 1.0) for n in names]
+    shape = {i: head_silhouette(made, names[i]) * scale.get(names[i], 1.0) for i in (*range(0, 30, 3), 29, *range(30, 60, 3))}
+    assert abs(width[30] / width[29] - 1) <= 0.005, width[29:31]
+    assert abs(shape[30] / shape[29] - 1) <= 0.005, (shape[29], shape[30])
+    assert all(abs(r - 1) <= 0.015 for r in width), [round(r, 4) for r in width]   # 장마다: 폭 1px ≈ 1% 눈금
+    for part in (range(30), range(30, 60)):
+        assert 0.99 <= float(np.median(width[part.start:part.stop])) <= 1.01, width
+        assert 0.99 <= float(np.median([v for i, v in shape.items() if i in part])) <= 1.01, shape
+
+
+def test_scale_of_reads_frame_name_before_motion():
+    from types import SimpleNamespace
+    from mabinogi_addon.ui.pet_window import PetWindow
+    me = SimpleNamespace(frames=SimpleNamespace(draw_scale={"land": 0.95, "motion_grimoire_3": 1.006}))
+    assert PetWindow._scale_of(me, "motion_grimoire_3") == 1.006
+    assert PetWindow._scale_of(me, "motion_grimoire_4") == 1.0
+    assert PetWindow._scale_of(me, "land_7") == 0.95
+    assert PetWindow._scale_of(SimpleNamespace(frames=SimpleNamespace(draw_scale={})), "land_7") == 1.0
