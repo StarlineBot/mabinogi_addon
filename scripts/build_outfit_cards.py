@@ -60,6 +60,34 @@ def fit(card: np.ndarray, upper: np.ndarray, max_k: float = 1.2, step: float = 0
     return out, score, k
 
 
+def clean_hair(im: np.ndarray) -> tuple[np.ndarray, int, int]:
+    """머리 둘레·머리 가닥 틈의 밝은 회색 점(회색 배경이 남은 것)을 둘레 머리 외곽선 색으로 → (그림, 둘레 수, 틈 수). im BGRA uint8.
+    머리 = 둘레 불투명 칸 대부분이 어두움(밝기<60). 무채색만(배경 회색) — 귀걸이·눈·뿔·피부는 건드리지 않음.
+    기획 12-10 R24(docs/characters/assets/베르타/요청/R24_니트_포트레이트_다시/머리점지우기.py.txt clean과 같음)."""
+    a=im[...,3].astype(np.float32)/255; bgr=im[...,:3].astype(np.int16)
+    lum=bgr.mean(2); b,g,r=bgr[...,0],bgr[...,1],bgr[...,2]
+    neutral=(np.abs(r-b)<14)&(np.abs(g-b)<16)&(np.abs(r-g)<14)
+    opq=(a>=0.5).astype(np.float32); dark=((lum<60)&(a>=0.5)).astype(np.float32)
+    k=np.ones((9,9),np.float32)
+    darkfrac=cv2.filter2D(dark,-1,k)/np.maximum(cv2.filter2D(opq,-1,k),1)
+    skin=((r>g+15)&(lum>100)).astype(np.uint8)
+    nearskin=cv2.dilate(skin,np.ones((9,9),np.uint8))>0
+    hair=(darkfrac>0.55)&~nearskin
+    near=cv2.dilate((a<0.05).astype(np.uint8),np.ones((5,5),np.uint8))>0
+    edge=near&(a>0.05)&hair&neutral&(lum>45)                 # ① 바깥 둘레 회색 점
+    light=((lum>80)&neutral&(a>0.05)).astype(np.uint8)        # ② 가닥 틈 밝은 회색 조각
+    n,l,st,_=cv2.connectedComponentsWithStats(light,connectivity=8)
+    small=np.zeros(n,bool); small[1:]=st[1:,4]<=80
+    hole=small[l]&hair
+    bad=edge|hole
+    known=(a>=0.5)&~bad&(lum<70)
+    out=im.copy(); todo=bad.copy(); rgb=im[...,:3].copy(); rgb[~known]=255
+    for kk in (3,5,9,17):
+        low=cv2.erode(rgb,np.ones((kk,kk),np.uint8)); reach=cv2.dilate(known.astype(np.uint8),np.ones((kk,kk),np.uint8))>0
+        hit=todo&reach; out[hit,:3]=low[hit]; todo&=~hit
+    return out, int(edge.sum()), int(hole.sum())
+
+
 # 검은 배경 RGB 그림이라 얼굴 템플릿 맞춤이 안 되는 옷(일치 0.4~0.6) → 눈 가운데·배율을 손으로 잰 값으로 놓음(기획 12-03)
 # (원본 경로, 원본 두 눈 가운데 (x, y), 기본 card.png 두 눈 가운데 (x, y), 배율 — 눈 사이·눈~턱 길이 비)
 BY_EYES = {("시엘", "hood_coat"): (SRC / "시엘" / "의상" / "흰 후드 코트" / "영상편집" / "2_옷참고_상반신.png",
