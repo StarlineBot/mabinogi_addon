@@ -12,7 +12,7 @@ import subprocess
 import urllib.request
 import xml.etree.ElementTree as ET
 
-MAX_BYTES = 600 * 1024 * 1024   # 0.71.0: ♥150 영상판 옷 셋으로 exe 428,309,027 B(400 MiB 넘어 후보 실패, QA 12-10) — 남은 150 옷이 더 들어와도 되게. 0.66.0 335MB·0.57.0 211MB
+MAX_BYTES = 800_000_000   # 사용자 12-10 '보수적으로 800 전까지 허용'(0.71.0 게시 exe 451,846,896 B) — 크기 줄이기(그림 해상도) 결정 전 상한. 0.66.0 335MB·0.57.0 211MB
 TTL = timedelta(days=1)
 PROFILE = 'release-features-windows-smoke-v2'
 REQUIRED_JOBS = {
