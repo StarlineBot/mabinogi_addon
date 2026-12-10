@@ -1,0 +1,17 @@
+import numpy as np, cv2
+def chain_clean(im):
+    """금 장식 사슬 둘레의 회색 칸(회색 배경이 섞여 남은 것)을 투명으로. 뿔(큰 회색 덩어리)·머리·피부는 그대로."""
+    a=im[...,3]; bgr=im[...,:3]; hsv=cv2.cvtColor(np.ascontiguousarray(bgr),cv2.COLOR_BGR2HSV)
+    h,s,v=hsv[...,0].astype(int),hsv[...,1].astype(int),hsv[...,2].astype(int)
+    gold=((h>=10)&(h<=35)&(s>=70)&(v>=90)&(a>=128)).astype(np.uint8)
+    neutral=(s<55)&(a>0)
+    n,l,st,_=cv2.connectedComponentsWithStats((neutral&(a>=128)).astype(np.uint8),connectivity=8)
+    big=np.zeros(n,bool); big[1:]=st[1:,4]>400
+    horn=cv2.dilate(big[l].astype(np.uint8),np.ones((5,5),np.uint8))>0
+    dark=(v<70)&(a>=128)
+    zone=(cv2.dilate(gold,np.ones((5,5),np.uint8))>0)&~horn
+    nearbg=cv2.dilate((a==0).astype(np.uint8),np.ones((5,5),np.uint8))>0
+    bad=zone&neutral&(v>=70)&~dark&nearbg
+    out=im.copy(); out[bad,3]=0
+    # 사슬 가장자리 반투명 칸이 회색이면 금색 쪽으로(가까운 금 칸 색)
+    return out,int(bad.sum())
