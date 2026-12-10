@@ -423,7 +423,7 @@
         "tests/test_berta_bjorn_quests.py",
         "tests/test_berta_video.py"
       ],
-      "reason": "베르타 착장 카드(전신 → 기본 카드 얼굴 맞춤·작은 회색 틈 지움·defringe, 12-07) · 금빛 드레스 원본을 눈 고친 판(티아라_눈수정)으로(12-09 QA)"
+      "reason": "베르타 착장 카드(전신 → 기본 카드 얼굴 맞춤·작은 회색 틈 지움·defringe, 12-07) · 금빛 드레스 원본을 눈 고친 판(티아라_눈수정)으로(12-09 QA) · 니트 원본 → 베르타_니트_얼굴기본.png + 머리 회색 점 지우기(CLEAN, 기획 12-10 R24)"
     },
     "scripts/build_bjorn_video.py": {
       "tests": [
@@ -455,7 +455,7 @@
         "tests/test_quests_more.py",
         "tests/test_berta_video.py"
       ],
-      "reason": "시엘 니트 머플러 카드 — 초록 배경 cut_green(가장자리 둘레 색·청록 띠 없앰)·눈 맞춤 0.56(12-09)"
+      "reason": "시엘 니트 머플러 카드 — 초록 배경 cut_green(가장자리 둘레 색·청록 띠 없앰)·눈 맞춤 0.56(12-09) · clean_hair(머리 둘레·틈 회색 점, 기획 12-10 R24)"
     }
   }
 }

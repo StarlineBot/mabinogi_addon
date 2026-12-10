@@ -1744,3 +1744,19 @@ def test_window_egg_press_pokes_without_drag_and_hover_rub_emits(app):
     finally:
         w.close()
 
+
+
+def test_knit_card_has_base_face_and_no_grey_dots_in_hair():
+    """기획 12-10 R24(사용자 '좋아'): 니트 카드 = 기본 전신 얼굴을 붙인 원본 + 머리 둘레·가닥 틈 회색 점 지움(clean_hair, 니트만).
+    다시 돌려도 지울 칸 0, 드레스 카드는 바이트 그대로(이번에 손대지 않음)."""
+    import hashlib
+
+    import cv2
+
+    from mabinogi_addon.image_io import imread
+    from scripts.build_outfit_cards import clean_hair
+    knit = imread(DIR / "outfits" / "knit" / "card.png", cv2.IMREAD_UNCHANGED)
+    _out, edge, hole = clean_hair(knit)
+    assert (edge, hole) == (0, 0)
+    gold = (DIR / "outfits" / "gold_gown" / "card.png").read_bytes()
+    assert hashlib.sha256(gold).hexdigest() == "5d2b35e00820296c2658a95bd3d90797f1c369e03f42df29b131c1db1dadc8c8"
