@@ -1,0 +1,34 @@
+# Starline 대기 '차원 균열 장난'(S4) → 원본크기 30장(96장 4초 → 30장 3초, S3와 같은 규칙: 첫 장 머리 폭을 서기 영상에 맞춘 배율).
+# 균열은 사용자 12-11 '키보다 크게, 눈에 확 띄게' — 크기는 그대로 두고, 영상 틀 끝(위·좌·우)에 닿은 금 끝과 발밑 아래만 옅게 사라지게.
+import sys,os,shutil,numpy as np,cv2
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+from vcore import key,scaled,imwrite,OUT,K,HW0,headw
+A="/home/user/mabinogi_addon/docs/characters/assets/Starline/"
+def frames(p):
+    c=cv2.VideoCapture(p); R=[]
+    while True:
+        ok,f=c.read()
+        if not ok: break
+        R.append(f)
+    return R
+if sys.argv[1:2]==["s3"]:
+    F=[key(frames(A+"요청/S3_힘폭주장난/결과.mp4")[0])]; print("S3 배율",round(K*HW0/headw(F[0]),4)); sys.exit()
+R=frames(A+"요청/S4_차원균열장난/결과.mp4")
+F=[key(R[min(len(R)-1,round(i*3.2))]) for i in range(30)]
+H,W=F[0].shape[:2]
+m0=F[0][...,3]>128; ys,xs=np.where(m0); FOOT=ys.max()
+E=int(sys.argv[1]) if len(sys.argv)>1 else 90      # 틀 끝 옅게 폭(영상 px)
+xx=np.arange(W,dtype=np.float32); yy=np.arange(H,dtype=np.float32)
+wx=np.clip(np.minimum(xx,W-1-xx)/E,0,1)
+wy=np.clip(yy/E,0,1)*np.clip(((FOOT+80)-yy)/70,0,1)      # 위 끝 + 발밑 10px 아래부터 80px까지 사라짐
+w=(wy[:,None]*wx[None,:]).astype(np.float32)
+for a in F: a[...,3]=(a[...,3]*w).astype(np.uint8)
+k=K*HW0/headw(F[0])
+U=np.any([a[...,3]>20 for a in F],axis=0); y_,x_=np.where(U); b=(y_.min(),y_.max()+1,x_.min(),x_.max()+1)
+d=OUT+"16_대기_차원균열장난/"; shutil.rmtree(d,ignore_errors=True); os.makedirs(d)
+for i,a in enumerate(F): imwrite(d+f"{i:02d}.png",scaled(a[b[0]:b[1],b[2]:b[3]],k))
+st=cv2.imread(OUT+"stand_00.png",cv2.IMREAD_UNCHANGED); a0=cv2.imread(d+"00.png",cv2.IMREAD_UNCHANGED); a9=cv2.imread(d+"29.png",cv2.IMREAD_UNCHANGED)
+h=lambda a: np.ptp(np.where((a[...,3]>128).any(1))[0])
+print("배율",round(k,4),"영상 상자",b,"틀",a0.shape[:2],"서기 틀",st.shape[:2],"키 서기/첫/끝",h(st),h(a0),h(a9))
+# 몸(첫 장)의 틀 안 자리 — 발 가운데·발바닥
+mm=a0[...,3]>128; yy0,xx0=np.where(mm); print("첫 장 몸 x",xx0.min(),xx0.max(),"y",yy0.min(),yy0.max())
