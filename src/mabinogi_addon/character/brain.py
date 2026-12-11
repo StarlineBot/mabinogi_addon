@@ -163,7 +163,10 @@ ANIMS.update(_talk_anims(DARE_TALK))
 SITTING = ("crouch", "sit_drowsy", "sit_doze", "sit_half", "sit_notice") + SLEEPING
 STANDING = ("stand", "walk", "hairstroke", "watch", "flame", "laugh", "chin", "rampage", "tidy", "tidy2", "think", "stretch", "nod", "fidget", "candy", "spell", "memo", "papers", "yawn", "behind", "wave", "hum", "magic", "sneeze", "motion",
             "lookup", "bird", "cross", "cross2",
-            "whisper", "lullaby", "knit", "babywave", "handwarm", "holdsneeze", "breath")   # 서서 대기 동작(아리아 머리 쓰다듬기·이안 시계 보기)도 서 있는 것
+            "whisper", "lullaby", "knit", "babywave", "handwarm", "holdsneeze", "breath", "rift")   # 서서 대기 동작(아리아 머리 쓰다듬기·이안 시계 보기)도 서 있는 것
+# 그 동작 동안만 펫 창을 키우는 동작(Starline 차원 균열 — 기획 12-11 S4, 균열이 키의 약 1.7배·발 밑 55px): 평소 창 크기·클릭 자리는
+# 그대로(ui/pet_window._big_size, scripts/frame_below가 below에서 뺌)
+BIG_STATES = ("rift",)
 UPRIGHT = STANDING + TALKING   # 서 있는 자세(클릭 놀람·쓰다듬기·알림 알아챔이 되는 상태)
 # 한 번 도는 동작이 끝나면 다음 동작
 _NEXT = {"surprise": "stand", "land": "getup", "getup": "stand", "pet_in": "pet_loop", "pet_out": "stand",
@@ -384,6 +387,7 @@ STARLINE_ANIMS = {
     "rampage": (*_v("rampage", range(30)), False),   # 새 대기(11-30): 힘이 폭주하는 척하다 '장난이야~'(서기 → 서기)
     "tidy": (*_v("tidy", range(30)), False),         # 옷매무새 — 어깨 금장(대기, 12-08)
     "tidy2": (*_v("tidy2", range(30)), False),       # 옷매무새 — 소매·팔찌(대기, 12-08)
+    "rift": (*_v("rift", range(30)), False),         # 차원 균열 장난(대기, 기획 12-11 S4 — 이 동안만 창이 큼, BIG_STATES)
     # 큰 재채기: 22번(두리번 시작)에서 말풍선 '누가 내 욕하나?'
     "sneeze": (*_v("sneeze", range(30)), False),
 }
@@ -394,14 +398,14 @@ STARLINE = Profile(STARLINE_ANIMS,
                    {"surprise": "stand", "land": "stand", "pet_in": "pet_loop", "pet_out": "stand", "alert": "stand",
                     "crouch": "sit_loop", "sit_notice": "sit_loop", "rise": "stand", "talk_end": "stand",
                     "sneeze": "stand", "flame": "stand", "laugh": "stand", "chin": "stand",
-                    "rampage": "stand", "tidy": "stand", "tidy2": "stand"},
+                    "rampage": "stand", "tidy": "stand", "tidy2": "stand", "rift": "stand"},
                    ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="flame",
-                   idle_variants=("laugh", "chin", "rampage", "tidy", "tidy2"),
+                   idle_variants=("laugh", "chin", "rampage", "tidy", "tidy2", "rift"),
                    idle_laps=(1, 1),   # 대기 불꽃·웃음(새 영상 11-28)·턱괴기 셋 중 무작위
                    click_talks=True, walk_speed=STARLINE_WALK_SPEED, talk_sets=STARLINE_TALK, scale=STARLINE_SCALE,
                    rare_extra="sneeze", rare_say=(22, "sneeze"), notice_holds=True, teleport=("gold", "float"),
                    # 힘 폭주 대사(사용자 11-30): 0.07초/자 — 2번 장(0.2초)에서 시작하면 '라고'(19자 뒤)가 15번 장(표정 풀림 15~17)
-                   idle_say={"rampage": (2, "rampage")},
+                   idle_say={"rampage": (2, "rampage"), "rift": (2, "rift")},   # 차원 균열도 2번 장(손 들며 부르는 척, 12-11)
                    sit_settle=(STARLINE_SIT_DROP, 1.5))
 # 다래 영상판(기획 11-28 — docs/status.md '다래 영상판 원본크기·DEV 넘김', scripts/build_dare_video): 원본크기 30장 0.1초.
 # 그리기 배율은 Starline과 같음 — 화면 px/저장 px = 190 × 1.15 / 524(Starline 서기 상자)이 되게 다래 서기 상자 412에 맞춤

@@ -49,7 +49,7 @@ def test_all_video_steps_are_tenth_of_a_second():
 
 def test_same_action_frames_share_one_canvas():
     """동작 안 장은 같은 틀 크기 — 아래·가운데 맞춰 그리면 그대로 위치가 맞음(걷기·말하기 합성 장은 따로)."""
-    for prefix in ("stand", "flame", "laugh", "chin", "rampage", "tidy", "tidy2", "sneeze", "pet", "crouch", "sit", "rise", "drag", "land",
+    for prefix in ("stand", "flame", "laugh", "chin", "rampage", "tidy", "tidy2", "rift", "sneeze", "pet", "crouch", "sit", "rise", "drag", "land",
                    "motion_flame_shot", "motion_hat_magic"):
         shapes = {_read(p.stem).shape for p in SL.glob(f"{prefix}_*.webp") if p.stem.rsplit("_", 1)[0] == prefix}
         assert len(shapes) == 1, (prefix, shapes)
@@ -59,7 +59,7 @@ def test_same_action_frames_share_one_canvas():
 def test_idle_picks_flame_laugh_or_chin_and_returns_to_stand():
     """가만히 서 있으면 대기 불꽃·웃음·턱괴기·힘 폭주(11-30) 넷 중 무작위(서기 → 서기). 클릭 대사 '불꽃' 줄은 불꽃 때만.
     웃음은 새 영상(눈 감고 씩 웃음, 사용자 확인 11-28) — 예전 것은 서서 말하는 영상이라 뺐었음."""
-    assert SB.idle_states == ("flame", "laugh", "chin", "rampage", "tidy", "tidy2")   # 옷매무새 둘(12-08)
+    assert SB.idle_states == ("flame", "laugh", "chin", "rampage", "tidy", "tidy2", "rift")   # 옷매무새 둘(12-08)·차원 균열(12-11)
     seen = set()
     for seed in range(30):
         b = br.Brain(br.Floor(0, 2000, 700), rng=random.Random(seed), profile=SB)
@@ -75,7 +75,7 @@ def test_idle_picks_flame_laugh_or_chin_and_returns_to_stand():
             t += 0.05
             b.tick(t, False)
         assert b.state == "stand"
-    assert seen == {"flame", "laugh", "chin", "rampage", "tidy", "tidy2"}
+    assert seen == {"flame", "laugh", "chin", "rampage", "tidy", "tidy2", "rift"}
     b = br.Brain(br.Floor(0, 2000, 700), rng=random.Random(1), profile=SB)
     b.pos = (1000.0, 700.0)
     b._go("chin", 1.0)
@@ -345,3 +345,75 @@ def test_tidy_idles_start_and_end_like_stand():
             h, w = max(a.shape[0], stand.shape[0]), max(a.shape[1], stand.shape[1]) + 8
             x, y = legs(a, h, w), legs(stand, h, w)
             assert (x & y).sum() / max(1, (x | y).sum()) >= 0.85, name
+
+
+def test_rampage_has_two_lines():
+    """힘 폭주 대사 둘 중 무작위(기획 12-11 S4) — 말풍선 30자 안."""
+    from mabinogi_addon.character import lines as ln
+
+    texts = [line.text for line in ln.read(SL / "lines.json").lines["rampage"]]
+    assert texts == ["큭큭.. 주체할수 없는 힘이..! 라고 할 줄 알았나?", "도망쳐..! 힘이 멋대로.. 푸핫, 속았지?"]
+    assert all(len(t) <= 30 for t in texts)
+
+
+def test_rift_says_once_plays_to_end_and_returns_to_stand():
+    """차원 균열 장난(기획 12-11 S4): 30장 0.1초, 서기 → 서기. 2번 장에서 대사 둘 중 하나 한 번, 끝까지 재생."""
+    from mabinogi_addon.character import lines as ln
+
+    texts = [line.text for line in ln.read(SL / "lines.json").lines["rift"]]
+    assert len(texts) == 2 and all(len(t) <= 30 for t in texts)
+    assert SB.idle_say["rift"] == (2, "rift") and "rift" in br.BIG_STATES
+    assert SB.anims["rift"][0] == tuple(f"rift_{i}" for i in range(30)) and SB.next_map["rift"] == "stand"
+    b = br.Brain(br.Floor(0, 2000, 700), rng=random.Random(1), profile=SB)
+    b.pos = (1000.0, 700.0)
+    b._next_walk, b._next_idle, b._next_rare, b._next_extra = 1e9, 1e9, 1e9, 1e9
+    b._go("rift", 0.0)
+    b._extra_until = 3.0
+    t, says = 0.0, []
+    while t < 3.5:
+        t += 0.05
+        says += [t for e in b.tick(t, False) if e == ("say", "rift")]
+        if says and len(says) == 1 and t == says[0]:
+            assert b.talk(t, len(texts[0])) is False
+        if t < 2.9:
+            assert b.state == "rift", t
+    assert len(says) == 1 and 0.2 <= says[0] < 0.35
+    assert b.state == "stand"
+
+
+def test_window_grows_only_during_rift():
+    """차원 균열 동안만 창이 커져 균열이 다 보이고(위·옆 안 잘림), 끝나면 평소 크기·발 자리 그대로. 누름은 서기 몸으로만."""
+    import os
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import QPointF
+    from PySide6.QtWidgets import QApplication
+    QApplication.instance() or QApplication([])
+    from mabinogi_addon.ui import pet_window as pw
+
+    clock = [0.0]
+    b = br.Brain(br.Floor(0, 1600, 700), rng=random.Random(1), profile=SB)
+    w = pw.PetWindow(b, pw.load_frames("Starline", SB), "#3A0729", clock=lambda: clock[0])
+    try:
+        base = (w.width(), w.height(), w._foot)
+        foot_screen = (w.x() + w.width() / 2, w.y() + w.height() - w._foot)
+        b._next_walk, b._next_idle, b._next_rare, b._next_extra = 1e9, 1e9, 1e9, 1e9
+        b._go("rift", 0.0)
+        b._extra_until = 3.0
+        clock[0] = 0.05
+        w.step()
+        assert w.width() > base[0] and w.height() > base[1]
+        assert (w.x() + w.width() / 2, w.y() + w.height() - w._foot) == foot_screen
+        win = w.rect()
+        for i in range(30):
+            r = w._rect(f"rift_{i}")
+            assert win.contains(r.toAlignedRect()), i
+        r = w._rect("stand_0")
+        assert w._on_figure(QPointF(r.center().x(), r.top() + r.height() * 0.6))
+        assert not w._on_figure(QPointF(2, 2))
+        clock[0] = 3.2
+        w.step()
+        assert b.state != "rift"
+        assert (w.width(), w.height(), w._foot) == base
+        assert (w.x() + w.width() / 2, w.y() + w.height() - w._foot) == foot_screen
+    finally:
+        w.close()

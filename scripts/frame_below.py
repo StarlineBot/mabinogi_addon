@@ -13,9 +13,11 @@ import cv2
 import numpy as np
 
 from mabinogi_addon import image_io
+from mabinogi_addon.character.brain import BIG_STATES
 
 CHARS = Path(__file__).resolve().parents[1] / "src/mabinogi_addon/assets/characters"
 SKIP = ("베르타",)   # 베르타는 빌드가 용·연기까지 넣어 직접 셈(extent·below)
+# 그 동작 동안만 창을 키우는 동작(brain.BIG_STATES — Starline 차원 균열 12-11): 평소 창(below)에는 넣지 않음
 
 
 def need_below(dest: Path) -> float:
@@ -26,7 +28,7 @@ def need_below(dest: Path) -> float:
     out = 0.0
     for path in dest.glob("*.webp"):
         name = path.stem
-        if name == "card":
+        if name == "card" or name.rsplit("_", 1)[0] in BIG_STATES:
             continue
         image = image_io.imread(path, cv2.IMREAD_UNCHANGED)
         if image is None or image.ndim < 3 or image.shape[2] < 4:

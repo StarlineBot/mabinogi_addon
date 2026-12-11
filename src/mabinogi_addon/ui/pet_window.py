@@ -378,6 +378,9 @@ class PetWindow(QWidget):
         self._foot = FOOT + math.ceil(getattr(self.frames, "extra", {}).get("below", 0.0) * self._k())   # 창 아래 끝 → 발 밑
         self._ww, self._wh = self._window_size()   # 기본 300×342 — 베르타는 용(1.5배)까지 들어가게 키움
         self.setFixedSize(self._ww, self._wh)
+        self._base_size = (self._ww, self._wh, self._foot)   # 평소 창(BIG_STATES 동안만 _big — _fit_big)
+        self._big: tuple[int, int, int] | None = None
+        self._is_big = False
         self._setup_extra()
         self.tint = QColor(tint)
         # 말풍선 바깥선(Starline 금 — 진한 메인색 테두리만으로는 어두운 화면에 묻힘). 흰색·없음이면 그리지 않음
@@ -436,6 +439,37 @@ class PetWindow(QWidget):
         self._timer.setInterval(TICK_MS)
         self._timer.timeout.connect(self.step)
         self._place()
+
+    def _big_size(self) -> tuple[int, int, int]:
+        """BIG_STATES(Starline 차원 균열 — 기획 12-11 S4) 동안 창 (가로, 세로, 발 밑) — 그 동작 장이 다 들어가게.
+        평소 크기에서 재고(발 자리 기준 가로 절반·위·아래), 평소보다 작으면 평소 그대로."""
+        base_w, base_h, base_foot = self._base_size
+        half, up, down = base_w / 2, base_h - base_foot, base_foot
+        cx, foot_y = self._ww / 2, self._wh - self._foot
+        for state in brain_mod.BIG_STATES:
+            for name in self.brain.profile.anims.get(state, ((),))[0]:
+                rect = self._rect(name)
+                if rect.isEmpty():
+                    continue
+                half = max(half, cx - rect.left(), rect.right() - cx)
+                up, down = max(up, foot_y - rect.top()), max(down, rect.bottom() - foot_y)
+        foot = max(base_foot, math.ceil(down) + 2)
+        return max(base_w, math.ceil(2 * half) + 10), max(base_h, math.ceil(up) + 10 + foot), foot
+
+    def _fit_big(self) -> None:
+        """BIG_STATES 동안만 창을 키우고 끝나면 평소 크기로 — 발 자리(brain.pos)는 그대로(_place가 새 크기로 옮김).
+        창은 입력을 받지 않고(그림 위만 누름) 누름 판정도 서기 그림으로(_on_figure)라 클릭 자리는 그대로."""
+        want = self.brain.state in brain_mod.BIG_STATES
+        if want == self._is_big:
+            return
+        if want and self._big is None:
+            self._big = self._big_size()
+        w, h, foot = self._big if want else self._base_size
+        self._is_big = want
+        self._ww, self._wh, self._foot = w, h, foot
+        self.setFixedSize(w, h)
+        self._sprite = QRectF()
+        self._shown = None   # 새 크기로 다시 그림
 
     def _window_size(self) -> tuple[int, int]:
         extent = getattr(self.frames, "extra", {}).get("extent")
@@ -701,6 +735,7 @@ class PetWindow(QWidget):
             self._bubble = None
             self._more, self._note = False, ""
         self._say_waiting()
+        self._fit_big()
         self._place()
         # 서 있기·앉아 있기처럼 그림이 그대로면 다시 그리지 않는다(Zzz가 떠오르는 동안만 매번).
         # 그림은 늘 바로 바뀜 — 덮기 전환(앞 그림 위에 새 그림 0.13초)은 없앰(사용자 11-24 '잔상' — QA 전수 조사: 포즈가 다른
@@ -1184,6 +1219,8 @@ class PetWindow(QWidget):
 
     # ---- 마우스(캐릭터 위만) ------------------------------------------------------------------
     def _on_figure(self, pos) -> bool:
+        if self.brain.state in brain_mod.BIG_STATES:   # 큰 동작(차원 균열) 동안도 누르는 자리는 평소 몸(서기 첫 장) — 균열은 안 눌림
+            return self._on_stand(pos)
         if not self._sprite.contains(pos):
             return False
         name = self.brain.frame(self._clock())
@@ -1198,6 +1235,17 @@ class PetWindow(QWidget):
         if not (0 <= x < image.width() and 0 <= y < image.height()):
             return False
         return image.pixelColor(int(x), int(y)).alpha() > 40
+
+    def _on_stand(self, pos) -> bool:
+        """서기 첫 장을 지금 발 자리에 그렸을 때 그 그림 위인지(BIG_STATES 동안 누름 판정)."""
+        first = self.brain.profile.anims["stand"][0][0]
+        image = self._image(first) if hasattr(self.frames, "meta") else self.frames.get(first)
+        rect = self._rect(first)
+        if image is None or rect.isEmpty() or not rect.contains(pos):
+            return False
+        k = image.width() / rect.width()
+        x, y = (pos.x() - rect.left()) * k, (pos.y() - rect.top()) * k
+        return 0 <= x < image.width() and 0 <= y < image.height() and image.pixelColor(int(x), int(y)).alpha() > 40
 
     def mousePressEvent(self, event) -> None:  # noqa: N802
         if (event.button() == Qt.MouseButton.LeftButton and self._mark_rect.contains(event.position())
