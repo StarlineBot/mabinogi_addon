@@ -724,6 +724,8 @@ BERTA = Profile(BERTA_ANIMS,
                 ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="cross",
                 idle_variants=("cross2", "stretch", "whisper", "lullaby", "knit", "babywave"),
                 stage_idle=(("whisper", 50), ("lullaby", 100), ("knit", 200), ("babywave", 300)),
+                # 말풍선만(녹음 없음, 기획 12-11 베르타_대사.md): 속삭이기 입 움직이기 시작(원본 28장)·자장가 눈 감고 흥얼(원본 12장)
+                idle_say={"whisper": (14, "whisper"), "lullaby": (6, "lullaby")},
                 idle_laps=(1, 1), walk_speed=BERTA_WALK_SPEED, talk_sets=BERTA_TALK, notice_holds=True,
                 scale=BERTA_V_SCALE, egg=True, pet_finish=True, egg_idle=True,
                 rare_extra="sneeze")   # 게임 밖 서 있기에서 3~6분에 한 번 재채기(Starline처럼, 말풍선 없음 — 기획 12-07)

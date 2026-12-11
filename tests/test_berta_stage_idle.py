@@ -146,3 +146,32 @@ def test_wave_hand_sits_under_baby_perch():
         top = (1300 - ys.min()) / h
         assert 0.74 <= top <= 0.84 and (xs[ys.argmin()] + 60) / h < egg_mod.PERCH_DX
         assert top < egg_mod.PERCH_ALT
+
+
+@pytest.mark.parametrize(("state", "frame"), [("whisper", 28), ("lullaby", 12)])
+def test_whisper_and_lullaby_say_once_and_play_to_the_end(state, frame):
+    """R20·R21 말풍선(기획 12-11, 녹음 없음): 속삭이기는 입 움직이기 시작(원본 28장), 자장가는 눈 감고 흥얼(원본 12장)에서 한 번 —
+    말풍선이 떠도 동작은 끝까지(talk() False) → 서기, 같은 재생에서 다시 안 나옴."""
+    from mabinogi_addon.character import lines as ln
+
+    data = ln.read(APP / "lines.json")
+    assert len(data.lines[state]) == 2 and all(0 < len(line.text) <= ln.MAX_CHARS for line in data.lines[state])
+    index, situation = br.BERTA.idle_say[state]
+    assert situation == state and br.BERTA.anims[state][0][index] == f"{state}_{frame}"
+    assert br.BERTA_HATCHED.idle_say == br.BERTA.idle_say
+    b = _brain(300)
+    b._next_walk, b._next_rare, b._next_extra = 1e9, 1e9, 1e9
+    b._go(state, 0.0)
+    length = sum(br.BERTA.anims[state][1])
+    b._extra_until = length
+    t, says, talked = 0.0, [], []
+    while t < length + 0.5:
+        t += 0.05
+        ev = b.tick(t, False)
+        says += [(round(t, 2), e) for e in ev if e == ("say", state)]
+        if says and not talked:
+            talked.append(b.talk(t, 20))
+        if t < length - 0.1:
+            assert b.state == state, t
+    assert len(says) == 1 and abs(says[0][0] - frame / 24) <= 0.1 and talked == [False]
+    assert b.state == "stand"
