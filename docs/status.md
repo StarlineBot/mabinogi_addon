@@ -6287,3 +6287,4 @@
   - 참고(QA 12-11): 컨테이너가 막 켜진 직후(디스크 캐시 비어 있음) 배포 검사가 qa_frame_check 케이스(ciel·aria) watchdog 60초 초과로 두 번 멈춤 — 같은 케이스 단독 2개 43.5초 통과, 캐시가 찬 뒤 전체 통과. DEV도 같은 현상(두 번 실패 뒤 통과). 코드 차이 아님(그 캐릭터 자산·코드 이번 변경 없음).
 - 12-11 QA 0.72.0 verify-only 후보 run 48767271867(main 9eb1e8a2 — 0.71.1 수정·베르타/비요른 대기 동작·새끼 용 1.5배·Starline 균열) 실행 — 사용자 이 세션에 직접 '후보'. 로컬 배포 검사 0.72.0 1161 passed·2 skipped(3:25). DEV에 빌드 입력 푸시 멈춤 요청. 0.71.1 후보 48590944399는 쓰지 않음(지문 다름).
 - 12-11 QA 0.72.0 후보 run 48767271867(9eb1e8a2) 성공 — request·regression·validate 모두 success, verified-windows 산출물 464,411,733 B(상한 800MB 안). 사용자 Windows 확인 대기.
+- **12-11 0.72.0 게시 완료**(사용자 '배포해'): 후보 48767271867 → publish-existing 48774406818 → Publish approved Windows candidate 48774721396 모두 success. 태그 v0.72.0 = 9eb1e8a2, 공개 version.json 0.72.0·size 464,259,383·sha256 11433a99…5320, 내려받은 exe 크기·sha256 일치. DEV·기획 푸시 멈춤 해제 알림.
