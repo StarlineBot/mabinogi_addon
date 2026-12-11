@@ -246,6 +246,7 @@ class CharacterController(QObject):
         self._stage = stage
         if self.window is not None:
             self.window.brain.set_warm(self._warm())   # ♥200 문턱(비요른) — 구간이 아니라 반응만, 오름 연출 없음
+            self.window.brain.stage = stage   # 구간 뒤 대기 동작(베르타 R20~R23) — 다음에 고를 때부터
         if self.window is not None and stage != before:
             self._egg_stage_changed()
             self._apply_motions(self.window)
@@ -399,6 +400,7 @@ class CharacterController(QObject):
         # 게임 중 앉는 자리는 늘 그때 위치에서 가까운 화면 끝(사용자 11-30 '근처 구석으로') — 예전에 끌어 놓아 저장된
         # config character.corner는 읽지 않음(남아 있어도 동작에 영향 없음)
         brain = Brain(floor, profile=profile)
+        brain.stage = stage   # 구간 뒤 대기 동작(Profile.stage_idle — 베르타 R20~R23)
         if self._last_pos is not None:
             brain.pos = (floor.clamp_x(self._last_pos[0]), min(self._last_pos[1], floor.y))
         game = (lambda: self._watcher.is_game_active()) if self._watcher is not None else (lambda: False)

@@ -162,7 +162,8 @@ DARE_TALK = (talk_set(),)
 ANIMS.update(_talk_anims(DARE_TALK))
 SITTING = ("crouch", "sit_drowsy", "sit_doze", "sit_half", "sit_notice") + SLEEPING
 STANDING = ("stand", "walk", "hairstroke", "watch", "flame", "laugh", "chin", "rampage", "tidy", "tidy2", "think", "stretch", "nod", "fidget", "candy", "spell", "memo", "papers", "yawn", "behind", "wave", "hum", "magic", "sneeze", "motion",
-            "lookup", "bird", "cross", "cross2")   # 서서 대기 동작(아리아 머리 쓰다듬기·이안 시계 보기)도 서 있는 것
+            "lookup", "bird", "cross", "cross2",
+            "whisper", "lullaby", "knit", "babywave", "handwarm", "holdsneeze", "breath")   # 서서 대기 동작(아리아 머리 쓰다듬기·이안 시계 보기)도 서 있는 것
 UPRIGHT = STANDING + TALKING   # 서 있는 자세(클릭 놀람·쓰다듬기·알림 알아챔이 되는 상태)
 # 한 번 도는 동작이 끝나면 다음 동작
 _NEXT = {"surprise": "stand", "land": "getup", "getup": "stand", "pet_in": "pet_loop", "pet_out": "stand",
@@ -212,6 +213,8 @@ class Profile:
     warm: bool = False
     cool: tuple | None = None             # (anims, idle_variants) — 문턱 넘기 전 것
     teleport: tuple[str, str] | None = None   # 순간이동(효과 색 assets/effects/teleport/<색>, 공중 등장 'float' 둥실·'fall' 떨어짐)
+    # 호감도 구간 뒤에만 섞이는 대기 동작(베르타 R20~R23 — 기획 12-11): (상태, 그 구간) — Brain.stage(그 구간 퀘스트를 깸)가 닿아야 고름
+    stage_idle: tuple[tuple[str, int], ...] = ()
     lying_click_up: bool = False          # 엎드려 자는 중 클릭 = 엎드려 깨기(sleep_up) — 다래 영상판(사용자 12-10), 시트판은 깨기
     scale: float = 1.0                    # 그리기 배율(사용자 11-24 B안 — 얼굴 크기 맞춤: Starline 1.15·레나 0.95). 그림 파일은 그대로
 
@@ -682,6 +685,11 @@ BERTA_ANIMS = {
     "cross": (*_b("cross", range(0, 96, 2)), False),    # 대기 R4 가·나(다리 꼬기)·R11 기지개 셋 중
     "cross2": (*_b("cross2", range(0, 96, 2)), False),
     "stretch": (*_b("stretch", range(0, 96, 2)), False),
+    # 호감도 구간 뒤에 하나씩 섞이는 대기 동작(기획 12-11 — R20 ♥50·R21 ♥100·R22 ♥200·R23 ♥300, Profile.stage_idle) — 한 번
+    "whisper": (*_b("whisper", range(0, 96, 2)), False),     # R20 알에게 속삭이기(알이 발치 왼쪽 — egg.WHISPER)
+    "lullaby": (*_b("lullaby", range(0, 96, 2)), False),     # R21 자장가
+    "knit": (*_b("knit", range(0, 96, 2)), False),           # R22 뜨개질
+    "babywave": (*_b("babywave", range(0, 96, 2)), False),   # R23 새끼 용에게 손 흔들기(새끼 용이 오른쪽 위로 — egg.PERCH)
     "surprise": (*_b("surprise", range(0, 96, 2)), False),   # R7
     "alert": (*_b("alert", range(0, 96, 2)), False),         # R9 알림 말하기
     "sneeze": (*_b("sneeze", range(0, 96, 2)), False),       # R19 재채기 — 가린 손 양옆 불꽃 펑(드문 동작, 사용자 12-06)
@@ -712,8 +720,10 @@ BERTA = Profile(BERTA_ANIMS,
                 {"surprise": "stand", "alert": "stand", "pet_in": "pet_loop", "pet_out": "stand", "crouch": "sit_loop",
                  "sit_notice": "sit_loop", "rise": "stand", "talk_end": "stand", "cross": "stand", "cross2": "stand",
                  "stretch": "stand", "fly": "fly_loop", "poof": "stand", "eggpet": "eggrise", "eggrise": "stand",
-                 "sneeze": "stand"},
-                ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="cross", idle_variants=("cross2", "stretch"),
+                 "sneeze": "stand", "whisper": "stand", "lullaby": "stand", "knit": "stand", "babywave": "stand"},
+                ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="cross",
+                idle_variants=("cross2", "stretch", "whisper", "lullaby", "knit", "babywave"),
+                stage_idle=(("whisper", 50), ("lullaby", 100), ("knit", 200), ("babywave", 300)),
                 idle_laps=(1, 1), walk_speed=BERTA_WALK_SPEED, talk_sets=BERTA_TALK, notice_holds=True,
                 scale=BERTA_V_SCALE, egg=True, pet_finish=True, egg_idle=True,
                 rare_extra="sneeze")   # 게임 밖 서 있기에서 3~6분에 한 번 재채기(Starline처럼, 말풍선 없음 — 기획 12-07)
@@ -741,7 +751,7 @@ BJORN_PET_WARM = {
     "pet_loop": (*_b("petwarm", _r2(40, 66)), True),
     "pet_out": (*_b("petwarm", range(66, 96, 2)), False),
 }
-BJORN_WARM_IDLE = ("warmidle",)   # ♥200 이상에서만 섞이는 대기 동작 자리(영상 오면 anims에 'warmidle' 그림 — 그 전엔 안 나옴)
+BJORN_WARM_IDLE = ("handwarm", "holdsneeze", "breath")   # ♥200 퀘스트 뒤에만 섞이는 대기 동작(B14 손난로·B15 재채기 참기·B16 입김 — 기획 12-11)
 
 # 비요른 영상판(기획 12-07 공개 — scripts/build_bjorn_video, 영상 24fps 짝수 장 = 12fps B초): 서 있기 상자 키 599(그림 키 약 580),
 # 그리기 배율은 베르타처럼 Starline 기준(STARLINE 524). 걷기는 0.1초에 디딘 발 25.2 저장 px(Starline 19.2와 같은 잼).
@@ -756,6 +766,9 @@ BJORN_ANIMS = {
     "stretch": (*_b("stretch", range(0, 92, 2)), False),  # B12 기지개(91장 판) — 팔짱과 번갈아 대기
     "watch": (*_b("watch", range(0, 96, 2)), False),     # B17 경계 살피기 — 대기(12-08)
     "think": (*_b("think", range(0, 96, 2)), False),     # B18 생각에 잠기기 — 대기(12-08)
+    "handwarm": (*_b("handwarm", range(0, 96, 2)), False),       # B14 손난로 몰래(♥200 뒤 — warm_idle)
+    "holdsneeze": (*_b("holdsneeze", range(0, 96, 2)), False),   # B15 재채기 참기(♥200 뒤)
+    "breath": (*_b("breath", range(0, 96, 2)), False),           # B16 입김 움츠리기(♥200 뒤, 움찔할 때 발 뜸은 영상 그대로)
     "surprise": (*_b("surprise", range(0, 90, 2)), False),  # B8 놀람(90장 판)
     "alert": (*_b("alert", range(0, 96, 2)), False),     # B11 알림 말하기
     **BJORN_PET,                                          # B9 무심(♥200 이상은 warm_anims B9-2)
@@ -773,7 +786,7 @@ BJORN_ANIMS.update(_talk_anims(BJORN_TALK))
 BJORN = Profile(BJORN_ANIMS,
                 {"surprise": "stand", "alert": "stand", "land": "stand", "pet_in": "pet_loop", "pet_out": "stand",
                  "crouch": "sit_loop", "sit_notice": "sit_loop", "rise": "stand", "talk_end": "stand", "cross": "stand",
-                 "stretch": "stand", "watch": "stand", "think": "stand", "warmidle": "stand"},
+                 "stretch": "stand", "watch": "stand", "think": "stand", "handwarm": "stand", "holdsneeze": "stand", "breath": "stand"},
                 ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="cross", idle_variants=("stretch", "watch", "think"),
                 idle_laps=(1, 1), walk_speed=BJORN_WALK_SPEED, talk_sets=BJORN_TALK, notice_holds=True,
                 scale=BJORN_V_SCALE, warm_anims=BJORN_PET_WARM, warm_idle=BJORN_WARM_IDLE)
@@ -887,6 +900,7 @@ class Brain:
     grab_target: tuple[float, float] | None = None   # 끌기 잡는 자리(펫 발 기준 — 베르타 알 위, 창이 넣음)
     _cursor: tuple[float, float] | None = None
     _grab_at: float = 0.0
+    stage: int = 0                    # 호감도 구간(깬 구간 퀘스트 — 컨트롤러가 넣음): Profile.stage_idle 고르기
     STANDING_STATES = STANDING        # 알이 혼자 돌아다니는 상태(egg.py)
 
     def __post_init__(self) -> None:
@@ -1241,7 +1255,8 @@ class Brain:
         if choice is not None and self.play_motion(choice, now):
             return
         if self.profile.idle_extra:
-            states = self.profile.idle_states + (("eggpet_go",) if self._egg_idle_ok() else ())
+            states = tuple(s for s in self.profile.idle_states if self._idle_ok(s))
+            states += ("eggpet_go",) if self._egg_idle_ok() else ()
             state = self.rng.choice(states) if len(states) > 1 else self.profile.idle_extra
             if state == "eggpet_go":
                 self._start_egg_pet(now)
@@ -1252,6 +1267,21 @@ class Brain:
             self._go(state, now)
         else:
             self._schedule_extra(now)
+
+    def _idle_ok(self, state: str) -> bool:
+        """대기 동작 후보인가 — 구간 조건(Profile.stage_idle)이 닿았고, 알·새끼 용이 필요한 동작이면 그 자리가 됨."""
+        need = dict(self.profile.stage_idle).get(state)
+        if need is None:
+            return True
+        if self.stage < need:
+            return False
+        egg = self.egg
+        if state == egg_mod.WHISPER:   # 알에게 속삭이기 — 알(부화 전)이 보이고 발치 왼쪽 자리가 화면 안
+            return (egg is not None and egg.kind == "egg" and egg.holds and egg.visible
+                    and self.pos[0] - egg.spot - 40 >= self.floor.left)
+        if state == egg_mod.PERCH:     # 새끼 용 손 흔들기 — 부화 뒤, 빠르게 날기 중 아님
+            return egg is not None and egg.kind == "baby" and egg.dash is None
+        return True
 
     def _egg_idle_ok(self) -> bool:
         """앉아서 알 쓰다듬기를 고를 수 있나 — 알 판 세트(알이 그림에 들어 있음)이고 바닥의 알이 보일 때."""

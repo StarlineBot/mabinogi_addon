@@ -447,7 +447,8 @@ def check(folder: str, outfit: str = "", source: Path | None = None, base: str |
             compare(state, a, b, moving)
         if state in loops and len(names) > 1:
             compare(f"{state}(반복)", names[-1], names[0], moving)
-        if state.startswith("motion:") or state in profile.idle_states or state in ("pet_in", "crouch", "crouch2", "sneeze", "eggpet"):
+        if (state.startswith("motion:") or state in profile.idle_states or state in profile.warm_idle   # ♥200 대기(비요른 B14~B16)
+                or state in ("pet_in", "crouch", "crouch2", "sneeze", "eggpet")):
             compare(f"서기→{state}", stand_first, names[0], False, stand_edge=True)
         nxt = "stand" if state.startswith("motion:") else profile.next_map.get(state)
         if state == "sidesit_notice" or (state in ("sit_notice", "sit_notice2") and getattr(profile, "notice_holds", False)):

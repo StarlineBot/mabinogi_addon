@@ -43,7 +43,7 @@ def test_lines_min_value_filter_at_199_and_200():
 
 def _bjorn_like() -> br.Profile:
     """비요른 프로필은 노출 전이라 없음 — 베르타 틀에 비요른 쓰다듬기 표·문턱 자리만 얹은 시험용."""
-    anims = {**br.BERTA_ANIMS, **br.BJORN_PET, "warmidle": (("stand_0",), (1.0,), False)}
+    anims = {**br.BERTA_ANIMS, **br.BJORN_PET, **{k: (("stand_0",), (1.0,), False) for k in br.BJORN_WARM_IDLE}}
     return replace(br.BERTA, anims=anims, egg=False, egg_idle=False, pet_finish=False,
                    warm_anims=br.BJORN_PET_WARM, warm_idle=br.BJORN_WARM_IDLE)
 
@@ -53,14 +53,14 @@ def test_pet_clip_and_idle_pool_switch_at_200(value, prefix, idle):
     profile = _bjorn_like().warmed(aff.warm("비요른", value))
     assert all(name.startswith(prefix) for state in ("pet_in", "pet_loop", "pet_out")
                for name in profile.anims[state][0])
-    assert ("warmidle" in profile.idle_states) is idle
+    assert all((k in profile.idle_states) is idle for k in br.BJORN_WARM_IDLE)   # B14~B16(기획 12-11)
     assert profile.warmed(False).anims["pet_loop"] == br.BJORN_PET["pet_loop"]   # 값이 내려가면 되돌림
 
 
 def test_warm_idle_slot_needs_its_frames():
     """♥200 대기는 자리만 — 그림(anims)이 없으면 후보에 안 들어감."""
     profile = replace(br.BERTA, warm_anims=br.BJORN_PET_WARM, warm_idle=br.BJORN_WARM_IDLE).warmed(True)
-    assert "warmidle" not in profile.idle_states
+    assert not set(br.BJORN_WARM_IDLE) & set(profile.idle_states)
 
 
 def test_brain_switches_after_petting_ends():

@@ -70,6 +70,13 @@ WOBBLE_GAP = (6.0, 12.0)   # ♥50부터 서 있는 알이 톡톡 흔들리는 �
 WOBBLE_TIME = 0.6          # 한 번 흔들림 길이(톡·톡 두 번)
 WOBBLE_DEG = 7.0           # 가장 크게 기울 때(도, 바닥 가운데 기준)
 WALKING = ("walk",)
+# 대기 동작에 맞춘 자리(기획 12-11): R20 알에게 속삭이기 — 눈길이 화면 왼쪽 아래 발치(영상 28~64장)라 알이 발치 왼쪽으로 와서 베르타 쪽을 봄.
+# R23 새끼 용 손 내밀기 — 베르타가 오른쪽 위를 올려다보며 손 흔듦(손 끝 ≈ 키 × 0.78, 눈길은 머리 꼭대기쯤) → 새끼 용이 그 자리로 올라가 머묾.
+WHISPER = "whisper"
+PERCH = "babywave"
+PERCH_DX = 0.35            # 새끼 용 가운데 x = 베르타 발 x + 서 있는 키 × 이 값(오른쪽)
+PERCH_ALT = 0.9            # 바닥에서 새끼 용 그림 아래까지 = 서 있는 키 × 이 값(평소 BABY_ALT 0.5)
+PERCH_RISE = 0.8           # 올라가기·내려오기 걸리는 초(영상 손 흔들기 24장 = 1초 전에 닿게)
 # 알 누르기·쓰다듬기(사용자 12-08, 8-6절 — 새 영상 없이 기울기로): 누르면 톡톡, 알 위를 좌우로 문지르면 살랑, 끝까지 하면 톡톡.
 EGG_RUB_MIN = 10.0         # 한 번 돌아설 때 지난 방향으로 움직인 폭(논리 px — 알은 머리보다 작음)
 EGG_RUB_REVERSALS = 3      # 이만큼 돌아서면 쓰다듬기 시작
@@ -115,6 +122,7 @@ class Egg:
     _dash_home: float = 0.0        # 돌아올 자리 = 베르타 발 x + 이 값(떠날 때 곁 자리)
     _dash_back: float = 0.0        # away: 이때 들어오기 시작
     _next_dash: float = 0.0
+    _lift: float = 0.0             # 새끼 용이 PERCH 자리로 올라간 정도(0 평소 높이 ~ 1 올라간 높이)
     hop: tuple = HOP               # 뜀 고리 장(알 단계 세트마다 — frames.json eggHop, 창이 덮어씀)
     history: list = field(default_factory=list)   # 테스트·진단용(쓰지 않으면 비어 있음)
 
@@ -122,7 +130,17 @@ class Egg:
         """바닥에서 그림 아래까지(논리 px) — 알은 0, 새끼 용은 떠 있는 높이 + 둥실."""
         if self.kind != "baby":
             return 0.0
-        return self.alt + BABY_BOB * math.sin(2 * math.pi * now / BABY_BOB_PERIOD)
+        k = self._lift * self._lift * (3 - 2 * self._lift)   # 부드럽게 출발·도착
+        base = self.alt + k * (self.stand_h() * PERCH_ALT - self.alt)
+        return base + BABY_BOB * math.sin(2 * math.pi * now / BABY_BOB_PERIOD)
+
+    def stand_h(self) -> float:
+        """베르타 서 있는 키(논리 px) — 창이 alt = 키 × BABY_ALT로 넣음."""
+        return self.alt / BABY_ALT
+
+    def whisper_spot(self, bx: float) -> float:
+        """R20 속삭이기 동안 알 자리 — 발치 왼쪽(평소 발치 오른쪽 자리와 좌우 대칭)."""
+        return bx - self.spot
 
     def tilt(self, now: float) -> float:
         """지금 기울기(도) — 톡톡 흔들리는 동안·쓰다듬는 동안만 0이 아님(그림 없이 창이 바닥 가운데를 축으로 돌려 그림)."""
@@ -244,6 +262,13 @@ class Egg:
                 self._speed = min(RUSH_SPEED, max(HOP_SPEED * 2, abs(self._target - self.x) * 1.5))
             elif self._target is None and self.state == "stop":   # 착지 장까지 마저 뛴 뒤
                 self.facing_left = False
+        elif state == WHISPER:   # 알에게 속삭이기 — 발치 왼쪽(눈길 자리)으로 통통 와서 베르타 쪽(오른쪽)을 보고 멈춤
+            spot = self.whisper_spot(bx)
+            if abs(self.x - spot) >= 0.5:
+                self._target = spot
+                self._speed = min(RUSH_SPEED, max(HOP_SPEED * 2, abs(spot - self.x) * 1.5))
+            elif self._target is None and self.state == "stop":
+                self.facing_left = False
         elif state in WALKING:
             back = FOLLOW_GAP if brain.facing_left else -FOLLOW_GAP
             want = bx + back
@@ -311,7 +336,18 @@ class Egg:
             self._tick_dash(now, dt, brain)
             return
         self.visible = True
-        if state in CARRIED:
+        perch = state == PERCH
+        step = dt / PERCH_RISE
+        self._lift = min(1.0, self._lift + step) if perch else max(0.0, self._lift - step)
+        if perch:   # 손 흔드는 자리(오른쪽 위)로 — 올라가는 동안 같이 옮기고, 닿으면 베르타 쪽(왼쪽)을 봄
+            spot = bx + self.stand_h() * PERCH_DX
+            if abs(self.x - spot) >= 0.5:
+                self._target = spot
+                self._speed = max(BABY_SPEED, abs(spot - self.x) / PERCH_RISE)
+            elif self._target is None:
+                self.facing_left = True
+            self._next_wander = now + self._uniform(*BABY_DRIFT_GAP)
+        elif state in CARRIED:
             self._target = None
         elif state in WALKING:
             want = bx + (FOLLOW_GAP if brain.facing_left else -FOLLOW_GAP)
@@ -344,7 +380,9 @@ class Egg:
     def _dash_due(self, now: float, brain) -> bool:
         """빠르게 날기 시작 — 서 있기·대기 중(끌기·변신·앉기·걷기 아님), 떠다니며 옮기는 중 아님, 간격이 됨."""
         floor = getattr(brain, "floor", None)
-        if not self.can_dash or floor is None or now < self._next_dash or self._target is not None:
+        if not self.can_dash or floor is None or now < self._next_dash or self._target is not None or self._lift > 0:
+            return False
+        if brain.state == PERCH:
             return False
         if brain.state not in brain.STANDING_STATES or brain.state in WALKING:
             return False

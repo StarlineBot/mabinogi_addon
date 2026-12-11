@@ -1021,6 +1021,14 @@ def test_stage_up_line_plays_its_voice(voiced):
     assert ctrl.voice.played == [sounds / "조용한 여성" / "대사" / "구간_25.mp3"]
 
 
+def test_stage_reaches_brain_for_stage_idles(voiced):
+    """구간이 오르면 brain.stage도 — 구간 뒤 대기 동작(베르타 R20~R23, Profile.stage_idle)을 다음에 고를 때부터."""
+    ctrl, _sounds = voiced
+    ctrl.affinity.set_value(25)
+    ctrl._check_stage()
+    assert ctrl.window.brain.stage == ctrl.affinity.stage == 25
+
+
 def test_voice_player_skips_while_alert_plays_or_volume_zero(app, monkeypatch, tmp_path):
     from mabinogi_addon.ui import notifier, voice_lines
 

@@ -26,7 +26,7 @@ def _image(path):
 
 EXPECTED = {   # 동작 → 원본 장 번호(기획 12-07 — B8 90장·B12 91장 판, B13 떨어지기 한 장 + 착지 16~68; 12-08 대기 B17·B18)
     **{p: range(0, 96, 2) for p in ("stand", "walk", "cross", "drag", "crouch", "rise", "pet", "petwarm", "alert",
-                                    "watch", "think")},
+                                    "watch", "think", "handwarm", "holdsneeze", "breath")},
     "surprise": range(0, 90, 2), "stretch": range(0, 91, 2), "fall": (8,), "land": range(16, 69, 2),
 }
 TALK = {"base", "blink", "m1", "m2", "mid", "emph", "emph2", "end1", "end2"}
@@ -289,3 +289,32 @@ def test_idle_watch_and_think_join_stand(built):
         near = float(np.median([np.abs(a - b).mean() for a, b in zip(frames, frames[1:])]))
         for edge in (frames[0], frames[-1]):
             assert np.abs(edge - stand).mean() <= 3 * near, (prefix, np.abs(edge - stand).mean(), near)
+
+
+@pytest.mark.parametrize("prefix", ["handwarm", "holdsneeze", "breath"])
+def test_warm_idles_join_stand_and_open_only_after_200(built, prefix):
+    """♥200 퀘스트 뒤 대기 B14 손난로·B15 재채기 참기·B16 입김(기획 12-11): 한 번 돌고 서 있기로, 첫·끝 장이 stand_0과
+    이웃 장 차 수준으로 이어짐. ♥199(문턱 전)엔 후보에 없고 ♥200 뒤엔 있음. B16 움찔(10~14장) 발 뜸은 영상 그대로(한 자리)."""
+    from mabinogi_addon.character import affinity as aff
+    from mabinogi_addon.character import brain as br
+
+    _bj, out, _meta = built
+    assert br.BJORN.next_map[prefix] == "stand" and br.BJORN.anims[prefix][2] is False
+    assert prefix not in br.BJORN.warmed(aff.warm("비요른", 199)).idle_states
+    assert prefix in br.BJORN.warmed(aff.warm("비요른", 200)).idle_states
+    anchors = json.loads((out / "anchors.json").read_text(encoding="utf-8"))
+    assert len({tuple(anchors[f"{prefix}_{i}"]) for i in EXPECTED[prefix]}) == 1   # 장마다 발 맞춤 없음
+
+    def placed(name):
+        image = _image(out / f"{name}.webp")
+        ax, ay = (int(round(v)) for v in anchors[name][:2])
+        canvas = np.zeros((1000, 1000), np.int32)
+        top, left = 900 + ay - image.shape[0], 500 + ax - image.shape[1] // 2
+        canvas[top:top + image.shape[0], left:left + image.shape[1]] = image[..., 3]
+        return canvas
+
+    stand = placed("stand_0")
+    frames = [placed(f"{prefix}_{i}") for i in EXPECTED[prefix]]
+    near = float(np.median([np.abs(a - b).mean() for a, b in zip(frames, frames[1:])]))
+    for edge in (frames[0], frames[-1]):
+        assert np.abs(edge - stand).mean() <= 3 * near, (prefix, np.abs(edge - stand).mean(), near)
