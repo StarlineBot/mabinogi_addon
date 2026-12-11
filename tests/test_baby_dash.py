@@ -257,3 +257,10 @@ def test_stage_change_compares_with_same_rule(monkeypatch, outfit, shown, rebuil
                          sync_window=lambda: calls.append("sync"), _apply_egg_stage=lambda w: calls.append("apply"))
     cc.CharacterController._egg_stage_changed(me)
     assert calls == (["sync"] if rebuilt else ["apply"])
+
+
+def test_dash_is_one_and_a_half_times_faster():
+    """사용자 12-11 '날아가는 모션이 느림' → 1.5배: 나감 975·들어옴 1425 논리 px/초, 날갯짓 재생 2.25배(같은 비율).
+    간격(3~6분)·화면 밖 시간·여유 폭은 그대로."""
+    assert (eg.DASH_OUT, eg.DASH_IN, eg.DASH_RATE) == (975.0, 1425.0, 2.25)
+    assert eg.DASH_GAP == (180.0, 360.0) and eg.DASH_AWAY == (1.0, 2.0) and eg.DASH_MARGIN == 160.0
