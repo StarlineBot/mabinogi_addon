@@ -2130,6 +2130,25 @@ def load_alarms(path: Path = LOCAL_CONFIG_PATH) -> dict:
                         "opacity": clamp("opacity", 100, 30, 100), "locked": ov.get("locked") is not False}}
 
 
+ERINN_OFFSET_RESET = 1   # 기본 보정 45초 → 0초(12-12): 저장된 사용자 보정을 한 번 0으로(−30이 겹치면 30분 늦어짐)
+
+
+def reset_erinn_offset_once(path: Path = LOCAL_CONFIG_PATH) -> bool:
+    """alarms.erinnOffsetReset이 ERINN_OFFSET_RESET보다 작으면 erinnOffsetMinutes를 0으로 하고 표시를 남김(한 번만 —
+    그 뒤 제작자가 다시 맞춘 값은 그대로). 바꿨으면 True."""
+    cfg = _read_local_config(path)
+    sec = cfg.get("alarms")
+    sec = dict(sec) if isinstance(sec, dict) else {}
+    done = sec.get("erinnOffsetReset")
+    if type(done) is int and done >= ERINN_OFFSET_RESET:
+        return False
+    sec["erinnOffsetMinutes"] = 0
+    sec["erinnOffsetReset"] = ERINN_OFFSET_RESET
+    cfg["alarms"] = sec
+    _write_local_config(cfg, path)
+    return True
+
+
 def save_alarms(*, enabled: bool | None = None, items: list | None = None, overlay: dict | None = None,
                 erinn_offset: int | None = None, path: Path = LOCAL_CONFIG_PATH) -> None:
     cfg = _read_local_config(path)

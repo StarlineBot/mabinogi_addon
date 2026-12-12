@@ -166,6 +166,10 @@ class AlarmTab(QWidget):
         self._closed = False
         self._status_cache = None
         self._rows: list[tuple] = []
+        try:
+            config.reset_erinn_offset_once()   # 기본 보정 0초로 바꾼 버전(12-12) — 예전 사용자 보정 한 번 0으로
+        except OSError:
+            _log.warning("에린 보정 초기화 실패", exc_info=True)
         self._cfg = config.load_alarms()
         erinn_time.set_user_minutes(self._cfg["erinnOffsetMinutes"])   # 제작자 아니어도 저장값은 캐릭터 밤 대사 등에 적용
         self._creator = feature_access.Recheck(lambda: feature_access.is_creator())

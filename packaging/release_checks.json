@@ -1,5 +1,5 @@
 {
-  "version": "0.72.1",
+  "version": "0.72.2",
   "tests": [
     "tests/test_affinity_motions.py",
     "tests/test_affinity_quests.py",
@@ -69,7 +69,7 @@
         "tests/test_bjorn_video.py",
         "tests/test_berta_bjorn_quests.py"
       ],
-      "reason": "구간 퀘스트 데이터 — 다래 50(8-1) + 나머지 9개(8-3), 옷 그림 없는 단계(시엘) 잠김, 진행 글·카드 글 — 완료 그림은 캐릭터 프레임 폴더 밖(영상판 프레임 목록 검사) · 베르타 첫 퀘스트 50(2일 연속) · 비요른 퀘스트 없음(다음 버전) — 49에서 멈춤, 표시 없음(12-07) · 베르타 100·200·300·비요른 150·200·300 퀘스트(옷 SD 전엔 ready가 막음 — 베르타 99·비요른 149 멈춤, 12-07) · 진행 목록(first_lines·goal_lines·daily_label)·퀘스트별 하루 제한(Quest.daily — 비요른 150 하루 2·레나 50 하루 3)·베르타 200 egg_pet(12-08) · 베르타 200 egg_pet 5·300 any_touch 하루 1·비요른 200 쓰다듬기·찔러 보기 각 하루 1, Starline 25만(50·75 바로, 150 막힘)"
+      "reason": "구간 퀘스트 데이터 — 다래 50(8-1) + 나머지 9개(8-3), 옷 그림 없는 단계(시엘) 잠김, 진행 글·카드 글 — 완료 그림은 캐릭터 프레임 폴더 밖(영상판 프레임 목록 검사) · 베르타 첫 퀘스트 50(2일 연속) · 비요른 퀘스트 없음(다음 버전) — 49에서 멈춤, 표시 없음(12-07) · 베르타 100·200·300·비요른 150·200·300 퀘스트(옷 SD 전엔 ready가 막음 — 베르타 99·비요른 149 멈춤, 12-07) · 진행 목록(first_lines·goal_lines·daily_label)·퀘스트별 하루 제한(Quest.daily — 비요른 150 하루 2·레나 50 하루 3)·베르타 200 egg_pet(12-08) · 베르타 200 egg_pet 5·300 any_touch 하루 1·비요른 200 쓰다듬기·찔러 보기 각 하루 1, Starline 25만(50·75 바로, 150 막힘) · 에린 기본 보정 0초·밤 19~7·저장 보정 한 번 0(12-12)"
     },
     "src/mabinogi_addon/character/memories.py": {
       "tests": [
@@ -114,7 +114,7 @@
         "tests/test_berta_video.py",
         "tests/test_bjorn_affinity.py"
       ],
-      "reason": "여러 줄 대사(lines 묶음·▼), 퀘스트 대사 stage 선택, 구간 150 · 구간 100·300(베르타) + 줄 키 until(그 구간부터 무작위 후보에서 뺌 — 베르타 알 대사 ♥300 전까지, 12-06) + 줄 키 minValue(호감도 값 이상에서만 — 비요른 ♥200, 구간과 별개, 12-07) · STAGES에 200(베르타 빛샘, 12-07)"
+      "reason": "여러 줄 대사(lines 묶음·▼), 퀘스트 대사 stage 선택, 구간 150 · 구간 100·300(베르타) + 줄 키 until(그 구간부터 무작위 후보에서 뺌 — 베르타 알 대사 ♥300 전까지, 12-06) + 줄 키 minValue(호감도 값 이상에서만 — 비요른 ♥200, 구간과 별개, 12-07) · STAGES에 200(베르타 빛샘, 12-07) · 에린 기본 보정 0초·밤 19~7·저장 보정 한 번 0(12-12)"
     },
     "src/mabinogi_addon/character/brain.py": {
       "tests": [
@@ -138,9 +138,10 @@
       "tests": [
         "tests/test_card_menu.py",
         "tests/test_character.py",
-        "tests/test_erinn_alarm.py"
+        "tests/test_erinn_alarm.py",
+        "tests/test_erinn_time.py"
       ],
-      "reason": "testBackup — 시험 전 호감도·옷 저장(껐다 켜도 되돌리기) · 없앤 목소리 팩(자연스러운 남성) 저장값 → 기본(빈 값) 한 번 옮김(12-07) · 제작자 전용 에린 알람·에린 시각 표시·보정(alarm-spec 6절, 12-12)"
+      "reason": "testBackup — 시험 전 호감도·옷 저장(껐다 켜도 되돌리기) · 없앤 목소리 팩(자연스러운 남성) 저장값 → 기본(빈 값) 한 번 옮김(12-07) · 제작자 전용 에린 알람·에린 시각 표시·보정(alarm-spec 6절, 12-12) · 에린 기본 보정 0초·밤 19~7·저장 보정 한 번 0(12-12)"
     },
     "src/mabinogi_addon/ui/quest_marks.py": {
       "tests": [
@@ -192,7 +193,7 @@
         "tests/test_talk_waits.py",
         "tests/test_affinity_v2.py"
       ],
-      "reason": "퀘스트 셈 연결 — 에린 밤·밤 10시·졸 때 쓰다듬기·구석 30분(시엘)·앱 켠 날(이안)·쓰다듬기(아리아)·목소리 알림(레나) + 대사 고르기에 호감도 값·♥200 문턱을 펫에(값이 바뀔 때마다, 12-07) · 비요른 ♥200 반응 = 200 구간(값 아님, 12-07) · 퀘스트 하루 제한 퀘스트 값 먼저·egg_pet 칸 셈(12-08) · 대기 동작 클릭 대사(idle_extra_click) 없으면 서서 클릭 대사(다래·레나, 12-08) · _egg_stage_changed도 staged 조건(12-09) · 제작자 '모션 보기' 고른 동작 바로 재생(Brain.preview — 반복 3번·걷기·떨어짐·순간이동·날기·알 동작, 바쁠 땐 안 함, 12-10) · 대사 목소리를 말풍선이 실제로 뜰 때(on_show — 동작 중이면 끝난 뒤, 12-10) · brain.stage = 구간(창 만들 때·구간 바뀔 때, 12-11)"
+      "reason": "퀘스트 셈 연결 — 에린 밤·밤 10시·졸 때 쓰다듬기·구석 30분(시엘)·앱 켠 날(이안)·쓰다듬기(아리아)·목소리 알림(레나) + 대사 고르기에 호감도 값·♥200 문턱을 펫에(값이 바뀔 때마다, 12-07) · 비요른 ♥200 반응 = 200 구간(값 아님, 12-07) · 퀘스트 하루 제한 퀘스트 값 먼저·egg_pet 칸 셈(12-08) · 대기 동작 클릭 대사(idle_extra_click) 없으면 서서 클릭 대사(다래·레나, 12-08) · _egg_stage_changed도 staged 조건(12-09) · 제작자 '모션 보기' 고른 동작 바로 재생(Brain.preview — 반복 3번·걷기·떨어짐·순간이동·날기·알 동작, 바쁠 땐 안 함, 12-10) · 대사 목소리를 말풍선이 실제로 뜰 때(on_show — 동작 중이면 끝난 뒤, 12-10) · brain.stage = 구간(창 만들 때·구간 바뀔 때, 12-11) · 에린 기본 보정 0초·밤 19~7·저장 보정 한 번 0(12-12)"
     },
     "src/mabinogi_addon/ui/card_menu.py": {
       "tests": [
@@ -251,7 +252,7 @@
         "tests/test_quests_more.py",
         "tests/test_pet_game_lines.py"
       ],
-      "reason": "이안 50·150 퀘스트 대사"
+      "reason": "이안 50·150 퀘스트 대사 · 에린 기본 보정 0초·밤 19~7·저장 보정 한 번 0(12-12)"
     },
     "src/mabinogi_addon/assets/characters/시엘/lines.json": {
       "tests": [
@@ -566,16 +567,17 @@
     "src/mabinogi_addon/erinn_time.py": {
       "tests": [
         "tests/test_erinn_alarm.py",
-        "tests/test_erinn_time.py"
+        "tests/test_erinn_time.py",
+        "tests/test_pet_game_lines.py"
       ],
-      "reason": "사용자 보정(에린 분)·에린 시각 → 현실 시각(real_times, 12-12)"
+      "reason": "사용자 보정(에린 분)·에린 시각 → 현실 시각(real_times, 12-12) · 에린 기본 보정 0초·밤 19~7·저장 보정 한 번 0(12-12)"
     },
     "src/mabinogi_addon/ui/alarm_tab.py": {
       "tests": [
         "tests/test_erinn_alarm.py",
         "tests/test_alarm.py"
       ],
-      "reason": "에린 시각 줄·보정 칸·에린 시각 고르기·목록(제작자만, 12-12)"
+      "reason": "에린 시각 줄·보정 칸·에린 시각 고르기·목록(제작자만, 12-12) · 에린 기본 보정 0초·밤 19~7·저장 보정 한 번 0(12-12)"
     }
   }
 }

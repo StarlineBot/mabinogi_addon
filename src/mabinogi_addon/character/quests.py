@@ -6,7 +6,7 @@
 대사는 lines.json `quest_offer`·`quest_progress`·`quest_thanks`(줄의 stage = 그 구간, 여러 줄이면 "lines" 목록).
 
 칸 종류:
-- erinn_night — 게임 중 에린의 밤(에린 18:00이 되는 순간 캐릭터가 떠 있고 게임이 앞)
+- erinn_night — 게임 중 에린의 밤(에린 19:00이 되는 순간 캐릭터가 떠 있고 게임이 앞)
 - late_night — 현실 밤 10시 넘어 함께(앱 켜짐) — 하루 한 번
 - doze_pet — 구석에서 졸 때(Zzz) 쓰다듬기
 - corner_30m — 게임 중 구석에서 함께 30분(시엘, 8-3절)

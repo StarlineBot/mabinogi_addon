@@ -53,10 +53,10 @@ def test_offset_30_minutes_moves_ring_45_seconds_earlier():
 
 def test_offset_applies_to_night_judgement():
     """보정은 erinn_hm 기본값(캐릭터 밤 대사·게임 위 에린 시각)에도 더해짐."""
-    t = m.next_time(m.new_erinn_alarm(17, 40), T0)   # 보정 0에서 에린 17:40
+    t = m.next_time(m.new_erinn_alarm(18, 40), T0)   # 보정 0에서 에린 18:40(밤은 19:00부터, 12-12)
     assert not erinn_time.is_night(erinn_time.erinn_hm(t + 0.001)[0])
     erinn_time.set_user_minutes(30)
-    assert erinn_time.erinn_hm(t + 0.001) == (18, 10) and erinn_time.is_night(erinn_time.erinn_hm(t + 0.001)[0])
+    assert erinn_time.erinn_hm(t + 0.001) == (19, 10) and erinn_time.is_night(erinn_time.erinn_hm(t + 0.001)[0])
     erinn_time.set_user_minutes(999)
     assert erinn_time.user_minutes() == 180
 

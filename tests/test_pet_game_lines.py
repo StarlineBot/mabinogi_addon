@@ -1,4 +1,4 @@
-"""게임 상황 대사(기획 12-02 — docs/pet-game-awareness-spec.md 5절): 에린 18:00·06:00, 사라짐 경고 버프 빠짐, 체력·마나·스태미나 바 낮음.
+"""게임 상황 대사(기획 12-02 — docs/pet-game-awareness-spec.md 5절): 에린 19:00·07:00(12-12), 사라짐 경고 버프 빠짐, 체력·마나·스태미나 바 낮음.
 
 에린 낮밤은 그 순간 한 번(같은 상황은 현실 2시간에 한 번, 서 있거나 돌아다닐 때만 — 보스 구석·끌림·말하는 중이면 건너뜀).
 버프 빠짐은 사라짐 소리와 함께 '{buff} 빠졌어'(앞 두 이름을 '·'로, 30자 넘으면 첫 이름만). 바 낮음은 체력바 경고 소리가 실제로
@@ -154,35 +154,36 @@ def test_bubble_name_uses_user_or_korean_names_only(app, cfg):
 # ---- 에린 낮밤 ----------------------------------------------------------------------------------
 def test_erinn_epoch_helper_matches_module():
     from mabinogi_addon.erinn_time import erinn_hm
-    assert erinn_hm(_epoch_at_erinn(17, 59)) == (17, 59) and erinn_hm(_epoch_at_erinn(18, 0)) == (18, 0)
+    assert erinn_hm(_epoch_at_erinn(18, 59)) == (18, 59) and erinn_hm(_epoch_at_erinn(19, 0)) == (19, 0)
 
 
-def test_erinn_night_at_1800_once_and_dawn_at_0600(pet):
+def test_erinn_night_at_1900_once_and_dawn_at_0700(pet):
+    """에린 밤 19:00·아침 07:00(사용자 12-12 — 전엔 18·6)."""
     ctrl, clock, said = pet
     _erinn(ctrl, clock, 17, 58)                  # 처음 확인 — 켜자마자는 말하지 않음
-    _erinn(ctrl, clock, 17, 59)
+    _erinn(ctrl, clock, 18, 59)
     assert said == []
-    _erinn(ctrl, clock, 18, 0)
+    _erinn(ctrl, clock, 19, 0)
     night = {line.text for line in ctrl.picker().data.lines["erinn_night"]}
     assert len(said) == 1 and said[0] in night
-    _erinn(ctrl, clock, 18, 1)
+    _erinn(ctrl, clock, 19, 1)
     _erinn(ctrl, clock, 23, 0)
     assert len(said) == 1                        # 밤 동안 다시 안 함
-    _erinn(ctrl, clock, 5, 59)
-    _erinn(ctrl, clock, 6, 0)
+    _erinn(ctrl, clock, 6, 59)
+    _erinn(ctrl, clock, 7, 0)
     dawn = {line.text for line in ctrl.picker().data.lines["erinn_dawn"]}
     assert len(said) == 2 and said[1] in dawn
 
 
 def test_erinn_same_situation_only_once_per_two_real_hours(pet):
     ctrl, clock, said = pet
-    _erinn(ctrl, clock, 17, 59)
-    _erinn(ctrl, clock, 18, 0)
-    _erinn(ctrl, clock, 6, 0, dt=600)
-    _erinn(ctrl, clock, 18, 0, dt=36 * 60)       # 다음 에린 밤(현실 36분 뒤) — 2시간 안이라 건너뜀
+    _erinn(ctrl, clock, 18, 59)
+    _erinn(ctrl, clock, 19, 0)
+    _erinn(ctrl, clock, 7, 0, dt=600)
+    _erinn(ctrl, clock, 19, 0, dt=36 * 60)       # 다음 에린 밤(현실 36분 뒤) — 2시간 안이라 건너뜀
     assert [s in {line.text for line in ctrl.picker().data.lines["erinn_night"]} for s in said] == [True, False]
-    _erinn(ctrl, clock, 6, 0, dt=600)
-    _erinn(ctrl, clock, 18, 0, dt=2 * 3600)      # 2시간 지남 → 다시
+    _erinn(ctrl, clock, 7, 0, dt=600)
+    _erinn(ctrl, clock, 19, 0, dt=2 * 3600)      # 2시간 지남 → 다시
     assert len(said) == 3 and said[2] in {line.text for line in ctrl.picker().data.lines["erinn_night"]}
 
 
@@ -190,7 +191,7 @@ def test_erinn_same_situation_only_once_per_two_real_hours(pet):
 def test_erinn_skipped_not_deferred_when_busy(pet, how):
     ctrl, clock, said = pet
     brain = ctrl.window.brain
-    _erinn(ctrl, clock, 17, 59)
+    _erinn(ctrl, clock, 18, 59)
     if how == "boss_corner":
         brain._goal = "corner"
     elif how == "dragging":
@@ -200,7 +201,7 @@ def test_erinn_skipped_not_deferred_when_busy(pet, how):
     elif how == "hidden":
         ctrl.window.hide()
     clock[0] += 2
-    ctrl._wall = lambda: _epoch_at_erinn(18, 0)
+    ctrl._wall = lambda: _epoch_at_erinn(19, 0)
     if how == "talking":
         ctrl.window.say("앞 대사")
         said.clear()
@@ -210,7 +211,7 @@ def test_erinn_skipped_not_deferred_when_busy(pet, how):
     assert said == []
     brain._goal, brain._dragging, brain.state = "roam", False, "stand"   # 바로 뒤 한가해져도 미루지 않음(건너뜀)
     ctrl.window.show()
-    _erinn(ctrl, clock, 18, 1)
+    _erinn(ctrl, clock, 19, 1)
     assert said == []
 
 
@@ -224,9 +225,9 @@ def test_erinn_nothing_when_pet_off(app, cfg):
     ctrl.start(datetime.datetime(2026, 12, 2, 13))
     try:
         assert ctrl.window is None
-        ctrl._wall = lambda: _epoch_at_erinn(17, 59)
+        ctrl._wall = lambda: _epoch_at_erinn(18, 59)
         ctrl.check_erinn()
-        ctrl._wall = lambda: _epoch_at_erinn(18, 0)
+        ctrl._wall = lambda: _epoch_at_erinn(19, 0)
         ctrl.check_erinn()                    # 창 없음 — 오류 없이 아무것도 안 함
         ctrl.buff_gone(["축복"])
         from mabinogi_addon.ui import notifier

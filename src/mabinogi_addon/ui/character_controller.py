@@ -509,7 +509,7 @@ class CharacterController(QObject):
                 and not window.talking(now))
 
     def check_erinn(self) -> None:
-        """에린 18:00(밤)·06:00(아침)이 되는 순간 한마디 — 같은 상황은 현실 2시간에 한 번, 못 할 때면 건너뜀(미루지 않음)."""
+        """에린 19:00(밤)·07:00(아침)이 되는 순간 한마디 — 같은 상황은 현실 2시간에 한 번, 못 할 때면 건너뜀(미루지 않음)."""
         if not self.enabled or self.window is None:
             self._erinn_night = None
             return
