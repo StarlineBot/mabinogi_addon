@@ -1,5 +1,5 @@
 {
-  "version": "0.72.0",
+  "version": "0.72.1",
   "tests": [
     "tests/test_affinity_motions.py",
     "tests/test_affinity_quests.py",
