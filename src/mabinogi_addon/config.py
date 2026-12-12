@@ -2109,7 +2109,8 @@ def mark_tool_opened(key: str, path: Path = LOCAL_CONFIG_PATH) -> bool:
 
 # ---- 알람(편의기능 › 알람, docs/alarm-spec.md, 0.48.0) — 설정 동기화 대상 ----
 def load_alarms(path: Path = LOCAL_CONFIG_PATH) -> dict:
-    """{enabled, items[list of dict], overlay{show, pos{x,y}|None, scale, opacity, locked}}."""
+    """{enabled, items[list of dict], overlay{show, pos{x,y}|None, scale, opacity, locked}, erinnOffsetMinutes}.
+    erinnOffsetMinutes: 에린 시각 사용자 보정(에린 분, −180~180, 10분 단위 — docs/alarm-spec.md 6절, 제작자 화면에서만 바꿈)."""
     sec = _read_local_config(path).get("alarms")
     sec = sec if isinstance(sec, dict) else {}
     items = sec.get("items")
@@ -2121,14 +2122,16 @@ def load_alarms(path: Path = LOCAL_CONFIG_PATH) -> dict:
     def clamp(key, default, lo, hi):
         value = ov.get(key)
         return max(lo, min(hi, value)) if type(value) is int else default
-    return {"enabled": sec.get("enabled") is not False,
+    offset = sec.get("erinnOffsetMinutes")
+    offset = max(-180, min(180, offset // 10 * 10)) if type(offset) is int else 0
+    return {"enabled": sec.get("enabled") is not False, "erinnOffsetMinutes": offset,
             "items": [d for d in items if isinstance(d, dict)] if isinstance(items, list) else [],
             "overlay": {"show": ov.get("show") is True, "pos": pos, "scale": clamp("scale", 100, 50, 300),
                         "opacity": clamp("opacity", 100, 30, 100), "locked": ov.get("locked") is not False}}
 
 
 def save_alarms(*, enabled: bool | None = None, items: list | None = None, overlay: dict | None = None,
-                path: Path = LOCAL_CONFIG_PATH) -> None:
+                erinn_offset: int | None = None, path: Path = LOCAL_CONFIG_PATH) -> None:
     cfg = _read_local_config(path)
     sec = cfg.get("alarms")
     sec = dict(sec) if isinstance(sec, dict) else {}
@@ -2136,6 +2139,8 @@ def save_alarms(*, enabled: bool | None = None, items: list | None = None, overl
         sec["enabled"] = bool(enabled)
     if items is not None:
         sec["items"] = list(items)
+    if erinn_offset is not None:
+        sec["erinnOffsetMinutes"] = int(erinn_offset)
     if overlay is not None:
         ov = sec.get("overlay")
         ov = dict(ov) if isinstance(ov, dict) else {}

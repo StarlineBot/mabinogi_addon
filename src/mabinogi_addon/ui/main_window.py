@@ -474,6 +474,7 @@ class MainWindow(QMainWindow):
         self.optimization_tools.refresh_access()
         self.optimization_tools.apply_theme()
         self.optimization_tools.tick_hooks.append(self.alarm_tab.tick)
+        self.settings_tab.login_changed.connect(self.alarm_tab.login_refresh)   # 에린 알람(제작자 전용)
         self._failing_since: dict[str, float] = {}  # 잡담 콕 집어 묻기(17.7): 켜 둔 기능이 못 찾음·못 읽음이 된 시각
         self._failing_sampled = 0.0
         self.optimization_tools.tick_hooks.append(self._sample_failing)

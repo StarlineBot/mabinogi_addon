@@ -6,6 +6,9 @@
   소리는 늘(전투 보조 일시정지와 무관) — 알람.mp3 / 타이머.mp3, 없으면 기본 알림음.
 - 게임 위 알람 목록(alarm_overlay): 게임이 앞에 있고 다가오는 알람이 있을 때만, 가장 먼저 울릴 것부터 최대 3개.
 - 알람 목록·설정은 config `alarms`(설정 동기화 대상).
+- 에린 알람(제작자 전용, 6절): 알람 사용 줄 아래 `에린 12:40 · 보정 [+30분]`(같은 0.25초 tick에서 글자가 바뀔 때만 갱신),
+  새 알람 세 번째 '에린 시각', 목록에 에린 알람. 제작자 판정은 feature_access.Recheck(1초 재사용) — 로그인이 바뀌면 login_refresh.
+  보정은 config alarms.erinnOffsetMinutes → erinn_time.set_user_minutes(앱의 모든 에린 시각에 더해짐 — 제작자 아니어도 저장값 적용).
 """
 from __future__ import annotations
 
@@ -18,7 +21,7 @@ from PySide6.QtWidgets import (QComboBox, QGroupBox, QHBoxLayout, QLabel, QLineE
                                QStackedWidget, QVBoxLayout, QWidget)
 
 from .. import alarm as model
-from .. import config
+from .. import config, erinn_time, feature_access
 from .palette import color
 from .widgets import FeatureHeader, WrapRow, checkbox, divider, hint_label, switch
 
@@ -30,6 +33,9 @@ NOTICE_MS = 5000
 from .game_notice import ALARM_COLORS as NOTICE_COLORS  # noqa: E402 — 색은 게임 위 오버레이 쪽에
 REPEAT_CHOICES = (("once", "한 번"), ("daily", "매일"), ("days", "요일 고르기…"))
 PRE_TEXT = {0: "미리 알림 없음", 5: "5분 전", 10: "10분 전"}
+ERINN_REPEAT_CHOICES = (("once", "한 번"), ("every", "매번 (현실 36분마다)"))
+ERINN_PRE_TEXT = {0: "미리 알림 없음", 60: "에린 1시간 전", 120: "에린 2시간 전"}
+ERINN_OFFSET_HINT = "게임 시계와 다르면 맞춰 주세요(에린 30분 = 현실 45초)"
 QUICK_MINUTES = (5, 10, 30, 60)
 
 
@@ -56,10 +62,10 @@ class TimeBox(QSpinBox):
     """시각 칸(HH:mm) — 숫자로 바로 입력(0745·745·7:45·07:45 → 07:45), 누르면 전체 선택, Enter·포커스가 빠질 때 확정.
     잘못된 값(2460·99 등)은 원래 값으로 되돌림. 위아래 화살표는 5분씩(자정을 넘어 돈다). 값 = 0시부터 분."""
 
-    def __init__(self, hour: int = 21, minute: int = 0, parent=None) -> None:
+    def __init__(self, hour: int = 21, minute: int = 0, parent=None, step: int = 5) -> None:
         super().__init__(parent)
         self.setRange(0, 24 * 60 - 1)
-        self.setSingleStep(5)
+        self.setSingleStep(step)
         self.setWrapping(True)
         self.setKeyboardTracking(False)
         self.setCorrectionMode(QSpinBox.CorrectionMode.CorrectToPreviousValue)
@@ -88,6 +94,43 @@ class TimeBox(QSpinBox):
 
     def setTime(self, t: QTime) -> None:
         self.setValue(t.hour() * 60 + t.minute())
+
+
+class OffsetBox(QSpinBox):
+    """에린 보정 칸(에린 분) — 화살표 한 번 30분, 직접 입력은 10분 단위로 맞춤(25 → 30), −180~+180."""
+
+    def __init__(self, value: int = 0, parent=None) -> None:
+        super().__init__(parent)
+        lo, hi = erinn_time.OFFSET_MIN_RANGE
+        self.setRange(lo, hi)
+        self.setSingleStep(30)
+        self.setKeyboardTracking(False)
+        self.setCorrectionMode(QSpinBox.CorrectionMode.CorrectToNearestValue)
+        self.setValue(value)
+
+    def textFromValue(self, value: int) -> str:
+        return f"{value:+d}분" if value else "0분"
+
+    def valueFromText(self, text: str) -> int:
+        digits = text.replace("분", "").replace(" ", "").replace("+", "")
+        try:
+            value = int(digits)
+        except ValueError:
+            return self.value()
+        lo, hi = erinn_time.OFFSET_MIN_RANGE
+        return max(lo, min(hi, (abs(value) + 5) // 10 * 10 * (1 if value >= 0 else -1)))   # 반올림(25 → 30)
+
+    def validate(self, text: str, pos: int):
+        body = text.replace("분", "").replace(" ", "")
+        if body in ("", "+", "-"):
+            return QValidator.State.Intermediate, text, pos
+        if body.lstrip("+-").isdigit() and len(body) <= 4:
+            return QValidator.State.Acceptable, text, pos
+        return QValidator.State.Invalid, text, pos
+
+    def focusInEvent(self, event) -> None:
+        super().focusInEvent(event)
+        QTimer.singleShot(0, self.selectAll)
 
 
 def _find_game_hwnd() -> int:
@@ -124,8 +167,12 @@ class AlarmTab(QWidget):
         self._status_cache = None
         self._rows: list[tuple] = []
         self._cfg = config.load_alarms()
+        erinn_time.set_user_minutes(self._cfg["erinnOffsetMinutes"])   # 제작자 아니어도 저장값은 캐릭터 밤 대사 등에 적용
+        self._creator = feature_access.Recheck(lambda: feature_access.is_creator())
+        self._creator_shown: bool | None = None
+        self._erinn_cache = None
         items = [a for d in self._cfg["items"] if (a := model.Alarm.from_dict(d)) is not None]
-        self.clock = model.AlarmClock(items)
+        self.clock = model.AlarmClock(items, erinn_ok=self._creator)
         self.clock.start(self._now())
         if len(self.clock.alarms) != len(items):
             self._save_items()  # 앱이 꺼져 있던 동안 끝난 타이머는 빠짐(울리지 않음)
@@ -144,11 +191,12 @@ class AlarmTab(QWidget):
         top.addWidget(self.enable)
         top.addWidget(self.status, 1)
         bv.addLayout(top)
+        bv.addWidget(self._erinn_row())
 
         mode = QHBoxLayout()
         mode.addWidget(QLabel("새 알람"))
         from .cursor_tab import _Segments
-        self.mode = _Segments({"time": "시각 지정", "timer": "몇 분 뒤"})
+        self.mode = _Segments({"time": "시각 지정", "timer": "몇 분 뒤", "erinn": "에린 시각"})
         self.mode.changed.connect(self._on_mode)
         mode.addWidget(self.mode, 1)
         bv.addLayout(mode)
@@ -156,6 +204,7 @@ class AlarmTab(QWidget):
         self.pages = QStackedWidget()
         self.pages.addWidget(self._time_page())
         self.pages.addWidget(self._timer_page())
+        self.pages.addWidget(self._erinn_page())
         bv.addWidget(self.pages)
         self.mode.set_value("time")
         bv.addWidget(divider())
@@ -168,7 +217,7 @@ class AlarmTab(QWidget):
         v.addWidget(box)
         v.addWidget(self._overlay_box())
         v.addStretch(1)
-        self._rebuild_list()
+        self._apply_creator()
         self._refresh_status(force=True)
 
     # ---- 화면 ----
@@ -228,6 +277,43 @@ class AlarmTab(QWidget):
         row.addWidget(_wrap(_group(self.minutes, *self.quick, (self.timer_name, 1)), _group(self.start_btn)))
         return page
 
+    def _erinn_row(self) -> QWidget:
+        """제작자만: `에린 12:40 · 보정 [+30분]` + 작은 안내."""
+        self.erinn_row = QWidget()
+        h = QHBoxLayout(self.erinn_row)
+        h.setContentsMargins(0, 0, 0, 0)
+        self.erinn_clock = QLabel("에린 --:--")
+        h.addWidget(self.erinn_clock)
+        h.addWidget(QLabel("· 보정"))
+        self.erinn_offset = OffsetBox(self._cfg["erinnOffsetMinutes"])
+        self.erinn_offset.valueChanged.connect(self._on_erinn_offset)
+        h.addWidget(self.erinn_offset)
+        hint = hint_label(ERINN_OFFSET_HINT)
+        hint.setWordWrap(True)
+        h.addWidget(hint, 1)
+        return self.erinn_row
+
+    def _erinn_page(self) -> QWidget:
+        page = QWidget()
+        col = QVBoxLayout(page)
+        col.setContentsMargins(0, 0, 0, 0)
+        self.erinn_edit = TimeBox(18, 0, step=10)
+        self.erinn_repeat = QComboBox()
+        for key, text in ERINN_REPEAT_CHOICES:
+            self.erinn_repeat.addItem(text, key)
+        self.erinn_name = QLineEdit()
+        self.erinn_name.setPlaceholderText("이름 (예: 밤 이벤트)")
+        self.erinn_name.setMaxLength(40)
+        self.erinn_name.setMinimumWidth(120)
+        self.erinn_pre = QComboBox()
+        for minutes, text in ERINN_PRE_TEXT.items():
+            self.erinn_pre.addItem(text, minutes)
+        self.erinn_add_btn = QPushButton("＋ 추가")
+        self.erinn_add_btn.clicked.connect(self._add_erinn)
+        col.addWidget(_wrap(_group(QLabel("에린"), self.erinn_edit, self.erinn_repeat, (self.erinn_name, 1)),
+                            _group(self.erinn_pre, self.erinn_add_btn)))
+        return page
+
     def _overlay_box(self) -> QGroupBox:
         box = QGroupBox("게임 위 알람 목록")
         outer = QVBoxLayout(box)
@@ -258,7 +344,60 @@ class AlarmTab(QWidget):
 
     def _on_mode(self, key: str) -> None:
         self.mode.set_value(key)
-        self.pages.setCurrentIndex(0 if key == "time" else 1)
+        self.pages.setCurrentIndex({"time": 0, "timer": 1, "erinn": 2}[key])
+
+    # ---- 제작자 전용(에린) ----
+    def _apply_creator(self) -> None:
+        """제작자 판정이 바뀌면(로그인 변경 등) 에린 표시·고르기·목록을 보이고/숨김."""
+        on = bool(self._creator())
+        if on == self._creator_shown:
+            return
+        self._creator_shown = on
+        self.erinn_row.setVisible(on)
+        self.mode.buttons["erinn"].setVisible(on)
+        if not on and self.pages.currentIndex() == 2:
+            self._on_mode("time")
+        self._erinn_cache = None
+        self._refresh_erinn(self._now())
+        self._rebuild_list()
+        self._refresh_status(force=True)
+
+    def login_refresh(self) -> None:
+        self._creator.invalidate()
+        self._apply_creator()
+        self._update_overlay(self._now())
+
+    def _refresh_erinn(self, now: float) -> None:
+        """에린 시각 글자 — 분이 바뀔 때만 다시 씀(에린 1분 = 현실 1.5초). 목록의 '다음 현실' 시각도 같이."""
+        if not self._creator_shown:
+            return
+        hour, minute = erinn_time.erinn_hm(now)
+        text = f"에린 {hour:02d}:{minute:02d}"
+        if text == self._erinn_cache:
+            return
+        self._erinn_cache = text
+        self.erinn_clock.setText(text)
+        self._refresh_rows(now)
+
+    def _on_erinn_offset(self, value: int) -> None:
+        erinn_time.set_user_minutes(value)
+        try:
+            config.save_alarms(erinn_offset=int(value))
+        except OSError:
+            _log.warning("에린 보정 저장 실패", exc_info=True)
+        self.clock._last = self._now()   # 보정으로 건너뛴 에린 시각은 울리지 않음
+        self._erinn_cache = None
+        self._refresh_erinn(self._now())
+        self._refresh_status(force=True)
+        self._update_overlay(self._now())
+
+    def _add_erinn(self) -> None:
+        value = self.erinn_edit.value()
+        alarm = model.new_erinn_alarm(value // 60, value % 60, name=self.erinn_name.text(),
+                                      repeat=self.erinn_repeat.currentData(), pre=self.erinn_pre.currentData())
+        self.clock.alarms.append(alarm)
+        self.erinn_name.clear()
+        self._changed()
 
     def _on_repeat(self, _i: int) -> None:
         self.days_row.setVisible(self.repeat.currentData() == "days")
@@ -276,7 +415,8 @@ class AlarmTab(QWidget):
     def _rebuild_list(self) -> None:
         self._clear_list()
         now = self._now()
-        ordered = sorted(self.clock.alarms, key=lambda a: (a.kind != "time", a.hour * 60 + a.minute if a.kind == "time" else a.due or 0))
+        order = {"time": 0, "erinn": 1, "timer": 2}
+        ordered = sorted(self.clock.active(), key=lambda a: (order[a.kind], (a.due or 0) if a.kind == "timer" else a.hour * 60 + a.minute))
         for a in ordered:
             row = QWidget()
             h = QHBoxLayout(row)
@@ -302,6 +442,10 @@ class AlarmTab(QWidget):
             if a.kind == "timer":
                 check.setText(f"⏳ {model.remaining_text((a.due or now) - now)} 남음 · {a.label}")
                 gray.setText(f"{model.clock_text(a.due or now)}에 울려요")
+            elif a.kind == "erinn":
+                check.setText(f"에린 {a.hour:02d}:{a.minute:02d} · {a.repeat_text()} · {a.label}")
+                nxt = model.next_time(a, now)
+                gray.setText((f"다음 현실 {model.clock_text(nxt)} · " if nxt else "") + model.erinn_pre_text(a.pre))
             else:
                 check.setText(f"{a.hour:02d}:{a.minute:02d} · {a.repeat_text()} · {a.label}")
                 gray.setText(f"{a.pre}분 전 알림" if a.pre else "미리 알림 없음")
@@ -373,6 +517,8 @@ class AlarmTab(QWidget):
         if self._closed:
             return
         now = self._now()
+        self._apply_creator()
+        self._refresh_erinn(now)
         if self.enable.isChecked():
             fires, changed = self.clock.check(now)
             for fire in fires:
@@ -400,7 +546,7 @@ class AlarmTab(QWidget):
             notice.show_message(text, fire.kind, screen_rect_for_hwnd(hwnd))
             self._notices.append(notice)
         else:
-            self._toast("알람" if fire.kind != "timer" else "타이머", text)
+            self._toast("타이머" if fire.kind == "timer" else "에린 알람" if fire.alarm.kind == "erinn" else "알람", text)
 
     def _refresh_status(self, force: bool = False) -> None:
         now = self._now()

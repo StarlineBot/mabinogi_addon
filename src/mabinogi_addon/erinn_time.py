@@ -5,6 +5,7 @@
 """
 from __future__ import annotations
 
+import math
 import time
 
 KST_OFFSET = 9 * 3600
@@ -16,13 +17,31 @@ NIGHT_START, NIGHT_END = 18, 6   # 에린 밤 18:00 ~ 06:00
 # (앱 8:30일 때 게임 9:00, 현실 09:54:18에 게임 12:40·앱 12:12). 10-30 스크린샷 6장은 0에서 맞았음 — 그 사이 게임 기준이 45초
 # 밀림(조금씩인지 한 번에인지는 자료 없음). 게임 시계 화면 읽기 자동 보정은 하지 않음(사용자: 시계 위치가 사람마다 달라). 바뀌면 이 값만.
 ERINN_OFFSET_SECONDS = 45
+REAL_PER_ERINN_MIN = ERINN_DAY_REAL / (24 * 60)   # 에린 1분 = 현실 1.5초
+OFFSET_MIN_RANGE = (-180, 180)   # 사용자 보정(에린 분, 알람 탭 — docs/alarm-spec.md 6절)
+_user_minutes = 0   # 알람 탭이 config alarms.erinnOffsetMinutes를 읽어 넣음(set_user_minutes) — 여기선 설정을 읽지 않음
 
 
-def erinn_hm(utc_epoch: float | None = None, offset: float = ERINN_OFFSET_SECONDS) -> tuple[int, int]:
-    """그 순간(UTC 초, 없으면 지금)의 에린 (시, 분) — 현실 시각 + offset(게임 기준 보정)으로 계산."""
-    now = (time.time() if utc_epoch is None else utc_epoch) + offset
-    kst_seconds = int(now + KST_OFFSET) % REAL_DAY
-    erinn = (kst_seconds % ERINN_DAY_REAL) * ERINN_SCALE
+def set_user_minutes(minutes: int) -> None:
+    """사용자 보정(에린 분) — 앱의 모든 에린 시각(알람·캐릭터 밤 대사·게임 위 에린 시각)에 더해짐."""
+    global _user_minutes
+    lo, hi = OFFSET_MIN_RANGE
+    _user_minutes = max(lo, min(hi, int(minutes)))
+
+
+def user_minutes() -> int:
+    return _user_minutes
+
+
+def offset_seconds() -> float:
+    """계산에 더할 현실 초 = 기본(ERINN_OFFSET_SECONDS) + 사용자 보정 분 × 1.5초."""
+    return ERINN_OFFSET_SECONDS + _user_minutes * REAL_PER_ERINN_MIN
+
+
+def erinn_hm(utc_epoch: float | None = None, offset: float | None = None) -> tuple[int, int]:
+    """그 순간(UTC 초, 없으면 지금)의 에린 (시, 분) — 현실 시각 + offset(없으면 offset_seconds(): 기본 + 사용자 보정)으로 계산."""
+    now = (time.time() if utc_epoch is None else utc_epoch) + (offset_seconds() if offset is None else offset)
+    erinn = int(((now + KST_OFFSET) % ERINN_DAY_REAL) * ERINN_SCALE)   # 보정이 1.5초 단위라 소수 초까지
     return erinn // 3600, (erinn % 3600) // 60
 
 
@@ -35,3 +54,23 @@ def erinn_text(utc_epoch: float | None = None) -> str:
     """'HH:MM'(24시간, 분까지 — 10분 내림 하지 않음: 사용자가 게임 시계와 비교)."""
     hour, minute = erinn_hm(utc_epoch)
     return f"{hour:02d}:{minute:02d}"
+
+
+def real_times(erinn_minute: int, start: float, end: float, offset: float | None = None) -> list[float]:
+    """(start, end] 안에서 에린 시각이 erinn_minute(0시부터 분)이 되는 현실 시각(UTC 초)들 — 현실 36분마다 되풀이.
+    (t + offset + KST) mod 2160 = 에린 초 / 40 을 푼 것."""
+    off = offset_seconds() if offset is None else offset
+    phase = (erinn_minute % (24 * 60)) * REAL_PER_ERINN_MIN - off - KST_OFFSET
+    k = math.floor((start - phase) / ERINN_DAY_REAL) + 1
+    out = []
+    t = phase + k * ERINN_DAY_REAL
+    while t <= end:
+        if t > start:
+            out.append(t)
+        t += ERINN_DAY_REAL
+    return out
+
+
+def next_real_time(erinn_minute: int, now: float, offset: float | None = None) -> float:
+    """now 뒤 처음으로 그 에린 시각이 되는 현실 시각."""
+    return real_times(erinn_minute, now, now + ERINN_DAY_REAL, offset)[0]
