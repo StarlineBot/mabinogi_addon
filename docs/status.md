@@ -6290,3 +6290,4 @@
 - **12-11 0.72.0 게시 완료**(사용자 '배포해'): 후보 48767271867 → publish-existing 48774406818 → Publish approved Windows candidate 48774721396 모두 success. 태그 v0.72.0 = 9eb1e8a2, 공개 version.json 0.72.0·size 464,259,383·sha256 11433a99…5320, 내려받은 exe 크기·sha256 일치. DEV·기획 푸시 멈춤 해제 알림.
 - 12-11 QA 알림: 0.72.0 게시 완료(태그 v0.72.0 = 9eb1e8a2) — 베르타 R20~R23·비요른 B14~B16·새끼 용 1.5배·Starline S4(rift, 대사 2줄)·힘 폭주 2줄째 포함, main 푸시 멈춤 해제. 기획이 태그의 brain rift·lines.json rift/rampage 확인.
 - 12-12 사용자 '알람에 제작자 전용 에린 알람(시각 지정·에린 시각에 알림) + 30분 보정 + 앱에 에린 시각 표시' → docs/alarm-spec.md 6절 초안(글 확인 대기 — 확인되면 DEV, 렌더 먼저).
+- 12-12 사용자 6절 글 '좋아 그대로 개발에' → 기획 → DEV(session_01SbFuD9…) 에린 알람 묶음 보냄(12-12): 제작자만·에린 표시·보정 30분 화살표·kind erinn·렌더 먼저·노트 없음.
