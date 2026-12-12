@@ -222,7 +222,7 @@
         "tests/test_card_menu.py",
         "tests/test_erinn_alarm.py"
       ],
-      "reason": "탭 → 펫 연결(quest_handler·memory_handler·companion_check) · 제작자 전용 에린 알람·에린 시각 표시·보정(alarm-spec 6절, 12-12)"
+      "reason": "탭 → 펫 연결(quest_handler·memory_handler·companion_check) · 제작자 전용 에린 알람·에린 시각 표시·보정(alarm-spec 6절, 12-12) · 에린 알람 모두 공개(12-12)"
     },
     "src/mabinogi_addon/assets/characters/다래/lines.json": {
       "tests": [
@@ -562,7 +562,7 @@
         "tests/test_erinn_alarm.py",
         "tests/test_alarm.py"
       ],
-      "reason": "에린 알람 kind erinn·미리 알림·제작자만(erinn_ok, 12-12)"
+      "reason": "에린 알람 kind erinn·미리 알림·제작자만(erinn_ok, 12-12) · 에린 알람 모두 공개(12-12)"
     },
     "src/mabinogi_addon/erinn_time.py": {
       "tests": [
@@ -577,7 +577,7 @@
         "tests/test_erinn_alarm.py",
         "tests/test_alarm.py"
       ],
-      "reason": "에린 시각 줄·보정 칸·에린 시각 고르기·목록(제작자만, 12-12) · 에린 기본 보정 0초·밤 19~7·저장 보정 한 번 0(12-12)"
+      "reason": "에린 시각 줄·보정 칸·에린 시각 고르기·목록(제작자만, 12-12) · 에린 기본 보정 0초·밤 19~7·저장 보정 한 번 0(12-12) · 에린 알람 모두 공개(12-12)"
     }
   }
 }

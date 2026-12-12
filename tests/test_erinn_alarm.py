@@ -1,4 +1,4 @@
-"""에린 알람(제작자 전용, docs/alarm-spec.md 6절 — 기획 12-12): 다음 울림 계산·보정·한 번/매번·미리 알림·제작자만."""
+"""에린 알람(docs/alarm-spec.md 6절 — 기획 12-12, 같은 날 모두 공개): 다음 울림 계산·보정·한 번/매번·미리 알림·누구에게나."""
 from __future__ import annotations
 
 import datetime as dt
@@ -62,7 +62,7 @@ def test_offset_applies_to_night_judgement():
 
 
 def test_once_and_every_and_pre():
-    clock = m.AlarmClock([], erinn_ok=lambda: True)
+    clock = m.AlarmClock([])
     once = m.new_erinn_alarm(18, 0, name="밤", repeat="once", pre=60)
     every = m.new_erinn_alarm(18, 0, repeat="every", pre=120)
     clock.alarms = [once, every]
@@ -82,16 +82,16 @@ def test_once_and_every_and_pre():
     assert [(f.kind, f.alarm) for f in fires if f.kind == "time"] == [("time", every)]
 
 
-def test_not_creator_hides_and_never_rings_but_keeps():
-    ok = [False]
-    a = m.new_erinn_alarm(18, 0, repeat="every")
-    clock = m.AlarmClock([a], erinn_ok=lambda: ok[0])
+def test_erinn_alarm_rings_and_shows_in_status_for_everyone():
+    """12-12 모두 공개 — 제작자 판정 없이 울리고 다가오는 알람·상태 줄에 나옴."""
+    a = m.new_erinn_alarm(18, 0, name="밤", repeat="every")
+    clock = m.AlarmClock([a])
     t = m.next_time(a, T0)
     clock.start(t - 10)
-    assert clock.check(t + 1) == ([], False) and clock.upcoming(t) == [] and clock.active() == []
-    assert m.status_text(clock, t) == "다가오는 알람 없음" and a in clock.alarms
-    ok[0] = True
-    assert clock.upcoming(t + 1)[0][1] is a
+    assert clock.upcoming(t - 5)[0][1] is a
+    assert m.status_text(clock, t - 5) == f"다음 알람 {m.clock_text(t)} 에린 밤"
+    fires, _ = clock.check(t + 1)
+    assert [(f.kind, f.alarm.id) for f in fires] == [("time", a.id)]
 
 
 def test_dict_round_trip_and_bad_values():
@@ -116,9 +116,10 @@ def _tab(now, events):
                     toast=lambda title, body: events.append((title, body)), sound=lambda kind: events.append(kind))
 
 
-def test_tab_creator_only_and_rings(app, monkeypatch):
-    creator = [True]
-    monkeypatch.setattr(feature_access, "is_creator", lambda: creator[0])
+@pytest.mark.parametrize("creator", [False, True])
+def test_tab_shows_erinn_for_everyone_and_rings(app, monkeypatch, creator):
+    """제작자가 아니어도(로그인 안 함 포함) 에린 줄·보정 칸·'에린 시각' 고르기·에린 알람 목록이 보이고 울림(12-12 공개)."""
+    monkeypatch.setattr(feature_access, "is_creator", lambda: creator)
     now, events = [T0], []
     tab = _tab(now, events)
     try:
@@ -145,17 +146,16 @@ def test_tab_creator_only_and_rings(app, monkeypatch):
         now[0] = t + 0.5
         tab.tick()
         assert events[-1] == ("에린 알람", "에린 18:00  밤")
-        # 제작자가 아니게 되면(로그아웃) 표시·고르기·목록에서 빠지고 울리지 않음(지우지 않음)
-        creator[0] = False
-        tab.login_refresh()
-        assert tab.erinn_row.isHidden() and tab.mode.buttons["erinn"].isHidden() and tab.pages.currentIndex() == 0
-        assert all(r[0].kind != "erinn" for r in tab._rows) and a in tab.clock.alarms
+        # 로그인이 바뀌어도(제작자 여부와 무관) 그대로 보이고 다음 에린 하루에도 울림
+        monkeypatch.setattr(feature_access, "is_creator", lambda: not creator)
         n = len(events)
         now[0] = t + 2160 - 0.5
         tab.tick()
+        assert tab.overlay_lines(now[0])[0][1] == "에린 밤"
         now[0] = t + 2160 + 0.5
         tab.tick()
-        assert len(events) == n and tab.overlay_lines(now[0]) == []
+        assert not tab.erinn_row.isHidden() and any(r[0] is a for r in tab._rows)
+        assert events[n:] == ["time", ("에린 알람", "에린 18:00  밤")]
     finally:
         tab.shutdown()
         tab.deleteLater()

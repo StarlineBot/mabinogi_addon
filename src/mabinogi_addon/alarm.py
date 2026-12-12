@@ -6,9 +6,8 @@
   지난번 확인 ~ 지금 사이에 지난 것만 울린다. 앱을 막 켰을 때는 '지금'부터라 꺼져 있던 동안의 알람은 울리지 않는다.
   절전 복귀 등으로 시각이 크게 건너뛰면 그사이 것 중 1분 안의 것만 울리고 나머지는 지난 것으로 둔다.
 - 시각은 PC 시계(지역 시간) 기준.
-- 에린 알람(kind "erinn", 제작자 전용 — 6절): 에린 HH:MM · 한 번/매번(에린 하루 = 현실 36분마다) · 미리 알림(에린 0/60/120분 전).
-  현실 시각은 erinn_time.real_times(보정 포함)로 풀어 같은 '(지난번, 지금]' 규칙에 넣는다. AlarmClock.erinn_ok가 False면
-  (제작자 아님) 목록·울림·다가오는 것에서 모두 빠진다(지우지 않음).
+- 에린 알람(kind "erinn", 6절 — 12-12 모두 공개): 에린 HH:MM · 한 번/매번(에린 하루 = 현실 36분마다) · 미리 알림(에린 0/60/120분 전).
+  현실 시각은 erinn_time.real_times(보정 포함)로 풀어 같은 '(지난번, 지금]' 규칙에 넣는다.
 """
 from __future__ import annotations
 
@@ -163,16 +162,9 @@ class Fire:
 
 
 class AlarmClock:
-    def __init__(self, alarms=(), erinn_ok=lambda: False) -> None:
+    def __init__(self, alarms=()) -> None:
         self.alarms: list[Alarm] = list(alarms)
         self._last: float | None = None
-        self.erinn_ok = erinn_ok   # 에린 알람을 보이고 울릴지(제작자만 — feature_access.Recheck)
-
-    def active(self) -> list[Alarm]:
-        """보이는 알람(제작자가 아니면 에린 알람 뺌 — 저장은 그대로)."""
-        if any(a.kind == "erinn" for a in self.alarms) and not self.erinn_ok():
-            return [a for a in self.alarms if a.kind != "erinn"]
-        return list(self.alarms)
 
     def start(self, now: float) -> None:
         """앱 시작: 지금부터 본다(꺼져 있던 동안의 것은 울리지 않음). 이미 지난 타이머는 지운다."""
@@ -191,7 +183,7 @@ class AlarmClock:
         self._last = now
         fires: list[Fire] = []
         changed = False
-        for alarm in self.active():
+        for alarm in list(self.alarms):
             if alarm.kind == "timer":
                 if alarm.due is not None and alarm.due <= now:
                     if alarm.enabled and alarm.due > start:
@@ -215,7 +207,7 @@ class AlarmClock:
 
     def upcoming(self, now: float, limit: int = 3) -> list[tuple[float, Alarm]]:
         """가장 먼저 울릴 것부터(시각 알람은 본 시각, 미리 알림 제외)."""
-        items = [(t, a) for a in self.active() if (t := next_time(a, now)) is not None and t > now]
+        items = [(t, a) for a in self.alarms if (t := next_time(a, now)) is not None and t > now]
         items.sort(key=lambda x: x[0])
         return items[:limit]
 
