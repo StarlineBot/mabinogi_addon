@@ -38,7 +38,10 @@
     "tests/test_test_boundaries.py",
     "tests/test_unicode_io_contract.py",
     "tests/test_walk_v2.py",
-    "tests/test_windows_ci.py"
+    "tests/test_windows_ci.py",
+    "tests/test_erinn_alarm.py",
+    "tests/test_alarm.py",
+    "tests/test_erinn_time.py"
   ],
   "coverage": {
     "src/mabinogi_addon/character/affinity.py": {
@@ -134,9 +137,10 @@
     "src/mabinogi_addon/config.py": {
       "tests": [
         "tests/test_card_menu.py",
-        "tests/test_character.py"
+        "tests/test_character.py",
+        "tests/test_erinn_alarm.py"
       ],
-      "reason": "testBackup — 시험 전 호감도·옷 저장(껐다 켜도 되돌리기) · 없앤 목소리 팩(자연스러운 남성) 저장값 → 기본(빈 값) 한 번 옮김(12-07)"
+      "reason": "testBackup — 시험 전 호감도·옷 저장(껐다 켜도 되돌리기) · 없앤 목소리 팩(자연스러운 남성) 저장값 → 기본(빈 값) 한 번 옮김(12-07) · 제작자 전용 에린 알람·에린 시각 표시·보정(alarm-spec 6절, 12-12)"
     },
     "src/mabinogi_addon/ui/quest_marks.py": {
       "tests": [
@@ -214,9 +218,10 @@
     },
     "src/mabinogi_addon/ui/main_window.py": {
       "tests": [
-        "tests/test_card_menu.py"
+        "tests/test_card_menu.py",
+        "tests/test_erinn_alarm.py"
       ],
-      "reason": "탭 → 펫 연결(quest_handler·memory_handler·companion_check)"
+      "reason": "탭 → 펫 연결(quest_handler·memory_handler·companion_check) · 제작자 전용 에린 알람·에린 시각 표시·보정(alarm-spec 6절, 12-12)"
     },
     "src/mabinogi_addon/assets/characters/다래/lines.json": {
       "tests": [
@@ -550,6 +555,27 @@
         "tests/test_starline_video.py"
       ],
       "reason": "frames.json below(add_below — 착지 발 창 아래 잘림, QA 12-10) · 차원 균열 장난 rift(S4, 12-11) 30장·anchors"
+    },
+    "src/mabinogi_addon/alarm.py": {
+      "tests": [
+        "tests/test_erinn_alarm.py",
+        "tests/test_alarm.py"
+      ],
+      "reason": "에린 알람 kind erinn·미리 알림·제작자만(erinn_ok, 12-12)"
+    },
+    "src/mabinogi_addon/erinn_time.py": {
+      "tests": [
+        "tests/test_erinn_alarm.py",
+        "tests/test_erinn_time.py"
+      ],
+      "reason": "사용자 보정(에린 분)·에린 시각 → 현실 시각(real_times, 12-12)"
+    },
+    "src/mabinogi_addon/ui/alarm_tab.py": {
+      "tests": [
+        "tests/test_erinn_alarm.py",
+        "tests/test_alarm.py"
+      ],
+      "reason": "에린 시각 줄·보정 칸·에린 시각 고르기·목록(제작자만, 12-12)"
     }
   }
 }
