@@ -1,0 +1,76 @@
+import re,glob,pathlib
+A=pathlib.Path("docs/characters/assets")
+import subprocess
+def block(g):
+    if g.startswith("git:"):
+        _,h,k=g.split(":",2)
+        t=subprocess.run(["git","show",h+":docs/characters/영상작업.md"],capture_output=True,text=True).stdout
+        return [b for b in re.findall(r"```\n(.*?)\n```",t,re.S) if "Replace ONLY the clothing" in b and k in b][-1]
+    f=glob.glob(str(A/g/"요청.md"))[0]; t=open(f,encoding="utf-8").read()
+    return [b for b in re.findall(r"```\n(.*?)\n```",t,re.S) if "Replace ONLY the clothing" in b][-1 if "D43_" in g else 0]
+def parts(b):
+    head=b[:b.index("\n")]
+    L=b[b.index("Replace ONLY"):].split("\n")
+    k=1
+    while k<len(L) and L[k].startswith("- "): k+=1
+    outfit="\n".join(L[:k])
+    extra=[l for l in L[k:] if l.startswith("Exception for")]
+    return head,outfit,extra
+POSE="Pose lock: in every frame {pr} arms, hands, fingers, legs, head tilt and facial expression are exactly the same as in the input video at the same moment. The new sleeves simply follow {pr} arms. The first frame and the last frame must show exactly the same pose as the first and last frames of the input video — only the clothes differ."
+FOOT="Keep every small prop and effect in the input video exactly as it is, with the same colours (it is part of the motion) — props appear and disappear exactly when they do in the input video. Render the new outfit in the exact same 2D chibi SD art style, line weight, and flat cel shading as the input video. Static locked-off camera, identical framing and scale, plain solid green background, with no objects or effects other than those already in the input video."
+OUT={ # char: [(name, folder, src request glob, pronoun)]
+ "다래":[("프릴 잠옷","프릴 잠옷 원피스","다래/요청/D43_*","her"),("하얀 오프숄더","하얀 오프숄더 프릴 원피스","다래/요청/D27_*","her")],
+ "레나":[("연구실 차림","연구실 차림","레나/요청/L26_*","her"),("빨간 원피스","빨간 원피스","git:dcd1b226^:mandarin","her")],
+ "이안":[("넥타이 조끼","넥타이 조끼","이안/요청/I28_*","his"),("길드 고위 정복","길드 고위 정복","git:c147407e^:military coat","his")],
+ "아리아":[("티셔츠 차림","티셔츠 차림","아리아/요청/A40_*","her"),("여름 드레스","가벼운 여름 드레스","git:16b2776c^:straw hat","her")],
+ "시엘":[("흰 후드 코트","흰 후드 코트","시엘/요청/C33_*","his"),("니트 머플러","니트 머플러","git:1e7c4b8f^:knit turtleneck","his")],
+}
+M={
+"D44":["0.0-0.5s: standing, sleepy half-open eyes, arms down","0.5-1.5s: both hands cupped together in front of her chest, a small white fluffy cloud forms on her palms","1.5-2.0s: she purses her lips and blows on the cloud","2.0-2.8s: the cloud floats up above her head and fades away; her hands stay together","2.8-3.2s: small sleepy smile","3.2-4.0s: she lowers both hands and ends standing with arms down, sleepy half-open eyes"],
+"D45":["0.0-0.5s: standing, sleepy half-open eyes, arms down","0.5-1.0s: she holds the small gold key with both hands in front of her chest","1.0-2.2s: with both hands she pushes the key forward and turns it; a small doorway of soft golden light opens beside her hands","2.2-2.7s: she yawns with her eyes closed","2.7-3.2s: the light fades; both hands together in front of her mouth, a quiet 'shh' face","3.2-4.0s: she lowers both hands and ends standing with arms down, sleepy half-open eyes"],
+"D46":["0.0-0.7s: standing, sleepy half-open eyes, arms down","0.7-1.2s: she raises both hands to her forehead","1.2-2.7s: both hands shade her eyes at her forehead, she squints, then smiles softly with her eyes closed","2.7-3.2s: she lowers both hands","3.2-4.0s: ends standing with arms down, sleepy half-open eyes"],
+"L47":["0.0-0.3s: standing, arms down","0.3-0.8s: both hands together in front of her chest","0.8-1.3s: she spreads both hands out to the sides; three small blue magic circles unfold in the air in front of her","1.3-2.0s: the circles glow, her hands stay spread","2.0-2.5s: she taps the circles one by one with a fingertip and each one bursts into small blue sparkles","2.5-2.8s: the last one fades; she lifts her chin, satisfied","2.8-4.0s: ends standing with arms down"],
+"L48":["0.0-0.7s: standing, arms down","0.7-1.0s: she raises one palm in front of her","1.0-2.0s: small golden constellation sparkles float above her palm; she looks at them with a small soft smile","2.0-3.0s: she turns her head away, blushing, and the sparkles drift away","3.0-3.3s: she turns back to the front","3.3-4.0s: ends standing with arms down, sulky face"],
+"L49":["0.0-0.3s: standing, arms down","0.3-0.8s: holding a small glass of clear drink, she raises it toward the viewer like a toast","0.8-1.7s: she takes a sip from the glass","1.7-2.2s: smug face","2.2-2.8s: she turns her head aside with a 'hmph'; the glass fades away in her hand","2.8-4.0s: ends standing with arms down"],
+"I50":["0.0-0.5s: standing, expressionless, arms down","0.5-1.0s: a small wooden stamp appears in his right hand","1.0-1.5s: he raises the stamp","1.5-2.5s: he presses the stamp down firmly in the air in front of him","2.5-2.8s: he closes one eye briefly","2.8-3.3s: the stamp simply vanishes from his open hand (it never turns green)","3.3-4.0s: ends standing, expressionless, arms down"],
+"I51":["0.0-0.5s: standing, expressionless, arms down","0.5-1.0s: he raises the wrist with the wristwatch in front of his chest","1.0-2.2s: with the fingertips of his other hand he turns the crown of the wristwatch, looking down at it","2.2-2.7s: he checks the watch once more","2.7-4.0s: he lowers his arms and ends standing, expressionless, arms down"],
+"I52":["0.0-0.5s: standing, expressionless, arms down","0.5-0.8s: he snaps his heels together","0.8-2.0s: a crisp salute — right hand at the side of his forehead, expressionless","2.0-2.5s: he lowers his hand smartly","2.5-4.0s: ends standing, expressionless, arms down"],
+"A53":["0.0-0.5s: standing, bright smile, arms down","0.5-1.0s: she brings both hands together and a small white-gold glowing ball appears","1.0-2.5s: she bounces the ball lightly between her hands, smiling happily","2.5-2.8s: she cups it in both hands and the light fades","2.8-4.0s: ends standing with arms down, bright smile"],
+"A54":["0.0-0.7s: standing, bright smile, arms down","0.7-1.2s: she brings out a small wicker basket","1.2-2.0s: 'ta-da!' — she opens the basket proudly toward the viewer (burnt black cookies inside)","2.0-2.3s: shocked face, wide round eyes","2.3-2.8s: she squeezes her eyes shut with an awkward laugh and hides the basket behind her back","2.8-4.0s: ends standing with arms down, smile"],
+"A55":["0.0-0.5s: standing, bright smile, arms down","0.5-1.3s: she skips lightly in place two times, eyes closed, humming happily","1.3-2.3s: she looks at the viewer and beckons 'come on!' with one hand, big smile","2.3-4.0s: ends standing with arms down, bright smile"],
+"C56":["0.0-0.3s: standing with his right hand on his chest, gentle smile","0.3-0.8s: a small dark book appears in his hands","0.8-2.2s: he opens it and reads a line, small shy smile","2.2-2.8s: he closes the book and it vanishes","2.8-4.0s: ends standing with his right hand on his chest, shy smile"],
+"C57":["0.0-0.5s: standing with his right hand on his chest","0.5-1.0s: both hands reach behind his back and bring out a small violin and bow","1.0-2.2s: he plays the violin resting on his left shoulder, eyes gently closed","2.2-2.7s: he opens his eyes, blushes shyly and lowers the violin","2.7-3.2s: both hands put the violin and bow back behind his back (they do not just vanish)","3.2-4.0s: ends standing with his right hand on his chest, light blush"],
+"C58":["0.0-0.5s: standing with his right hand on his chest","0.5-1.0s: both hands hold a white mug with soft white steam","1.0-1.5s: he blows on it","1.5-2.5s: he takes a sip, eyes closed, happy","2.5-3.0s: warm soft smile","3.0-3.5s: the mug fades away in his hands","3.5-4.0s: ends standing with his right hand on his chest"],
+}
+SPECIAL={("다래","프릴 잠옷","D45"):"In this outfit she wears a small gold cross necklace. The small gold key she uses is a separate prop: it appears in her hands exactly as in the input video and disappears again; the cross necklace stays on her chest the whole time.",
+         ("다래","하얀 오프숄더","D45"):"The small gold key she uses is the gold key charm on her neck bow: it stays attached to the bow ribbon while she holds and turns it, exactly as in the input video.",
+         ("시엘","흰 후드 코트","C57"):"The violin rests on his left shoulder in front of the hood edge; the hood stays up the whole time.",
+         ("시엘","니트 머플러","C57"):"The violin rests on his left shoulder above the scarf; the scarf stays wrapped the whole time."}
+GONE={("레나","연구실 차림"):"The old black off-shoulder dress, its white fur collar and long sleeves are gone",
+      ("이안","넥타이 조끼"):"The old navy suit jacket is gone (only the vest over the shirt)",
+      ("아리아","티셔츠 차림"):"The old green cape, cream dress and boots are gone"}
+NAME={"D44":"꿈 구름","D45":"열쇠 문","D46":"햇살 차양","L47":"마법진 톡톡","L48":"별자리 빛","L49":"유리잔 건배","I50":"도장 쾅","I51":"시계 5분","I52":"거수경례","A53":"치유빛 공","A54":"탄 쿠키","A55":"깡충 스킵","C56":"시집","C57":"바이올린","C58":"머그잔"}
+CH={"D":"다래","L":"레나","I":"이안","A":"아리아","C":"시엘"}
+def prompt(c,o,n):
+    name,odir,src,pr=o
+    head,outfit,extra=parts(block(src))
+    g=GONE.get((c,name))
+    if g and "are gone" not in outfit: outfit+="\n- "+g
+    if "Same length and same colours" not in outfit: outfit+="\n- Same length and same colours as the attached image"
+    lines="\n".join("- "+l for l in M[n])
+    sp=SPECIAL.get((c,name,n))
+    body=[head,"",f"MOTION FIRST (highest priority) — copy the motion of the input video frame by frame:\n{lines}","",POSE.format(pr=pr),"",outfit]
+    for e in extra: body+=["",e]
+    if sp: body+=["",sp]
+    body+=["",FOOT]
+    return "\n".join(body)
+def section(n, for_doc):
+    c=CH[n[0]]; d=next((A/c/"요청").glob(n+"_*")); rel_doc=d.relative_to("docs/characters").as_posix()
+    out=[]
+    for i,o in enumerate(OUT[c],1):
+        ref=f"assets/{c}/의상/{o[1]}/영상편집/0_기준옷.png"
+        vid="4_착장_넣을영상_꼬리지움.mp4" if c=="다래" else "결과.mp4"
+        if for_doc: v=f"{rel_doc}/{vid}"; r=ref
+        else: v=vid; r="../../../"+ref.split("/",2)[2] if False else "../../의상/"+o[1]+"/영상편집/0_기준옷.png"
+        out.append(f"#### {n} 착장{i} {o[0]} → 받은 영상은 `착장{i}_결과.mp4`\n| 넣을 영상(받아서 끌어다 넣기) | 참고 그림 |\n|---|---|\n| [{vid}](<{v}>) | ![기준 옷](<{r}>) |\n\n```\n{prompt(c,o,n)}\n```\n")
+    return "\n".join(out)
