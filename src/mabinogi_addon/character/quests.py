@@ -140,15 +140,18 @@ def of(folder: str, stage: int | None) -> Quest | None:
 
 
 def state(affinity, folder: str) -> str | None:
-    """표시: 'offer'(노란 !) · 'progress'(회색 ?) · 'done'(노란 ?) · None(표시 없음)."""
+    """표시: 'offer'(노란 !) · 'progress'(회색 ?) · 'done'(노란 ?) · 'event'(♥125 이벤트 !, 기획 12-14) · None(표시 없음).
+    퀘스트 ! ?가 먼저 — 이벤트 !는 퀘스트 표시가 없을 때(124에서 멈춤, 또는 이미 연 125의 안 본 이벤트 한 번)."""
     if affinity is None:
         return None
     quest = of(folder, affinity.next_stage())
-    if quest is None:
-        return None
-    if not affinity.taken:
-        return "offer" if affinity.at_ceiling() else None
-    return "done" if affinity.quest_complete(quest.goals) else "progress"
+    if quest is not None:
+        if affinity.taken:
+            return "done" if affinity.quest_complete(quest.goals) else "progress"
+        if affinity.at_ceiling():
+            return "offer"
+    pending = getattr(affinity, "event_pending", None)
+    return "event" if pending is not None and pending() else None
 
 
 def _today() -> str:
@@ -219,6 +222,13 @@ def card_text(affinity, folder: str, name: str) -> str:
     quest = of(folder, affinity.next_stage())
     if quest is not None and not quest.goals and affinity.cleared == 0 and not affinity.taken:
         return affinity.quest_text(name)
+    pending = getattr(affinity, "event_pending", None)
+    if pending is not None and pending() and not affinity.taken:
+        return "새 이야기가 있어요 — 화면의 캐릭터를 눌러 보세요"   # ♥125 이벤트 !(12-14)
+    if quest is None and affinity.next_stage() in getattr(affinity, "free", ()):   # 닿으면 열리는 구간 너머 멈추는 곳(12-14 100)
+        stop = affinity.ceiling() + 1
+        if stop <= affinity.max_value and (of(folder, stop) is not None or stop == getattr(affinity, "event", None)):
+            return f"♥ {affinity.ceiling()}에서 다음 이야기"
     if quest is None:
         return "다음 이야기는 준비 중이에요"
     if affinity.taken:

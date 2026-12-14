@@ -1,4 +1,4 @@
-"""호감도 모션(25·75 보상, docs/characters/호감도_모션.md '앱 동작' — 사용자 11-26 확정).
+"""호감도 모션(25·75 보상, docs/characters/호감도_모션.md '앱 동작' — 사용자 11-26 확정; ♥100·125·150 다래·레나·이안 기획 12-14).
 
 모션 하나 = 시작(소품 꺼냄) → 반복 구간 2~3번 → 끝(소품 치우고 서 있기 자세). 반복 구간은 그 문서의 프레임 설명
 ('A/B 번갈아 반복')으로 정함. 레나 공중 앉기만 반복을 길게(10~20초). 반복 설명이 없는 모션(이안 옷매무새·Starline)은 한 번.
@@ -23,6 +23,8 @@ class Motion:
     frame: float = FRAME                            # 한 장 시간(Starline 영상판 0.1초, 11-27)
     frames: tuple[str, ...] = ()                    # 장 이름을 직접(레나 영상판 공중 앉기 = 구석 앉기·가만히·내려오기 장 그대로)
     lift: tuple | None = None                       # 떠오르기(올림 px, 둥둥 ±px, 주기 초, 올라가는 장 수, 내려오는 장 수) — 키 190 기준
+    lines: tuple[str, ...] = ()                     # 동작 말풍선(기획 12-14 ♥100·125·150) — 한 번 재생에 한 줄 무작위(녹음 없음)
+    line_at: int = 0                                # 말풍선을 띄우는 장 번호(그 동작이 가장 잘 보이는 장)
 
     def names(self) -> tuple[str, ...]:
         return self.frames or tuple(f"{self.key}_{i}" for i in range(self.count))
@@ -52,17 +54,36 @@ MOTIONS: dict[str, tuple[Motion, ...]] = {
               Motion(75, "motion_wreath", 30, None, hold=((23, 2.0),), frame=0.1)),
     # 양인형: 6번(인형을 안아 올림)은 2.1초 머묾(사용자 11-26 '껴안고 있는 프레임이 좀 유지되어야')
     # 다래 영상판(기획 11-28): 30장 0.1초 한 번 — 양 인형 15번(꼭 안음) 1.0초
+    # ♥100·125·150(기획 12-14): 40장 0.1초 한 번(00·39 = 서기), 말풍선 한 줄 무작위 — 125는 이벤트로 열림(첫 재생은 말풍선 없이)
     "다래": (Motion(25, "motion_sheep_doll", 30, None, hold=((15, 1.0),), frame=0.1),
-             Motion(75, "motion_bubbles", 30, None, frame=0.1)),
+             Motion(75, "motion_bubbles", 30, None, frame=0.1),
+             Motion(100, "motion_dream_cloud", 40, None, frame=0.1, line_at=10,
+                    lines=("꿈 한 조각… 너한테 보내 줄게…", "후~ …좋은 꿈 꿔…", "몽글몽글… 이거, 내 꿈이야…")),
+             Motion(125, "motion_key_door", 40, None, frame=0.1, line_at=20,
+                    lines=("쉿… 꿈으로 가는 문이야…", "잠깐만 열어 볼게… 너만 봐…", "별빛 새어 나온다… 예쁘지…?")),
+             Motion(150, "motion_sunshade", 40, None, frame=0.1, line_at=16,
+                    lines=("눈부셔… 오늘은 일찍 깼어…", "햇살… 따뜻하다…", "날씨 좋네… 낮잠 자기 딱…"))),
     # 레나 영상판(기획 11-28): 마법서 = 펼치기 30장 → 덮기 30장(펼친 29번 1.0초), 공중 앉기 = 구석 앉기 → 가만히 반복 10~20초 →
     # 내려오기(구석과 같은 장) + 머리 하나 높이(키 190 기준 55px)로 떠오름·±5 둥둥(사용자 11-28 '앉기에서 위로 띄우기만 하면 공중 앉기')
     "레나": (Motion(25, "motion_grimoire", 60, None, hold=((29, 1.0),), frame=0.1),
              Motion(75, "motion_float_sit", 90, (30, 60), (10.0, 20.0), frame=0.1,
                     frames=(*(f"crouch_{i}" for i in range(30)), *(f"sit_{i}" for i in range(30)),
                             *(f"rise_{i}" for i in range(30))),
-                    lift=(55.0, 5.0, 2.4, 30, 30))),
+                    lift=(55.0, 5.0, 2.4, 30, 30)),
+             Motion(100, "motion_circle_check", 40, None, frame=0.1, line_at=14,
+                    lines=("하나, 둘, 셋. …완벽해. 당연하지.", "마법진 점검 끝. 흠잡을 데 없네.", "뭘 봐? 이 정도는 기본이거든.")),
+             Motion(125, "motion_first_magic", 40, None, frame=0.1, line_at=18,
+                    lines=("…처음 배운 마법이야. 비밀이다?", "유치하다고 웃으면 죽어.", "…예쁘지? 아, 아무것도 아냐!")),
+             Motion(150, "motion_toast", 40, None, frame=0.1, line_at=10,
+                    lines=("건배. …흥, 너 때문에 드는 거 아니거든.", "마탑 연회보다 여기가 낫네. …조금.", "한 모금만이야. 취하면 곤란하니까."))),
     # 이안 영상판(기획 11-29): 옷매무새·차 마시기 30장 0.1초 한 번
-    "이안": (Motion(25, "motion_tidy", 30, None, frame=0.1), Motion(75, "motion_tea", 30, None, frame=0.1)),
+    "이안": (Motion(25, "motion_tidy", 30, None, frame=0.1), Motion(75, "motion_tea", 30, None, frame=0.1),
+             Motion(100, "motion_stamp", 40, None, frame=0.1, line_at=8,
+                    lines=("결재 완료입니다.", "승인. …다음 서류.", "쾅. 처리했습니다.")),
+             Motion(125, "motion_clock", 40, None, frame=0.1, line_at=12,
+                    lines=("5분 빠르게. 늦지 않으려면요.", "…시계는 늘 5분 앞에 둡니다.", "이건 비밀입니다. 아시죠?")),
+             Motion(150, "motion_salute", 40, None, frame=0.1, line_at=10,
+                    lines=("길드 사무관 이안, 근무 중입니다.", "정복을 입으면 자세도 바르게.", "경례. …오늘도 수고 많으십니다."))),
     # 시엘(기획 12-01, 사용자 '25는 왕족식 인사, 75는 무릎'): 40장 0.1초 — 가장 깊이 숙인 15번 1.0초, 무릎 꿇고 손 내민 20번 2.0초
     "시엘": (Motion(25, "motion_bow", 40, None, hold=((15, 1.0),), frame=0.1),
             Motion(75, "motion_kneel", 40, None, hold=((20, 2.0),), frame=0.1)),
@@ -76,6 +97,9 @@ TITLES = {
     "motion_water": "물 주기", "motion_wreath": "화관", "motion_sheep_doll": "양 인형", "motion_bubbles": "비눗방울",
     "motion_grimoire": "마법서", "motion_float_sit": "공중 앉기", "motion_tidy": "옷매무새", "motion_tea": "차 한 잔",
     "motion_bow": "인사", "motion_kneel": "무릎 꿇기", "motion_flame_shot": "손가락 불꽃", "motion_hat_magic": "모자 마술",
+    "motion_dream_cloud": "꿈 구름", "motion_key_door": "열쇠 문", "motion_sunshade": "햇살 차양",
+    "motion_circle_check": "마법진 점검", "motion_first_magic": "첫 마법", "motion_toast": "건배",
+    "motion_stamp": "도장", "motion_clock": "5분 시계", "motion_salute": "거수경례",
 }
 
 

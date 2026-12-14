@@ -31,11 +31,19 @@ SEGMENT = 25    # 첫 구간(25 퀘스트 이전 판단용) — 구간 사이 �
 # 화면은 비율(값 / 최대)로만 보여 줌 — 숫자는 어디에도 안 보임. 나머지 캐릭터는 그대로 150.
 # 베르타(사용자 12-07): 0·50·100(금 간 알, 1차 옷)·200(빛 새는 알)·300(부화, 2차 옷) — 구간마다 퀘스트(quests.QUESTS).
 # 비요른(사용자 12-07): 0·150(셔츠)·200·300(예복) — 50·100은 일부러 없음(구간·대사·바닥 모두).
-STAGES_BY_KEY = {"베르타": (0, 50, 100, 200, 300), "비요른": (0, 150, 200, 300)}
+# 다섯 캐릭터 ♥100·125(사용자 12-14 '해금까지 한 번에', 기획 12-14): 0·25·50·75·100·125·150 — 100은 닿으면 바로 열림,
+# 125는 퀘스트 없이 124에서 멈춤(이벤트가 있는 다래·레나·이안은 머리 위 '!' → 이벤트로 열림, 아리아·시엘은 '!' 없이 멈춤).
+# Starline·베르타·비요른은 그대로(기본 STAGES는 Starline 표로 남음).
+DEEP_STAGES = (0, 25, 50, 75, 100, 125, 150)
+DEEP_KEYS = ("조용한 여성", "부드러운 여성", "화난 여성", "차분한 남성", "시엘")   # 다래·아리아·레나·이안·시엘(roster key)
+STAGES_BY_KEY = {"베르타": (0, 50, 100, 200, 300), "비요른": (0, 150, 200, 300), **{k: DEEP_STAGES for k in DEEP_KEYS}}
+# ♥125 이벤트(기획 12-14): 124에서 '!' → 누르면 이벤트 말풍선 ①② → 125 모션 → ③④ → 125 열림. 125 모션이 있는 캐릭터만.
+EVENT_BY_KEY = {"조용한 여성": 125, "화난 여성": 125, "차분한 남성": 125}
+EVENT_OPENS = 125   # 12-14 전 저장에서 값이 이만큼(또는 150 퀘스트를 받은 상태)이면 이 구간까지 열린 것으로(값 유지)
 # 퀘스트 없이 열리는 구간(사용자 12-08, 8-7절): 값이 닿으면 바로 열림(멈춤·! 없음, stage_up·모션·줄·추억은 그대로).
 # 기본 표는 75만, Starline(장난스러운 남성)은 50·75. 베르타·비요른 표엔 없음.
 FREE_STAGES = (75,)
-FREE_BY_KEY = {"장난스러운 남성": (50, 75)}   # Starline: 25 첫 퀘스트는 그대로, 50 퀘스트 없음 → 바로 열림, 150은 퀘스트 없어 149 막힘(사용자 12-08 정정)
+FREE_BY_KEY = {"장난스러운 남성": (50, 75), **{k: (75, 100) for k in DEEP_KEYS}}   # Starline: 25 첫 퀘스트는 그대로, 50 퀘스트 없음 → 바로 열림, 150은 퀘스트 없어 149 막힘(사용자 12-08 정정)
 # 반응 문턱(기획 12-07 비요른 ♥200): 이 구간을 깨면(200 퀘스트 끝 — 값 문턱 아님) 반응이 바뀜 — 쓰다듬기 그림·대기 동작.
 WARM_BY_KEY = {"비요른": 200}
 
@@ -50,6 +58,15 @@ def free_for(key: str | None) -> tuple[int, ...]:
     if key in FREE_BY_KEY:
         return FREE_BY_KEY[key]
     return () if key in STAGES_BY_KEY else FREE_STAGES
+
+
+def legacy_stages(key: str | None) -> tuple[int, ...]:
+    """12-14 전 저장의 cleared(구간 표 번호)가 가리키던 표 — 다섯 캐릭터는 예전 기본 0·25·50·75·150."""
+    return STAGES if key in DEEP_KEYS else stages_for(key)
+
+
+def event_for(key: str | None) -> int | None:
+    return EVENT_BY_KEY.get(key or "")
 
 
 def max_for(key: str | None) -> int:
@@ -128,7 +145,7 @@ def days_between(earlier: str, later: str) -> int:
 class Affinity:
     rules: Rules = field(default_factory=Rules)
     value: int = 0
-    cleared: int = 0                                  # 깬 구간 퀘스트 수(0~4)
+    cleared: int = 0                                  # 깬 구간 번호(stages 안 — 저장은 clearedStage 값)
     day: str = ""
     gained: int = 0                                   # 오늘 오른 양(하루 상한 비교)
     game_points: int = 0                              # 오늘 같이 게임하기로 오른 양
@@ -147,6 +164,9 @@ class Affinity:
     _clicks: deque = field(default_factory=deque)
     stages: tuple = STAGES                            # 이 캐릭터 구간(stages_for — 베르타 0·50·100·200·300, 비요른 0·150·200·300)
     free: tuple = FREE_STAGES                         # 퀘스트 없이 열리는 구간(free_for — 8-7절)
+    legacy: tuple = STAGES                            # 12-14 전 저장 cleared 번호의 표(legacy_stages) — 옛 앱과 주고받는 cleared
+    event: int | None = None                          # ♥125 이벤트 구간(event_for — 다래·레나·이안)
+    event_seen: bool = False                          # 이벤트를 봄(이미 125 이상이던 사용자는 안 본 '!' 한 번)
 
     @property
     def max_value(self) -> int:
@@ -163,12 +183,22 @@ class Affinity:
         a = cls(rules or Rules())
         a.stages = stages_for(key)
         a.free = free_for(key)
+        a.legacy = legacy_stages(key)
+        a.event = event_for(key)
         if rng is not None:
             a.rng = rng
         if isinstance(raw, dict):
             v = raw.get("value")
             a.value = max(0, min(a.max_value, int(v))) if isinstance(v, (int, float)) and not isinstance(v, bool) else 0
-            a.cleared = min(len(a.stages) - 1, _int(raw.get("cleared")))
+            # 깬 구간: 12-14부터 clearedStage(구간 값)가 기준. 없으면(옛 저장·옛 앱이 다시 쓴 저장) cleared를 예전 표 번호로 읽어 옮김
+            done = raw.get("clearedStage")
+            old = None
+            if type(done) is int and done in a.stages:
+                a.cleared = a.stages.index(done)
+            else:
+                old = a.legacy[min(len(a.legacy) - 1, _int(raw.get("cleared")))]
+                a.cleared = max(i for i, s in enumerate(a.stages) if s <= old)
+            a.event_seen = raw.get("eventSeen") is True
             a.day = _str(raw.get("day"))
             a.left_day = _str(raw.get("leftDay"))
             a.sulky = raw.get("sulky") is True
@@ -190,6 +220,8 @@ class Affinity:
                 a.day = ""
             if a.value >= a.stages[1]:
                 a.cleared = max(a.cleared, 1)
+            if old is not None and a.legacy != a.stages:
+                a._migrate(old, raw.get("taken") is True)
             a.taken = raw.get("taken") is True and a.cleared < len(a.stages) - 1
             prog = raw.get("questProgress")
             if a.taken and isinstance(prog, dict):
@@ -198,13 +230,28 @@ class Affinity:
             a._open_free()   # 값이 이미 닿은 퀘스트 없는 구간(제작자 값 등)
         return a
 
+    def _migrate(self, old: int, taken: bool) -> None:
+        """12-14 전 저장(구간 0·25·50·75·150) → 0·25·50·75·100·125·150. 75까지 깨고 값이 125 이상이거나 150 퀘스트를 받은
+        사용자는 값 그대로 125까지 연 것으로(이벤트는 안 본 '!' 한 번 — 받은 150 퀘스트도 그대로)."""
+        if EVENT_OPENS not in self.stages or old >= EVENT_OPENS:
+            return
+        target = self.stages.index(EVENT_OPENS)
+        if self.cleared < target and (self.value >= EVENT_OPENS or (old == 75 and taken)):
+            self.cleared = target   # 받은 150 퀘스트(taken·진행 칸)는 아래에서 그대로 읽음
+
     def to_dict(self) -> dict:
-        return {"rules": 2, "value": self.value, "cleared": self.cleared, "day": self.day, "gained": self.gained,
+        return {"rules": 2, "value": self.value, "cleared": self.legacy_cleared(), "clearedStage": self.stages[self.cleared],
+                "eventSeen": self.event_seen, "day": self.day, "gained": self.gained,
                 "gamePoints": self.game_points, "actionPoints": self.action_points, "gameMinutes": self.game_minutes,
                 "petsToday": self.pets_today, "first": {"days": self.first_days(), "day": self.quest.get("day", ""),
                                                         "today": list(self.quest.get("today", []))},
                 "leftDay": self.left_day, "sulky": self.sulky, "taken": self.taken,
                 "questProgress": dict(self.progress), "questDay": self.progress_day}
+
+    def legacy_cleared(self) -> int:
+        """저장 cleared — 옛 앱(구간 0·25·50·75·150)이 읽어도 맞게 예전 표 번호로(100·125를 깼으면 75)."""
+        done = self.stages[self.cleared]
+        return max(i for i, s in enumerate(self.legacy) if s <= done)
 
     # ---- 구간·퀘스트 ---------------------------------------------------------------------------
     @property
@@ -295,7 +342,7 @@ class Affinity:
 
     def take(self) -> bool:
         """! 누름 — 다음 구간 퀘스트를 받음(받은 뒤부터 칸을 셈). 받았으면 True."""
-        if self.taken or not self.at_ceiling():
+        if self.taken or not self.at_ceiling() or self.event_open():   # ♥125 이벤트 구간은 받을 퀘스트 없음(12-14)
             return False
         self.taken, self.progress, self.progress_day = True, {}, ""
         return True
@@ -326,6 +373,33 @@ class Affinity:
         self.value = max(self.value, self.stages[self.cleared])
         self.taken, self.progress, self.progress_day = False, {}, ""
         return True
+
+    # ---- ♥125 이벤트(기획 12-14) -----------------------------------------------------------------
+    def event_open(self) -> bool:
+        """이벤트로 열 차례 — 이벤트 구간 바로 아래(124)에서 멈춤."""
+        return self.event is not None and self.next_stage() == self.event and self.at_ceiling()
+
+    def event_unseen(self) -> bool:
+        """이미 연 이벤트 구간인데 이벤트를 안 봄(12-14 전 125 이상·제작자 값) — '!' 한 번."""
+        return (self.event is not None and self.event in self.stages and not self.event_seen
+                and self.cleared >= self.stages.index(self.event))
+
+    def event_pending(self) -> bool:
+        return self.event_open() or self.event_unseen()
+
+    def finish_event(self) -> bool:
+        """이벤트를 끝까지 봄 — 열 차례였으면 구간을 열고 값을 그 구간 시작으로. 봄 표시. 바뀌었으면 True."""
+        if self.event_open():
+            self.cleared += 1
+            self.value = max(self.value, self.stages[self.cleared])
+            self.taken, self.progress, self.progress_day = False, {}, ""
+            self.event_seen = True
+            self._open_free()
+            return True
+        if self.event_unseen():
+            self.event_seen = True
+            return True
+        return False
 
     def set_value(self, value: int) -> None:
         """제작자가 바로 바꿈 — 그 값까지의 구간 퀘스트는 깬 것으로(50 → 25·50 깸), 받은 퀘스트는 새로."""

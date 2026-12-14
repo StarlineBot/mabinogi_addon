@@ -881,6 +881,8 @@ class Brain:
     _next_rare: float = 0.0
     _rare_said: bool = False
     _idle_said: str | None = None   # 이번 대기 동작 재생에서 대사를 이미 띄움(그 상태 이름)
+    _motion_quiet: bool = False     # 지금 모션은 말풍선 없이(♥125 이벤트 첫 재생 — 기획 12-14)
+    _motion_said: bool = False      # 이번 모션 재생에서 동작 말풍선을 이미 띄움
     _sleep_next: float = 0.0         # 다래: 다음 엎드려 자기 시각(구석에 앉으면 정함)
     _sleep_until: float = 0.0
     _extra_until: float = 0.0
@@ -1168,9 +1170,12 @@ class Brain:
         if not self.play_motion(key, now) and key in self.motions and self.state in TALKING:
             self._queued_motion = key
 
-    def play_motion(self, key: str, now: float) -> bool:
-        """모션을 바로 한 번. 서 있을 때만 — 구석·걷기·끌기·말하기 중이면 안 함."""
+    def play_motion(self, key: str, now: float, quiet: bool = False, cut_talk: bool = False) -> bool:
+        """모션을 바로 한 번. 서 있을 때만 — 구석·걷기·끌기·말하기 중이면 안 함.
+        quiet = 동작 말풍선 없이(♥125 이벤트 첫 재생), cut_talk = 말하는 중이면 말하기 그림을 끝내고 바로(이벤트 ② 뒤 — 말풍선은 그대로)."""
         motion = self.motions.get(key)
+        if cut_talk and motion is not None and self.state in TALKING and not self._dragging and self._goal == "roam":
+            self._go("stand", now)
         if (motion is None or self._goal != "roam" or self._dragging
                 or self.state not in ("stand", "motion", *self.profile.idle_states) or self.state in IDLE_SIT):
             return False
@@ -1178,6 +1183,7 @@ class Brain:
         # 반복 구간(시작, 한 바퀴 장 수, 뒤 장 수) — 말풍선이 기다리면 hurry가 이번 바퀴에서 끊음
         self._motion_loop = (motion.loop[0], motion.loop[1] - motion.loop[0], motion.count - motion.loop[1]) if motion.loop else None
         self.motion_key, self.preview_key = key, None
+        self._motion_quiet, self._motion_said = quiet, False
         length = sum(d for _n, d in self._motion_seq)
         self._target = None
         self._next_walk = max(self._next_walk, now + length + 1.0)   # 끝까지 하고 걷기
@@ -1489,6 +1495,11 @@ class Brain:
         if said and self._idle_said != self.state and self.frame(now) == self.profile.anims[self.state][0][said[0]]:
             self._idle_said = self.state
             events.append(("say", said[1]))
+        motion = self.motions.get(self.motion_key) if self.state == "motion" and self.motion_key else None
+        if (motion is not None and motion.lines and not self._motion_quiet and not self._motion_said
+                and self.frame(now) == motion.names()[min(motion.line_at, len(motion.names()) - 1)]):
+            self._motion_said = True   # 동작 말풍선(기획 12-14) — 한 번 재생에 한 줄 무작위, 동작은 끊기지 않음
+            events.append(("say_text", self.rng.choice(motion.lines)))
         rare = self.profile.rare_extra
         if rare and self.state == rare and self.profile.rare_say and not self._rare_said:
             index, situation = self.profile.rare_say
@@ -1873,8 +1884,8 @@ class Brain:
             return False   # 대기 동작·모션은 끝까지 — 창(PetWindow.say)이 말풍선을 끝난 뒤로 미룸(사용자 12-10)
         if self.profile.rare_extra and self.state == self.profile.rare_extra:
             return False   # 드문 동작 중 말풍선(Starline 재채기 '누가 내 욕하나?')은 그림 위에만 — 동작은 끝까지(QA 11-25)
-        if self.state in (self.profile.idle_say or {}):
-            return False   # 대사가 있는 대기 동작(Starline 힘 폭주)도 말풍선은 그림 위에만 — 동작은 끝까지
+        if self.state in (self.profile.idle_say or {}) or self._motion_talks():
+            return False   # 대사가 있는 대기 동작(Starline 힘 폭주)·호감도 모션도 말풍선은 그림 위에만 — 동작은 끝까지
         self._target = None
         # 그 분위기 그림이 없는 캐릭터(아리아 '생각', 이안 생각·기쁨)는 보통 말하기로
         self._start_talk(now, now + max(0.6, chars * TYPE_SECONDS), mood, chars)
@@ -1887,7 +1898,15 @@ class Brain:
             return False
         if self.profile.rare_extra and self.state == self.profile.rare_extra:
             return False
-        return self.state not in (self.profile.idle_say or {})
+        return self.state not in (self.profile.idle_say or {}) and not self._motion_talks()
+
+    def _motion_talks(self) -> bool:
+        """동작 말풍선이 있는 호감도 모션 중(♥100·125·150 — 말풍선은 그림 위에, 동작은 끝까지). 이벤트 첫 재생(quiet)은 아님
+        — 그때 오는 말풍선(이벤트 ③)은 동작이 끝난 뒤."""
+        if self.state != "motion" or self._motion_quiet or not self.motion_key:
+            return False
+        motion = self.motions.get(self.motion_key)
+        return bool(motion is not None and getattr(motion, "lines", ()))
 
     def hurry(self, now: float) -> None:
         """말풍선이 기다리면 반복 구간이 긴 모션(레나 공중 앉기 10~20초)은 이번 바퀴에서 반복을 끝내고 마무리로.

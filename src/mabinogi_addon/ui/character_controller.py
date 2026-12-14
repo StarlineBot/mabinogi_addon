@@ -21,7 +21,7 @@ from .. import config, paths
 from ..character import motions, quests, roster
 from ..character.affinity import Affinity, Rules
 from ..character.brain import STANDING, Brain, Floor, profile_for
-from ..character.lines import BUFF_SLOT, MAX_CHARS, Lines, Picker, read
+from ..character.lines import BUFF_SLOT, MAX_CHARS, Line, Lines, Picker, read
 
 _log = logging.getLogger(__name__)
 LONG_AWAY_DAYS = 3
@@ -486,6 +486,8 @@ class CharacterController(QObject):
                 if got or self.affinity.game_minutes % 10 == 0:
                     self._save_affinity()
                 self._corner_quest_minute()
+            elif kind == "say_text" and self.window is not None:   # 호감도 모션 말풍선(기획 12-14 — 녹음 없음)
+                self._say(Line(event[1]))
             elif kind == "drag_start":   # 잡힘 — 하던 말 목소리 멈춤(말풍선은 창이 지움, 사용자 11-28)
                 self.voice.stop()
             elif kind == "quest_click":
@@ -580,6 +582,19 @@ class CharacterController(QObject):
         if new and new[0] in self.window.brain.motions:
             self.window.brain.show_motion(new[0], self._clock())
 
+    def talk_event_motion(self, stage: int) -> None:
+        """♥125 이벤트 가운데 — 그 구간 모션 한 번(아직 안 열렸어도, 말풍선 없이). 입은 옷에 그림이 없거나 구석·끌기 중이면 말풍선만.
+        이어지는 말풍선(③)은 창이 동작이 끝날 때까지 미룸(talk_waits)."""
+        if self.window is None:
+            return
+        spec = next((m for m in self._motions() if m.stage == stage), None)
+        frames = getattr(self.window, "frames", {})
+        if spec is None or not all(n in frames for n in spec.names()):
+            return
+        brain = self.window.brain
+        brain.motions = {**brain.motions, spec.key: spec}
+        brain.play_motion(spec.key, self._clock(), quiet=True, cut_talk=True)
+
     def talk_refresh(self) -> None:
         self._refresh_quest()
 
@@ -654,9 +669,11 @@ class CharacterController(QObject):
         return True
 
     def card_memory(self, key: str, quest) -> bool:
-        """동행 탭 추억 — 함께하는 캐릭터·펫이 보이면 그림 3초 + 펫이 그 뒤 대사. 했으면 True."""
+        """동행 탭 추억 — 함께하는 캐릭터·펫이 보이면 그림 3초 + 펫이 그 뒤 대사(quest None = ♥125 이벤트 다시 보기). 했으면 True."""
         if not self.companion(key):
             return False
+        if quest is None:
+            return self.talk.replay_event()
         return self.talk.replay(quest)
 
     def quest_click(self, poke: bool = True) -> None:

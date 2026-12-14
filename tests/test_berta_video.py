@@ -558,19 +558,21 @@ def test_berta_affinity_max_300_ratio_and_stages():
 
 @pytest.mark.parametrize("key", ["조용한 여성", "부드러운 여성", "차분한 남성", "화난 여성", "장난스러운 남성", "시엘"])
 def test_other_characters_keep_150(key):
+    deep = key in af.DEEP_KEYS   # 12-14: 다래·레나·이안·아리아·시엘은 100·125 구간이 더 있음(최대는 그대로 150)
     a = af.Affinity.load({"rules": 2, "value": 999, "cleared": 9}, key=key)
-    assert a.stages == af.STAGES == (0, 25, 50, 75, 150) and a.value == 150 and a.max_value == af.MAX_VALUE
+    assert a.stages == (af.DEEP_STAGES if deep else af.STAGES) and a.value == 150 and a.max_value == af.MAX_VALUE
     a = af.Affinity.load({"rules": 2, "value": 60, "cleared": 2}, key=key)
-    assert a.stage == 50 and a.ceiling() == 149   # 75 퀘스트 없음(Starline은 50도) — 150 퀘스트 앞(8-7절)
+    assert a.stage == 50 and a.ceiling() == (124 if deep else 149)   # 75(·100) 퀘스트 없음 — 125 이벤트/멈춤·150 퀘스트 앞(8-7절)
     assert af.Affinity.load({"rules": 2, "value": 60, "cleared": 2}).to_dict() == a.to_dict()
 
 
 def test_card_bar_shows_ratio_not_number(app):
     from mabinogi_addon.ui.character_tab import AffinityEditor
     editor = AffinityEditor("조용한 여성")
-    assert editor.spin.maximum() == 150 and [b.text() for b in editor.buttons] == ["0", "25", "50", "75", "150"]
+    assert editor.spin.maximum() == 150 and [b.text() for b in editor.buttons] == ["0", "25", "50", "75", "100", "125", "150"]
     editor.set_key("베르타")
-    assert editor.spin.maximum() == 300 and [b.text() for b in editor.buttons] == ["0", "50", "100", "200", "300"]
+    shown = [b.text() for b in editor.buttons if b.isVisibleTo(editor)]   # 7구간 → 5구간: 남는 버튼은 숨김
+    assert editor.spin.maximum() == 300 and shown == ["0", "50", "100", "200", "300"]
     editor.buttons[3].click()
     assert editor.spin.value() == 200
 

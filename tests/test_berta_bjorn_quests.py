@@ -166,10 +166,17 @@ def test_stage_75_opens_without_quest_and_stops_at_149():
         a.day = ""
         a._roll(f"2026-12-{_ + 9:02d}")
         a._add(10)
+    # 12-14: 100은 닿으면 열림, 125는 124에서 멈춤(다래는 이벤트 !) → 이벤트를 보면 125 → 150 퀘스트 앞 149에서 멈춤
+    assert a.value == 124 and a.stage == 100 and a.at_ceiling() and a.next_stage() == 125 and quests.state(a, "다래") == "event"
+    assert a.finish_event() and a.value == 125 and a.stage == 125
+    for _ in range(10):
+        a.day = ""
+        a._roll(f"2026-12-{_ + 1:02d}")
+        a._add(10)
     assert a.value == 149 and a.at_ceiling() and a.next_stage() == 150                 # 150 퀘스트 앞에서 멈춤
     assert quests.state(a, "다래") is None or quests.of("다래", 150) is not None        # 옷 SD 없으면 ! 없음(ready)
     b = aff.Affinity.load({"rules": 2, "value": 140, "cleared": 2}, key="화난 여성")
-    assert b.cleared == 3 and b.stage == 75                                            # 이미 넘은 값은 읽을 때 열림
+    assert b.cleared == 5 and b.stage == 125                                           # 이미 넘은 값은 읽을 때 열림(12-14 전 저장 → 125까지)
 
 
 def _days(a, n, start=1):

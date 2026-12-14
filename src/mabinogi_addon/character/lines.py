@@ -28,7 +28,7 @@ from pathlib import Path
 MAX_BYTES = 128 * 1024
 MAX_CHARS = 30
 MOODS = ("normal", "explain", "think", "happy")
-STAGES = (0, 25, 50, 75, 100, 150, 200, 300)   # 기본 0·25·50·75·150 + 베르타·비요른 100·300 + 베르타 200(affinity.STAGES_BY_KEY, 12-05·12-07)
+STAGES = (0, 25, 50, 75, 100, 125, 150, 200, 300)   # 기본 0·25·50·75·150 + 베르타·비요른 100·300 + 베르타 200(12-05·12-07) + 다섯 캐릭터 100·125(12-14)
 MAX_VALUE = STAGES[-1]   # minValue 상한(캐릭터 최대 중 가장 큰 값)
 SCHEMAS = (1, 2)
 SITUATIONS = (
@@ -41,6 +41,8 @@ SITUATIONS = (
     "cooking",     # 요리창이 열림(기획 12-03 — 7절)
 )
 QUEST_SITUATIONS = ("quest_offer", "quest_progress", "quest_thanks")   # 구간 퀘스트(8절) — 25는 모든 캐릭터
+# ♥125 이벤트 말풍선(기획 12-14): 그 구간 줄 하나 = 여러 줄 ①②(③④) — 앞 두 줄 뒤에 그 구간 모션 한 번(ui/quest_talk). Picker.quest로 고름
+EVENT_SITUATION = "stage_event"
 BUFF_SLOT = "{buff}"
 
 

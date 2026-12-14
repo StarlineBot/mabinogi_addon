@@ -14,7 +14,8 @@ from PySide6.QtGui import QImage, QPainter
 from .. import paths
 
 SCALE = 0.5
-KINDS = ("offer", "progress", "done")
+KINDS = ("offer", "progress", "done", "event")
+LOOKS = {"event": "offer"}   # ♥125 이벤트 '!'(기획 12-14)는 받기 전 !와 같은 그림
 
 
 def _root():
@@ -39,11 +40,12 @@ class QuestMarks:
             return
         self.kind = kind if kind in KINDS else None
         self._frames = []
-        meta = self._meta.get(self.kind or "")
+        look = LOOKS.get(self.kind or "", self.kind or "")
+        meta = self._meta.get(look)
         if not meta:
             self.kind = None
             return
-        folder = _root() / self.kind
+        folder = _root() / look
         frames = [QImage(str(folder / f"{i:02d}.webp")) for i in range(int(meta.get("frames", 0)))]
         self._frames = [f for f in frames if not f.isNull()]
         self._tail = tuple(float(v) for v in meta.get("tail", (0, 0)))

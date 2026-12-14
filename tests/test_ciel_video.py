@@ -275,7 +275,7 @@ def test_lines_cover_every_situation_like_ian():
     assert ciel.character == "시엘" and set(ciel.lines) == set(ian.lines)
     raw = json.loads((CA / "lines.json").read_text(encoding="utf-8"))
     assert sum(len(v) for v in raw["lines"].values()) == sum(len(v) for v in ciel.lines.values())   # 30자 넘어 빠진 줄 없음
-    assert {line.stage for line in ciel.lines["stage_up"]} == {25, 50, 75, 150}   # A안 — 100 → 150(12-03)
+    assert {line.stage for line in ciel.lines["stage_up"]} == {25, 50, 75, 100, 125, 150}   # A안 100 → 150(12-03) + ♥100·125 구간(12-14)
     pack = paths.resource_dir() / "sounds" / "부드러운 남성"
     assert set(raw["alerts"]) == {p.name for p in pack.glob("*.mp3")}
     assert set(ciel.alerts) == set(raw["alerts"])   # 인사2는 끝 마침표를 빼 30자(기획 12-01 — 31자면 30자 제한에 걸려 빠짐)

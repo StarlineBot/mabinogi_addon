@@ -849,7 +849,7 @@ class CharacterTab(QWidget):
         self.test_panel.editor.edited.connect(self.set_affinity)
         self.panels = {"wardrobe": self.drawer, "ask": self.bubble, "memory": self.memory, "test": self.test_panel}
         self._menu_card: CharacterCard | None = None
-        self.memory_handler = None   # 메인 창이 넣음: (key, Quest) → 펫이 그림·대사를 했으면 True(컨트롤러 card_memory)
+        self.memory_handler = None   # 메인 창이 넣음: (key, Quest | None=♥125 이벤트) → 펫이 했으면 True(컨트롤러 card_memory)
         self.companion_check = None  # 메인 창이 넣음: key → 함께하는 캐릭터이고 펫이 보이는지
         self._talks: dict = {}       # 캐릭터 key → 카드 옆 말풍선 퀘스트 대화(QuestTalk)
         self._picture = None
@@ -1091,6 +1091,12 @@ class CharacterTab(QWidget):
         if not item.unlocked:
             QToolTip.showText(QCursor.pos(), item.locked_text(), self)
             return
+        if item.kind == "motion" and item.event:   # ♥125 이벤트 다시 보기(기획 12-14) — 펫이면 모션까지, 아니면 카드 옆 말풍선만
+            if self.memory_handler is not None and self.memory_handler(card.character.key, None):
+                return
+            self.close_panels()
+            self._talk(card).replay_event()
+            return
         if item.kind == "motion":
             if not self._companion(card.character):
                 QToolTip.showText(QCursor.pos(), "함께할 때 볼 수 있어요", self)
@@ -1120,7 +1126,7 @@ class CharacterTab(QWidget):
         if key not in backups:
             backups[key] = {"affinity": config.load_affinity(key), "outfit": config.load_outfit(key)}
             config.save_character(testBackup=backups)
-        raw = memories.arrange(config.load_affinity(key), roster.folder(character), stage, kind)
+        raw = memories.arrange(config.load_affinity(key), roster.folder(character), stage, kind, key)
         config.save_character(affinity=(key, raw))
         self._after_test(key)
 
@@ -1276,6 +1282,9 @@ class _CardTalkHost:
 
     def talk_motion(self, _stage: int) -> None:
         pass
+
+    def talk_event_motion(self, _stage: int) -> None:
+        pass   # 카드 옆 말풍선 — 모션 없이 말풍선만
 
     def talk_refresh(self) -> None:
         self.tab.refresh()

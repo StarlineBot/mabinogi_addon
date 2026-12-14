@@ -543,17 +543,17 @@ def test_creator_sets_affinity_directly_with_number_and_stage_buttons(app, cfg, 
     tab.affinity_edited.connect(lambda: edited.append(1))
     tab.menu_pressed(tab.cards[2], "test")   # 다래(카드 순서 11-24) — 호감도 숫자·구간 버튼은 시험 칸으로(8-2절)
     editor = tab.test_panel.editor
-    assert editor.spin.value() == 3 and [b.text() for b in editor.buttons] == ["0", "25", "50", "75", "150"]
+    assert editor.spin.value() == 3 and [b.text() for b in editor.buttons] == ["0", "25", "50", "75", "100", "125", "150"]   # 12-14
     editor.buttons[3].click()
     saved = config.load_affinity("조용한 여성")
-    assert saved["value"] == 75 and saved["cleared"] == 3  # 25·50·75 구간 깬 것으로
+    assert saved["value"] == 75 and saved["cleared"] == 3 and saved["clearedStage"] == 75  # 25·50·75 구간 깬 것으로
     assert saved["gained"] == 3 and saved["actionPoints"] == 3  # 오늘 값은 그대로(하루 상한과 무관)
-    assert tab.cards[2]._affinity == 75 and tab.cards[2]._quest == "♥ 149에서 다음 이야기" and edited == [1]   # 다래 150 — 하얀 오프숄더 영상판(12-10)이라 열림
+    assert tab.cards[2]._affinity == 75 and tab.cards[2]._quest == "♥ 124에서 다음 이야기" and edited == [1]   # 12-14 — 100은 닿으면 열림, 125 이벤트에서 멈춤
     assert tab.cards[4]._quest.startswith("오늘 할 일 — 0/2일 채움")
     editor.spin.setValue(42)
     assert config.load_affinity("조용한 여성")["value"] == 42
     tab.menu_pressed(tab.cards[3], "test")   # 이안
-    tab.test_panel.editor.buttons[4].click()
+    tab.test_panel.editor.buttons[6].click()
     assert config.load_affinity("차분한 남성")["value"] == 150
 
 
@@ -849,9 +849,9 @@ def test_both_characters_have_24_stage_lines_and_voices_kept():
     for name, extra_voice in (("다래", "자다깸"), ("아리아", "머리정리")):
         data = ln.read(ASSETS / name / "lines.json")
         staged = [line for key, items in data.lines.items() for line in items if line.stage > 0
-                  and key not in QUEST_SITUATIONS]   # 퀘스트 대사(8절)는 따로
-        assert len(staged) == 24 and sorted({line.stage for line in staged}) == [25, 50, 75, 150]
-        ups = data.lines["stage_up"]
+                  and key not in QUEST_SITUATIONS and key != ln.EVENT_SITUATION]   # 퀘스트 대사(8절)·♥125 이벤트는 따로
+        assert len(staged) == 36 and sorted({line.stage for line in staged}) == [25, 50, 75, 100, 125, 150]   # ♥100·125 12줄(12-14)
+        ups = [line for line in data.lines["stage_up"] if line.stage not in (100, 125)]
         assert [line.stage for line in ups] == [25, 50, 75, 150]   # A안(12-03) — 100 줄이 150으로(녹음 파일 이름은 그대로)
         assert [line.voice for line in ups] == [f"대사/구간_{s}.mp3" for s in (25, 50, 75, 100)]
         voices = {line.voice for items in data.lines.values() for line in items if line.voice}
@@ -1115,8 +1115,8 @@ def test_ian_lines_have_alerts_stage_lines_and_watch_click():
     sounds = alert_files(paths.resource_dir() / "sounds" / "차분한 남성") - {"파티 알림.mp3"}
     assert len(data.alerts) == 14 and sounds <= set(data.alerts)   # 11 + 투아림 2차 말풍선(11-24, 녹음은 나중)   # + 이안 인사·인사2 말풍선(11-27)
     staged = [line for key, items in data.lines.items() for line in items if line.stage > 0
-              and key not in QUEST_SITUATIONS]   # 퀘스트 대사(8절)는 따로
-    assert len(staged) == 24 and [line.stage for line in data.lines["stage_up"]] == [25, 50, 75, 150]
+              and key not in QUEST_SITUATIONS and key != ln.EVENT_SITUATION]   # 퀘스트 대사(8절)·♥125 이벤트는 따로
+    assert len(staged) == 36 and [line.stage for line in data.lines["stage_up"]] == [25, 50, 75, 100, 125, 150]   # ♥100·125 12줄(12-14)
     voices = {line.voice: (key, line.text) for key, items in data.lines.items() for line in items if line.voice}
     names = ["켜기_1", "켜기_2", "오랜만", "밤", "게임시작", "게임끝", "휴식", "쓰다듬기끝", "클릭", "시계",
              "구간_25", "구간_50", "구간_75", "구간_100"]
@@ -1463,8 +1463,8 @@ def test_lena_lines_situations_stage_lines_and_voices():
     assert data.character == "레나" and "click_sleep" not in data.lines
     assert set(ln.SITUATIONS) - {"click_sleep"} <= set(data.lines)
     staged = [line for key, items in data.lines.items() for line in items if line.stage > 0
-              and key not in QUEST_SITUATIONS]   # 퀘스트 대사(8절)는 따로
-    assert len(staged) == 24 and [line.stage for line in data.lines["stage_up"]] == [25, 50, 75, 150]
+              and key not in QUEST_SITUATIONS and key != ln.EVENT_SITUATION]   # 퀘스트 대사(8절)·♥125 이벤트는 따로
+    assert len(staged) == 36 and [line.stage for line in data.lines["stage_up"]] == [25, 50, 75, 100, 125, 150]   # ♥100·125 12줄(12-14)
     voices = {line.voice: (key, line.text) for key, items in data.lines.items() for line in items if line.voice}
     names = ["켜기_1", "켜기_2", "오랜만", "밤", "게임시작", "게임끝", "휴식", "쓰다듬기끝", "클릭", "착지",
              "구간_25", "구간_50", "구간_75", "구간_100"]

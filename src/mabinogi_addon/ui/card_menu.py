@@ -262,7 +262,7 @@ class MemoryCell(QWidget):
         super().__init__(parent)
         self.item = item
         self.playable = playable
-        self.dim = item.unlocked and item.kind == "motion" and not playable
+        self.dim = item.unlocked and item.kind == "motion" and not playable and not item.event   # 이벤트는 카드 옆 말풍선으로도
         image = memory_image(folder, item)
         dpr = 2
         if item.kind == "picture":

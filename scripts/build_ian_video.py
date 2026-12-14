@@ -39,7 +39,18 @@ FOLDERS = {
     "memo": ("I28_수첩", range(40), 0),
     "papers": ("I29_서류정리", range(40), 0),       # 끝 장 몸이 살짝 돌아 있음(겹침 0.94 — 기획 12-08)
     "yawn": ("I30_하품참기", range(40), 0),
+    # 호감도 모션 ♥100·125·150(기획 12-14 — 40장 0.1초 한 번, 00·39 = 서기). 기본·넥타이 조끼만 — 길드 정복엔 폴더 없음(빠짐)
+    "motion_stamp": ("I50_도장", range(40), 0),        # ♥100
+    "motion_clock": ("I51_5분시계", range(40), 0),     # ♥125(이벤트)
+    "motion_salute": ("I52_거수경례", range(40), 0),   # ♥150
 }
+OPTIONAL = {"motion_stamp", "motion_clock", "motion_salute"}   # 원본 폴더가 없는 옷은 건너뜀
+
+
+def _folders(src) -> dict:
+    """그 옷 원본에 있는 동작만(OPTIONAL 폴더가 없으면 뺌)."""
+    src = src or SRC
+    return {k: v for k, v in FOLDERS.items() if k not in OPTIONAL or (src / v[0]).is_dir()}
 TALK = "I4_말하기"
 TALK_ANCHOR = 0
 TALK_BODY = 11                  # 시계 든 채 입 다문 장 = talk_base(몸)
@@ -66,7 +77,7 @@ def _talk_table(src) -> tuple[int, dict]:
 def frames(src=None) -> dict[str, np.ndarray]:
     src = src or SRC
     out: dict[str, np.ndarray] = {f"stand_{i}": imread(src / f"stand_{i:02d}.png", cv2.IMREAD_UNCHANGED) for i in range(30)}
-    for prefix, (folder, indices, _ref) in FOLDERS.items():
+    for prefix, (folder, indices, _ref) in _folders(src).items():
         out.update({f"{prefix}_{i}": _src(folder, i, src) for i in indices})
     body_i, mouth = _talk_table(src)
     body = _src(TALK, body_i, src)
@@ -91,7 +102,7 @@ def anchors(made: dict[str, np.ndarray], src=None) -> dict[str, tuple[int, int]]
         return round(sx - fx), round(fy - sy)
 
     by_prefix: dict[str, tuple[int, int]] = {}
-    for prefix, (folder, indices, ref) in FOLDERS.items():
+    for prefix, (folder, indices, ref) in _folders(src).items():
         if isinstance(ref, int):
             by_prefix[prefix] = to_stand(_src(folder, ref, src))
         elif ref is None:   # 걷기: 기준 장 없음 — 발 평균을 서 있기 발 자리에

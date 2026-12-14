@@ -37,7 +37,18 @@ FOLDERS = {
     # 서 있기 대기(기획 12-08 — 40장 0.1초, 00·39 = 서기, 영상판 착장도 같은 이름·같은 상자)
     "tidy": ("L26_옷매무새확인", range(40), 0),     # 허리 돌려 옷 정돈 확인
     "spell": ("L27_마법성공", range(40), 0),        # 마법 성공(보랏빛 소용돌이·번쩍임 포함)
+    # 호감도 모션 ♥100·125·150(기획 12-14 — 40장 0.1초 한 번, 00·39 = 서기). 기본·연구실만 — 빨간 원피스엔 폴더 없음(빠짐)
+    "motion_circle_check": ("L47_마법진점검", range(40), 0),   # ♥100
+    "motion_first_magic": ("L48_첫마법", range(40), 0),        # ♥125(이벤트)
+    "motion_toast": ("L49_건배", range(40), 0),                # ♥150
 }
+OPTIONAL = {"motion_circle_check", "motion_first_magic", "motion_toast"}   # 원본 폴더가 없는 옷은 건너뜀
+
+
+def _folders(src) -> dict:
+    """그 옷 원본에 있는 동작만(OPTIONAL 폴더가 없으면 뺌)."""
+    src = src or SRC
+    return {k: v for k, v in FOLDERS.items() if k not in OPTIONAL or (src / v[0]).is_dir()}
 GRIMOIRE = (("L11_마법서펼치기", 0), ("L12_마법서덮기", 29))   # motion_grimoire_0~29, 30~59
 CROUCH_END = 29
 TALK = "L3_말하기"
@@ -72,7 +83,7 @@ def _talk_table(src) -> tuple[dict, dict]:
 def _sources(src) -> dict[str, list[tuple[str, np.ndarray]]]:
     """색 맞추기 무리(동작 폴더) → [(앱 장 이름, 원본 그림)] — 말하기는 몸·입·고르기 원본(입 합성 전)."""
     out = {"stand": [(f"stand_{i}", imread(src / f"stand_{i:02d}.png", cv2.IMREAD_UNCHANGED)) for i in range(30)]}
-    for prefix, (folder, indices, _ref) in FOLDERS.items():
+    for prefix, (folder, indices, _ref) in _folders(src).items():
         out[prefix] = [(f"{prefix}_{i}", _src(folder, i, src)) for i in indices]
     for part, (folder, _ref) in enumerate(GRIMOIRE):
         out[f"grimoire{part}"] = [(f"motion_grimoire_{part * 30 + i}", _src(folder, i, src)) for i in range(30)]
@@ -171,7 +182,7 @@ def anchors(made: dict[str, np.ndarray], src=None) -> dict[str, tuple[int, int]]
         return round(sx - fx), round(fy - sy)
 
     by_prefix: dict[str, tuple[int, int]] = {}
-    for prefix, (folder, indices, ref) in FOLDERS.items():
+    for prefix, (folder, indices, ref) in _folders(src).items():
         if isinstance(ref, int):
             by_prefix[prefix] = to_stand(_src(folder, ref, src))
         elif ref is None:   # 걷기: 기준 장 없음 — 발 평균을 서 있기 발 자리에

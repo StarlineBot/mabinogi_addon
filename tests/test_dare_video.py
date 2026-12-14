@@ -68,7 +68,7 @@ def test_mapping_matches_plan_table():
     for state, (frames, times, _loop) in DB.anims.items():
         if state not in ("fall", "sit_notice", "talk", "talk_end"):
             assert set(times) == {0.1}, state
-    sheep, bubbles = mo.of("다래")
+    sheep, bubbles = mo.of("다래")[:2]   # 25·75(♥100·125·150은 test_affinity_deep)
     assert (sheep.count, sheep.frame, dict(sheep.hold), sheep.loop) == (30, 0.1, {15: 1.0}, None)
     assert (bubbles.count, bubbles.frame, bubbles.loop) == (30, 0.1, None)
 

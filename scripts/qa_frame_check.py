@@ -287,6 +287,9 @@ def check(folder: str, outfit: str = "", source: Path | None = None, base: str |
         if loop is not None:
             seqs["eggpet"] = [f"eggpet_{i}" for i in br.egg_pet_indices(*loop)]
     for m in motions.of(folder, sheet_outfit):
+        first = m.names()[0]
+        if outfit and not any((d / f"{first}.{ext}").is_file() for d in look for ext in ("webp", "png")):
+            continue   # 그 옷엔 없는 모션(레나 빨간 원피스·이안 정복의 ♥100·125·150, 12-14) — 앱도 뺌(motions.unlocked)
         seqs[f"motion:{m.key}"] = list(m.names())
     loops = {state for state, (_f, _t, loop) in profile.anims.items() if loop}
 

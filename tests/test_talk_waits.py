@@ -73,7 +73,10 @@ def test_affinity_motion_plays_to_end_then_talks(folder):
     for key in specs:
         b.state = "stand"
         assert b.play_motion(key, 1.0)
-        assert b.talk_waits() and not b.talk(1.05, 10) and b.state == "motion"
+        if specs[key].lines:   # 동작 말풍선 모션(♥100·125·150, 12-14)은 말풍선을 그림 위에 — 기다리지 않음, 동작은 끝까지
+            assert not b.talk_waits() and b.state == "motion"
+        else:
+            assert b.talk_waits() and not b.talk(1.05, 10) and b.state == "motion"
         length = sum(d for _n, d in b._motion_seq)
         names = [n for n, _d in b._motion_seq]
         t, seen = 1.0, []

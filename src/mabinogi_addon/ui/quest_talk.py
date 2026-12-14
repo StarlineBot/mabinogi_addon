@@ -5,6 +5,8 @@
     talk_save()                            talk_say(line, more, note)      talk_wear(옷 key)
     talk_claimed(stage)  # 구간이 오름(펫: 모션 목록 다시 — 구간 오름 말은 이 흐름이 순서대로 함)
     talk_motion(stage)   # 구간 오름 새 모션 한 번     talk_refresh()  # 표시(! ?) 다시
+    talk_event_motion(stage)  # ♥125 이벤트 가운데 그 구간 모션 한 번(말풍선 없이 — 없거나 못 하면 말풍선만)
+♥125 이벤트(기획 12-14): '!' 누름 → 이벤트 말풍선 ①② → 모션 한 번 → ③④ → 구간 열림(구간 오름 말 대신). 추억 칸에서 다시 보기.
 남은 것(self.queue)은 줄(Line)과 끼워 둔 일(함수 — 'wait'를 돌려주면 그림 창이 닫힐 때까지 멈춤).
 """
 from __future__ import annotations
@@ -13,7 +15,7 @@ import dataclasses
 
 from .. import paths
 from ..character import quests
-from ..character.lines import Line
+from ..character.lines import EVENT_SITUATION, Line
 
 
 class QuestTalk:
@@ -49,6 +51,9 @@ class QuestTalk:
             self.advance()
             return True
         affinity, picker, quest, state = self.host.talk_affinity(), self.host.talk_picker(), self.quest(), self.state()
+        if state == "event" and affinity is not None and picker is not None:
+            self.play_event(picker)
+            return True
         if affinity is None or picker is None or quest is None or state is None:
             return False
         if state == "offer":
@@ -89,6 +94,34 @@ class QuestTalk:
         self.queue, self.note = [lambda q=quest: self.show_picture(q), *rest], ""
         self.advance()
         return True
+
+    # ---- ♥125 이벤트(기획 12-14) ----
+    def play_event(self, picker, replay: bool = False) -> bool:
+        """이벤트 말풍선 ①② → 모션 한 번 → ③④ → (replay가 아니면) 구간 열림·봄 표시. 했으면 True."""
+        affinity = self.host.talk_affinity()
+        stage = getattr(affinity, "event", None)
+        if stage is None or picker is None or self.picture is not None:
+            return False
+        items: list = self._lines(picker.quest(EVENT_SITUATION, stage))
+        items.insert(min(2, len(items)), lambda s=stage: self.host.talk_event_motion(s))
+        if not replay:
+            items.append(self._finish_event)
+        self.queue, self.note = items, ""
+        self.advance()
+        return True
+
+    def replay_event(self) -> bool:
+        """추억 칸 — 이벤트 다시 보기(호감도는 그대로)."""
+        if self.busy():
+            return False
+        return self.play_event(self.host.talk_picker(), replay=True)
+
+    def _finish_event(self) -> None:
+        affinity = self.host.talk_affinity()
+        if affinity is None or not affinity.finish_event():
+            return
+        self.host.talk_claimed(affinity.event)   # 구간 오름 말·새 모션은 이벤트가 대신 — 저장 때 따로 안 하게 먼저 맞춤
+        self.host.talk_save()
 
     @staticmethod
     def _lines(line) -> list:

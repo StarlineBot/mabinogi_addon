@@ -61,7 +61,7 @@ def test_mapping_matches_plan_table():
     assert LB.anims["sit_loop"][0][0] == "sit_0" and LB.anims["rise"][0][0] == "rise_0"
     assert not LB.pet_shake and LB.notice_holds and LB.rare_extra == "magic" and LB.click_talks
     assert LB.sit_float == (14.0, 3.0, 2.4, 0.4)   # 구석 떠 있기 그대로
-    grimoire, float_sit = mo.of("레나")
+    grimoire, float_sit = mo.of("레나")[:2]   # 25·75(♥100·125·150은 test_affinity_deep)
     assert (grimoire.count, grimoire.frame, dict(grimoire.hold)) == (60, 0.1, {29: 1.0})
     assert float_sit.lift == (55.0, 5.0, 2.4, 30, 30) and float_sit.frame == 0.1
 
@@ -131,7 +131,7 @@ def test_float_sit_motion_rises_head_high_and_comes_down():
     """호감도 75 공중 앉기(사용자 11-28 '앉기에서 위로 띄우기만 하면 공중 앉기'): 구석 앉기 장 동안 0 → 55px(키 190 기준 × 배율),
     가만히 반복 동안 ±5 둥둥, 내려오기 장 동안 55 → 0. 구석 앉기의 떠 있기(14px)는 그대로."""
     b = _brain()
-    _grimoire, float_sit = mo.of("레나")
+    _grimoire, float_sit = mo.of("레나")[:2]
     b.set_motions({float_sit.key: float_sit}, {float_sit.key: 1.0})
     b.state, b._goal = "stand", "roam"
     assert b.play_motion(float_sit.key, 10.0)
@@ -173,10 +173,12 @@ def test_video_outfit_has_every_base_frame(outfit):
     root = paths.resource_dir() / "characters" / "레나"
     lab = root / "outfits" / outfit
     assert pw.video_outfit("레나", outfit) and not pw.dressed("레나", outfit)
-    assert {p.stem for p in lab.glob("*.webp")} == {p.stem for p in root.glob("*.webp")}
+    # ♥100·125·150 모션(12-14)은 기본·연구실만 — 빨간 원피스엔 없음(앱이 그 옷에선 뺌)
+    deep = {n for m in mo.of("레나") if m.stage >= 100 for n in m.names()} if outfit == "red_dress" else set()
+    assert {p.stem for p in lab.glob("*.webp")} == {p.stem for p in root.glob("*.webp")} - deep
     assert sorted(p.name for p in lab.glob("*.png")) == ["card.png"]
     frames = pw.load_frames("레나", outfit=outfit)
-    assert isinstance(frames, pw.LazyFrames) and set(frames) == _used()
+    assert isinstance(frames, pw.LazyFrames) and set(frames) == _used() - deep
     assert all(frames._paths[n].parent == lab for n in frames._paths)
     assert br.profile_for("레나", pw.dressed("레나", outfit)) is LB
 
@@ -216,7 +218,7 @@ def test_red_dress_talk_body_hair_and_shoe_room():
     dark = lambda n: int((cv2.cvtColor(read(n)[y:y + h, x:x + w, :3], cv2.COLOR_BGR2GRAY) < 120).sum())   # noqa: E731
     assert dark("talk_m2_0") > dark("talk_base_0") and dark("talk_m1_0") > dark("talk_base_0")
     stand = read("stand_0")
-    for name in [f"{k}_{v[1][0]}" for k, v in e.FOLDERS.items()] + ["talk_base_0", "motion_grimoire_0"]:
+    for name in [f"{k}_{v[1][0]}" for k, v in e._folders(e.RED_SRC).items()] + ["talk_base_0", "motion_grimoire_0"]:
         hair = report({name: read(name)}, stand, PARTS["레나"])[name][0]
         assert hair is None or hair < 3, (name, hair)
 

@@ -451,6 +451,326 @@
   1,
   -1
  ],
+ "motion_circle_check_0": [
+  14,
+  7
+ ],
+ "motion_circle_check_1": [
+  14,
+  7
+ ],
+ "motion_circle_check_10": [
+  14,
+  7
+ ],
+ "motion_circle_check_11": [
+  14,
+  7
+ ],
+ "motion_circle_check_12": [
+  14,
+  7
+ ],
+ "motion_circle_check_13": [
+  14,
+  7
+ ],
+ "motion_circle_check_14": [
+  14,
+  7
+ ],
+ "motion_circle_check_15": [
+  14,
+  7
+ ],
+ "motion_circle_check_16": [
+  14,
+  7
+ ],
+ "motion_circle_check_17": [
+  14,
+  7
+ ],
+ "motion_circle_check_18": [
+  14,
+  7
+ ],
+ "motion_circle_check_19": [
+  14,
+  7
+ ],
+ "motion_circle_check_2": [
+  14,
+  7
+ ],
+ "motion_circle_check_20": [
+  14,
+  7
+ ],
+ "motion_circle_check_21": [
+  14,
+  7
+ ],
+ "motion_circle_check_22": [
+  14,
+  7
+ ],
+ "motion_circle_check_23": [
+  14,
+  7
+ ],
+ "motion_circle_check_24": [
+  14,
+  7
+ ],
+ "motion_circle_check_25": [
+  14,
+  7
+ ],
+ "motion_circle_check_26": [
+  14,
+  7
+ ],
+ "motion_circle_check_27": [
+  14,
+  7
+ ],
+ "motion_circle_check_28": [
+  14,
+  7
+ ],
+ "motion_circle_check_29": [
+  14,
+  7
+ ],
+ "motion_circle_check_3": [
+  14,
+  7
+ ],
+ "motion_circle_check_30": [
+  14,
+  7
+ ],
+ "motion_circle_check_31": [
+  14,
+  7
+ ],
+ "motion_circle_check_32": [
+  14,
+  7
+ ],
+ "motion_circle_check_33": [
+  14,
+  7
+ ],
+ "motion_circle_check_34": [
+  14,
+  7
+ ],
+ "motion_circle_check_35": [
+  14,
+  7
+ ],
+ "motion_circle_check_36": [
+  14,
+  7
+ ],
+ "motion_circle_check_37": [
+  14,
+  7
+ ],
+ "motion_circle_check_38": [
+  14,
+  7
+ ],
+ "motion_circle_check_39": [
+  14,
+  7
+ ],
+ "motion_circle_check_4": [
+  14,
+  7
+ ],
+ "motion_circle_check_5": [
+  14,
+  7
+ ],
+ "motion_circle_check_6": [
+  14,
+  7
+ ],
+ "motion_circle_check_7": [
+  14,
+  7
+ ],
+ "motion_circle_check_8": [
+  14,
+  7
+ ],
+ "motion_circle_check_9": [
+  14,
+  7
+ ],
+ "motion_first_magic_0": [
+  14,
+  8
+ ],
+ "motion_first_magic_1": [
+  14,
+  8
+ ],
+ "motion_first_magic_10": [
+  14,
+  8
+ ],
+ "motion_first_magic_11": [
+  14,
+  8
+ ],
+ "motion_first_magic_12": [
+  14,
+  8
+ ],
+ "motion_first_magic_13": [
+  14,
+  8
+ ],
+ "motion_first_magic_14": [
+  14,
+  8
+ ],
+ "motion_first_magic_15": [
+  14,
+  8
+ ],
+ "motion_first_magic_16": [
+  14,
+  8
+ ],
+ "motion_first_magic_17": [
+  14,
+  8
+ ],
+ "motion_first_magic_18": [
+  14,
+  8
+ ],
+ "motion_first_magic_19": [
+  14,
+  8
+ ],
+ "motion_first_magic_2": [
+  14,
+  8
+ ],
+ "motion_first_magic_20": [
+  14,
+  8
+ ],
+ "motion_first_magic_21": [
+  14,
+  8
+ ],
+ "motion_first_magic_22": [
+  14,
+  8
+ ],
+ "motion_first_magic_23": [
+  14,
+  8
+ ],
+ "motion_first_magic_24": [
+  14,
+  8
+ ],
+ "motion_first_magic_25": [
+  14,
+  8
+ ],
+ "motion_first_magic_26": [
+  14,
+  8
+ ],
+ "motion_first_magic_27": [
+  14,
+  8
+ ],
+ "motion_first_magic_28": [
+  14,
+  8
+ ],
+ "motion_first_magic_29": [
+  14,
+  8
+ ],
+ "motion_first_magic_3": [
+  14,
+  8
+ ],
+ "motion_first_magic_30": [
+  14,
+  8
+ ],
+ "motion_first_magic_31": [
+  14,
+  8
+ ],
+ "motion_first_magic_32": [
+  14,
+  8
+ ],
+ "motion_first_magic_33": [
+  14,
+  8
+ ],
+ "motion_first_magic_34": [
+  14,
+  8
+ ],
+ "motion_first_magic_35": [
+  14,
+  8
+ ],
+ "motion_first_magic_36": [
+  14,
+  8
+ ],
+ "motion_first_magic_37": [
+  14,
+  8
+ ],
+ "motion_first_magic_38": [
+  14,
+  8
+ ],
+ "motion_first_magic_39": [
+  14,
+  8
+ ],
+ "motion_first_magic_4": [
+  14,
+  8
+ ],
+ "motion_first_magic_5": [
+  14,
+  8
+ ],
+ "motion_first_magic_6": [
+  14,
+  8
+ ],
+ "motion_first_magic_7": [
+  14,
+  8
+ ],
+ "motion_first_magic_8": [
+  14,
+  8
+ ],
+ "motion_first_magic_9": [
+  14,
+  8
+ ],
  "motion_grimoire_0": [
   0,
   -1
@@ -690,6 +1010,166 @@
  "motion_grimoire_9": [
   0,
   -1
+ ],
+ "motion_toast_0": [
+  11,
+  8
+ ],
+ "motion_toast_1": [
+  11,
+  8
+ ],
+ "motion_toast_10": [
+  11,
+  8
+ ],
+ "motion_toast_11": [
+  11,
+  8
+ ],
+ "motion_toast_12": [
+  11,
+  8
+ ],
+ "motion_toast_13": [
+  11,
+  8
+ ],
+ "motion_toast_14": [
+  11,
+  8
+ ],
+ "motion_toast_15": [
+  11,
+  8
+ ],
+ "motion_toast_16": [
+  11,
+  8
+ ],
+ "motion_toast_17": [
+  11,
+  8
+ ],
+ "motion_toast_18": [
+  11,
+  8
+ ],
+ "motion_toast_19": [
+  11,
+  8
+ ],
+ "motion_toast_2": [
+  11,
+  8
+ ],
+ "motion_toast_20": [
+  11,
+  8
+ ],
+ "motion_toast_21": [
+  11,
+  8
+ ],
+ "motion_toast_22": [
+  11,
+  8
+ ],
+ "motion_toast_23": [
+  11,
+  8
+ ],
+ "motion_toast_24": [
+  11,
+  8
+ ],
+ "motion_toast_25": [
+  11,
+  8
+ ],
+ "motion_toast_26": [
+  11,
+  8
+ ],
+ "motion_toast_27": [
+  11,
+  8
+ ],
+ "motion_toast_28": [
+  11,
+  8
+ ],
+ "motion_toast_29": [
+  11,
+  8
+ ],
+ "motion_toast_3": [
+  11,
+  8
+ ],
+ "motion_toast_30": [
+  11,
+  8
+ ],
+ "motion_toast_31": [
+  11,
+  8
+ ],
+ "motion_toast_32": [
+  11,
+  8
+ ],
+ "motion_toast_33": [
+  11,
+  8
+ ],
+ "motion_toast_34": [
+  11,
+  8
+ ],
+ "motion_toast_35": [
+  11,
+  8
+ ],
+ "motion_toast_36": [
+  11,
+  8
+ ],
+ "motion_toast_37": [
+  11,
+  8
+ ],
+ "motion_toast_38": [
+  11,
+  8
+ ],
+ "motion_toast_39": [
+  11,
+  8
+ ],
+ "motion_toast_4": [
+  11,
+  8
+ ],
+ "motion_toast_5": [
+  11,
+  8
+ ],
+ "motion_toast_6": [
+  11,
+  8
+ ],
+ "motion_toast_7": [
+  11,
+  8
+ ],
+ "motion_toast_8": [
+  11,
+  8
+ ],
+ "motion_toast_9": [
+  11,
+  8
  ],
  "pet_0": [
   -1,

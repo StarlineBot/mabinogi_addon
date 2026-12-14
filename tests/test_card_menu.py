@@ -68,7 +68,7 @@ def test_hover_shows_menu_after_300ms_drawer_only_from_wardrobe_one_panel_and_le
 def test_ask_dimmed_without_request_and_card_bubble_when_not_companion(app, cfg):
     tab, cards = _tab(cfg, {DARE: {"rules": 2, "value": 49, "cleared": 1}})
     lena_key = cards["레나"].character.key
-    config.save_character(affinity=(lena_key, {"rules": 2, "value": 150, "cleared": 4}))   # 150 — 다음 이야기 없음
+    config.save_character(affinity=(lena_key, {"rules": 2, "value": 150, "cleared": 4, "eventSeen": True}))   # 150 — 다음 이야기 없음
     tab.refresh()
     tab.quest_handler = lambda key: False                # 화면 펫 없음 → 카드 옆 말풍선
     lena, dare = cards["레나"], cards["다래"]
@@ -92,10 +92,11 @@ def test_memory_cells_lock_by_stage_and_picture_cell_opens_picture(app, cfg, mon
     a = aff.Affinity.load({"rules": 2, "value": 30, "cleared": 1})
     items = memories.memories("다래", a)
     assert [(m.kind, m.stage, m.unlocked) for m in items] == [("picture", 50, False), ("motion", 25, True),
-                                                              ("motion", 75, False), ("picture", 150, False)]   # 150 그림 — 하얀 오프숄더 영상판(12-10)으로 퀘스트가 생겨 보임
+                                                              ("motion", 75, False), ("motion", 100, False), ("motion", 125, False),
+                                                              ("picture", 150, False)]   # ♥100·125 모션(12-14)   # 150 그림 — 하얀 오프숄더 영상판(12-10)으로 퀘스트가 생겨 보임
     assert items[0].title == "편한 옷으로" and items[1].title == "양 인형" and items[2].title == "비눗방울"
     a = aff.Affinity.load({"rules": 2, "value": 80, "cleared": 3})
-    assert [m.unlocked for m in memories.memories("다래", a)] == [True, True, True, False]   # 150 그림은 150에서
+    assert [m.unlocked for m in memories.memories("다래", a)] == [True, True, True, False, False, False]   # 150 그림은 150에서
     a = aff.Affinity.load({"rules": 2, "value": 150, "cleared": 4})
     assert all(m.unlocked for m in memories.memories("다래", a))
     assert [(m.kind, m.stage) for m in memories.memories("시엘", a)] == [("picture", 50), ("motion", 25), ("motion", 75),
@@ -108,7 +109,7 @@ def test_memory_cells_lock_by_stage_and_picture_cell_opens_picture(app, cfg, mon
     tab, cards = _tab(cfg, {DARE: {"rules": 2, "value": 60, "cleared": 2}})
     dare = cards["다래"]
     tab.menu_pressed(dare, "memory")
-    assert [c.item.unlocked for c in tab.memory.cells] == [True, True, False, False]
+    assert [c.item.unlocked for c in tab.memory.cells] == [True, True, False, False, False, False]
     shown = []
     from mabinogi_addon.ui import quest_talk
     monkeypatch.setattr(quest_talk.QuestTalk, "show_picture", lambda self, q: shown.append(q.stage) or None)
@@ -198,7 +199,8 @@ def test_memory_locked_cell_tooltip_and_drawer_captions_use_orders(app, cfg):
     tab.menu_pressed(dare, "memory")
     cells = tab.panels["memory"].cells
     assert [c.toolTip() for c in cells if not c.item.unlocked] == [
-        "1차 옷은 더 친해지면 열려요", "2차 모션은 더 친해지면 열려요", "2차 옷은 더 친해지면 열려요"]
+        "1차 옷은 더 친해지면 열려요", "2차 모션은 더 친해지면 열려요", "3차 모션은 더 친해지면 열려요",
+        "4차 모션은 더 친해지면 열려요", "2차 옷은 더 친해지면 열려요"]
     tab.menu_pressed(dare, "wardrobe")
     captions = [c.caption() for c in tab.drawer.cells]
     assert captions == ["1차", "2차"] and [c.locked_text() for c in tab.drawer.cells] == [

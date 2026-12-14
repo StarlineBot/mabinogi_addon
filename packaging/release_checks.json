@@ -1,6 +1,7 @@
 {
-  "version": "0.72.2",
+  "version": "0.73.0",
   "tests": [
+    "tests/test_affinity_deep.py",
     "tests/test_affinity_motions.py",
     "tests/test_affinity_quests.py",
     "tests/test_affinity_v2.py",
@@ -51,9 +52,10 @@
         "tests/test_quests_more.py",
         "tests/test_berta_video.py",
         "tests/test_bjorn_affinity.py",
-        "tests/test_berta_bjorn_quests.py"
+        "tests/test_berta_bjorn_quests.py",
+        "tests/test_affinity_deep.py"
       ],
-      "reason": "호감도 A안(최대 150·구간 0·25·50·75·150·끝 24/49/74/149 멈춤) + 퀘스트 받기·셈·끝내기(take/count/claim), 칸 하나짜리 진행 수, 하루 n칸(아리아 2) + 비요른 최대 300·구간 0·50·100·150·300, ♥200 반응 문턱(WARM_BY_KEY·warm — 구간 아님, 12-07) · 베르타 구간 0·50·100·200·300 + 50 퀘스트 뒤 100·200·300은 퀘스트 없이 값만으로 열림·멈춤 없음(AUTO_FROM_BY_KEY, 옛 99 멈춤 이어서, 사용자 12-07) · (12-07 정정) 베르타 '퀘스트 없이 열기' 되돌림 — 구간마다 퀘스트, 비요른 구간 0·150·200·300, warm = 200 구간 깸 · 첫 퀘스트 하루(쓰다듬기+찔러 보기)×서로 다른 날 2일·옛 저장값 옮기기, 75 구간 퀘스트 없이 열림·Starline 퀘스트 없음(free_for, 12-08) · 하루 제한 칸마다 따로(종류@날짜)"
+      "reason": "호감도 A안(최대 150·구간 0·25·50·75·150·끝 24/49/74/149 멈춤) + 퀘스트 받기·셈·끝내기(take/count/claim), 칸 하나짜리 진행 수, 하루 n칸(아리아 2) + 비요른 최대 300·구간 0·50·100·150·300, ♥200 반응 문턱(WARM_BY_KEY·warm — 구간 아님, 12-07) · 베르타 구간 0·50·100·200·300 + 50 퀘스트 뒤 100·200·300은 퀘스트 없이 값만으로 열림·멈춤 없음(AUTO_FROM_BY_KEY, 옛 99 멈춤 이어서, 사용자 12-07) · (12-07 정정) 베르타 '퀘스트 없이 열기' 되돌림 — 구간마다 퀘스트, 비요른 구간 0·150·200·300, warm = 200 구간 깸 · 첫 퀘스트 하루(쓰다듬기+찔러 보기)×서로 다른 날 2일·옛 저장값 옮기기, 75 구간 퀘스트 없이 열림·Starline 퀘스트 없음(free_for, 12-08) · 하루 제한 칸마다 따로(종류@날짜) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선)"
     },
     "src/mabinogi_addon/character/quests.py": {
       "tests": [
@@ -67,23 +69,26 @@
         "tests/test_lena_video.py",
         "tests/test_berta_video.py",
         "tests/test_bjorn_video.py",
-        "tests/test_berta_bjorn_quests.py"
+        "tests/test_berta_bjorn_quests.py",
+        "tests/test_affinity_deep.py"
       ],
-      "reason": "구간 퀘스트 데이터 — 다래 50(8-1) + 나머지 9개(8-3), 옷 그림 없는 단계(시엘) 잠김, 진행 글·카드 글 — 완료 그림은 캐릭터 프레임 폴더 밖(영상판 프레임 목록 검사) · 베르타 첫 퀘스트 50(2일 연속) · 비요른 퀘스트 없음(다음 버전) — 49에서 멈춤, 표시 없음(12-07) · 베르타 100·200·300·비요른 150·200·300 퀘스트(옷 SD 전엔 ready가 막음 — 베르타 99·비요른 149 멈춤, 12-07) · 진행 목록(first_lines·goal_lines·daily_label)·퀘스트별 하루 제한(Quest.daily — 비요른 150 하루 2·레나 50 하루 3)·베르타 200 egg_pet(12-08) · 베르타 200 egg_pet 5·300 any_touch 하루 1·비요른 200 쓰다듬기·찔러 보기 각 하루 1, Starline 25만(50·75 바로, 150 막힘) · 에린 기본 보정 0초·밤 19~7·저장 보정 한 번 0(12-12)"
+      "reason": "구간 퀘스트 데이터 — 다래 50(8-1) + 나머지 9개(8-3), 옷 그림 없는 단계(시엘) 잠김, 진행 글·카드 글 — 완료 그림은 캐릭터 프레임 폴더 밖(영상판 프레임 목록 검사) · 베르타 첫 퀘스트 50(2일 연속) · 비요른 퀘스트 없음(다음 버전) — 49에서 멈춤, 표시 없음(12-07) · 베르타 100·200·300·비요른 150·200·300 퀘스트(옷 SD 전엔 ready가 막음 — 베르타 99·비요른 149 멈춤, 12-07) · 진행 목록(first_lines·goal_lines·daily_label)·퀘스트별 하루 제한(Quest.daily — 비요른 150 하루 2·레나 50 하루 3)·베르타 200 egg_pet(12-08) · 베르타 200 egg_pet 5·300 any_touch 하루 1·비요른 200 쓰다듬기·찔러 보기 각 하루 1, Starline 25만(50·75 바로, 150 막힘) · 에린 기본 보정 0초·밤 19~7·저장 보정 한 번 0(12-12) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선)"
     },
     "src/mabinogi_addon/character/memories.py": {
       "tests": [
         "tests/test_card_menu.py",
-        "tests/test_quests_more.py"
+        "tests/test_quests_more.py",
+        "tests/test_affinity_deep.py"
       ],
-      "reason": "추억 칸(그림 50 → 25·75 모션 → 그림 150)·시험 맞추기(칸 하나짜리 진행 1칸) · 첫 퀘스트 저장 형태(days) 맞추기(12-08)"
+      "reason": "추억 칸(그림 50 → 25·75 모션 → 그림 150)·시험 맞추기(칸 하나짜리 진행 1칸) · 첫 퀘스트 저장 형태(days) 맞추기(12-08) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선)"
     },
     "src/mabinogi_addon/character/motions.py": {
       "tests": [
         "tests/test_card_menu.py",
-        "tests/test_affinity_motions.py"
+        "tests/test_affinity_motions.py",
+        "tests/test_affinity_deep.py"
       ],
-      "reason": "추억 칸 모션 이름·대표 장"
+      "reason": "추억 칸 모션 이름·대표 장 · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선)"
     },
     "src/mabinogi_addon/character/roster.py": {
       "tests": [
@@ -112,9 +117,10 @@
         "tests/test_quests_more.py",
         "tests/test_ciel_video.py",
         "tests/test_berta_video.py",
-        "tests/test_bjorn_affinity.py"
+        "tests/test_bjorn_affinity.py",
+        "tests/test_affinity_deep.py"
       ],
-      "reason": "여러 줄 대사(lines 묶음·▼), 퀘스트 대사 stage 선택, 구간 150 · 구간 100·300(베르타) + 줄 키 until(그 구간부터 무작위 후보에서 뺌 — 베르타 알 대사 ♥300 전까지, 12-06) + 줄 키 minValue(호감도 값 이상에서만 — 비요른 ♥200, 구간과 별개, 12-07) · STAGES에 200(베르타 빛샘, 12-07) · 에린 기본 보정 0초·밤 19~7·저장 보정 한 번 0(12-12)"
+      "reason": "여러 줄 대사(lines 묶음·▼), 퀘스트 대사 stage 선택, 구간 150 · 구간 100·300(베르타) + 줄 키 until(그 구간부터 무작위 후보에서 뺌 — 베르타 알 대사 ♥300 전까지, 12-06) + 줄 키 minValue(호감도 값 이상에서만 — 비요른 ♥200, 구간과 별개, 12-07) · STAGES에 200(베르타 빛샘, 12-07) · 에린 기본 보정 0초·밤 19~7·저장 보정 한 번 0(12-12) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선)"
     },
     "src/mabinogi_addon/character/brain.py": {
       "tests": [
@@ -130,9 +136,10 @@
         "tests/test_affinity_motions.py",
         "tests/test_dare_video.py",
         "tests/test_berta_stage_idle.py",
-        "tests/test_starline_video.py"
+        "tests/test_starline_video.py",
+        "tests/test_affinity_deep.py"
       ],
-      "reason": "quest_click(펫·머리 위 ! ? 누름)·졸 때 쓰다듬기 doze_pet·쓰다듬는 중 대사는 앞 말풍선이 사라진 뒤(12-06) + 베르타 변신: 그때 장 그대로 + 연기(Brain.smoke) → 12장 섬광(≈0.17초)에 바로 날갯짓·서기, 바닥에 닿자마자 연기(12-06 기획) + 쓰다듬기 앞으로 한 번·72장 멈춤 + 바꾼 뒤 연기 2배속(SMOKE_AFTER_SPEED, 끝 ≈1.5초) + 용 발이 바닥에 닿으면 펑(wing_feet), 펑 뒤 서기는 바닥에·연기는 착지 자리(smoke_offset) + 베르타 쓰다듬기 R10-3: 0→94 앞으로만 반복, 손 떼면 그 회차 94까지 → 서기(pet_finish, 12-06) + 베르타 앉아서 알 쓰다듬기 대기(R18·R18-2, 12-06): eggpet_go(알이 영상 알 자리로) → eggpet(반복 구간 합 6초 이상, egg_pet_loop) → eggrise → 서기 + ♥300 알 없이 앉아 쉬기(R18-0·R18-0-2, 12-07): 알 기다림 없이 바로 eggpet, 새끼 용 그대로 + ♥100 금감 쓰다듬기 반복을 홀수 장까지 한 바퀴 1.75초(eggPetLoop [49,72,1,1.75] — egg_pet_times, QA 12-07) + 베르타 재채기 R19 드문 동작(rare_extra sneeze, ♥300도, 말풍선 없음 — 12-07) + 호감도 문턱 프로필(warm_anims·warm_idle·warmed, Brain.set_warm — 쓰다듬기·대기 중이면 끝난 뒤 바꿈) · 비요른 쓰다듬기 표 B9/B9-2(12-07, 노출 전) · 비요른 영상판 프로필 BJORN(12-07): 팔짱 24~40 두 번·기지개 대기, 끌기 0~62 빠르게 → 64~82, 앉기 48~68 왕복, ♥200 쓰다듬기 B9-2(warm_anims) · 비요른 걷기 반복 18~46(팔 한 주기 — 0~94는 이음에서 팔 두 번, QA 12-07) · Starline 옷매무새 대기 둘(tidy·tidy2, 12-08) · 비요른 대기 경계 살피기·생각 잠기기(watch·think, 기지개와 무작위 — 12-08) · 다래 서 있기 대기 넷(nod·fidget·stretch·candy — 기본·프릴 잠옷, 시트 착장 없음, 12-08) · 레나 tidy·spell·이안 memo·papers·yawn·시엘 behind·wave·아리아 hum 대기(기본·영상판 착장, 시트 착장 없음, 12-08) · 순간이동 뿅(tp_out·tp_in·tp_float, 5~10분, 공중 Starline 둥실·레나 떨어짐 dropped 없음 teleport_air, 12-08 P2) · 제작자 '모션 보기' 고른 동작 바로 재생(Brain.preview — 반복 3번·걷기·떨어짐·순간이동·날기·알 동작, 바쁠 땐 안 함, 12-10) · 대기 동작·모션 중 말풍선은 끝난 뒤(talk_waits·hurry — 반복 모션 이번 바퀴에서 마무리, 알림 알아챔도 안 끊음, 사용자 12-10) · 엎드려 자는 중 클릭은 엎드려 깨기(sleep_up, 엎드리는 중 앞 절반은 깨기, 12-10) · 구간 뒤 대기 동작(Profile.stage_idle·Brain.stage·_idle_ok — 베르타 R20 ♥50·R21 ♥100·R22 ♥200·R23 ♥300, 속삭이기는 알·발치 왼쪽 자리, 손 흔들기는 새끼 용), 비요른 ♥200 대기 B14~B16(BJORN_WARM_IDLE, 12-11) · 베르타 idle_say 속삭이기 28장·자장가 12장(12-11) · Starline rift 대기·idle_say rift·BIG_STATES(12-11)"
+      "reason": "quest_click(펫·머리 위 ! ? 누름)·졸 때 쓰다듬기 doze_pet·쓰다듬는 중 대사는 앞 말풍선이 사라진 뒤(12-06) + 베르타 변신: 그때 장 그대로 + 연기(Brain.smoke) → 12장 섬광(≈0.17초)에 바로 날갯짓·서기, 바닥에 닿자마자 연기(12-06 기획) + 쓰다듬기 앞으로 한 번·72장 멈춤 + 바꾼 뒤 연기 2배속(SMOKE_AFTER_SPEED, 끝 ≈1.5초) + 용 발이 바닥에 닿으면 펑(wing_feet), 펑 뒤 서기는 바닥에·연기는 착지 자리(smoke_offset) + 베르타 쓰다듬기 R10-3: 0→94 앞으로만 반복, 손 떼면 그 회차 94까지 → 서기(pet_finish, 12-06) + 베르타 앉아서 알 쓰다듬기 대기(R18·R18-2, 12-06): eggpet_go(알이 영상 알 자리로) → eggpet(반복 구간 합 6초 이상, egg_pet_loop) → eggrise → 서기 + ♥300 알 없이 앉아 쉬기(R18-0·R18-0-2, 12-07): 알 기다림 없이 바로 eggpet, 새끼 용 그대로 + ♥100 금감 쓰다듬기 반복을 홀수 장까지 한 바퀴 1.75초(eggPetLoop [49,72,1,1.75] — egg_pet_times, QA 12-07) + 베르타 재채기 R19 드문 동작(rare_extra sneeze, ♥300도, 말풍선 없음 — 12-07) + 호감도 문턱 프로필(warm_anims·warm_idle·warmed, Brain.set_warm — 쓰다듬기·대기 중이면 끝난 뒤 바꿈) · 비요른 쓰다듬기 표 B9/B9-2(12-07, 노출 전) · 비요른 영상판 프로필 BJORN(12-07): 팔짱 24~40 두 번·기지개 대기, 끌기 0~62 빠르게 → 64~82, 앉기 48~68 왕복, ♥200 쓰다듬기 B9-2(warm_anims) · 비요른 걷기 반복 18~46(팔 한 주기 — 0~94는 이음에서 팔 두 번, QA 12-07) · Starline 옷매무새 대기 둘(tidy·tidy2, 12-08) · 비요른 대기 경계 살피기·생각 잠기기(watch·think, 기지개와 무작위 — 12-08) · 다래 서 있기 대기 넷(nod·fidget·stretch·candy — 기본·프릴 잠옷, 시트 착장 없음, 12-08) · 레나 tidy·spell·이안 memo·papers·yawn·시엘 behind·wave·아리아 hum 대기(기본·영상판 착장, 시트 착장 없음, 12-08) · 순간이동 뿅(tp_out·tp_in·tp_float, 5~10분, 공중 Starline 둥실·레나 떨어짐 dropped 없음 teleport_air, 12-08 P2) · 제작자 '모션 보기' 고른 동작 바로 재생(Brain.preview — 반복 3번·걷기·떨어짐·순간이동·날기·알 동작, 바쁠 땐 안 함, 12-10) · 대기 동작·모션 중 말풍선은 끝난 뒤(talk_waits·hurry — 반복 모션 이번 바퀴에서 마무리, 알림 알아챔도 안 끊음, 사용자 12-10) · 엎드려 자는 중 클릭은 엎드려 깨기(sleep_up, 엎드리는 중 앞 절반은 깨기, 12-10) · 구간 뒤 대기 동작(Profile.stage_idle·Brain.stage·_idle_ok — 베르타 R20 ♥50·R21 ♥100·R22 ♥200·R23 ♥300, 속삭이기는 알·발치 왼쪽 자리, 손 흔들기는 새끼 용), 비요른 ♥200 대기 B14~B16(BJORN_WARM_IDLE, 12-11) · 베르타 idle_say 속삭이기 28장·자장가 12장(12-11) · Starline rift 대기·idle_say rift·BIG_STATES(12-11) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선)"
     },
     "src/mabinogi_addon/config.py": {
       "tests": [
@@ -145,9 +152,10 @@
     },
     "src/mabinogi_addon/ui/quest_marks.py": {
       "tests": [
-        "tests/test_affinity_quests.py"
+        "tests/test_affinity_quests.py",
+        "tests/test_affinity_deep.py"
       ],
-      "reason": "! · 회색 ? · 노란 ? 그림 표시(펫 머리 위·카드)"
+      "reason": "! · 회색 ? · 노란 ? 그림 표시(펫 머리 위·카드) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선)"
     },
     "src/mabinogi_addon/ui/quest_picture.py": {
       "tests": [
@@ -161,9 +169,10 @@
       "tests": [
         "tests/test_affinity_quests.py",
         "tests/test_card_menu.py",
-        "tests/test_quests_more.py"
+        "tests/test_quests_more.py",
+        "tests/test_affinity_deep.py"
       ],
-      "reason": "퀘스트 대화 흐름(받기 → 진행 → 끝내기·옷·그림·남은 줄), 카드 옆 말풍선 호스트"
+      "reason": "퀘스트 대화 흐름(받기 → 진행 → 끝내기·옷·그림·남은 줄), 카드 옆 말풍선 호스트 · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선)"
     },
     "src/mabinogi_addon/ui/pet_window.py": {
       "tests": [
@@ -191,18 +200,20 @@
         "tests/test_berta_bjorn_quests.py",
         "tests/test_motion_preview.py",
         "tests/test_talk_waits.py",
-        "tests/test_affinity_v2.py"
+        "tests/test_affinity_v2.py",
+        "tests/test_affinity_deep.py"
       ],
-      "reason": "퀘스트 셈 연결 — 에린 밤·밤 10시·졸 때 쓰다듬기·구석 30분(시엘)·앱 켠 날(이안)·쓰다듬기(아리아)·목소리 알림(레나) + 대사 고르기에 호감도 값·♥200 문턱을 펫에(값이 바뀔 때마다, 12-07) · 비요른 ♥200 반응 = 200 구간(값 아님, 12-07) · 퀘스트 하루 제한 퀘스트 값 먼저·egg_pet 칸 셈(12-08) · 대기 동작 클릭 대사(idle_extra_click) 없으면 서서 클릭 대사(다래·레나, 12-08) · _egg_stage_changed도 staged 조건(12-09) · 제작자 '모션 보기' 고른 동작 바로 재생(Brain.preview — 반복 3번·걷기·떨어짐·순간이동·날기·알 동작, 바쁠 땐 안 함, 12-10) · 대사 목소리를 말풍선이 실제로 뜰 때(on_show — 동작 중이면 끝난 뒤, 12-10) · brain.stage = 구간(창 만들 때·구간 바뀔 때, 12-11) · 에린 기본 보정 0초·밤 19~7·저장 보정 한 번 0(12-12)"
+      "reason": "퀘스트 셈 연결 — 에린 밤·밤 10시·졸 때 쓰다듬기·구석 30분(시엘)·앱 켠 날(이안)·쓰다듬기(아리아)·목소리 알림(레나) + 대사 고르기에 호감도 값·♥200 문턱을 펫에(값이 바뀔 때마다, 12-07) · 비요른 ♥200 반응 = 200 구간(값 아님, 12-07) · 퀘스트 하루 제한 퀘스트 값 먼저·egg_pet 칸 셈(12-08) · 대기 동작 클릭 대사(idle_extra_click) 없으면 서서 클릭 대사(다래·레나, 12-08) · _egg_stage_changed도 staged 조건(12-09) · 제작자 '모션 보기' 고른 동작 바로 재생(Brain.preview — 반복 3번·걷기·떨어짐·순간이동·날기·알 동작, 바쁠 땐 안 함, 12-10) · 대사 목소리를 말풍선이 실제로 뜰 때(on_show — 동작 중이면 끝난 뒤, 12-10) · brain.stage = 구간(창 만들 때·구간 바뀔 때, 12-11) · 에린 기본 보정 0초·밤 19~7·저장 보정 한 번 0(12-12) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선)"
     },
     "src/mabinogi_addon/ui/card_menu.py": {
       "tests": [
         "tests/test_card_menu.py",
         "tests/test_character.py",
         "tests/test_affinity_motions.py",
-        "tests/test_motion_preview.py"
+        "tests/test_motion_preview.py",
+        "tests/test_affinity_deep.py"
       ],
-      "reason": "카드 메뉴 버튼 줄·추억·시험(맞추기 표·그림 50/150 보기·되돌리기·호감도·모션 바로 보기)·부탁 말풍선 · 부탁 말풍선 진행 목록 여러 줄(12-08) · 제작자 '모션 보기' 고른 동작 바로 재생(Brain.preview — 반복 3번·걷기·떨어짐·순간이동·날기·알 동작, 바쁠 땐 안 함, 12-10)"
+      "reason": "카드 메뉴 버튼 줄·추억·시험(맞추기 표·그림 50/150 보기·되돌리기·호감도·모션 바로 보기)·부탁 말풍선 · 부탁 말풍선 진행 목록 여러 줄(12-08) · 제작자 '모션 보기' 고른 동작 바로 재생(Brain.preview — 반복 3번·걷기·떨어짐·순간이동·날기·알 동작, 바쁠 땐 안 함, 12-10) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선)"
     },
     "src/mabinogi_addon/ui/character_tab.py": {
       "tests": [
@@ -213,9 +224,10 @@
         "tests/test_affinity_quests.py",
         "tests/test_navigation.py",
         "tests/test_berta_video.py",
-        "tests/test_motion_preview.py"
+        "tests/test_motion_preview.py",
+        "tests/test_affinity_deep.py"
       ],
-      "reason": "카드 ! ? 표시, 호버 0.3초 메뉴(서랍은 옷장으로만), 칸 하나씩, 시험·되돌리기 · AffinityEditor 구간 수만큼만 버튼(비요른 300 두 번, 12-09 QA) · 제작자 '모션 보기' 고른 동작 바로 재생(Brain.preview — 반복 3번·걷기·떨어짐·순간이동·날기·알 동작, 바쁠 땐 안 함, 12-10)"
+      "reason": "카드 ! ? 표시, 호버 0.3초 메뉴(서랍은 옷장으로만), 칸 하나씩, 시험·되돌리기 · AffinityEditor 구간 수만큼만 버튼(비요른 300 두 번, 12-09 QA) · 제작자 '모션 보기' 고른 동작 바로 재생(Brain.preview — 반복 3번·걷기·떨어짐·순간이동·날기·알 동작, 바쁠 땐 안 함, 12-10) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선)"
     },
     "src/mabinogi_addon/ui/main_window.py": {
       "tests": [
@@ -228,38 +240,43 @@
       "tests": [
         "tests/test_affinity_quests.py",
         "tests/test_quests_more.py",
-        "tests/test_pet_game_lines.py"
+        "tests/test_pet_game_lines.py",
+        "tests/test_affinity_deep.py"
       ],
-      "reason": "다래 50·150 퀘스트 대사"
+      "reason": "다래 50·150 퀘스트 대사 · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선)"
     },
     "src/mabinogi_addon/assets/characters/레나/lines.json": {
       "tests": [
         "tests/test_quests_more.py",
         "tests/test_pet_game_lines.py",
-        "tests/test_teleport.py"
+        "tests/test_teleport.py",
+        "tests/test_affinity_deep.py"
       ],
-      "reason": "레나 50·150 퀘스트 대사 · teleport_air 3줄(12-08)"
+      "reason": "레나 50·150 퀘스트 대사 · teleport_air 3줄(12-08) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선)"
     },
     "src/mabinogi_addon/assets/characters/아리아/lines.json": {
       "tests": [
         "tests/test_quests_more.py",
-        "tests/test_pet_game_lines.py"
+        "tests/test_pet_game_lines.py",
+        "tests/test_affinity_deep.py"
       ],
-      "reason": "아리아 50·150 퀘스트 대사"
+      "reason": "아리아 50·150 퀘스트 대사 · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선)"
     },
     "src/mabinogi_addon/assets/characters/이안/lines.json": {
       "tests": [
         "tests/test_quests_more.py",
-        "tests/test_pet_game_lines.py"
+        "tests/test_pet_game_lines.py",
+        "tests/test_affinity_deep.py"
       ],
-      "reason": "이안 50·150 퀘스트 대사 · 에린 기본 보정 0초·밤 19~7·저장 보정 한 번 0(12-12)"
+      "reason": "이안 50·150 퀘스트 대사 · 에린 기본 보정 0초·밤 19~7·저장 보정 한 번 0(12-12) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선)"
     },
     "src/mabinogi_addon/assets/characters/시엘/lines.json": {
       "tests": [
         "tests/test_quests_more.py",
-        "tests/test_pet_game_lines.py"
+        "tests/test_pet_game_lines.py",
+        "tests/test_affinity_deep.py"
       ],
-      "reason": "시엘 50·150 퀘스트 대사"
+      "reason": "시엘 50·150 퀘스트 대사 · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선)"
     },
     "src/mabinogi_addon/assets/quest_marks/anchors.json": {
       "tests": [
@@ -320,9 +337,10 @@
         "tests/test_character.py",
         "tests/test_ian_video.py",
         "tests/test_starline_video.py",
-        "tests/test_walk_v2.py"
+        "tests/test_walk_v2.py",
+        "tests/test_affinity_deep.py"
       ],
-      "reason": "이안 넥타이 조끼 영상판 한 벌(기본 옷과 같은 장 이름·놓는 자리, qa_frame_check 통과, 예전 시트 PNG는 card.png만) — 시트 걷기 검사·시트 착장 읽기 예시는 길드 정복으로"
+      "reason": "이안 넥타이 조끼 영상판 한 벌(기본 옷과 같은 장 이름·놓는 자리, qa_frame_check 통과, 예전 시트 PNG는 card.png만) — 시트 걷기 검사·시트 착장 읽기 예시는 길드 정복으로 · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선)"
     },
     "src/mabinogi_addon/assets/characters/시엘/outfits/hood_coat/anchors.json": {
       "tests": [
@@ -357,9 +375,10 @@
         "tests/test_dare_video.py",
         "tests/test_quests_more.py",
         "tests/test_card_menu.py",
-        "tests/test_frame_below.py"
+        "tests/test_frame_below.py",
+        "tests/test_affinity_deep.py"
       ],
-      "reason": "다래 영상판 장 만들기 — 프릴 잠옷 8개 동작 꼬리 없는 판으로 다시 빌드, 서기→서기 대기 발 띠 잼이 첫·끝 장 2 저장 px 넘게 어긋나면 윗몸 기준 한 오프셋(body_fix — 프릴 기지개 −3, 12-09 QA 반려 수정) · 다래 하얀 오프숄더 영상판(WS_SRC, 깨기 배율 0.987·wake_slide·talk_fix — 12-10) · 오프숄더는 서기에서 나가는 동작 전부 윗몸 기준 오프셋(body_all·BODY_CHECK — 쓰다듬기·비눗방울·양 인형·놀람 첫 장, 12-10 QA 반려 수정) · 쓰다듬기 끝·깨기 끝 머리·윗몸을 서기에(end_scale·end_lift), 엎드려 깨기 첫 장을 자는 장에 겹침(sleepup_slide), 착지 연기 좌우 끝 옅게(smoke_fade), frames.json below(QA 12-10) · 프릴 잠옷 9동작 신발 리본 슬리퍼로 다시 빌드(12-14)"
+      "reason": "다래 영상판 장 만들기 — 프릴 잠옷 8개 동작 꼬리 없는 판으로 다시 빌드, 서기→서기 대기 발 띠 잼이 첫·끝 장 2 저장 px 넘게 어긋나면 윗몸 기준 한 오프셋(body_fix — 프릴 기지개 −3, 12-09 QA 반려 수정) · 다래 하얀 오프숄더 영상판(WS_SRC, 깨기 배율 0.987·wake_slide·talk_fix — 12-10) · 오프숄더는 서기에서 나가는 동작 전부 윗몸 기준 오프셋(body_all·BODY_CHECK — 쓰다듬기·비눗방울·양 인형·놀람 첫 장, 12-10 QA 반려 수정) · 쓰다듬기 끝·깨기 끝 머리·윗몸을 서기에(end_scale·end_lift), 엎드려 깨기 첫 장을 자는 장에 겹침(sleepup_slide), 착지 연기 좌우 끝 옅게(smoke_fade), frames.json below(QA 12-10) · 프릴 잠옷 9동작 신발 리본 슬리퍼로 다시 빌드(12-14) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선)"
     },
     "scripts/build_berta_video.py": {
       "tests": [
@@ -387,9 +406,10 @@
         "tests/test_dare_video.py",
         "tests/test_ian_video.py",
         "tests/test_lena_video.py",
-        "tests/test_bjorn_video.py"
+        "tests/test_bjorn_video.py",
+        "tests/test_affinity_deep.py"
       ],
-      "reason": "호감도 단계 세트 검사(--stage 300 베르타 알 없는 판, --stage 100·150 알 단계 세트·뜀 고리 eggHop) + 연기 바꿈(fly→fly_loop, poof→stand)·96장 영상 94→0 이어짐(12-06) + 알이 든 eggpet·eggrise ↔ 서기는 서기 + 따라다니는 알(eggSpot) 합성으로 비교, 세트 eggPetLoop 반복(12-06) · 다래 영상판 착장은 머리색 맞춘 원본과 비교, 이안 정복 원본·TALK_OVERRIDE 고른 장(12-10) · 앉은 반복(아무 장)→일어나기: 발 띠가 넘어도 윗몸(머리 꼭대기·몸 가로)이 그대로면 튐 아님(upper_steady, 빨간 원피스 12-10) · 이안 착지 끝 서기로 바꾼 장(LAND_STAND)은 원본 비교 안 함 · 아리아 여름 드레스 원본·말하기 장(talk_spec)·늘린 틀 입 상자(talk_boxes) · 발 띠 가로만 넘고 발바닥(맨 아래 12줄)·윗몸이 그대로면 튐 아님(soles_steady) · 모자 착장 서기 이음 머리 배율 ±5%(HAT_OUTFITS) · drawScale 장 이름 먼저(레나 마법서) · 다래 착지 연기 옅게 한 장은 같은 처리 원본과 비교 · 엎드려 자는 반복 아무 장 → 클릭 엎드려 깨기 이음(12-10) · 앉기 → 앉은 반복 첫 장 이음은 윗몸이 그대로면 발 높이 튐 아님(구두 끝, 빨간 원피스 L8 다시 12-10 — 머리 크기·가로는 그대로 검사) · ♥200 대기(warm_idle)도 서기→그 동작 이음 검사(12-11)"
+      "reason": "호감도 단계 세트 검사(--stage 300 베르타 알 없는 판, --stage 100·150 알 단계 세트·뜀 고리 eggHop) + 연기 바꿈(fly→fly_loop, poof→stand)·96장 영상 94→0 이어짐(12-06) + 알이 든 eggpet·eggrise ↔ 서기는 서기 + 따라다니는 알(eggSpot) 합성으로 비교, 세트 eggPetLoop 반복(12-06) · 다래 영상판 착장은 머리색 맞춘 원본과 비교, 이안 정복 원본·TALK_OVERRIDE 고른 장(12-10) · 앉은 반복(아무 장)→일어나기: 발 띠가 넘어도 윗몸(머리 꼭대기·몸 가로)이 그대로면 튐 아님(upper_steady, 빨간 원피스 12-10) · 이안 착지 끝 서기로 바꾼 장(LAND_STAND)은 원본 비교 안 함 · 아리아 여름 드레스 원본·말하기 장(talk_spec)·늘린 틀 입 상자(talk_boxes) · 발 띠 가로만 넘고 발바닥(맨 아래 12줄)·윗몸이 그대로면 튐 아님(soles_steady) · 모자 착장 서기 이음 머리 배율 ±5%(HAT_OUTFITS) · drawScale 장 이름 먼저(레나 마법서) · 다래 착지 연기 옅게 한 장은 같은 처리 원본과 비교 · 엎드려 자는 반복 아무 장 → 클릭 엎드려 깨기 이음(12-10) · 앉기 → 앉은 반복 첫 장 이음은 윗몸이 그대로면 발 높이 튐 아님(구두 끝, 빨간 원피스 L8 다시 12-10 — 머리 크기·가로는 그대로 검사) · ♥200 대기(warm_idle)도 서기→그 동작 이음 검사(12-11) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선)"
     },
     "src/mabinogi_addon/assets/characters/베르타/lines.json": {
       "tests": [
@@ -524,17 +544,19 @@
       "tests": [
         "tests/test_ian_video.py",
         "tests/test_quests_more.py",
-        "tests/test_frame_below.py"
+        "tests/test_frame_below.py",
+        "tests/test_affinity_deep.py"
       ],
-      "reason": "이안 길드 고위 정복 영상판(GUILD_SRC, 말하기 m1 16·m2 18·말 끝 24·25 — TALK_OVERRIDE가 TALK_PICK도, 12-10) · 길드 착지 끝 6장을 서기 첫 장으로 바꿈·착지 오프셋 윗몸 기준(LAND_STAND·land_fix — 섞지 않고 서기 첫 장 그대로, 12-10 QA 반려 수정) · frames.json below(add_below — 끌기·착지 발 창 아래 잘림, QA 12-10)"
+      "reason": "이안 길드 고위 정복 영상판(GUILD_SRC, 말하기 m1 16·m2 18·말 끝 24·25 — TALK_OVERRIDE가 TALK_PICK도, 12-10) · 길드 착지 끝 6장을 서기 첫 장으로 바꿈·착지 오프셋 윗몸 기준(LAND_STAND·land_fix — 섞지 않고 서기 첫 장 그대로, 12-10 QA 반려 수정) · frames.json below(add_below — 끌기·착지 발 창 아래 잘림, QA 12-10) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선)"
     },
     "scripts/build_lena_video.py": {
       "tests": [
         "tests/test_lena_video.py",
         "tests/test_quests_more.py",
-        "tests/test_frame_below.py"
+        "tests/test_frame_below.py",
+        "tests/test_affinity_deep.py"
       ],
-      "reason": "레나 빨간 원피스 영상판(RED_SRC, 말하기 몸 6번 — TALK_OVERRIDE body, 굽 밑창 틀 +4 그대로, 12-10) · 마법서 펼치기 끝 → 덮기 처음 이음 머리 크기 맞춤 — 덮기 처음 10장 장별 drawScale(머리 폭·위 30% 실루엣 기하 평균, 1초에 걸쳐 1로, 세 옷, QA 12-10) · frames.json below(add_below — 끌기·착지 발 창 아래 잘림, QA 12-10)"
+      "reason": "레나 빨간 원피스 영상판(RED_SRC, 말하기 몸 6번 — TALK_OVERRIDE body, 굽 밑창 틀 +4 그대로, 12-10) · 마법서 펼치기 끝 → 덮기 처음 이음 머리 크기 맞춤 — 덮기 처음 10장 장별 drawScale(머리 폭·위 30% 실루엣 기하 평균, 1초에 걸쳐 1로, 세 옷, QA 12-10) · frames.json below(add_below — 끌기·착지 발 창 아래 잘림, QA 12-10) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선)"
     },
     "scripts/frame_below.py": {
       "tests": [
@@ -578,6 +600,42 @@
         "tests/test_alarm.py"
       ],
       "reason": "에린 시각 줄·보정 칸·에린 시각 고르기·목록(제작자만, 12-12) · 에린 기본 보정 0초·밤 19~7·저장 보정 한 번 0(12-12) · 에린 알람 모두 공개(12-12)"
+    },
+    "src/mabinogi_addon/assets/characters/다래/anchors.json": {
+      "tests": [
+        "tests/test_affinity_deep.py"
+      ],
+      "reason": "호감도 ♥100·125·모션 9개(기획 12-14) — 새 모션 그림 자리·대사·이벤트"
+    },
+    "src/mabinogi_addon/assets/characters/다래/outfits/frill_pajama/anchors.json": {
+      "tests": [
+        "tests/test_affinity_deep.py"
+      ],
+      "reason": "호감도 ♥100·125·모션 9개(기획 12-14) — 새 모션 그림 자리·대사·이벤트"
+    },
+    "src/mabinogi_addon/assets/characters/다래/outfits/white_offshoulder/anchors.json": {
+      "tests": [
+        "tests/test_affinity_deep.py"
+      ],
+      "reason": "호감도 ♥100·125·모션 9개(기획 12-14) — 새 모션 그림 자리·대사·이벤트"
+    },
+    "src/mabinogi_addon/assets/characters/레나/anchors.json": {
+      "tests": [
+        "tests/test_affinity_deep.py"
+      ],
+      "reason": "호감도 ♥100·125·모션 9개(기획 12-14) — 새 모션 그림 자리·대사·이벤트"
+    },
+    "src/mabinogi_addon/assets/characters/레나/outfits/lab/anchors.json": {
+      "tests": [
+        "tests/test_affinity_deep.py"
+      ],
+      "reason": "호감도 ♥100·125·모션 9개(기획 12-14) — 새 모션 그림 자리·대사·이벤트"
+    },
+    "src/mabinogi_addon/assets/characters/이안/anchors.json": {
+      "tests": [
+        "tests/test_affinity_deep.py"
+      ],
+      "reason": "호감도 ♥100·125·모션 9개(기획 12-14) — 새 모션 그림 자리·대사·이벤트"
     }
   }
 }

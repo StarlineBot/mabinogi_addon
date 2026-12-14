@@ -58,7 +58,7 @@ def test_mapping_matches_plan_table():
     assert LB.anims["fall"][0] == ("land_9",) and idx("land") == list(range(10, 40))   # 새 착지(11-30)
     assert idx("crouch") == list(range(23)) and idx("sit_loop") == [*range(23, 30), *range(28, 23, -1)]
     assert not LB.walk_faces_left and LB.notice_holds and LB.click_talks and LB.idle_extra == "watch"
-    tidy, tea = mo.of("이안")
+    tidy, tea = mo.of("이안")[:2]   # 25·75(♥100·125·150은 test_affinity_deep)
     assert (tidy.count, tidy.frame, tidy.loop) == (30, 0.1, None) and (tea.count, tea.frame, tea.loop) == (30, 0.1, None)
 
 
@@ -187,10 +187,12 @@ def test_video_outfit_has_every_base_frame(outfit):
 
     vest = LA / "outfits" / outfit
     assert pw.video_outfit("이안", outfit) and not pw.dressed("이안", outfit)
-    assert {p.stem for p in vest.glob("*.webp")} == {p.stem for p in LA.glob("*.webp")}
+    # ♥100·125·150 모션(12-14)은 기본·넥타이 조끼만 — 길드 고위 정복엔 없음(앱이 그 옷에선 뺌)
+    deep = {n for m in mo.of("이안") if m.stage >= 100 for n in m.names()} if outfit == "guild_uniform" else set()
+    assert {p.stem for p in vest.glob("*.webp")} == {p.stem for p in LA.glob("*.webp")} - deep
     assert sorted(p.name for p in vest.glob("*.png")) == ["card.png"]
     frames = pw.load_frames("이안", outfit=outfit)
-    assert isinstance(frames, pw.LazyFrames) and set(frames) == _used() and frames.frame_h == br.IAN_STAND_H
+    assert isinstance(frames, pw.LazyFrames) and set(frames) == _used() - deep and frames.frame_h == br.IAN_STAND_H
     assert all(frames._paths[n].parent == vest for n in frames._paths)
     assert br.profile_for("이안", pw.dressed("이안", outfit)) is LB
     assert mo.unlocked("이안", 75, frames, False) == {"motion_tidy": 1.0, "motion_tea": 2.0}
