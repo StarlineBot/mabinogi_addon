@@ -1,0 +1,54 @@
+# 12-14 다래 하얀 오프숄더 결과(D44·D45)에서 허리 옆 흰 자락(기본 옷 등 리본 날개가 옮겨 그려진 것)을 장마다 찾아 머리카락 색으로 메움
+# 쓰기: python 이파일.py <결과.mp4> <고친.mp4> <입력에서 날개 보이는 첫 장> <끝 장>   (D44 10 75, D45 9 82)
+# 거르기: 살색 자락·옆에 손·팔 있는 자락(손목 장식)은 건드리지 않음, 치마·손은 지우지 않고 자락 테두리 선까지 지움
+# 12-14 오프숄더 결과(D44·D45)의 허리 옆 흰 자락(기본 옷 등 리본이 옮겨 그려진 것) — 장마다 찾아 머리카락 색으로 메움
+import sys,av,numpy as np,cv2
+from PIL import Image
+src,out=sys.argv[1],sys.argv[2]
+lo,hi=int(sys.argv[3]),int(sys.argv[4])  # 입력에서 날개가 보이는 장 범위(±3 여유)
+fr=[f.to_ndarray(format='rgb24') for f in av.open(src).decode(video=0)]
+def E(k): return cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(k,k))
+def find(a):
+    hsv=cv2.cvtColor(a,cv2.COLOR_RGB2HSV); w=((hsv[...,2]>195)&(hsv[...,1]<50)).astype(np.uint8)
+    n,l,st,c=cv2.connectedComponentsWithStats(w,connectivity=4); m=np.zeros(l.shape,bool); got=[]
+    H=hsv[...,0]; skin=(H<=32)&(hsv[...,1]>=16)&(hsv[...,1]<=70)&(hsv[...,2]>215)  # 이 그림의 옅은 살색
+    big=[k for k in range(1,n) if st[k,4]>6000 and c[k,1]>860 and 280<c[k,0]<450]
+    skirt=np.isin(l,big); rej=[]
+    ms=np.bincount(l.ravel(),hsv[...,1].ravel().astype(np.float64),n)/np.maximum(np.bincount(l.ravel(),None,n),1)
+    for k in range(1,n):
+        x,y,ww,hh,ar=st[k]
+        if 400<ar<3200 and 838<y<885 and 30<hh<90 and 18<ww<70 and (225<c[k,0]<300 or 440<c[k,0]<515):
+            ck=(l==k).astype(np.uint8)
+            if np.median(hsv[...,1][l==k])>=12: rej.append(k); continue  # 자락 자체가 살(손·팔)
+            if (skin&(cv2.dilate(ck,E(25))>0)).sum()>300: rej.append(k); continue  # 손목 장식(옆에 손·팔)
+            if not (skirt&(cv2.dilate(ck,E(101))>0)).any(): continue
+            m|=ck>0; got.append((int(c[k,0]),int(y),int(ar)))
+    band=np.zeros(l.shape,bool); band[780:1000,285:446]=True
+    hand=[k for k in range(1,n) if ms[k]>=11 and band[l==k].any()] if got else []
+    keep=skirt|np.isin(l,rej+hand)  # 지우면 안 되는 곳: 치마·손·손목 장식
+    m=m|((cv2.dilate(m.astype(np.uint8),E(15))>0)&~(cv2.dilate(keep.astype(np.uint8),E(9))>0))  # 자락 테두리 선까지
+    return m,got
+outv=[]; log=[]
+for i,a in enumerate(fr):
+    if not (lo-3<=i<=hi+3): log.append(0); outv.append(a); continue
+    m0,got=find(a); log.append(len(got))
+    if not got: outv.append(a); continue
+    m=m0
+    f32=a.astype(np.float32); hsv=cv2.cvtColor(a,cv2.COLOR_RGB2HSV); V=hsv[...,2]
+    g=(f32[...,1]>f32[...,0]+40)&(f32[...,1]>f32[...,2]+40)
+    valid=((~g)&(~m)&(V<215)&(V>75)).astype(np.float32)
+    fill=np.zeros_like(f32); done=np.zeros(m.shape,bool)
+    for s in (4,10,25):
+        w=cv2.GaussianBlur(valid,(0,0),s); cc=cv2.GaussianBlur(f32*valid[...,None],(0,0),s); ok=(w>0.05)&~done
+        fill[ok]=cc[ok]/w[ok,None]; done|=ok
+    r=f32.copy(); r[m]=fill[m]
+    mm=cv2.dilate(m0.astype(np.uint8),E(11))>0; bl=cv2.GaussianBlur(r,(3,3),0); r[mm]=bl[mm]
+    outv.append(np.clip(r,0,255).astype(np.uint8))
+print("장마다 찾은 자락 수",log)
+o=av.open(out,'w'); vs=o.add_stream('libx264',rate=24); vs.width=720; vs.height=1280; vs.pix_fmt='yuv420p'; vs.options={'crf':'12'}
+for x in outv:
+    for p in vs.encode(av.VideoFrame.from_ndarray(x,format='rgb24')): o.mux(p)
+for p in vs.encode(): o.mux(p)
+o.close()
+cells=[np.concatenate([fr[i][780:1000,180:560],outv[i][780:1000,180:560]],0) for i in range(0,len(fr),6)]
+Image.fromarray(np.concatenate(cells,1)).save(out.replace('.mp4','.png'))
