@@ -1,0 +1,33 @@
+# 12-14 착장판 결과에 Flow가 더한 반짝이(몸 밖) 지우기 — 쓰기: python 이파일.py <입력 결과.mp4> <받은 착장.mp4> <고친.mp4>
+# 12-14 착장 결과에 Flow가 더한 반짝이(몸 밖) 지우기 — 입력 영상에 없는 작은 덩어리·옅은 초록 반짝이를 배경색으로
+import sys,av,numpy as np,cv2
+from PIL import Image
+inp,res,out=sys.argv[1:4]
+A=[f.to_ndarray(format='rgb24') for f in av.open(inp).decode(video=0)]
+B=[f.to_ndarray(format='rgb24') for f in av.open(res).decode(video=0)]
+def gr(a):
+    f=a.astype(np.int16); return f[...,1]-np.maximum(f[...,0],f[...,2])
+def E(k): return cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(k,k))
+outv=[]; log=[]
+for a,b in zip(A,B):
+    ga,gb=gr(a),gr(b)
+    bodyA=(ga<30).astype(np.uint8); nearA=cv2.dilate(bodyA,E(19))>0
+    body=(gb<30).astype(np.uint8)
+    n,l,st,c=cv2.connectedComponentsWithStats(body,connectivity=8)
+    m=np.zeros(gb.shape,bool)
+    for k in range(1,n):
+        if st[k,4]<1500 and not nearA[l==k].any(): m|=l==k      # 몸에서 떨어진 작은 덩어리(노란 별 등)
+    pale=(gb>=30)&(gb<150)&(b.max(2)>150)&~(cv2.dilate(body,E(9))>0)  # 옅은 초록·흰 반짝이
+    m|=pale
+    m=cv2.dilate(m.astype(np.uint8),E(7))>0; m&=~(cv2.dilate(bodyA&(body>0),E(5))>0)
+    log.append(int(m.sum()))
+    if m.sum()==0: outv.append(b); continue
+    bg=(gb>=150)&~m
+    f=b.astype(np.float32); w=cv2.GaussianBlur(bg.astype(np.float32),(0,0),15); cc=cv2.GaussianBlur(f*bg[...,None],(0,0),15)
+    fill=cc/np.maximum(w,1e-3)[...,None]; r=f.copy(); r[m]=fill[m]; outv.append(np.clip(r,0,255).astype(np.uint8))
+print('장마다 지운 px',log[::4])
+o=av.open(out,'w'); vs=o.add_stream('libx264',rate=24); vs.width=720; vs.height=1280; vs.pix_fmt='yuv420p'; vs.options={'crf':'12'}
+for x in outv:
+    for p in vs.encode(av.VideoFrame.from_ndarray(x,format='rgb24')): o.mux(p)
+for p in vs.encode(): o.mux(p)
+o.close()
