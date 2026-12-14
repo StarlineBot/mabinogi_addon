@@ -56,6 +56,8 @@ def prompt(c,o,n):
     head,outfit,extra=parts(block(src))
     g=GONE.get((c,name))
     if g and "are gone" not in outfit: outfit+="\n- "+g
+    # 12-14 신발: 원본(11-30 세트·기준옷)은 리본 둥근 슬리퍼 — 12-09 다시 만든 판은 메리제인으로 바뀌었음
+    outfit=outfit.replace("- White fluffy ankle socks and black ribbon slippers, keeping","- Shoes exactly as in the outfit reference image: round closed-toe black house slippers with one big black bow on top of each toe (no strap across the foot, no buckle, no heel — NOT Mary Jane shoes), and plain white socks that show only a small soft white fluff at the ankle (no lace frills), keeping")
     if "Same length and same colours" not in outfit: outfit+="\n- Same length and same colours as the attached image"
     lines="\n".join("- "+l for l in M[n])
     sp=SPECIAL.get((c,name,n))
