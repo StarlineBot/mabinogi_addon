@@ -1,0 +1,36 @@
+# 12-14 착장판에서 머리 장식(다래 흰 뿔·X 배지)이 바뀐 것 — 같은 장 기본판에서 머리 띠(헤일로 아래~눈 위)만 어긋남 맞춰 다른 곳을 옮겨 붙임. 쓰기: python 이파일.py <기본 결과.mp4> <착장 결과.mp4> <고친.mp4>
+# 12-14 D46 프릴 잠옷판: 흰 뿔·X 배지가 갈색 X 핀으로 바뀜 → 같은 장 기본판(옷만 다름, 머리는 같음)에서 머리 장식 자리를 옮겨 붙임
+import sys,av,numpy as np,cv2
+from PIL import Image
+base,res,out=sys.argv[1:4]
+B=[f.to_ndarray(format='rgb24') for f in av.open(base).decode(video=0)]
+O=[f.to_ndarray(format='rgb24') for f in av.open(res).decode(video=0)]
+def E(k): return cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(k,k))
+def fg(a):
+    f=a.astype(np.int16); return ~((f[...,1]>f[...,0]+30)&(f[...,1]>f[...,2]+30))
+outv=[]; log=[]
+for i,(b,o) in enumerate(zip(B,O)):
+    # 머리 띠(헤일로 아래~눈 위)에서 어긋남 재기
+    yb=np.where(fg(b).any(1))[0][0]
+    y0,y1=yb+60,yb+330
+    gb=cv2.cvtColor(b[y0:y1],cv2.COLOR_RGB2GRAY).astype(np.float32); go=cv2.cvtColor(o[y0:y1],cv2.COLOR_RGB2GRAY).astype(np.float32)
+    (dx,dy),_=cv2.phaseCorrelate(go,gb)
+    M=np.float32([[1,0,dx],[0,1,dy]]); bs=cv2.warpAffine(b,M,(720,1280),borderMode=cv2.BORDER_REPLICATE)  # 기본판을 결과 자리로
+    hb=cv2.cvtColor(bs,cv2.COLOR_RGB2HSV); ho=cv2.cvtColor(o,cv2.COLOR_RGB2HSV)
+    band=np.zeros((1280,720),bool); band[y0-20:y1-40]=True
+    # 기본판의 흰 뿔·배지(아주 흰 곳·아주 검은 원) + 결과의 갈색 핀 자리
+    d=np.abs(bs.astype(np.int16)-o.astype(np.int16)).max(2)>60
+    m=band&d&fg(o)&fg(bs)
+    m=cv2.morphologyEx(m.astype(np.uint8),cv2.MORPH_OPEN,E(3))
+    n,l,st,c=cv2.connectedComponentsWithStats(m); keep=np.zeros_like(m)
+    for k in range(1,n):
+        if st[k,4]>=30: keep[l==k]=1
+    keep=cv2.dilate(keep,E(9))>0
+    al=cv2.GaussianBlur(keep.astype(np.float32),(0,0),2)[...,None]
+    r=(bs*al+o*(1-al)).astype(np.uint8); outv.append(r); log.append((round(dx,1),round(dy,1),int(keep.sum())))
+print(log[::8])
+o2=av.open(out,'w'); vs=o2.add_stream('libx264',rate=24); vs.width=720; vs.height=1280; vs.pix_fmt='yuv420p'; vs.options={'crf':'12'}
+for x in outv:
+    for p in vs.encode(av.VideoFrame.from_ndarray(x,format='rgb24')): o2.mux(p)
+for p in vs.encode(): o2.mux(p)
+o2.close()
