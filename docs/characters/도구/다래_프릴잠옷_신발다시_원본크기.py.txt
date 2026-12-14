@@ -1,0 +1,97 @@
+# 12-14 프릴 잠옷 신발 다시(D63) 9개 → 원본크기 해당 동작만 다시. 예전 빌드와 같은 상자·배율·장 대응.
+import sys, os, json, glob, shutil, numpy as np, cv2
+SP="/tmp/claude-0/-home-user-mabinogi-addon/5eadae52-74cf-5bff-9103-5e037310a3e4/scratchpad/"; sys.path.insert(0,SP); import vcheck as V
+R="/home/user/mabinogi_addon/docs/characters/assets/다래/"; BASE=R+"영상/원본크기/"; PF=R+"의상/프릴 잠옷 원피스/"; OUT=PF+"원본크기/"; NEW=PF+"영상편집/결과3/"
+PAD=8
+def vid(p):
+    c=cv2.VideoCapture(p); F=[]
+    while True:
+        ok,f=c.read()
+        if not ok: break
+        F.append(f)
+    return F
+def fadeN(a,n=10):
+    a=a.copy(); h,w=a.shape[:2]; r=np.ones((h,w),np.float32); ramp=np.linspace(0,1,n,endpoint=False)
+    r[:,:n]*=ramp[None,:]; r[:,-n:]*=ramp[::-1][None,:]; r[:n,:]*=ramp[:,None]; a[...,3]=(a[...,3]*r).astype(np.uint8); return a
+def body_only(a):
+    m=(a[...,3]>40).astype(np.uint8); n,l,st,_=cv2.connectedComponentsWithStats(m)
+    if n<=1: return a
+    bi=1+int(np.argmax(st[1:,4])); keep=cv2.dilate((l==bi).astype(np.uint8),np.ones((25,25),np.uint8))
+    a=a.copy(); a[...,3]=(a[...,3]*keep).astype(np.uint8); return a
+def hgt(a): ys=np.where((a[...,3]>128).any(1))[0]; return ys.max()-ys.min()+1
+mj=json.load(open(OUT+"맞춤.json",encoding="utf-8")); J=json.load(open(BASE+"배율.json",encoding="utf-8"))
+def save(name,frames_out):
+    assert OUT.endswith("프릴 잠옷 원피스/원본크기/"), OUT
+    d=OUT+name+"/"; old=sorted(glob.glob(d+"*.png")); shutil.rmtree(d,ignore_errors=True); os.makedirs(d); ious=[]
+    for i,o in enumerate(frames_out):
+        cv2.imencode(".png",o)[1].tofile(d+f"{i:02d}.png")
+        base=cv2.imdecode(np.fromfile(BASE+f"{name}/{i:02d}.png",np.uint8),-1)
+        ma,mb=o[...,3]>128,base[...,3]>128; ious.append((ma&mb).sum()/max(1,(ma|mb).sum()))
+    assert len(old)==len(frames_out), (name,len(old),len(frames_out))
+    ent=mj["장"].get(name,{}); ent.update(장수=len(frames_out),틀=list(frames_out[0].shape[:2]),기본옷과_겹침_최소=round(float(min(ious)),3),평균=round(float(np.mean(ious)),3),
+        다시="12-14 신발 리본 슬리퍼로(결과3)")
+    mj["장"][name]=ent; print(name,len(frames_out),"기본 옷과 겹침 최소",ent["기본옷과_겹침_최소"],"평균",ent["평균"],"낮은 장",[f"{i}:{v:.2f}" for i,v in enumerate(ious) if v<0.85],flush=True)
+# 1) 30장 동작(frill_build 방식): 9_양인형, 10_비눗방울
+MAP=json.load(open(SP+"v2v_map.json"))
+for name,vname in (("9_양인형","11_양인형"),("10_비눗방울","12_비눗방울_꼬리지움")):
+    F=vid(NEW+vname+".mp4"); PFR=[F[j] for j in MAP[vname.split("_꼬리")[0]][:30]]
+    src=J[name]["원본"]; B=[fadeN(a) for a in V.load(SP+"oldsrc/"+src)]
+    U=np.any([a[...,3]>20 for a in B],axis=0); yy,xx=np.where(U); box=np.array([yy.min(),yy.max()+1,xx.min(),xx.max()+1])
+    sc=PFR[0].shape[0]/B[0].shape[0]; outs=[]
+    for i,f in enumerate(PFR):
+        base=cv2.imdecode(np.fromfile(BASE+f"{name}/{i:02d}.png",np.uint8),-1); th,tw=J[name]["틀"]; pad=(base.shape[0]-th)//2
+        a=fadeN(V.key(f),int(round(10*sc))); bb=(box*sc).round().astype(int)
+        g=cv2.resize(a[bb[0]:bb[1],bb[2]:bb[3]],(tw,th),interpolation=cv2.INTER_AREA); outs.append(np.pad(g,((pad,pad),(pad,pad),(0,0))))
+    save(name,outs)
+# 2) 착지(frill_d1920 방식, 위치 보정한 판)
+exec(open(SP+"d1718_build.py").read().split("def build(")[0].split("j=json.load")[0])
+src=open(SP+"d1718_build.py").read(); exec("def dust_fade"+src.split("def dust_fade")[1].split("def build(")[0])
+R="/home/user/mabinogi_addon/docs/characters/assets/다래/"; BASE=R+"영상/원본크기/"; OUT=PF+"원본크기/"
+M2=json.load(open(SP+"d1920_map.json"))
+A=dust_fade(V.load(R+"요청/D18_착지다시2/결과.mp4")); idx=[min(len(A)-1,round(i*2.4)) for i in range(40)]; Bf=[fade(A[i]) for i in idx]
+U=np.any([a[...,3]>20 for a in Bf],axis=0); yy,xx=np.where(U); box=(yy.min(),yy.max()+1,xx.min(),xx.max()+1)
+FK=dust_fade([V.key(f) for f in vid(NEW+"14_착지다시_꼬리지움.mp4")]); outs=[]
+for i in range(40):
+    base=cv2.imdecode(np.fromfile(BASE+f"4_착지/{i:02d}.png",np.uint8),-1); gh,gw=base.shape[0]-2*PAD,base.shape[1]-2*PAD
+    a=fade(FK[M2["14_착지다시"][i]]); g=cv2.resize(a[box[0]:box[1],box[2]:box[3]],(gw,gh),interpolation=cv2.INTER_AREA); outs.append(np.pad(g,((PAD,PAD),(PAD,PAD),(0,0))))
+save("4_착지",outs)
+# 3) 대기 4개(d2124 방식) — 상자는 예전과 같게(기본 결과 + 예전 착장 결과의 합), 새 착장 결과만 잘라 넣음
+K=J["k_서있기"]
+for name,req,v in (("11_졸다깸","D21_꾸벅졸다깸","15_꾸벅졸다깸"),("12_두손머뭇","D22_두손머뭇","16_두손머뭇"),("13_기지개","D23_기지개","17_기지개"),("14_사탕","D24_사탕","18_사탕")):
+    B=V.load(R+f"요청/{req}/결과.mp4"); O=V.load(R+f"요청/{req}/착장_결과.mp4"); N=V.load(NEW+v+"_꼬리지움.mp4")
+    idx=[min(len(B)-1,round(i*2.4)) for i in range(40)]
+    FB=[fadeN(body_only(B[i])) for i in idx]; FO=[fadeN(body_only(O[min(len(O)-1,i)])) for i in idx]; FN=[fadeN(body_only(N[min(len(N)-1,i)])) for i in idx]
+    k=J[name]["배율"]
+    U=np.any([a[...,3]>20 for a in FB+FO],axis=0); yy,xx=np.where(U); box=(yy.min(),yy.max()+1,xx.min(),xx.max()+1)
+    outs=[np.pad(cv2.resize(a[box[0]:box[1],box[2]:box[3]],None,fx=k,fy=k,interpolation=cv2.INTER_AREA),((PAD,PAD),(PAD,PAD),(0,0))) for a in FN]
+    save(name,outs)
+MAP=json.load(open(SP+"frz4/08_깨기_map.json"))
+name="7_깨기"; F=vid(NEW+"08_깨기_꼬리지움.mp4"); print("결과 장수",len(F)); PFR=[F[j] for j in MAP[:30]]
+src=J[name]["원본"]; B=[fadeN(a) for a in V.load(SP+"oldsrc/"+src)]
+U=np.any([a[...,3]>20 for a in B],axis=0); yy,xx=np.where(U); box=np.array([yy.min(),yy.max()+1,xx.min(),xx.max()+1])
+sc=PFR[0].shape[0]/B[0].shape[0]; outs=[]
+for i,f in enumerate(PFR):
+    base=cv2.imdecode(np.fromfile(BASE+f"{name}/{i:02d}.png",np.uint8),-1); th,tw=J[name]["틀"]; pad=(base.shape[0]-th)//2
+    a=fadeN(V.key(f),int(round(10*sc))); bb=(box*sc).round().astype(int)
+    g=cv2.resize(a[bb[0]:bb[1],bb[2]:bb[3]],(tw,th),interpolation=cv2.INTER_AREA); outs.append(np.pad(g,((pad,pad),(pad,pad),(0,0))))
+save(name,outs)
+
+# 끌기 — 결과3은 입력과 같은 때라 예전 장 대응(d1920_map)이 안 맞음 → 장마다 round(i*2.4)±5 안에서 기본 옷 원본크기와 가장 겹치는 장
+A=V.load(R+"요청/D17_끌기다시/결과.mp4")
+idx=[min(len(A)-1,round(i*2.4)) for i in range(40)]; Bf=[fade(A[i]) for i in idx]
+U=np.any([a[...,3]>20 for a in Bf],axis=0); yy,xx=np.where(U); box=(yy.min(),yy.max()+1,xx.min(),xx.max()+1)
+FK=[V.key(f) for f in vid(NEW+"13_끌기다시_꼬리지움.mp4")]; outs=[]; pick=[]; prev=0
+for i in range(40):
+    base=cv2.imdecode(np.fromfile(BASE+f"3_끌기/{i:02d}.png",np.uint8),-1); gh,gw=base.shape[0]-2*PAD,base.shape[1]-2*PAD; mb=base[...,3]>128
+    best=None
+    for j in range(max(prev,idx[i]-5),min(len(FK),idx[i]+6)):
+        a=fade(FK[j]); g=cv2.resize(a[box[0]:box[1],box[2]:box[3]],(gw,gh),interpolation=cv2.INTER_AREA); o=np.pad(g,((PAD,PAD),(PAD,PAD),(0,0)))
+        ma=o[...,3]>128; v=(ma&mb).sum()/max(1,(ma|mb).sum())
+        if best is None or v>best[0]: best=(v,j,o)
+    if i==0: best=(0,0,np.pad(cv2.resize(fade(FK[0])[box[0]:box[1],box[2]:box[3]],(gw,gh),interpolation=cv2.INTER_AREA),((PAD,PAD),(PAD,PAD),(0,0))))
+    if i==39:
+        j=len(FK)-1; a=fade(FK[j]); best=(0,j,np.pad(cv2.resize(a[box[0]:box[1],box[2]:box[3]],(gw,gh),interpolation=cv2.INTER_AREA),((PAD,PAD),(PAD,PAD),(0,0))))
+    prev=best[1]; pick.append(best[1]); outs.append(best[2])
+print("끌기 장 대응",pick)
+save("3_끌기",outs)
+json.dump(mj,open(OUT+"맞춤.json","w",encoding="utf-8"),ensure_ascii=False,indent=1)
