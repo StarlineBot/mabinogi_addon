@@ -26,7 +26,7 @@ for i,(key,name,orig,app) in enumerate(JOBS,1):
 (_,_),fp=blk(d43,"D48")
 p=p.replace(frill_outfit(p),frill_outfit(fp).replace(OLD,NEW))
 p=p.replace("halo ring above the head, X-shaped","halo ring above the head, X-shaped")
-lk="../../의상/하얀 오프숄더 프릴 원피스/영상편집/13_끌기다시_꼬리지움.mp4"
+lk="../../의상/프릴 잠옷 원피스/영상편집/13_끌기다시_꼬리지움.mp4"
 blocks.insert(3,("D63-x","끌기","3_끌기","drag",fn,lk,p))
 blocks=[(f"D63-{i}",)+b[1:] for i,b in enumerate(blocks,1)]
 def render(b,base):  # base: link prefix change for 영상작업.md
