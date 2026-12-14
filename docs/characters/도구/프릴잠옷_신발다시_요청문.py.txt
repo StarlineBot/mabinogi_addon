@@ -1,0 +1,49 @@
+# 12-14 다래 프릴 잠옷 신발 다시 9개 요청문(D63) — D43 8개 + D37 끌기(오프숄더) 동작 줄
+import re,pathlib
+A=pathlib.Path("docs/characters/assets/다래")
+d43=next((A/"요청").glob("D43_*"))/"요청.md"; d27=next((A/"요청").glob("D27_*"))/"요청.md"
+OLD="- White fluffy ankle socks and black ribbon slippers, keeping"
+NEW="- Shoes exactly as in the outfit reference image: round closed-toe black house slippers with one big black bow on top of each toe (no strap across the foot, no buckle, no heel — NOT Mary Jane shoes), and plain white socks that show only a small soft white fluff at the ankle (no lace frills), keeping"
+def blk(path,key):
+    L=path.read_text().split("\n"); s=next(i for i,l in enumerate(L) if l.startswith(f"#### {key} "))
+    fences=[i for i in range(s,len(L)) if L[i]=="```"][:2]
+    table=L[s+1:fences[0]]; prompt=L[fences[0]+1:fences[1]]
+    link=re.search(r"\[(.+?)\]\(<(.+?)>\)",table[2]).groups()
+    return link,"\n".join(prompt)
+JOBS=[("D48","깨기","7_깨기","wake"),("D51","양 인형","9_양인형","motion_sheep_doll"),("D52","비눗방울","10_비눗방울","motion_bubbles"),
+("D54","떨어지기·착지","4_착지","land"),("D55","꾸벅 졸다 깸","11_졸다깸","nod"),("D56","두 손 머뭇","12_두손머뭇","fidget"),
+("D57","기지개","13_기지개","stretch"),("D58","사탕","14_사탕","candy")]
+REF="../../의상/프릴 잠옷 원피스/영상편집/0_기준옷.png"
+def frill_outfit(p):
+    a=p.index("Replace ONLY"); L=p[a:].split("\n"); k=1
+    while k<len(L) and L[k].startswith("- "): k+=1
+    return "\n".join(L[:k])
+blocks=[]
+for i,(key,name,orig,app) in enumerate(JOBS,1):
+    (fn,lk),p=blk(d43,key); assert OLD in p; p=p.replace(OLD,NEW)
+    blocks.append((f"D63-{i}",name,orig,app,fn,lk,p))
+(fn,lk),p=blk(d27,"D37")
+(_,_),fp=blk(d43,"D48")
+p=p.replace(frill_outfit(p),frill_outfit(fp).replace(OLD,NEW))
+p=p.replace("halo ring above the head, X-shaped","halo ring above the head, X-shaped")
+lk="../../의상/하얀 오프숄더 프릴 원피스/영상편집/13_끌기다시_꼬리지움.mp4"
+blocks.insert(3,("D63-x","끌기","3_끌기","drag",fn,lk,p))
+blocks=[(f"D63-{i}",)+b[1:] for i,b in enumerate(blocks,1)]
+def render(b,base):  # base: link prefix change for 영상작업.md
+    n,name,orig,app,fn,lk,p=b
+    if base: lk="assets/다래/"+lk.split("../../",1)[1]; ref="assets/다래/"+REF.split("../../",1)[1]
+    else: ref=REF
+    return f"#### {n} 프릴 잠옷 신발 다시 — {name} (앱 {app})\n| 넣을 영상(받아서 끌어다 넣기) | 참고 그림 |\n|---|---|\n| [{fn}](<{lk}>) | ![기준 옷](<{ref}>) |\n\n```\n{p}\n```\n"
+if __name__=="__main__":
+    out=A/"요청"/"D63_프릴잠옷_신발다시"; out.mkdir(exist_ok=True)
+    head="""# 다래 프릴 잠옷 — 신발 다시 9개(D63, 사용자 12-14)
+
+사용자 12-14 '다래 50착장 모든 프레임 신발 같은지' → 같지 않음: 기준옷·11-30 세트(서 있기·쓰다듬기·놀람·구석 졸기·엎드려 자기·엎드려 깨기·걷기·말하기)는 **리본 둥근 슬리퍼+발목 작은 흰 털**, 12-09 다시 만든 7개(깨기·비눗방울·착지·꾸벅 졸다 깸·두 손 머뭇·기지개·사탕)와 11-30 끌기는 **끈 달린 메리제인+레이스 양말**, 양 인형은 리본 신발+레이스 양말 중간. 원인: D43 요청문 신발 줄 'White fluffy ankle socks and black ribbon slippers'가 메리제인으로 그려짐. 사용자 '다 새로 만드는게 나을거 같고'.
+
+- 방법은 D43과 같음(Flow **Agent** 영상 옷 바꾸기, 꼬리 지운 입력, 참고 그림은 모두 `프릴 잠옷 원피스/영상편집/0_기준옷.png`). 바뀐 것은 **신발 줄 하나**(기준 그림과 같은 둥근 앞막힘 검은 실내화+발등 큰 리본, 끈·버클·굽 없음, 발목에 작은 흰 털만).
+- 끌기는 프릴 잠옷 입력이 따로 없어 하얀 오프숄더 D37에서 통과한 입력(`13_끌기다시_꼬리지움.mp4`)과 동작 줄을 씀.
+- 받은 영상은 `다래/의상/프릴 잠옷 원피스/영상편집/결과3/`에(아무 이름 — 기획이 동작 보고 맞춤). 판정은 D43과 같음 + **신발 모양**(발 부분 확대로 장마다 리본 슬리퍼인지).
+
+"""
+    (out/"요청.md").write_text(head+"\n".join(render(b,False) for b in blocks))
+    print(len(blocks))

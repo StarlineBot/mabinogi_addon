@@ -1,0 +1,51 @@
+# 12-14 영상작업.md 호감도 착장판을 '동작별'에서 '옷별'로 묶음 + 다래 프릴 신발 다시(D63)
+import re,sys,pathlib
+sys.path.insert(0,sys.argv[1]); import mkshoe
+p=pathlib.Path("docs/characters/영상작업.md"); L=p.read_text().split("\n")
+s=next(i for i,l in enumerate(L) if l.startswith("### D44 "))
+e=next(i for i,l in enumerate(L) if l.startswith("### S59 "))
+groups={}; order=[]
+i=s
+while i<e:
+    m=re.match(r"### (\w\d+) (\S+) (.+?) — 착장 2벌",L[i]); assert m,L[i]
+    num,ch,mname=m.groups()
+    j=i+1
+    while j<e and not L[j].startswith("### "): j+=1
+    sub=L[i:j]
+    hs=[k for k,l in enumerate(sub) if l.startswith("#### ")]
+    for a,k in enumerate(hs):
+        end=hs[a+1] if a+1<len(hs) else len(sub)
+        body=sub[k:end]
+        while body and body[-1] in ("","---"): body.pop()
+        mm=re.match(r"#### \w\d+ 착장(\d) (.+?) → 받은 영상은 `(.+?)`",body[0]); assert mm,body[0]
+        k2,oname,res=mm.groups()
+        body[0]=f"#### {num} {mname} · {oname} → 폴더 `{num}` `{res}`"
+        key=(ch,oname)
+        if key not in groups: groups[key]=[]; order.append(key)
+        groups[key].append((num,body))
+    i=j
+out=[]
+for ch,oname in order:
+    items=groups[(ch,oname)]; nums="·".join(n for n,_ in items)
+    extra=" + 신발 다시 9개(D63)" if (ch,oname)==("다래","프릴 잠옷") else ""
+    out.append(f"### {ch} {oname} — {nums}{extra}")
+    note="Flow → **Agent 켜기** → 참고 그림은 이 묶음 모두 같음(한 번 끌어 넣고 영상만 바꿔 가며) → 넣을 영상(링크 눌러 받기) + 회색 상자. 받은 영상은 그 캐릭터 폴더에 아무 이름으로(기획이 동작 보고 각 폴더로 옮김)."
+    if ch=="다래": note+=" **입력은 꼬리 지운 판**(`_꼬리지움.mp4` — 기본 옷 치마 양옆 흰 꼬리를 지움)."
+    out+= [note,""]
+    for n,body in items: out+=body+["",""]
+    if extra:
+        out+=["**신발 다시 9개(D63, 사용자 12-14 '다 새로 만드는게 나을거 같고')** — 이미 앱에 있는 프릴 잠옷 동작 중 신발이 끈 달린 메리제인으로 나온 것. 받은 영상은 `다래/의상/프릴 잠옷 원피스/영상편집/결과3/`에 아무 이름으로. 폴더 `assets/다래/요청/D63_프릴잠옷_신발다시/`.",""]
+        for b in mkshoe.blocks: out+=[mkshoe.render(b,True),""]
+    out+=["---",""]
+L[s:e]=out
+# table rows
+t0=next(i for i,l in enumerate(L) if l.startswith("| D44-착장"))
+t1=next(i for i,l in enumerate(L) if l.startswith("| C58-착장"))
+rows=[]
+for ch,oname in order:
+    items=groups[(ch,oname)]; nm=" · ".join(f"{n} {re.match(r'#### \w\d+ (.+?) ·',b[0]).group(1)}" for n,b in items)
+    if (ch,oname)==("다래","프릴 잠옷"): nm+=" + **신발 다시 9개(D63)**"
+    rows.append(f"| {ch} {oname} | {ch} | {nm} | Flow Agent | 요청 |")
+L[t0:t1+1]=rows
+p.write_text("\n".join(L))
+print(len(order),[ (k,len(v)) for k,v in groups.items()])
