@@ -1,5 +1,5 @@
 {
-  "version": "0.72.1",
+  "version": "0.72.2",
   "tests": [
     "tests/test_affinity_motions.py",
     "tests/test_affinity_quests.py",
@@ -359,7 +359,7 @@
         "tests/test_card_menu.py",
         "tests/test_frame_below.py"
       ],
-      "reason": "다래 영상판 장 만들기 — 프릴 잠옷 8개 동작 꼬리 없는 판으로 다시 빌드, 서기→서기 대기 발 띠 잼이 첫·끝 장 2 저장 px 넘게 어긋나면 윗몸 기준 한 오프셋(body_fix — 프릴 기지개 −3, 12-09 QA 반려 수정) · 다래 하얀 오프숄더 영상판(WS_SRC, 깨기 배율 0.987·wake_slide·talk_fix — 12-10) · 오프숄더는 서기에서 나가는 동작 전부 윗몸 기준 오프셋(body_all·BODY_CHECK — 쓰다듬기·비눗방울·양 인형·놀람 첫 장, 12-10 QA 반려 수정) · 쓰다듬기 끝·깨기 끝 머리·윗몸을 서기에(end_scale·end_lift), 엎드려 깨기 첫 장을 자는 장에 겹침(sleepup_slide), 착지 연기 좌우 끝 옅게(smoke_fade), frames.json below(QA 12-10)"
+      "reason": "다래 영상판 장 만들기 — 프릴 잠옷 8개 동작 꼬리 없는 판으로 다시 빌드, 서기→서기 대기 발 띠 잼이 첫·끝 장 2 저장 px 넘게 어긋나면 윗몸 기준 한 오프셋(body_fix — 프릴 기지개 −3, 12-09 QA 반려 수정) · 다래 하얀 오프숄더 영상판(WS_SRC, 깨기 배율 0.987·wake_slide·talk_fix — 12-10) · 오프숄더는 서기에서 나가는 동작 전부 윗몸 기준 오프셋(body_all·BODY_CHECK — 쓰다듬기·비눗방울·양 인형·놀람 첫 장, 12-10 QA 반려 수정) · 쓰다듬기 끝·깨기 끝 머리·윗몸을 서기에(end_scale·end_lift), 엎드려 깨기 첫 장을 자는 장에 겹침(sleepup_slide), 착지 연기 좌우 끝 옅게(smoke_fade), frames.json below(QA 12-10) · 프릴 잠옷 9동작 신발 리본 슬리퍼로 다시 빌드(12-14)"
     },
     "scripts/build_berta_video.py": {
       "tests": [
