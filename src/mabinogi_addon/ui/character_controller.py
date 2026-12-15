@@ -180,6 +180,7 @@ class CharacterController(QObject):
         """펫 창을 켜야 하면 만들고, 아니면 닫는다."""
         want = (self.enabled and config.load_pet_on() and self.character is not None
                 and self.character.has_pet)
+        before = self.window
         if want and self.window is not None and self._window_for is not self.character:
             # 캐릭터 탭에서 다른 캐릭터를 고름 → 펫도 그 캐릭터로(창을 다시 만듦, 위치는 이어받음)
             self._last_pos = self.window.brain.pos
@@ -196,6 +197,19 @@ class CharacterController(QObject):
             self.window.stop()
             self.window.deleteLater()
             self.window = None
+        if self.window is not before:
+            self._window_replaced()
+
+    def _window_replaced(self) -> None:
+        """창이 새로 만들어지거나 닫힘 — 퀘스트 대화가 옛 창의 모션을 기다리던 중이면 멈춰 있지 않게(QA 12-15 반려):
+        새 창이 있으면 그 모션은 못 보여 줬으니 다음 말로, 창이 없으면 기다림만 풀고 남은 말은 다음 누름에."""
+        if not self.talk.motion_wait:
+            return
+        if self.window is not None:
+            self.talk.motion_done()
+        else:
+            self.talk.motion_wait = False
+        self._refresh_quest()
 
     def shutdown(self) -> None:
         if self.enabled and self._started:

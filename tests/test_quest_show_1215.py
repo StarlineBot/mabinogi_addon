@@ -229,3 +229,39 @@ def test_figure_press_during_quest_talk_is_bubble_press(app):
         assert got == [] and b._press is not None
     finally:
         w.close()
+
+
+# ---- 기다리는 중 창이 새로 만들어지거나 닫힘(QA 12-15 반려) ---------------------------------------------
+@pytest.mark.parametrize("how", ["remake", "close"])
+def test_window_change_during_motion_wait_does_not_freeze(app, cfg, monkeypatch, how):
+    from mabinogi_addon.ui import character_controller as cc
+    from tests.test_affinity_quests import _Window
+
+    ctrl, fake = _controller(monkeypatch, value=124, cleared=3)
+    try:
+        _ready(ctrl, fake)
+        for _ in range(3):
+            ctrl._on_events([("quest_click",)])
+        assert ctrl.talk.motion_wait and len(fake.said) == 2
+        new = _Window()
+        new.start = lambda: None
+        _ready(ctrl, new)
+        monkeypatch.setattr(ctrl, "_make_window", lambda: new)
+        monkeypatch.setattr(config, "load_pet_on", lambda: how == "remake")
+        ctrl._window_for = None
+        cc.CharacterController.sync_window(ctrl)     # 옷 갈아입기 = 창 다시 만듦 / 캐릭터 띄우기 끔 = 창 닫음
+        assert not ctrl.talk.motion_wait and not ctrl.talk.waiting()
+        if how == "remake":
+            assert ctrl.window is new and len(new.said) == 1          # 다음 말(③)은 새 창에
+        else:
+            assert ctrl.window is None
+            ctrl.window = new                                          # 다시 켬
+            ctrl._refresh_quest()
+            ctrl._on_events([("quest_click", "bubble")])               # 남은 말(③)부터
+            assert len(new.said) == 1
+        while ctrl.talk.busy():
+            ctrl._on_events([("quest_click", "bubble")])
+        assert ctrl.affinity.value == 125 and ctrl.affinity.event_seen
+    finally:
+        ctrl.window = None
+        ctrl.shutdown()
