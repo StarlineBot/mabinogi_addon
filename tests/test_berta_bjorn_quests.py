@@ -197,7 +197,12 @@ def test_starline_first_quest_then_50_75_open_and_stops_at_149():
     for day in range(6, 26):
         _days(a, 1, day)
         stages.append(a.stage)
-    assert {50, 75} <= set(stages) and a.value == 149 and a.stage == 75 and a.ceiling() == 149   # 150은 퀘스트 없어 막힘
+    # 12-15: 50·75·100 자유 → 124에서 '!'(125 이벤트) → 125 → 150은 퀘스트 없어 149에서 막힘(그대로)
+    assert {50, 75, 100} <= set(stages) and a.value == 124 and a.stage == 100 and quests.state(a, "Starline") == "event"
+    assert a.finish_event() and a.stage == 125
+    for day in range(26, 40):
+        _days(a, 1, day)
+    assert a.value == 149 and a.stage == 125 and a.ceiling() == 149
     assert quests.state(a, "Starline") is None and quests.of("Starline", 150) is None
     old = aff.Affinity.load({"rules": 2, "value": 49, "cleared": 1}, key="장난스러운 남성")   # 0.67.0에서 49에 멈춘 저장값
     old._roll("2026-12-08")

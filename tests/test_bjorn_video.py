@@ -26,7 +26,7 @@ def _image(path):
 
 EXPECTED = {   # 동작 → 원본 장 번호(기획 12-07 — B8 90장·B12 91장 판, B13 떨어지기 한 장 + 착지 16~68; 12-08 대기 B17·B18)
     **{p: range(0, 96, 2) for p in ("stand", "walk", "cross", "drag", "crouch", "rise", "pet", "petwarm", "alert",
-                                    "watch", "think", "handwarm", "holdsneeze", "breath")},
+                                    "watch", "think", "handwarm", "holdsneeze", "breath", "neck", "ahem")},   # 12-15 B61·B62
     "surprise": range(0, 90, 2), "stretch": range(0, 91, 2), "fall": (8,), "land": range(16, 69, 2),
 }
 TALK = {"base", "blink", "m1", "m2", "mid", "emph", "emph2", "end1", "end2"}
@@ -271,7 +271,7 @@ def test_idle_watch_and_think_join_stand(built):
     from mabinogi_addon.character import brain as br
 
     _bj, out, _meta = built
-    assert set(br.BJORN.idle_variants) == {"stretch", "watch", "think"}
+    assert set(br.BJORN.idle_variants) == {"stretch", "watch", "think", "neck", "ahem"}   # B61 목 풀기·B62 헛기침(12-15)
     anchors = json.loads((out / "anchors.json").read_text(encoding="utf-8"))
 
     def placed(name):   # 장 상자 아래 가운데 + anchors 오프셋으로 발을 한 자리에 맞춘 같은 캔버스의 알파
@@ -283,7 +283,7 @@ def test_idle_watch_and_think_join_stand(built):
         return canvas
 
     stand = placed("stand_0")
-    for prefix in ("watch", "think"):
+    for prefix in ("watch", "think", "neck", "ahem"):
         assert br.BJORN.next_map[prefix] == "stand" and br.BJORN.anims[prefix][2] is False
         frames = [placed(f"{prefix}_{i}") for i in EXPECTED[prefix]]
         near = float(np.median([np.abs(a - b).mean() for a, b in zip(frames, frames[1:])]))

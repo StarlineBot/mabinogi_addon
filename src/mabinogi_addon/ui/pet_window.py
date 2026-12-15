@@ -37,6 +37,7 @@ SCALE_CAP = 1.5              # 그리기 배율 상한(베르타 1.28 — 서 �
 WIN_H = round(brain_mod.FIGURE_H * MAX_SCALE) + BUBBLE_H + 40
 FOOT = 6                     # 창 아래에서 발 밑까지
 TELEPORT_DIR = paths.resource_dir() / "effects" / "teleport"   # 순간이동 효과(scripts/build_teleport_effect)
+EFFECTS_DIR = paths.resource_dir() / "effects"   # 모션 뒤 효과 묶음(Starline 한 손 마법 — scripts/build_magic_effect)
 BUBBLE_SECONDS = 4.5
 MORE_SECONDS = 30.0          # 여러 줄 대사(▼ — 누르면 다음 줄)는 이만큼 떠 있음(퀘스트 8절, 지나도 다음에 누르면 이어서)
 NOTE_PX = 11                 # 퀘스트 진행 글(말풍선 아래 작은 회색 글)
@@ -453,17 +454,20 @@ class PetWindow(QWidget):
                     continue
                 half = max(half, cx - rect.left(), rect.right() - cx)
                 up, down = max(up, foot_y - rect.top()), max(down, rect.bottom() - foot_y)
+        for rect in self._effect_rects():   # 뒤 효과(한 손 마법)가 모두 들어가게 — 캐릭터 왼쪽·위로 나감
+            half = max(half, cx - rect.left(), rect.right() - cx)
+            up, down = max(up, foot_y - rect.top()), max(down, rect.bottom() - foot_y)
         foot = max(base_foot, math.ceil(down) + 2)
         return max(base_w, math.ceil(2 * half) + 10), max(base_h, math.ceil(up) + 10 + foot), foot
 
     def _fit_big(self) -> None:
-        """BIG_STATES 동안만 창을 키우고 끝나면 평소 크기로 — 발 자리(brain.pos)는 그대로(_place가 새 크기로 옮김).
+        """BIG_STATES·뒤 효과 모션(한 손 마법) 동안만 창을 키우고 끝나면 평소 크기로 — 발 자리(brain.pos)는 그대로(_place가 새 크기로 옮김).
         창은 입력을 받지 않고(그림 위만 누름) 누름 판정도 서기 그림으로(_on_figure)라 클릭 자리는 그대로."""
-        want = self.brain.state in brain_mod.BIG_STATES
+        want = self.brain.state in brain_mod.BIG_STATES or (self.brain.state == "motion" and bool(self.brain.motion_fx))
         if want == self._is_big:
             return
-        if want and self._big is None:
-            self._big = self._big_size()
+        if want:
+            self._big = self._big_size()   # 열린 모션이 늘 수 있어(효과 모션) 키울 때마다 잼 — 장 수십 개라 가벼움
         w, h, foot = self._big if want else self._base_size
         self._is_big = want
         self._ww, self._wh, self._foot = w, h, foot
@@ -482,6 +486,73 @@ class PetWindow(QWidget):
             half, up = tp
             w, h = max(w, math.ceil(2 * half) + 10), max(h, math.ceil(up) + self._foot + 10)
         return w, h
+
+    # ---- 모션 뒤 효과(Starline 한 손 마법 — 기획 12-15 S59) -------------------------------------------
+    def _effect_rects(self) -> list[QRectF]:
+        """열린 효과 모션의 모든 장에서 효과가 차지할 자리(meta box — 캐릭터 틀 왼쪽 위 기준 저장 px)."""
+        from ..character import motions as motions_mod
+        out = []
+        for motion in self.brain.motions.values():
+            box = motions_mod.effect_meta(getattr(motion, "effect", "")).get("box") if getattr(motion, "effect", "") else None
+            if not box:
+                continue
+            for name in motion.names():
+                if name not in self.frames:
+                    continue
+                rect, f = self._rect(name), self._k() * self._scale_of(name)
+                out.append(QRectF(rect.left() + box[0] * f, rect.top() + box[1] * f,
+                                  (box[2] - box[0]) * f, (box[3] - box[1]) * f))
+        return out
+
+    def _effect_step(self, now: float) -> tuple[str, str, int, int, int] | None:
+        """(묶음, 효과, 효과 장, x, y) — 지금 뒤에 그릴 것, 없으면 None(효과 없는 장·모션)."""
+        fx = self.brain.effect_frame(now)
+        if fx is None:
+            return None
+        from ..character import motions as motions_mod
+        group = getattr(self.brain.motions.get(self.brain.motion_key), "effect", "")
+        steps = motions_mod.effect_meta(group).get("effects", {}).get(fx[0], [])
+        step = steps[fx[1]] if 0 <= fx[1] < len(steps) else None
+        if not group or not step:
+            return None
+        index, x, y = step
+        return group, fx[0], int(index), int(x), int(y)
+
+    def _effect_image(self, group: str, name: str, index: int, f: float) -> QImage | None:
+        """효과 장을 화면 크기로 한 번만 줄여 둠(효과 셋 × 약 20장 — 처음 틀 때 그 효과만)."""
+        cache = self.__dict__.setdefault("_fx_cache", {})
+        key = (group, name, index, round(f, 4))
+        if key in cache:
+            return cache[key]
+        image = None
+        path = EFFECTS_DIR / group / name / f"fx_{index:02d}.webp"
+        if path.is_file():
+            import cv2
+
+            from .. import image_io
+            data = image_io.imread(path, cv2.IMREAD_UNCHANGED)
+            if data is not None and data.ndim == 3 and data.shape[2] == 4:
+                h, w = data.shape[:2]
+                raw = QImage(data.data, w, h, w * 4, QImage.Format.Format_ARGB32).copy()
+                dpr = max(1.0, self.devicePixelRatioF())
+                image = raw.scaled(max(1, round(w * f * dpr)), max(1, round(h * f * dpr)), Qt.AspectRatioMode.IgnoreAspectRatio,
+                                   Qt.TransformationMode.SmoothTransformation)
+                image.setDevicePixelRatio(dpr)
+        cache[key] = image
+        return image
+
+    def _paint_effect(self, p: QPainter, now: float, name: str) -> None:
+        """효과를 캐릭터 **뒤**에(먼저 그림) — 캐릭터 그림과 같은 배율, 그 장 캐릭터 틀 왼쪽 위 + (x, y)."""
+        step = self._effect_step(now)
+        if step is None or name not in self.frames:
+            return
+        group, effect, index, x, y = step
+        rect, f = self._rect(name), self._k() * self._scale_of(name)
+        image = self._effect_image(group, effect, index, f)
+        if image is None:
+            return
+        dpr = image.devicePixelRatio()
+        p.drawImage(QRectF(rect.left() + x * f, rect.top() + y * f, image.width() / dpr, image.height() / dpr), image)
 
     # ---- 순간이동 '뿅'(기획 12-08 P2, 사용자 12-08 알파로) ---------------------------------------------
     def _tp_meta(self) -> dict | None:
@@ -748,7 +819,7 @@ class PetWindow(QWidget):
                  (egg.frame(now), round(egg.x), egg.facing_left, round(self.brain.pos[1]), round(egg.tilt(now)),
                   round(egg.height(now)))
                  if egg is not None and egg.visible else None,
-                 self._tp_key(now))
+                 self._tp_key(now), self.brain.motion_fx if self.brain.state == "motion" else "")
         if shown != self._shown or self.brain.zzz():
             self._shown = shown
             self.update()
@@ -1043,6 +1114,7 @@ class PetWindow(QWidget):
             self._sprite = QRectF()
             self._paint_teleport(p, now)
         elif image is not None:
+            self._paint_effect(p, now, name)   # 뒤 효과(한 손 마법)는 캐릭터보다 먼저
             lift = self.brain.float_offset(now)   # 레나 앉아 떠 있기(마법) — 그림·클릭 판정 같이 위로
             self._sprite = self._rect(name).translated(0, lift)
             for layer, opacity in self.layers(now):

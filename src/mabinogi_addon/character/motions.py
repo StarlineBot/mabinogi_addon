@@ -6,8 +6,10 @@
 """
 from __future__ import annotations
 
+import json
 import random
 from dataclasses import dataclass
+from functools import lru_cache
 
 FRAME = 0.3     # 한 장 시간(초)
 
@@ -25,6 +27,7 @@ class Motion:
     lift: tuple | None = None                       # 떠오르기(올림 px, 둥둥 ±px, 주기 초, 올라가는 장 수, 내려오는 장 수) — 키 190 기준
     lines: tuple[str, ...] = ()                     # 동작 말풍선(기획 12-14 ♥100·125·150) — 한 번 재생에 한 줄 무작위(녹음 없음)
     line_at: int = 0                                # 말풍선을 띄우는 장 번호(그 동작이 가장 잘 보이는 장)
+    effect: str = ""                                # 뒤에 그리는 효과 묶음(assets/effects/<이름> — Starline 한 손 마법, 기획 12-15)
 
     def names(self) -> tuple[str, ...]:
         return self.frames or tuple(f"{self.key}_{i}" for i in range(self.count))
@@ -102,7 +105,14 @@ MOTIONS: dict[str, tuple[Motion, ...]] = {
             Motion(150, "motion_mug", 40, None, frame=0.1, line_at=14,
                    lines=("후.. 따뜻해요.", "오늘은.. 조용한 휴일이네요.", "같이 한 잔.. 하실래요?"))),
     "Starline": (Motion(25, "motion_flame_shot", 30, None, hold=((9, 1.0),), frame=0.1),   # 영상판(11-27) 30장 0.1초
-                  Motion(75, "motion_hat_magic", 30, None, hold=((7, 1.0),), frame=0.1)),
+                  Motion(75, "motion_hat_magic", 30, None, hold=((7, 1.0),), frame=0.1),
+                  # ♥100·125(기획 12-15 S59·S60): 30장 0.1초 한 번(00·29 = 서기). 한 손 마법은 틀 때마다 효과 셋 중 하나를 캐릭터 뒤에
+                  Motion(100, "motion_hand_magic", 30, None, frame=0.1, line_at=12, effect="magic",
+                         lines=("너한테만 보여 주는 거야. 이 정도는 한 손으로~", "크크, 놀랐어? 이건 몸풀기야.",
+                                "쉿. 다른 애들한텐 비밀이다? 크크.")),
+                  Motion(125, "motion_carrot", 30, None, frame=0.1, line_at=12,
+                         lines=("당근? 치워. 토끼라고 다 좋아하는 줄 알아?", "누가 자꾸 당근을 주는 거야… 펑!",
+                                "이 얘기 퍼뜨리면 저주야. 크크."))),
 }
 
 
@@ -116,7 +126,24 @@ TITLES = {
     "motion_stamp": "도장", "motion_clock": "5분 시계", "motion_salute": "거수경례",
     "motion_heal_ball": "치유빛 공", "motion_burnt_cookie": "탄 쿠키", "motion_picnic_skip": "소풍 스킵",
     "motion_poem": "시집", "motion_violin": "바이올린", "motion_mug": "머그잔",
+    "motion_hand_magic": "한 손 마법", "motion_carrot": "당근",
 }
+
+
+@lru_cache(maxsize=None)
+def effect_meta(group: str) -> dict:
+    """뒤에 그리는 효과 묶음 meta.json(scripts/build_magic_effect) — 없거나 깨지면 {}(효과 없이 동작만)."""
+    from .. import paths
+    try:
+        data = json.loads((paths.resource_dir() / "effects" / group / "meta.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) and isinstance(data.get("effects"), dict) else {}
+
+
+def effect_variants(group: str) -> tuple[str, ...]:
+    """그 묶음에서 고를 효과 이름(정렬 — 같은 rng면 같은 효과)."""
+    return tuple(sorted(effect_meta(group).get("effects", {}))) if group else ()
 
 
 def title(m: Motion) -> str:

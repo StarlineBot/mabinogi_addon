@@ -18,7 +18,7 @@ NAMES = {
     "tidy2": "소매 팔찌 정돈", "nod": "꾸벅 졸다 깸", "fidget": "두 손 머뭇머뭇", "candy": "사탕 먹기", "spell": "마법 성공",
     "memo": "수첩 일정 체크", "papers": "서류 정리", "yawn": "하품 참기", "lookup": "하늘 올려다보기", "bird": "작은 새",
     "behind": "뒷짐 까딱", "wave": "손 흔들기", "hum": "콧노래 빙글", "sidesit": "옆으로 앉아 쉬기", "cross": "다리 꼬기",
-    "cross2": "다리 꼬기 2", "think": "생각 잠김",
+    "cross2": "다리 꼬기 2", "think": "생각 잠김", "neck": "목 풀기", "ahem": "헛기침",
     "whisper": "알에게 속삭이기", "lullaby": "자장가", "knit": "뜨개질", "babywave": "새끼 용에게 손 흔들기",
     "handwarm": "손난로 몰래", "holdsneeze": "재채기 참기", "breath": "입김 움츠리기", "eggpet": "앉아서 알 쓰다듬기",
     "walk": "걷기", "surprise": "깜짝 놀람", "pet": "쓰다듬기", "talk": "말하기", "talk_happy": "기쁘게 말하기", "talk_think": "생각하며 말하기",

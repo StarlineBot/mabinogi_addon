@@ -65,7 +65,7 @@ def test_hundred_level_outfits_and_lines_moved_to_150():
     for folder in ("Starline", "다래", "레나", "아리아", "이안", "시엘"):
         data = ln.read(paths.resource_dir() / "characters" / folder / "lines.json")
         stages = {line.stage for items in data.lines.values() for line in items}
-        assert (100 in stages) == (folder != "Starline")   # 12-14: 다섯 캐릭터는 ♥100·125 구간 대사가 새로 생김(Starline 그대로)
+        assert 100 in stages and 125 in stages   # 12-14 다섯 캐릭터·12-15 Starline: ♥100·125 구간 대사
         for situation in ln.QUEST_SITUATIONS:   # 25 퀘스트 대사는 모두에게
             assert any(line.stage == 25 for line in data.lines[situation]), (folder, situation)
 

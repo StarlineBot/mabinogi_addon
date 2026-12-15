@@ -161,7 +161,7 @@ def _talk_anims(sets) -> dict:
 DARE_TALK = (talk_set(),)
 ANIMS.update(_talk_anims(DARE_TALK))
 SITTING = ("crouch", "sit_drowsy", "sit_doze", "sit_half", "sit_notice") + SLEEPING
-STANDING = ("stand", "walk", "hairstroke", "watch", "flame", "laugh", "chin", "rampage", "tidy", "tidy2", "think", "stretch", "nod", "fidget", "candy", "spell", "memo", "papers", "yawn", "behind", "wave", "hum", "magic", "sneeze", "motion",
+STANDING = ("stand", "walk", "hairstroke", "watch", "flame", "laugh", "chin", "rampage", "tidy", "tidy2", "think", "neck", "ahem", "stretch", "nod", "fidget", "candy", "spell", "memo", "papers", "yawn", "behind", "wave", "hum", "magic", "sneeze", "motion",
             "lookup", "bird", "cross", "cross2",
             "whisper", "lullaby", "knit", "babywave", "handwarm", "holdsneeze", "breath", "rift")   # 서서 대기 동작(아리아 머리 쓰다듬기·이안 시계 보기)도 서 있는 것
 # 그 동작 동안만 펫 창을 키우는 동작(Starline 차원 균열 — 기획 12-11 S4, 균열이 키의 약 1.7배·발 밑 55px): 평소 창 크기·클릭 자리는
@@ -772,6 +772,8 @@ BJORN_ANIMS = {
     "stretch": (*_b("stretch", range(0, 92, 2)), False),  # B12 기지개(91장 판) — 팔짱과 번갈아 대기
     "watch": (*_b("watch", range(0, 96, 2)), False),     # B17 경계 살피기 — 대기(12-08)
     "think": (*_b("think", range(0, 96, 2)), False),     # B18 생각에 잠기기 — 대기(12-08)
+    "neck": (*_b("neck", range(0, 96, 2)), False),       # B61 목 풀기 — 대기(기획 12-15, 모든 호감도)
+    "ahem": (*_b("ahem", range(0, 96, 2)), False),       # B62 헛기침·자세 — 대기(기획 12-15, 모든 호감도)
     "handwarm": (*_b("handwarm", range(0, 96, 2)), False),       # B14 손난로 몰래(♥200 뒤 — warm_idle)
     "holdsneeze": (*_b("holdsneeze", range(0, 96, 2)), False),   # B15 재채기 참기(♥200 뒤)
     "breath": (*_b("breath", range(0, 96, 2)), False),           # B16 입김 움츠리기(♥200 뒤, 움찔할 때 발 뜸은 영상 그대로)
@@ -792,8 +794,11 @@ BJORN_ANIMS.update(_talk_anims(BJORN_TALK))
 BJORN = Profile(BJORN_ANIMS,
                 {"surprise": "stand", "alert": "stand", "land": "stand", "pet_in": "pet_loop", "pet_out": "stand",
                  "crouch": "sit_loop", "sit_notice": "sit_loop", "rise": "stand", "talk_end": "stand", "cross": "stand",
-                 "stretch": "stand", "watch": "stand", "think": "stand", "handwarm": "stand", "holdsneeze": "stand", "breath": "stand"},
-                ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="cross", idle_variants=("stretch", "watch", "think"),
+                 "stretch": "stand", "watch": "stand", "think": "stand", "handwarm": "stand", "holdsneeze": "stand", "breath": "stand",
+                 "neck": "stand", "ahem": "stand"},
+                ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="cross",
+                idle_variants=("stretch", "watch", "think", "neck", "ahem"),
+                idle_say={"neck": (16, "neck"), "ahem": (19, "ahem")},   # 목 풀기 32장·헛기침 38장(짝수 장 16·19번째, 기획 12-15)
                 idle_laps=(1, 1), walk_speed=BJORN_WALK_SPEED, talk_sets=BJORN_TALK, notice_holds=True,
                 scale=BJORN_V_SCALE, warm_anims=BJORN_PET_WARM, warm_idle=BJORN_WARM_IDLE)
 
@@ -874,6 +879,7 @@ class Brain:
     _motion_seq: tuple = ()                              # 지금 하는 모션 (프레임, 초) 순서
     _motion_loop: tuple | None = None                    # 반복 구간(시작, 한 바퀴 장 수, 뒤 장 수) — hurry(말풍선이 기다릴 때)
     motion_key: str | None = None
+    motion_fx: str = ""   # 이번 재생에 뒤에 그릴 효과(Starline 한 손 마법 — 틀 때마다 셋 중 하나, 기획 12-15)
     preview_key: str | None = None   # 제작자 '모션 보기'로 재생 중인 키(motion 상태로 장만 돌릴 때 — 알 숨김 판단에 씀)
     _queued_motion: str | None = None
     _float_since: float = 0.0                            # 앉아 떠 있기 시작(레나)
@@ -1184,12 +1190,24 @@ class Brain:
         self._motion_loop = (motion.loop[0], motion.loop[1] - motion.loop[0], motion.count - motion.loop[1]) if motion.loop else None
         self.motion_key, self.preview_key = key, None
         self._motion_quiet, self._motion_said = quiet, False
+        from .motions import effect_variants
+        variants = effect_variants(getattr(motion, "effect", ""))
+        self.motion_fx = self.rng.choice(variants) if variants else ""
         length = sum(d for _n, d in self._motion_seq)
         self._target = None
         self._next_walk = max(self._next_walk, now + length + 1.0)   # 끝까지 하고 걷기
         self._next_extra = max(self._next_extra, now + length + 1.0)
         self._go("motion", now)
         return True
+
+    def effect_frame(self, now: float) -> tuple[str, int] | None:
+        """지금 그릴 뒤 효과(효과 이름, 동작 장 번호) — 효과가 있는 모션을 하는 동안만."""
+        if self.state != "motion" or not self.motion_fx or not self.motion_key:
+            return None
+        name, prefix = self.frame(now), self.motion_key + "_"
+        if not name.startswith(prefix) or not name[len(prefix):].isdigit():
+            return None
+        return self.motion_fx, int(name[len(prefix):])
 
     def preview(self, key: str, now: float) -> bool:
         """제작자 '모션 보기'(기획 12-09 — character/motion_catalog 키): 지금 자리에서 그 동작을 한 번 보여 줌.
@@ -1252,6 +1270,7 @@ class Brain:
         self._motion_seq = seq
         self._motion_loop = None
         self.motion_key, self.preview_key = None, key
+        self.motion_fx = ""
         length = sum(d for _n, d in seq)
         self._next_walk = max(self._next_walk, now + length + 1.0)
         self._next_extra = max(self._next_extra, now + length + 1.0)

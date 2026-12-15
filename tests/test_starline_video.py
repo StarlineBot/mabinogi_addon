@@ -117,7 +117,7 @@ def test_talk_mouth_only_frames_keep_one_body():
 
 
 def test_motion_frames_thirty_and_hold():
-    flame, hat = mo.MOTIONS["Starline"]
+    flame, hat = mo.MOTIONS["Starline"][:2]
     assert (flame.count, flame.frame, flame.hold) == (30, 0.1, ((9, 1.0),))
     assert (hat.count, hat.frame, hat.hold) == (30, 0.1, ((7, 1.0),))
 

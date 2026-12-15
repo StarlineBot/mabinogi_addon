@@ -57,9 +57,11 @@ def test_tables_five_deep_and_starline_berta_bjorn_unchanged():
     for folder in FIVE:
         assert aff.stages_for(KEY[folder]) == DEEP and aff.free_for(KEY[folder]) == (75, 100)
         assert aff.event_for(KEY[folder]) == (125 if folder in EVENT else None)
-    assert aff.stages_for(KEY["Starline"]) == (0, 25, 50, 75, 150) and aff.free_for(KEY["Starline"]) == (50, 75)
+    # Starline(기획 12-15): 같은 구간·125 이벤트, 50도 자유(25 첫 퀘스트만), 150은 퀘스트 없어 149 멈춤
+    assert aff.stages_for(KEY["Starline"]) == DEEP and aff.free_for(KEY["Starline"]) == (50, 75, 100)
+    assert aff.event_for(KEY["Starline"]) == 125
     assert aff.stages_for("베르타") == (0, 50, 100, 200, 300) and aff.stages_for("비요른") == (0, 150, 200, 300)
-    assert aff.STAGES == (0, 25, 50, 75, 150) and aff.event_for(KEY["Starline"]) is None
+    assert aff.STAGES == (0, 25, 50, 75, 150) and aff.event_for("베르타") is None and aff.event_for("비요른") is None
     assert 125 in ln.STAGES   # 대사 구간 125(12-14)
 
 
@@ -124,7 +126,7 @@ def test_old_save_with_taken_150_quest_keeps_progress_and_quest_mark_first():
 
 
 def test_other_tables_round_trip_and_set_value():
-    for key in ("베르타", "비요른", KEY["Starline"]):
+    for key in ("베르타", "비요른"):
         a = aff.Affinity.load({"rules": 2, "value": 160, "cleared": 2}, key=key)
         again = aff.Affinity.load(a.to_dict(), key=key)
         assert again.cleared == a.cleared and again.value == a.value and not again.event_pending()
@@ -296,8 +298,9 @@ def test_memory_event_cell_for_125_motion():
     assert not any(m.stage == 150 and m.kind == "motion" for m in items)   # 150 모션 칸은 나중(그대로)
     aria = memories.memories("아리아", _load("아리아", {"rules": 2, "value": 125, "cleared": 3, "eventSeen": True}))
     assert next(m for m in aria if m.kind == "motion" and m.stage == 125).event   # 12-15 아리아·시엘도 이벤트 칸
-    assert not any(m.event for m in memories.memories(
-        "Starline", aff.Affinity.load({"rules": 2, "value": 150, "cleared": 4}, key=KEY["Starline"])))
+    star = memories.memories("Starline", _load("Starline", {"rules": 2, "value": 125, "cleared": 3, "eventSeen": True}))
+    assert next(m for m in star if m.kind == "motion" and m.stage == 125).event   # 12-15 Starline 당근
+    assert not any(m.event for m in memories.memories("비요른", aff.Affinity.load({"rules": 2, "value": 300}, key="비요른")))
 
 
 def test_arrange_150_keeps_125_open_and_event_seen():

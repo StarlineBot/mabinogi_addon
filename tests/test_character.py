@@ -1591,7 +1591,7 @@ def test_starline_lines_alerts_and_stage_lines():
     assert len(data.alerts) == 14 and {"투아림 부스트 발동 직전2.mp3", "파티 알림.mp3"} <= set(data.alerts)   # + Starline 인사2 말풍선(11-27)
     staged = [line for key, items in data.lines.items() for line in items if line.stage > 0
               and key not in QUEST_SITUATIONS]   # 퀘스트 대사(8절)는 따로
-    assert len(staged) == 24 and [line.stage for line in data.lines["stage_up"]] == [25, 50, 75, 150]
+    assert len(staged) == 37 and [line.stage for line in data.lines["stage_up"]] == [25, 50, 75, 100, 125, 150]   # ♥100·125 12줄 + 이벤트 1묶음(12-15)
     assert not [line for items in data.lines.values() for line in items if line.voice]   # 녹음 전 — 목소리 키 없음
 
 

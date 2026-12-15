@@ -37,7 +37,7 @@ def _head(frame):
 # ---- 그림 ------------------------------------------------------------------------------------
 @pytest.mark.parametrize("folder", list(FOLDERS))
 def test_base_motion_frames_exist_for_25_and_75_with_standing_head(folder):
-    assert [m.stage for m in mo.of(folder)] == ([25, 75, 100, 125, 150] if folder != "Starline" else [25, 75])   # 12-14·아리아·시엘 12-15
+    assert [m.stage for m in mo.of(folder)] == ([25, 75, 100, 125, 150] if folder != "Starline" else [25, 75, 100, 125])   # 12-14·12-15
     stand = _head(_read(CHARS / folder / f"{STAND.get(folder, 'stand_0')}.png"))
     for m in mo.of(folder):
         # ♥100·125·150(12-14)은 효과(꿈 구름·마법진·도장 등)가 머리 위를 지나감 — 서기와 이어지는 첫·끝 장만(가운데는 qa_frame_check)
@@ -303,7 +303,7 @@ def test_wreath_worn_frame_holds():
 def test_starline_pauses_before_flame_and_hat_trick():
     """사용자 11-27: 장난 불꽃은 손가락 총 겨눈 장, 모자 마술은 모자에 손 넣은 장에서 1.0초 쉬었다가 나옴. 영상판(11-27)은
     30장 0.1초 — 손가락 총 9번·모자에 손 넣기 7번. 순서 그대로."""
-    flame, hat = mo.MOTIONS["Starline"]
+    flame, hat = mo.MOTIONS["Starline"][:2]   # 25·75(♥100·125는 test_affinity_deep)
     for motion, held in ((flame, 9), (hat, 7)):
         seq = motion.sequence(random.Random(1))
         assert motion.count == 30 and [n for n, _d in seq] == list(motion.names())
