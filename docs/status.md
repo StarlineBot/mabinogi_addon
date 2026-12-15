@@ -6393,3 +6393,4 @@
 - 12-15 QA main 96a10612(작업 e1209a1f — 레나 drawScaleX 가로만, 균일 drawScale 되돌림) 통과: pet_window diff 확인(_frame_rect 폭·dx만, _scale_image 가로만, _on_figure x/y 따로), QA가 세 옷 모든 동작 머리 가로·세로 따로 다시 잼 — 그린 뒤 sx 0.994~1.005·sy 0.985~1.013(red spell_39 sy 1.020 원본 탓), run_release_checks 0.73.0 1303 passed·2 skipped. 새 0.73.0 verify-only 후보 run 49545266203(#449, 96a10612) 실행(12:57Z). 앞 후보 49535124500 버림.
 - 12-15 0.73.0 후보 run 49545266203 성공(attempt 1). 사용자 Windows 확인 대기.
 - 12-15 사용자 '배포해' → 0.73.0 publish-existing(candidate_run 49545266203) 요청 run 49552758643(13:36Z) 실행, 끝까지 감시.
+- 12-15 **0.73.0 게시 완료**: 요청 run 49552758643 성공 → Publish approved Windows candidate run 49553173600 성공(13:41Z). 태그 v0.73.0 → 96a10612(검증 SHA), version.json 0.73.0·size 509,232,084·sha256 22d12269…fcdb, 공개 exe 받아 크기·sha256 일치 확인. DEV·기획에 push 보류 끝 알림.
