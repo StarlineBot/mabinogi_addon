@@ -1,0 +1,83 @@
+"""모나 카드 그림·액자 만들기(사용자 12-15 '전신 그대로 확대해도 깨지는 부분 없으니 그대로 사용').
+사용: python mona_card.py <모나 폴더> <출력 폴더>
+- 카드: 모나_전신.png 회색 배경을 바깥에서 이어진 것 + 안쪽에 갇힌 큰 배경 덩어리까지 투명, 가장자리 반투명(배경색 빼기).
+  머리 꼭대기부터 허리까지 4:5(얼굴 가운데), 438×547, 위 24 저장 px 비움(비요른 카드와 같은 틀).
+- 액자: 카드_테두리.png(투명본)를 바깥 금선 사각형 35·76·1716·2258이 카드 224×280에 맞게, 2배 크기로 저장 + frame.json(x·y·w·h 논리 px)."""
+import sys, json
+from pathlib import Path
+import cv2, numpy as np
+from PIL import Image
+src, out = Path(sys.argv[1]), Path(sys.argv[2]); out.mkdir(parents=True, exist_ok=True)
+CARD_W, CARD_H, TOP_PAD = 224, 280, 24
+# ---- 카드
+im = np.array(Image.open(src / "모나_전신.png").convert("RGB")).astype(np.int32)
+H, W = im.shape[:2]
+border = np.concatenate([im[0], im[-1], im[:, 0], im[:, -1]])
+bgc = np.median(border, 0)
+diff = np.abs(im - bgc).max(2)
+near = (diff < 14).astype(np.uint8)
+n, lbl, st, _ = cv2.connectedComponentsWithStats(near, connectivity=4)
+edge_ids = set(np.unique(np.concatenate([lbl[0], lbl[-1], lbl[:, 0], lbl[:, -1]]))) - {0}
+bg = np.isin(lbl, list(edge_ids))
+holes = [i for i in range(1, n) if i not in edge_ids and st[i, cv2.CC_STAT_AREA] > 3000]
+bg |= np.isin(lbl, holes)
+# 머리카락 사이 작은 배경 틈(분홍빛이 조금 비친 것까지 차이 24 미만): 둘레의 75% 이상이 머리카락(어둡거나 분홍)인 덩어리만.
+# 얼굴·리본·흰 셔츠는 둘레가 살색·옷이라 남는다.
+lum = im.mean(2); sat = im.max(2) - im.min(2)
+hairish = (lum < 140) | (sat > 70)
+near3 = ((diff < 24) & ~bg).astype(np.uint8)
+n3, lbl3, st3, _ = cv2.connectedComponentsWithStats(near3, connectivity=4)
+RIBBON = (800, 580, 1050, 860)   # 전신 원본 px
+small = 0
+for i in range(1, n3):
+    x, y, w, h, area = st3[i]
+    if area < 30 or area > 20000:
+        continue
+    x0_, y0_ = max(x - 6, 0), max(y - 6, 0)
+    sl = np.s_[y0_:y + h + 6, x0_:x + w + 6]
+    m = lbl3[sl] == i
+    mu = m.astype(np.uint8)
+    # 둘레는 3~5px 바깥(경계의 흐린 띠 건너뛰고 실제 머리카락 색을 본다)
+    rg = cv2.dilate(mu, np.ones((11, 11), np.uint8)).astype(bool) & ~cv2.dilate(mu, np.ones((7, 7), np.uint8)).astype(bool)
+    mc = im[sl][m].mean(0)
+    if mc[0] - mc[2] > 12:            # 살빛(볼·손 밝은 곳)은 배경이 아니다
+        continue
+    if RIBBON[0] <= x + w / 2 <= RIBBON[2] and RIBBON[1] <= y + h / 2 <= RIBBON[3]:
+        continue                      # 가슴 흰 리본(둘레가 분홍 셔츠라 머리카락처럼 보임)은 지킨다
+    if np.mean(hairish[sl][rg]) > 0.75:
+        bg[sl] |= m; small += 1
+print("small gaps", small)
+print("bg", round(bg.mean(), 3), "holes", len(holes))
+alpha = np.where(bg, 0.0, 1.0)
+ring = cv2.dilate(bg.astype(np.uint8), np.ones((5, 5), np.uint8)).astype(bool) & ~bg
+soft = ring & (diff < 60)
+alpha[soft] = np.clip((diff[soft] - 14) / 46, 0, 1)
+rgb = im.astype(np.float32)
+a3 = alpha[..., None]
+un = np.where(a3 > 0.05, (rgb - (1 - a3) * bgc) / np.maximum(a3, 1e-3), rgb)
+rgba = np.dstack([np.clip(un, 0, 255), alpha * 255]).astype(np.uint8)
+cut = Image.fromarray(rgba, "RGBA")
+cut.save(out / "_전신_투명.png")
+A = np.array(cut.getchannel("A"))
+rows = np.nonzero(A.max(1) > 20)[0]; top = rows[0]
+ch = int(H * 0.42); cw = int(ch * 0.8)
+cols = np.nonzero(A[top: top + int(H * 0.10)].max(0) > 20)[0]
+cx = (cols[0] + cols[-1]) // 2
+x0 = cx - cw // 2
+card = Image.new("RGBA", (cw, ch))
+card.alpha_composite(cut.crop((max(x0, 0), top, min(x0 + cw, W), top + ch)), (max(-x0, 0), 0))
+card = card.resize((438, 547), Image.LANCZOS)
+final = Image.new("RGBA", card.size)
+final.alpha_composite(card.crop((0, 0, card.width, card.height - TOP_PAD)), (0, TOP_PAD))
+final.save(out / "card.png", optimize=True)
+# ---- 액자
+f = Image.open(src / "카드_테두리.png").convert("RGBA")
+oL, oT, oR, oB = 35, 76, 1716, 2258
+sx, sy = CARD_W / (oR - oL), CARD_H / (oB - oT)
+lw, lh = f.width * sx, f.height * sy
+fr = f.resize((round(lw * 2), round(lh * 2)), Image.LANCZOS)
+arr = np.array(fr); arr[..., :3][arr[..., 3] == 0] = 0
+Image.fromarray(arr).save(out / "frame.png", optimize=True)
+meta = {"x": round(-oL * sx, 1), "y": round(-oT * sy, 1), "w": round(lw, 1), "h": round(lh, 1)}
+(out / "frame.json").write_text(json.dumps(meta), encoding="utf-8")
+print(meta, final.size, fr.size)
