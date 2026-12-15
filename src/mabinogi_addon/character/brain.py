@@ -403,7 +403,7 @@ STARLINE = Profile(STARLINE_ANIMS,
                    idle_variants=("laugh", "chin", "rampage", "tidy", "tidy2", "rift"),
                    idle_laps=(1, 1),   # 대기 불꽃·웃음(새 영상 11-28)·턱괴기 셋 중 무작위
                    click_talks=True, walk_speed=STARLINE_WALK_SPEED, talk_sets=STARLINE_TALK, scale=STARLINE_SCALE,
-                   rare_extra="sneeze", rare_say=(22, "sneeze"), notice_holds=True, teleport=("gold", "float"),
+                   rare_extra="sneeze", rare_say=(22, "sneeze"), notice_holds=True, teleport=("gold", "fall"),
                    # 힘 폭주 대사(사용자 11-30): 0.07초/자 — 2번 장(0.2초)에서 시작하면 '라고'(19자 뒤)가 15번 장(표정 풀림 15~17)
                    idle_say={"rampage": (2, "rampage"), "rift": (2, "rift")},   # 차원 균열도 2번 장(손 들며 부르는 척, 12-11)
                    sit_settle=(STARLINE_SIT_DROP, 1.5))
@@ -908,7 +908,7 @@ class Brain:
     _next_tp: float = 0.0             # 다음 순간이동 시각(Profile.teleport — 0 = 아직 안 정함)
     _tp_dest: tuple[float, float] | None = None   # 순간이동 도착 자리(발)
     _tp_fx: tuple[float, float, float] | None = None   # 지금 효과 (시작 시각, 발 x, 발 y) — 캐릭터가 떨어져도 효과는 그 자리
-    _tp_fall: bool = False            # 순간이동 공중 등장으로 떨어지는 중(레나 — 착지 때 dropped 대사 없음)
+    _tp_fall: bool = False            # 순간이동 공중 등장으로 떨어지는 중(Starline·레나 — 착지 때 dropped 대사 없음)
     _smoke_dy: float = 0.0            # 착지 펑 뒤 서기로 발을 바닥에 붙인 만큼 — 연기는 착지 자리에 그대로(창이 위로 옮겨 그림)
     egg_pet_loop: tuple = EGG_PET_LOOP     # 앉아서 알 쓰다듬기 반복 구간(창이 세트 frames.json eggPetLoop로 넣음)
     grab_target: tuple[float, float] | None = None   # 끌기 잡는 자리(펫 발 기준 — 베르타 알 위, 창이 넣음)

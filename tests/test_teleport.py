@@ -72,7 +72,7 @@ def test_flow_star_mark_is_gone():
 
 
 def test_only_starline_and_lena_teleport_and_sheet_outfits_do_not():
-    assert br.STARLINE.teleport == ("gold", "float") and br.LENA.teleport == ("red", "fall")
+    assert br.STARLINE.teleport == ("gold", "fall") and br.LENA.teleport == ("red", "fall")
     others = [p for k, p in br.PROFILES.items() if k not in ("Starline", "레나")]
     assert all(p.teleport is None for p in others) and br.LENA_SHEET.teleport is None
     for state in br.TELEPORTING:
@@ -97,18 +97,27 @@ def test_ground_teleport_hides_at_brightest_frame_moves_then_shows():
     assert said == []                                                # 바닥에 나타나면 대사 없음
 
 
-def test_starline_air_floats_down_with_stand_picture_and_says_once():
+def test_starline_air_falls_with_fall_picture_and_says_once():
+    """QA 12-15 반려(사용자 실측): Starline 공중 등장도 레나처럼 떨어지기 → 착지 → 서기(서 있는 그림으로 내려오지 않음)."""
     b = _brain(br.STARLINE)
     t = 1.0
     _start(b, t, lift=150.0)
-    t, events = _run(b, t, t + br.TP_LEN + br.TP_SWAP_T + 0.1)
-    assert b.state == "tp_float" and b.pos[1] < FLOOR_Y and b.frame(t).startswith("stand_")
-    assert [e for e in events if e[0] == "say"] == [("say", "teleport_air")]
+    t, events = _run(b, t, t + br.TP_LEN + br.TP_SWAP_T + 0.05)
+    assert b.state == "fall" and b._tp_fall and b.pos[1] < FLOOR_Y
+    assert b.frame(t) == br.STARLINE.anims["fall"][0][0] and not b.frame(t).startswith("stand_")
+    t, more = _run(b, t, t + 0.1)
     fx = b.teleport_fx(t)
-    assert fx is not None and fx[2] < 0                              # 효과는 나타난 자리 그대로(내려온 발보다 위)
-    t, events = _run(b, t, t + 150.0 / br.TP_FLOAT_SPEED + 0.5)
-    assert b.state == "stand" and b.pos[1] == FLOOR_Y
-    assert all(e != ("say", "dropped") for e in events)
+    assert fx is not None and fx[2] < 0                              # 효과는 나타난 자리 그대로(떨어지는 발보다 위)
+    seen, end = [b.state], t + 5.0
+    while b.state != "stand" and t < end:
+        t, ev = _run(b, t, t + 0.05)
+        more += ev
+        if seen[-1] != b.state:
+            seen.append(b.state)
+    assert seen == ["fall", "land", "stand"]                          # 떨어지기 → 착지 → 서기
+    assert b.pos[1] == FLOOR_Y and not b._tp_fall
+    said = [e for e in events + more if e[0] == "say"]
+    assert said == [("say", "teleport_air")]                         # 착지 dropped 대사 없음
 
 
 def test_lena_air_falls_and_lands_without_dropped_line():
