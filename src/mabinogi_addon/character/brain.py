@@ -858,6 +858,7 @@ class Brain:
     _spans: tuple | None = None      # 빈 바닥(보이는 게임 화면을 뺀 x 구간) — None이면 바닥 전체
     quest_click: bool = False        # 누름 = 퀘스트(컨트롤러가 켜고 끔, 8절)
     quest_talking: bool = False      # 퀘스트 대화 중(남은 줄·완료 그림) — 누름은 다음 줄만, 클릭 반응 그림 없음(QA 12-04)
+    quest_motion: str | None = None  # 퀘스트 대화가 끝나기를 기다리는 모션(사용자 12-15) — 끝나면 ("quest_motion_done",)
     _press: tuple[float, float] | None = None
     _grab: tuple[float, float] = (0.0, 0.0)
     _dragging: bool = False
@@ -1367,7 +1368,22 @@ class Brain:
         events = self._tick(now, game_front, blocked)
         if self.egg is not None:
             self.egg.tick(now, self)
+        if self.quest_motion is not None and self._quest_motion_over():
+            self.quest_motion = None
+            events.append(("quest_motion_done",))
         return events
+
+    def _quest_motion_over(self) -> bool:
+        """기다리던 퀘스트 모션이 끝남 — 하는 중도, 말 끝에 하려고 미뤄 둔 것도 아님. 미뤘는데 말이 끝나 서지 못하고
+        (끌기·구석 등) 다른 상태가 되면 그 모션은 버리고 끝난 것으로."""
+        key = self.quest_motion
+        if self.state == "motion" and self.motion_key == key:
+            return False
+        if self._queued_motion == key:
+            if self.state in TALKING:
+                return False
+            self._queued_motion = None
+        return True
 
     def _tick(self, now: float, game_front: bool, blocked=()) -> list[tuple]:
         events: list[tuple] = []

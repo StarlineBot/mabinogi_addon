@@ -326,6 +326,16 @@ def cfg(tmp_path, monkeypatch):
     return path
 
 
+def play_out(ctrl, fake, limit: float = 30.0) -> None:
+    """퀘스트 대화가 기다리는 모션이 끝날 때까지 brain 시간을 흘려 사건을 컨트롤러에 넘김(사용자 12-15 — 끝까지 보여 주기)."""
+    t = ctrl._clock()
+    end = t + limit
+    while fake.brain.quest_motion is not None and t < end:
+        t += 0.05
+        ctrl._on_events(fake.brain.tick(t, False))
+    assert fake.brain.quest_motion is None
+
+
 def test_controller_event_click_plays_motion_and_opens_without_stage_up(app, cfg, monkeypatch):
     from tests.test_affinity_quests import _controller
     ctrl, fake = _controller(monkeypatch, value=124, cleared=3)
@@ -335,8 +345,9 @@ def test_controller_event_click_plays_motion_and_opens_without_stage_up(app, cfg
         assert fake.marks[-1] == "event" and fake.brain.quest_click
         for _ in range(2):
             ctrl._on_events([("quest_click",)])
-        ctrl._on_events([("quest_click",)])   # ② 뒤 → 모션(말풍선 없이) + ③
+        ctrl._on_events([("quest_click",)])   # ② 뒤 → 모션(말풍선 없이) — ③은 모션이 끝난 뒤(사용자 12-15)
         assert fake.brain.state == "motion" and fake.brain.motion_key == "motion_key_door" and fake.brain._motion_quiet
+        play_out(ctrl, fake)
         while ctrl.talk.busy():
             ctrl._on_events([("quest_click",)])
         assert ctrl.affinity.value == 125 and ctrl.affinity.event_seen

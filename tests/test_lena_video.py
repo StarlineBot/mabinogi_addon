@@ -276,7 +276,7 @@ def test_grimoire_two_parts_meet_at_one_head_size(outfit):
     from scripts.build_lena_video import head_ratio, head_silhouette
     folder = "레나" + (f"/outfits/{outfit}" if outfit else "")
     scale = json.loads((CHARS / folder / "frames.json").read_text(encoding="utf-8")).get("drawScale", {})
-    assert set(scale) == {f"motion_grimoire_{i}" for i in range(30, 40)}
+    assert {k for k in scale if k.startswith("motion_grimoire")} == {f"motion_grimoire_{i}" for i in range(30, 40)}
     made = {"stand_0": _read(folder, "stand_0")}
     names = [f"motion_grimoire_{i}" for i in range(60)]
     made.update({n: _read(folder, n) for n in names})
@@ -288,6 +288,74 @@ def test_grimoire_two_parts_meet_at_one_head_size(outfit):
     for part in (range(30), range(30, 60)):
         assert 0.99 <= float(np.median(width[part.start:part.stop])) <= 1.01, width
         assert 0.99 <= float(np.median([v for i, v in shape.items() if i in part])) <= 1.01, shape
+
+
+@pytest.mark.parametrize("outfit", ["", "lab", "red_dress"])
+def test_every_action_drawn_with_stand_head_size(outfit):
+    """원본 영상이 서기보다 머리가 ≈2~3.5% 크게 찍힌 동작(사용자 제보 12-15 '♥100 이후 모션 하면 서 있기로 돌아올 때 머리 크기가
+    바뀜', '레나 전체적으로 점검') — drawScale을 곱해 그린 모든 동작 첫·끝 장 머리가 서기 ±1.5%(QA SIFT 잼, 위 33% 흰 바탕 3배).
+    걷기 옆모습처럼 서기와 SIFT 짝이 모자란 장은 같은 영상 빨간 원피스 장을 거쳐 잼(옷끼리 같은 장 머리 0.3% 안).
+    서기와 이어지는 장(STAND_ENDS)은 배율로 발이 안 움직이고(앱 _frame_rect가 크기·기준점을 같이 곱함) 기준 장은 서기 발 자리 그대로."""
+    from scripts.build_dare_video import foot
+    from scripts.build_lena_video import HEAD_INLIERS, HEAD_MATCH, STAND_ENDS, sift_head
+    folder = "레나" + (f"/outfits/{outfit}" if outfit else "")
+    red = "레나/outfits/red_dress"
+    d = CHARS / folder
+    scale = json.loads((d / "frames.json").read_text(encoding="utf-8")).get("drawScale", {})
+    anchors = json.loads((d / "anchors.json").read_text(encoding="utf-8"))
+    stand = _read(folder, "stand_0")
+
+    def k_of(name, table=scale):
+        return table.get(name, table.get(name.rsplit("_", 1)[0], 1.0))
+
+    def head(name):   # 그 장 머리 ÷ 서기 머리(그리기 배율 전)
+        ratio, inliers = sift_head(stand, _read(folder, name))
+        if inliers >= HEAD_INLIERS:
+            return ratio
+        via, n1 = sift_head(_read(red, name), _read(folder, name))           # 같은 영상 빨간 원피스 장 → 이 옷 장
+        rs, n2 = sift_head(_read(red, "stand_0"), _read(red, name))          # 빨간 원피스 서기 → 그 장
+        st, n3 = sift_head(stand, _read(red, "stand_0"))                     # 이 옷 서기 → 빨간 원피스 서기
+        assert min(n1, n2, n3) >= HEAD_INLIERS, (name, n1, n2, n3)
+        return via * rs * st
+
+    def drawn_foot(name, image, k):
+        gap, fx = foot(image)
+        dx, dy = anchors.get(name, (0, 0))
+        return k * (dy - 1 - gap), k * (dx + fx)   # 발 밑 줄·가운데(창 아래 가운데 기준, 저장 px)
+
+    names = sorted({p.stem for p in d.glob("*.webp")} - {"card"})
+    by_prefix: dict = {}
+    for n in names:
+        a, b = n.rsplit("_", 1)
+        by_prefix.setdefault(a, []).append(int(b))
+    sy, sx = drawn_foot("stand_0", stand, 1.0)
+    bad, checked = [], 0
+    for prefix, idx in sorted(by_prefix.items()):
+        if prefix == "stand":
+            continue
+        assert prefix in HEAD_MATCH or prefix.startswith(("talk_", "motion_grimoire")), prefix   # 새 동작은 HEAD_MATCH에
+        ends = (min(idx), max(idx))
+        for i in sorted(set(ends)):
+            name = f"{prefix}_{i}"
+            if name == "land_7":   # 떨어지는 공중 자세(머리 거꾸로·기움) — 잴 짝 없음, 착지 끝 장(land_29)으로 잼
+                continue
+            k = k_of(name)
+            got = head(name) * k
+            checked += 1
+            # 마법서 덮기 부분(30~59)은 SIFT로 ≈1.013(연구실 끝 장 1.016)이나 머리 폭·실루엣 잼으론 0.99~1.01(이음 배율 테스트가
+            # 맡음 — 덮기 부분을 줄이면 그 잼 중앙값이 0.986으로 벗어남) → 마법서만 ±2%
+            if abs(got - 1) > (0.02 if prefix == "motion_grimoire" else 0.015):
+                bad.append((name, k, round(got, 4)))
+        for end in STAND_ENDS.get(prefix, (0, -1)) if prefix in HEAD_MATCH else ():
+            name = f"{prefix}_{ends[end]}"
+            image, k = _read(folder, name), k_of(name)
+            fy, fx = drawn_foot(name, image, k)
+            uy, ux = drawn_foot(name, image, 1.0)
+            assert abs(fy - uy) <= 1 and abs(fx - ux) <= 1, (name, fy, uy, fx, ux)   # 배율로 발이 안 움직임
+            if end == 0 and prefix not in ("walk", "drag"):   # 기준 장(anchors) — 서기 발 자리 그대로
+                assert abs(fy - sy) <= 1 and abs(fx - sx) <= 1, (name, fy, sy, fx, sx)
+    assert not bad, bad
+    assert checked >= 30, checked
 
 
 def test_scale_of_reads_frame_name_before_motion():

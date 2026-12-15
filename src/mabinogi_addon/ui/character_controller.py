@@ -492,6 +492,8 @@ class CharacterController(QObject):
                 self.voice.stop()
             elif kind == "quest_click":
                 self.quest_click(poke=len(event) < 2 or event[1] != "bubble")
+            elif kind == "quest_motion_done":   # 퀘스트 대화가 기다리던 모션이 끝남 → 다음 말(사용자 12-15)
+                self.talk.motion_done()
             elif kind == "egg_pet_done":
                 self._count_touch("egg_pet")   # 베르타 200 — 알 쓰다듬기 끝까지(하루 2번, 8-6절 — 호감도·첫 퀘스트엔 안 셈)
             elif kind == "egg_click":
@@ -574,26 +576,39 @@ class CharacterController(QObject):
             self._egg_stage_changed()
             self._apply_motions(self.window)
 
-    def talk_motion(self, stage: int) -> None:
-        """구간 오름 새 모션 한 번(말풍선 뒤 서 있으면)."""
+    def talk_motion(self, stage: int) -> str | None:
+        """구간 오름 새 모션 한 번(말풍선 뒤 서 있으면). 틀었거나 말 끝에 틀도록 미뤘으면 'wait' — 끝날 때까지 퀘스트 대화가 기다림."""
         if self.window is None:
-            return
+            return None
         new = [m.key for m in self._motions() if m.stage == stage]
         if new and new[0] in self.window.brain.motions:
-            self.window.brain.show_motion(new[0], self._clock())
+            brain = self.window.brain
+            brain.show_motion(new[0], self._clock())
+            return self._wait_motion(new[0])
+        return None
 
-    def talk_event_motion(self, stage: int) -> None:
+    def _wait_motion(self, key: str) -> str | None:
+        """그 모션을 하는 중이거나 미뤄 뒀으면 끝나기를 기다림(brain이 ('quest_motion_done',)을 냄)."""
+        brain = self.window.brain
+        if (brain.state == "motion" and brain.motion_key == key) or brain._queued_motion == key:
+            brain.quest_motion = key
+            return "wait"
+        return None
+
+    def talk_event_motion(self, stage: int) -> str | None:
         """♥125 이벤트 가운데 — 그 구간 모션 한 번(아직 안 열렸어도, 말풍선 없이). 입은 옷에 그림이 없거나 구석·끌기 중이면 말풍선만.
-        이어지는 말풍선(③)은 창이 동작이 끝날 때까지 미룸(talk_waits)."""
+        틀었으면 'wait' — 이어지는 말풍선(③)은 모션이 끝난 뒤(사용자 12-15)."""
         if self.window is None:
-            return
+            return None
         spec = next((m for m in self._motions() if m.stage == stage), None)
         frames = getattr(self.window, "frames", {})
         if spec is None or not all(n in frames for n in spec.names()):
-            return
+            return None
         brain = self.window.brain
         brain.motions = {**brain.motions, spec.key: spec}
-        brain.play_motion(spec.key, self._clock(), quiet=True, cut_talk=True)
+        if brain.play_motion(spec.key, self._clock(), quiet=True, cut_talk=True):
+            return self._wait_motion(spec.key)
+        return None
 
     def talk_refresh(self) -> None:
         self._refresh_quest()
@@ -614,6 +629,8 @@ class CharacterController(QObject):
         window.set_mark(None if busy else state)
         window.brain.quest_click = busy or state is not None
         window.brain.quest_talking = busy
+        if not self.talk.motion_wait:
+            window.brain.quest_motion = None
 
     def _quest(self):
         return self.talk.quest()
@@ -679,8 +696,8 @@ class CharacterController(QObject):
     def quest_click(self, poke: bool = True) -> None:
         """! → 받기 + quest_offer(여러 줄) · 회색 ? → quest_progress · 노란 ? → 끝내기(고마워 → 구간 오름) · 남은 줄 → 다음 줄.
         poke=False — 말풍선을 눌러 넘김(캐릭터를 찌른 게 아니라 '찔러 보기'·행동 점수 없음, QA 12-04)."""
-        if self.affinity is None or self.window is None or self.talk.picture is not None:
-            return
+        if self.affinity is None or self.window is None or self.talk.waiting():
+            return   # 그림·모션을 끝까지 보여 주는 중 — 누름은 아무 일 없음(사용자 12-15)
         now = self._clock()
         before = self.affinity.to_dict()
         if poke:

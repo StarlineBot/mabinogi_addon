@@ -266,7 +266,7 @@ def test_controller_dare_50_claim_outfit_picture_then_rest(app, cfg, monkeypatch
         ctrl.shutdown()
 
 
-def test_picture_closes_on_click_and_fades(app):
+def test_picture_ignores_click_and_fades_after_3s(app):
     from PySide6.QtCore import QRect
     from PySide6.QtGui import QPixmap
 
@@ -282,10 +282,18 @@ def test_picture_closes_on_click_and_fades(app):
     assert 0 < picture.opacity() < 1
     clock[0] = 1.0
     assert picture.opacity() == 1.0
-    picture.close_now()
-    clock[0] = 1.2
+    from PySide6.QtCore import QEvent, QPointF, Qt
+    from PySide6.QtGui import QMouseEvent
+    for kind in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonRelease):   # 누름으로는 닫히지 않음(사용자 12-15)
+        pos = QPointF(800, 450)
+        picture.event(QMouseEvent(kind, pos, pos, Qt.MouseButton.LeftButton, Qt.MouseButton.LeftButton,
+                                  Qt.KeyboardModifier.NoModifier))
+    clock[0] = 2.9
+    picture.step()
+    assert picture.opacity() == 1.0 and not picture.finished() and closed == []
+    clock[0] = 3.2
     assert 0 < picture.opacity() < 1 and not picture.finished()
-    clock[0] = 1.4
+    clock[0] = 3.0 + 0.36
     picture.step()
     assert closed == [1] and not picture.isVisible()
 

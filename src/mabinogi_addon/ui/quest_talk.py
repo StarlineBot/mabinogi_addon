@@ -6,8 +6,10 @@
     talk_claimed(stage)  # 구간이 오름(펫: 모션 목록 다시 — 구간 오름 말은 이 흐름이 순서대로 함)
     talk_motion(stage)   # 구간 오름 새 모션 한 번     talk_refresh()  # 표시(! ?) 다시
     talk_event_motion(stage)  # ♥125 이벤트 가운데 그 구간 모션 한 번(말풍선 없이 — 없거나 못 하면 말풍선만)
+    (두 모션 함수는 모션을 틀었거나 말 끝에 틀도록 미뤘으면 'wait' — 모션이 끝나면 host가 motion_done()을 부름)
 ♥125 이벤트(기획 12-14): '!' 누름 → 이벤트 말풍선 ①② → 모션 한 번 → ③④ → 구간 열림(구간 오름 말 대신). 추억 칸에서 다시 보기.
-남은 것(self.queue)은 줄(Line)과 끼워 둔 일(함수 — 'wait'를 돌려주면 그림 창이 닫힐 때까지 멈춤).
+남은 것(self.queue)은 줄(Line)과 끼워 둔 일(함수 — 'wait'를 돌려주면 그림 창이 닫히거나 모션이 끝날 때까지 멈춤).
+보여 주는 것(그림·구간 모션·이벤트 모션)은 끝까지 나온 뒤에 다음으로 — 기다리는 동안 누름은 아무 일 없음(사용자 12-15).
 """
 from __future__ import annotations
 
@@ -24,10 +26,15 @@ class QuestTalk:
         self.queue: list = []
         self.note = ""
         self.picture = None   # 완료 그림 창(떠 있는 동안 누름은 무시)
+        self.motion_wait = False   # 구간·이벤트 모션이 끝나기를 기다림(그동안 누름은 무시, 사용자 12-15)
 
     # ---- 상태 ----
     def busy(self) -> bool:
-        return bool(self.queue) or self.picture is not None
+        return bool(self.queue) or self.picture is not None or self.motion_wait
+
+    def waiting(self) -> bool:
+        """그림·모션이 끝나기를 기다리는 중(누름은 아무 일 없음)."""
+        return self.picture is not None or self.motion_wait
 
     def state(self) -> str | None:
         return quests.state(self.host.talk_affinity(), self.host.talk_folder())
@@ -40,12 +47,12 @@ class QuestTalk:
         return quests.progress_text(self.host.talk_affinity(), self.host.talk_folder(), self.host.talk_name())
 
     def reset(self) -> None:
-        self.queue, self.note = [], ""
+        self.queue, self.note, self.motion_wait = [], "", False
 
     # ---- 누름 ----
     def click(self) -> bool:
         """! → 받기 + quest_offer · 회색 ? → quest_progress · 노란 ? → 끝내기 · 남은 줄 → 다음 줄. 퀘스트 대화를 했으면 True."""
-        if self.picture is not None:
+        if self.waiting():
             return True
         if self.queue:
             self.advance()
@@ -80,7 +87,7 @@ class QuestTalk:
             up = picker.stage_up(quest.stage)
             if up is not None:
                 items.append(up)
-        items.append(lambda stage=quest.stage: self.host.talk_motion(stage))
+        items.append(lambda stage=quest.stage: self._motion(self.host.talk_motion, stage))
         self.queue, self.note = items, ""
         self.advance()
 
@@ -103,7 +110,7 @@ class QuestTalk:
         if stage is None or picker is None or self.picture is not None:
             return False
         items: list = self._lines(picker.quest(EVENT_SITUATION, stage))
-        items.insert(min(2, len(items)), lambda s=stage: self.host.talk_event_motion(s))
+        items.insert(min(2, len(items)), lambda s=stage: self._motion(self.host.talk_event_motion, s))
         if not replay:
             items.append(self._finish_event)
         self.queue, self.note = items, ""
@@ -122,6 +129,21 @@ class QuestTalk:
             return
         self.host.talk_claimed(affinity.event)   # 구간 오름 말·새 모션은 이벤트가 대신 — 저장 때 따로 안 하게 먼저 맞춤
         self.host.talk_save()
+
+    # ---- 모션 기다리기(사용자 12-15 '모션이 나오기 전에 다음 대화로 넘어감') ----
+    def _motion(self, play, stage) -> str | None:
+        """모션을 틀게 함 — 틀었거나 미뤘으면(host가 'wait') 끝날 때까지 멈춤, 못 틀면 바로 다음."""
+        if play(stage) == "wait":
+            self.motion_wait = True
+            return "wait"
+        return None
+
+    def motion_done(self) -> None:
+        """기다리던 모션이 끝남(끌기·구석 등으로 끊기거나 끝내 못 틀게 된 때도) → 이어서."""
+        if not self.motion_wait:
+            return
+        self.motion_wait = False
+        self.advance()
 
     @staticmethod
     def _lines(line) -> list:

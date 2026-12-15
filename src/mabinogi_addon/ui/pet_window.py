@@ -1324,9 +1324,12 @@ class PetWindow(QWidget):
                 and self.marks.kind is not None and not self._bubble):
             self.events.emit([("quest_click",)])   # 머리 위 ! ?를 눌러도 캐릭터를 누른 것과 같이(퀘스트)
             return
-        if (event.button() == Qt.MouseButton.LeftButton and self._bubble and self.brain.quest_talking
-                and self._bubble_rect.contains(event.position())):
-            self.events.emit([("quest_click", "bubble")])   # 퀘스트 대화 중 말풍선 누름 → 다음 줄(클릭 모션·찔러 보기 없음, 12-04)
+        if (event.button() == Qt.MouseButton.LeftButton and self.brain.quest_talking
+                and ((self._bubble and (self._bubble_rect.contains(event.position()) or self._on_figure(event.position())))
+                     or (self.brain.quest_motion is not None and self._on_figure(event.position())))):
+            # 퀘스트 대화 중 말풍선·캐릭터 누름 → 다음 줄(클릭 모션·찔러 보기·끌기 없음, 12-04·사용자 12-15). 보여 주는 모션을
+            # 기다리는 동안은 컨트롤러가 아무 일 없이 받음
+            self.events.emit([("quest_click", "bubble")])
             return
         if event.button() == Qt.MouseButton.LeftButton and not self._on_figure(event.position()) \
                 and self._on_egg(event.position()):

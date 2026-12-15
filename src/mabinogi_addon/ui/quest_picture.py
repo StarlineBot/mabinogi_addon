@@ -1,7 +1,7 @@
 """퀘스트 완료 그림 — 화면 가운데 3초(기획 12-03 — docs/pet-game-awareness-spec.md 8-1절).
 
 화면 전체를 덮는 투명 창: 뒤 45% 어둡게 + 가운데 그림(화면 가로 60%, 둥근 모서리 14·흰 테두리 2px). 나타남·사라짐은
-은은하게(0.35초), 누르면 바로 닫힘. 닫히면 closed 신호(컨트롤러가 남은 대사를 이어 말함). 포커스는 뺏지 않는다.
+은은하게(0.35초). 누름으로는 닫히지 않음 — 3초 + 사라짐까지 다 보임(사용자 12-15 '충분히 나오게끔'). 닫히면 closed 신호(컨트롤러가 남은 대사를 이어 말함). 포커스는 뺏지 않는다.
 """
 from __future__ import annotations
 
@@ -28,7 +28,6 @@ class QuestPicture(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         from . import overlay_capture
         overlay_capture.watch(self)  # 판독 캡처에서 빼기(게임 위 가운데에 떠도 버프 판독이 그림을 읽지 않게)
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
         import time
         self._clock = clock or time.monotonic
         self.pixmap = pixmap
@@ -47,7 +46,7 @@ class QuestPicture(QWidget):
         self._timer.start()
 
     def close_now(self) -> None:
-        """누름 — 바로 사라지기 시작."""
+        """바로 사라지기 시작(누름으로는 부르지 않음 — 닫기·정리용)."""
         if self._closing_at is None:
             self._closing_at = self._clock()
 
@@ -111,5 +110,4 @@ class QuestPicture(QWidget):
         p.end()
 
     def mouseReleaseEvent(self, event) -> None:  # noqa: N802
-        if event.button() == Qt.MouseButton.LeftButton:
-            self.close_now()
+        event.accept()   # 누름은 받기만 하고 무시(뒤로 새지 않게) — 끝까지 보여 줌
