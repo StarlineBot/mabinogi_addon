@@ -291,78 +291,180 @@ def test_grimoire_two_parts_meet_at_one_head_size(outfit):
 
 
 @pytest.mark.parametrize("outfit", ["", "lab", "red_dress"])
-def test_every_action_drawn_with_stand_head_size(outfit):
-    """원본 영상이 서기보다 머리가 ≈2~3.5% 크게 찍힌 동작(사용자 제보 12-15 '♥100 이후 모션 하면 서 있기로 돌아올 때 머리 크기가
-    바뀜', '레나 전체적으로 점검') — drawScale을 곱해 그린 모든 동작 첫·끝 장 머리가 서기 ±1.5%(QA SIFT 잼, 위 33% 흰 바탕 3배).
-    걷기 옆모습처럼 서기와 SIFT 짝이 모자란 장은 같은 영상 빨간 원피스 장을 거쳐 잼(옷끼리 같은 장 머리 0.3% 안).
-    서기와 이어지는 장(STAND_ENDS)은 배율로 발이 안 움직이고(앱 _frame_rect가 크기·기준점을 같이 곱함) 기준 장은 서기 발 자리 그대로."""
+def test_every_action_drawn_with_stand_head_shape(outfit):
+    """원본 영상이 서기보다 머리가 가로로만 ≈3~3.8% 넓게 찍힌 동작(사용자 제보 12-15 '♥100 이후 모션 하면 서 있기로 돌아올 때 머리
+    크기가 바뀜' → 같은 배율로 줄이니 '위아래로 길어짐') — drawScale × drawScaleX(가로만)로 그린 모든 동작 첫·끝 장 머리 가로·세로
+    (SIFT 아핀, 위 33% 흰 바탕 3배)가 서기 ±1.5%, 서기와 이어지는 장(STAND_ENDS)은 키(머리끝~발)도 서기 ±1.5%·배율로 발이 안 움직이고
+    기준 장은 서기 발 자리 그대로(앱 _frame_rect: 폭·가로 기준점만 drawScaleX).
+    걷기(옆모습)는 서기와 SIFT 짝이 모자라 잴 수 없음(가로 폭도 옆모습이라 앞모습 서기와 비교 안 됨) — 그대로(drawScaleX 없음)."""
     from scripts.build_dare_video import foot
-    from scripts.build_lena_video import HEAD_INLIERS, HEAD_MATCH, STAND_ENDS, sift_head
+    from scripts.build_lena_video import (
+        HEAD_INLIERS,
+        HEAD_MATCH,
+        STAND_ENDS,
+        sift_affine,
+    )
     folder = "레나" + (f"/outfits/{outfit}" if outfit else "")
-    red = "레나/outfits/red_dress"
     d = CHARS / folder
-    scale = json.loads((d / "frames.json").read_text(encoding="utf-8")).get("drawScale", {})
+    meta = json.loads((d / "frames.json").read_text(encoding="utf-8"))
+    scale, scale_x = meta.get("drawScale", {}), meta.get("drawScaleX", {})
+    assert not {k for k in scale if not k.startswith("motion_grimoire_")}, scale   # 전체 배율은 마법서 이음뿐(키 그대로)
     anchors = json.loads((d / "anchors.json").read_text(encoding="utf-8"))
     stand = _read(folder, "stand_0")
+    stand_h = _alpha_h(stand)
 
-    def k_of(name, table=scale):
+    def k_of(table, name):
         return table.get(name, table.get(name.rsplit("_", 1)[0], 1.0))
 
-    def head(name):   # 그 장 머리 ÷ 서기 머리(그리기 배율 전)
-        ratio, inliers = sift_head(stand, _read(folder, name))
-        if inliers >= HEAD_INLIERS:
-            return ratio
-        via, n1 = sift_head(_read(red, name), _read(folder, name))           # 같은 영상 빨간 원피스 장 → 이 옷 장
-        rs, n2 = sift_head(_read(red, "stand_0"), _read(red, name))          # 빨간 원피스 서기 → 그 장
-        st, n3 = sift_head(stand, _read(red, "stand_0"))                     # 이 옷 서기 → 빨간 원피스 서기
-        assert min(n1, n2, n3) >= HEAD_INLIERS, (name, n1, n2, n3)
-        return via * rs * st
+    def drawn(name):
+        image = _read(folder, name)
+        k, kx = k_of(scale, name), k_of(scale_x, name)
+        return image, k, kx, cv2.resize(image, None, fx=k * kx, fy=k, interpolation=cv2.INTER_AREA)
 
-    def drawn_foot(name, image, k):
+    def drawn_foot(name, image, k, kx):
         gap, fx = foot(image)
         dx, dy = anchors.get(name, (0, 0))
-        return k * (dy - 1 - gap), k * (dx + fx)   # 발 밑 줄·가운데(창 아래 가운데 기준, 저장 px)
+        return k * (dy - 1 - gap), k * kx * (dx + fx)   # 발 밑 줄·가운데(창 아래 가운데 기준, 저장 px)
 
-    names = sorted({p.stem for p in d.glob("*.webp")} - {"card"})
     by_prefix: dict = {}
-    for n in names:
-        a, b = n.rsplit("_", 1)
-        by_prefix.setdefault(a, []).append(int(b))
-    sy, sx = drawn_foot("stand_0", stand, 1.0)
+    for path in d.glob("*.webp"):
+        a, b = path.stem.rsplit("_", 1)
+        if b.isdigit():
+            by_prefix.setdefault(a, []).append(int(b))
+    sy0, sx0 = drawn_foot("stand_0", stand, 1.0, 1.0)
     bad, checked = [], 0
     for prefix, idx in sorted(by_prefix.items()):
         if prefix == "stand":
             continue
         assert prefix in HEAD_MATCH or prefix.startswith(("talk_", "motion_grimoire")), prefix   # 새 동작은 HEAD_MATCH에
-        ends = (min(idx), max(idx))
-        for i in sorted(set(ends)):
-            name = f"{prefix}_{i}"
-            if name == "land_7":   # 떨어지는 공중 자세(머리 거꾸로·기움) — 잴 짝 없음, 착지 끝 장(land_29)으로 잼
+        idx = sorted(idx)
+        ends = (idx[0], idx[-1])
+        for near in (idx[:3], idx[-3:]):   # 첫·끝 장(+ 옆 두 장 중앙값 — 장 하나 아핀은 축마다 ±1% 흔들림)
+            name = f"{prefix}_{near[0] if near[0] == ends[0] else near[-1]}"
+            if prefix == "walk" or name == "land_7":   # 옆모습 걷기·떨어지는 공중 자세 — 잴 짝 없음(착지 끝 장 land_29로 잼)
                 continue
-            k = k_of(name)
-            got = head(name) * k
+            got = []
+            for i in near:
+                _image, _k, kx, out = drawn(f"{prefix}_{i}")
+                sx, sy, inliers = sift_affine(stand, out)
+                if inliers >= HEAD_INLIERS:
+                    got.append((sx, sy))
+            assert got, name
+            sx, sy = (float(np.median([g[j] for g in got])) for j in (0, 1))
             checked += 1
-            # 마법서 덮기 부분(30~59)은 SIFT로 ≈1.013(연구실 끝 장 1.016)이나 머리 폭·실루엣 잼으론 0.99~1.01(이음 배율 테스트가
-            # 맡음 — 덮기 부분을 줄이면 그 잼 중앙값이 0.986으로 벗어남) → 마법서만 ±2%
-            if abs(got - 1) > (0.02 if prefix == "motion_grimoire" else 0.015):
-                bad.append((name, k, round(got, 4)))
+            # 가로(drawScaleX가 고치는 축)는 ±1.5%. 말하기(0.982~0.985)·마법서(덮기 부분 ≈1.013)는 그대로 두는 동작이라 ±2%.
+            # 세로는 drawScaleX가 안 건드림 — 원본 세로 차(빨간 원피스 마법 성공 1.01~1.02, 끌려 매달린 끝 장 0.98~0.99)째 ±2%
+            lim_x = 0.02 if prefix.startswith(("talk_", "motion_grimoire")) else 0.015
+            if abs(sx - 1) > lim_x or abs(sy - 1) > 0.02:
+                bad.append((name, kx, round(sx, 4), round(sy, 4)))
         for end in STAND_ENDS.get(prefix, (0, -1)) if prefix in HEAD_MATCH else ():
             name = f"{prefix}_{ends[end]}"
-            image, k = _read(folder, name), k_of(name)
-            fy, fx = drawn_foot(name, image, k)
-            uy, ux = drawn_foot(name, image, 1.0)
+            image, k, kx, out = drawn(name)
+            assert abs(_alpha_h(out) / stand_h - 1) <= 0.015, (name, _alpha_h(out), stand_h)   # 키 그대로
+            fy, fx = drawn_foot(name, image, k, kx)
+            uy, ux = drawn_foot(name, image, 1.0, 1.0)
             assert abs(fy - uy) <= 1 and abs(fx - ux) <= 1, (name, fy, uy, fx, ux)   # 배율로 발이 안 움직임
-            if end == 0 and prefix not in ("walk", "drag"):   # 기준 장(anchors) — 서기 발 자리 그대로
-                assert abs(fy - sy) <= 1 and abs(fx - sx) <= 1, (name, fy, sy, fx, sx)
+            if end == 0 and prefix != "drag":   # 기준 장(anchors) — 서기 발 자리 그대로
+                assert abs(fy - sy0) <= 1 and abs(fx - sx0) <= 1, (name, fy, sy0, fx, sx0)
     assert not bad, bad
     assert checked >= 30, checked
 
 
+def test_draw_scale_x_changes_width_only():
+    """drawScaleX(가로만 배율): 그리는 자리 폭·가로 기준점만 줄고 키·위·발 줄·발 가운데(기준점 0이면)는 그대로,
+    누름 판정(_on_figure)은 줄인 그림 그대로 몸 위에서 맞음."""
+    from types import SimpleNamespace
+
+    from mabinogi_addon.ui import pet_window as pw
+    me = SimpleNamespace(_k=lambda: 0.5, _ww=400.0, _wh=500.0, _foot=10.0)
+    base = pw.PetWindow._frame_rect(me, None, (300, 400, "6,-4"), 1.0, 1.0)
+    thin = pw.PetWindow._frame_rect(me, None, (300, 400, "6,-4"), 1.0, 0.96)
+    assert (thin.top(), thin.bottom(), thin.height()) == (base.top(), base.bottom(), base.height())
+    assert thin.width() == pytest.approx(base.width() * 0.96)
+    assert thin.center().x() - 200 == pytest.approx((base.center().x() - 200) * 0.96)   # 가로 기준점도 같은 배율 — 발 가운데 그대로
+    assert pw.PetWindow._scale_x_of(SimpleNamespace(frames=SimpleNamespace(draw_scale_x={"magic": 0.97})), "magic_3") == 0.97
+
+    _app()
+    frames = pw.load_frames("레나", LB)
+    kx = frames.draw_scale_x["magic"]
+    assert kx < 0.98
+    w = pw.PetWindow(br.Brain(br.Floor(0, 1600, 700), profile=LB), frames, "#5B6BC9")
+    try:
+        w.brain.frame = lambda _now: "magic_0"
+        w._sprite = w._rect("magic_0")
+        image = w._image("magic_0")
+        assert image.width() / w._sprite.width() == pytest.approx(image.height() / w._sprite.height(), rel=0.02)   # 화면용 장도 가로만 줄임
+        assert w._sprite.height() == pytest.approx(408 * w._k(), abs=1) and w._sprite.width() == pytest.approx(301 * w._k() * kx, abs=1)
+        alpha = _read("레나", "magic_0")[..., 3] > 200
+        ys, xs = np.nonzero(alpha)
+        cy, cx = float(np.median(ys)), float(np.median(xs))   # 몸 가운데(저장 px)
+        k = w._k()
+        from PySide6.QtCore import QPointF
+        hit = QPointF(w._sprite.left() + cx * k * kx, w._sprite.top() + cy * k)
+        assert w._on_figure(hit)
+        assert not w._on_figure(QPointF(w._sprite.left() + 2, w._sprite.top() + 2))   # 그림 구석(투명)
+        col = int(np.nonzero(alpha.any(0))[0][-1])   # 몸 오른쪽 끝 열 — 가로만 줄인 자리 밖은 안 눌림
+        assert not w._on_figure(QPointF(w._sprite.left() + (col + 3) * k * kx, w._sprite.top() + cy * k))
+    finally:
+        w.close()
+
+
 def test_scale_of_reads_frame_name_before_motion():
     from types import SimpleNamespace
+
     from mabinogi_addon.ui.pet_window import PetWindow
     me = SimpleNamespace(frames=SimpleNamespace(draw_scale={"land": 0.95, "motion_grimoire_3": 1.006}))
     assert PetWindow._scale_of(me, "motion_grimoire_3") == 1.006
     assert PetWindow._scale_of(me, "motion_grimoire_4") == 1.0
     assert PetWindow._scale_of(me, "land_7") == 0.95
     assert PetWindow._scale_of(SimpleNamespace(frames=SimpleNamespace(draw_scale={})), "land_7") == 1.0
+
+
+@pytest.mark.parametrize("outfit", ["", "lab", "red_dress"])
+def test_every_action_returns_to_stand_without_jump(outfit):
+    """사용자 12-15 '레나 모션마다 끝나고 원래 자세로 돌아갈 때 튀는 부분 없게' — 서기로 가는 모든 상태·호감도 모션의 끝 장을 앱이 그리는
+    그대로(drawScale·drawScaleX·기준점) 그렸을 때 서기 첫 장과 머리끝 높이·머리 가운데·머리 폭·발 자리·발 가운데가 같음(±2px·±2%).
+    걷기(옆모습 → 앞모습으로 돌아섬)·알림 자세(일부러 다른 자세)·말하기 끝은 자세가 바뀌는 것이라 뺌."""
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtGui import QImage
+    from PySide6.QtWidgets import QApplication
+
+    from mabinogi_addon.ui import pet_window as pw
+    QApplication.instance() or QApplication([])
+    prof = br.PROFILES["레나"]
+    frames = pw.load_frames("레나", prof, outfit)
+    b = br.Brain(br.Floor(0, 1600, 900), profile=prof)
+    b.pos = (800.0, 900.0)
+    w = pw.PetWindow(b, frames, "#888888")
+    try:
+        w.grab()
+
+        def measure(name):
+            img = frames[name].convertToFormat(QImage.Format.Format_ARGB32)
+            a = np.frombuffer(img.constBits(), np.uint8).reshape(img.height(), img.bytesPerLine())[:, 3:img.width() * 4:4] > 40
+            rect = w._rect(name)
+            sx, sy = rect.width() / img.width(), rect.height() / img.height()
+            rows = np.flatnonzero(a.any(1))
+            top, bot = rows[0], rows[-1]
+            span = bot - top
+            head = np.flatnonzero(a[top + int(span * 0.08):top + int(span * 0.22)].any(0))
+            foot = np.flatnonzero(a[bot - int(span * 0.04):bot + 1].any(0))
+            return (rect.top() + top * sy, rect.top() + bot * sy, (head[-1] - head[0]) * sx,
+                    rect.left() + (head[0] + head[-1]) / 2 * sx, rect.left() + (foot[0] + foot[-1]) / 2 * sx)
+
+        stand = measure("stand_0")
+        names = set(frames.keys())
+        lasts = {st: seq[-1] for st, (seq, _d, _loop) in prof.anims.items()
+                 if seq and prof.next_map.get(st) == "stand" and seq[-1] in names
+                 and st not in ("alert", "talk_end", "surprise")}
+        lasts.update({m.key: m.names()[-1] for m in mo.of("레나") if m.names()[-1] in names})
+        assert {"magic", "spell", "tidy", "pet_out", "rise", "land"} <= set(lasts) and len(lasts) >= 8
+        bad = {}
+        for st, last in lasts.items():
+            top, bot, hw, hx, fx = measure(last)
+            d = (top - stand[0], bot - stand[1], hw / stand[2] - 1, hx - stand[3], fx - stand[4])
+            if abs(d[0]) > 2 or abs(d[1]) > 1.5 or abs(d[2]) > 0.02 or abs(d[3]) > 2 or abs(d[4]) > 2:
+                bad[st] = [round(float(v), 3) for v in d]
+        assert not bad, bad
+    finally:
+        w.close()

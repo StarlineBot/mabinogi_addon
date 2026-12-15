@@ -173,25 +173,24 @@ def grimoire_scale(made: dict[str, np.ndarray]) -> dict[str, float]:
     return out
 
 
-# 원본 영상 자체가 서기보다 머리가 ≈2~3.5% 크게 찍힌 동작(사용자 제보 12-15 '레나 ♥100 이후 모션 하면 서 있기로 돌아올 때 머리
-# 크기가 바뀜', '레나 전체적으로 점검', QA 12-15 SIFT 잼) — 동작 이름 앞부분 drawScale로 서기 머리 크기에 맞춤(그림 파일은 그대로,
-# 앱 _frame_rect가 크기·기준점을 같이 곱해 발은 그대로). 말하기(±1.5% 안)·마법서(장별 이음 배율)는 그대로.
+# 원본 영상 자체가 서기보다 머리가 가로로만 ≈3~3.8% 넓게 찍힌 동작(사용자 제보 12-15 '레나 ♥100 이후 모션 하면 서 있기로 돌아올 때
+# 머리 크기가 바뀜' → 같은 배율로 줄이니 '좌우는 맞는데 위아래로 길어지는 거 같은데' — QA 12-15 SIFT 아핀 잼: 가로 1.031~1.038,
+# 세로 0.99~1.01, 키는 서기와 같음) — frames.json drawScaleX(가로만 배율, 앱 _frame_rect가 폭·가로 기준점만 곱함 — 키·발 높이 그대로)로
+# 서기 머리 폭에 맞춤. 그림 파일은 그대로. 말하기(0.987)·착지(1.007)·마법서(장별 이음 drawScale)는 그대로(차가 HEAD_KEEP 안이면 안 넣음).
 HEAD_MATCH = ("walk", "pet", "drag", "land", "crouch", "sit", "rise", "magic", "tidy", "spell",
               "motion_circle_check", "motion_first_magic", "motion_toast")
 # 구석 앉기 → 공중 앉기 → 내려오기는 이어진 한 영상 줄기 — 한 배율(이음 자리·sit 앵커(_overlap_anchor)가 그대로 맞게)
 HEAD_GROUP = {"crouch": "corner", "sit": "corner", "rise": "corner"}
-HEAD_STEP = 3          # 잴 장 간격(+ 끝 장)
+HEAD_STEP = 2          # 잴 장 간격(+ 끝 장)
 HEAD_INLIERS = 20      # 이만큼 RANSAC 짝이 맞은 장만(옆모습 걷기·손이 얼굴 가린 장은 짝이 4~9개라 배율이 엉뚱함)
-HEAD_KEEP = 0.005      # 이보다 작은 차는 그대로(착지 1.000)
-# 서기와 이어지는 장(0 = 첫 장 — 서기에서 들어옴, -1 = 끝 장 — 서기로 돌아감, 걷기는 아무 장에서나 멈춤 — 정해진 이음 없음)과 그 키·머리 실루엣 차 한도(qa_frame_check 서기 이음
-# ±3%보다 조금 안쪽). 서기 머리끝(정수리 머리칼)이 이 동작들보다 높게 찍혀 머리를 맞추면 키가 ≈3% 작아짐 — 한도에 걸리면 1 쪽으로
+HEAD_KEEP = 0.015      # 가로 차가 이 안이면 그대로(착지 1.007·말하기 0.987)
+# 서기와 이어지는 장(0 = 첫 장 — 서기에서 들어옴, -1 = 끝 장 — 서기로 돌아감, 걷기는 아무 장에서나 멈춤 — 정해진 이음 없음)
 STAND_ENDS = {"walk": (), "drag": (0,), "land": (-1,), "crouch": (0,), "sit": (), "rise": (-1,)}   # 나머지는 첫·끝 둘 다
-STAND_EDGE = (0.029, 0.02)
 
 
-def sift_head(stand: np.ndarray, other: np.ndarray, frac: float = 0.33) -> tuple[float, int]:
-    """(other 머리 크기 ÷ stand 머리 크기, RANSAC 짝 수) — 그림 위 frac(머리)를 흰 바탕 흑백 3배로 키워 SIFT 짝(비 0.75)을
-    찾고 RANSAC(4px) 닮음 변환의 배율(QA 12-15 잼과 같은 방식). 짝이 모자라면 (1.0, 0)."""
+def sift_affine(stand: np.ndarray, other: np.ndarray, frac: float = 0.33) -> tuple[float, float, int]:
+    """(other 머리 가로 ÷ stand 머리 가로, 세로 ÷ 세로, RANSAC 짝 수) — 그림 위 frac(머리)를 흰 바탕 흑백 3배로 키워 SIFT 짝
+    (비 0.75)을 찾고 RANSAC(4px) 아핀(estimateAffine2D)의 두 축 배율(QA 12-15 잼과 같은 방식). 짝이 모자라면 (1, 1, 0)."""
     def prep(image: np.ndarray) -> np.ndarray:
         top = image[:round(image.shape[0] * frac)]
         a = top[..., 3:4].astype(np.float32) / 255
@@ -202,16 +201,16 @@ def sift_head(stand: np.ndarray, other: np.ndarray, frac: float = 0.33) -> tuple
     ka, da = sift.detectAndCompute(prep(stand), None)
     kb, db = sift.detectAndCompute(prep(other), None)
     if da is None or db is None or len(ka) < 2 or len(kb) < 2:
-        return 1.0, 0
+        return 1.0, 1.0, 0
     good = [m for m, n in (p for p in cv2.BFMatcher().knnMatch(da, db, k=2) if len(p) == 2) if m.distance < 0.75 * n.distance]
     if len(good) < 6:
-        return 1.0, 0
+        return 1.0, 1.0, 0
     pa = np.float32([ka[m.queryIdx].pt for m in good])
     pb = np.float32([kb[m.trainIdx].pt for m in good])
-    mat, inl = cv2.estimateAffinePartial2D(pa, pb, method=cv2.RANSAC, ransacReprojThreshold=4)
+    mat, inl = cv2.estimateAffine2D(pa, pb, method=cv2.RANSAC, ransacReprojThreshold=4)
     if mat is None:
-        return 1.0, 0
-    return float(np.hypot(mat[0, 0], mat[1, 0])), int(inl.sum())
+        return 1.0, 1.0, 0
+    return float(np.hypot(mat[0, 0], mat[1, 0])), float(np.hypot(mat[0, 1], mat[1, 1])), int(inl.sum())
 
 
 def _indices(dest, prefix: str) -> list[int]:
@@ -223,72 +222,51 @@ def _webp(dest, name: str) -> np.ndarray:
     return imread(dest / f"{name}.webp", cv2.IMREAD_UNCHANGED)
 
 
-def head_ratios(dests) -> dict[str, float]:
-    """HEAD_MATCH 동작(HEAD_GROUP은 묶음) → 머리 크기 ÷ 서기 머리 크기 — 세 옷을 모아 잰 중앙값.
-    옷만 바꾼 같은 영상이라 옷끼리 같은 장 머리 크기는 0.3% 안(QA 12-15 잼) — 옷마다 따로 재면 옷 무늬에 SIFT가 ±1% 흔들림.
-    걷기(옆모습)는 기본·연구실 옷에서 짝이 모자라 빨간 원피스 장만 남음(같은 영상이라 그 값이 세 옷 공통)."""
-    found: dict[str, list[float]] = {}
+def head_widths_x(dests) -> dict:
+    """옷 폴더 → {HEAD_MATCH 동작(HEAD_GROUP은 묶음): 머리 가로 ÷ 서기 머리 가로(장마다 아핀 가로 배율의 중앙값)}.
+    그 옷에서 잴 장이 없는 동작(걷기 옆모습 — 기본·연구실 옷은 짝이 4~9개)은 다른 옷에서 잰 값의 중앙값 — 옷만 바꾼 같은 영상이라
+    옷끼리 같은 장 머리 크기는 0.3% 안(QA 12-15 잼)."""
+    per: dict = {}
     for dest in dests:
         stand = _webp(dest, "stand_0")
+        found: dict[str, list[float]] = {}
         for prefix in HEAD_MATCH:
             idx = _indices(dest, prefix)
-            if not idx:
-                continue
-            for i in sorted({*idx[::HEAD_STEP], idx[-1]}):
-                ratio, inliers = sift_head(stand, _webp(dest, f"{prefix}_{i}"))
-                if inliers >= HEAD_INLIERS and 0.9 < ratio < 1.1:
-                    found.setdefault(HEAD_GROUP.get(prefix, prefix), []).append(ratio)
-    return {k: float(np.median(v)) for k, v in found.items()}
-
-
-def _stand_safe(dest, prefix: str, k: float) -> bool:
-    """k배로 그린 서기 이음 장(STAND_ENDS)이 서기 이음 검사(scripts.qa_frame_check 키·머리 실루엣 ±3%)를 안쪽 한도로 지나는지."""
-    from scripts.qa_frame_check import shape
-    from scripts.silhouette import best_scale
-    stand = shape(_webp(dest, "stand_0"), (0, 0))
-    idx = _indices(dest, prefix)
-    for end in STAND_ENDS.get(prefix, (0, -1)):
-        sh = shape(_webp(dest, f"{prefix}_{idx[end]}"), (0, 0))
-        head = cv2.resize(sh.head, None, fx=k, fy=k, interpolation=cv2.INTER_AREA)
-        if (abs(sh.height * k / stand.height - 1) > STAND_EDGE[0]
-                or abs(best_scale(stand.head, head, 0.85, 1.15, 31) - 1) > STAND_EDGE[1] + 1e-9):
-            return False
-    return True
-
-
-def head_scale(dest, ratios: dict[str, float]) -> dict[str, float]:
-    """dest 옷의 동작 → drawScale(1 ÷ 머리 비 — 서기 이음 한도(_stand_safe)에 걸리면 1 쪽으로 0.001씩, 묶음은 한 배율)."""
-    out: dict[str, float] = {}
-    groups: dict[str, list[str]] = {}
-    for prefix in HEAD_MATCH:
-        if _indices(dest, prefix):
-            groups.setdefault(HEAD_GROUP.get(prefix, prefix), []).append(prefix)
-    for key, members in groups.items():
-        if key not in ratios:
-            continue
-        k = round(1 / ratios[key], 4)
-        while abs(k - 1) > HEAD_KEEP and not all(_stand_safe(dest, m, k) for m in members):
-            k = round(k + 0.001 if k < 1 else k - 0.001, 4)
-        if abs(k - 1) > HEAD_KEEP:
-            out.update({m: k for m in members})
+            for i in sorted({*idx[::HEAD_STEP], *idx[-1:]}):
+                sx, sy, inliers = sift_affine(stand, _webp(dest, f"{prefix}_{i}"))
+                if inliers >= HEAD_INLIERS and 0.9 < sx < 1.1 and 0.9 < sy < 1.1:
+                    found.setdefault(HEAD_GROUP.get(prefix, prefix), []).append(sx)
+        per[dest] = {k: float(np.median(v)) for k, v in found.items()}
+    out = {}
+    for dest in dests:
+        groups = {HEAD_GROUP.get(p, p) for p in HEAD_MATCH if _indices(dest, p)}
+        out[dest] = {g: per[dest].get(g, float(np.median([v[g] for v in per.values() if g in v]))) for g in groups
+                     if g in per[dest] or any(g in v for v in per.values())}
     return out
 
 
 def match_heads(dests) -> dict:
-    """세 옷 frames.json drawScale에 머리 맞춤 배율을 넣음(마법서 장별 이음 배율은 그대로) + below 다시."""
-    ratios = head_ratios(dests)
+    """세 옷 frames.json에 drawScaleX(동작 → 1 ÷ 머리 가로 비)를 넣음 — drawScale(마법서 장별 이음 배율)은 그대로 + below 다시."""
+    widths = head_widths_x(dests)
     out = {}
     for dest in dests:
         path = dest / "frames.json"
         meta = json.loads(path.read_text(encoding="utf-8"))
-        keep = {k: v for k, v in (meta.get("drawScale") or {}).items() if k.startswith("motion_grimoire_")}
-        scale = {**DRAW_SCALE, **keep, **head_scale(dest, ratios)}
-        meta["drawScale"] = scale
-        if not scale:
-            meta.pop("drawScale")
+        scale_x = {}
+        for prefix in HEAD_MATCH:
+            sx = widths[dest].get(HEAD_GROUP.get(prefix, prefix))
+            if sx is not None and _indices(dest, prefix) and abs(sx - 1) > HEAD_KEEP:
+                scale_x[prefix] = round(1 / sx, 4)
+        scale = {**DRAW_SCALE, **{k: v for k, v in (meta.get("drawScale") or {}).items() if k.startswith("motion_grimoire_")}}
+        meta.pop("drawScale", None)   # 마법서 장별 이음 배율만(12-15 첫 수정의 동작 전체 배율은 뺌 — 키가 줄었음)
+        meta.pop("drawScaleX", None)
+        if scale:
+            meta = {"standH": meta["standH"], "drawScale": scale, **{k: v for k, v in meta.items() if k != "standH"}}
+        if scale_x:
+            meta["drawScaleX"] = scale_x
         path.write_text(json.dumps(meta) + "\n", encoding="utf-8")
         add_below(dest)
-        out[dest] = scale
+        out[dest] = (scale_x, widths[dest])
     return out
 
 
@@ -341,7 +319,7 @@ def build(src=None, out=None, keep=KEEP, colors: bool = False, label: str = "레
     table = {name: list(v) for name, v in sorted(anchors(made, src).items()) if v != (0, 0)}
     (dest / "anchors.json").write_text(json.dumps(table, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     stand_h = int(made["stand_0"].shape[0])
-    scale = {**DRAW_SCALE, **grimoire_scale(made)}   # 동작 머리 맞춤은 세 옷을 다 만든 뒤 match_heads(main)
+    scale = {**DRAW_SCALE, **grimoire_scale(made)}   # 동작 머리 가로 맞춤(drawScaleX)은 세 옷을 다 만든 뒤 match_heads(main)
     meta = {"standH": stand_h, **({"drawScale": scale} if scale else {})}
     (dest / "frames.json").write_text(json.dumps(meta) + "\n", encoding="utf-8")
     add_below(dest)   # 끌기·착지 발이 창 아래로 나가는 만큼(QA 12-10)
@@ -364,12 +342,12 @@ TALK_OVERRIDE[RED_SRC] = {"body": 6}
 def main() -> None:
     import sys
     dests = (OUT, LAB_OUT, RED_OUT)
-    if "--meta" not in sys.argv:   # --meta: 그림·anchors 그대로 frames.json 머리 맞춤만 다시
+    if "--meta" not in sys.argv:   # --meta: 그림·anchors 그대로 frames.json 머리 가로 맞춤(drawScaleX)만 다시
         build()
         build(LAB_SRC, LAB_OUT, {"card.png"}, colors=True, label="레나 연구실 차림")
         build(RED_SRC, RED_OUT, {"card.png"}, colors=True, label="레나 빨간 원피스")
-    for dest, scale in match_heads(dests).items():
-        print(dest.relative_to(APP_ROOT), {k: v for k, v in scale.items() if not k.startswith("motion_grimoire_")})
+    for dest, (scale_x, widths) in match_heads(dests).items():
+        print(dest.relative_to(APP_ROOT), "drawScaleX", scale_x, "head x", {k: round(v, 4) for k, v in widths.items()})
 
 if __name__ == "__main__":
     main()

@@ -310,9 +310,10 @@ def check(folder: str, outfit: str = "", source: Path | None = None, base: str |
     try:
         meta = json.loads((base_dir / "frames.json").read_text(encoding="utf-8"))
         draw_scale = meta.get("drawScale", {}) or {}
+        draw_scale_x = meta.get("drawScaleX", {}) or {}   # 가로만 배율(레나 12-15)
         step = int(meta.get("frameStep", 1) or 1)   # 베르타: 영상 두 장에 한 장(이름 = 원본 장 번호 — 이웃 장 번호 차 2)
     except (OSError, ValueError, AttributeError, TypeError):
-        draw_scale, step = {}, 1
+        draw_scale, draw_scale_x, step = {}, {}, 1
     shapes: dict[str, Shape] = {}
     info: list[tuple[str, str, str]] = []   # 원본 영상 이웃 장 — 앱이 만든 튐이 아니라 검사 대상 밖(원본 비교로 따로 봄)
     problems: list[str] = []
@@ -325,9 +326,10 @@ def check(folder: str, outfit: str = "", source: Path | None = None, base: str |
                 continue
             sh = shape(got[0], tuple(anchors.get(name, (0, 0))))
             k = draw_scale.get(name, draw_scale.get(name.rsplit("_", 1)[0], 1.0))   # 앱이 그릴 때 곱하는 배율(frames.json drawScale — 장 이름 먼저)
-            if k != 1.0:
-                head = cv2.resize(sh.head, None, fx=k, fy=k, interpolation=cv2.INTER_AREA)
-                sh = Shape(foot_y=sh.foot_y * k, foot_x=sh.foot_x * k, head=head, height=sh.height * k)
+            kx = k * draw_scale_x.get(name, draw_scale_x.get(name.rsplit("_", 1)[0], 1.0))   # drawScaleX — 가로만
+            if k != 1.0 or kx != 1.0:
+                head = cv2.resize(sh.head, None, fx=kx, fy=k, interpolation=cv2.INTER_AREA)
+                sh = Shape(foot_y=sh.foot_y * k, foot_x=sh.foot_x * kx, head=head, height=sh.height * k)
             shapes[name] = sh
 
     try:

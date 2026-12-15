@@ -61,12 +61,14 @@ class LazyFrames(Mapping):
     frame_h = 저장 그림의 서 있는 키(frames.json standH, 없으면 FRAME_DIR_H) — 앱은 이 키에서 한 번만 줄여 그림."""
 
     def __init__(self, paths_by_name: dict, anchors: dict, pinned: set, keep: int = LAZY_ORIGINALS,
-                 frame_h: float = 0.0, draw_scale: dict | None = None, extra: dict | None = None) -> None:
+                 frame_h: float = 0.0, draw_scale: dict | None = None, extra: dict | None = None,
+                 draw_scale_x: dict | None = None) -> None:
         self._paths = dict(paths_by_name)
         self._anchors = anchors
         self.pinned = set(pinned) & set(self._paths)
         self.frame_h = frame_h or FRAME_DIR_H
         self.draw_scale = dict(draw_scale or {})   # 동작(이름 앞부분) → 그리기 배율(frames.json drawScale)
+        self.draw_scale_x = dict(draw_scale_x or {})   # 동작 → 가로만 그리기 배율(frames.json drawScaleX, 레나 12-15)
         self.extra = dict(extra or {})             # frames.json 베르타 값(release·grab·eggSpot·extent — _extra)
         self._keep = keep
         self._recent: OrderedDict[str, QImage] = OrderedDict()
@@ -200,7 +202,8 @@ def load_frames(folder: str, profile: brain_mod.Profile | None = None, outfit: s
             for where in reversed(sets):   # 세트가 정한 잡는 자리·놓을 때 이음·창 크기·알 뜀 고리(높은 세트가 이김)
                 extra.update(_extra(where))
             extra.update(holdsEgg=egg_stages.holds_egg(base, chosen), stageSet=chosen.name if chosen is not None else "")
-        return LazyFrames(found, anchors, pinned, frame_h=_frame_h(base), draw_scale=_draw_scale(base), extra=extra)
+        return LazyFrames(found, anchors, pinned, frame_h=_frame_h(base), draw_scale=_draw_scale(base), extra=extra,
+                          draw_scale_x=_draw_scale(base, "drawScaleX"))
     for name in sorted(names | motion_names):
         path = dressed_dir / f"{name}.png" if dressed_dir is not None and (dressed_dir / f"{name}.png").is_file() else base / f"{name}.png"
         if name in motion_names and dressed_dir is not None and path.parent != dressed_dir:
@@ -224,13 +227,14 @@ def _frame_h(base) -> float:
     return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) and 100 <= value <= 2000 else 0.0
 
 
-def _draw_scale(base) -> dict[str, float]:
+def _draw_scale(base, key: str = "drawScale") -> dict[str, float]:
     """frames.json {"drawScale": {동작 또는 장 이름: 배율}} — 원본 영상 자체가 서기보다 크게 찍힌 동작을 그릴 때만 맞춤(그림 파일은 그대로,
-    Starline 착지 0.95 — 사용자 11-28 '내려놓은 뒤 서기로 바뀔 때 작아짐'). 잘못된 값은 버림."""
+    Starline 착지 0.95 — 사용자 11-28 '내려놓은 뒤 서기로 바뀔 때 작아짐'). key="drawScaleX"는 가로만(레나 원본은 서기보다 가로로만
+    넓게 찍힌 동작이 있음 — QA 12-15 '위아래로 길어짐'). 잘못된 값은 버림."""
     import json
 
     try:
-        raw = json.loads((base / "frames.json").read_text(encoding="utf-8")).get("drawScale", {})
+        raw = json.loads((base / "frames.json").read_text(encoding="utf-8")).get(key, {})
     except (OSError, ValueError, AttributeError):
         return {}
     if not isinstance(raw, dict):
@@ -981,7 +985,7 @@ class PetWindow(QWidget):
 
     def _scale_image(self, image: QImage, name: str, dpr: float) -> QImage:
         k = self._k() * dpr * self._scale_of(name)
-        out = image.scaled(round(image.width() * k), round(image.height() * k),
+        out = image.scaled(round(image.width() * k * self._scale_x_of(name)), round(image.height() * k),
                            Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
         out.setDevicePixelRatio(dpr)
         return out
@@ -1044,7 +1048,7 @@ class PetWindow(QWidget):
         if meta is None:
             return self._frame_rect(self.frames[name])
         w, h, anchor = meta(name)
-        return self._frame_rect(None, (w, h, anchor), self._scale_of(name))
+        return self._frame_rect(None, (w, h, anchor), self._scale_of(name), self._scale_x_of(name))
 
     def _head_y(self, name: str) -> float | None:
         """그 장을 지금 자리에 그릴 때 머리끝(맨 윗 알파 줄)의 창 안 y — 없으면 None. 장마다 한 번만 잼."""
@@ -1087,13 +1091,21 @@ class PetWindow(QWidget):
         table = getattr(self.frames, "draw_scale", None)   # 장 이름이 있으면 그 장만(레나 마법서 두 부분, 12-10), 없으면 동작
         return table.get(name, table.get(name.rsplit("_", 1)[0], 1.0)) if table else 1.0
 
-    def _frame_rect(self, image: QImage | None, meta: tuple | None = None, scale: float = 1.0) -> QRectF:
+    def _scale_x_of(self, name: str) -> float:
+        """가로만 그리기 배율(frames.json drawScaleX — 장 이름 먼저, 없으면 동작)."""
+        table = getattr(self.frames, "draw_scale_x", None)
+        return table.get(name, table.get(name.rsplit("_", 1)[0], 1.0)) if table else 1.0
+
+    def _frame_rect(self, image: QImage | None, meta: tuple | None = None, scale: float = 1.0,
+                    scale_x: float = 1.0) -> QRectF:
         k = self._k() * scale   # 그리기 배율 — 크기·기준점(발 자리)을 같이 늘리고 줄여 발은 그대로
+        kx = k * scale_x        # 가로만 배율(drawScaleX) — 가로 폭·가로 기준점만(발 가운데 자리 그대로)
         w, h, anchor = meta if meta is not None else (image.width(), image.height(), image.text("anchor"))
-        w, h = w * k, h * k
+        w, h = w * kx, h * k
         dx = dy = 0.0
         if anchor:
-            dx, dy = (float(v) * k for v in anchor.split(","))
+            ax, ay = (float(v) for v in anchor.split(","))
+            dx, dy = ax * kx, ay * k
         return QRectF(self._ww / 2 - w / 2 + dx, self._wh - self._foot - h + dy, w, h)
 
     def layers(self, now: float) -> list[tuple[str, float]]:
@@ -1299,11 +1311,11 @@ class PetWindow(QWidget):
         image = self._image(name) if hasattr(self.frames, "meta") else self.frames.get(name)   # 그때그때 읽기: 화면용 장으로
         if image is None:
             return False
-        k = image.width() / self._sprite.width()
-        x = (pos.x() - self._sprite.left()) * k
+        kx, ky = image.width() / self._sprite.width(), image.height() / self._sprite.height()   # 가로만 배율이면 둘이 다름
+        x = (pos.x() - self._sprite.left()) * kx
         if self.brain.state == "walk" and self.brain.walk_flipped():
             x = image.width() - 1 - x
-        y = (pos.y() - self._sprite.top()) * k
+        y = (pos.y() - self._sprite.top()) * ky
         if not (0 <= x < image.width() and 0 <= y < image.height()):
             return False
         return image.pixelColor(int(x), int(y)).alpha() > 40
