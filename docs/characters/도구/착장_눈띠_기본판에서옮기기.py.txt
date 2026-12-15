@@ -1,0 +1,26 @@
+# 12-15 착장판 끝부분 표정이 입력과 다를 때(눈 감음 ↔ 입력 눈 뜸) — 같은 장 기본판의 눈 줄을 어긋남 맞춰 옮겨 붙임(얼굴은 옷과 상관없이 같음)
+# 쓰기: python 이파일.py <기본 결과.mp4> <착장 결과.mp4> <고친.mp4> <첫 장> <끝 장> <y0,y1,x0,x1 눈 줄 칸>
+import sys,av,numpy as np,cv2
+base,res,out=sys.argv[1:4]; a0,a1=int(sys.argv[4]),int(sys.argv[5]); y0,y1,x0,x1=[int(v) for v in sys.argv[6].split(',')]
+B=[f.to_ndarray(format='rgb24') for f in av.open(base).decode(video=0)]
+O=[f.to_ndarray(format='rgb24') for f in av.open(res).decode(video=0)]
+outv=[]; log=[]
+H,W=y1-y0,x1-x0; m=np.zeros((H,W),np.float32)
+cv2.ellipse(m,(W//2,H//2),(int(W*0.47),int(H*0.47)),0,0,360,1,-1); m=cv2.GaussianBlur(m,(0,0),3)[...,None]
+for i,(b,o) in enumerate(zip(B,O)):
+    if not (a0<=i<=a1): outv.append(o); continue
+    G=lambda f:cv2.cvtColor(f,cv2.COLOR_RGB2GRAY).astype(np.float32)
+    go=G(o[y0-40:y1+20,x0-20:x1+20]); best=None
+    for dy in range(-10,11):
+        for dx in range(-10,11):
+            d=np.abs(go-G(b[y0-40+dy:y1+20+dy,x0-20+dx:x1+20+dx])).mean()
+            if best is None or d<best[0]: best=(d,dx,dy)
+    _,dx,dy=best; pb=b[y0+dy:y1+dy,x0+dx:x1+dx].astype(np.float32); po=o[y0:y1,x0:x1].astype(np.float32)
+    sk=(pb.mean(2)>200)&(po.mean(2)>200); gain=(po[sk].mean(0)+1)/(pb[sk].mean(0)+1) if sk.sum()>100 else np.ones(3)
+    r=o.copy(); r[y0:y1,x0:x1]=(np.clip(pb*gain,0,255)*m+po*(1-m)).astype(np.uint8); outv.append(r); log.append((i,dx,dy))
+print(log[::4])
+o2=av.open(out,'w'); vs=o2.add_stream('libx264',rate=24); vs.width=720; vs.height=1280; vs.pix_fmt='yuv420p'; vs.options={'crf':'12'}
+for x in outv:
+    for p in vs.encode(av.VideoFrame.from_ndarray(x,format='rgb24')): o2.mux(p)
+for p in vs.encode(): o2.mux(p)
+o2.close()

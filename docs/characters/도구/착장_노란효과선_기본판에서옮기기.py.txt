@@ -1,0 +1,31 @@
+# 12-15 A55 (BDIFF=n: 기본판보다 노란 쪽(Lab b)으로 n 넘게 치우친 곳만 — 옅은 잔점용) 티셔츠판: 흔드는 손 옆 노란 '!!' 선(입력에 없음) — 노란 픽셀(테두리 포함 넓혀)을 같은 장 기본판에서 어긋남 맞춰 옮겨 붙임(머리는 옷과 상관없이 같음)
+# 쓰기: python 이파일.py <기본 결과.mp4> <착장.mp4> <고친.mp4> <첫 장> <끝 장> <y0,y1,x0,x1 칸>
+import sys,av,numpy as np,cv2
+base,src,out=sys.argv[1:4]; a0,a1=int(sys.argv[4]),int(sys.argv[5]); y0,y1,x0,x1=[int(v) for v in sys.argv[6].split(',')]
+B=[f.to_ndarray(format='rgb24') for f in av.open(base).decode(video=0)]
+F=[f.to_ndarray(format='rgb24') for f in av.open(src).decode(video=0)]; outv=[]; log=[]
+G=lambda f:cv2.cvtColor(f,cv2.COLOR_RGB2GRAY).astype(np.float32)
+for i,(b,a) in enumerate(zip(B,F)):
+    if not (a0<=i<=a1): outv.append(a); continue
+    h=cv2.cvtColor(a,cv2.COLOR_RGB2HSV); m=np.zeros(a.shape[:2],np.uint8)
+    sub=(h[...,0]>=21)&(h[...,0]<=36)&(h[...,1]>int(__import__('os').environ.get('SMIN',110)))&(h[...,2]>int(__import__('os').environ.get('VMIN',170))); m[y0:y1,x0:x1]=sub[y0:y1,x0:x1]
+    import os
+    if not os.environ.get('BDIFF') and not m.any(): outv.append(a); continue
+    # 얼굴 칸(눈 줄)으로 어긋남
+    ga=G(a[560:760,260:560]); best=None
+    for dy in range(-12,13,2):
+        for dx in range(-12,13,2):
+            d=np.abs(ga-G(b[560+dy:760+dy,260+dx:560+dx])).mean()
+            if best is None or d<best[0]: best=(d,dx,dy)
+    _,dx,dy=best; M=np.float32([[1,0,dx],[0,1,dy]]); bs=cv2.warpAffine(b,M,(720,1280),borderMode=cv2.BORDER_REPLICATE)
+    if os.environ.get('BDIFF'):
+        la=cv2.cvtColor(a,cv2.COLOR_RGB2LAB)[...,2].astype(int); lb=cv2.cvtColor(bs,cv2.COLOR_RGB2LAB)[...,2].astype(int)
+        m=np.zeros(a.shape[:2],np.uint8); d=(la-lb)>int(os.environ['BDIFF']); m[y0:y1,x0:x1]=d[y0:y1,x0:x1]
+    m=cv2.dilate(m,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(13,13))); al=cv2.GaussianBlur(m.astype(np.float32),(0,0),2)[...,None]
+    outv.append((bs*al+a*(1-al)).astype(np.uint8)); log.append((i,dx,dy,int(m.sum())))
+print(log[::3])
+o=av.open(out,'w'); vs=o.add_stream('libx264',rate=24); vs.width=720; vs.height=1280; vs.pix_fmt='yuv420p'; vs.options={'crf':'12'}
+for x in outv:
+    for p in vs.encode(av.VideoFrame.from_ndarray(x,format='rgb24')): o.mux(p)
+for p in vs.encode(): o.mux(p)
+o.close()
