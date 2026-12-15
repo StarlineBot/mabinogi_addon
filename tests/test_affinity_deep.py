@@ -20,15 +20,20 @@ from mabinogi_addon.character import motions as mo
 DEEP = (0, 25, 50, 75, 100, 125, 150)
 KEY = {roster.folder(c): c.key for c in roster.playable()}
 FIVE = ("다래", "레나", "이안", "아리아", "시엘")
-EVENT = ("다래", "레나", "이안")
+EVENT = FIVE   # 다래·레나·이안(12-14) + 아리아·시엘(기획 12-15)
 CHARS = paths.resource_dir() / "characters"
 NEW = {"다래": ("motion_dream_cloud", "motion_key_door", "motion_sunshade"),
        "레나": ("motion_circle_check", "motion_first_magic", "motion_toast"),
-       "이안": ("motion_stamp", "motion_clock", "motion_salute")}
-OUTFITS = {"다래": ("", "frill_pajama", "white_offshoulder"), "레나": ("", "lab"), "이안": ("", "vest_tie")}
-WITHOUT = {"레나": "red_dress", "이안": "guild_uniform"}
+       "이안": ("motion_stamp", "motion_clock", "motion_salute"),
+       "아리아": ("motion_heal_ball", "motion_burnt_cookie", "motion_picnic_skip"),
+       "시엘": ("motion_poem", "motion_violin", "motion_mug")}
+OUTFITS = {"다래": ("", "frill_pajama", "white_offshoulder"), "레나": ("", "lab"), "이안": ("", "vest_tie"),
+           "아리아": ("", "tshirt"), "시엘": ("", "hood_coat")}
+WITHOUT = {"레나": "red_dress", "이안": "guild_uniform", "아리아": "summer_dress", "시엘": "knit_muffler"}
 LINE_AT = {"motion_dream_cloud": 10, "motion_key_door": 20, "motion_sunshade": 16, "motion_circle_check": 14,
-           "motion_first_magic": 18, "motion_toast": 10, "motion_stamp": 8, "motion_clock": 12, "motion_salute": 10}
+           "motion_first_magic": 18, "motion_toast": 10, "motion_stamp": 8, "motion_clock": 12, "motion_salute": 10,
+           "motion_heal_ball": 12, "motion_burnt_cookie": 16, "motion_picnic_skip": 12,
+           "motion_poem": 10, "motion_violin": 12, "motion_mug": 14}
 
 
 def _load(folder, raw):
@@ -82,10 +87,14 @@ def test_event_opens_125_and_marks_seen(folder):
     assert back.cleared == 5 and back.event_seen and back.ceiling() == 149
 
 
-def test_aria_ciel_have_no_event_and_stay_at_124():
-    for folder in ("아리아", "시엘"):
+def test_aria_ciel_event_on_since_1215():
+    """기획 12-15: 아리아·시엘도 124에서 '!' → 이벤트(125 모션 = 탄 쿠키·바이올린)."""
+    for folder, title in (("아리아", "탄 쿠키"), ("시엘", "바이올린")):
         a = _load(folder, {"rules": 2, "value": 124, "cleared": 3})
-        assert not a.event_pending() and not a.finish_event() and a.value == 124 and quests.state(a, folder) is None
+        assert a.event_pending() and quests.state(a, folder) == "event"
+        motion = next(m for m in mo.of(folder) if m.stage == 125)
+        assert mo.title(motion) == title and motion.lines
+        assert a.finish_event() and a.value == 125 and a.stage == 125
 
 
 @pytest.mark.parametrize("folder", FIVE)
@@ -126,7 +135,7 @@ def test_other_tables_round_trip_and_set_value():
 
 # ---- 모션 그림·정의 ----------------------------------------------------------------------------
 @pytest.mark.parametrize("folder", list(NEW))
-def test_nine_motions_have_40_frames_in_listed_outfits_only(folder):
+def test_deep_motions_have_40_frames_in_listed_outfits_only(folder):
     specs = {m.key: m for m in mo.of(folder)}
     assert [specs[k].stage for k in NEW[folder]] == [100, 125, 150]
     for key in NEW[folder]:
@@ -285,7 +294,10 @@ def test_memory_event_cell_for_125_motion():
     assert cell.event and cell.unlocked and cell.title == "열쇠 문"
     assert not next(m for m in items if m.kind == "motion" and m.stage == 100).event
     assert not any(m.stage == 150 and m.kind == "motion" for m in items)   # 150 모션 칸은 나중(그대로)
-    assert not any(m.event for m in memories.memories("아리아", _load("아리아", {"rules": 2, "value": 125})))
+    aria = memories.memories("아리아", _load("아리아", {"rules": 2, "value": 125, "cleared": 3, "eventSeen": True}))
+    assert next(m for m in aria if m.kind == "motion" and m.stage == 125).event   # 12-15 아리아·시엘도 이벤트 칸
+    assert not any(m.event for m in memories.memories(
+        "Starline", aff.Affinity.load({"rules": 2, "value": 150, "cleared": 4}, key=KEY["Starline"])))
 
 
 def test_arrange_150_keeps_125_open_and_event_seen():

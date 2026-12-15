@@ -755,6 +755,486 @@
   -24,
   -1
  ],
+ "motion_burnt_cookie_0": [
+  3,
+  -1
+ ],
+ "motion_burnt_cookie_1": [
+  3,
+  -1
+ ],
+ "motion_burnt_cookie_10": [
+  3,
+  -1
+ ],
+ "motion_burnt_cookie_11": [
+  3,
+  -1
+ ],
+ "motion_burnt_cookie_12": [
+  3,
+  -1
+ ],
+ "motion_burnt_cookie_13": [
+  3,
+  -1
+ ],
+ "motion_burnt_cookie_14": [
+  3,
+  -1
+ ],
+ "motion_burnt_cookie_15": [
+  3,
+  -1
+ ],
+ "motion_burnt_cookie_16": [
+  3,
+  -1
+ ],
+ "motion_burnt_cookie_17": [
+  3,
+  -1
+ ],
+ "motion_burnt_cookie_18": [
+  3,
+  -1
+ ],
+ "motion_burnt_cookie_19": [
+  3,
+  -1
+ ],
+ "motion_burnt_cookie_2": [
+  3,
+  -1
+ ],
+ "motion_burnt_cookie_20": [
+  3,
+  -1
+ ],
+ "motion_burnt_cookie_21": [
+  3,
+  -1
+ ],
+ "motion_burnt_cookie_22": [
+  3,
+  -1
+ ],
+ "motion_burnt_cookie_23": [
+  3,
+  -1
+ ],
+ "motion_burnt_cookie_24": [
+  3,
+  -1
+ ],
+ "motion_burnt_cookie_25": [
+  3,
+  -1
+ ],
+ "motion_burnt_cookie_26": [
+  3,
+  -1
+ ],
+ "motion_burnt_cookie_27": [
+  3,
+  -1
+ ],
+ "motion_burnt_cookie_28": [
+  3,
+  -1
+ ],
+ "motion_burnt_cookie_29": [
+  3,
+  -1
+ ],
+ "motion_burnt_cookie_3": [
+  3,
+  -1
+ ],
+ "motion_burnt_cookie_30": [
+  3,
+  -1
+ ],
+ "motion_burnt_cookie_31": [
+  3,
+  -1
+ ],
+ "motion_burnt_cookie_32": [
+  3,
+  -1
+ ],
+ "motion_burnt_cookie_33": [
+  3,
+  -1
+ ],
+ "motion_burnt_cookie_34": [
+  3,
+  -1
+ ],
+ "motion_burnt_cookie_35": [
+  3,
+  -1
+ ],
+ "motion_burnt_cookie_36": [
+  3,
+  -1
+ ],
+ "motion_burnt_cookie_37": [
+  3,
+  -1
+ ],
+ "motion_burnt_cookie_38": [
+  3,
+  -1
+ ],
+ "motion_burnt_cookie_39": [
+  3,
+  -1
+ ],
+ "motion_burnt_cookie_4": [
+  3,
+  -1
+ ],
+ "motion_burnt_cookie_5": [
+  3,
+  -1
+ ],
+ "motion_burnt_cookie_6": [
+  3,
+  -1
+ ],
+ "motion_burnt_cookie_7": [
+  3,
+  -1
+ ],
+ "motion_burnt_cookie_8": [
+  3,
+  -1
+ ],
+ "motion_burnt_cookie_9": [
+  3,
+  -1
+ ],
+ "motion_heal_ball_0": [
+  3,
+  -2
+ ],
+ "motion_heal_ball_1": [
+  3,
+  -2
+ ],
+ "motion_heal_ball_10": [
+  3,
+  -2
+ ],
+ "motion_heal_ball_11": [
+  3,
+  -2
+ ],
+ "motion_heal_ball_12": [
+  3,
+  -2
+ ],
+ "motion_heal_ball_13": [
+  3,
+  -2
+ ],
+ "motion_heal_ball_14": [
+  3,
+  -2
+ ],
+ "motion_heal_ball_15": [
+  3,
+  -2
+ ],
+ "motion_heal_ball_16": [
+  3,
+  -2
+ ],
+ "motion_heal_ball_17": [
+  3,
+  -2
+ ],
+ "motion_heal_ball_18": [
+  3,
+  -2
+ ],
+ "motion_heal_ball_19": [
+  3,
+  -2
+ ],
+ "motion_heal_ball_2": [
+  3,
+  -2
+ ],
+ "motion_heal_ball_20": [
+  3,
+  -2
+ ],
+ "motion_heal_ball_21": [
+  3,
+  -2
+ ],
+ "motion_heal_ball_22": [
+  3,
+  -2
+ ],
+ "motion_heal_ball_23": [
+  3,
+  -2
+ ],
+ "motion_heal_ball_24": [
+  3,
+  -2
+ ],
+ "motion_heal_ball_25": [
+  3,
+  -2
+ ],
+ "motion_heal_ball_26": [
+  3,
+  -2
+ ],
+ "motion_heal_ball_27": [
+  3,
+  -2
+ ],
+ "motion_heal_ball_28": [
+  3,
+  -2
+ ],
+ "motion_heal_ball_29": [
+  3,
+  -2
+ ],
+ "motion_heal_ball_3": [
+  3,
+  -2
+ ],
+ "motion_heal_ball_30": [
+  3,
+  -2
+ ],
+ "motion_heal_ball_31": [
+  3,
+  -2
+ ],
+ "motion_heal_ball_32": [
+  3,
+  -2
+ ],
+ "motion_heal_ball_33": [
+  3,
+  -2
+ ],
+ "motion_heal_ball_34": [
+  3,
+  -2
+ ],
+ "motion_heal_ball_35": [
+  3,
+  -2
+ ],
+ "motion_heal_ball_36": [
+  3,
+  -2
+ ],
+ "motion_heal_ball_37": [
+  3,
+  -2
+ ],
+ "motion_heal_ball_38": [
+  3,
+  -2
+ ],
+ "motion_heal_ball_39": [
+  3,
+  -2
+ ],
+ "motion_heal_ball_4": [
+  3,
+  -2
+ ],
+ "motion_heal_ball_5": [
+  3,
+  -2
+ ],
+ "motion_heal_ball_6": [
+  3,
+  -2
+ ],
+ "motion_heal_ball_7": [
+  3,
+  -2
+ ],
+ "motion_heal_ball_8": [
+  3,
+  -2
+ ],
+ "motion_heal_ball_9": [
+  3,
+  -2
+ ],
+ "motion_picnic_skip_0": [
+  5,
+  -1
+ ],
+ "motion_picnic_skip_1": [
+  5,
+  -1
+ ],
+ "motion_picnic_skip_10": [
+  5,
+  -1
+ ],
+ "motion_picnic_skip_11": [
+  5,
+  -1
+ ],
+ "motion_picnic_skip_12": [
+  5,
+  -1
+ ],
+ "motion_picnic_skip_13": [
+  5,
+  -1
+ ],
+ "motion_picnic_skip_14": [
+  5,
+  -1
+ ],
+ "motion_picnic_skip_15": [
+  5,
+  -1
+ ],
+ "motion_picnic_skip_16": [
+  5,
+  -1
+ ],
+ "motion_picnic_skip_17": [
+  5,
+  -1
+ ],
+ "motion_picnic_skip_18": [
+  5,
+  -1
+ ],
+ "motion_picnic_skip_19": [
+  5,
+  -1
+ ],
+ "motion_picnic_skip_2": [
+  5,
+  -1
+ ],
+ "motion_picnic_skip_20": [
+  5,
+  -1
+ ],
+ "motion_picnic_skip_21": [
+  5,
+  -1
+ ],
+ "motion_picnic_skip_22": [
+  5,
+  -1
+ ],
+ "motion_picnic_skip_23": [
+  5,
+  -1
+ ],
+ "motion_picnic_skip_24": [
+  5,
+  -1
+ ],
+ "motion_picnic_skip_25": [
+  5,
+  -1
+ ],
+ "motion_picnic_skip_26": [
+  5,
+  -1
+ ],
+ "motion_picnic_skip_27": [
+  5,
+  -1
+ ],
+ "motion_picnic_skip_28": [
+  5,
+  -1
+ ],
+ "motion_picnic_skip_29": [
+  5,
+  -1
+ ],
+ "motion_picnic_skip_3": [
+  5,
+  -1
+ ],
+ "motion_picnic_skip_30": [
+  5,
+  -1
+ ],
+ "motion_picnic_skip_31": [
+  5,
+  -1
+ ],
+ "motion_picnic_skip_32": [
+  5,
+  -1
+ ],
+ "motion_picnic_skip_33": [
+  5,
+  -1
+ ],
+ "motion_picnic_skip_34": [
+  5,
+  -1
+ ],
+ "motion_picnic_skip_35": [
+  5,
+  -1
+ ],
+ "motion_picnic_skip_36": [
+  5,
+  -1
+ ],
+ "motion_picnic_skip_37": [
+  5,
+  -1
+ ],
+ "motion_picnic_skip_38": [
+  5,
+  -1
+ ],
+ "motion_picnic_skip_39": [
+  5,
+  -1
+ ],
+ "motion_picnic_skip_4": [
+  5,
+  -1
+ ],
+ "motion_picnic_skip_5": [
+  5,
+  -1
+ ],
+ "motion_picnic_skip_6": [
+  5,
+  -1
+ ],
+ "motion_picnic_skip_7": [
+  5,
+  -1
+ ],
+ "motion_picnic_skip_8": [
+  5,
+  -1
+ ],
+ "motion_picnic_skip_9": [
+  5,
+  -1
+ ],
  "motion_water_0": [
   1,
   4
