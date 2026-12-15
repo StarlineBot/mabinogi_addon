@@ -475,3 +475,35 @@ def test_landing_smoke_fades_before_box_edges(outfit):
             g = d.SMOKE_GAP + 2
             assert int(seen[:, :g].sum() + seen[:, -g:].sum()) <= 3, name
     assert faded >= 4
+
+
+def test_frill_pajama_dream_cloud_keeps_cross_necklace():
+    """사용자 12-15 '다래 구름 모션 할 때 가슴에 십자가가 없어짐' — 프릴 잠옷 꿈 구름(♥100) 장에도 서기 첫 장의 십자가 목걸이가 있음
+    (기획이 원본 PNG에 옮겨 그림). 서기 십자가(x150·y266, 18×21)를 본으로 같은 자리(아래·가운데 맞춤) ±60px 템플릿 맞춤 ≥ 0.95
+    (고치기 전 0.48~0.51)."""
+    import cv2
+    import numpy as np
+
+    from mabinogi_addon import paths
+    d = paths.resource_dir() / "characters" / "다래" / "outfits" / "frill_pajama"
+
+    def flat(name):
+        im = cv2.imdecode(np.fromfile(str(d / f"{name}.webp"), np.uint8), cv2.IMREAD_UNCHANGED)
+        a = im[..., 3:4] / 255.0
+        return (im[..., :3] * a + 255 * (1 - a)).astype(np.uint8)
+
+    stand = flat("stand_0")
+    x, y, w, h = 150, 266, 18, 21
+    cross = stand[y:y + h, x:x + w]
+    lower = stand[y + h // 2:y + h, x:x + w]   # 손이 가슴 앞에 모인 장(11~17)은 십자가 윗부분이 손 뒤 — 아랫부분만 보임(7~10·29~31은 손에 더 가림)
+
+    def score(i, tpl):
+        im = flat(f"motion_dream_cloud_{i}")
+        dy, dx = im.shape[0] - stand.shape[0], (im.shape[1] - stand.shape[1]) // 2
+        area = im[max(0, y + dy - 60):y + dy + h + 60, max(0, x + dx - 60):x + dx + w + 60]
+        return float(cv2.matchTemplate(area, tpl, cv2.TM_CCOEFF_NORMED).max())
+
+    for i in (*range(0, 6), *range(18, 29), *range(33, 40)):   # 손·구름에 안 가린 장 — 십자가 통째로
+        assert score(i, cross) >= 0.95, i
+    for i in range(11, 18):
+        assert score(i, lower) >= 0.95, i   # 고치기 전 0.58~0.71
