@@ -1,0 +1,42 @@
+# S59 효과 3개를 캐릭터 뒤(또는 앞)에 — 손바닥 추적, 효과 기준점 맞춤
+import sys,cv2,numpy as np
+sys.path.insert(0,sys.argv[1]); import vcheck as V
+D="/home/user/mabinogi_addon/docs/characters/assets/Starline/요청/S59_호감도100_한손마법/"
+SC=float(sys.argv[3]); BEHIND=sys.argv[4]=="뒤"
+def rd(p):
+    c=cv2.VideoCapture(p); F=[]
+    while True:
+        ok,f=c.read()
+        if not ok: break
+        F.append(f)
+    return F
+CH=V.load(D+"결과.mp4"); G=[cv2.cvtColor(a[...,:3],cv2.COLOR_BGR2GRAY) for a in CH]
+T=G[45][670:760,140:260]; P45=(185,706)
+def palm(i):
+    # 손바닥(24~60장 고정) → 주먹(66장) 쪽으로 옮김
+    a,b=np.array([185,704.]),np.array([237,660.]); t=np.clip((i-60)/6,0,1); p=a+(b-a)*t
+    return (int(p[0]),int(p[1])),1.0
+FXS={"효과1_금빛마법진":((360,767),3,450,(0,0)),"효과2_별소용돌이":((335,600),5,0,(-120,-70)),"효과3_작은태양":((355,645),3,0,(-100,-90))}
+def fxrgba(f,top):
+    f=f.astype(np.float32); f[1110:1210,550:650]=0
+    L=f.max(2)/255; a=np.clip(L*1.25,0,1); h,w=a.shape; r=np.ones((h,w),np.float32)
+    if top: r[:top]*=np.linspace(0,1,top)[:,None]**1.5
+    E=40; rs=np.linspace(0,1,E); r[:,:E]*=rs[None]; r[:,-E:]*=rs[::-1][None]; r[-E:]*=rs[::-1][:,None]
+    return np.clip(f/np.maximum(L[...,None],1e-3),0,255),a*r
+def comp(ci,name,bg):
+    org,shift,top,off=FXS[name]; FX=rd(D+name+".mp4"); fi=min(len(FX)-1,ci+shift)
+    H,W=1500,1100; can=np.full((H,W,3),bg,np.float32); ox,oy=380,200
+    def put_ch():
+        ch=CH[ci].astype(np.float32); al=ch[...,3:]/255; can[oy:oy+1280,ox:ox+720]=ch[...,:3]*al+can[oy:oy+1280,ox:ox+720]*(1-al)
+    def put_fx():
+        col,a=fxrgba(FX[fi],top); col=cv2.resize(col,None,fx=SC,fy=SC); a=cv2.resize(a,None,fx=SC,fy=SC)
+        (px0,py0),_=palm(ci); px,py=ox+px0+off[0]-int(org[0]*SC), oy+py0+off[1]-int(org[1]*SC)
+        h,w=a.shape; y0,x0=max(0,py),max(0,px); y1,x1=min(H,py+h),min(W,px+w)
+        sub=a[y0-py:y1-py,x0-px:x1-px,None]; can[y0:y1,x0:x1]=col[y0-py:y1-py,x0-px:x1-px]*sub+can[y0:y1,x0:x1]*(1-sub)
+    (put_fx(),put_ch()) if BEHIND else (put_ch(),put_fx())
+    return can[150:1350].astype(np.uint8)
+rows=[]
+for name in FXS:
+    rows.append(np.concatenate([np.pad(cv2.resize(comp(c,name,bg),None,fx=0.36,fy=0.36),((2,2),(2,2),(0,0))) for c in (34,52,66) for bg in ((70,60,50),(225,225,225))],1))
+cv2.imwrite(sys.argv[2],np.concatenate(rows,0))
+

@@ -1,0 +1,23 @@
+# Starline 호감도 모션 S59 한 손 마법·S60 당근 → 원본크기 30장(10fps, 96장 i×3.2 — 다른 Starline 동작과 같은 배율 규칙: 첫 장 머리 폭을 서기에 맞춤)
+# 발밑 Flow 표시(오른쪽 아래 별) 같은 작은 조각은 key()가 큰 덩어리 2% 미만이라 뺌.
+import sys,os,shutil,json,numpy as np,cv2
+sys.path.insert(0,"/tmp/claude-0/-home-user-mabinogi-addon/5eadae52-74cf-5bff-9103-5e037310a3e4/scratchpad/orig2")
+from vcore import key,scaled,imwrite,OUT,K,HW0,headw
+A="/home/user/mabinogi_addon/docs/characters/assets/Starline/"
+rep={}
+for req,name in (("S59_호감도100_한손마법","S59_한손마법"),("S60_호감도125_당근","S60_당근")):
+    c=cv2.VideoCapture(A+"요청/"+req+"/결과.mp4"); R=[]
+    while True:
+        ok,f=c.read()
+        if not ok: break
+        R.append(f)
+    idx=[min(len(R)-1,round(i*3.2)) for i in range(30)]; F=[key(R[j]) for j in idx]
+    k=K*HW0/headw(F[0])
+    U=np.any([a[...,3]>20 for a in F],axis=0); y_,x_=np.where(U); b=(int(y_.min()),int(y_.max())+1,int(x_.min()),int(x_.max())+1)
+    d=OUT+name+"/"; shutil.rmtree(d,ignore_errors=True); os.makedirs(d)
+    for i,a in enumerate(F): imwrite(d+f"{i:02d}.png",scaled(a[b[0]:b[1],b[2]:b[3]],k))
+    st=cv2.imread(OUT+"stand_00.png",cv2.IMREAD_UNCHANGED); a0=cv2.imread(d+"00.png",cv2.IMREAD_UNCHANGED); a9=cv2.imread(d+"29.png",cv2.IMREAD_UNCHANGED)
+    h=lambda a: int(np.ptp(np.where((a[...,3]>128).any(1))[0]))
+    rep[name]=dict(배율=round(float(k),4),상자_영상=b,원본장=idx,틀=list(a0.shape[:2]),키_서기첫끝=[h(st),h(a0),h(a9)])
+    print(name,rep[name])
+json.dump(rep,open(OUT+"S59_S60_원본크기.json","w",encoding="utf-8"),ensure_ascii=False,indent=1)
