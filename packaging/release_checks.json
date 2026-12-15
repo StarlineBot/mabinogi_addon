@@ -1,6 +1,7 @@
 {
-  "version": "0.73.1",
+  "version": "0.74.0",
   "tests": [
+    "tests/test_mona_coming_soon.py",
     "tests/test_quest_show_1215.py",
     "tests/test_starline_deep_1215.py",
     "tests/test_affinity_deep.py",
@@ -100,9 +101,10 @@
         "tests/test_card_menu.py",
         "tests/test_startup_build.py",
         "tests/test_character.py",
-        "tests/test_bjorn_video.py"
+        "tests/test_bjorn_video.py",
+        "tests/test_mona_coming_soon.py"
       ],
-      "reason": "베르타 공개(12-05) — 시엘 다음 카드, 팩 '자연스러운 여성'(실루엣 카드 없앰), DEV_ONLY 비움 · by_key 시험·추억 · 자연스러운 남성(??? 후보) 폐기 — 카드 7장, 끝은 베르타(12-07) · 비요른 공개(12-07) — 베르타 다음 8번째 카드, 팩 '무뚝뚝한 남성', 최대 300"
+      "reason": "베르타 공개(12-05) — 시엘 다음 카드, 팩 '자연스러운 여성'(실루엣 카드 없앰), DEV_ONLY 비움 · by_key 시험·추억 · 자연스러운 남성(??? 후보) 폐기 — 카드 7장, 끝은 베르타(12-07) · 비요른 공개(12-07) — 베르타 다음 8번째 카드, 팩 '무뚝뚝한 남성', 최대 300 · 모나 준비 중 카드(12-15) — 비요른 다음 9번째, 고를 수 없음"
     },
     "src/mabinogi_addon/character/outfits.py": {
       "tests": [
@@ -236,9 +238,10 @@
         "tests/test_navigation.py",
         "tests/test_berta_video.py",
         "tests/test_motion_preview.py",
-        "tests/test_affinity_deep.py"
+        "tests/test_affinity_deep.py",
+        "tests/test_mona_coming_soon.py"
       ],
-      "reason": "카드 ! ? 표시, 호버 0.3초 메뉴(서랍은 옷장으로만), 칸 하나씩, 시험·되돌리기 · AffinityEditor 구간 수만큼만 버튼(비요른 300 두 번, 12-09 QA) · 제작자 '모션 보기' 고른 동작 바로 재생(Brain.preview — 반복 3번·걷기·떨어짐·순간이동·날기·알 동작, 바쁠 땐 안 함, 12-10) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선)"
+      "reason": "카드 ! ? 표시, 호버 0.3초 메뉴(서랍은 옷장으로만), 칸 하나씩, 시험·되돌리기 · AffinityEditor 구간 수만큼만 버튼(비요른 300 두 번, 12-09 QA) · 제작자 '모션 보기' 고른 동작 바로 재생(Brain.preview — 반복 3번·걷기·떨어짐·순간이동·날기·알 동작, 바쁠 땐 안 함, 12-10) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선) · 모나 준비 중 카드(덮개·준비 중 칸·누름 없음, 12-15)"
     },
     "src/mabinogi_addon/ui/main_window.py": {
       "tests": [

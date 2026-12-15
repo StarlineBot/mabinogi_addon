@@ -54,6 +54,8 @@ def test_bar_only_while_hovered_inside_card(app, cfg):
     for card in tab.cards:
         card.set_affinity(40, "2일 연속 — 쓰다듬기 0/2")
         assert not card.bar_visible()
+        if card.soon:   # 준비 중(모나 12-15) — 올려도 바 없음(test_mona_coming_soon)
+            continue
         card.enterEvent(None)
         assert card.bar_visible()
         rect = card.card_rect()
