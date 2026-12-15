@@ -1,0 +1,50 @@
+"""다래 프릴 잠옷 꿈 구름(15_꿈구름) 장에 서 있기(stand_00)의 십자가 목걸이를 옮겨 그림.
+사용: python fix.py <원본크기 폴더 15_꿈구름> <stand_00.png> <출력 폴더>
+- 서 있기 → 꿈구름 00 자리 맞춤(머리 위쪽 템플릿), 장마다 위치는 치마 윗부분 움직임으로(가슴은 손·구름에 가려 직접 못 찾음).
+- 목걸이 픽셀 = 서 있기에서 금색(+맞닿은 진한 외곽선) & 꿈구름 00과 다른 곳.
+- 붙이는 곳 = 그 장에서 옷(어두운 보라) 또는 00장과 같은 자리(리본 그대로) — 손·소매·구름은 앞에 남음."""
+import sys, cv2, numpy as np
+from pathlib import Path
+src, stand, out = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]); out.mkdir(parents=True, exist_ok=True)
+rd=lambda p: cv2.imdecode(np.fromfile(str(p),np.uint8),cv2.IMREAD_UNCHANGED)
+g=lambda im: cv2.cvtColor(np.ascontiguousarray(im[...,:3]),cv2.COLOR_BGR2GRAY)
+lab=lambda im: cv2.cvtColor(np.ascontiguousarray(im[...,:3]),cv2.COLOR_BGR2LAB).astype(np.float32)
+fr=[rd(src/f'{i:02d}.png') for i in range(40)]; st=rd(stand)
+r=cv2.matchTemplate(g(fr[0]),g(st)[0:260],cv2.TM_CCOEFF_NORMED); _,m,_,(ox,oy)=cv2.minMaxLoc(r)
+print('stand->00',round(m,3),ox,oy)
+H,W=st.shape[:2]
+x0,y0,x1,y1=140,226,180,296          # 서 있기 좌표 목걸이 상자
+sp=st[y0:y1,x0:x1]; tp=fr[0][oy+y0:oy+y1, ox+x0:ox+x1]
+hsv=cv2.cvtColor(np.ascontiguousarray(sp[...,:3]),cv2.COLOR_BGR2HSV)
+gold=((hsv[...,0]>=12)&(hsv[...,0]<=35)&(hsv[...,1]>60)&(hsv[...,2]>90)).astype(np.uint8)
+dark=(hsv[...,2]<75).astype(np.uint8)
+near=cv2.dilate(gold,np.ones((5,5),np.uint8))
+diff=np.linalg.norm(lab(sp)-lab(tp),axis=2)>18
+mask=((gold|(dark&near))>0)&diff
+mask=cv2.morphologyEx(mask.astype(np.uint8),cv2.MORPH_OPEN,np.ones((1,1),np.uint8))>0
+print('mask px',int(mask.sum()))
+def track(box,pad=30):
+    x,y,w,h=box; t=g(fr[0])[y:y+h,x:x+w]; o=[]
+    for f in fr:
+        a=g(f)[y-pad:y+h+pad,x-pad:x+w+pad]; rr=cv2.matchTemplate(a,t,cv2.TM_CCOEFF_NORMED); _,_,_,l=cv2.minMaxLoc(rr); o.append((l[0]-pad,l[1]-pad))
+    return o
+sk=track((110+ox,310+oy,100,40))
+for i,f in enumerate(fr):
+    dx,dy=sk[i]
+    X,Y=ox+x0+dx, oy+y0+dy
+    reg=f[Y:Y+(y1-y0), X:X+(x1-x0)].copy()
+    rhsv=cv2.cvtColor(np.ascontiguousarray(reg[...,:3]),cv2.COLOR_BGR2HSV)
+    dress=(rhsv[...,2]>=48)&(rhsv[...,2]<130)&(rhsv[...,1]<110)
+    same0=np.linalg.norm(lab(reg)-lab(tp),axis=2)<14
+    # 앞에 있는 것(손·소매·구름) = 옷도 아니고 00장과도 다른 곳 → 4px 넓혀 그 외곽선까지 비움
+    bright=(rhsv[...,2]>=130)|(rhsv[...,1]>=110)
+    occ=cv2.dilate((bright&~same0).astype(np.uint8),np.ones((5,5),np.uint8))>0
+    ok=(mask&(dress|same0)&~occ&(reg[...,3]>200)).astype(np.uint8)
+    n,lbl,stats,_=cv2.connectedComponentsWithStats(ok,connectivity=8)
+    for k in range(1,n):
+        if stats[k,cv2.CC_STAT_AREA]<40: ok[lbl==k]=0
+    ok=ok>0
+    reg[ok,:3]=sp[ok,:3]
+    f=f.copy(); f[Y:Y+(y1-y0), X:X+(x1-x0)]=reg
+    ok_, data=cv2.imencode('.png',f); (out/f'{i:02d}.png').write_bytes(data.tobytes())
+    print(i,(dx,dy),'painted',int(ok.sum()))
