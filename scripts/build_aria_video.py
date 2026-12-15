@@ -47,7 +47,18 @@ FOLDERS = {
     "sidesit_rise": ("A37_옆으로앉기다시에서일어나기", range(40), 39),   # 0 = 앉은 자세 → 39 = 서기(살짝 뜨는 장은 사용자 '오리지널로')
     # 서 있기 대기(기획 12-08 — 40장 0.1초, 00·39 = 서기, 영상판 착장도 같은 이름·같은 상자)
     "hum": ("A40_콧노래빙글", range(40), 0),         # 제자리 한 바퀴(뒷모습 장 있음)
+    # 호감도 ♥100·125·150 모션(기획 12-15 — 40장 0.1초 한 번, 00·39 = 서기). 기본·티셔츠 차림만(여름 드레스는 원본 없음 → 뺌)
+    "motion_heal_ball": ("A53_치유빛공", range(40), 0),
+    "motion_burnt_cookie": ("A54_탄쿠키", range(40), 0),
+    "motion_picnic_skip": ("A55_소풍스킵", range(40), 0),
 }
+OPTIONAL = {"motion_heal_ball", "motion_burnt_cookie", "motion_picnic_skip"}   # 원본 폴더가 없는 옷은 건너뜀
+
+
+def _folders(src=None) -> dict:
+    """그 옷 원본에 있는 동작만(OPTIONAL 폴더가 없으면 뺌)."""
+    src = src or SRC
+    return {k: v for k, v in FOLDERS.items() if k not in OPTIONAL or (src / v[0]).is_dir()}
 # 말하기 두 벌: 앞부분 → (소스 폴더, 기준 장, 몸, {입}, {고른 장}, 입 상자, 눈 상자)
 TALKS = {
     # 가의 8~19번(눈 감고 웃음 포함)은 왼쪽 머리끝이 발 높이로 내려와 qa 발 띠가 22px 옆으로 잡힘(발은 같음) → 같은 머리 모양 20~29번에서
@@ -107,7 +118,7 @@ def _src(folder: str, index: int, src=None) -> np.ndarray:
 def _sources(src) -> dict[str, list[tuple[str, np.ndarray]]]:
     """색 맞추기 무리(동작 폴더) → [(앱 장 이름, 원본 그림)] — 말하기는 몸·입·고르기 원본(입 합성 전, 이름 '@번호')."""
     out = {"stand": [(f"stand_{i}", imread(src / f"stand_{i:02d}.png", cv2.IMREAD_UNCHANGED)) for i in range(30)]}
-    for prefix, (folder, indices, _ref) in FOLDERS.items():
+    for prefix, (folder, indices, _ref) in _folders(src).items():
         out[prefix] = [(f"{prefix}_{i}", _src(folder, i, src)) for i in indices]
     for prefix, (folder, *_rest) in TALKS.items():
         body_i, mouths, picks = talk_spec(prefix, src)
@@ -163,7 +174,7 @@ def anchors(made: dict[str, np.ndarray], src=None) -> dict[str, tuple[int, int]]
         return round(sx - fx), round(fy - sy)
 
     by_prefix: dict[str, tuple[int, int]] = {}
-    for prefix, (folder, indices, ref) in FOLDERS.items():
+    for prefix, (folder, indices, ref) in _folders(src).items():
         if isinstance(ref, int):
             by_prefix[prefix] = to_stand(_src(folder, ref, src))
         else:   # 걷기: 기준 장 없음 — 발 평균을 서 있기 발 자리에

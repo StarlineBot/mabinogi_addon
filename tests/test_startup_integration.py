@@ -116,7 +116,7 @@ def test_real_main_startup_lifetime_and_existing_entry_policy(
         "SingleInstance",
         lambda *a: SimpleNamespace(
             already_running=case == "duplicate",
-            watch=lambda on_show: events.append("watch"),
+            watch=lambda on_show, on_quit=None: events.append("watch"),
         ),
     )
     monkeypatch.setattr(single_instance, "_held", None)
@@ -154,6 +154,9 @@ def test_real_main_startup_lifetime_and_existing_entry_policy(
 
         def _show_from_tray(self):
             events.append("front")
+
+        def _quit_from_tray(self):   # 다른 exe가 넘겨받으면 트레이 '종료'와 같은 길(12-06)
+            events.append("quit")
 
     monkeypatch.setattr(main_window, "MainWindow", Window)
     try:

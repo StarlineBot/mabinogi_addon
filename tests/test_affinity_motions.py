@@ -37,7 +37,7 @@ def _head(frame):
 # ---- 그림 ------------------------------------------------------------------------------------
 @pytest.mark.parametrize("folder", list(FOLDERS))
 def test_base_motion_frames_exist_for_25_and_75_with_standing_head(folder):
-    assert [m.stage for m in mo.of(folder)] == ([25, 75, 100, 125, 150] if folder in ("다래", "레나", "이안") else [25, 75])   # 12-14
+    assert [m.stage for m in mo.of(folder)] == ([25, 75, 100, 125, 150] if folder != "Starline" else [25, 75])   # 12-14·아리아·시엘 12-15
     stand = _head(_read(CHARS / folder / f"{STAND.get(folder, 'stand_0')}.png"))
     for m in mo.of(folder):
         # ♥100·125·150(12-14)은 효과(꿈 구름·마법진·도장 등)가 머리 위를 지나감 — 서기와 이어지는 첫·끝 장만(가운데는 qa_frame_check)

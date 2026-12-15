@@ -100,10 +100,10 @@ def test_memory_cells_lock_by_stage_and_picture_cell_opens_picture(app, cfg, mon
     a = aff.Affinity.load({"rules": 2, "value": 150, "cleared": 4})
     assert all(m.unlocked for m in memories.memories("다래", a))
     assert [(m.kind, m.stage) for m in memories.memories("시엘", a)] == [("picture", 50), ("motion", 25), ("motion", 75),
-                                                                     ("picture", 150)]   # 이미 깬 그림은 그대로
+                                                                     ("motion", 100), ("motion", 125), ("picture", 150)]   # ♥100·125 모션(12-15)   # 이미 깬 그림은 그대로
     b = aff.Affinity.load({"rules": 2, "value": 149, "cleared": 3})
     assert [(m.kind, m.stage) for m in memories.memories("시엘", b)] == [("picture", 50), ("motion", 25), ("motion", 75),
-                                                                     ("picture", 150)]
+                                                                     ("motion", 100), ("motion", 125), ("picture", 150)]   # ♥100·125 모션(12-15)
     # 150 퀘스트 그림은 니트 머플러 영상판(12-10)으로 퀘스트가 생겨 잠긴 칸으로 보임 — 50은 흰 후드 코트(기획 12-03)
 
     tab, cards = _tab(cfg, {DARE: {"rules": 2, "value": 60, "cleared": 2}})
@@ -190,7 +190,8 @@ def test_memory_labels_are_orders_without_affinity_numbers(folder):
                    for m in items)
     ciel = memories.memories("시엘", aff.Affinity.load({"rules": 2, "value": 0}))
     if folder == "시엘":   # 니트 머플러 영상판(12-10) — 그림 칸 1·2차, 모션 1·2차
-        assert sorted((m.kind, m.order) for m in ciel) == [("motion", 1), ("motion", 2), ("picture", 1), ("picture", 2)]
+        assert sorted((m.kind, m.order) for m in ciel) == [("motion", 1), ("motion", 2), ("motion", 3), ("motion", 4),
+                                                             ("picture", 1), ("picture", 2)]
 
 
 def test_memory_locked_cell_tooltip_and_drawer_captions_use_orders(app, cfg):

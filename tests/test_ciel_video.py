@@ -126,7 +126,7 @@ def test_mapping_matches_plan_table():
     assert idx("crouch") == list(range(28)) and idx("sit_loop") == [i for i in range(28, 40) if i != 34]
     assert not CB.walk_faces_left and CB.notice_holds and not CB.click_talks
     assert CB.idle_states == ("lookup", "bird", "behind", "wave") and CB.idle_laps == (1, 1)   # 뒷짐·손 흔들기(12-08)
-    bow, kneel = mo.of("시엘")
+    bow, kneel = mo.of("시엘")[:2]   # 25·75(♥100·125·150은 test_affinity_deep)
     assert (bow.stage, bow.key, bow.count, bow.frame, dict(bow.hold)) == (25, "motion_bow", 40, 0.1, {15: 1.0})
     assert (kneel.stage, kneel.key, kneel.count, kneel.frame, dict(kneel.hold)) == (75, "motion_kneel", 40, 0.1, {20: 2.0})
 
@@ -178,10 +178,12 @@ def test_outfit_is_video_outfit_and_quest_opens(app, key, stage):
     hood = CA / "outfits" / key
     assert [(o.key, o.level) for o in outfits.of("시엘")] == [("", 0), ("hood_coat", 50), ("knit_muffler", 150)]
     assert pw.video_outfit("시엘", key) and not pw.dressed("시엘", key)
-    assert {p.stem for p in hood.glob("*.webp")} == {p.stem for p in CA.glob("*.webp")}
+    # ♥100·125·150 모션(12-15)은 기본·흰 후드 코트만 — 니트 머플러엔 없음(앱이 그 옷에선 뺌)
+    deep = {n for m in mo.of("시엘") if m.stage >= 100 for n in m.names()} if key == "knit_muffler" else set()
+    assert {p.stem for p in hood.glob("*.webp")} == {p.stem for p in CA.glob("*.webp")} - deep
     assert sorted(p.name for p in hood.glob("*.png")) == ["card.png"]
     frames = pw.load_frames("시엘", outfit=key)
-    assert isinstance(frames, pw.LazyFrames) and set(frames) == _used()
+    assert isinstance(frames, pw.LazyFrames) and set(frames) == _used() - deep
     assert all(frames._paths[n].parent == hood for n in frames._paths)
     assert quests.ready("시엘", quests.QUESTS["시엘"][stage]) and quests.of("시엘", stage) is quests.QUESTS["시엘"][stage]
 
@@ -235,9 +237,9 @@ def test_idle_picks_sky_or_bird_and_click_on_sky_has_own_line():
 def test_affinity_motions_hold_deepest_bow_and_kneel(app):
     from mabinogi_addon.ui import pet_window as pw
     frames = pw.load_frames("시엘", CB)
-    assert mo.unlocked("시엘", 100, frames) == {"motion_bow": 1.0, "motion_kneel": 1.0}
+    assert mo.unlocked("시엘", 100, frames) == {"motion_bow": 1.0, "motion_kneel": 1.0, "motion_poem": 2.0}   # 12-15
     assert mo.unlocked("시엘", 75, frames) == {"motion_bow": 1.0, "motion_kneel": 2.0}
-    bow, kneel = mo.of("시엘")
+    bow, kneel = mo.of("시엘")[:2]
     assert {n: d for n, d in bow.sequence(random.Random(1)) if d != 0.1} == {"motion_bow_15": 1.0}
     assert {n: d for n, d in kneel.sequence(random.Random(1)) if d != 0.1} == {"motion_kneel_20": 2.0}
 

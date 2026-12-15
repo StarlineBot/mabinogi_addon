@@ -51,7 +51,14 @@ MOTIONS: dict[str, tuple[Motion, ...]] = {
     # 화분 든 게 보일 수 있게'(기본옷·착장 공통): 화분 들어 보이는 23번(25번은 이미 화분 치운 장)·화관 쓰고 웃는 23번 2.0초.
     # 착장은 SHEET_MOTIONS로 예전 그림 그대로
     "아리아": (Motion(25, "motion_water", 30, None, hold=((23, 2.0),), frame=0.1),
-              Motion(75, "motion_wreath", 30, None, hold=((23, 2.0),), frame=0.1)),
+              Motion(75, "motion_wreath", 30, None, hold=((23, 2.0),), frame=0.1),
+              # ♥100·125·150(기획 12-15): 다래·레나·이안과 같은 규칙 — 40장 0.1초 한 번, 말풍선 한 줄 무작위
+              Motion(100, "motion_heal_ball", 40, None, frame=0.1, line_at=12,
+                     lines=("통, 통~ 치유빛 공놀이야!", "아픈 데 있으면 말해~ 바로 고쳐 줄게!", "헤헤, 이거 생각보다 재밌다~")),
+              Motion(125, "motion_burnt_cookie", 40, None, frame=0.1, line_at=16,
+                     lines=("짜잔~ …어? 아, 아무것도 아니야!", "이번엔 진짜 잘 구운 줄 알았는데~", "요리는 비밀! 치유 마법은 자신 있어!")),
+              Motion(150, "motion_picnic_skip", 40, None, frame=0.1, line_at=12,
+                     lines=("소풍 가자~! 빨리 와!", "도시락 챙겼어? 헤헤, 난 챙겼지~", "날씨 최고야! 얼른~!"))),
     # 양인형: 6번(인형을 안아 올림)은 2.1초 머묾(사용자 11-26 '껴안고 있는 프레임이 좀 유지되어야')
     # 다래 영상판(기획 11-28): 30장 0.1초 한 번 — 양 인형 15번(꼭 안음) 1.0초
     # ♥100·125·150(기획 12-14): 40장 0.1초 한 번(00·39 = 서기), 말풍선 한 줄 무작위 — 125는 이벤트로 열림(첫 재생은 말풍선 없이)
@@ -86,7 +93,14 @@ MOTIONS: dict[str, tuple[Motion, ...]] = {
                     lines=("길드 사무관 이안, 근무 중입니다.", "정복을 입으면 자세도 바르게.", "경례. …오늘도 수고 많으십니다."))),
     # 시엘(기획 12-01, 사용자 '25는 왕족식 인사, 75는 무릎'): 40장 0.1초 — 가장 깊이 숙인 15번 1.0초, 무릎 꿇고 손 내민 20번 2.0초
     "시엘": (Motion(25, "motion_bow", 40, None, hold=((15, 1.0),), frame=0.1),
-            Motion(75, "motion_kneel", 40, None, hold=((20, 2.0),), frame=0.1)),
+            Motion(75, "motion_kneel", 40, None, hold=((20, 2.0),), frame=0.1),
+            # ♥100·125·150(기획 12-15)
+            Motion(100, "motion_poem", 40, None, frame=0.1, line_at=10,
+                   lines=("별은.. 밤마다 같은 자리에.. 좋은 구절이죠?", "시를 읽으면.. 마음이 조용해져요.", "부끄러우니까.. 너무 보지 마세요.")),
+            Motion(125, "motion_violin", 40, None, frame=0.1, line_at=12,
+                   lines=("조금만.. 들어 주실래요?", "검보다.. 이게 더 좋아요. 비밀이에요.", "서툴러도.. 웃지 마세요.")),
+            Motion(150, "motion_mug", 40, None, frame=0.1, line_at=14,
+                   lines=("후.. 따뜻해요.", "오늘은.. 조용한 휴일이네요.", "같이 한 잔.. 하실래요?"))),
     "Starline": (Motion(25, "motion_flame_shot", 30, None, hold=((9, 1.0),), frame=0.1),   # 영상판(11-27) 30장 0.1초
                   Motion(75, "motion_hat_magic", 30, None, hold=((7, 1.0),), frame=0.1)),
 }
@@ -100,6 +114,8 @@ TITLES = {
     "motion_dream_cloud": "꿈 구름", "motion_key_door": "열쇠 문", "motion_sunshade": "햇살 차양",
     "motion_circle_check": "마법진 점검", "motion_first_magic": "첫 마법", "motion_toast": "건배",
     "motion_stamp": "도장", "motion_clock": "5분 시계", "motion_salute": "거수경례",
+    "motion_heal_ball": "치유빛 공", "motion_burnt_cookie": "탄 쿠키", "motion_picnic_skip": "소풍 스킵",
+    "motion_poem": "시집", "motion_violin": "바이올린", "motion_mug": "머그잔",
 }
 
 

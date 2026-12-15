@@ -35,6 +35,11 @@ def _used():
     return names | {n for m in mo.of("아리아") for n in m.names()}
 
 
+def _deep():
+    """♥100·125·150 모션 장(기획 12-15) — 기본·티셔츠 차림만."""
+    return {n for m in mo.of("아리아") if m.stage >= 100 for n in m.names()}
+
+
 def _app():
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
@@ -61,7 +66,7 @@ def test_mapping_matches_plan_table():
     assert idx("crouch") == list(range(19)) and idx("sit_loop") == [*range(19, 30), *range(28, 19, -1)]
     assert AB.notice_holds and AB.idle_extra == "hairstroke" and AB.rare_extra == "stretch"
     assert [s["base"] for s in AB.talk_sets] == ["talk_a_base_0", "talk_b_base_0"]
-    water, wreath = mo.of("아리아")
+    water, wreath = mo.of("아리아")[:2]   # 25·75(♥100·125·150은 test_affinity_deep)
     assert (water.stage, water.count, water.frame, dict(water.hold)) == (25, 30, 0.1, {23: 2.0})
     assert (wreath.stage, wreath.count, wreath.frame, dict(wreath.hold), wreath.loop) == (75, 30, 0.1, {23: 2.0}, None)
     assert not {"crouch2", "sit_loop2", "sit_notice2", "rise2"} & set(AB.anims)   # 두 번째 자세 뺌(사용자 11-30)
@@ -131,7 +136,7 @@ def test_stage_75_wreath_back_in_idle_candidates():
     _app()
     from mabinogi_addon.ui import pet_window as pw
     frames = pw.load_frames("아리아", AB)
-    assert mo.unlocked("아리아", 100, frames) == {"motion_water": 1.0, "motion_wreath": 1.0}
+    assert mo.unlocked("아리아", 100, frames) == {"motion_water": 1.0, "motion_wreath": 1.0, "motion_heal_ball": 2.0}   # 12-15
     assert mo.unlocked("아리아", 75, frames) == {"motion_water": 1.0, "motion_wreath": 2.0}
 
 
@@ -267,7 +272,7 @@ def test_summer_dress_is_video_outfit_and_quest_opens():
     assert meta["standH"] == br.ARIA_STAND_H and set(meta) <= {"standH", "below"}   # below = 발 밑으로 나간 장(12-10)
     assert pw.video_outfit("아리아", "summer_dress") and br.profile_for("아리아") is AB
     frames = pw.load_frames("아리아", AB, outfit="summer_dress")
-    assert set(frames) == _used() and frames.frame_h == br.ARIA_STAND_H
+    assert set(frames) == _used() - _deep() and frames.frame_h == br.ARIA_STAND_H   # ♥100~150 모션(12-15)은 여름 드레스엔 없음
     assert quests.of("아리아", 150) is quests.QUESTS["아리아"][150]
     a = aff.Affinity.load({"rules": 2, "value": 149, "cleared": 3})
     assert quests.state(a, "아리아") == "offer"
@@ -328,7 +333,7 @@ def test_tshirt_is_video_outfit_with_every_base_frame():
     assert isinstance(frames, pw.LazyFrames) and set(frames) == _used()
     assert all(frames._paths[n].parent == shirt for n in frames._paths)
     assert br.profile_for("아리아", pw.dressed("아리아", "tshirt")) is AB
-    assert mo.unlocked("아리아", 100, frames, False) == {"motion_water": 1.0, "motion_wreath": 1.0}
+    assert mo.unlocked("아리아", 100, frames, False) == {"motion_water": 1.0, "motion_wreath": 1.0, "motion_heal_ball": 2.0}
 
 
 def test_tshirt_same_size_as_base_and_hair_matches_stand():

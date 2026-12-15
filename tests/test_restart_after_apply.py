@@ -242,7 +242,7 @@ def test_main_restart_flag_waits_for_slot_and_shows_window_even_in_tray(monkeypa
     monkeypatch.setattr(updater, "can_update", lambda: True)
     monkeypatch.setattr(updater, "check_latest", lambda: events.append("update-check"))
     monkeypatch.setattr(startup.StartupScreen, "step", lambda *a, **k: None, raising=False)
-    monkeypatch.setattr(single_instance, "acquire", lambda wait=0.0, **k: events.append(("acquire", wait)) or SimpleNamespace(watch=lambda on_show: events.append("watch")))
+    monkeypatch.setattr(single_instance, "acquire", lambda wait=0.0, **k: events.append(("acquire", wait)) or SimpleNamespace(watch=lambda on_show, on_quit=None: events.append("watch")))
 
     class Window:
         def start(self):
@@ -253,6 +253,9 @@ def test_main_restart_flag_waits_for_slot_and_shows_window_even_in_tray(monkeypa
 
         def _show_from_tray(self):
             events.append("front")
+
+        def _quit_from_tray(self):   # 다른 exe가 넘겨받으면 트레이 '종료'와 같은 길(12-06)
+            events.append("quit")
     monkeypatch.setattr(main_window, "MainWindow", Window)
     try:
         with pytest.raises(SystemExit):
