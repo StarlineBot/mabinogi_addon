@@ -1,0 +1,39 @@
+모나 카드 테두리 따내기(12-15) — 두 스크립트. 실행: cut.py <원본> <확인.png> 3 → make.py <원본> <카드_테두리.png> <확인.png.npy>
+    # 1) 배경 따내기: 가운데·네 모서리에서 떠다니는 범위(±3) 채우기로 안쪽·바깥 배경을 찾음
+    import cv2, numpy as np, sys
+    src=sys.argv[1]; out=sys.argv[2]; lo=int(sys.argv[3]) if len(sys.argv)>3 else 3
+    im=cv2.imdecode(np.fromfile(src,np.uint8),cv2.IMREAD_UNCHANGED)[...,:3]
+    H,W=im.shape[:2]
+    blur=cv2.GaussianBlur(im,(3,3),0)
+    mask=np.zeros((H+2,W+2),np.uint8)
+    flags=4|(255<<8)|cv2.FLOODFILL_MASK_ONLY
+    for seed in [(W//2,H//2),(5,5),(W-5,5),(5,H-5),(W-5,H-5)]:
+        cv2.floodFill(blur.copy(),mask,seed,0,(lo,lo,lo),(lo,lo,lo),flags)
+    m=mask[1:-1,1:-1]>0
+    print('bg frac',m.mean())
+    vis=im.copy(); vis[m]=(0,255,0)
+    cv2.imwrite(out,cv2.resize(vis,(W*700//H,700)))
+    np.save(out+'.npy',m)
+    
+    # 2) 투명 PNG 만들기·잴 값
+    import cv2, numpy as np, sys
+    src, out = sys.argv[1], sys.argv[2]
+    im=cv2.imdecode(np.fromfile(src,np.uint8),-1)[...,:3]
+    m=np.load(sys.argv[3])
+    H,W=m.shape
+    # 1px 부드러운 가장자리: 배경 마스크 경계에서 알파 0→255
+    dist=cv2.distanceTransform((~m).astype(np.uint8),cv2.DIST_L2,3)
+    alpha=np.clip(dist/1.5,0,1)*255
+    alpha[m]=0
+    rgba=np.dstack([im,alpha.astype(np.uint8)])
+    ok,d=cv2.imencode('.png',rgba); open(out,'wb').write(d.tobytes())
+    ys,xs=np.where(~m); print('frame bbox',xs.min(),ys.min(),xs.max(),ys.max())
+    # 안쪽 구멍 사각형: 가운데 줄·열에서 안쪽 배경 끝
+    cy,cx=H//2,W//2
+    row=~m[cy]; col=~m[:,cx]
+    L=np.where(row[:cx])[0].max(); R=cx+np.where(row[cx:])[0].min()
+    T=np.where(col[:cy])[0].max(); B=cy+np.where(col[cy:])[0].min()
+    print('inner opening',L,T,R,B)
+    # 바깥 테두리(금선) 사각형: 가운데 줄·열에서 처음 만나는 불투명
+    oL=np.where(row)[0].min(); oR=np.where(row)[0].max(); oT=np.where(col)[0].min(); oB=np.where(col)[0].max()
+    print('outer line',oL,oT,oR,oB)
