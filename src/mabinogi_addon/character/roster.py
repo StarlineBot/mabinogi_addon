@@ -55,8 +55,9 @@ BERTA = Character("베르타", "베르타", "자연스러운 여성", "#6B7A2E",
 BJORN = Character("비요른", "비요른", "무뚝뚝한 남성", "#5B6B7F", "비요른/card.png", True, True, outline="#C9D6E2",
                   max_affinity=300)
 # 모나(기획 12-15): '준비 중' 카드(사용자 '시엘 컨셉만 있을 때처럼 선택 불가로 컨셉만 먼저') — 고를 수 없음,
-# 목소리 팩 폴더 없음(팩 이름 '모나'는 자리만). 바깥선은 아직 미정이라 기본 흰색
-MONA = Character("모나", "모나", "모나", "#E8478F", "모나/card.png", True, True, coming_soon=True, max_affinity=300)
+# 목소리 팩 폴더 없음(팩 이름 '모나'는 자리만). 바깥선 검보라(사용자 12-16 '검보라로')
+MONA = Character("모나", "모나", "모나", "#E8478F", "모나/card.png", True, True, outline="#2A1830",
+               coming_soon=True, max_affinity=300)
 # 공개 전 캐릭터(dev_only=True) — 지금은 없음. 새 캐릭터를 숨겨 넣을 땐 여기와 packaging/build_windows DEV_ONLY_ASSETS에 함께 넣음
 DEV_ONLY: tuple[Character, ...] = ()
 

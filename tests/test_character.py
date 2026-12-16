@@ -1542,7 +1542,7 @@ def _starline(profile=br.STARLINE, **kw):
 def test_starline_roster_english_name_gold_outline_and_frames():
     sl = roster.ROSTER[0]   # 카드 맨 앞(11-24)
     assert (sl.key, sl.name, sl.pack, sl.color, sl.outline) == ("장난스러운 남성", "Starline", "장난스러운 남성", "#3A0729", "#D8AA5E")
-    assert len(roster.ROSTER) == 9 and all(c.outline == "#FFFFFF" for c in roster.ROSTER[1:] if c not in (roster.BERTA, roster.BJORN))   # 베르타도 금 외곽선(12-05)
+    assert len(roster.ROSTER) == 9 and all(c.outline == "#FFFFFF" for c in roster.ROSTER[1:] if c not in (roster.BERTA, roster.BJORN, roster.MONA))   # 베르타도 금 외곽선(12-05)
     assert sl.name.isascii() and roster.folder(sl) == "Starline"
     card = _img_of(SL_DIR / "card.png")
     assert abs(card.shape[1] / card.shape[0] - 224 / 260) < 0.005   # 손 전체 보이게(기획 11-25) — 카드 비율 그대로

@@ -32,7 +32,7 @@ def test_roster_last_and_never_chosen():
     names = [c.name for c in roster.ROSTER]
     assert names[:9] == ["Starline", "레나", "다래", "이안", "아리아", "시엘", "베르타", "비요른", "모나"]
     mona = roster.MONA
-    assert mona.coming_soon and mona.color == "#E8478F" and mona.outline == "#FFFFFF" and mona.max_affinity == 300
+    assert mona.coming_soon and mona.color == "#E8478F" and mona.outline == "#2A1830" and mona.max_affinity == 300
     assert mona not in roster.playable() and all(not c.coming_soon for c in roster.playable())
     for pack in ("", mona.pack, mona.key, "모나"):   # 기본 녹음("")·이름으로도 모나가 골라지지 않음
         assert roster.by_pack(pack) is not mona
