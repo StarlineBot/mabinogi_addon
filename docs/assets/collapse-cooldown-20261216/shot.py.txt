@@ -1,0 +1,24 @@
+import os, sys
+os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
+from PySide6.QtWidgets import QApplication
+from PySide6.QtGui import QImage, QPainter
+from PySide6.QtCore import QPoint
+app=QApplication([])
+from mabinogi_addon.ui.pattern_overlay import PatternWarningOverlay
+out=sys.argv[1]; bgpath=sys.argv[2]
+bg=QImage(bgpath)
+rows=[]
+for label,text in [("진행 중","붕괴의 파동 02:47"),("10초 전","붕괴의 파동 10초 전"),("다 참","붕괴의 파동 사용 가능")]:
+    o=PatternWarningOverlay(sample=text,font_scale=.85,bold=False,text_color='#F2E8CB')
+    o._text=text; o._relayout(); 
+    img=o.grab().toImage()
+    rows.append((label,img))
+W=bg.width(); H=bg.height()
+canvas=QImage(bg)
+p=QPainter(canvas)
+y=int(H*0.30)
+for label,img in rows:
+    p.drawImage(QPoint((W-img.width())//2,y),img); y+=img.height()+30
+p.end()
+canvas.save(out)
+print(W,H,[r[1].size() for r in rows])
