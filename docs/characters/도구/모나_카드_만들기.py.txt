@@ -68,7 +68,8 @@ print("bg", round(bg.mean(), 3), "holes", len(holes))
 # 바깥 회색 테 벗기기: 원본은 검은 외곽선 바깥에 1~6px 회색 띠(배경에 번진 것)가 있어 어두운 카드 위에서 흰 점선으로 보임
 # (사용자 12-16 '아직 흰색 다 안 잘림'). 배경에서 출발해 '어둡지 않은 무채색' 픽셀만 따라 6px까지 넓힘 — 검은 외곽선에서 멈춤.
 lum = im.mean(2); sat = im.max(2) - im.min(2)
-warm = ((im[..., 0] - im[..., 2]) > 12) & (im[..., 1] >= im[..., 2])   # 살빛(R>G≥B) — 분홍빛 테(G<B)는 아님
+# 살빛 = 밝고(평균 170 넘음) R>G>B — 옷 가장자리의 어두운 분홍 회색 테(129,111,111 같은 것)는 살빛 아님
+warm = ((im[..., 0] - im[..., 2]) > 12) & (im[..., 1] - im[..., 2] >= 3) & (im.mean(2) > 170)
 halo_ok = (lum > 70) & (sat < 45) & ~warm
 grow = bg.copy()
 for _ in range(6):
@@ -85,6 +86,11 @@ rgb = im.astype(np.float32)
 a3 = alpha[..., None]
 un = np.where(a3 > 0.05, (rgb - (1 - a3) * bgc) / np.maximum(a3, 1e-3), rgb)
 rgba = np.dstack([np.clip(un, 0, 255), alpha * 255]).astype(np.uint8)
+# 떨어진 작은 티(60px 미만 불투명 조각 — 배경 틈 속 점, 사용자 12-16 '옷 끝부분만 좀 더') 지움
+nn, ll, ss, _ = cv2.connectedComponentsWithStats((rgba[..., 3] > 0).astype(np.uint8), connectivity=8)
+specks = np.isin(ll, [i for i in range(1, nn) if ss[i, cv2.CC_STAT_AREA] < 60])
+rgba[specks, 3] = 0
+print("specks", int(specks.sum()))
 cut = Image.fromarray(rgba, "RGBA")
 cut.save(out / "_전신_투명.png")
 A = np.array(cut.getchannel("A"))
