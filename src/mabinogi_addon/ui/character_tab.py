@@ -856,6 +856,7 @@ class CharacterTab(QWidget):
         self.test_panel.arrange.connect(self.arrange_test)
         self.test_panel.picture.connect(self.show_test_picture)
         self.test_panel.restore.connect(self.restore_test)
+        self.test_panel.closed.connect(self.close_test)
         self.test_panel.motion.connect(self.motion_requested.emit)
         self.test_panel.editor.edited.connect(self.set_affinity)
         self.panels = {"wardrobe": self.drawer, "ask": self.bubble, "memory": self.memory, "test": self.test_panel}
@@ -878,7 +879,7 @@ class CharacterTab(QWidget):
             card.set_details_visible(True)
             card.set_menu(self._creator)
         if not self._creator and self.test_panel.isVisible():
-            self.close_panels()
+            self.close_test()
 
     def motion_keys(self, character: roster.Character) -> list[tuple[str, str, str]]:
         """제작자 '모션 보기'(기획 12-09 8-2절) — 그 캐릭터·입은 옷에 그림이 다 있는 동작 전부 (묶음, 키, 글)."""
@@ -1002,14 +1003,33 @@ class CharacterTab(QWidget):
         return next((k for k, panel in self.panels.items() if panel.isVisible()), None)
 
     def close_panels(self) -> None:
-        for panel in self.panels.values():
-            if panel.isVisible() or panel.card is not None:
+        """옷장·추억·부탁 칸을 닫음 — 시험 칸(제작자)은 그대로(사용자 12-16: X나 같은 카드 '시험'을 다시 눌러야만 닫힘)."""
+        for kind, panel in self.panels.items():
+            if kind != "test" and (panel.isVisible() or panel.card is not None):
                 panel.close_drawer()
         if self._menu_card is not None:
             self._menu_card.set_menu_active(None)
 
+    def close_test(self) -> None:
+        """시험 칸 닫기 — X·같은 카드 '시험' 다시 누름·제작자 끔에서만."""
+        card = self.test_panel.card
+        if self.test_panel.isVisible() or card is not None:
+            self.test_panel.close_drawer()
+        if card is not None:
+            card.set_menu_active(None)
+
     def menu_pressed(self, card: CharacterCard, kind: str) -> None:
-        """메뉴 버튼 — 그 칸을 열고(같은 버튼이면 닫음) 버튼은 캐릭터 색."""
+        """메뉴 버튼 — 그 칸을 열고(같은 버튼이면 닫음) 버튼은 캐릭터 색. 시험 칸은 따로 — 다른 카드 '시험'이면 그 캐릭터로 옮김."""
+        if kind == "test":
+            if self.test_panel.isVisible() and self.test_panel.card is card:
+                self.close_test()
+                return
+            old = self.test_panel.card
+            if old is not None and old is not card:
+                old.set_menu_active(None)
+            self._open_test(card, animate=not self.test_panel.isVisible())
+            card.set_menu_active(kind)
+            return
         if self.open_panel() == kind and self.panels[kind].card is card and kind != "ask":
             self.close_panels()
             return
@@ -1025,8 +1045,6 @@ class CharacterTab(QWidget):
                 return
         elif kind == "memory":
             self.memory.open_for(card, self._affinity_of(card.character), self._companion(card.character))
-        elif kind == "test":
-            self._open_test(card)
         card.set_menu_active(kind)
 
     def open_drawer(self, card: CharacterCard) -> None:
@@ -1039,8 +1057,10 @@ class CharacterTab(QWidget):
         card.set_menu_active("wardrobe")
 
     def _maybe_close_drawer(self, pos: QPoint | None = None) -> None:
-        """마우스가 카드·열린 칸 둘 다 밖이면 칸을 닫고 버튼 줄도 숨김(pos는 이 탭 좌표, 없으면 지금 커서)."""
-        card = next((p.card for p in self.panels.values() if p.isVisible() and p.card is not None), self._menu_card)
+        """마우스가 카드·열린 칸 둘 다 밖이면 칸을 닫고 버튼 줄도 숨김(pos는 이 탭 좌표, 없으면 지금 커서).
+        시험 칸은 닫지 않음(close_panels) — 마우스가 시험 칸 위면 다른 칸도 그대로."""
+        card = next((p.card for k, p in self.panels.items() if k != "test" and p.isVisible() and p.card is not None),
+                    self._menu_card)
         if card is None:
             return
         pos = self.mapFromGlobal(QCursor.pos()) if pos is None else pos

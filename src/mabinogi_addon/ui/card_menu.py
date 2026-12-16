@@ -1,11 +1,11 @@
 """동행 탭 카드 메뉴 — 부탁·추억·옷장·시험(기획 12-03 — docs/pet-game-awareness-spec.md 8-2절).
 
 카드에 0.3초 머물면 카드 아래쪽(이름 위)에 둥근 버튼 줄. 버튼을 누르면 착장 서랍과 같은 자리(카드 옆, 간격 16)에 칸이 열림 —
-한 번에 하나, 마우스가 카드·칸을 벗어나면 닫힘(탭의 _maybe_close_drawer). 칸:
+한 번에 하나, 마우스가 카드·칸을 벗어나면 닫힘(탭의 _maybe_close_drawer) — 시험 칸만 따로(X·같은 카드 '시험'으로만 닫힘, 12-16). 칸:
 - 옷장: 예전 착장 서랍(character_tab.OutfitDrawer).
 - 부탁 말풍선(BubblePanel): 함께하는 캐릭터가 아니거나 펫이 꺼져 있을 때 퀘스트 대사를 카드 옆에서(누르면 다음 줄).
 - 추억(MemoryPanel): 완료 그림 → 25 모션 → 75 모션 칸(112×140). 그림 칸 누르면 그림 3초 + 그 뒤 대사, 모션 칸은 함께하는 캐릭터만.
-- 시험(TestPanel, 제작자): 구간 × 상태 맞추기, 완료 그림 바로 보기, 시험 전으로 되돌리기, 호감도 숫자·구간 버튼, 모션 바로 보기.
+- 시험(TestPanel, 제작자): 그 캐릭터 구간 전부 × 상태 맞추기(열리기 직전·이벤트 ! 직전 한 칸 줄 포함), 완료 그림 바로 보기, 시험 전으로 되돌리기, 호감도 숫자·구간 버튼, 모션 바로 보기.
 """
 from __future__ import annotations
 
@@ -30,8 +30,8 @@ MEMORY_CAPTION_H = 36
 NOT_COMPANION = "함께할 때 볼 수 있어요"
 TESTING = "시험 중 — 되돌리기 전까지 실제 호감도 대신 시험 값"
 TEST_COLOR = "#e8892b"
-PICTURE_STAGES = (50, 150)
 TEST_LABELS = {"offer": "받기 전 !", "progress": "진행 중 ?", "done": "완료 직전 ?"}
+ONE_LABELS = {"free": "열리기 직전", "event": "이벤트 ! 직전"}   # 한 칸짜리 줄(세 칸을 합쳐 한 버튼)
 BUBBLE_W = 240
 
 
@@ -364,9 +364,10 @@ class TestPanel(SidePanel):
     """퀘스트 시험 표 + 완료 그림 바로 보기 + 시험 전으로 되돌리기 + 호감도 숫자·구간 버튼 + 모션 바로 보기(제작자 도구 모음)."""
     kind = "test"
     arrange = Signal(str, int, str)    # 캐릭터 key, 구간, 상태
-    picture = Signal(str, int)         # 캐릭터 key, 구간(50·150)
+    picture = Signal(str, int)         # 캐릭터 key, 구간(그 캐릭터 퀘스트 중 그림 있는 구간)
     restore = Signal(str)
     motion = Signal(str)
+    closed = Signal()                  # 오른쪽 위 X(사용자 12-16 — 시험 칸은 X·같은 '시험' 버튼으로만 닫힘)
 
     def __init__(self, parent: QWidget) -> None:
         super().__init__(parent)
@@ -378,29 +379,26 @@ class TestPanel(SidePanel):
                            " outline:0; }")
         self.title = QLabel(self)
         self.title.setStyleSheet("color:#ffffff; font-weight:700; font-size:14px;")
+        self.close_button = QPushButton("✕")
+        self.close_button.setFixedSize(26, 26)
+        self.close_button.setToolTip("시험 칸 닫기")
+        self.close_button.setStyleSheet("QPushButton { padding:0; font-size:14px; }")
+        self.close_button.clicked.connect(self.closed.emit)
         self.grid = QGridLayout()
         self.grid.setHorizontalSpacing(6)
         self.grid.setVerticalSpacing(6)
-        self.buttons: dict[tuple[int, str], QPushButton] = {}
+        self.buttons: dict[tuple[int, str], QPushButton] = {}   # (구간, 'offer'·'progress'·'done'·'free'·'event')
+        self.rows: list[memories.TestRow] = []
         for col, kind in enumerate(memories.TEST_KINDS, start=1):
             head = QLabel(TEST_LABELS[kind])
             head.setAlignment(Qt.AlignmentFlag.AlignCenter)
             self.grid.addWidget(head, 0, col)
-        for row, stage in enumerate(memories.TEST_STAGES, start=1):
-            self.grid.addWidget(QLabel(f"♥{stage}"), row, 0)
-            for col, kind in enumerate(memories.TEST_KINDS, start=1):
-                button = QPushButton("맞추기")
-                button.clicked.connect(lambda _=False, s=stage, k=kind: self._arrange(s, k))
-                self.grid.addWidget(button, row, col)
-                self.buttons[(stage, kind)] = button
+        self._row_widgets: list[QWidget] = []
         self.locked_hint = QLabel()
         self.locked_hint.setStyleSheet("color:#a8adb6; font-size:12px;")
-        self.picture_buttons: dict[int, QPushButton] = {}
-        for stage in PICTURE_STAGES:   # 구간마다 완료 그림 바로 보기(8-3절 — 9개 퀘스트 모두)
-            button = QPushButton(f"♥{stage} 그림 보기")
-            button.clicked.connect(lambda _=False, s=stage: self.card and self.picture.emit(self.card.character.key, s))
-            self.picture_buttons[stage] = button
-        self.picture_button = self.picture_buttons[PICTURE_STAGES[0]]
+        self.locked_hint.setWordWrap(True)
+        self.picture_buttons: dict[int, QPushButton] = {}   # 그 캐릭터 퀘스트 중 그림 있는 구간마다(open_for에서 다시)
+        self.picture_row = QHBoxLayout()
         self.restore_button = QPushButton("시험 전으로 되돌리기")
         self.restore_button.clicked.connect(lambda: self.card and self.restore.emit(self.card.character.key))
         self.testing = QLabel(TESTING)
@@ -408,9 +406,8 @@ class TestPanel(SidePanel):
         self.testing.setWordWrap(True)
         from .character_tab import AffinityEditor
         self.editor = AffinityEditor("", self)
-        self.editor.setFixedWidth(300)   # 카드 아래 칸(폭 224)보다 넓게 — '150'이 잘리지 않게
-        for button in self.editor.buttons:
-            button.setFixedWidth(40)
+        self.editor.setMinimumWidth(0)
+        self.editor.setMaximumWidth(16777215)   # 칸 폭만큼 — 구간 버튼은 글이 다 보이게(open_for → _fit_editor)
         # 모션 보기(기획 12-09 — 8-2절): 그 캐릭터·입은 옷의 동작 전부를 묶음별 선택 상자로, 고르면 바로 재생·'다시'는 한 번 더
         self.motion_row = QHBoxLayout()
         self.motion_row.setSpacing(6)
@@ -428,14 +425,14 @@ class TestPanel(SidePanel):
         v = QVBoxLayout(self)
         v.setContentsMargins(16, 14, 16, 14)
         v.setSpacing(8)
-        v.addWidget(self.title)
+        head = QHBoxLayout()
+        head.addWidget(self.title, 1)
+        head.addWidget(self.close_button, 0, Qt.AlignmentFlag.AlignTop)
+        v.addLayout(head)
         v.addLayout(self.grid)
         v.addWidget(self.locked_hint)
-        row = QHBoxLayout()
-        for button in self.picture_buttons.values():
-            row.addWidget(button)
-        row.addWidget(self.restore_button)
-        v.addLayout(row)
+        self.picture_row.addWidget(self.restore_button)
+        v.addLayout(self.picture_row)
         v.addWidget(self.testing)
         hint = QLabel("호감도 바로 바꾸기")
         hint.setStyleSheet("color:#a8adb6; font-size:12px;")
@@ -485,28 +482,68 @@ class TestPanel(SidePanel):
         if self.card is not None:
             self.arrange.emit(self.card.character.key, stage, kind)
 
+    def _build_rows(self, rows: list[memories.TestRow]) -> None:
+        """표 줄 = 그 캐릭터 구간 전부(사용자 12-16). 퀘스트 → 세 칸, 열리기 직전·이벤트 ! 직전 → 세 칸을 합친 한 버튼, 잠김 → 흐린 세 칸."""
+        for widget in self._row_widgets:   # 바로 숨기고 떼어 냄(deleteLater는 이벤트 루프 뒤라 그 사이 겹쳐 보임)
+            self.grid.removeWidget(widget)
+            widget.hide()
+            widget.setParent(None)
+            widget.deleteLater()
+        self._row_widgets, self.buttons, self.rows = [], {}, list(rows)
+        for r, row in enumerate(rows, start=1):
+            label = QLabel(f"♥{row.stage}")
+            self.grid.addWidget(label, r, 0)
+            self._row_widgets.append(label)
+            if row.mode in memories.ONE_KINDS:
+                button = QPushButton(ONE_LABELS[row.mode])
+                button.clicked.connect(lambda _=False, s=row.stage, k=row.mode: self._arrange(s, k))
+                self.grid.addWidget(button, r, 1, 1, len(memories.TEST_KINDS))
+                self.buttons[(row.stage, row.mode)] = button
+                self._row_widgets.append(button)
+                continue
+            for col, kind in enumerate(memories.TEST_KINDS, start=1):
+                button = QPushButton("맞추기")
+                button.setEnabled(row.mode == "quest")
+                button.clicked.connect(lambda _=False, s=row.stage, k=kind: self._arrange(s, k))
+                self.grid.addWidget(button, r, col)
+                self.buttons[(row.stage, kind)] = button
+                self._row_widgets.append(button)
+
+    def _build_pictures(self, pictures: list[int]) -> None:
+        for button in self.picture_buttons.values():
+            self.picture_row.removeWidget(button)
+            button.hide()
+            button.setParent(None)
+            button.deleteLater()
+        self.picture_buttons = {}
+        for i, stage in enumerate(pictures):   # 완료 그림 바로 보기 — 그림 있는 퀘스트 구간마다
+            button = QPushButton(f"♥{stage} 그림 보기")
+            button.clicked.connect(lambda _=False, s=stage: self.card and self.picture.emit(self.card.character.key, s))
+            self.picture_row.insertWidget(i, button)
+            self.picture_buttons[stage] = button
+
+    def _fit_editor(self) -> None:
+        """호감도 바로 바꾸기 구간 버튼 — 글('125'·'300')이 잘리지 않게 글 폭대로(7구간도 칸 안에)."""
+        for button in self.editor.buttons:
+            button.setFixedWidth(max(34, button.sizeHint().width()))
+
     def open_for(self, card, value: int, testing: bool, pictures: set[int], motion_keys: list[tuple[str, str]],
                  companion: bool, animate: bool = True) -> None:
         folder = roster.folder(card.character)
         self.title.setText(f"퀘스트 시험 — {card.character.name}")
-        locked = []
-        for (stage, _kind), button in self.buttons.items():
-            ok = memories.testable(folder, stage)
-            button.setEnabled(ok)
-            if not ok and stage not in locked:
-                locked.append(stage)
-        table = quests.QUESTS.get(folder, {})
-        no_outfit = [st for st in locked if st in table]   # 퀘스트는 있는데 옷 그림이 아직 없음(시엘, 8-3절)
-        none = [st for st in locked if st not in table]
+        rows = memories.test_rows(folder, card.character.key)
+        self._build_rows(rows)
+        none = [r.stage for r in rows if r.mode == "locked" and r.reason == "quest"]
+        no_outfit = [r.stage for r in rows if r.mode == "locked" and r.reason == "outfit"]   # 퀘스트는 있는데 옷 그림이 아직 없음
         parts = ([("·".join(map(str, none)) + "은 퀘스트가 아직 없어 잠김")] if none else []) + \
                 ([("·".join(map(str, no_outfit)) + "은 옷 그림이 아직 없어 잠김")] if no_outfit else [])
         self.locked_hint.setText(" / ".join(parts))
-        self.locked_hint.setVisible(bool(locked))
-        for stage, button in self.picture_buttons.items():
-            button.setEnabled(stage in pictures)
+        self.locked_hint.setVisible(bool(parts))
+        self._build_pictures(sorted(pictures))
         self.restore_button.setEnabled(testing)
         self.testing.setVisible(testing)
         self.editor.set_key(card.character.key)
+        self._fit_editor()
         self.editor.show_value(value)
         self.fill_motions(motion_keys, companion)
         self.layout().activate()

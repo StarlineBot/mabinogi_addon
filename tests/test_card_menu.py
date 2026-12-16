@@ -147,7 +147,8 @@ def test_test_panel_arrange_restore_exact_even_after_restart_and_creator_only(ap
     tab.menu_pressed(dare, "test")
     panel = tab.test_panel
     assert panel.isVisible() and not panel.testing.isVisible()
-    assert not panel.buttons[(75, "offer")].isEnabled() and panel.buttons[(150, "offer")].isEnabled()   # 퀘스트 없는 줄(75)은 잠김, 150은 하얀 오프숄더 영상판(12-10)이라 열림
+    assert panel.buttons[(75, "free")].isEnabled() and (75, "offer") not in panel.buttons   # 75는 퀘스트 없이 열림 — '열리기 직전' 한 칸(12-16)
+    assert panel.buttons[(150, "offer")].isEnabled()   # 150은 하얀 오프숄더 영상판(12-10)이라 열림
     panel.buttons[(50, "done")].click()
     a = tab._affinity_of(dare.character)
     assert a.value == 49 and quests.state(a, "다래") == "done" and tab.testing(DARE)

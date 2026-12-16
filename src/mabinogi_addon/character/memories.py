@@ -3,16 +3,44 @@
 추억: 연 것을 모음 — 완료 그림(퀘스트 순) → 25 모션 → 75 모션(150은 나중). 못 연 칸은 잠김.
 화면 글은 호감도 숫자 대신 차수(사용자 12-04 — 그림·옷끼리 1차·2차, 모션끼리 1차·2차, 있는 것만 세서 번호).
 시험: 그 캐릭터 호감도를 ♥구간 × (받기 전 ! · 진행 중 ?(조건 하나) · 완료 직전 ?(조건 다))로 맞춘 dict.
+줄은 그 캐릭터 구간 전부(사용자 12-16 — 다래 25~150 여섯, 베르타 50·100·200·300, 비요른 150·200·300):
+퀘스트 구간은 세 칸, 퀘스트 없이 열리는 구간은 '열리기 직전' 한 칸, ♥125 이벤트 구간은 '이벤트 ! 직전' 한 칸, 나머지는 잠김.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
 
 from . import motions, quests
-from .affinity import STAGES, Affinity
+from .affinity import STAGES, Affinity, event_for, free_for, stages_for
 
 TEST_KINDS = ("offer", "progress", "done")
-TEST_STAGES = STAGES[1:]
+ONE_KINDS = ("free", "event")   # 한 칸짜리 줄 — 열리기 직전(퀘스트 없이 열리는 구간)·이벤트 ! 직전(♥125)
+TEST_STAGES = STAGES[1:]   # 기본 표(키 없는 시험) — 캐릭터별은 test_rows
+
+
+@dataclass(frozen=True)
+class TestRow:
+    stage: int
+    mode: str      # 'quest'(세 칸) · 'free' · 'event'(한 칸) · 'locked'(잠김)
+    reason: str = ""   # 잠김 이유 — 'quest'(퀘스트가 아직 없음) · 'outfit'(옷 그림이 아직 없음)
+
+
+def test_rows(folder: str, key: str | None) -> list[TestRow]:
+    """시험 표 줄 — 그 캐릭터 구간 전부(첫 0 빼고). 퀘스트 → 세 칸, 퀘스트 없이 열림 → 한 칸, 이벤트 → 한 칸, 그 밖은 잠김."""
+    rows = []
+    table = quests.QUESTS.get(folder, {})
+    for stage in stages_for(key)[1:]:
+        if quests.of(folder, stage) is not None:
+            rows.append(TestRow(stage, "quest"))
+        elif stage in table:   # 퀘스트는 있는데 입힐 옷 그림이 아직 없음(비요른 150 셔츠 등)
+            rows.append(TestRow(stage, "locked", "outfit"))
+        elif stage == event_for(key):
+            rows.append(TestRow(stage, "event"))
+        elif stage in free_for(key):
+            rows.append(TestRow(stage, "free"))
+        else:
+            rows.append(TestRow(stage, "locked", "quest"))
+    return rows
 
 
 @dataclass(frozen=True)
@@ -59,18 +87,21 @@ def testable(folder: str, stage: int) -> bool:
 
 def arrange(raw, folder: str, stage: int, kind: str, key: str | None = None) -> dict:
     """시험 맞추기 — 값 = 구간 끝(stage−1), 그 앞 구간까지 깸, kind대로 받음·진행. 오늘 값·떠남 기록은 그대로.
+    kind 'free'(열리기 직전)·'event'(이벤트 ! 직전)는 받은 퀘스트 없이 값·깬 구간만.
     key = 캐릭터 저장 키(구간 표가 캐릭터마다 — 다섯 캐릭터 150 앞은 125까지 깬 것으로, 이벤트도 본 것으로)."""
-    if stage not in TEST_STAGES or kind not in TEST_KINDS:
+    if kind not in TEST_KINDS + ONE_KINDS or stage not in (stages_for(key)[1:] if key else TEST_STAGES):
         raise ValueError((stage, kind))
     a = Affinity.load(raw, key=key)
-    if stage not in a.stages:   # 그 캐릭터 표에 없는 구간(베르타 25 등) — 예전처럼 기본 표로
+    if stage not in a.stages:   # 그 캐릭터 표에 없는 구간 — 예전처럼 기본 표로
         a = Affinity.load(raw)
     i = a.stages.index(stage)
     a.cleared, a.value = i - 1, stage - 1
     a.event_seen = a.event_seen or (a.event is not None and a.event < stage)
-    a.taken, a.progress, a.progress_day = kind != "offer", {}, ""
+    a.taken, a.progress, a.progress_day = kind not in ("offer",) + ONE_KINDS, {}, ""
     quest = quests.of(folder, stage)
-    if stage == STAGES[1]:   # 첫 퀘스트 — 하루 할 일을 다 한 날 0·1·2일
+    if kind in ONE_KINDS:   # 열리기 직전·이벤트 ! 직전 — 받을 퀘스트 없음(이벤트는 안 본 상태로 남음)
+        a.quest = {"days": a.rules.quest_days, "day": "", "today": []}
+    elif stage == STAGES[1]:   # 첫 퀘스트 — 하루 할 일을 다 한 날 0·1·2일
         days = {"offer": 0, "progress": 1, "done": a.rules.quest_days}[kind]
         a.quest = {"days": days, "day": "", "today": []}
     else:

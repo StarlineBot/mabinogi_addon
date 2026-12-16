@@ -1,6 +1,7 @@
 {
   "version": "0.74.0",
   "tests": [
+    "tests/test_test_panel_1216.py",
     "tests/test_mona_coming_soon.py",
     "tests/test_quest_show_1215.py",
     "tests/test_starline_deep_1215.py",
@@ -82,9 +83,10 @@
       "tests": [
         "tests/test_card_menu.py",
         "tests/test_quests_more.py",
-        "tests/test_affinity_deep.py"
+        "tests/test_affinity_deep.py",
+        "tests/test_test_panel_1216.py"
       ],
-      "reason": "추억 칸(그림 50 → 25·75 모션 → 그림 150)·시험 맞추기(칸 하나짜리 진행 1칸) · 첫 퀘스트 저장 형태(days) 맞추기(12-08) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선)"
+      "reason": "추억 칸(그림 50 → 25·75 모션 → 그림 150)·시험 맞추기(칸 하나짜리 진행 1칸) · 첫 퀘스트 저장 형태(days) 맞추기(12-08) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선) · 시험 칸 12-16: 캐릭터 구간 전부(열리기 직전·이벤트 ! 직전 한 칸), 그림 버튼은 그림 있는 구간, X로만 닫힘, 구간 버튼 안 잘림"
     },
     "src/mabinogi_addon/character/motions.py": {
       "tests": [
@@ -224,9 +226,10 @@
         "tests/test_character.py",
         "tests/test_affinity_motions.py",
         "tests/test_motion_preview.py",
-        "tests/test_affinity_deep.py"
+        "tests/test_affinity_deep.py",
+        "tests/test_test_panel_1216.py"
       ],
-      "reason": "카드 메뉴 버튼 줄·추억·시험(맞추기 표·그림 50/150 보기·되돌리기·호감도·모션 바로 보기)·부탁 말풍선 · 부탁 말풍선 진행 목록 여러 줄(12-08) · 제작자 '모션 보기' 고른 동작 바로 재생(Brain.preview — 반복 3번·걷기·떨어짐·순간이동·날기·알 동작, 바쁠 땐 안 함, 12-10) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선)"
+      "reason": "카드 메뉴 버튼 줄·추억·시험(맞추기 표·그림 50/150 보기·되돌리기·호감도·모션 바로 보기)·부탁 말풍선 · 부탁 말풍선 진행 목록 여러 줄(12-08) · 제작자 '모션 보기' 고른 동작 바로 재생(Brain.preview — 반복 3번·걷기·떨어짐·순간이동·날기·알 동작, 바쁠 땐 안 함, 12-10) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선) · 시험 칸 12-16: 캐릭터 구간 전부(열리기 직전·이벤트 ! 직전 한 칸), 그림 버튼은 그림 있는 구간, X로만 닫힘, 구간 버튼 안 잘림"
     },
     "src/mabinogi_addon/ui/character_tab.py": {
       "tests": [
@@ -239,9 +242,10 @@
         "tests/test_berta_video.py",
         "tests/test_motion_preview.py",
         "tests/test_affinity_deep.py",
-        "tests/test_mona_coming_soon.py"
+        "tests/test_mona_coming_soon.py",
+        "tests/test_test_panel_1216.py"
       ],
-      "reason": "카드 ! ? 표시, 호버 0.3초 메뉴(서랍은 옷장으로만), 칸 하나씩, 시험·되돌리기 · AffinityEditor 구간 수만큼만 버튼(비요른 300 두 번, 12-09 QA) · 제작자 '모션 보기' 고른 동작 바로 재생(Brain.preview — 반복 3번·걷기·떨어짐·순간이동·날기·알 동작, 바쁠 땐 안 함, 12-10) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선) · 모나 준비 중 카드(덮개·준비 중 칸·누름 없음, 12-15)"
+      "reason": "카드 ! ? 표시, 호버 0.3초 메뉴(서랍은 옷장으로만), 칸 하나씩, 시험·되돌리기 · AffinityEditor 구간 수만큼만 버튼(비요른 300 두 번, 12-09 QA) · 제작자 '모션 보기' 고른 동작 바로 재생(Brain.preview — 반복 3번·걷기·떨어짐·순간이동·날기·알 동작, 바쁠 땐 안 함, 12-10) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선) · 모나 준비 중 카드(덮개·준비 중 칸·누름 없음, 12-15) · 시험 칸 12-16: 캐릭터 구간 전부(열리기 직전·이벤트 ! 직전 한 칸), 그림 버튼은 그림 있는 구간, X로만 닫힘, 구간 버튼 안 잘림"
     },
     "src/mabinogi_addon/ui/main_window.py": {
       "tests": [
