@@ -107,7 +107,15 @@ final.alpha_composite(card.crop((0, 0, card.width, card.height - TOP_PAD)), (0, 
 final.save(out / "card.png", optimize=True)
 # ---- 액자
 f = Image.open(src / "카드_테두리.png").convert("RGBA")
-oL, oT, oR, oB = 35, 76, 1716, 2258
+# 12-16 고침(사용자 '액자에 들어간 걸로 보여 줘' 확인 중 발견): 액자 띠 바깥 끝은 69·76·1682·2258(1613×2182, 0.739)인데
+# 예전엔 35·…·1716(장식 끝)으로 맞춰 카드 그림이 띠 바깥으로 양옆 약 5px 삐져나왔음.
+# 카드 칸 0.8에 맞추려 옆 띠가 민무늬인 두 곳(위 560~643, 아래 1750~1833)에서 83줄씩 빼서 세로를 줄인 뒤 같은 비율로 줄임(그림 안 찌그러짐).
+fa = np.array(f)
+CUTS = [(1750, 1833), (560, 643)]
+for a_, b_ in CUTS:
+    fa = np.concatenate([fa[:a_], fa[b_:]])
+f = Image.fromarray(fa)
+oL, oT, oR, oB = 69, 76, 1682, 2258 - sum(b_ - a_ for a_, b_ in CUTS)
 sx, sy = CARD_W / (oR - oL), CARD_H / (oB - oT)
 lw, lh = f.width * sx, f.height * sy
 fr = f.resize((round(lw * 2), round(lh * 2)), Image.LANCZOS)
