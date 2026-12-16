@@ -1,0 +1,44 @@
+import os, sys
+os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
+from PySide6.QtWidgets import (QApplication, QWidget, QVBoxLayout, QHBoxLayout, QGroupBox, QLabel,
+    QPushButton, QTabWidget, QScrollArea, QFrame)
+app = QApplication([])
+dark = len(sys.argv) > 2 and sys.argv[2] == "dark"
+from mabinogi_addon.ui import theme
+theme.apply_theme("dark" if dark else "light")
+from mabinogi_addon.ui.widgets import FeatureHeader, checkbox, hint_label, SuffixSpinBox
+from mabinogi_addon.ui.settings_layout import lock_button, name_label
+
+page = QWidget(); v = QVBoxLayout(page); v.setContentsMargins(12,12,12,12)
+v.addWidget(FeatureHeader("붕괴의 파동 쿨다운 알림",
+    "보스에 붕괴의 파동이 걸린 순간부터 다음 붕괴까지 남은 시간을 표시하고, 10초 전에 알려요."))
+st = QLabel("상태: 붕괴의 파동 대기 — 보스 디버프 줄에서 찾는 중"); st.setWordWrap(True); v.addWidget(st)
+
+g = QGroupBox("화면 표시와 경고"); gl = QVBoxLayout(g)
+names = ("다음 붕괴", "붕괴 경고")
+r1 = QHBoxLayout(); r1.addWidget(name_label("다음 붕괴", names)); r1.addWidget(lock_button(True)); r1.addStretch()
+r2 = QHBoxLayout(); r2.addWidget(name_label("붕괴 경고", names)); r2.addWidget(lock_button(True))
+r2.addWidget(QPushButton("알림 미리보기")); s = checkbox("소리 알림"); r2.addWidget(s); r2.addStretch()
+gl.addLayout(r1); gl.addLayout(r2)
+v.addWidget(g)
+
+t = QGroupBox("시간"); tl = QVBoxLayout(t)
+tn = ("쿨다운", "미리 알림", "시간 보정")
+def spin(lo, hi, val, suf):
+    b = SuffixSpinBox(); b.setRange(lo, hi); b.setValue(val); b.setSuffix(suf); b.setFixedWidth(90); return b
+for name, box, hint in (("쿨다운", spin(10, 900, 180, " 초"), "붕괴의 파동 재사용 대기 시간"),
+                        ("미리 알림", spin(1, 60, 10, " 초 전"), "이만큼 남았을 때 경고와 소리"),
+                        ("시간 보정", spin(-10, 10, 0, " 초"), "표시가 늦으면 +, 빠르면 −")):
+    row = QHBoxLayout(); row.addWidget(name_label(name, tn)); row.addWidget(box); row.addWidget(hint_label(hint)); row.addStretch()
+    tl.addLayout(row)
+v.addWidget(t)
+v.addWidget(hint_label("디버프 탭에서 지정한 디버프 영역을 그대로 써요. 누가 썼든 보스에 새로 걸리면 다시 세요."))
+v.addStretch(1)
+
+tabs = QTabWidget()
+for w, label in ((QWidget(), "체력별 패턴"), (QWidget(), "1분 헤일로"), (page, "붕괴의 파동")):
+    sc = QScrollArea(); sc.setWidgetResizable(True); sc.setFrameShape(QFrame.Shape.NoFrame); sc.setWidget(w)
+    tabs.addTab(sc, label)
+tabs.setCurrentIndex(2)
+tabs.resize(760, 470); tabs.show(); app.processEvents(); app.processEvents()
+tabs.grab().save(sys.argv[1])
