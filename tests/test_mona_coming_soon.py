@@ -56,10 +56,10 @@ def test_card_art_and_frame(app):
     art = QPixmap(str(base / "card.png"))
     assert (art.width(), art.height()) == (438, 547)   # 비요른 카드와 같은 틀(위 24px 비움)
     frame = QPixmap(str(base / "frame.png"))
-    assert (frame.width(), frame.height()) == (467, 600)   # 2배
-    assert json.loads((base / "frame.json").read_text(encoding="utf-8")) == {"x": -4.7, "y": -9.8, "w": 233.5, "h": 299.8}
+    assert (frame.width(), frame.height()) == (487, 603)   # 2배(12-16 액자 맞춤 고침 — 그림이 띠 밖으로 나오지 않게)
+    assert json.loads((base / "frame.json").read_text(encoding="utf-8")) == {"x": -9.6, "y": -10.6, "w": 243.3, "h": 301.4}
     pixmap, rect = ct.card_frame(roster.MONA)
-    assert rect.x() == -4.7 and abs(pixmap.width() / 2 - rect.width()) <= 1
+    assert rect.x() == -9.6 and abs(pixmap.width() / 2 - rect.width()) <= 1
 
 
 def _release(widget):
