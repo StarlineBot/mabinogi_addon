@@ -24,7 +24,11 @@ MAX_BYTES = 2 * 1024 * 1024  # 서버 상한(명세 3.3 제안)
 SYNC_KEY = "settingsSync"
 META_NAME = "sync.json"
 # 빼는 값(명세 3.3): 비밀·장치 값(_SECRET_KEYS·_MACHINE_KEYS — export가 이미 뺌) + 아래
-EXCLUDE_TOP = ("installId", "discordUser", "discordAccount", SYNC_KEY)
+# 최적화 사용 요약(봇 !현황 보기용, 사용자 12-16): 올릴 묶음에만 넣고 지문·받아 적용에선 뺌(PC마다 달라 지문에 넣으면
+# 두 PC가 서로 '바뀜'으로 보고 번갈아 올림). 원본 optimizationSelection(_MACHINE_KEYS)은 그대로 안 올림.
+USAGE_KEY = "optimizationUsage"
+USAGE_BOOLS = ("cpu", "priority", "tcp", "rss", "auto", "advanced", "graphics")
+EXCLUDE_TOP = ("installId", "discordUser", "discordAccount", SYNC_KEY, USAGE_KEY)
 EXCLUDE_NESTED = {"general": ("lastSeenVersion", "firstUse", "firstUseGuideShown", "tourShown",
                               "nonKoreanNoticeShown"),  # 해외 클라이언트 안내를 본 기록 — 이 PC 것(11-18)
                   "autofindV2": ("last",)}
@@ -199,12 +203,27 @@ def local_state(path: Path = None, user_dir: Path = None) -> tuple[dict, str]:
     return raw, content_hash(raw, _assets(user_dir))
 
 
+def optimization_usage(path: Path) -> dict:
+    """최적화 탭 선택 요약 — 켜고 끈 값(bool)과 CPU 배치 이름만. 어댑터 이름(PC 특정 가능)·코어 수는 뺌.
+    탭을 한 번도 안 연 사용자는 {}."""
+    selection = config.load_optimization_selection(path)
+    usage = {k: selection[k] for k in USAGE_BOOLS if k in selection}
+    if "layout" in selection:
+        usage["layout"] = selection["layout"]
+    return usage
+
+
+def _with_usage(strip, usage: dict):
+    """내보낼 설정에 빼는 값 빼기 + 최적화 요약 넣기(transform)."""
+    return lambda doc: {**strip(doc), USAGE_KEY: usage}
+
+
 def build_blob(path: Path = None, user_dir: Path = None, *, resolution: str, device: str, app_version: str = "") -> tuple[bytes, str]:
     """올릴 ZIP(빼는 값 없음 + sync.json)과 내용 지문. 2MB를 넘으면 ValueError."""
     path = config.LOCAL_CONFIG_PATH if path is None else path
     user_dir = paths.user_data_dir() if user_dir is None else Path(user_dir)
     raw, digest = local_state(path, user_dir)
-    blob = config.export_bundle_bytes(path, user_dir, transform=strip_for_sync,
+    blob = config.export_bundle_bytes(path, user_dir, transform=_with_usage(strip_for_sync, optimization_usage(path)),
                                       extra={META_NAME: json.dumps({"resolution": resolution, "device": device,
                                                                     "app": app_version, "created": time.time()},
                                                                    ensure_ascii=False)})
@@ -238,9 +257,10 @@ def build_guest_blob(path: Path | None = None, user_dir: Path | None = None, *, 
     """비로그인 올릴 ZIP(PC 이름 빈 값)과 그 내용 지문(같으면 다시 안 올림). 2MB를 넘으면 ValueError."""
     path = config.LOCAL_CONFIG_PATH if path is None else path
     user_dir = paths.user_data_dir() if user_dir is None else Path(user_dir)
-    doc = strip_for_guest(config._read_local_config(path))
+    usage = optimization_usage(path)
+    doc = {**strip_for_guest(config._read_local_config(path)), USAGE_KEY: usage}   # 비로그인은 받기가 없어 요약도 지문에(바뀌면 다시 올림)
     digest = hashlib.sha256(json.dumps(doc, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()
-    blob = config.export_bundle_bytes(path, user_dir, transform=strip_for_guest,
+    blob = config.export_bundle_bytes(path, user_dir, transform=_with_usage(strip_for_guest, usage),
                                       extra={META_NAME: json.dumps({"resolution": resolution, "device": "",
                                                                     "app": app_version, "created": time.time()},
                                                                    ensure_ascii=False)})

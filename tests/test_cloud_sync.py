@@ -637,3 +637,54 @@ def test_both_changed_with_same_content_resolves_and_different_content_asks(app,
     line = [r.getMessage() for r in caplog.records if r.getMessage().startswith("[동기화] 물음")][-1]
     assert "이유=both_changed" in line and "이 PC 기록 rev=9" in line and "서버 rev=10" in line and "서버 PC=내 PC" in line
     c2.shutdown(flush=False)
+
+
+# ---- 최적화 사용 요약(봇 !현황, 사용자 12-16) ----
+_SELECTION = {"cpu": True, "priority": True, "tcp": True, "rss": False, "auto": True, "advanced": False,
+              "graphics": False, "layout": "focus", "count": 16, "adapter": "Realtek PCIe GbE 홍길동"}
+_USAGE = {"cpu": True, "priority": True, "tcp": True, "rss": False, "auto": True, "advanced": False,
+          "graphics": False, "layout": "focus"}
+
+
+def test_login_and_guest_blobs_carry_optimization_usage_without_adapter_or_count(app):
+    _local(optimizationSelection=dict(_SELECTION))
+    _login()
+    blob, digest = cloud_sync.build_blob(resolution="2560x1440", device="내 PC")
+    doc, _meta, _names = _guest_doc(blob)
+    assert doc["optimizationUsage"] == _USAGE and "optimizationSelection" not in doc
+    text = json.dumps(doc, ensure_ascii=False)
+    assert "Realtek" not in text and "홍길동" not in text and '"count"' not in text
+    assert digest == cloud_sync.blob_hash(blob)   # 지문엔 요약이 안 들어감 — 서버 묶음 지문과 같음(두 PC 번갈아 올림 없음)
+    guest, _gd = cloud_sync.build_guest_blob(resolution="1920x1080", app_version="0.74.0")
+    assert _guest_doc(guest)[0]["optimizationUsage"] == _USAGE
+
+
+def test_optimization_usage_empty_when_tab_never_opened(app):
+    _local()
+    raw = config._read_local_config()
+    raw.pop("optimizationSelection", None)
+    config._write_local_config(raw)
+    blob, _ = cloud_sync.build_blob(resolution="2560x1440", device="내 PC")
+    assert _guest_doc(blob)[0]["optimizationUsage"] == {}
+
+
+def test_login_digest_ignores_optimization_but_guest_digest_follows_it(app):
+    _local(optimizationSelection={"cpu": True})
+    _, login_a = cloud_sync.build_blob(resolution="1x1", device="pc")
+    _, guest_a = cloud_sync.build_guest_blob(resolution="1x1")
+    config.save_optimization_selection({"cpu": False, "layout": "focus"})
+    _, login_b = cloud_sync.build_blob(resolution="1x1", device="pc")
+    _, guest_b = cloud_sync.build_guest_blob(resolution="1x1")
+    assert login_a == login_b and guest_a != guest_b
+
+
+def test_applying_blob_ignores_optimization_usage(app):
+    _local(optimizationSelection={"cpu": False})
+    _login()
+    doc = _remote_doc()
+    doc["optimizationUsage"] = {"cpu": True, "layout": "focus"}
+    server = _server_with(doc, resolution="2560x1440")
+    cloud_sync.apply_blob(server.blob, resolution="2560x1440")
+    raw = config._read_local_config()
+    assert "optimizationUsage" not in raw and raw["optimizationSelection"] == {"cpu": False}
+    assert raw["general"]["theme"] == "light"
