@@ -491,7 +491,7 @@ class TestPanel(SidePanel):
             widget.deleteLater()
         self._row_widgets, self.buttons, self.rows = [], {}, list(rows)
         for r, row in enumerate(rows, start=1):
-            label = QLabel(f"♥{row.stage}")
+            label = QLabel(row.label())
             self.grid.addWidget(label, r, 0)
             self._row_widgets.append(label)
             if row.mode in memories.ONE_KINDS:

@@ -23,17 +23,25 @@ class TestRow:
     stage: int
     mode: str      # 'quest'(세 칸) · 'free' · 'event'(한 칸) · 'locked'(잠김)
     reason: str = ""   # 잠김 이유 — 'quest'(퀘스트가 아직 없음) · 'outfit'(옷 그림이 아직 없음)
+    number: int = 0    # 퀘스트 순서(그 캐릭터 QUESTS 표 구간 오름차순, 옷 준비와 무관) — 퀘스트 없는 줄은 0
+
+    def label(self) -> str:
+        """줄 이름(화면 글만, 사용자 12-16) — '퀘스트 1 · ♥25' · '♥75 바로 열림' · '♥125 이벤트' · '♥150'(퀘스트 없음)."""
+        if self.number:
+            return f"퀘스트 {self.number} · ♥{self.stage}"
+        return {"free": f"♥{self.stage} 바로 열림", "event": f"♥{self.stage} 이벤트"}.get(self.mode, f"♥{self.stage}")
 
 
 def test_rows(folder: str, key: str | None) -> list[TestRow]:
     """시험 표 줄 — 그 캐릭터 구간 전부(첫 0 빼고). 퀘스트 → 세 칸, 퀘스트 없이 열림 → 한 칸, 이벤트 → 한 칸, 그 밖은 잠김."""
     rows = []
-    table = quests.QUESTS.get(folder, {})
+    table = quests.QUESTS.get(folder, {25: quests.FIRST})
+    order = {stage: n for n, stage in enumerate(sorted(table), 1)}
     for stage in stages_for(key)[1:]:
         if quests.of(folder, stage) is not None:
-            rows.append(TestRow(stage, "quest"))
+            rows.append(TestRow(stage, "quest", number=order.get(stage, 0)))
         elif stage in table:   # 퀘스트는 있는데 입힐 옷 그림이 아직 없음(비요른 150 셔츠 등)
-            rows.append(TestRow(stage, "locked", "outfit"))
+            rows.append(TestRow(stage, "locked", "outfit", order[stage]))
         elif stage == event_for(key):
             rows.append(TestRow(stage, "event"))
         elif stage in free_for(key):

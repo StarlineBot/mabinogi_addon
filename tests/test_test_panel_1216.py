@@ -186,3 +186,27 @@ def test_creator_off_closes_test_panel(app, cfg):
     tab.set_creator(False)
     assert not tab.test_panel.isVisible()
     tab.close()
+
+
+# ---- 줄 이름 = 순서 + 구간(사용자 12-16, 화면 글만) ----
+def _labels(name):
+    c = next(c for c in roster.playable() if c.name == name)
+    return [r.label() for r in memories.test_rows(roster.folder(c), c.key)]
+
+
+def test_row_labels_order_and_stage():
+    assert _labels("다래") == ["퀘스트 1 · ♥25", "퀘스트 2 · ♥50", "♥75 바로 열림", "♥100 바로 열림", "♥125 이벤트",
+                              "퀘스트 3 · ♥150"]
+    assert _labels("베르타") == ["퀘스트 1 · ♥50", "퀘스트 2 · ♥100", "퀘스트 3 · ♥200", "퀘스트 4 · ♥300"]
+    assert _labels("비요른") == ["퀘스트 1 · ♥150", "퀘스트 2 · ♥200", "퀘스트 3 · ♥300"]
+    assert _labels("Starline") == ["퀘스트 1 · ♥25", "♥50 바로 열림", "♥75 바로 열림", "♥100 바로 열림", "♥125 이벤트",
+                                   "♥150"]
+
+
+def test_panel_shows_row_labels(app, cfg):
+    tab, cards = _tab(cfg)
+    tab.menu_pressed(cards["비요른"], "test")
+    panel = tab.test_panel
+    texts = [panel.grid.itemAtPosition(r, 0).widget().text() for r in range(1, len(panel.rows) + 1)]
+    assert texts == ["퀘스트 1 · ♥150", "퀘스트 2 · ♥200", "퀘스트 3 · ♥300"]
+    tab.close()
