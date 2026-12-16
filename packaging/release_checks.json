@@ -1,6 +1,9 @@
 {
   "version": "0.74.0",
   "tests": [
+    "tests/test_debuff_cooldown.py",
+    "tests/test_halo_capture.py",
+    "tests/test_debuff_engine.py",
     "tests/test_test_panel_1216.py",
     "tests/test_mona_coming_soon.py",
     "tests/test_quest_show_1215.py",
@@ -250,9 +253,10 @@
     "src/mabinogi_addon/ui/main_window.py": {
       "tests": [
         "tests/test_card_menu.py",
-        "tests/test_erinn_alarm.py"
+        "tests/test_erinn_alarm.py",
+        "tests/test_debuff_cooldown.py"
       ],
-      "reason": "탭 → 펫 연결(quest_handler·memory_handler·companion_check) · 제작자 전용 에린 알람·에린 시각 표시·보정(alarm-spec 6절, 12-12) · 에린 알람 모두 공개(12-12)"
+      "reason": "탭 → 펫 연결(quest_handler·memory_handler·companion_check) · 제작자 전용 에린 알람·에린 시각 표시·보정(alarm-spec 6절, 12-12) · 에린 알람 모두 공개(12-12) · 붕괴의 파동 쿨다운 알림(제작자 전용, 12-16) — 새로 걸린 순간부터 셈·보정·미리 알림·소리 파일 없으면 조용히·비제작자 탭·탐지 없음"
     },
     "src/mabinogi_addon/assets/characters/다래/lines.json": {
       "tests": [
@@ -665,6 +669,32 @@
         "tests/test_starline_deep_1215.py"
       ],
       "reason": "12-15 Starline 한 손 마법 효과 3종(효과.json → assets/effects/magic webp·meta.json)"
+    },
+    "src/mabinogi_addon/tracker/debuff_cooldown.py": {
+      "tests": [
+        "tests/test_debuff_cooldown.py"
+      ],
+      "reason": "붕괴의 파동 쿨다운 알림(제작자 전용, 12-16) — 새로 걸린 순간부터 셈·보정·미리 알림·소리 파일 없으면 조용히·비제작자 탭·탐지 없음"
+    },
+    "src/mabinogi_addon/ui/debuff_cooldown_section.py": {
+      "tests": [
+        "tests/test_debuff_cooldown.py"
+      ],
+      "reason": "붕괴의 파동 쿨다운 알림(제작자 전용, 12-16) — 새로 걸린 순간부터 셈·보정·미리 알림·소리 파일 없으면 조용히·비제작자 탭·탐지 없음"
+    },
+    "src/mabinogi_addon/tracker/debuff_engine.py": {
+      "tests": [
+        "tests/test_debuff_cooldown.py",
+        "tests/test_debuff_engine.py"
+      ],
+      "reason": "붕괴의 파동 쿨다운 알림(제작자 전용, 12-16) — 새로 걸린 순간부터 셈·보정·미리 알림·소리 파일 없으면 조용히·비제작자 탭·탐지 없음"
+    },
+    "src/mabinogi_addon/ui/boss_tab.py": {
+      "tests": [
+        "tests/test_debuff_cooldown.py",
+        "tests/test_halo_capture.py"
+      ],
+      "reason": "붕괴의 파동 쿨다운 알림(제작자 전용, 12-16) — 새로 걸린 순간부터 셈·보정·미리 알림·소리 파일 없으면 조용히·비제작자 탭·탐지 없음"
     }
   }
 }

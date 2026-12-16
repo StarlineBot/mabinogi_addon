@@ -99,6 +99,9 @@ DISPLAY_MODES = (MODE_MISSING, MODE_ALL)
 _COUNT_DROP_MAX = 5  # 한 번에 이만큼까지 줄어든 것만 초 카운트다운으로 본다(판독 간격·놓친 틱)
 _COUNT_STALE_SEC = 2.5  # 이 시간 넘게 그대로면 카운트다운이 아님(M 없는 분 등) — 숫자 숨김
 _TIME_FORGET_SEC = 2.0  # 시간을 이만큼 못 읽으면 기록을 버린다
+# 새로 걸림(쿨다운 알림, docs/collapse-cooldown-spec.md): 이만큼(초) 넘게 안 보이다가 다시 걸려야 '새 시작'.
+# 한두 프레임 놓침·갱신은 같은 걸림으로 본다(보스 없음 판정 중엔 기록을 건드리지 않음 — 잠깐 가려져도 새 시작 아님).
+ONSET_GAP_SEC = 3.0
 
 def _variant(template: np.ndarray, target_h: int) -> np.ndarray:
     h, w = template.shape[:2]
@@ -177,6 +180,9 @@ class DebuffEngine:
         # 초 → 분으로 바뀌려는 수상한 판독(제작자 진단) — (id, 읽은 글자) 를 틱마다 모아 on_time_suspect(id, 글자, 영역, 아이콘 자리)로 넘긴다
         self.on_time_suspect = None
         self._suspects: list[tuple[str, str]] = []
+        # 쿨다운 알림용: 마지막으로 '걸림'을 본 시각, 새로 걸린 순간(첫 검출 시각)
+        self._last_present: dict[str, float] = {}
+        self._onsets: dict[str, float] = {}
 
     @property
     def display_mode(self) -> str:
@@ -356,6 +362,20 @@ class DebuffEngine:
 
     def can_track(self, order: list[str]) -> bool:
         return all(bid in self._templates for bid in order)
+
+    def tracks(self, bid: str) -> bool:
+        return bid in self._templates
+
+    def onset(self, bid: str) -> float | None:
+        """가장 최근에 '새로 걸린' 순간(monotonic, 첫 검출 시각). 한 번도 없으면 None."""
+        return self._onsets.get(bid)
+
+    def _note_presence(self, bid: str, now: float) -> None:
+        last = self._last_present.get(bid)
+        if last is None or now - last >= ONSET_GAP_SEC:
+            since = self._detect_since.get(bid)
+            self._onsets[bid] = now if since is None else since
+        self._last_present[bid] = now
 
     @staticmethod
     def reference_ids(order: list[str]) -> set[str]:
@@ -630,6 +650,8 @@ class DebuffEngine:
             # 이력 임계 통과(raw) → 디바운스로 확정(detected). 단발 스파이크는 확정 안 됨.
             raw = raw_matches[bid] if raw_matches is not None else self._detect(small, bid, gray)
             detected = self._confirm_detect(bid, raw, now)
+            if detected:
+                self._note_presence(bid, now)
             # 재매칭 대기는 연속 미감지가 아니다. 이미 숨긴 항목의 재표시 대기를 취소한다.
             if detected or (raw and not self._shown[bid]):
                 self._shown[bid] = False  # 걸림 → 즉시 숨김

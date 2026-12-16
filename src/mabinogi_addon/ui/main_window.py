@@ -31,7 +31,7 @@ from .palette import color, subtab_underline
 from .palette import custom as palette_custom, on_frame
 from .. import autofind_regions, config, paths
 from ..capture import Region, create_live_source
-from ..catalog import DEFAULT_HIDDEN_BUFFS, DETECT_ALWAYS_BUFFS, available_catalog, available_debuff_catalog, build_templates
+from ..catalog import DEFAULT_HIDDEN_BUFFS, DETECT_ALWAYS_BUFFS, available_catalog, available_debuff_catalog, build_templates, load_debuff_catalog
 from ..system.window_watcher import create_window_watcher
 from ..tracker.debuff_engine import DebuffEngine
 from ..tracker.engine import BuffEngine
@@ -254,6 +254,13 @@ def save_debuff_time_suspect(bid: str, game: str, region, box, folder=None) -> "
     image_io.imwrite(Path(f"{base}_region.png"), region)
     logging.getLogger(__name__).info("디버프 시간 초→분 의심 판독 저장: %s '%s' 자리 %s → %s", bid, game, box, base.name)
     return base
+
+
+def _debuff_cooldown_ids() -> list[str]:
+    """쿨다운 알림이 보는 디버프 — 제작자일 때만(docs/collapse-cooldown-spec.md)."""
+    from .. import feature_access
+    from ..tracker.debuff_cooldown import DEFAULT_ITEMS
+    return [item.debuff for item in DEFAULT_ITEMS] if feature_access.is_creator() else []
 
 
 class MainWindow(QMainWindow):
@@ -511,6 +518,8 @@ class MainWindow(QMainWindow):
         self.settings_tab.reopen_guide.connect(self._open_guide)
         self.settings_tab.login_changed.connect(self.dorcha_tab.login_refresh)
         self.settings_tab.login_changed.connect(self.boss_tab.halo_capture.login_refresh)
+        self.settings_tab.login_changed.connect(self.boss_tab.collapse_cooldown.login_refresh)
+        self.boss_tab.collapse_cooldown.tracking_needed.connect(self._start_debuff_tracking)
         self.settings_tab.login_changed.connect(self._refresh_harp_access)
         self.setCentralWidget(central)
         # 홈(탐색 구조 명세 12절): 상위 탭이 아니라 앱 창 전체(상태 줄·탭 포함)를 덮는 중앙 위젯의 자식.
@@ -2366,6 +2375,9 @@ class MainWindow(QMainWindow):
         order = self._debuff_order(catalog)
         # 표시(숨기지 않은) 디버프만 매칭 — 버프와 동일하게 비용 절감.
         tracked = [b for b in catalog if b.id in set(order)]
+        # 쿨다운 알림(제작자 전용)이 보는 디버프는 목록에서 꺼 두거나 지웠어도 매칭만 한다(표시는 안 함).
+        extra = set(_debuff_cooldown_ids()) - {b.id for b in tracked}
+        tracked += [b for b in load_debuff_catalog() if b.id in extra]
         reference_ids = DebuffEngine.reference_ids(order)
         references = [b for b in catalog if b.id in reference_ids]
         gate_mode = self.debuff_tab.effective_gate_mode()
@@ -2438,11 +2450,14 @@ class MainWindow(QMainWindow):
         if self.debuff_controller is not None:
             self.debuff_controller.set_gate_visible(visible)
 
+    def _debuff_cooldown_ids(self) -> list[str]:
+        return _debuff_cooldown_ids()
+
     def _on_debuff_tracking_changed(self) -> None:
         if self._debuff_engine is None:
             return
         order = self._debuff_order(available_debuff_catalog())
-        if not self._debuff_engine.can_track(order):
+        if not self._debuff_engine.can_track(order + _debuff_cooldown_ids()):
             self._start_debuff_tracking()
             return
         self._debuff_engine.set_order(order)

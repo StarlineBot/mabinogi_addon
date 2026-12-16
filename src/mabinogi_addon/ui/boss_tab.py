@@ -249,8 +249,17 @@ class BossTab(QWidget):
         halo_layout.setContentsMargins(12,12,12,12)
         halo_layout.addWidget(self.halo_capture)
         halo_layout.addStretch(1)
+        from .debuff_cooldown_section import DebuffCooldownSection
+        # 붕괴의 파동 쿨다운 알림 — 제작자 전용(docs/collapse-cooldown-spec.md)
+        self.collapse_cooldown = DebuffCooldownSection(
+            watcher, self, boss_present=lambda: self.is_boss_present() if self.has_region() else None)
+        collapse_page = QWidget()
+        collapse_layout = QVBoxLayout(collapse_page)
+        collapse_layout.setContentsMargins(12,12,12,12)
+        collapse_layout.addWidget(self.collapse_cooldown)
+        collapse_layout.addStretch(1)
         self.pattern_tabs = QTabWidget()
-        for page, label in ((hp_page,"체력별 패턴"),(halo_page,"1분 헤일로")):
+        for page, label in ((hp_page,"체력별 패턴"),(halo_page,"1분 헤일로"),(collapse_page,"붕괴의 파동")):
             scroll = QScrollArea()
             scroll.setWidgetResizable(True)
             scroll.setFrameShape(QFrame.Shape.NoFrame)
@@ -260,6 +269,8 @@ class BossTab(QWidget):
         root.setContentsMargins(0,0,0,0)
         root.addWidget(self.pattern_tabs)
         self.halo_capture.access_changed.connect(self._set_halo_access)
+        self.collapse_cooldown.access_changed.connect(self._set_collapse_access)
+        self._set_collapse_access(self.collapse_cooldown._allowed())
 
         self._update_region_label()
         self._apply_collect_gate()
@@ -1036,6 +1047,12 @@ class BossTab(QWidget):
             self.pattern_tabs.setCurrentIndex(0)
         self.pattern_tabs.setTabVisible(1,allowed)
 
+    def _set_collapse_access(self, allowed):
+        """붕괴의 파동 탭은 제작자에게만(없으면 탭도 동작도 없음)."""
+        if not allowed and self.pattern_tabs.currentIndex() == 2:
+            self.pattern_tabs.setCurrentIndex(0)
+        self.pattern_tabs.setTabVisible(2, allowed)
+
     def _on_auto_find(self) -> None:
         from .region_registration import generation, save_boxes, editing_allowed
         stamp = generation(self)
@@ -1306,6 +1323,7 @@ class BossTab(QWidget):
         self.bar_section.set_paused(paused)
         self._overlay.set_paused(paused)
         self.halo_capture.set_paused(paused)
+        self.collapse_cooldown.set_paused(paused)
         if not paused and not self._overlay.locked and not getattr(self.window(),'_closing',False):
             self._overlay.set_locked(False)  # Restore placement sample, never a queued warning.
         if paused:
@@ -1327,6 +1345,7 @@ class BossTab(QWidget):
         if guard is not None:
             guard.restore()
         self.halo_capture.shutdown()
+        self.collapse_cooldown.shutdown()
         self.bar_section.shutdown()
         self._timer.stop()
         self._upcoming.close()
