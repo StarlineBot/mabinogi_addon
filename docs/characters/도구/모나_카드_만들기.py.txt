@@ -8,7 +8,7 @@ from pathlib import Path
 import cv2, numpy as np
 from PIL import Image
 src, out = Path(sys.argv[1]), Path(sys.argv[2]); out.mkdir(parents=True, exist_ok=True)
-CARD_W, CARD_H, TOP_PAD = 224, 280, 24
+CARD_W, CARD_H, TOP_PAD = 224, 280, 44   # 12-16 24→44(사용자 '머리 위 여백 있게 좀만 내리는 게' — 비요른·베르타처럼 액자 윗줄에서 머리까지 약 30 논리 px)
 # ---- 카드
 im = np.array(Image.open(src / "모나_전신.png").convert("RGB")).astype(np.int32)
 H, W = im.shape[:2]
