@@ -8,7 +8,7 @@ from mabinogi_addon.ui.pattern_overlay import PatternWarningOverlay
 out=sys.argv[1]; bgpath=sys.argv[2]
 bg=QImage(bgpath)
 rows=[]
-for label,text in [("진행 중","붕괴의 파동 02:47"),("10초 전","붕괴의 파동 10초 전"),("다 참","붕괴의 파동 사용 가능")]:
+for label,text in [("진행 중","다음 붕괴 02:47"),("10초 전","붕괴 가능 10초 전"),("다 참","붕괴 가능")]:
     o=PatternWarningOverlay(sample=text,font_scale=.85,bold=False,text_color='#F2E8CB')
     o._text=text; o._relayout(); 
     img=o.grab().toImage()
