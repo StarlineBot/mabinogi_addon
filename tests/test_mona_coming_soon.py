@@ -69,7 +69,7 @@ def _release(widget):
 
 
 def test_card_does_nothing_and_shows_soon(app, cfg):
-    from mabinogi_addon.ui.character_tab import SOON_BOX, CharacterTab
+    from mabinogi_addon.ui.character_tab import CharacterTab
 
     tab = CharacterTab()
     card = next(c for c in tab.cards if c.character is roster.MONA)
@@ -88,15 +88,15 @@ def test_card_does_nothing_and_shows_soon(app, cfg):
     assert card.cursor().shape() == Qt.CursorShape.ForbiddenCursor and card.toolTip() == "준비 중이에요"
     tab.set_creator(True)
     assert card.menu == [] and not card.has_menu()   # 제작자 메뉴(모션 보기·호감도 편집기)도 없음
-    # 카드 가운데 검은 '준비 중' 칸 — 카드만 따로 그려 SOON_BOX 색 화소가 칸 넓이만큼 있는지(위치·배율과 무관하게)
-    from PySide6.QtGui import QColor, QImage
-    card.resize(card.sizeHint())
-    image = QImage(card.size(), QImage.Format.Format_ARGB32)
-    image.fill(0)
-    card.render(image)
-    box = QColor(SOON_BOX).rgb()
-    hits = sum(1 for y in range(image.height()) for x in range(image.width()) if image.pixel(x, y) == box)
-    assert hits >= 120 * 36 // 2, hits
+    # '준비 중' 알약은 얼굴을 가리지 않게 메뉴 버튼 줄(부탁·추억·옷장) 자리 — 이름 바로 위(사용자 12-16)
+    rect = card.card_rect()
+    soon = card.soon_rect(rect)
+    other = next(c for c in tab.cards if c.character is roster.BJORN)   # 이름 올림 없는 이웃 카드
+    other._place_menu()
+    menu_y = other.menu[0].y() - other.card_rect().top()
+    assert abs((soon.top() - rect.top()) - menu_y) <= 1 and soon.height() == other.menu[0].height()
+    assert soon.top() > rect.top() + rect.height() * 0.7   # 카드 아래 30% 안(얼굴은 위쪽)
+    assert abs(soon.center().x() - rect.center().x()) < 1
     tab.close()
 
 

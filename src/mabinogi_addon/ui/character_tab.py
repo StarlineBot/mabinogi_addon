@@ -10,7 +10,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QEasingCurve, QPoint, QPointF, QPropertyAnimation, QRect, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QCursor, QFont, QImage, QPainter, QPainterPath, QPalette, QPen, QPixmap
+from PySide6.QtGui import QColor, QCursor, QFont, QFontMetricsF, QImage, QPainter, QPainterPath, QPalette, QPen, QPixmap
 from PySide6.QtWidgets import (QGridLayout, QHBoxLayout, QPushButton, QSizePolicy, QSpinBox, QToolTip, QVBoxLayout,
                                QWidget)
 
@@ -29,8 +29,6 @@ HEAD_ROOM = 20   # 머리 위 여백(그림을 아래로)
 ART_RADIUS = 13  # 그림 둥근 모서리(테두리 안쪽)
 DIM_ALPHA = 64   # 쓰지 않는 카드 25% 어둡게
 SOON_ALPHA = 150   # 준비 중 카드(시엘) 덮개 — 약 60%, 마우스·서랍과 무관하게 늘(기획 11-30 B안)
-SOON_BOX = "#111111"
-SOON_TEXT = "#d0d4da"
 PLATE_W, PLATE_H = 76, 22
 DRAWER_DELAY_MS = 300   # 카드에 0.3초 머물면 서랍(지나가는 마우스에 번쩍이지 않게)
 DRAWER_GAP = 16         # 카드와 서랍 사이(테두리 장식이 넘치는 만큼)
@@ -366,17 +364,30 @@ class CharacterCard(QWidget):
             self._paint_soon(p, card)
         p.end()
 
-    def _paint_soon(self, p: QPainter, card: QRectF) -> None:
-        """덮개 위 가운데 검은 둥근 칸 + '준비 중'(12-01 새 배치 — 카드 아래 줄이 없어 카드 안으로, 다크 테마는 칸 테두리 한 줄)."""
-        box = QRectF(card.center().x() - 60, card.center().y() - 18, 120, 36)
-        p.setPen(QPen(self.palette().color(QPalette.ColorRole.Mid), 1) if _dark() else Qt.PenStyle.NoPen)
-        p.setBrush(QColor(SOON_BOX))
-        p.drawRoundedRect(box, 6, 6)
+    def _soon_font(self) -> QFont:
         font = QFont(self.font())
         font.setPixelSize(13)
         font.setWeight(QFont.Weight.Bold)
+        return font
+
+    def soon_rect(self, card: QRectF) -> QRectF:
+        """'준비 중' 알약 자리 — 메뉴 버튼 줄과 같은 높이·세로 자리(_place_menu), 가운데."""
+        from .card_menu import MENU_H
+        width = round(QFontMetricsF(self._soon_font()).horizontalAdvance("준비 중")) + 28
+        y = round(card.bottom() - APPLY_BOTTOM - MENU_H - NAME_LIFT.get(roster.folder(self.character), 0))
+        return QRectF(card.center().x() - width / 2, y, width, MENU_H)
+
+    def _paint_soon(self, p: QPainter, card: QRectF) -> None:
+        """'준비 중' 알약 — 카드 메뉴 버튼 줄(부탁·추억·옷장) 자리, 이름 바로 위(사용자 12-16 '얼굴 가리는 건 별로, 액자 하단
+        옷장·서랍 버튼 있는 쪽'). 모양도 메뉴 버튼과 같게(어두운 반투명 바탕·흰 1.5px 테두리·흰 굵은 글)."""
+        from .card_menu import MENU_BG
+        font = self._soon_font()
+        box = self.soon_rect(card).adjusted(0.75, 0.75, -0.75, -0.75)
+        p.setPen(QPen(QColor("#ffffff"), 1.5))
+        p.setBrush(MENU_BG)
+        p.drawRoundedRect(box, box.height() / 2, box.height() / 2)
         p.setFont(font)
-        p.setPen(QColor(SOON_TEXT))
+        p.setPen(QColor("#ffffff"))
         p.drawText(box, int(Qt.AlignmentFlag.AlignCenter), "준비 중")
 
     def _paint_art(self, p: QPainter, card: QRectF) -> None:
