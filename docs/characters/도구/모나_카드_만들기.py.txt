@@ -47,11 +47,40 @@ for i in range(1, n3):
     if np.mean(hairish[sl][rg]) > 0.75:
         bg[sl] |= m; small += 1
 print("small gaps", small)
+# 목 뒤처럼 살과 머리카락 사이에 갇힌 배경: 배경색과 거의 같은(무채색, 배경 ±4) 300px 넘는 덩어리는 둘레와 상관없이 배경.
+# 흰자·눈 반짝임은 배경보다 밝고(247~250) 따뜻해서, 가슴 리본은 RIBBON 칸이라 남는다.
+pure = 0
+for i in range(1, n3):
+    x, y, w, h, area = st3[i]
+    if area < 300 or (RIBBON[0] <= x + w / 2 <= RIBBON[2] and RIBBON[1] <= y + h / 2 <= RIBBON[3]):
+        continue
+    m = lbl3 == i
+    mc = im[m].mean(0)
+    if np.abs(mc - bgc).max() <= 4 and mc.max() - mc.min() <= 5:
+        bg |= m; pure += 1
+print("pure bg pockets", pure)
+# 손으로 짚은 배경 덩어리(전신 원본 px): 턱 오른쪽 목 뒤 — 배경이 살빛에 물들어(251,245,243) 흰자와 색으로 못 가름
+for (px, py) in [(950, 470)]:
+    k = lbl3[py, px]
+    if k:
+        bg |= lbl3 == k
 print("bg", round(bg.mean(), 3), "holes", len(holes))
+# 바깥 회색 테 벗기기: 원본은 검은 외곽선 바깥에 1~6px 회색 띠(배경에 번진 것)가 있어 어두운 카드 위에서 흰 점선으로 보임
+# (사용자 12-16 '아직 흰색 다 안 잘림'). 배경에서 출발해 '어둡지 않은 무채색' 픽셀만 따라 6px까지 넓힘 — 검은 외곽선에서 멈춤.
+lum = im.mean(2); sat = im.max(2) - im.min(2)
+warm = ((im[..., 0] - im[..., 2]) > 12) & (im[..., 1] >= im[..., 2])   # 살빛(R>G≥B) — 분홍빛 테(G<B)는 아님
+halo_ok = (lum > 70) & (sat < 45) & ~warm
+grow = bg.copy()
+for _ in range(6):
+    grow = cv2.dilate(grow.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool) & (halo_ok | grow)
+print("halo px", int((grow & ~bg).sum()))
+bg = grow
 alpha = np.where(bg, 0.0, 1.0)
-ring = cv2.dilate(bg.astype(np.uint8), np.ones((5, 5), np.uint8)).astype(bool) & ~bg
-soft = ring & (diff < 60)
-alpha[soft] = np.clip((diff[soft] - 14) / 46, 0, 1)
+# 가장자리 4px 띠: 밝은 무채색 테(배경에 번진 선 — 어두운 카드 위에서 흰 점선으로 보임)를 반투명으로.
+# 살빛(R-B 12 넘음)은 건드리지 않음(목·볼 가장자리가 비치지 않게).
+ring = cv2.dilate(bg.astype(np.uint8), np.ones((9, 9), np.uint8)).astype(bool) & ~bg
+soft = ring & (diff < 104) & ~warm
+alpha[soft] = np.clip((diff[soft] - 14) / 90, 0, 1)
 rgb = im.astype(np.float32)
 a3 = alpha[..., None]
 un = np.where(a3 > 0.05, (rgb - (1 - a3) * bgc) / np.maximum(a3, 1e-3), rgb)
