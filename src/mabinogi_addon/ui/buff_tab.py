@@ -187,7 +187,15 @@ class BuffTab(QWidget):
         ))
         list_panel = self._build_list_panel()
         outer.addWidget(self.top_area)  # 공통 설정은 위 전체 폭(명세 17절)
+        # 파티원 빠짐 알림(제작자 전용, docs/party-buff-check-spec.md 12-17): 공용 줄은 공통 설정 아래·목록 위
+        from .party_buff_alert import PartyBuffAlert
+        self.party_alert = PartyBuffAlert(self)
+        outer.addWidget(self.party_alert.display_box)
+        self.tracking_changed.connect(self.party_alert.refresh_items)
+        self.catalog_changed.connect(self.party_alert.refresh_items)
         self._buff_editor = self._build_form_panel()
+        editor = self._buff_editor.layout()
+        editor.insertWidget(editor.count() - 1, self.party_alert.item_box)  # 버프 설정 맨 아래(알림 상자 아래)
         self.form_panel = QWidget()
         form_layout = QVBoxLayout(self.form_panel)
         form_layout.setContentsMargins(0, 0, 0, 0)
@@ -843,6 +851,7 @@ class BuffTab(QWidget):
         self._apply_alert_enabled(s.alert.enabled)
         if not is_anchor:  # 기준 버프는 위에서 전부 비활성
             self._apply_tracked(not s.hidden)
+            self.party_alert.select(bid)
         self._loading = False
 
     def _apply_tracked(self, tracked: bool) -> None:

@@ -1,0 +1,274 @@
+"""버프 트래커 안 '파티원 빠짐 알림' — 제작자 전용(docs/party-buff-check-spec.md 12-17)."""
+
+from pathlib import Path
+
+import cv2
+import numpy as np
+import pytest
+from test_navigation import window
+
+from mabinogi_addon import catalog, config, feature_access, image_io
+from mabinogi_addon.detect import party_buffs as pb
+from mabinogi_addon.tracker.party_buffs import (
+    MARCH,
+    OVERTURE,
+    PAIR_LABEL,
+    VIVACE,
+    PartyWatch,
+    WatchItem,
+    default_item,
+    load_item,
+    slots_for,
+    wants_sound,
+    warning_text,
+)
+
+DATA = Path(__file__).resolve().parent / "data"
+SHARP = "sharp"  # 상태지원
+CHECK_YS = (200, 222, 244, 266, 288)  # 1080p 파티 목록 체크 표시 위(왼쪽 위 x 132)
+
+
+def screen():
+    return image_io.imread(DATA / "image.png")
+
+
+def icons(*ids):
+    cat = {b.id: b for b in catalog.available_catalog()}
+    return {bid: pb.load_icon(cat[bid].match_icon) for bid in ids}
+
+
+def party_area():
+    (x, y, w, h), rows = pb.find_party_list(screen())
+    return screen()[y:y + h, x:x + w].copy(), rows
+
+
+def erase(area, rows, row, bid):
+    """row(1부터) 줄의 그 버프 아이콘을 같은 줄 빈 바탕으로 덮음(빠진 것처럼)."""
+    out = area.copy()
+    icon = icons(bid)[bid]
+    y0 = rows.ys[row - 1] + pb.STRIP_TOP
+    band = out[y0:y0 + pb.STRIP_HEIGHT]
+    _, _, _, (x, y) = cv2.minMaxLoc(cv2.matchTemplate(band, icon, cv2.TM_CCOEFF_NORMED))
+    blank = out[y0 + y:y0 + y + 16, 250:266].copy()  # 아이콘 띠 오른쪽 끝(이 줄은 아이콘이 없는 자리)
+    band[y:y + 16, x:x + 16] = blank
+    return out
+
+
+# ---- 탐지(실제 1080p 스크린샷) ----
+
+def test_auto_find_five_rows_and_area():
+    (x, y, w, h), rows = pb.find_party_list(screen())
+    assert rows.count == 5
+    assert tuple(y + r for r in rows.ys) == CHECK_YS and x + rows.x == 132
+    assert x <= 0 + 5 and x + w >= 280 and y < CHECK_YS[0] and y + h > CHECK_YS[-1] + 13
+
+
+def test_each_row_has_overture_and_march_and_only_row2_lacks_sharp():
+    area, rows = party_area()
+    found = pb.read_buffs(area, rows, icons(OVERTURE, VIVACE, MARCH, SHARP))
+    assert [OVERTURE in f and MARCH in f for f in found] == [True] * 5
+    assert [SHARP in f for f in found] == [True, False, True, True, True]
+    assert not any(VIVACE in f for f in found)  # 이 화면엔 비바체 받은 사람 없음(0.64 이하)
+    scores = pb.best_scores(area, rows, icons(OVERTURE, MARCH, VIVACE))
+    assert min(s[OVERTURE] for s in scores) > 0.95 and min(s[MARCH] for s in scores) > 0.9
+    assert max(s[VIVACE] for s in scores) < 0.7
+
+
+def test_rows_near_known_column_and_none_without_list():
+    area, rows = party_area()
+    assert pb.find_rows(area) == rows == pb.find_rows(area, near_x=rows.x + 3)
+    assert pb.find_rows(screen()[600:800, 600:900]) is None and pb.find_party_list(screen()[600:900, 600:1200]) is None
+
+
+def test_detect_once_is_fast():
+    import time
+    area, rows = party_area()
+    ic = icons(OVERTURE, VIVACE, MARCH)
+    times = []
+    for _ in range(30):
+        start = time.perf_counter()
+        pb.read_buffs(area, pb.find_rows(area, near_x=rows.x), ic)
+        times.append(time.perf_counter() - start)
+    assert min(times) < 0.005  # 1회 5ms 이하(CLAUDE.md 성능 목표 — 병렬 테스트 부하를 빼려고 가장 빠른 회)
+
+
+# ---- 상태 머신 ----
+
+def watch(*extra):
+    return PartyWatch([default_item(OVERTURE, "전장의 서곡"), default_item(VIVACE, "비바체"),
+                       default_item(MARCH, "행진곡"), *extra])
+
+
+FULL = frozenset({OVERTURE, MARCH})
+
+
+def test_defaults_and_pair_slot():
+    assert [default_item(b).on for b in (OVERTURE, VIVACE, MARCH, SHARP)] == [True, True, True, False]
+    assert [s.label for s in watch().slots] == [PAIR_LABEL, "행진곡"]
+    only = slots_for([default_item(OVERTURE, "전장의 서곡"), WatchItem(VIVACE, "비바체", on=False)])
+    assert [s.label for s in only] == ["전장의 서곡"]
+    item = load_item({"items": {SHARP: {"on": True, "sound": "x"}}}, SHARP, "상태지원")
+    assert (item.on, item.sound) == (True, True)
+
+
+def test_had_then_missing_twice_alerts_once():
+    w = watch()
+    assert w.observe([FULL, FULL]) == []
+    assert w.observe([FULL, frozenset({OVERTURE})]) == []  # 한 번 없음 — 아직
+    drops = w.observe([FULL, frozenset({OVERTURE})])
+    assert [(d.row, d.slot.label) for d in drops] == [(2, "행진곡")] and warning_text(drops) == "2번 · 행진곡 빠짐"
+    assert w.observe([FULL, frozenset({OVERTURE})]) == []  # 계속 없음 — 다시 안 알림
+
+
+def test_single_miss_is_ignored():
+    w = watch()
+    w.observe([FULL])
+    w.observe([frozenset({OVERTURE})])
+    assert w.observe([FULL]) == [] and w.observe([frozenset({OVERTURE})]) == []
+
+
+def test_never_had_is_not_alerted():
+    w = watch()
+    for _ in range(5):
+        assert w.observe([FULL, frozenset({OVERTURE})]) == []
+
+
+def test_overture_vivace_swap_is_not_a_drop():
+    w = watch()
+    w.observe([FULL])
+    for _ in range(3):
+        assert w.observe([frozenset({VIVACE, MARCH})]) == []
+    w.observe([frozenset({MARCH})])
+    drops = w.observe([frozenset({MARCH})])
+    assert warning_text(drops) == f"1번 · {PAIR_LABEL} 빠짐"
+
+
+def test_whole_list_gone_resets_without_alert():
+    w = watch()
+    w.observe([FULL, FULL])
+    assert w.observe(None) == [] and w.observe([]) == [] and w.rows == 0
+    # 다시 보였을 때 없는 사람은 '처음부터 없음'
+    for _ in range(3):
+        assert w.observe([FULL, frozenset({OVERTURE})]) == []
+
+
+def test_reacquire_then_drop_again_alerts_again():
+    w = watch()
+    w.observe([FULL])
+    w.observe([frozenset({OVERTURE})])
+    assert w.observe([frozenset({OVERTURE})])
+    w.observe([FULL])
+    w.observe([frozenset({OVERTURE})])
+    assert warning_text(w.observe([frozenset({OVERTURE})])) == "1번 · 행진곡 빠짐"
+
+
+def test_many_rows_same_moment_one_text():
+    w = watch()
+    w.observe([FULL] * 4)
+    lost = [FULL, frozenset({MARCH}), FULL, frozenset({MARCH})]
+    w.observe(lost)
+    drops = w.observe(lost)
+    assert warning_text(drops) == f"2번·4번 · {PAIR_LABEL} 빠짐"
+    w2 = watch()
+    w2.observe([FULL] * 4)
+    mixed = [FULL, frozenset({OVERTURE}), FULL, frozenset({MARCH})]
+    w2.observe(mixed)
+    assert warning_text(w2.observe(mixed)) == f"2번 · 행진곡 빠짐 / 4번 · {PAIR_LABEL} 빠짐"
+
+
+def test_row_count_change_restarts_without_alert_and_sound_flag():
+    w = watch()
+    w.observe([FULL, FULL, FULL])
+    assert w.observe([FULL, frozenset()]) == [] and w.observe([FULL, frozenset()]) == []  # 한 사람 나감 → 처음부터
+    quiet = PartyWatch([WatchItem(MARCH, "행진곡", on=True, sound=False)])
+    quiet.observe([FULL])
+    quiet.observe([frozenset()])
+    drops = quiet.observe([frozenset()])
+    assert drops and not wants_sound(drops)
+
+
+# ---- 화면(버프 탭, 제작자 전용) ----
+
+def set_creator(monkeypatch, on=True):
+    user = ({'id': feature_access.CREATOR_DISCORD_ID, 'tier': 'creator', 'name': 'c'} if on
+            else {'id': '1', 'tier': 'user', 'name': 'u'})
+    monkeypatch.setattr(config, 'load_discord_user', lambda: user)
+
+
+def alert(window, monkeypatch, *, creator=True, frames=None):
+    w, app = window
+    set_creator(monkeypatch, creator)
+    a = w.buff_tab.party_alert
+    calls = []
+    feed = frames if frames is not None else [party_area()[0]]
+
+    def grab():
+        calls.append(1)
+        return feed[0]
+    a._grab_fn = grab
+    a.login_refresh()
+    return w, app, a, feed, calls
+
+
+def select(w, bid):
+    tab = w.buff_tab
+    tab.buff_list.setCurrentRow(tab._rows().index(bid))
+
+
+def save_region():
+    raw = config._read_local_config()
+    raw["partyBuffAlert"] = {"region": {"x": 0, "y": 192, "w": 295, "h": 183}}
+    config._write_local_config(raw)
+
+
+def test_non_creator_buff_tab_unchanged(window, monkeypatch):
+    save_region()
+    w, app, a, feed, calls = alert(window, monkeypatch, creator=False)
+    select(w, MARCH)
+    a._tick()
+    assert not a.display_box.isVisibleTo(w.buff_tab) and not a.item_box.isVisibleTo(w.buff_tab)
+    assert calls == [] and not a._warning.isVisible()
+
+
+def test_creator_boxes_defaults_and_save(window, monkeypatch):
+    w, app, a, feed, calls = alert(window, monkeypatch)
+    select(w, MARCH)
+    assert a.display_box.isVisibleTo(w.buff_tab) and a.item_box.isVisibleTo(w.buff_tab)
+    assert a.count_label.text() == "○ 지정 안 됨" and not a.view_btn.isEnabled()
+    assert a.on_check.isChecked() and a.sound.isChecked() and a.sound.isEnabled()
+    select(w, SHARP)
+    assert not a.on_check.isChecked() and not a.sound.isEnabled()
+    a.on_check.setChecked(True)
+    assert config._read_local_config()["partyBuffAlert"]["items"][SHARP] == {"on": True, "sound": True}
+    assert w.buff_tab._display_name(SHARP) in [s.label for s in a.watch.slots]
+    a._tick()
+    assert calls == []  # 영역이 없으면 판독 안 함
+
+
+def test_live_drop_shows_center_warning(window, monkeypatch, tmp_path):
+    save_region()
+    area, rows = party_area()
+    w, app, a, feed, calls = alert(window, monkeypatch, frames=[area])
+    monkeypatch.setattr(a, '_sound_path', lambda: tmp_path / "파티 버프 알림.mp3")  # 파일 없음 → 소리 없이
+    a._tick()
+    assert calls and a.count_label.text() == "● 5명" and not a._warning.isVisible()
+    feed[0] = erase(area, rows, 2, MARCH)
+    a._tick()
+    assert not a._warning.isVisible()
+    a._tick()
+    assert a._warning.isVisible() and a._warning._text == "2번 · 행진곡 빠짐" and a._notifier is None
+    feed[0] = screen()[600:783, 600:895].copy()  # 목록 안 보임
+    a._now = lambda: 1e9
+    a._tick()
+    assert a.count_label.text() == "● 안 보임" and a.watch.rows == 0
+
+
+def test_preview_and_paused(window, monkeypatch, tmp_path):
+    w, app, a, feed, calls = alert(window, monkeypatch)
+    monkeypatch.setattr(a, '_sound_path', lambda: tmp_path / "파티 버프 알림.mp3")
+    a._preview()
+    assert a._warning._text == "2번 · 행진곡 빠짐" and a._notifier is None
+    save_region()
+    w._paused = True
+    a._tick()
+    assert calls == []

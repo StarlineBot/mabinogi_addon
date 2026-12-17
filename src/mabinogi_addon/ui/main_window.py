@@ -519,6 +519,7 @@ class MainWindow(QMainWindow):
         self.settings_tab.login_changed.connect(self.boss_tab.halo_capture.login_refresh)
         cooldown = self.debuff_tab.cooldown  # 디버프 트래커 안 쿨다운 알림(제작자 전용)
         self.settings_tab.login_changed.connect(cooldown.login_refresh)
+        self.settings_tab.login_changed.connect(self.buff_tab.party_alert.login_refresh)  # 파티원 빠짐 알림(제작자 전용)
         cooldown.tracking_needed.connect(self._start_debuff_tracking)
         cooldown.items_changed.connect(self._on_debuff_tracking_changed)
         self.settings_tab.login_changed.connect(self._refresh_harp_access)
@@ -2727,6 +2728,7 @@ class MainWindow(QMainWindow):
         self.skillbar_tab.set_paused(paused)
         self.boss_tab.set_paused(paused)
         self.debuff_tab.cooldown.set_paused(paused)
+        self.buff_tab.party_alert.set_paused(paused)
         self.tuarim_tab.set_paused(paused)
         self.cursor_fx.set_paused(paused)
         self.harp_tab.set_paused(paused)
@@ -3153,6 +3155,7 @@ class MainWindow(QMainWindow):
             self.tuarim_tab.shutdown(),
             self.boss_tab.shutdown(),
             self.debuff_tab.cooldown.shutdown(),
+            self.buff_tab.party_alert.shutdown(),
             self.stat_bars_tab.shutdown(),
             self.dorcha_tab.shutdown(),
             self.skillbar_tab.shutdown(),
