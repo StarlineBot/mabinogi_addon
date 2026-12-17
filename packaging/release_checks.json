@@ -702,12 +702,6 @@
       ],
       "reason": "쿨다운 알림 12-17 개편 — 디버프 트래커 안(제작자 전용): 항목별 쿨다운 추적·공용 목록/경고 창·0.74.0 설정 옮기기·공용 소리 '쿨다운 알림.mp3'·보스 패턴 알림 탭 없앰"
     },
-    "src/mabinogi_addon/ui/cooldown_overlay.py": {
-      "tests": [
-        "tests/test_debuff_cooldown.py"
-      ],
-      "reason": "쿨다운 알림 12-17 개편 — 디버프 트래커 안(제작자 전용): 항목별 쿨다운 추적·공용 목록/경고 창·0.74.0 설정 옮기기·공용 소리 '쿨다운 알림.mp3'·보스 패턴 알림 탭 없앰"
-    },
     "src/mabinogi_addon/ui/debuff_tab.py": {
       "tests": [
         "tests/test_debuff_cooldown.py",
@@ -717,6 +711,13 @@
         "tests/test_debuff_identity.py",
         "tests/test_interaction_polish.py",
         "tests/test_screen_polish.py"
+      ],
+      "reason": "쿨다운 알림 12-17 개편 — 디버프 트래커 안(제작자 전용): 항목별 쿨다운 추적·공용 목록/경고 창·0.74.0 설정 옮기기·공용 소리 '쿨다운 알림.mp3'·보스 패턴 알림 탭 없앰"
+    },
+    "src/mabinogi_addon/ui/cooldown_list_overlay.py": {
+      "tests": [
+        "tests/test_debuff_cooldown.py",
+        "tests/test_overlay_capture.py"
       ],
       "reason": "쿨다운 알림 12-17 개편 — 디버프 트래커 안(제작자 전용): 항목별 쿨다운 추적·공용 목록/경고 창·0.74.0 설정 옮기기·공용 소리 '쿨다운 알림.mp3'·보스 패턴 알림 탭 없앰"
     }

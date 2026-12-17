@@ -64,7 +64,7 @@ class DebuffCooldown(QObject):
         self._migrate_once()
         section = read_section()
 
-        from .cooldown_overlay import CooldownListOverlay
+        from .cooldown_list_overlay import CooldownListOverlay
         from .pattern_overlay import PatternWarningOverlay
         self._list = CooldownListOverlay()
         self._warning = PatternWarningOverlay(sample='붕괴의 파동 가능 10초 전', font_scale=.85,
