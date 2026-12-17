@@ -1,0 +1,23 @@
+import json, urllib.parse, urllib.request, sys
+rew = [("수상한 광산 통행증",1,180),("악마의 광석 조각",5,250),("철괴",10,150),("동괴",10,160),("은괴",10,180),("금괴",10,210),("미스릴괴",10,250),
+       ("철광석 조각",10,30),("동광석 조각",10,40),("은광석 조각",10,60),("금광석 조각",10,80),("미스릴광석 조각",10,150)]
+def low(n):
+    u="https://open.api.nexon.com/mabinogi/v1/auction/list?"+urllib.parse.urlencode({"item_name":n})
+    r=urllib.request.Request(u,headers={"x-nxopen-api-key":"dummy"})
+    try:
+        d=json.load(urllib.request.urlopen(r,timeout=20))
+    except Exception as e:
+        return None
+    L=sorted((x["auction_price_per_unit"],x.get("item_count") or 1) for x in d.get("auction_item") or [] if x.get("item_display_name")==n)
+    return L
+
+for n,c,pt in rew:
+    L=low(n) or []
+    need=c; cost=0
+    for p,q in L:
+        t=min(q,need); cost+=p*t; need-=t
+        if need==0: break
+    mins=L[0][0] if L else None
+    tot=sum(q for _,q in L)
+    print(f"{n} x{c} {pt}pt | 매물 {len(L)}건 {tot}개 | 최저 {mins} | {c}개 실제 사는 값 {cost if need==0 else '-'} | pt당 {round(cost/pt,1) if need==0 else '-'}")
+
