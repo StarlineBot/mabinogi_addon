@@ -6488,3 +6488,4 @@
 - 12-17 기획: DEV 파티원 빠짐 알림 고친 판(main 05a22285·8a84164c) 확인 — 보스바 사라져도 기억 유지·다시 보이면 2회 확정 알림, 안내 문장 들어감, QA 반려(판독 3.78→1.02ms) 처리, `tests/test_party_buff_alert.py` 24 passed. QA 재확인 대기.
 - 12-17 QA main 8a84164c(파티원 빠짐 알림 반려 처리 + 보스 체력바 보일 때만) 통과: 같은 측정(cv2 스레드 1, 30회) min 4.42 → 1.39ms(find_rows near 0.12·read_buffs 1.21, 전체 훑기 11.7 → 0.94ms). test_party_buff_alert 24 passed(QT_QPA_PLATFORM=offscreen — 이 값 없이 단독 실행하면 test_navigation window 고정물에서 Qt 중단, 배포 검사는 설정함), run_release_checks 1571 passed·3 skipped(첫 회 통과). main_window 보스 존재 판정 요청에 party_alert.wants_boss_presence 추가 확인. 급하지 않음 → 후보 없음.
 - 12-17 기획: 알바 도우미(보류)에 '던바튼만 하루 루틴' 추가(사용자) — 가) 07:00 받기→17:00 네리스 보고, 현실 15분, 9종 겹침 없음 / 나) 재료 미리면 두 번(①09~15 마누스·에반 ②17~19 나머지 7). 음악 플레이어(애플 단독, WebView2+MusicKit)는 사용자 '나중에' — 보류.
+- 12-17 기획: 알바 NPC 이름 한국 표기로(사용자) — 월터→발터, 사이먼→시몬, 에이라→아이라(`part-time-job-helper-spec.md` 전체).
