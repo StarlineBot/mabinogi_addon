@@ -1,4 +1,5 @@
-"""쿨다운 목록 창 — 줄마다 아이콘·이름·남은 시간, 다 차면 초록 '가능'(docs/collapse-cooldown-spec.md 12-17).
+"""쿨다운 목록 창 — 제목 '추적 중인 쿨다운' 아래 줄마다 아이콘·이름·남은 시간('120초 전'), 다 차면 초록 '가능'
+(docs/collapse-cooldown-spec.md 12-17, 화면 오른쪽 목록 — 사용자 12-17).
 
 보스 경고 창(PatternWarningOverlay)과 같은 규칙: 고정이면 클릭 통과·필요할 때만 뜸, 해제면 샘플을 띄워 끌어 옮김.
 """
@@ -13,6 +14,7 @@ from . import overlay_capture
 from .pattern_overlay import _HEADER_H, _HINT, PatternWarningOverlay
 
 _PAD_X, _PAD_Y, _GAP, _ROW_GAP = 10, 6, 8, 4
+TITLE = '추적 중인 쿨다운'
 READY_COLOR = '#7CE0A0'
 TEXT_COLOR = '#F2E8CB'
 
@@ -22,7 +24,7 @@ class CooldownListOverlay(PatternWarningOverlay):
         super().__init__(sample='쿨다운 목록', font_scale=.5, bold=False, text_color=TEXT_COLOR)
         self._font_px = max(15, self._font_px)
         self._rows: list[tuple[QPixmap | None, str, str, bool]] = []
-        self._sample_rows: list[tuple[QPixmap | None, str, str, bool]] = [(None, '쿨다운 항목', '02:47', False)]
+        self._sample_rows: list[tuple[QPixmap | None, str, str, bool]] = [(None, '쿨다운 항목', '120초 전', False)]
 
     def set_sample_rows(self, rows) -> None:
         self._sample_rows = list(rows) or self._sample_rows
@@ -76,15 +78,19 @@ class CooldownListOverlay(PatternWarningOverlay):
         rows = self._current_rows()
         icon = round(self._font_px * 1.7)
         name_w = max((fm.horizontalAdvance(r[1]) for r in rows), default=0)
-        time_w = max([bm.horizontalAdvance(r[2]) for r in rows] + [bm.horizontalAdvance('00:00')])
+        time_w = max([bm.horizontalAdvance(r[2]) for r in rows] + [bm.horizontalAdvance('000초 전')])
         row_h = max(icon, fm.height())
-        return icon, name_w, time_w, row_h, bold
+        title_w = bm.horizontalAdvance(TITLE)
+        return icon, name_w, time_w, row_h, bold, title_w
+
+    def _title_h(self):
+        return QFontMetrics(self._font()).height() + _ROW_GAP
 
     def _relayout(self) -> None:
         rows = self._current_rows()
-        icon, name_w, time_w, row_h, _ = self._metrics()
-        header = 0 if self._locked else _HEADER_H
-        width = _PAD_X * 2 + icon + _GAP + name_w + _GAP * 2 + time_w
+        icon, name_w, time_w, row_h, _, title_w = self._metrics()
+        header = (0 if self._locked else _HEADER_H) + self._title_h()
+        width = max(_PAD_X * 2 + icon + _GAP + name_w + _GAP * 2 + time_w, _PAD_X * 2 + title_w)
         if not self._locked:
             hint = QFont()
             hint.setPixelSize(11)
@@ -97,7 +103,7 @@ class CooldownListOverlay(PatternWarningOverlay):
         rows = self._current_rows()
         if not rows:
             return
-        icon, name_w, time_w, row_h, bold = self._metrics()
+        icon, name_w, time_w, row_h, bold, _ = self._metrics()
         header = 0 if self._locked else _HEADER_H
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -117,6 +123,11 @@ class CooldownListOverlay(PatternWarningOverlay):
             p.drawText(_PAD_X, 0, self.width() - _PAD_X, _HEADER_H,
                        int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft), _HINT)
         y = header + _PAD_Y
+        p.setFont(bold)
+        p.setPen(QColor(TEXT_COLOR))
+        p.drawText(QRect(_PAD_X, y, self.width() - _PAD_X * 2, self._title_h() - _ROW_GAP),
+                   int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft), TITLE)
+        y += self._title_h()
         for pixmap, name, text, ready in rows:
             if pixmap is not None and not pixmap.isNull():
                 p.drawPixmap(QRect(_PAD_X, y + (row_h - icon) // 2, icon, icon), pixmap)

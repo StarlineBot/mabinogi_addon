@@ -75,7 +75,7 @@ def test_defaults_collapse_on_others_off():
     assert (bad.cooldown, bad.lead, bad.offset, bad.on) == (180, 10, 0, True)
 
 
-@pytest.mark.parametrize("offset,expected", [(0, "02:50"), (3, "02:47"), (-4, "02:54")])
+@pytest.mark.parametrize("offset,expected", [(0, "170초 전"), (3, "167초 전"), (-4, "174초 전")])
 def test_offset_shifts_start(offset, expected):
     board = CooldownBoard()
     board.set_items([clamp_item(default_item(COLLAPSE), {"offset": offset})])
@@ -91,7 +91,7 @@ def test_two_items_list_warnings_in_turn_ready_stays_and_restarts():
     assert rows == []  # 아직 안 걸린 항목은 목록에 없음
     onsets.update({COLLAPSE: 0.0, SNOW: 5.0})
     rows, _ = board.observe(onsets.get, 13.2)
-    assert [(r.item.label, r.text) for r in rows] == [("붕괴의 파동", "02:47"), ("스노우스톰", "00:52")]
+    assert [(r.item.label, r.text) for r in rows] == [("붕괴의 파동", "167초 전"), ("스노우스톰", "52초 전")]
     # 스노우 5초 전(60초 쿨) → 경고 하나
     rows, fresh = board.observe(onsets.get, 60.0)
     assert [i.debuff for i in fresh] == [SNOW]
@@ -100,14 +100,14 @@ def test_two_items_list_warnings_in_turn_ready_stays_and_restarts():
     assert board.warning(61.0) == (item, False)
     # 스노우 다 참 → 초록 가능, 다음 걸림까지 유지
     rows, _ = board.observe(onsets.get, 100.0)
-    assert [(r.text, r.ready) for r in rows] == [("01:20", False), ("가능", True)]
+    assert [(r.text, r.ready) for r in rows] == [("80초 전", False), ("가능", True)]
     # 붕괴 10초 전과 스노우 재시작이 겹침 → 먼저 온 것부터 차례로
     onsets[SNOW] = 115.0
     board.observe(onsets.get, 170.0)  # 붕괴 경고
     board.observe(onsets.get, 171.0)
     onsets[SNOW] = 115.0
     rows, _ = board.observe(onsets.get, 171.0)
-    assert [(r.item.label, r.text) for r in rows] == [("붕괴의 파동", "00:09"), ("스노우스톰", "00:04")]
+    assert [(r.item.label, r.text) for r in rows] == [("붕괴의 파동", "9초 전"), ("스노우스톰", "4초 전")]
     first, _ = board.warning(171.0)
     assert first.debuff == COLLAPSE
     assert board.warning(171.0 + WARN_SHOW_SEC - 0.1)[0].debuff == COLLAPSE
@@ -116,7 +116,7 @@ def test_two_items_list_warnings_in_turn_ready_stays_and_restarts():
     # 새로 걸림 → 다시 셈
     onsets[COLLAPSE] = 400.0
     rows, _ = board.observe(onsets.get, 400.0)
-    assert rows[0].text == "03:00"
+    assert rows[0].text == "180초 전"
 
 
 def test_reset_waits_for_next_new_onset():
@@ -219,7 +219,7 @@ def test_cooldown_counts_even_when_debuff_tracking_off_and_list_window(window, m
     fake.values[COLLAPSE] = 1000.0
     now[0] = 1013.2
     c._tick()
-    assert c._list.isVisible() and [r[1:] for r in c._list._rows] == [("붕괴의 파동", "02:47", False)]
+    assert c._list.isVisible() and [r[1:] for r in c._list._rows] == [("붕괴의 파동", "167초 전", False)]
     now[0] = 1175.0
     c._tick()
     assert c._warning.isVisible() and c._warning._text == "붕괴의 파동 가능 10초 전"
@@ -244,7 +244,7 @@ def test_user_added_item_turn_on_uses_60_5_and_orders_like_list(window, monkeypa
     fake.values.update({COLLAPSE: 1000.0, new: 1100.0})
     now[0] = 1110.0
     c._tick()
-    assert [r[2] for r in c._list._rows] == ["01:10", "00:50"]
+    assert [r[2] for r in c._list._rows] == ["70초 전", "50초 전"]
 
 
 def test_missing_template_requests_tracking_once(window, monkeypatch):
@@ -312,3 +312,27 @@ def test_boss_pattern_tab_has_no_collapse_tab(window):
     w, app = window
     tabs = w.boss_tab.pattern_tabs
     assert [tabs.tabText(i) for i in range(tabs.count())] == ['체력별 패턴', '1분 헤일로']
+
+
+def test_default_places_list_right_and_warning_center(window, monkeypatch):
+    w, app, c, fake, now = controller(window, monkeypatch)
+    c._positioned = {'listPos': False, 'warnPos': False}
+    c._place()
+    area = c._list.screen().availableGeometry()
+    assert c._list.x() + c._list.width() > area.x() + area.width() * 3 // 4  # 오른쪽 목록
+    middle = c._warning.x() + c._warning.width() // 2
+    assert abs(middle - (area.x() + area.width() // 2)) <= 1  # 가운데 경고
+
+
+def test_list_window_can_be_turned_off_but_warning_stays(window, monkeypatch):
+    w, app, c, fake, now = controller(window, monkeypatch)
+    c.list_check.setChecked(False)
+    assert config._read_local_config()["debuffCooldown"]["listVisible"] is False
+    fake.values[COLLAPSE] = 1000.0
+    now[0] = 1172.0
+    c._tick()
+    assert not c._list.isVisible()
+    assert c._warning.isVisible() and c._warning._text == "붕괴의 파동 가능 10초 전"
+    c.list_check.setChecked(True)
+    c._tick()
+    assert c._list.isVisible()

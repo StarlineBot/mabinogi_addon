@@ -107,6 +107,11 @@ def time_text(seconds: float) -> str:
     return f"{value // 60:02}:{value % 60:02}"
 
 
+def seconds_text(seconds: float) -> str:
+    """목록 창 남은 시간 — '120초 전'(사용자 12-17 '붕괴의 파동 120초 전 · 스노우스톰 25초 전')."""
+    return f"{max(0, math.ceil(seconds))}초 전"
+
+
 def warning_text(item: CooldownItem) -> str:
     return f"{item.label} 가능 {item.lead}초 전"
 
@@ -156,7 +161,7 @@ class CooldownRow:
 
     @property
     def text(self) -> str:
-        return "가능" if self.ready else time_text(self.state.remaining)
+        return "가능" if self.ready else seconds_text(self.state.remaining)
 
 
 class CooldownBoard:

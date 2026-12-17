@@ -92,6 +92,11 @@ class DebuffCooldown(QObject):
         self.preview_alert = QPushButton('알림 미리보기')
         self.preview_alert.clicked.connect(self._preview)
         row.addWidget(self.preview_alert)
+        # 목록 창을 띄울지 따로(사용자 12-17) — 꺼도 세기·가운데 경고·소리는 그대로
+        self.list_check = checkbox('목록 표시')
+        self.list_check.setChecked(section.get('listVisible') is not False)
+        self.list_check.toggled.connect(self._save_list_visible)
+        row.addWidget(self.list_check)
         row.addStretch()
 
         # 항목 설정 '쿨다운 알림' 상자('표시' 상자 아래)
@@ -221,6 +226,14 @@ class DebuffCooldown(QObject):
             self.refresh_items()
             self.items_changed.emit()
 
+    def _save_list_visible(self, on):
+        if not on and self._list.locked:
+            self._list._timer.stop()
+            self._list.hide()
+        if not self._write(lambda section: section.__setitem__('listVisible', bool(on))):
+            with QSignalBlocker(self.list_check):
+                self.list_check.setChecked(not on)
+
     def _save_position(self, overlay, key):
         point = dict(x=overlay.x(), y=overlay.y())
         if self._write(lambda section: section.__setitem__(key, point)):
@@ -270,17 +283,21 @@ class DebuffCooldown(QObject):
 
     def _sample_rows(self):
         ids = self.board.ids or [COLLAPSE]
-        return [(self._icon(did), self._label(did), '가능' if i else '02:47', bool(i)) for i, did in enumerate(ids)]
+        return [(self._icon(did), self._label(did), '가능' if i else '120초 전', bool(i)) for i, did in enumerate(ids)]
 
     def _place(self):
+        """처음 자리(사용자 12-17): 쿨다운 목록 = 화면 오른쪽, 경고 = 화면 가운데."""
+        screen = self._list.screen()
+        if screen is None:
+            return
+        area = screen.availableGeometry()
         if not self._positioned['listPos']:
-            screen = self._list.screen()
-            if screen is not None:
-                area = screen.availableGeometry()
-                self._list.move(area.x() + 60, area.y() + area.height() // 5)
-        if not self._positioned['warnPos']:
             self._list._relayout()
-            self._warning.move(self._list.x(), self._list.y() + self._list.height() + 12)
+            self._list.move(area.right() - self._list.width() - 60, area.y() + area.height() * 3 // 10)
+        if not self._positioned['warnPos']:
+            self._warning._relayout()
+            self._warning.move(area.x() + (area.width() - self._warning.width()) // 2,
+                               area.y() + area.height() * 2 // 5)
 
     def _toggle_lock(self, overlay, button):
         if not self._allowed():
@@ -415,7 +432,10 @@ class DebuffCooldown(QObject):
             self._hide_live()
             return
         self._place()
-        self._list.show_rows([(self._icon(r.item.debuff), r.item.label, r.text, r.ready) for r in rows], 1000)
+        if self.list_check.isChecked():
+            self._list.show_rows([(self._icon(r.item.debuff), r.item.label, r.text, r.ready) for r in rows], 1000)
+        elif self._list.locked:
+            self._list.hide()
         item, started = self.board.warning(now)
         if item is not None:
             if started:
