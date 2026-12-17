@@ -313,7 +313,8 @@ def test_074_settings_move_into_debuff_item(window, monkeypatch):
         c.shutdown()
 
 
-def test_boss_gone_hides_then_resets(window, monkeypatch):
+def test_boss_gone_keeps_counting_and_warns(window, monkeypatch):
+    """사용자 12-17: 패턴으로 보스 체력바가 사라져도 목록·경고는 계속 보이고 셈."""
     w, app, c, fake, now = controller(window, monkeypatch)
     present = [True]
     c._boss_present_fn = lambda: present[0]
@@ -324,10 +325,45 @@ def test_boss_gone_hides_then_resets(window, monkeypatch):
     present[0] = False
     now[0] = 1011.0
     c._tick()
-    assert not c._list.isVisible() and c.board.clocks[COLLAPSE].start is not None
-    now[0] = 1027.0
+    assert c._list.isVisible()
+    now[0] = 1041.0  # 보스바 30초 안 보임(예전 15초 비우기 넘김)
     c._tick()
-    assert c.board.clocks[COLLAPSE].start is None
+    assert c._list.isVisible() and c.board.clocks[COLLAPSE].start is not None
+    assert [r[1:] for r in c._list._rows] == [("붕괴의 파동", "139초 전", False)]
+    now[0] = 1175.0
+    c._tick()
+    assert c._warning.isVisible() and c._warning._text == "붕괴의 파동 가능 10초 전"
+
+
+def test_boss_gone_resets_only_after_ready_for_60s(window, monkeypatch):
+    w, app, c, fake, now = controller(window, monkeypatch)
+    present = [False]
+    c._boss_present_fn = lambda: present[0]
+    fake.values[COLLAPSE] = 1000.0
+    for t in (1010.0, 1100.0, 1179.0):  # 세는 중에는 보스바가 몇 분 없어도 안 비움
+        now[0] = t
+        c._tick()
+        assert c.board.clocks[COLLAPSE].start is not None and c._list.isVisible()
+    now[0] = 1180.0  # 가능
+    c._tick()
+    assert [r[1:] for r in c._list._rows] == [("붕괴의 파동", "가능", True)]
+    now[0] = 1239.0  # 가능 뒤 59초
+    c._tick()
+    assert c._list.isVisible() and [r[1:] for r in c._list._rows] == [("붕괴의 파동", "가능", True)]
+    now[0] = 1241.0  # 61초 → 비움
+    c._tick()
+    assert c.board.clocks[COLLAPSE].start is None and not c._list.isVisible()
+
+
+def test_boss_back_restarts_ready_timer(window, monkeypatch):
+    w, app, c, fake, now = controller(window, monkeypatch)
+    present = [False]
+    c._boss_present_fn = lambda: present[0]
+    fake.values[COLLAPSE] = 1000.0
+    for t, p in ((1180.0, False), (1230.0, True), (1231.0, False), (1290.0, False)):
+        now[0], present[0] = t, p
+        c._tick()
+    assert c.board.clocks[COLLAPSE].start is not None and c._list.isVisible()
 
 
 def test_boss_pattern_tab_has_no_collapse_tab(window):

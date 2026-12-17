@@ -23,7 +23,7 @@ from .widgets import SuffixSpinBox, checkbox, hint_label
 
 CONFIG_KEY = "debuffCooldown"
 SOUND_FILE = "쿨다운 알림.mp3"  # 모든 항목 공용(12-17 결정) — 파일은 사용자가 넣음, 없으면 조용히
-BOSS_GONE_RESET_SEC = 15.0  # 보스가 이만큼 안 보이면 전투가 끝난 것으로 보고 비운다
+BOSS_GONE_RESET_SEC = 60.0  # 모두 '가능'인 채 보스가 이만큼 안 보이면 전투가 끝난 것으로 보고 비운다(사용자 12-17)
 
 
 def read_section() -> dict:
@@ -440,16 +440,19 @@ class DebuffCooldown(QObject):
             self._hide_live()
             return
         now = self._now()
-        boss = self._boss_present()
-        if boss is False:
+        # 보스 체력바가 패턴으로 사라져도 목록·경고·세기는 그대로(사용자 12-17 '계속 보이고 셈').
+        # 비우기는 모든 항목이 '가능'인 채 보스바가 BOSS_GONE_RESET_SEC 넘게 안 보일 때만 — 세는 중에는 안 비움.
+        rows, _fresh = self.board.observe(engine.onset, now)
+        if self._boss_present() is False and rows and all(r.ready for r in rows):
             if self._boss_gone_since is None:
                 self._boss_gone_since = now
-            if now - self._boss_gone_since >= BOSS_GONE_RESET_SEC:
+            if now - self._boss_gone_since > BOSS_GONE_RESET_SEC:
                 self.board.reset()
+                self._boss_gone_since = None
+                rows = []
         else:
             self._boss_gone_since = None
-        rows, _fresh = self.board.observe(engine.onset, now)
-        if not rows or boss is False or paused or not self._game_active():
+        if not rows or paused or not self._game_active():
             self._hide_live()
             return
         self._place()
