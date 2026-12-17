@@ -411,13 +411,12 @@ class PartyBuffAlert(QObject):
 
     def _boss_gate(self):
         """보스 체력바가 보일 때만 판독(사용자 12-17). 영역 미등록 → 늘 봄, 판정 불가(게임 비활성) → 직전 상태 유지.
-        닫히면 줄·칸 기억을 지운다 — 다시 보이면 처음부터(그때 이미 없는 칸은 '처음부터 없음')."""
+        닫혀도 줄·칸 기억은 그대로(일시정지 — 페이즈 전환으로 잠깐 안 보인 사이 죽은 사람을 다시 보일 때 바로 알림,
+        기획 12-17 고침). 기억을 지우는 때는 줄 수 바뀜·목록 통째로 사라짐·기능 끔뿐."""
         registered, present = self._boss()
         if not registered:
             self._boss_open = True
         elif present is not None:
-            if not present and self._boss_open:
-                self.watch.reset()
             self._boss_open = bool(present)
         return self._boss_open
 
@@ -439,7 +438,7 @@ class PartyBuffAlert(QObject):
                 self._close_source()
             self._show_status()
             return
-        if not self._game_active() or not self._boss_gate():  # 판독·매칭 멈춤(게임 비활성은 기억 그대로)
+        if not self._game_active() or not self._boss_gate():  # 판독·매칭만 멈춤(기억 그대로)
             self._show_status()
             return
         frame = self._grab(region)

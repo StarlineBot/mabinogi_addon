@@ -309,19 +309,39 @@ def test_boss_bar_visible_drop_alerts(window, monkeypatch, tmp_path):
     assert a._warning.isVisible() and a._warning._text == "2번 · 행진곡 빠짐"
 
 
-def test_boss_bar_gone_and_back_restarts(window, monkeypatch, tmp_path):
+def test_boss_bar_gone_keeps_memory_and_alerts_when_back(window, monkeypatch, tmp_path):
+    """보스바가 잠깐 안 보인 사이(페이즈 전환) 빠진 칸은 다시 보일 때 바로 알림(기획 12-17 고침)."""
     boss = [(True, True)]
     a, feed, calls, area, rows = boss_alert(window, monkeypatch, tmp_path, boss)
     a._tick()
     assert a.watch.rows == 5
     boss[0] = (True, False)
+    feed[0] = erase(area, rows, 2, MARCH)  # 보스바 없는 동안 빠짐
+    n = len(calls)
+    for _ in range(4):
+        a._tick()
+    assert len(calls) == n and not a._warning.isVisible() and a.watch.rows == 5  # 읽지 않고 기억 그대로
+    boss[0] = (True, True)
     a._tick()
-    assert a.watch.rows == 0
-    feed[0] = erase(area, rows, 2, MARCH)  # 보스바 없는 동안 빠짐 → 다시 보였을 때 '처음부터 없음'
+    assert not a._warning.isVisible()
+    a._tick()  # 평소처럼 연속 2회 확정
+    assert a._warning.isVisible() and a._warning._text == "2번 · 행진곡 빠짐"
+
+
+def test_row_count_change_still_resets_after_boss_pause(window, monkeypatch, tmp_path):
+    boss = [(True, True)]
+    a, feed, calls, area, rows = boss_alert(window, monkeypatch, tmp_path, boss)
+    a._tick()
+    boss[0] = (True, False)
+    a._tick()
+    four = area.copy()
+    four[rows.ys[4] - 2:, :] = four[rows.ys[4] - 2:, 250:251]  # 5번 줄 지움(나감) → 4줄
+    four = erase(four, rows, 2, MARCH)
+    feed[0] = four
     boss[0] = (True, True)
     for _ in range(4):
         a._tick()
-    assert not a._warning.isVisible() and a.watch.rows == 5
+    assert a.watch.rows == 4 and not a._warning.isVisible()  # 줄 수 바뀜 → 처음부터(무알림)
 
 
 def test_no_boss_region_always_reads(window, monkeypatch, tmp_path):
@@ -335,7 +355,7 @@ def test_game_inactive_keeps_last_boss_state(window, monkeypatch, tmp_path):
     boss = [(True, True)]
     a, feed, calls, area, rows = boss_alert(window, monkeypatch, tmp_path, boss)
     a._tick()
-    boss[0] = (True, None)  # 판정 불가 — 직전(보임) 그대로 읽고 기억도 그대로
+    boss[0] = (True, None)  # 판정 불가 — 직전(보임) 그대로 읽음
     feed[0] = erase(area, rows, 2, MARCH)
     a._tick()
     a._tick()
@@ -345,7 +365,7 @@ def test_game_inactive_keeps_last_boss_state(window, monkeypatch, tmp_path):
     boss[0] = (True, None)  # 직전(안 보임) 그대로 — 안 읽음
     n = len(calls)
     a._tick()
-    assert len(calls) == n and a.watch.rows == 0
+    assert len(calls) == n
 
 
 def test_presence_consumer_asks_when_party_alert_on(window, monkeypatch):
