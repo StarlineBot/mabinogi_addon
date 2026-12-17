@@ -28,7 +28,10 @@ pad=np.full((out.shape[0],330,3),(30,24,28),np.uint8); out=np.hstack([out,pad])
 for i in range(5):
     cy=(202+i*22.3-Y0)*3
     xx=X1*3+14
-    miss=[k for k in icons if k not in present.get(i,set())]
+    # 12-17 사용자: 전장의 서곡·비바체는 둘 중 하나만 받음 → 한 칸('둘 다 없을 때'만 빠짐), 행진곡은 따로
+    have=present.get(i,set())
+    slots=[('overture_of_the_battlefield','vivace'),('march',)]
+    miss=[s[0] for s in slots if not have.intersection(s)]
     for k in miss:
         t=cv2.resize(icons[k],(42,42),interpolation=cv2.INTER_NEAREST)
         t=(t*0.55).astype(np.uint8); y0=int(cy)-4
