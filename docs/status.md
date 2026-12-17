@@ -6467,3 +6467,4 @@
 - 12-17 기획: 사용자가 알바 시간표(북미 위키, 9종 받기·보고 시작)를 붙여 '일단 기록' → `part-time-job-helper-spec.md` '알바 시간표 기록'에 보고 시작 순으로 적음(한국 서버와 다를 수 있어 쓰기 전 게임으로 맞춰 보기). 알바 도우미는 계속 보류.
 - 12-17 기획: DEV 회신 — 레나 red_dress 호감도 모션 3개 main ce0b49ce0 반영·QA 전달(확인: `outfits/red_dress`에 motion_circle_check·motion_first_magic·motion_toast 파일 있음). 노트·후보 없음.
 - 12-17 기획: 사용자 알바 시간표 두 번째 붙여 넣기 → 첫 기록과 합쳐 완전 중복 빼고 19줄로 정리(`part-time-job-helper-spec.md`, 보고 시작 순). 계속 보류.
+- 12-17 기획: 알바 표에서 평일·3채널 식료품점 뺌(사용자 '안 쓰는 알바') → 18종.
