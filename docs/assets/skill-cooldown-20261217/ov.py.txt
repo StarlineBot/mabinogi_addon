@@ -1,0 +1,47 @@
+import os, sys
+os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
+from PySide6.QtWidgets import QApplication, QWidget, QGridLayout, QLabel
+from PySide6.QtGui import QImage, QPainter, QPixmap, QColor, QFont
+from PySide6.QtCore import QPoint, Qt
+app = QApplication([])
+from mabinogi_addon.ui.pattern_overlay import PatternWarningOverlay
+out, bgpath, icon = sys.argv[1], sys.argv[2], sys.argv[3]
+bg = QImage(bgpath).scaledToWidth(1280, Qt.TransformationMode.SmoothTransformation)
+
+def listbox(rows):
+    w = QWidget(); w.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+    w.setStyleSheet("background:rgba(20,16,24,190);border-radius:6px;")
+    g = QGridLayout(w); g.setContentsMargins(8,6,10,6); g.setHorizontalSpacing(8); g.setVerticalSpacing(4)
+    for r,(pm,name,t,ready) in enumerate(rows):
+        il = QLabel(); il.setPixmap(pm.scaled(26,26,Qt.AspectRatioMode.KeepAspectRatio,Qt.TransformationMode.SmoothTransformation)); il.setStyleSheet("background:transparent;")
+        nl = QLabel(name); tl = QLabel(t)
+        for l in (nl, tl):
+            f = l.font(); f.setPixelSize(15); l.setFont(f)
+        nl.setStyleSheet("background:transparent;color:#F2E8CB;")
+        tl.setStyleSheet(f"background:transparent;color:{'#7CE0A0' if ready else '#F2E8CB'};font-weight:600;")
+        g.addWidget(il,r,0); g.addWidget(nl,r,1); g.addWidget(tl,r,2,Qt.AlignmentFlag.AlignRight)
+    w.adjustSize(); return w.grab().toImage()
+
+ic = QPixmap(icon)
+snow = QPixmap(26,26); snow.fill(QColor("#5A8FD8"))
+p0 = QPainter(snow); p0.setPen(QColor("white")); f=QFont(); f.setPixelSize(16); p0.setFont(f); p0.drawText(snow.rect(), Qt.AlignmentFlag.AlignCenter, "❄"); p0.end()
+states = [
+  ("진행 중", [(ic,"붕괴의 파동","02:47",False),(snow,"스노우스톰","00:41",False)], None),
+  ("스노우스톰 5초 전", [(ic,"붕괴의 파동","02:12",False),(snow,"스노우스톰","00:05",False)], "스노우스톰 가능 5초 전"),
+  ("다 참", [(ic,"붕괴의 파동","가능",True),(snow,"스노우스톰","가능",True)], None),
+]
+canvas = QImage(bg); p = QPainter(canvas)
+x = 60
+y0 = int(canvas.height()*0.22)
+for title, rows, warn in states:
+    img = listbox(rows)
+    p.setPen(QColor("white")); f=QFont(); f.setPixelSize(16); f.setBold(True); p.setFont(f)
+    p.fillRect(x-4, y0-26, 200, 22, QColor(0,0,0,150)); p.drawText(x, y0-9, title)
+    p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor(20,16,24,200)); p.drawRoundedRect(x, y0, img.width(), img.height(), 6, 6)
+    p.drawImage(QPoint(x, y0), img)
+    if warn:
+        o = PatternWarningOverlay(sample=warn, font_scale=.85, bold=False, text_color='#F2E8CB')
+        o._text = warn; o._relayout(); wi = o.grab().toImage()
+        p.drawImage(QPoint(x + (img.width()-wi.width())//2 + 20, y0 + img.height() + 16), wi)
+    x += 400
+p.end(); canvas.save(out)

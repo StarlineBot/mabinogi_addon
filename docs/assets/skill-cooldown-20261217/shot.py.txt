@@ -1,0 +1,41 @@
+import os, sys
+os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
+from PySide6.QtWidgets import QApplication, QGroupBox, QVBoxLayout, QHBoxLayout, QLabel, QPushButton
+from PySide6.QtCore import Qt
+app = QApplication([])
+from mabinogi_addon.ui import theme; theme.apply_theme("light")
+from mabinogi_addon.ui.debuff_tab import DebuffTab
+from mabinogi_addon.ui.widgets import checkbox, hint_label, SuffixSpinBox
+from mabinogi_addon.ui.settings_layout import name_label, lock_button
+t = DebuffTab()
+target = sys.argv[2] if len(sys.argv) > 2 else "붕괴의 파동"
+lst = t.debuff_list
+for i in range(lst.count()):
+    if lst.item(i).data(Qt.ItemDataRole.UserRole) == target or target in lst.item(i).text():
+        lst.setCurrentRow(i); break
+form = t.name_edit.parentWidget().parentWidget()
+lay = form.layout()
+g = QGroupBox("쿨다운 알림"); gv = QVBoxLayout(g); gv.setSpacing(6)
+on = checkbox("쿨다운 추적 (새로 걸린 순간부터 셈)"); on.setChecked(True); gv.addWidget(on)
+names = ("쿨다운", "미리 알림", "시간 보정")
+def spin(lo, hi, val, suf):
+    b = SuffixSpinBox(); b.setRange(lo, hi); b.setValue(val); b.setSuffix(suf); b.setFixedWidth(90); return b
+vals = {"붕괴의 파동": 180}.get(target, 60)
+warn = 10 if target == "붕괴의 파동" else 5
+for n, b in (("쿨다운", spin(10, 900, vals, " 초")), ("미리 알림", spin(1, 60, warn, " 초 전")), ("시간 보정", spin(-10, 10, 0, " 초"))):
+    r = QHBoxLayout(); r.addWidget(name_label(n, names)); r.addWidget(b)
+    if n == "시간 보정": r.addWidget(hint_label("늦으면 +, 빠르면 −"))
+    r.addStretch(); gv.addLayout(r)
+snd = checkbox("소리 알림"); gv.addWidget(snd)
+lay.insertWidget(lay.count() - 1, g)
+# 공용 표시 줄(목록 위): 쿨다운 창 잠금·미리보기
+top = t.layout()
+shared = QHBoxLayout()
+cn = ("쿨다운 목록", "쿨다운 경고")
+for n in cn:
+    shared.addWidget(name_label(n, cn)); shared.addWidget(lock_button(True))
+shared.addWidget(QPushButton("알림 미리보기")); shared.addStretch()
+box = QGroupBox("쿨다운 표시 (모든 추적 항목 공용)"); box.setLayout(shared)
+top.insertWidget(top.count() - 1, box)
+t.resize(820, 760); t.show(); app.processEvents(); app.processEvents()
+t.grab().save(sys.argv[1])
