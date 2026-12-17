@@ -1,0 +1,49 @@
+import os, sys
+os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
+from PySide6.QtWidgets import QApplication, QGroupBox, QVBoxLayout, QHBoxLayout, QLabel, QPushButton
+from PySide6.QtGui import QImage, QPainter, QColor, QFont
+from PySide6.QtCore import Qt, QPoint
+app = QApplication([])
+from mabinogi_addon.ui import theme; theme.apply_theme("light")
+from mabinogi_addon.ui.buff_tab import BuffTab
+from mabinogi_addon.ui.widgets import checkbox, hint_label
+from mabinogi_addon.ui.settings_layout import name_label, lock_button
+from mabinogi_addon.ui.pattern_overlay import PatternWarningOverlay
+out_tab, out_ov = sys.argv[1], sys.argv[2]
+t = BuffTab()
+g = QGroupBox("파티원 버프 알림 (제작자 전용)"); v = QVBoxLayout(g); v.setSpacing(6)
+r = QHBoxLayout(); on = checkbox("파티원 버프 빠짐 알림"); on.setChecked(True); r.addWidget(on)
+r.addWidget(hint_label("파티원에게 있던 버프가 사라지면 화면 가운데 경고와 소리로 알려요")); r.addStretch(); v.addLayout(r)
+names = ("파티 목록", "볼 버프", "경고")
+r = QHBoxLayout(); r.addWidget(name_label("파티 목록", names))
+for b in ("자동 찾기", "직접 지정", "지정 영역 보기"): r.addWidget(QPushButton(b))
+st = QLabel("● 5명 찾음"); st.setStyleSheet("color:#2E9E5B;"); r.addWidget(st); r.addStretch(); v.addLayout(r)
+r = QHBoxLayout(); r.addWidget(name_label("볼 버프", names))
+a = checkbox("전장의 서곡 / 비바체 (둘 중 하나)"); a.setChecked(True); r.addWidget(a)
+b = checkbox("행진곡"); b.setChecked(True); r.addWidget(b); r.addStretch(); v.addLayout(r)
+r = QHBoxLayout(); r.addWidget(name_label("경고", names)); r.addWidget(lock_button(True))
+s = checkbox("소리 알림"); s.setChecked(True); r.addWidget(s); r.addWidget(QPushButton("알림 미리보기")); r.addStretch(); v.addLayout(r)
+v.addWidget(hint_label("파티 목록이 화면에 보일 때만 봐요. 처음부터 버프가 없던 사람, 목록을 닫았을 때는 알리지 않아요."))
+t.layout().insertWidget(2, g)
+t.resize(820, 960); t.show(); app.processEvents(); app.processEvents()
+t.grab().save(out_tab)
+# 게임 화면 위 가운데 경고
+bg = QImage("tests/data/image.png").scaledToWidth(1280, Qt.TransformationMode.SmoothTransformation)
+p = QPainter(bg)
+o = PatternWarningOverlay(sample="2번 · 행진곡 빠짐", font_scale=.85, bold=False, text_color='#F2E8CB')
+o._text = "2번 · 행진곡 빠짐"; o._relayout(); wi = o.grab().toImage()
+p.drawImage(QPoint((bg.width()-wi.width())//2, int(bg.height()*0.30)), wi)
+o2 = PatternWarningOverlay(sample="2번·4번 · 전장/비바체 빠짐", font_scale=.85, bold=False, text_color='#F2E8CB')
+o2._text = "2번·4번 · 전장/비바체 빠짐"; o2._relayout(); wi2 = o2.grab().toImage()
+p.drawImage(QPoint((bg.width()-wi2.width())//2, int(bg.height()*0.30)+wi.height()+40), wi2)
+f = QFont(); f.setPixelSize(15); f.setBold(True); p.setFont(f)
+for i, txt in enumerate(("한 명이 빠졌을 때", "여러 명이 같은 버프를 잃었을 때")):
+    y = int(bg.height()*0.30) + (0 if i == 0 else wi.height()+40) - 8
+    p.fillRect(bg.width()//2-150, y-18, 300, 22, QColor(0,0,0,150)); p.setPen(QColor("white"))
+    p.drawText(bg.width()//2-150, y-18, 300, 22, Qt.AlignmentFlag.AlignCenter, txt)
+p.end(); bg.save(out_ov)
+# 닉네임 흐림(1280 폭 기준 파티 목록 이름 칸)
+# import cv2, sys
+# im = cv2.imread(sys.argv[1]); x0,y0,x1,y1 = 10,128,88,204
+# im[y0:y1,x0:x1] = cv2.GaussianBlur(im[y0:y1,x0:x1],(0,0),4)
+# cv2.imwrite(sys.argv[2], im)
