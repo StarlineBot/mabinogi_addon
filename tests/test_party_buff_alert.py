@@ -272,3 +272,86 @@ def test_preview_and_paused(window, monkeypatch, tmp_path):
     w._paused = True
     a._tick()
     assert calls == []
+
+
+# ---- 보스 체력바가 보일 때만(사용자 12-17) ----
+
+def boss_alert(window, monkeypatch, tmp_path, boss):
+    save_region()
+    area, rows = party_area()
+    w, app, a, feed, calls = alert(window, monkeypatch, frames=[area])
+    monkeypatch.setattr(a, '_sound_path', lambda: tmp_path / "파티 버프 알림.mp3")
+    a._boss_fn = lambda: boss[0]
+    a._boss_open = False  # 준비 중 첫 틱(보스 영역 없음 = 늘 봄)은 지움
+    a.watch.reset()
+    calls.clear()
+    return a, feed, calls, area, rows
+
+
+def test_no_boss_bar_no_matching_no_alert(window, monkeypatch, tmp_path):
+    boss = [(True, False)]
+    a, feed, calls, area, rows = boss_alert(window, monkeypatch, tmp_path, boss)
+    a._tick()
+    feed[0] = erase(area, rows, 2, MARCH)
+    a._tick()
+    a._tick()
+    assert calls == [] and not a._warning.isVisible() and a.count_label.text() == "● 보스 체력바 기다림"
+    assert a.wants_boss_presence()
+
+
+def test_boss_bar_visible_drop_alerts(window, monkeypatch, tmp_path):
+    boss = [(True, True)]
+    a, feed, calls, area, rows = boss_alert(window, monkeypatch, tmp_path, boss)
+    a._tick()
+    feed[0] = erase(area, rows, 2, MARCH)
+    a._tick()
+    a._tick()
+    assert a._warning.isVisible() and a._warning._text == "2번 · 행진곡 빠짐"
+
+
+def test_boss_bar_gone_and_back_restarts(window, monkeypatch, tmp_path):
+    boss = [(True, True)]
+    a, feed, calls, area, rows = boss_alert(window, monkeypatch, tmp_path, boss)
+    a._tick()
+    assert a.watch.rows == 5
+    boss[0] = (True, False)
+    a._tick()
+    assert a.watch.rows == 0
+    feed[0] = erase(area, rows, 2, MARCH)  # 보스바 없는 동안 빠짐 → 다시 보였을 때 '처음부터 없음'
+    boss[0] = (True, True)
+    for _ in range(4):
+        a._tick()
+    assert not a._warning.isVisible() and a.watch.rows == 5
+
+
+def test_no_boss_region_always_reads(window, monkeypatch, tmp_path):
+    boss = [(False, None)]
+    a, feed, calls, area, rows = boss_alert(window, monkeypatch, tmp_path, boss)
+    a._tick()
+    assert calls and a.count_label.text() == "● 5명"
+
+
+def test_game_inactive_keeps_last_boss_state(window, monkeypatch, tmp_path):
+    boss = [(True, True)]
+    a, feed, calls, area, rows = boss_alert(window, monkeypatch, tmp_path, boss)
+    a._tick()
+    boss[0] = (True, None)  # 판정 불가 — 직전(보임) 그대로 읽고 기억도 그대로
+    feed[0] = erase(area, rows, 2, MARCH)
+    a._tick()
+    a._tick()
+    assert a._warning._text == "2번 · 행진곡 빠짐"
+    boss[0] = (True, False)
+    a._tick()
+    boss[0] = (True, None)  # 직전(안 보임) 그대로 — 안 읽음
+    n = len(calls)
+    a._tick()
+    assert len(calls) == n and a.watch.rows == 0
+
+
+def test_presence_consumer_asks_when_party_alert_on(window, monkeypatch):
+    save_region()
+    w, app, a, feed, calls = alert(window, monkeypatch)
+    assert w.boss_tab._presence_wanted()
+    set_creator(monkeypatch, False)
+    a.login_refresh()
+    assert not a.wants_boss_presence()

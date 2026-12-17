@@ -36,7 +36,8 @@ FULL_SCAN_SEC = 2.0  # 체크 열을 못 찾을 때 영역 전체를 다시 훑�
 WARN_MS = 3000
 PREVIEW_TEXT = "2번 · 행진곡 빠짐"
 GUIDE = ("파티 목록에서 있던 버프가 사라지면 화면 가운데에 '2번 · 행진곡 빠짐'처럼 알려요.\n"
-         "전장의 서곡과 비바체는 둘 중 하나만 있어도 받은 것으로 봐요.")
+         "전장의 서곡과 비바체는 둘 중 하나만 있어도 받은 것으로 봐요.\n"
+         "보스 체력바가 보일 때만 알려요.")
 
 
 def read_section() -> dict:
@@ -58,6 +59,8 @@ class PartyBuffAlert(QObject):
         self._tab = tab
         self._now = clock
         self._grab_fn = grab  # 테스트: () → BGR 영역 그림
+        self._boss_fn = None  # 테스트: () → (보스 영역 등록됨, 보임/None)
+        self._boss_open = False
         self._source = None
         self._source_region = None
         self._shutting_down = False
@@ -252,6 +255,8 @@ class PartyBuffAlert(QObject):
             status = ("○ 지정 안 됨", color("muted"))
         elif rows:
             status = (f"● {rows}명", color("ok"))
+        elif not self._boss_open:
+            status = ("● 보스 체력바 기다림", color("muted"))
         else:
             status = ("● 안 보임", color("muted"))
         self.view_btn.setEnabled(region is not None)
@@ -393,6 +398,33 @@ class PartyBuffAlert(QObject):
         self._col_x = rows.x
         return self.watch.observe(detect.read_buffs(frame, rows, self._icons))
 
+    def _boss(self):
+        """(보스 체력바 영역 등록됨, 보임 True/False·게임 비활성이면 None) — 디버프 '보스바가 보일 때만'과 같은 신호."""
+        if self._boss_fn is not None:
+            return self._boss_fn()
+        boss = getattr(self._tab.window(), "boss_tab", None)
+        if boss is None or not boss.has_region():
+            return False, None
+        watcher = getattr(self._tab.window(), "_watcher", None)
+        active = watcher is not None and watcher.is_game_active()
+        return True, (bool(boss.is_boss_present()) if active else None)
+
+    def _boss_gate(self):
+        """보스 체력바가 보일 때만 판독(사용자 12-17). 영역 미등록 → 늘 봄, 판정 불가(게임 비활성) → 직전 상태 유지.
+        닫히면 줄·칸 기억을 지운다 — 다시 보이면 처음부터(그때 이미 없는 칸은 '처음부터 없음')."""
+        registered, present = self._boss()
+        if not registered:
+            self._boss_open = True
+        elif present is not None:
+            if not present and self._boss_open:
+                self.watch.reset()
+            self._boss_open = bool(present)
+        return self._boss_open
+
+    def wants_boss_presence(self):
+        """보스 존재 판정이 필요한가 — 제작자이고 영역·켠 칸이 있을 때(main_window가 보스 탭에 알림)."""
+        return bool(self.watch.slots) and load_region() is not None and self._allowed()
+
     def _tick_once(self):
         if not self._apply_access():
             self._stop()
@@ -401,10 +433,13 @@ class PartyBuffAlert(QObject):
         if self._warning._paused != paused:
             self._warning.set_paused(paused)
         region = load_region()
-        if region is None or not self.watch.slots or paused or not self._game_active():
+        if region is None or not self.watch.slots or paused:
             self.watch.reset()
             if region is None or not self.watch.slots:
                 self._close_source()
+            self._show_status()
+            return
+        if not self._game_active() or not self._boss_gate():  # 판독·매칭 멈춤(게임 비활성은 기억 그대로)
             self._show_status()
             return
         frame = self._grab(region)
