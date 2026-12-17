@@ -117,6 +117,33 @@ def test_late_boss_signal_is_still_same_onset(lag, step):
         t += step
     assert e.onset(COLLAPSE) == 0.0
 
+
+@pytest.mark.parametrize("gap", [5.0, 10.0, 30.0])
+def test_real_visible_gap_survives_later_pattern(gap):
+    """QA 반려 ⑧: 보이는 화면에서 진짜로 빠졌다가 그 뒤 패턴으로 숨은 다음 다시 걸리면 새 시작."""
+    e = engine()
+    present = row(WITH)
+    hidden = np.zeros_like(present)
+    t = 0.0
+    while t < 10.0:
+        e.tick(present, t)
+        t += 0.25
+    e.row_visible = True
+    while t < 10.0 + gap:
+        e.tick(hidden, t)
+        t += 0.25
+    hide_at = t
+    while t < hide_at + 10.0:
+        e.row_visible = t < hide_at + 2.1
+        e.tick(hidden, t)
+        t += 0.25
+    again = t
+    e.row_visible = True
+    while t < again + 3.0:
+        e.tick(present, t)
+        t += 0.25
+    assert e.onset(COLLAPSE) == again
+
 def test_unknown_visibility_keeps_old_gap_rule():
     """보스바 영역이 없는 사용자(row_visible None)는 예전처럼 — 안 보인 시간도 빈틈."""
     e = engine()

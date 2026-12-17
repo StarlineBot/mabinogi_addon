@@ -105,6 +105,9 @@ ONSET_GAP_SEC = 3.0
 # 빈틈은 '디버프 줄이 보이는' 틱의 시간만 센다(QA 반려 12-17 — 보스 패턴으로 체력바·디버프 줄이 통째로 안 보인 동안은
 # 빈틈이 아님). 틱 사이가 이보다 길면(멈춤·캡처 끊김) 이만큼만 센다.
 ONSET_TICK_MAX_SEC = 2.0
+# 보스 존재 신호는 바가 사라져도 ~2초(보스 탭 유예 6×300ms + 판독 지연) 늦게 꺼진다 → 안 보이게 바뀌는 순간
+# 그만큼만 '사라지는 중'으로 보고 빈틈에서 뺀다(QA 반려 ⑦·⑧ — 전부 지우면 보이는 화면의 진짜 빈틈까지 사라짐).
+ONSET_HIDE_GRACE_SEC = 3.0
 
 def _variant(template: np.ndarray, target_h: int) -> np.ndarray:
     h, w = template.shape[:2]
@@ -187,6 +190,7 @@ class DebuffEngine:
         self._missing_visible: dict[str, float] = {}
         self._onsets: dict[str, float] = {}
         self._onset_prev_tick: float | None = None
+        self._onset_row_was_visible = True
         # 디버프 줄이 화면에 보이는지(바깥 신호 — 쿨다운 알림이 보스 체력바 존재로 넣음). False면 빈틈을 세지 않음,
         # None = 모름(보스바 영역 없음 등) → 보이는 것으로 봄(예전 동작). 다른 스레드에서 값만 바꾼다.
         self.row_visible: bool | None = None
@@ -638,11 +642,11 @@ class DebuffEngine:
                                         any(raw_matches.values()) if raw_matches is not None else False)
         onset_dt = self._onset_dt(now)
         row_visible = not boss_absent and self.row_visible is not False
-        if not row_visible:
-            # 보스 UI가 사라지는 중이었던 것으로 봄(QA 반려 ⑦ — 보스 존재 신호는 ~2초 유예가 있어 늦게 False가 됨):
-            # 안 보이기 직전까지 쌓인 '없음'도 지운다. 새 시작은 끝까지 보이는 화면에서 3초 넘게 없을 때만.
-            for bid in self._missing_visible:
-                self._missing_visible[bid] = 0.0
+        if self._onset_row_was_visible and not row_visible:
+            # 보이다가 안 보이게 바뀐 순간 한 번만: 신호 지연만큼은 UI가 사라지는 중이었던 것으로 보고 뺀다.
+            for bid, missing in self._missing_visible.items():
+                self._missing_visible[bid] = max(0.0, missing - ONSET_HIDE_GRACE_SEC)
+        self._onset_row_was_visible = row_visible
 
         if boss_absent:
             # 보스 없음 확정 → 매칭 중단, 전부 미적용으로 리셋(래치 해제), 경고 대기 비움.
