@@ -6468,3 +6468,4 @@
 - 12-17 기획: DEV 회신 — 레나 red_dress 호감도 모션 3개 main ce0b49ce0 반영·QA 전달(확인: `outfits/red_dress`에 motion_circle_check·motion_first_magic·motion_toast 파일 있음). 노트·후보 없음.
 - 12-17 기획: 사용자 알바 시간표 두 번째 붙여 넣기 → 첫 기록과 합쳐 완전 중복 빼고 19줄로 정리(`part-time-job-helper-spec.md`, 보고 시작 순). 계속 보류.
 - 12-17 기획: 알바 표에서 평일·3채널 식료품점 뺌(사용자 '안 쓰는 알바') → 18종.
+- 12-17 기획: 사용자 NPC별 알바 시간표(북미 위키 Job Times, 55명) → `part-time-job-helper-spec.md` 시간표를 NPC별 54명 표로 바꿈(Shena 평일 3채널 뺌, 보고 시작 순, 마을·종류·기타 보고 시각 포함). 앞 종류별 표와 다른 점(도서관 보고 13:00 등) 메모. 계속 보류.
