@@ -204,8 +204,8 @@ def test_creator_boxes_and_collapse_defaults(window, monkeypatch):
     w, app, c, fake, now = controller(window, monkeypatch)
     w._open_setup_feature('debuff')
     app.processEvents()
-    assert c.display_box.isVisible() and c.item_box.isVisible()
     select(w, COLLAPSE)
+    assert c.display_box.isVisible() and c.item_box.isVisible()
     assert c.on_check.isChecked() and (c.cooldown_spin.value(), c.lead_spin.value(), c.offset_spin.value()) == (180, 10, 0)
     assert w._debuff_cooldown_ids() == [COLLAPSE]
 
@@ -228,23 +228,24 @@ def test_cooldown_counts_even_when_debuff_tracking_off_and_list_window(window, m
     assert [r[1:] for r in c._list._rows] == [("붕괴의 파동", "가능", True)]
 
 
-def test_user_added_item_turn_on_uses_60_5_and_orders_like_list(window, monkeypatch):
+def test_only_collapse_has_cooldown_box_and_other_saved_items_ignored(window, monkeypatch):
+    """쿨다운 알림 대상은 붕괴의 파동 하나(사용자 12-17 — 다른 디버프는 의미 있게 추적할 게 없음)."""
     w, app, c, fake, now = controller(window, monkeypatch)
     tab = w.debuff_tab
     new = add_user_item(tab)
     fake.known.add(new)
     select(w, new)
-    assert not c.on_check.isChecked()
-    c.on_check.setChecked(True)
-    assert (c.cooldown_spin.value(), c.lead_spin.value()) == (60, 5)
-    saved = config._read_local_config()["debuffCooldown"]["items"][new]
-    assert saved == {"on": True, "cooldown": 60, "lead": 5, "offset": 0, "sound": False}
-    assert c.board.ids == [COLLAPSE, new]
-    assert w._debuff_cooldown_ids() == [COLLAPSE, new]
-    fake.values.update({COLLAPSE: 1000.0, new: 1100.0})
-    now[0] = 1110.0
-    c._tick()
-    assert [r[2] for r in c._list._rows] == ["70초 전", "50초 전"]
+    assert not c.item_box.isVisibleTo(tab) and c._current is None
+    select(w, COLLAPSE)
+    assert c.item_box.isVisibleTo(tab)
+    raw = config._read_local_config()  # 예전에 다른 디버프를 켜 둔 저장값 — 그대로 두되 안 씀
+    raw["debuffCooldown"] = {"version": 2, "items": {new: {"on": True, "cooldown": 60, "lead": 5, "offset": 0,
+                                                            "sound": False}}}
+    config._write_local_config(raw)
+    c.refresh_items()
+    assert c.board.ids == [COLLAPSE] and w._debuff_cooldown_ids() == [COLLAPSE]
+    set_creator(monkeypatch, False)
+    assert w._debuff_cooldown_ids() == []
 
 
 def test_missing_template_requests_tracking_once(window, monkeypatch):

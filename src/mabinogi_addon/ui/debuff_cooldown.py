@@ -16,7 +16,7 @@ from PySide6.QtWidgets import QGroupBox, QHBoxLayout, QPushButton, QVBoxLayout
 
 from .. import config, feature_access
 from ..feature_access import Recheck
-from ..tracker.debuff_cooldown import (COLLAPSE, COOLDOWN_RANGE, LEAD_RANGE, OFFSET_RANGE, CooldownBoard,
+from ..tracker.debuff_cooldown import (COLLAPSE, COOLDOWN_RANGE, COOLDOWN_TARGETS, LEAD_RANGE, OFFSET_RANGE, CooldownBoard,
                                        default_item, load_item, migrate, warning_text)
 from .settings_layout import set_lock_text
 from .widgets import SuffixSpinBox, checkbox, hint_label
@@ -37,7 +37,7 @@ def enabled_ids() -> list[str]:
         return []
     section = read_section()
     items = section.get("items") if isinstance(section.get("items"), dict) else {}
-    return [did for did in dict.fromkeys([COLLAPSE, *items]) if load_item(section, did).on]
+    return [did for did in dict.fromkeys([COLLAPSE, *items]) if did in COOLDOWN_TARGETS and load_item(section, did).on]
 
 
 class DebuffCooldown(QObject):
@@ -167,7 +167,7 @@ class DebuffCooldown(QObject):
         return self._tab._display_name(did)
 
     def _ids(self):
-        return list(self._tab._order)
+        return [did for did in self._tab._order if did in COOLDOWN_TARGETS]
 
     def refresh_items(self):
         """디버프 목록 순서·이름에 맞춰 켠 항목을 다시 모은다."""
@@ -178,9 +178,12 @@ class DebuffCooldown(QObject):
         self._list.set_sample_rows(self._sample_rows())
 
     def select(self, did):
-        self._current = did
-        if did is None:
+        """고른 디버프 — 쿨다운 알림 대상(붕괴의 파동)일 때만 상자를 보임(사용자 12-17)."""
+        self._current = did if did in COOLDOWN_TARGETS else None
+        self.item_box.setVisible(bool(self._last_access) and self._current is not None)
+        if self._current is None:
             return
+        did = self._current
         item = load_item(read_section(), did, self._label(did))
         widgets = (self.on_check, self.cooldown_spin, self.lead_spin, self.offset_spin, self.sound)
         blockers = [QSignalBlocker(w) for w in widgets]
@@ -262,7 +265,7 @@ class DebuffCooldown(QObject):
         if allowed != self._last_access:
             self._last_access = allowed
             self.display_box.setVisible(allowed)
-            self.item_box.setVisible(allowed)
+            self.item_box.setVisible(allowed and self._current is not None)
             self.access_changed.emit(allowed)
             if allowed:
                 self.items_changed.emit()

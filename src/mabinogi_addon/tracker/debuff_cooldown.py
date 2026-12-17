@@ -11,6 +11,8 @@ import math
 from dataclasses import dataclass, replace
 
 COLLAPSE = "붕괴의 파동"
+# 쿨다운 알림을 쓸 수 있는 디버프(사용자 12-17 — 다른 건 의미 있게 추적할 게 없어 붕괴 하나만, 늘릴 땐 여기에)
+COOLDOWN_TARGETS = (COLLAPSE,)
 VERSION = 2
 COOLDOWN_RANGE, LEAD_RANGE, OFFSET_RANGE = (10, 900), (1, 60), (-10, 10)
 WARN_SHOW_SEC = 3.0  # 경고 한 개를 띄우는 시간 — 겹치면 먼저 온 것부터 차례로
