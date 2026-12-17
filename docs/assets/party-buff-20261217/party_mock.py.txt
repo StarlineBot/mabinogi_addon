@@ -1,0 +1,39 @@
+import cv2, numpy as np, os, sys
+img=cv2.imread('tests/data/image.png')
+X0,Y0,X1,Y1=0,190,360,312
+roi=img[Y0:Y1,X0:X1].copy()
+# 닉네임 가림
+for y in range(0,roi.shape[0]):
+    pass
+roi[:, 14:128]=cv2.GaussianBlur(roi[:,14:128],(0,0),4)
+icons={k:cv2.imread(f'src/mabinogi_addon/assets/buff/icon/{k}.png') for k in ('vivace','overture_of_the_battlefield','march')}
+names={'vivace':'비바체','overture_of_the_battlefield':'전장의 서곡','march':'행진곡'}
+src=img[195:312,145:265]
+# 행: 금색 체크 위치로 줄 y 찾기(이 화면은 5줄, 약 22px 간격)
+rows=[]
+for k,t in icons.items():
+    r=cv2.matchTemplate(img[190:312,140:270],t,cv2.TM_CCOEFF_NORMED)
+    ys,xs=np.where(r>0.85)
+    for y,x in zip(ys,xs): rows.append((k,190+y,140+x))
+rowy=sorted(set(round((y-190)/22) for _,y,_ in rows))
+print(rows[:5], rowy)
+out=cv2.resize(roi,None,fx=3,fy=3,interpolation=cv2.INTER_NEAREST)
+# 탐지 상자
+for k,y,x in rows:
+    cv2.rectangle(out,((x-X0)*3,(y-Y0)*3),((x-X0+16)*3,(y-Y0+16)*3),(80,220,80),2)
+# 줄마다 빠진 것 표시(오른쪽)
+present={}
+for k,y,x in rows: present.setdefault(round((y-202)/22),set()).add(k)
+pad=np.full((out.shape[0],330,3),(30,24,28),np.uint8); out=np.hstack([out,pad])
+for i in range(5):
+    cy=(202+i*22.3-Y0)*3
+    xx=X1*3+14
+    miss=[k for k in icons if k not in present.get(i,set())]
+    for k in miss:
+        t=cv2.resize(icons[k],(42,42),interpolation=cv2.INTER_NEAREST)
+        t=(t*0.55).astype(np.uint8); y0=int(cy)-4
+        out[y0:y0+42,xx:xx+42]=t; cv2.line(out,(xx+4,y0+4),(xx+38,y0+38),(60,60,240),4); cv2.line(out,(xx+38,y0+4),(xx+4,y0+38),(60,60,240),4)
+        xx+=50
+    if not miss:
+        cv2.putText(out,"OK",(xx,int(cy)+30),cv2.FONT_HERSHEY_SIMPLEX,1,(120,230,140),2)
+cv2.imwrite(sys.argv[1],out)
