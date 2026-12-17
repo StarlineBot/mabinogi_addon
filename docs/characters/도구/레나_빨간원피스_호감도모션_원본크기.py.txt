@@ -1,0 +1,93 @@
+# (기획 12-17) 레나 빨간 원피스 L47~L49 착장2만 — 기본·연구실과 같은 상자·배율(이미 앱에 있는 기본·연구실 틀은 그대로 두고 빨간 원피스만 씀).
+# 원본 머리말: (기획 12-14, 12-15 더함) 호감도 ♥100·125·150 모션(다래 D44~D46·레나 L47~L49·이안 I50~I52·아리아 A53~A55·시엘 C56~C58) 원본크기 — 기본 옷·착장 같은 상자·배율·틀.
+# 실행: scratchpad에 영상검증.py.txt를 vcheck.py로 둔 뒤 uv run --with pillow python -I 이파일.py (ONLY=D44,L48 처럼 골라)
+# 24fps 96장 → 10fps 40장(i×2.4), 줄인 뒤 투명 8px. 배율 = 기본 stand_00 키 ÷ 기본 첫 장 키(착장도 같은 배율).
+# 지우는 것: 발끝보다 아래 작은 조각(워터마크·발밑 반짝이). 효과(구름·마법진·별빛·도장)는 몸과 떨어져 있어도 둠.
+# 색: 첫 장을 그 옷 서 있기와 어두운·중간·밝은 띠별로 재서 ΔE 6 넘으면 첫 장 밝기 분포를 서 있기에 맞춘 표를 모든 장에(띠 평균 빼기는 띠 경계를 넘겨 더 벌어져서 분위 맞춤으로).
+import sys, os, json, shutil, numpy as np, cv2
+SP="/tmp/claude-0/s/280668271024/scratchpad/"; sys.path.insert(0,SP); import vcheck as V
+A="/home/user/mabinogi_addon/docs/characters/assets/"; PAD=8
+DO=["프릴 잠옷 원피스","하얀 오프숄더 프릴 원피스"]
+ITEMS=[('다래','D44_호감도100_꿈구름','15_꿈구름',[('착장1_결과.mp4',DO[0]),('착장2_결과.mp4',DO[1])]),
+       ('다래','D45_호감도125_열쇠문','16_열쇠문',[('착장1_결과.mp4',DO[0]),('착장2_결과.mp4',DO[1])]),
+       ('다래','D46_호감도150_햇살차양','17_햇살차양',[('착장1_결과.mp4',DO[0]),('착장2_결과.mp4',DO[1])]),
+       ('레나','L47_호감도100_마법진점검','L47_마법진점검',[('착장1_결과.mp4','연구실 차림')]),
+       ('레나','L48_호감도125_첫마법','L48_첫마법',[('착장1_결과.mp4','연구실 차림')]),
+       ('레나','L49_호감도150_건배','L49_건배',[('착장1_결과.mp4','연구실 차림')]),
+       ('이안','I50_호감도100_도장','I50_도장',[('착장1_결과.mp4','넥타이 조끼')]),
+       ('이안','I51_호감도125_5분시계','I51_5분시계',[('착장1_결과.mp4','넥타이 조끼')]),
+       ('이안','I52_호감도150_거수경례','I52_거수경례',[('착장1_결과.mp4','넥타이 조끼')]),
+       # 12-15 아리아 티셔츠·시엘 흰 후드 코트
+       ('아리아','A53_호감도100_치유빛공','A53_치유빛공',[('착장1_결과.mp4','티셔츠 차림')]),
+       ('아리아','A54_호감도125_탄쿠키','A54_탄쿠키',[('착장1_결과.mp4','티셔츠 차림')]),
+       ('아리아','A55_호감도150_소풍스킵','A55_소풍스킵',[('착장1_결과.mp4','티셔츠 차림')]),
+       ('시엘','C56_호감도100_시집','C56_시집',[('착장1_결과.mp4','흰 후드 코트')]),
+       ('시엘','C57_호감도125_바이올린','C57_바이올린',[('착장1_결과.mp4','흰 후드 코트')]),
+       ('시엘','C58_호감도150_머그잔','C58_머그잔',[('착장1_결과.mp4','흰 후드 코트')])]
+ONLY=os.environ.get("ONLY")
+def fade(a):
+    a=a.copy(); h,w=a.shape[:2]; r=np.ones((h,w),np.float32); n=10; ramp=np.linspace(0,1,n,endpoint=False)
+    r[:,:n]*=ramp[None,:]; r[:,-n:]*=ramp[::-1][None,:]; r[:n,:]*=ramp[:,None]; a[...,3]=(a[...,3]*r).astype(np.uint8); return a
+def clean(a):
+    m=(a[...,3]>40).astype(np.uint8); n,l,st,c=cv2.connectedComponentsWithStats(m)
+    if n<=1: return a
+    bi=1+int(np.argmax(st[1:,4])); foot=st[bi,1]+st[bi,3]
+    a=a.copy()
+    for k in range(1,n):
+        if k!=bi and st[k,4]<800 and st[k,1]>=foot-10: a[...,3][l==k]=0
+    return a
+def hgt(a): ys=np.where((a[...,3]>128).any(1))[0]; return ys.max()-ys.min()+1
+rd=lambda p: cv2.imdecode(np.fromfile(p,np.uint8),cv2.IMREAD_UNCHANGED)
+CEN=np.array([45.,140.,222.]); BANDS=[(0,90),(90,190),(190,256)]
+def bands(a):
+    px=cv2.cvtColor(np.ascontiguousarray(a[...,:3]),cv2.COLOR_BGR2LAB).astype(float)[a[...,3]>200]; L=px[:,0]
+    return np.array([px[(L>=lo)&(L<hi)].mean(0) if ((L>=lo)&(L<hi)).sum()>30 else np.full(3,np.nan) for lo,hi in BANDS])
+def colorfix(F,ref):
+    d=bands(F[0])-bands(ref); ok=~np.isnan(d).any(1); c=CEN[ok]; d=d[ok]; out=[]
+    for a in F:
+        lab=cv2.cvtColor(np.ascontiguousarray(a[...,:3]),cv2.COLOR_BGR2LAB).astype(np.float32); L=lab[...,0]
+        for ch in range(3): lab[...,ch]-=np.interp(L,c,d[:,ch]).astype(np.float32)
+        b=a.copy(); b[...,:3]=cv2.cvtColor(np.clip(lab,0,255).astype(np.uint8),cv2.COLOR_LAB2BGR); out.append(b)
+    return out
+def colorfix2(F,ref):
+    """첫 장 밝기 분포를 서 있기에 맞추는 표(분위 맞춤)를 모든 장에 같게 적용. a·b는 띠별 평균 차를 이어 뺌."""
+    def labpx(a): return cv2.cvtColor(np.ascontiguousarray(a[...,:3]),cv2.COLOR_BGR2LAB)
+    s=labpx(F[0])[F[0][...,3]>200]; r=labpx(ref)[ref[...,3]>200]
+    q=np.linspace(0,100,101); sq=np.percentile(s[:,0],q); rq=np.percentile(r[:,0],q)
+    lut=np.interp(np.arange(256),sq,rq)
+    lut=np.maximum.accumulate(lut)
+    out=[]
+    for a in F:
+        lab=labpx(a); lab[...,0]=np.clip(lut[lab[...,0]],0,255).astype(np.uint8)
+        b=a.copy(); b[...,:3]=cv2.cvtColor(lab,cv2.COLOR_LAB2BGR); out.append(b)
+    return out
+def de(a,ref): return [round(float(x),1) for x in np.nan_to_num(np.linalg.norm(bands(a)-bands(ref),axis=1))]
+
+LENA=[('L47_호감도100_마법진점검','L47_마법진점검'),('L48_호감도125_첫마법','L48_첫마법'),('L49_호감도150_건배','L49_건배')]
+c='레나'; BO=A+c+"/영상/원본크기/"; J=json.load(open(BO+"배율.json",encoding="utf-8")); report={}
+for req,name in LENA:
+    R=A+c+"/요청/"+req+"/"
+    B=V.load(R+"결과.mp4"); idx=[min(len(B)-1,round(i*2.4)) for i in range(40)]
+    sets=[[fade(clean(B[i])) for i in idx]]
+    for f in ("착장1_결과.mp4","착장2_결과.mp4"):
+        O=V.load(R+f); sets.append([fade(clean(O[min(len(O)-1,i)])) for i in idx])
+    k=hgt(rd(BO+"stand_00.png"))/hgt(sets[0][0])
+    U=np.any([a[...,3]>20 for F in sets[:2] for a in F],axis=0); yy,xx=np.where(U); box=(yy.min(),yy.max()+1,xx.min(),xx.max()+1)
+    old=J[name]; frame=[int(box[1]-box[0]),int(box[3]-box[2])]
+    Ured=np.any([a[...,3]>20 for a in sets[2]],axis=0); clip=int(Ured.sum()-Ured[box[0]:box[1],box[2]:box[3]].sum())
+    root=A+c+"/의상/빨간 원피스/원본크기/"; st=rd(root+"stand_00.png")
+    G=[np.pad(cv2.resize(a[box[0]:box[1],box[2]:box[3]],None,fx=k,fy=k,interpolation=cv2.INTER_AREA),((PAD,PAD),(PAD,PAD),(0,0))) for a in sets[2]]
+    before=de(G[0],st); fixed=max(before)>6
+    if fixed: G=colorfix2(G,st)
+    d=root+name+"/"; shutil.rmtree(d,ignore_errors=True); os.makedirs(d)
+    for i,g in enumerate(G): cv2.imencode(".png",g)[1].tofile(d+f"{i:02d}.png")
+    bd=BO+name+"/"; base=[rd(bd+f"{i:02d}.png")[...,3]>128 for i in range(40)]
+    al=[g[...,3]>128 for g in G]
+    same=all(b.shape==a.shape for a,b in zip(al,base))
+    ov=[float((x&y).sum()/max(1,(x|y).sum())) for x,y in zip(al,base)] if same else None
+    report[name]=dict(배율_다시잰값=round(float(k),4),배율_기존=old["배율"],틀_다시잰값=frame,틀_기존=old["틀"],상자밖_빨간원피스_픽셀=clip,
+        앱틀과같음=same,키비_첫끝=[round(hgt(G[0])/hgt(st),3),round(hgt(G[-1])/hgt(st),3)],색ΔE_첫장=de(G[0],st),색맞춤전=(before if fixed else None),
+        기본과겹침=(None if ov is None else [round(min(ov),3),round(float(np.mean(ov)),3)]))
+    J[name]["메모"]=J[name]["메모"].replace("착장판(연구실 차림)","착장판(연구실 차림·빨간 원피스 12-17)")
+    print(name,json.dumps(report[name],ensure_ascii=False),flush=True)
+json.dump(J,open(BO+"배율.json","w",encoding="utf-8"),ensure_ascii=False,indent=1)
