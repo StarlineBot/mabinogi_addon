@@ -173,12 +173,11 @@ def test_video_outfit_has_every_base_frame(outfit):
     root = paths.resource_dir() / "characters" / "레나"
     lab = root / "outfits" / outfit
     assert pw.video_outfit("레나", outfit) and not pw.dressed("레나", outfit)
-    # ♥100·125·150 모션(12-14)은 기본·연구실만 — 빨간 원피스엔 없음(앱이 그 옷에선 뺌)
-    deep = {n for m in mo.of("레나") if m.stage >= 100 for n in m.names()} if outfit == "red_dress" else set()
-    assert {p.stem for p in lab.glob("*.webp")} == {p.stem for p in root.glob("*.webp")} - deep
+    # ♥100·125·150 모션(12-14 기본·연구실, 12-17 빨간 원피스)도 두 옷 모두 기본과 같은 장
+    assert {p.stem for p in lab.glob("*.webp")} == {p.stem for p in root.glob("*.webp")}
     assert sorted(p.name for p in lab.glob("*.png")) == ["card.png"]
     frames = pw.load_frames("레나", outfit=outfit)
-    assert isinstance(frames, pw.LazyFrames) and set(frames) == _used() - deep
+    assert isinstance(frames, pw.LazyFrames) and set(frames) == _used()
     assert all(frames._paths[n].parent == lab for n in frames._paths)
     assert br.profile_for("레나", pw.dressed("레나", outfit)) is LB
 

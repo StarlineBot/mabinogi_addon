@@ -27,9 +27,9 @@ NEW = {"다래": ("motion_dream_cloud", "motion_key_door", "motion_sunshade"),
        "이안": ("motion_stamp", "motion_clock", "motion_salute"),
        "아리아": ("motion_heal_ball", "motion_burnt_cookie", "motion_picnic_skip"),
        "시엘": ("motion_poem", "motion_violin", "motion_mug")}
-OUTFITS = {"다래": ("", "frill_pajama", "white_offshoulder"), "레나": ("", "lab"), "이안": ("", "vest_tie"),
+OUTFITS = {"다래": ("", "frill_pajama", "white_offshoulder"), "레나": ("", "lab", "red_dress"), "이안": ("", "vest_tie"),
            "아리아": ("", "tshirt"), "시엘": ("", "hood_coat")}
-WITHOUT = {"레나": "red_dress", "이안": "guild_uniform", "아리아": "summer_dress", "시엘": "knit_muffler"}
+WITHOUT = {"이안": "guild_uniform", "아리아": "summer_dress", "시엘": "knit_muffler"}
 LINE_AT = {"motion_dream_cloud": 10, "motion_key_door": 20, "motion_sunshade": 16, "motion_circle_check": 14,
            "motion_first_magic": 18, "motion_toast": 10, "motion_stamp": 8, "motion_clock": 12, "motion_salute": 10,
            "motion_heal_ball": 12, "motion_burnt_cookie": 16, "motion_picnic_skip": 12,
@@ -148,6 +148,10 @@ def test_deep_motions_have_40_frames_in_listed_outfits_only(folder):
             base = CHARS / folder / ("outfits/" + outfit if outfit else "")
             anchors = json.loads((base / "anchors.json").read_text(encoding="utf-8"))
             assert all((base / f"{key}_{i}.webp").is_file() and f"{key}_{i}" in anchors for i in range(40)), (outfit, key)
+    for outfit in OUTFITS[folder]:   # 입은 옷마다 ♥100·125·150 모션이 대기 후보에 들어감(레나 빨간 원피스 — 기획 12-17)
+        base = CHARS / folder / ("outfits/" + outfit if outfit else "")
+        frames = {p.stem for p in base.glob("*.webp")}
+        assert set(NEW[folder]) <= set(mo.unlocked(folder, 150, frames)), outfit
     if folder in WITHOUT:
         base = CHARS / folder / "outfits" / WITHOUT[folder]
         frames = {p.stem for p in base.glob("*.webp")}
