@@ -638,6 +638,11 @@ class DebuffEngine:
                                         any(raw_matches.values()) if raw_matches is not None else False)
         onset_dt = self._onset_dt(now)
         row_visible = not boss_absent and self.row_visible is not False
+        if not row_visible:
+            # 보스 UI가 사라지는 중이었던 것으로 봄(QA 반려 ⑦ — 보스 존재 신호는 ~2초 유예가 있어 늦게 False가 됨):
+            # 안 보이기 직전까지 쌓인 '없음'도 지운다. 새 시작은 끝까지 보이는 화면에서 3초 넘게 없을 때만.
+            for bid in self._missing_visible:
+                self._missing_visible[bid] = 0.0
 
         if boss_absent:
             # 보스 없음 확정 → 매칭 중단, 전부 미적용으로 리셋(래치 해제), 경고 대기 비움.

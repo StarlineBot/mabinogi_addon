@@ -95,6 +95,28 @@ def test_boss_ui_hidden_time_is_not_a_gap():
     assert e.onset(COLLAPSE) == again
 
 
+
+@pytest.mark.parametrize("step", [0.25, 0.5])
+@pytest.mark.parametrize("lag", [2.1, 2.4, 2.7, 3.0])
+def test_late_boss_signal_is_still_same_onset(lag, step):
+    """QA 반려 ⑦: 보스 존재 신호가 늦게 False가 돼도(유예 ~2초+판독 지연) 같은 걸림."""
+    e = engine()
+    present = row(WITH)
+    hidden = np.zeros_like(present)
+    t = 0.0
+    while t < 10.0:
+        e.tick(present, t)
+        t += step
+    while t < 30.0:
+        e.row_visible = t < 10.0 + lag
+        e.tick(hidden, t)
+        t += step
+    e.row_visible = True
+    while t < 33.0:
+        e.tick(present, t)
+        t += step
+    assert e.onset(COLLAPSE) == 0.0
+
 def test_unknown_visibility_keeps_old_gap_rule():
     """보스바 영역이 없는 사용자(row_visible None)는 예전처럼 — 안 보인 시간도 빈틈."""
     e = engine()
