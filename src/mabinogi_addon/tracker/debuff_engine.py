@@ -102,6 +102,9 @@ _TIME_FORGET_SEC = 2.0  # 시간을 이만큼 못 읽으면 기록을 버린다
 # 새로 걸림(쿨다운 알림, docs/collapse-cooldown-spec.md): 이만큼(초) 넘게 안 보이다가 다시 걸려야 '새 시작'.
 # 한두 프레임 놓침·갱신은 같은 걸림으로 본다(보스 없음 판정 중엔 기록을 건드리지 않음 — 잠깐 가려져도 새 시작 아님).
 ONSET_GAP_SEC = 3.0
+# 빈틈은 '디버프 줄이 보이는' 틱의 시간만 센다(QA 반려 12-17 — 보스 패턴으로 체력바·디버프 줄이 통째로 안 보인 동안은
+# 빈틈이 아님). 틱 사이가 이보다 길면(멈춤·캡처 끊김) 이만큼만 센다.
+ONSET_TICK_MAX_SEC = 2.0
 
 def _variant(template: np.ndarray, target_h: int) -> np.ndarray:
     h, w = template.shape[:2]
@@ -180,9 +183,13 @@ class DebuffEngine:
         # 초 → 분으로 바뀌려는 수상한 판독(제작자 진단) — (id, 읽은 글자) 를 틱마다 모아 on_time_suspect(id, 글자, 영역, 아이콘 자리)로 넘긴다
         self.on_time_suspect = None
         self._suspects: list[tuple[str, str]] = []
-        # 쿨다운 알림용: 마지막으로 '걸림'을 본 시각, 새로 걸린 순간(첫 검출 시각)
-        self._last_present: dict[str, float] = {}
+        # 쿨다운 알림용: 마지막 걸림 뒤 '보이는 화면에서' 못 본 시간, 새로 걸린 순간(첫 검출 시각)
+        self._missing_visible: dict[str, float] = {}
         self._onsets: dict[str, float] = {}
+        self._onset_prev_tick: float | None = None
+        # 디버프 줄이 화면에 보이는지(바깥 신호 — 쿨다운 알림이 보스 체력바 존재로 넣음). False면 빈틈을 세지 않음,
+        # None = 모름(보스바 영역 없음 등) → 보이는 것으로 봄(예전 동작). 다른 스레드에서 값만 바꾼다.
+        self.row_visible: bool | None = None
 
     @property
     def display_mode(self) -> str:
@@ -371,11 +378,15 @@ class DebuffEngine:
         return self._onsets.get(bid)
 
     def _note_presence(self, bid: str, now: float) -> None:
-        last = self._last_present.get(bid)
-        if last is None or now - last >= ONSET_GAP_SEC:
+        missing = self._missing_visible.get(bid)
+        if missing is None or missing >= ONSET_GAP_SEC:
             since = self._detect_since.get(bid)
             self._onsets[bid] = now if since is None else since
-        self._last_present[bid] = now
+        self._missing_visible[bid] = 0.0
+
+    def _onset_dt(self, now: float) -> float:
+        prev, self._onset_prev_tick = self._onset_prev_tick, now
+        return 0.0 if prev is None else min(max(now - prev, 0.0), ONSET_TICK_MAX_SEC)
 
     @staticmethod
     def reference_ids(order: list[str]) -> set[str]:
@@ -625,6 +636,8 @@ class DebuffEngine:
                        if self._gate_mode == GATE_AUTO else None)
         boss_absent = self._gate_absent(region, bar, bar_region, now,
                                         any(raw_matches.values()) if raw_matches is not None else False)
+        onset_dt = self._onset_dt(now)
+        row_visible = not boss_absent and self.row_visible is not False
 
         if boss_absent:
             # 보스 없음 확정 → 매칭 중단, 전부 미적용으로 리셋(래치 해제), 경고 대기 비움.
@@ -652,6 +665,8 @@ class DebuffEngine:
             detected = self._confirm_detect(bid, raw, now)
             if detected:
                 self._note_presence(bid, now)
+            elif row_visible and bid in self._missing_visible:
+                self._missing_visible[bid] += onset_dt
             # 재매칭 대기는 연속 미감지가 아니다. 이미 숨긴 항목의 재표시 대기를 취소한다.
             if detected or (raw and not self._shown[bid]):
                 self._shown[bid] = False  # 걸림 → 즉시 숨김

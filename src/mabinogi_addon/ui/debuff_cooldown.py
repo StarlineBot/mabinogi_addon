@@ -403,7 +403,14 @@ class DebuffCooldown(QObject):
         watcher = getattr(self._tab.window(), '_watcher', None)
         return bool(watcher is not None and watcher.is_game_active())
 
+    def wants_boss_presence(self):
+        """보스 존재 판정이 필요한가 — 쿨다운 알림을 세는 중(제작자·켠 항목 있음)일 때."""
+        return bool(self._last_access) and bool(self.board.ids)
+
     def _stop(self):
+        engine = self._engine()
+        if engine is not None and hasattr(engine, "row_visible"):
+            engine.row_visible = None
         self.board.reset()
         self._boss_gone_since = None
         self._preview_until = float('-inf')
@@ -431,6 +438,8 @@ class DebuffCooldown(QObject):
         if not ids or engine is None:
             self._hide_live()
             return
+        # 보스 체력바가 안 보이는 동안(패턴 등)은 디버프 줄도 안 보임 → 엔진이 그 시간을 '빈틈'으로 세지 않게(QA 반려 12-17).
+        engine.row_visible = self._boss_present()
         missing = tuple(did for did in ids if not engine.tracks(did))
         if missing:
             key = (id(engine), missing)

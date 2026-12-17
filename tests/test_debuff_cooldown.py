@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from mabinogi_addon import catalog, config, feature_access, image_io
@@ -60,6 +61,52 @@ def test_short_miss_is_same_onset_but_real_reappearance_restarts():
         e.tick(present, t)
     assert e.onset(COLLAPSE) == 7.0
 
+
+
+def test_boss_ui_hidden_time_is_not_a_gap():
+    """QA 반려 12-17: 보스 패턴으로 체력바·디버프 줄이 통째로 안 보였다가 다시 보여도 같은 걸림."""
+    e = engine()
+    present = row(WITH)
+    hidden = np.zeros_like(present)
+    t = 0.0
+    while t < 10.0:
+        e.tick(present, t)
+        t += 0.25
+    first = e.onset(COLLAPSE)
+    e.row_visible = False  # 보스 체력바 안 보임(앱 신호)
+    while t < 30.0:
+        e.tick(hidden, t)
+        t += 0.25
+    e.row_visible = True
+    for _ in range(4):
+        e.tick(present, t)
+        t += 0.25
+    assert e.onset(COLLAPSE) == first == 0.0
+    # 보이는 화면에서 진짜로 빠졌다가 다시 걸리면 새 시작
+    absent = row(WITHOUT)
+    end = t + 4.0
+    while t < end:
+        e.tick(absent, t)
+        t += 0.25
+    again = t
+    for _ in range(4):
+        e.tick(present, t)
+        t += 0.25
+    assert e.onset(COLLAPSE) == again
+
+
+def test_unknown_visibility_keeps_old_gap_rule():
+    """보스바 영역이 없는 사용자(row_visible None)는 예전처럼 — 안 보인 시간도 빈틈."""
+    e = engine()
+    present = row(WITH)
+    hidden = np.zeros_like(present)
+    for t in (0.0, 0.15, 0.3, 0.45):
+        e.tick(present, t)
+    for t in (1.0, 2.0, 3.0, 4.0):
+        e.tick(hidden, t)
+    for t in (5.0, 5.15, 5.3, 5.45):
+        e.tick(present, t)
+    assert e.onset(COLLAPSE) == 5.0
 
 # ---- 시계·목록·경고 ----
 
@@ -146,6 +193,7 @@ class FakeEngine:
         self.values = {}
         self.calls = 0
         self.known = {COLLAPSE, SNOW}
+        self.row_visible = None
 
     def tracks(self, bid):
         return bid in self.known
@@ -394,3 +442,26 @@ def test_list_window_can_be_turned_off_but_warning_stays(window, monkeypatch):
     c.list_check.setChecked(True)
     c._tick()
     assert c._list.isVisible()
+
+
+def test_boss_signal_goes_to_engine_and_presence_wanted(window, monkeypatch):
+    w, app, c, fake, now = controller(window, monkeypatch)
+    present = [False]
+    c._boss_present_fn = lambda: present[0]
+    now[0] = 1000.0
+    c._tick()
+    assert fake.row_visible is False and c.wants_boss_presence()
+    present[0] = True
+    c._tick()
+    assert fake.row_visible is True
+    present[0] = None
+    c._tick()
+    assert fake.row_visible is None
+    c._stop()
+    assert fake.row_visible is None
+
+
+def test_non_creator_does_not_want_boss_presence(window, monkeypatch):
+    w, app, c, fake, now = controller(window, monkeypatch, creator=False)
+    c._tick()
+    assert not c.wants_boss_presence()

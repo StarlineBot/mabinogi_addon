@@ -343,6 +343,7 @@ class MainWindow(QMainWindow):
             or bool(getattr(getattr(self, "blackbox_tools", None), "wants_boss_presence", lambda: False)())
             or self._debuff_gate_wants_presence()
             or self.buff_tab.party_alert.wants_boss_presence()  # 파티원 빠짐 알림: 보스바 보일 때만(12-17)
+            or self.debuff_tab.cooldown.wants_boss_presence()  # 쿨다운 알림: 체력바 안 보인 동안은 빈틈 아님(12-17)
             or bool(getattr(getattr(self, "character_tools", None), "wants_boss_presence", lambda: False)()))
         self.skillbar_tab = SkillbarTab(self._watcher)
         self.settings_tab = SettingsTab(self._watcher)
