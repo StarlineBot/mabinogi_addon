@@ -6460,3 +6460,4 @@
 - 12-17 기획: DEV 회신 — 쿨다운 개편 main a71fdd2c 반영·QA 전달. 사용자 렌더 피드백 반영분(오른쪽 '추적 중인 쿨다운' 목록, `N초 전` 표기, 경고 화면 가운데, '□ 목록 표시')을 `collapse-cooldown-spec.md` 12-17 구현 반영 절에 적음.
 - 12-17 QA main a71fdd2c(쿨다운 알림 개편 — 디버프 트래커 안 제작자 전용, 목록·경고 창, 0.74.0 설정 옮기기) 통과: 바뀐 파일 테스트 57 passed(test_debuff_cooldown·halo_capture·overlay_capture), run_release_checks 1532 passed·3 skipped(첫 회 시엘 qa_frame_check 감시 시간 초과, 재실행 통과). ui/cooldown_overlay.py는 0.74.0 게시본과 같음(diff 0). 비제작자 enabled_ids() 빈 목록 → 매칭·화면 변화 없음. 노트 없음. 다음 후보는 0.74.0 태그가 쓰였으므로 0.74.1(검사 목록·노트 맨 위 버전 맞추기). 급하지 않음 → 후보 없음.
 - 12-17 기획: 사용자 아이디어 '알바 도우미'(효율 순 목록에서 골라 에린 시각마다 알림) → 초안 `docs/part-time-job-helper-spec.md`(마감 에린 23:00 통일은 공식 아카이빙 센터로 확인). 자료 출처·효율 기준·알림 시점·자리 결정 대기.
+- 12-17 기획: 알바 도우미는 보류(사용자 '만들 수 있겠다까지만'). 첫 판은 효율 없이 시간 순 동선으로 가능하다고 정리 — `part-time-job-helper-spec.md` 보류 메모.
