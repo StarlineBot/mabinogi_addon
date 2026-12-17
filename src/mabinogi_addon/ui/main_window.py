@@ -257,10 +257,9 @@ def save_debuff_time_suspect(bid: str, game: str, region, box, folder=None) -> "
 
 
 def _debuff_cooldown_ids() -> list[str]:
-    """쿨다운 알림이 보는 디버프 — 제작자일 때만(docs/collapse-cooldown-spec.md)."""
-    from .. import feature_access
-    from ..tracker.debuff_cooldown import DEFAULT_ITEMS
-    return [item.debuff for item in DEFAULT_ITEMS] if feature_access.is_creator() else []
+    """쿨다운 추적을 켠 디버프 — 제작자일 때만(docs/collapse-cooldown-spec.md 12-17)."""
+    from .debuff_cooldown import enabled_ids
+    return enabled_ids()
 
 
 class MainWindow(QMainWindow):
@@ -518,8 +517,10 @@ class MainWindow(QMainWindow):
         self.settings_tab.reopen_guide.connect(self._open_guide)
         self.settings_tab.login_changed.connect(self.dorcha_tab.login_refresh)
         self.settings_tab.login_changed.connect(self.boss_tab.halo_capture.login_refresh)
-        self.settings_tab.login_changed.connect(self.boss_tab.collapse_cooldown.login_refresh)
-        self.boss_tab.collapse_cooldown.tracking_needed.connect(self._start_debuff_tracking)
+        cooldown = self.debuff_tab.cooldown  # 디버프 트래커 안 쿨다운 알림(제작자 전용)
+        self.settings_tab.login_changed.connect(cooldown.login_refresh)
+        cooldown.tracking_needed.connect(self._start_debuff_tracking)
+        cooldown.items_changed.connect(self._on_debuff_tracking_changed)
         self.settings_tab.login_changed.connect(self._refresh_harp_access)
         self.setCentralWidget(central)
         # 홈(탐색 구조 명세 12절): 상위 탭이 아니라 앱 창 전체(상태 줄·탭 포함)를 덮는 중앙 위젯의 자식.
@@ -2725,6 +2726,7 @@ class MainWindow(QMainWindow):
         self.dorcha_tab.set_paused(paused)
         self.skillbar_tab.set_paused(paused)
         self.boss_tab.set_paused(paused)
+        self.debuff_tab.cooldown.set_paused(paused)
         self.tuarim_tab.set_paused(paused)
         self.cursor_fx.set_paused(paused)
         self.harp_tab.set_paused(paused)
@@ -3150,6 +3152,7 @@ class MainWindow(QMainWindow):
             self.custom_overlay_tab.shutdown(),
             self.tuarim_tab.shutdown(),
             self.boss_tab.shutdown(),
+            self.debuff_tab.cooldown.shutdown(),
             self.stat_bars_tab.shutdown(),
             self.dorcha_tab.shutdown(),
             self.skillbar_tab.shutdown(),

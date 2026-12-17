@@ -1,55 +1,114 @@
-"""디버프 기준 긴 쿨다운 알림(docs/collapse-cooldown-spec.md) — 화면·Qt 없는 순수 시계.
+"""디버프 기준 긴 쿨다운 알림(docs/collapse-cooldown-spec.md — 12-17 개편: 디버프 트래커 안 '쿨다운 알림').
 
-보스 디버프 줄에서 그 디버프가 '새로 걸린' 순간(DebuffEngine.onset)을 기술을 쓴 순간으로 보고,
-쿨다운이 다 찰 때까지 남은 시간을 센다. 누가 썼든 새로 걸리면 다시 센다(마지막 걸림 기준).
+화면·Qt 없는 순수 계산. 보스 디버프 줄에서 그 디버프가 '새로 걸린' 순간(DebuffEngine.onset)을
+기술을 쓴 순간으로 보고, 쿨다운이 다 찰 때까지 남은 시간을 센다. 누가 썼든 새로 걸리면 다시 센다.
+설정(config debuffCooldown, version 2): items = 디버프 id → on·cooldown·lead·offset·sound, listPos·warnPos.
 """
 
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 COLLAPSE = "붕괴의 파동"
+VERSION = 2
+COOLDOWN_RANGE, LEAD_RANGE, OFFSET_RANGE = (10, 900), (1, 60), (-10, 10)
+WARN_SHOW_SEC = 3.0  # 경고 한 개를 띄우는 시간 — 겹치면 먼저 온 것부터 차례로
 
 
 @dataclass(frozen=True)
 class CooldownItem:
-    debuff: str  # 디버프 이름(디버프 목록의 id)
-    label: str  # 화면 문구에 쓰는 짧은 이름(예: 붕괴)
-    cooldown: int = 180  # 재사용 대기(초)
-    lead: int = 10  # 미리 알림(초 전)
+    debuff: str  # 디버프 id
+    label: str  # 화면 이름(디버프 목록의 이름)
+    on: bool = False  # 쿨다운 추적
+    cooldown: int = 60  # 재사용 대기(초)
+    lead: int = 5  # 미리 알림(초 전)
     offset: int = 0  # 시간 보정(초): 표시가 늦으면 +(시작을 앞당김), 빠르면 −
+    sound: bool = False
 
 
-# 범용 틀: 항목 = (디버프, 쿨다운, 미리 알림, 보정). 처음엔 붕괴의 파동 한 줄만.
-DEFAULT_ITEMS = (CooldownItem(COLLAPSE, "붕괴"),)
-COOLDOWN_RANGE, LEAD_RANGE, OFFSET_RANGE = (10, 900), (1, 60), (-10, 10)
+def default_item(debuff: str, label: str | None = None) -> CooldownItem:
+    """붕괴의 파동은 켜짐 180초·10초 전, 그 밖(사용자 추가 포함)은 꺼짐 60초·5초 전(12-17 결정)."""
+    label = debuff if label is None else label
+    if debuff == COLLAPSE:
+        return CooldownItem(debuff, label, on=True, cooldown=180, lead=10)
+    return CooldownItem(debuff, label)
 
 
 def clamp_item(item: CooldownItem, raw: dict | None) -> CooldownItem:
-    """저장값(dict)을 범위 안으로 맞춰 항목에 입힌다. 잘못된 값은 기본값."""
+    """저장값(dict)을 범위 안으로 맞춰 항목에 입힌다. 잘못된 값은 그 항목의 기본값."""
     raw = raw if isinstance(raw, dict) else {}
 
     def pick(key, default, lo, hi):
         value = raw.get(key)
         return value if type(value) is int and lo <= value <= hi else default
 
-    return CooldownItem(item.debuff, item.label,
-                        pick("cooldown", item.cooldown, *COOLDOWN_RANGE),
-                        pick("lead", item.lead, *LEAD_RANGE),
-                        pick("offset", item.offset, *OFFSET_RANGE))
+    def flag(key, default):
+        value = raw.get(key)
+        return value if type(value) is bool else default
+
+    return replace(item, on=flag("on", item.on), sound=flag("sound", item.sound),
+                   cooldown=pick("cooldown", item.cooldown, *COOLDOWN_RANGE),
+                   lead=pick("lead", item.lead, *LEAD_RANGE),
+                   offset=pick("offset", item.offset, *OFFSET_RANGE))
+
+
+def item_values(item: CooldownItem) -> dict:
+    return dict(on=item.on, cooldown=item.cooldown, lead=item.lead, offset=item.offset, sound=item.sound)
+
+
+def migrate(raw) -> tuple[dict, bool]:
+    """0.74.0 저장값(보스 패턴 알림 '붕괴의 파동' 탭)을 새 자리로 한 번 옮긴다. (새 설정, 바뀜 여부).
+
+    0.74.0: items[붕괴] = cooldown·lead·offset, 최상위 sound, countdownPos(다음 붕괴 창), warnPos.
+    새: items[붕괴] = on·…·sound(항목별), listPos(쿨다운 목록 창), warnPos(쿨다운 경고 창).
+    """
+    raw = dict(raw) if isinstance(raw, dict) else {}
+    if raw.get("version") == VERSION:
+        return raw, False
+    old_items = raw.get("items") if isinstance(raw.get("items"), dict) else {}
+    items = {}
+    for did, values in old_items.items():
+        if isinstance(values, dict):
+            item = clamp_item(default_item(did), values)
+            if did == COLLAPSE and raw.get("sound") is True:
+                item = replace(item, sound=True)
+            items[did] = item_values(item)
+    if COLLAPSE not in items and raw.get("sound") is True:
+        items[COLLAPSE] = item_values(replace(default_item(COLLAPSE), sound=True))
+    new = {"version": VERSION, "items": items}
+    if isinstance(raw.get("countdownPos"), dict):
+        new["listPos"] = raw["countdownPos"]
+    for key in ("listPos", "warnPos"):
+        if isinstance(raw.get(key), dict):
+            new[key] = raw[key]
+    return new, True
+
+
+def load_item(section: dict, debuff: str, label: str | None = None) -> CooldownItem:
+    items = section.get("items") if isinstance(section.get("items"), dict) else {}
+    return clamp_item(default_item(debuff, label), items.get(debuff))
+
+
+def tracked_ids(section: dict, ids) -> list[str]:
+    """쿨다운 추적을 켠 디버프(ids 순서)."""
+    return [did for did in ids if load_item(section, did).on]
 
 
 @dataclass(frozen=True)
 class CooldownState:
     phase: str  # idle(아직 안 걸림) / running / warning(미리 알림 구간) / ready(다 참)
     remaining: float | None
-    warn_now: bool = False  # 이번 관찰에서 처음 미리 알림 구간에 들어감(소리 한 번)
+    warn_now: bool = False  # 이번 관찰에서 처음 미리 알림 구간에 들어감
 
 
 def time_text(seconds: float) -> str:
     value = max(0, math.ceil(seconds))
     return f"{value // 60:02}:{value % 60:02}"
+
+
+def warning_text(item: CooldownItem) -> str:
+    return f"{item.label} 가능 {item.lead}초 전"
 
 
 class CooldownClock:
@@ -85,14 +144,75 @@ class CooldownClock:
             return CooldownState("warning", remaining, warn_now=first)
         return CooldownState("running", remaining)
 
-    def countdown_text(self, state: CooldownState) -> str | None:
-        if state.phase in ("running", "warning"):
-            return f"다음 {self.item.label} {time_text(state.remaining)}"
-        return None
 
-    def warning_text(self, state: CooldownState) -> str | None:
-        if state.phase == "warning":
-            return f"{self.item.label} 가능 {self.item.lead}초 전"
-        if state.phase == "ready":
-            return f"{self.item.label} 가능"
-        return None
+@dataclass(frozen=True)
+class CooldownRow:
+    item: CooldownItem
+    state: CooldownState
+
+    @property
+    def ready(self) -> bool:
+        return self.state.phase == "ready"
+
+    @property
+    def text(self) -> str:
+        return "가능" if self.ready else time_text(self.state.remaining)
+
+
+class CooldownBoard:
+    """여러 항목의 시계 + 경고 줄(먼저 온 것부터 WARN_SHOW_SEC씩 차례로)."""
+
+    def __init__(self) -> None:
+        self.clocks: dict[str, CooldownClock] = {}
+        self._order: list[str] = []
+        self._queue: list[CooldownItem] = []
+        self._current: tuple[CooldownItem, float] | None = None
+
+    def set_items(self, items: list[CooldownItem]) -> None:
+        """켠 항목만 순서대로. 이미 세던 항목은 시계를 이어 쓴다(이름·값만 바뀜)."""
+        clocks = {}
+        for item in items:
+            clock = self.clocks.get(item.debuff)
+            if clock is None:
+                clock = CooldownClock(item)
+            else:
+                clock.set_item(item)
+            clocks[item.debuff] = clock
+        self.clocks = clocks
+        self._order = [item.debuff for item in items]
+        self._queue = [q for q in self._queue if q.debuff in clocks]
+
+    @property
+    def ids(self) -> list[str]:
+        return list(self._order)
+
+    def reset(self) -> None:
+        for clock in self.clocks.values():
+            clock.reset()
+        self._queue.clear()
+        self._current = None
+
+    def observe(self, onset, now: float) -> tuple[list[CooldownRow], list[CooldownItem]]:
+        """onset(did) → 새로 걸린 순간. (보일 줄 — 아직 안 걸린 항목은 뺌, 이번에 새로 들어온 경고)."""
+        rows, fresh = [], []
+        for did in self._order:
+            clock = self.clocks[did]
+            state = clock.observe(onset(did), now)
+            if state.phase == "idle":
+                continue
+            rows.append(CooldownRow(clock.item, state))
+            if state.warn_now:
+                fresh.append(clock.item)
+                self._queue.append(clock.item)
+        return rows, fresh
+
+    def warning(self, now: float) -> tuple[CooldownItem | None, bool]:
+        """지금 띄울 경고(없으면 None), 이번에 막 띄우기 시작했는지(소리용)."""
+        if self._current is not None and now < self._current[1]:
+            return self._current[0], False
+        self._current = None
+        if not self._queue:
+            return None, False
+        item = self._queue.pop(0)
+        self._current = (item, now + WARN_SHOW_SEC)
+        return item, True

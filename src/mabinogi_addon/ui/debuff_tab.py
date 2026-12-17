@@ -86,8 +86,16 @@ class DebuffTab(QWidget):
         list_panel = self._build_list_panel()
         self.form_panel = self._build_form_panel()
         outer.addWidget(self.top_area)  # 공통 설정은 위 전체 폭(명세 17절)
+        # 쿨다운 알림(제작자 전용, docs/collapse-cooldown-spec.md 12-17): 목록 위 공용 줄 + 항목 설정 상자
+        from .debuff_cooldown import DebuffCooldown
+        self.cooldown = DebuffCooldown(self)
+        outer.addWidget(self.cooldown.display_box)
+        form = self.form_panel.layout()
+        form.insertWidget(form.count() - 1, self.cooldown.item_box)
         self._columns = TrackerColumns(list_panel, self.form_panel)
         outer.addLayout(self._columns, 1)
+        self.tracking_changed.connect(self.cooldown.refresh_items)
+        self.catalog_changed.connect(self.cooldown.refresh_items)
 
         self._rebuild_list()
         if self.debuff_list.count():
@@ -834,6 +842,9 @@ class DebuffTab(QWidget):
     def _on_select(self, _row: int) -> None:
         did = self._current_id()
         self._current = did
+        cooldown = self.__dict__.get("cooldown")
+        if cooldown is not None:
+            cooldown.select(did)
         if did is None:
             return
         s = self._settings[did]

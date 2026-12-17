@@ -1,12 +1,12 @@
-"""붕괴의 파동 쿨다운 알림 — 제작자 전용(docs/collapse-cooldown-spec.md, 기획 12-16)."""
+"""디버프 트래커 안 '쿨다운 알림' — 제작자 전용(docs/collapse-cooldown-spec.md 12-17 개편)."""
 
 from pathlib import Path
 
 import pytest
 
 from mabinogi_addon import catalog, config, feature_access, image_io
-from mabinogi_addon.tracker.debuff_cooldown import (COLLAPSE, DEFAULT_ITEMS, CooldownClock, CooldownItem,
-                                                    clamp_item)
+from mabinogi_addon.tracker.debuff_cooldown import (COLLAPSE, WARN_SHOW_SEC, CooldownBoard, CooldownClock,
+                                                    CooldownItem, clamp_item, default_item, load_item, migrate)
 from mabinogi_addon.tracker.debuff_engine import DebuffEngine
 from test_navigation import window
 
@@ -14,6 +14,7 @@ DATA = Path(__file__).resolve().parent / "data"
 WITH = "스크린샷 2026-10-16 213830.png"  # 보스 디버프 줄에 붕괴의 파동 있음
 WITH_MANY = "스크린샷 2026-10-16 213733.png"  # 여러 디버프 사이에 붕괴의 파동
 WITHOUT = "스크린샷 2026-10-25 150822.png"  # 디버프 줄에 붕괴 없음
+SNOW = "debuff_1"  # 사용자가 '＋ 추가'로 넣은 항목(스노우스톰 자리)
 
 
 def row(name):
@@ -22,9 +23,11 @@ def row(name):
 
 def engine():
     cat = [b for b in catalog.load_debuff_catalog(icon_dirs=(catalog.DEFAULT_DEBUFF_ICON_DIR,)) if b.id == COLLAPSE]
-    # 표시 목록(order)은 비워 둠 — 디버프 목록에서 꺼 둬도 매칭만으로 센다
+    # 표시 목록(order)은 비워 둠 — 디버프 추적을 꺼 둬도 매칭만으로 센다
     return DebuffEngine(catalog.build_templates(cat), [])
 
+
+# ---- 판정(실제 스크린샷) ----
 
 @pytest.mark.parametrize("name", [WITH, WITH_MANY])
 def test_onset_from_real_boss_debuff_row(name):
@@ -53,152 +56,259 @@ def test_short_miss_is_same_onset_but_real_reappearance_restarts():
     assert e.onset(COLLAPSE) == first
     for t in (2.5, 4.0, 6.0):  # 사라졌다가(3초 이상)
         e.tick(absent, t)
-    for t in (7.0, 7.15, 7.3, 7.45):  # 다시 걸림(다른 세바 등) → 마지막 걸림 기준
+    for t in (7.0, 7.15, 7.3, 7.45):  # 다시 걸림 → 마지막 걸림 기준
         e.tick(present, t)
     assert e.onset(COLLAPSE) == 7.0
 
 
-def test_texts_follow_injected_clock_and_warn_once():
-    clock = CooldownClock(DEFAULT_ITEMS[0])
-    assert clock.observe(None, 0).phase == "idle"
-    s = clock.observe(100.0, 100.0)
-    assert clock.countdown_text(s) == "다음 붕괴 03:00" and clock.warning_text(s) is None
-    s = clock.observe(100.0, 113.2)
-    assert clock.countdown_text(s) == "다음 붕괴 02:47"
-    s = clock.observe(100.0, 270.0)
-    assert s.phase == "warning" and s.warn_now
-    assert clock.warning_text(s) == "붕괴 가능 10초 전" and clock.countdown_text(s) == "다음 붕괴 00:10"
-    assert not clock.observe(100.0, 271.0).warn_now  # 소리는 한 번
-    for t in (280.0, 400.0, 2000.0):  # 다 참 → 다음 붕괴가 걸릴 때까지 계속
-        s = clock.observe(100.0, t)
-        assert s.phase == "ready" and clock.warning_text(s) == "붕괴 가능" and clock.countdown_text(s) is None
-    s = clock.observe(2001.0, 2001.0)  # 새로 걸림 → 다시 셈
-    assert s.phase == "running" and clock.countdown_text(s) == "다음 붕괴 03:00"
-    assert clock.observe(2001.0, 2171.0).warn_now
+# ---- 시계·목록·경고 ----
+
+def items():
+    return [default_item(COLLAPSE), clamp_item(default_item(SNOW, "스노우스톰"), {"on": True})]
+
+
+def test_defaults_collapse_on_others_off():
+    collapse, other = default_item(COLLAPSE), default_item(SNOW, "스노우스톰")
+    assert (collapse.on, collapse.cooldown, collapse.lead, collapse.offset) == (True, 180, 10, 0)
+    assert (other.on, other.cooldown, other.lead, other.offset) == (False, 60, 5, 0)
+    bad = clamp_item(collapse, {"cooldown": 5, "lead": "x", "offset": 99, "on": 1})
+    assert (bad.cooldown, bad.lead, bad.offset, bad.on) == (180, 10, 0, True)
 
 
 @pytest.mark.parametrize("offset,expected", [(0, "02:50"), (3, "02:47"), (-4, "02:54")])
 def test_offset_shifts_start(offset, expected):
-    clock = CooldownClock(CooldownItem(COLLAPSE, "붕괴", offset=offset))
-    assert clock.countdown_text(clock.observe(50.0, 60.0)) == f"다음 붕괴 {expected}"
+    board = CooldownBoard()
+    board.set_items([clamp_item(default_item(COLLAPSE), {"offset": offset})])
+    rows, _ = board.observe(lambda did: 50.0, 60.0)
+    assert rows[0].text == expected
 
 
-def test_lead_and_cooldown_settings_and_clamp():
-    clock = CooldownClock(clamp_item(DEFAULT_ITEMS[0], {"cooldown": 60, "lead": 5, "offset": 2}))
-    s = clock.observe(0.0, 53.5)  # 시작 −2초(보정) → 남은 4.5초
-    assert s.phase == "warning" and clock.warning_text(s) == "붕괴 가능 5초 전"
-    bad = clamp_item(DEFAULT_ITEMS[0], {"cooldown": 5, "lead": "x", "offset": 99})
-    assert (bad.cooldown, bad.lead, bad.offset) == (180, 10, 0)
+def test_two_items_list_warnings_in_turn_ready_stays_and_restarts():
+    board = CooldownBoard()
+    board.set_items(items())
+    onsets = {COLLAPSE: None, SNOW: None}
+    rows, _ = board.observe(onsets.get, 0.0)
+    assert rows == []  # 아직 안 걸린 항목은 목록에 없음
+    onsets.update({COLLAPSE: 0.0, SNOW: 5.0})
+    rows, _ = board.observe(onsets.get, 13.2)
+    assert [(r.item.label, r.text) for r in rows] == [("붕괴의 파동", "02:47"), ("스노우스톰", "00:52")]
+    # 스노우 5초 전(60초 쿨) → 경고 하나
+    rows, fresh = board.observe(onsets.get, 60.0)
+    assert [i.debuff for i in fresh] == [SNOW]
+    item, started = board.warning(60.0)
+    assert item.debuff == SNOW and started
+    assert board.warning(61.0) == (item, False)
+    # 스노우 다 참 → 초록 가능, 다음 걸림까지 유지
+    rows, _ = board.observe(onsets.get, 100.0)
+    assert [(r.text, r.ready) for r in rows] == [("01:20", False), ("가능", True)]
+    # 붕괴 10초 전과 스노우 재시작이 겹침 → 먼저 온 것부터 차례로
+    onsets[SNOW] = 115.0
+    board.observe(onsets.get, 170.0)  # 붕괴 경고
+    board.observe(onsets.get, 171.0)
+    onsets[SNOW] = 115.0
+    rows, _ = board.observe(onsets.get, 171.0)
+    assert [(r.item.label, r.text) for r in rows] == [("붕괴의 파동", "00:09"), ("스노우스톰", "00:04")]
+    first, _ = board.warning(171.0)
+    assert first.debuff == COLLAPSE
+    assert board.warning(171.0 + WARN_SHOW_SEC - 0.1)[0].debuff == COLLAPSE
+    second, started = board.warning(171.0 + WARN_SHOW_SEC)
+    assert second.debuff == SNOW and started
+    # 새로 걸림 → 다시 셈
+    onsets[COLLAPSE] = 400.0
+    rows, _ = board.observe(onsets.get, 400.0)
+    assert rows[0].text == "03:00"
 
 
-# ---- 화면(제작자 전용) ----
+def test_reset_waits_for_next_new_onset():
+    clock = CooldownClock(default_item(COLLAPSE))
+    clock.observe(10.0, 20.0)
+    clock.reset()
+    assert clock.observe(10.0, 30.0).phase == "idle"  # 같은 걸림으로 다시 세지 않음
+    assert clock.observe(50.0, 60.0).phase == "running"
+
+
+def test_migrate_074_settings_once():
+    old = {"items": {COLLAPSE: {"cooldown": 170, "lead": 8, "offset": 2}}, "sound": True,
+           "countdownPos": {"x": 10, "y": 20}, "warnPos": {"x": 30, "y": 40}}
+    new, changed = migrate(old)
+    assert changed and new["version"] == 2
+    assert new["items"][COLLAPSE] == {"on": True, "cooldown": 170, "lead": 8, "offset": 2, "sound": True}
+    assert new["listPos"] == {"x": 10, "y": 20} and new["warnPos"] == {"x": 30, "y": 40}
+    assert "countdownPos" not in new and "sound" not in new
+    assert migrate(new) == (new, False)
+    assert migrate(None)[0] == {"version": 2, "items": {}}
+
+
+# ---- 화면(디버프 탭, 제작자 전용) ----
 
 class FakeEngine:
     def __init__(self):
-        self.value = None
+        self.values = {}
         self.calls = 0
+        self.known = {COLLAPSE, SNOW}
 
     def tracks(self, bid):
-        return bid == COLLAPSE
+        return bid in self.known
 
     def onset(self, bid):
         self.calls += 1
-        return self.value
+        return self.values.get(bid)
 
 
-def creator(monkeypatch, on=True):
-    user = {'id': feature_access.CREATOR_DISCORD_ID, 'tier': 'creator'} if on else {'id': '1', 'tier': 'user'}
+def set_creator(monkeypatch, on=True):
+    user = ({'id': feature_access.CREATOR_DISCORD_ID, 'tier': 'creator', 'name': 'c'} if on
+            else {'id': '1', 'tier': 'user', 'name': 'u'})
     monkeypatch.setattr(config, 'load_discord_user', lambda: user)
 
 
-def section(window, monkeypatch, *, is_creator=True):
+def controller(window, monkeypatch, *, creator=True):
     w, app = window
-    creator(monkeypatch, is_creator)
-    s = w.boss_tab.collapse_cooldown
-    s.login_refresh()
+    set_creator(monkeypatch, creator)
+    c = w.debuff_tab.cooldown
+    c.login_refresh()
     fake = FakeEngine()
     now = [1000.0]
-    s._engine_fn = lambda: fake
-    s._now = lambda: now[0]
-    monkeypatch.setattr(s._watcher, 'is_game_active', lambda: True)
-    return w, app, s, fake, now
+    c._engine_fn = lambda: fake
+    c._now = lambda: now[0]
+    c._watcher_fn = lambda: True
+    c._boss_present_fn = lambda: None
+    return w, app, c, fake, now
 
 
-def test_non_creator_has_no_tab_and_no_detection(window, monkeypatch):
-    w, app, s, fake, now = section(window, monkeypatch, is_creator=False)
-    s._tick()
-    assert not w.boss_tab.pattern_tabs.isTabVisible(2)
-    assert fake.calls == 0 and not s._countdown.isVisible() and not s._warning.isVisible()
+def add_user_item(tab, name="스노우스톰"):
+    """'＋ 추가'로 넣은 항목처럼 목록 맨 아래에(아이콘 파일은 안 씀 — 사용자 폴더를 건드리지 않게)."""
+    did = SNOW
+    tab._catalog[did] = catalog.BuffDef(did, name, catalog.NONE_MATCH_ICON, None)
+    tab._settings[did] = config.BuffSettings(id=did, name=name)
+    tab._order.append(did)
+    tab._rebuild_list()
+    tab.cooldown.refresh_items()
+    return did
+
+
+def select(w, did):
+    tab = w.debuff_tab
+    tab.debuff_list.setCurrentRow(tab._order.index(did))
+
+
+def test_non_creator_debuff_tab_unchanged(window, monkeypatch):
+    w, app, c, fake, now = controller(window, monkeypatch, creator=False)
+    fake.values[COLLAPSE] = 1000.0
+    c._tick()
+    assert not c.display_box.isVisibleTo(w.debuff_tab) and not c.item_box.isVisibleTo(w.debuff_tab)
+    assert fake.calls == 0 and not c._list.isVisible() and not c._warning.isVisible()
     assert w._debuff_cooldown_ids() == []
 
 
-def test_creator_tab_and_live_overlays(window, monkeypatch):
-    w, app, s, fake, now = section(window, monkeypatch)
-    assert w.boss_tab.pattern_tabs.isTabVisible(2) and w.boss_tab.pattern_tabs.tabText(2) == "붕괴의 파동"
+def test_creator_boxes_and_collapse_defaults(window, monkeypatch):
+    w, app, c, fake, now = controller(window, monkeypatch)
+    w._open_setup_feature('debuff')
+    app.processEvents()
+    assert c.display_box.isVisible() and c.item_box.isVisible()
+    select(w, COLLAPSE)
+    assert c.on_check.isChecked() and (c.cooldown_spin.value(), c.lead_spin.value(), c.offset_spin.value()) == (180, 10, 0)
     assert w._debuff_cooldown_ids() == [COLLAPSE]
-    s._tick()
-    assert "대기" in s.state.text() and not s._countdown.isVisible()
-    fake.value = 1000.0
+
+
+def test_cooldown_counts_even_when_debuff_tracking_off_and_list_window(window, monkeypatch):
+    w, app, c, fake, now = controller(window, monkeypatch)
+    tab = w.debuff_tab
+    select(w, COLLAPSE)
+    tab.display_check.setChecked(False)  # '이 디버프 추적' 끔 — 쿨다운은 그대로
+    assert tab._settings[COLLAPSE].hidden and c.board.ids == [COLLAPSE]
+    fake.values[COLLAPSE] = 1000.0
     now[0] = 1013.2
-    s._tick()
-    assert s._countdown.isVisible() and s._countdown._text == "다음 붕괴 02:47"
+    c._tick()
+    assert c._list.isVisible() and [r[1:] for r in c._list._rows] == [("붕괴의 파동", "02:47", False)]
     now[0] = 1175.0
-    s._tick()
-    assert s._warning.isVisible() and s._warning._text == "붕괴 가능 10초 전"
-    now[0] = 1190.0
-    s._tick()
-    assert s._warning._text == "붕괴 가능" and "붕괴 가능" in s.state.text()
+    c._tick()
+    assert c._warning.isVisible() and c._warning._text == "붕괴의 파동 가능 10초 전"
+    now[0] = 1200.0
+    c._tick()
+    assert [r[1:] for r in c._list._rows] == [("붕괴의 파동", "가능", True)]
 
 
-def test_missing_sound_file_is_silent(window, monkeypatch, tmp_path):
-    w, app, s, fake, now = section(window, monkeypatch)
-    monkeypatch.setattr(s, '_sound_path', lambda: tmp_path / "붕괴 알림.mp3")
-    s.sound.setChecked(True)
-    s._preview()  # 미리보기도 오류 없이 글자만
-    assert s._warning._text == "붕괴 가능 10초 전" and s._notifier is None
-    fake.value = 1000.0
-    now[0] = 1171.0
-    s._tick()
-    assert s._warning._text == "붕괴 가능 10초 전" and s._notifier is None
-
-
-def test_times_are_saved_and_applied(window, monkeypatch):
-    w, app, s, fake, now = section(window, monkeypatch)
-    s.cooldown_spin.setValue(120)
-    s.offset_spin.setValue(-2)
-    saved = config._read_local_config()["debuffCooldown"]["items"][COLLAPSE]
-    assert saved == {"cooldown": 120, "lead": 10, "offset": -2}
-    fake.value = 1000.0
-    now[0] = 1010.0
-    s._tick()
-    assert s._countdown._text == "다음 붕괴 01:52"
-    s.lead_spin.setValue(15)
-    assert "15초 전에 알려요" in s.header.description.text()
-
-
-def test_boss_gone_hides_then_resets(window, monkeypatch):
-    w, app, s, fake, now = section(window, monkeypatch)
-    present = [True]
-    s._boss_present_fn = lambda: present[0]
-    fake.value = 1000.0
-    now[0] = 1010.0
-    s._tick()
-    assert s._countdown.isVisible()
-    present[0] = False
-    now[0] = 1011.0
-    s._tick()
-    assert not s._countdown.isVisible() and s.clock.start is not None
-    now[0] = 1027.0
-    s._tick()
-    assert s.clock.start is None
+def test_user_added_item_turn_on_uses_60_5_and_orders_like_list(window, monkeypatch):
+    w, app, c, fake, now = controller(window, monkeypatch)
+    tab = w.debuff_tab
+    new = add_user_item(tab)
+    fake.known.add(new)
+    select(w, new)
+    assert not c.on_check.isChecked()
+    c.on_check.setChecked(True)
+    assert (c.cooldown_spin.value(), c.lead_spin.value()) == (60, 5)
+    saved = config._read_local_config()["debuffCooldown"]["items"][new]
+    assert saved == {"on": True, "cooldown": 60, "lead": 5, "offset": 0, "sound": False}
+    assert c.board.ids == [COLLAPSE, new]
+    assert w._debuff_cooldown_ids() == [COLLAPSE, new]
+    fake.values.update({COLLAPSE: 1000.0, new: 1100.0})
+    now[0] = 1110.0
+    c._tick()
+    assert [r[2] for r in c._list._rows] == ["01:10", "00:50"]
 
 
 def test_missing_template_requests_tracking_once(window, monkeypatch):
-    w, app, s, fake, now = section(window, monkeypatch)
-    monkeypatch.setattr(fake, 'tracks', lambda bid: False)
+    w, app, c, fake, now = controller(window, monkeypatch)
+    fake.known = set()
     asked = []
-    s.tracking_needed.connect(lambda: asked.append(1))
-    s._requested_for = None
+    c.tracking_needed.connect(lambda: asked.append(1))
+    c._requested = None
     for _ in range(3):
-        s._tick()
+        c._tick()
     assert asked == [1]
+
+
+def test_missing_sound_file_is_silent(window, monkeypatch, tmp_path):
+    w, app, c, fake, now = controller(window, monkeypatch)
+    monkeypatch.setattr(c, '_sound_path', lambda: tmp_path / "쿨다운 알림.mp3")
+    select(w, COLLAPSE)
+    c.sound.setChecked(True)
+    c._preview()
+    assert c._warning._text == "붕괴의 파동 가능 10초 전" and c._notifier is None
+    fake.values[COLLAPSE] = 1000.0
+    now[0] = 1171.0
+    c._tick()
+    assert c._warning._text == "붕괴의 파동 가능 10초 전" and c._notifier is None
+
+
+def test_074_settings_move_into_debuff_item(window, monkeypatch):
+    w, app = window
+    set_creator(monkeypatch)
+    raw = config._read_local_config()
+    raw["debuffCooldown"] = {"items": {COLLAPSE: {"cooldown": 150, "lead": 7, "offset": -1}}, "sound": True,
+                             "countdownPos": {"x": 5, "y": 6}}
+    config._write_local_config(raw)
+    from mabinogi_addon.ui.debuff_cooldown import DebuffCooldown
+    c = DebuffCooldown(w.debuff_tab)
+    try:
+        saved = config._read_local_config()["debuffCooldown"]
+        assert saved["version"] == 2 and saved["listPos"] == {"x": 5, "y": 6}
+        assert load_item(saved, COLLAPSE) == CooldownItem(COLLAPSE, COLLAPSE, True, 150, 7, -1, True)
+        c.select(COLLAPSE)
+        assert (c.cooldown_spin.value(), c.lead_spin.value(), c.offset_spin.value(), c.sound.isChecked()) == (150, 7, -1, True)
+        assert (c._list.x(), c._list.y()) == (5, 6)
+    finally:
+        c.shutdown()
+
+
+def test_boss_gone_hides_then_resets(window, monkeypatch):
+    w, app, c, fake, now = controller(window, monkeypatch)
+    present = [True]
+    c._boss_present_fn = lambda: present[0]
+    fake.values[COLLAPSE] = 1000.0
+    now[0] = 1010.0
+    c._tick()
+    assert c._list.isVisible()
+    present[0] = False
+    now[0] = 1011.0
+    c._tick()
+    assert not c._list.isVisible() and c.board.clocks[COLLAPSE].start is not None
+    now[0] = 1027.0
+    c._tick()
+    assert c.board.clocks[COLLAPSE].start is None
+
+
+def test_boss_pattern_tab_has_no_collapse_tab(window):
+    w, app = window
+    tabs = w.boss_tab.pattern_tabs
+    assert [tabs.tabText(i) for i in range(tabs.count())] == ['체력별 패턴', '1분 헤일로']
