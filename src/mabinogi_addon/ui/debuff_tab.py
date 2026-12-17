@@ -856,6 +856,8 @@ class DebuffTab(QWidget):
         self.display_check.setChecked(not s.hidden)
         self.warn_gone_check.setChecked(s.alert.warn_gone)
         self.warn_gone_check.setEnabled(not s.hidden)
+        if cooldown is not None:
+            cooldown.set_tracked(not s.hidden)
         self._loading = False
 
     def _form_changed(self) -> None:
@@ -865,6 +867,9 @@ class DebuffTab(QWidget):
         s.hidden = not self.display_check.isChecked()  # '이 디버프 추적' 끔(config 키는 hidden 그대로)
         s.alert.warn_gone = self.warn_gone_check.isChecked()
         self.warn_gone_check.setEnabled(not s.hidden)
+        cooldown = self.__dict__.get("cooldown")
+        if cooldown is not None:
+            cooldown.set_tracked(not s.hidden)
         item = self.debuff_list.currentItem()
         if item is not None and item.data(Qt.ItemDataRole.UserRole) == self._current:
             self._style_item(item, self._current)

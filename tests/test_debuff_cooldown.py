@@ -210,12 +210,33 @@ def test_creator_boxes_and_collapse_defaults(window, monkeypatch):
     assert w._debuff_cooldown_ids() == [COLLAPSE]
 
 
-def test_cooldown_counts_even_when_debuff_tracking_off_and_list_window(window, monkeypatch):
+def test_cooldown_only_while_debuff_tracked(window, monkeypatch):
+    """사용자 결정 12-17 '추적 켤 때만(버프와 같게)': 끄면 상자 흐림·세지 않음·엔진 매칭도 빠짐, 다시 켜면 그대로."""
     w, app, c, fake, now = controller(window, monkeypatch)
+    w._open_setup_feature('debuff')
+    app.processEvents()
     tab = w.debuff_tab
     select(w, COLLAPSE)
-    tab.display_check.setChecked(False)  # '이 디버프 추적' 끔 — 쿨다운은 그대로
-    assert tab._settings[COLLAPSE].hidden and c.board.ids == [COLLAPSE]
+    assert c.item_box.isEnabled() and c.board.ids == [COLLAPSE]
+    tab.display_check.setChecked(False)  # '이 디버프 추적' 끔
+    assert tab._settings[COLLAPSE].hidden
+    assert not c.item_box.isEnabled() and c.item_box.isVisible() and c.on_check.isChecked()  # 값은 보존·표시
+    assert c.board.ids == [] and w._debuff_cooldown_ids() == []
+    fake.values[COLLAPSE] = 1000.0
+    now[0] = 1013.2
+    c._tick()
+    assert not c._warning.isVisible() and c._list._rows == []
+    select(w, COLLAPSE)  # 다시 골라도 흐림 유지
+    assert not c.item_box.isEnabled()
+    tab.display_check.setChecked(True)
+    assert c.item_box.isEnabled() and c.board.ids == [COLLAPSE] and w._debuff_cooldown_ids() == [COLLAPSE]
+    assert c.on_check.isChecked() and c.cooldown_spin.value() == 180
+
+
+def test_cooldown_list_window(window, monkeypatch):
+    w, app, c, fake, now = controller(window, monkeypatch)
+    select(w, COLLAPSE)
+    assert c.board.ids == [COLLAPSE]
     fake.values[COLLAPSE] = 1000.0
     now[0] = 1013.2
     c._tick()

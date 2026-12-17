@@ -31,7 +31,7 @@ from .palette import color, subtab_underline
 from .palette import custom as palette_custom, on_frame
 from .. import autofind_regions, config, paths
 from ..capture import Region, create_live_source
-from ..catalog import DEFAULT_HIDDEN_BUFFS, DETECT_ALWAYS_BUFFS, available_catalog, available_debuff_catalog, build_templates, load_debuff_catalog
+from ..catalog import DEFAULT_HIDDEN_BUFFS, DETECT_ALWAYS_BUFFS, available_catalog, available_debuff_catalog, build_templates
 from ..system.window_watcher import create_window_watcher
 from ..tracker.debuff_engine import DebuffEngine
 from ..tracker.engine import BuffEngine
@@ -2378,9 +2378,7 @@ class MainWindow(QMainWindow):
         order = self._debuff_order(catalog)
         # 표시(숨기지 않은) 디버프만 매칭 — 버프와 동일하게 비용 절감.
         tracked = [b for b in catalog if b.id in set(order)]
-        # 쿨다운 알림(제작자 전용)이 보는 디버프는 목록에서 꺼 두거나 지웠어도 매칭만 한다(표시는 안 함).
-        extra = set(_debuff_cooldown_ids()) - {b.id for b in tracked}
-        tracked += [b for b in load_debuff_catalog() if b.id in extra]
+        # 쿨다운 알림(제작자 전용)은 추적 중인 디버프만 센다(사용자 결정 12-17) → 따로 매칭에 넣지 않음.
         reference_ids = DebuffEngine.reference_ids(order)
         references = [b for b in catalog if b.id in reference_ids]
         gate_mode = self.debuff_tab.effective_gate_mode()

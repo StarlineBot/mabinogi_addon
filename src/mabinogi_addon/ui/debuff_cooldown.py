@@ -31,13 +31,22 @@ def read_section() -> dict:
     return migrate(config._read_local_config().get(CONFIG_KEY))[0]
 
 
+def tracked_debuff_ids() -> set[str]:
+    """'이 디버프 추적'을 켠(지우지도 숨기지도 않은) 디버프."""
+    from ..catalog import available_debuff_catalog
+    hidden = {s.id for s in config.load_debuff_settings() if s.hidden}
+    return {b.id for b in available_debuff_catalog() if b.id not in hidden}
+
+
 def enabled_ids() -> list[str]:
-    """쿨다운 추적을 켠 디버프 — 제작자일 때만(엔진이 꺼 둔·지운 디버프도 매칭만 하게)."""
+    """쿨다운 추적을 켠 디버프 — 제작자이고, 그 디버프를 추적 중일 때만(사용자 결정 12-17 '추적 켤 때만')."""
     if not feature_access.is_creator():
         return []
     section = read_section()
     items = section.get("items") if isinstance(section.get("items"), dict) else {}
-    return [did for did in dict.fromkeys([COLLAPSE, *items]) if did in COOLDOWN_TARGETS and load_item(section, did).on]
+    tracked = tracked_debuff_ids()
+    return [did for did in dict.fromkeys([COLLAPSE, *items])
+            if did in COOLDOWN_TARGETS and did in tracked and load_item(section, did).on]
 
 
 class DebuffCooldown(QObject):
@@ -169,10 +178,19 @@ class DebuffCooldown(QObject):
     def _ids(self):
         return [did for did in self._tab._order if did in COOLDOWN_TARGETS]
 
+    def _tracked(self, did):
+        """'이 디버프 추적'을 켠 디버프만 센다(사용자 결정 12-17) — 끈 디버프는 저장값 on이어도 board에서 뺀다."""
+        settings = self._tab._settings.get(did)
+        return settings is not None and not settings.hidden
+
+    def set_tracked(self, tracked):
+        """추적을 끈 동안 상자 전체를 흐리게(값은 그대로 보존·표시 — 다시 켜면 그대로)."""
+        self.item_box.setEnabled(bool(tracked))
+
     def refresh_items(self):
-        """디버프 목록 순서·이름에 맞춰 켠 항목을 다시 모은다."""
+        """디버프 목록 순서·이름에 맞춰 추적 중이고 켠 항목을 다시 모은다."""
         section = read_section()
-        items = [load_item(section, did, self._label(did)) for did in self._ids()]
+        items = [load_item(section, did, self._label(did)) for did in self._ids() if self._tracked(did)]
         self.board.set_items([item for item in items if item.on])
         self._icons.clear()
         self._list.set_sample_rows(self._sample_rows())

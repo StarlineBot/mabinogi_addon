@@ -855,8 +855,8 @@ class BuffTab(QWidget):
         self._loading = False
 
     def _apply_tracked(self, tracked: bool) -> None:
-        """추적을 끈 동안 지속시간·사라짐 경고·알림은 흐리게(값은 그대로 보존 — 다시 켜면 그대로)."""
-        for widget in (self.show_duration, self.warn_gone_check, self._alert_box):
+        """추적을 끈 동안 지속시간·사라짐 경고·알림·파티원 빠짐 알림은 흐리게(값은 그대로 보존 — 다시 켜면 그대로)."""
+        for widget in (self.show_duration, self.warn_gone_check, self._alert_box, self.party_alert.item_box):
             widget.setEnabled(tracked)
 
     def _on_alert_toggled(self, enabled: bool) -> None:

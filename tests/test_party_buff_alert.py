@@ -400,3 +400,36 @@ def test_saved_other_buff_is_ignored(window, monkeypatch):
     buffs = set().union(*(s.buffs for s in a.watch.slots))
     assert other not in buffs and other not in a._icons and SHARP in buffs
     assert not load_item(raw["partyBuffAlert"], other).on
+
+
+# ---- '이 버프 추적' 꺼짐이면 상자 흐림·감시 제외(QA 반려 12-17) ----
+
+def watched(a):
+    return set().union(*(s.buffs for s in a.watch.slots)) if a.watch.slots else set()
+
+
+def test_untracked_buff_box_disabled_and_not_watched(window, monkeypatch):
+    w, app, a, feed, calls = alert(window, monkeypatch)
+    tab = w.buff_tab
+    select(w, MARCH)
+    assert a.item_box.isEnabled() and MARCH in watched(a)
+    tab.display_check.setChecked(False)  # '이 버프 추적' 끔
+    assert tab._settings[MARCH].hidden
+    assert not a.item_box.isEnabled() and a.item_box.isVisibleTo(tab) and a.on_check.isChecked()  # 값 보존·표시
+    assert MARCH not in watched(a) and MARCH not in a._icons
+    select(w, OVERTURE)
+    assert a.item_box.isEnabled()
+    select(w, MARCH)
+    assert not a.item_box.isEnabled()
+    tab.display_check.setChecked(True)
+    assert a.item_box.isEnabled() and MARCH in watched(a) and a.on_check.isChecked()
+
+
+def test_pair_slot_uses_only_tracked_one(window, monkeypatch):
+    w, app, a, feed, calls = alert(window, monkeypatch)
+    tab = w.buff_tab
+    assert {OVERTURE, VIVACE} <= watched(a)
+    select(w, OVERTURE)
+    tab.display_check.setChecked(False)
+    assert OVERTURE not in watched(a) and VIVACE in watched(a)
+    assert [s.buffs for s in a.watch.slots if VIVACE in s.buffs] == [frozenset({VIVACE})]

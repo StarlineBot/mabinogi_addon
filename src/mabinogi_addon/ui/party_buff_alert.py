@@ -150,10 +150,16 @@ class PartyBuffAlert(QObject):
         from .buff_tab import ANCHOR_ID
         return [bid for bid in self._tab._order if bid != ANCHOR_ID and bid in PARTY_VISIBLE]
 
+    def _tracked(self, bid):
+        """'이 버프 추적'을 켠 버프만 감시(QA 반려 12-17) — 끈 버프는 저장값 on이어도 칸에 넣지 않는다."""
+        settings = self._tab._settings.get(bid)
+        return settings is not None and not settings.hidden
+
     def refresh_items(self):
-        """버프 목록 순서·이름·아이콘에 맞춰 켠 항목을 다시 모은다(판독 상태는 처음부터)."""
+        """버프 목록 순서·이름·아이콘에 맞춰 추적 중이고 켠 항목을 다시 모은다(판독 상태는 처음부터)."""
         section = read_section()
-        self.watch.set_items([load_item(section, bid, self._label(bid)) for bid in self._ids()])
+        self.watch.set_items([load_item(section, bid, self._label(bid)) for bid in self._ids()
+                              if self._tracked(bid)])
         self._icons = {}
         for slot in self.watch.slots:
             for bid in slot.buffs:
