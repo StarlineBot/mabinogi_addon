@@ -375,3 +375,28 @@ def test_presence_consumer_asks_when_party_alert_on(window, monkeypatch):
     set_creator(monkeypatch, False)
     a.login_refresh()
     assert not a.wants_boss_presence()
+
+
+# ---- 파티 목록에 보이는 버프만(사용자 12-17 — 음악 버프 셋·상태지원) ----
+
+def test_box_only_for_party_visible_buffs(window, monkeypatch):
+    w, app, a, feed, calls = alert(window, monkeypatch)
+    select(w, SHARP)
+    assert a.item_box.isVisibleTo(w.buff_tab)
+    other = next(b for b in w.buff_tab._rows() if b not in (OVERTURE, VIVACE, MARCH, SHARP, "premium_battle"))
+    select(w, other)
+    assert not a.item_box.isVisibleTo(w.buff_tab) and a._current is None
+    select(w, MARCH)
+    assert a.item_box.isVisibleTo(w.buff_tab) and a.on_check.isChecked()
+
+
+def test_saved_other_buff_is_ignored(window, monkeypatch):
+    w, app, a, feed, calls = alert(window, monkeypatch)
+    other = next(b for b in w.buff_tab._rows() if b not in (OVERTURE, VIVACE, MARCH, SHARP, "premium_battle"))
+    raw = config._read_local_config()
+    raw["partyBuffAlert"] = {"items": {other: {"on": True, "sound": True}, SHARP: {"on": True, "sound": True}}}
+    config._write_local_config(raw)
+    a.refresh_items()
+    buffs = set().union(*(s.buffs for s in a.watch.slots))
+    assert other not in buffs and other not in a._icons and SHARP in buffs
+    assert not load_item(raw["partyBuffAlert"], other).on

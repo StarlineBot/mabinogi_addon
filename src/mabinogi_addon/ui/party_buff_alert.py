@@ -24,7 +24,7 @@ from PySide6.QtWidgets import (
 from .. import config, feature_access
 from ..detect import party_buffs as detect
 from ..feature_access import Recheck
-from ..tracker.party_buffs import PartyWatch, load_item, wants_sound, warning_text
+from ..tracker.party_buffs import PARTY_VISIBLE, PartyWatch, load_item, wants_sound, warning_text
 from .palette import color
 from .settings_layout import set_lock_text
 from .widgets import checkbox, hint_label
@@ -148,7 +148,7 @@ class PartyBuffAlert(QObject):
 
     def _ids(self):
         from .buff_tab import ANCHOR_ID
-        return [bid for bid in self._tab._order if bid != ANCHOR_ID]
+        return [bid for bid in self._tab._order if bid != ANCHOR_ID and bid in PARTY_VISIBLE]
 
     def refresh_items(self):
         """버프 목록 순서·이름·아이콘에 맞춰 켠 항목을 다시 모은다(판독 상태는 처음부터)."""
@@ -163,8 +163,10 @@ class PartyBuffAlert(QObject):
                     self._icons[bid] = icon
 
     def select(self, bid):
-        self._current = bid
-        if bid is None:
+        """버프 설정에서 고른 버프 — 파티 목록에 보이는 네 버프일 때만 상자를 보임(사용자 12-17)."""
+        self._current = bid if bid in PARTY_VISIBLE else None
+        self.item_box.setVisible(bool(self._last_access) and self._current is not None)
+        if self._current is None:
             return
         item = load_item(read_section(), bid, self._label(bid))
         with QSignalBlocker(self.on_check), QSignalBlocker(self.sound):
@@ -288,7 +290,7 @@ class PartyBuffAlert(QObject):
         if allowed != self._last_access:
             self._last_access = allowed
             self.display_box.setVisible(allowed)
-            self.item_box.setVisible(allowed)
+            self.item_box.setVisible(allowed and self._current is not None)
         return allowed
 
     # ---- 경고·소리 ----

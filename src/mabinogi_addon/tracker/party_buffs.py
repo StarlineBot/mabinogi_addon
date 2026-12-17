@@ -12,8 +12,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 
-OVERTURE, VIVACE, MARCH = "overture_of_the_battlefield", "vivace", "march"
-DEFAULT_ON = (OVERTURE, VIVACE, MARCH)  # 기본 켬(12-17 결정) — 그 밖의 버프는 꺼짐, 켜면 같은 방식
+OVERTURE, VIVACE, MARCH, SHARP = "overture_of_the_battlefield", "vivace", "march", "sharp"
+# 파티 목록 줄에 보이는 버프 — 음악 버프 셋과 상태지원(예리)뿐(사용자 12-17 — 다른 버프는 파티원 칸에 안 나와 볼 수 없음)
+PARTY_VISIBLE = (OVERTURE, VIVACE, MARCH, SHARP)
+DEFAULT_ON = (OVERTURE, VIVACE, MARCH)  # 기본 켬(12-17 결정) — 상태지원은 꺼짐, 켜면 같은 방식
 PAIR_LABEL = "전장/비바체"
 CONFIRM_MISSES = 2  # 연속 이만큼 판독에서 없어야 빠짐(깜빡임·가림 한 번 거름 — 판독 0.25초 간격이면 0.5초)
 
@@ -31,8 +33,10 @@ def default_item(buff: str, label: str | None = None) -> WatchItem:
 
 
 def load_item(section: dict | None, buff: str, label: str | None = None) -> WatchItem:
-    """저장값을 입힌 항목. 잘못된 값은 기본값."""
+    """저장값을 입힌 항목. 잘못된 값은 기본값. 파티 목록에 안 보이는 버프는 저장값이 있어도 늘 꺼짐."""
     item = default_item(buff, label)
+    if buff not in PARTY_VISIBLE:
+        return replace(item, on=False)
     items = section.get("items") if isinstance(section, dict) else None
     raw = items.get(buff) if isinstance(items, dict) else None
     if not isinstance(raw, dict):
