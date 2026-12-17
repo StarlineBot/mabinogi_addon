@@ -1,0 +1,29 @@
+import os, sys
+os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
+from PySide6.QtWidgets import QApplication, QGroupBox, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QScrollArea
+from PySide6.QtCore import Qt
+app = QApplication([])
+from mabinogi_addon.ui import theme; theme.apply_theme("light")
+from mabinogi_addon.ui.buff_tab import BuffTab
+from mabinogi_addon.ui.widgets import checkbox, hint_label
+from mabinogi_addon.ui.settings_layout import name_label, lock_button
+t = BuffTab()
+lst = t.buff_list
+for i in range(lst.count()):
+    if "행진곡" in lst.item(i).text(): lst.setCurrentRow(i); break
+# 공용 줄(목록 위) — 쿨다운 표시 줄과 같은 결
+box = QGroupBox("파티원 빠짐 알림 (모든 항목 공용)"); r = QHBoxLayout(box)
+r.addWidget(QLabel("파티 목록"))
+for b in ("자동 찾기", "직접 지정", "지정 영역 보기"): r.addWidget(QPushButton(b))
+st = QLabel("● 5명"); st.setStyleSheet("color:#2E9E5B;"); r.addWidget(st)
+r.addSpacing(12); r.addWidget(QLabel("경고")); r.addWidget(lock_button(True)); r.addWidget(QPushButton("알림 미리보기")); r.addStretch()
+t.layout().insertWidget(2, box)
+# 항목 상자(버프 설정 맨 아래)
+g = QGroupBox("파티원 빠짐 알림"); v = QVBoxLayout(g); v.setSpacing(6)
+on = checkbox("파티원에게서 이 버프가 빠지면 알림"); on.setChecked(True); v.addWidget(on)
+s = checkbox("소리 알림"); s.setChecked(True); v.addWidget(s)
+v.addWidget(hint_label("파티 목록에서 있던 버프가 사라지면 화면 가운데에 '2번 · 행진곡 빠짐'처럼 알려요.\n전장의 서곡과 비바체는 둘 중 하나만 있어도 받은 것으로 봐요."))
+form = t._buff_editor.layout()
+form.insertWidget(form.count() - 1 if form.count() else 0, g)
+t.resize(820, 1060); t.show(); app.processEvents(); app.processEvents()
+t.grab().save(sys.argv[1])
