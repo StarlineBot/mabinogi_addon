@@ -1,0 +1,66 @@
+# 레시피 대안 이익 계산(기획 도구, 12-17). 저장소 루트에서: python3 -I docs/assets/part-time-job-20261217/recipe_profit.py.txt
+# 시세 = 그 개수를 경매장에서 싼 매물부터 살 때 값(최저가 한 건의 장난 매물을 피함). 넥슨 오픈 API auction/list.
+import json, urllib.error, urllib.parse, urllib.request
+RECIPES = [  # (이름, 필요 랭크, {재료: 개수}, (결과, 개수))
+    ("철괴 불리기", "연습", {"철괴": 1, "아라트의 결정": 1, "축복의 포션": 1}, ("철괴", 10)),
+    ("동괴 불리기", "C", {"동괴": 1, "아라트의 결정": 1, "축복의 포션": 1}, ("동괴", 10)),
+    ("은괴 불리기", "A", {"은괴": 1, "아라트의 결정": 1, "축복의 포션": 1}, ("은괴", 10)),
+    ("금괴 불리기", "8", {"금괴": 1, "아라트의 결정": 1, "축복의 포션": 1}, ("금괴", 10)),
+    ("미스릴괴 불리기", "6 또는 5", {"미스릴괴": 1, "아라트의 결정": 1, "축복의 포션": 1}, ("미스릴괴", 10)),
+    ("마나 허브 만들기", "연습", {"화이트 허브": 1, "선라이트 허브": 1, "블러디 허브": 1}, ("마나 허브", 3)),
+    ("만드레이크 만들기", "D", {"생명력 50 포션": 1, "블러디 허브": 1, "베이스 허브": 1}, ("만드레이크", 1)),
+    ("포이즌 허브 만들기", "-", {"화이트 허브": 1, "마나 허브": 1, "블러디 허브": 1, "선라이트 허브": 1, "베이스 허브": 1}, ("포이즌 허브", 3)),
+    ("네잎클로버 만들기", "-", {"베이스 허브": 4, "저가형 가죽끈": 1, "매듭끈": 1}, ("네잎클로버", 1)),
+    ("아이스 마인 만들기", "연습", {"아이스 스피어의 결정": 1, "알 수 없는 광석 조각": 5, "흙의 결정": 5}, ("아이스 마인", 1)),
+    ("지정 염색 앰플 만들기", "-", {"지정 염색 앰플": 2, "알 수 없는 광석": 1, "못 쓰는 허브": 1}, ("지정 염색 앰플", 1)),
+    ("신비한 화살 만들기", "-", {"에메랄드 화살": 1, "자수정 화살": 1, "토파즈 화살": 1, "축복의 포션": 1}, ("신비한 화살", 2)),
+    ("반짝이 종이 만들기", "-", {"종이": 10, "작은 녹색 구슬": 1, "작은 파란 구슬": 1, "작은 빨간 구슬": 1, "작은 은색 구슬": 1}, ("반짝이 종이", 10)),
+    ("마법 금 실 만들기", "9", {"금광석": 1, "일반 옷감": 1, "일반 실크": 1}, ("마법 금 실", 1)),
+    ("마법 은 실 만들기", "-", {"은광석": 1, "일반 옷감": 1, "일반 실크": 1}, ("마법 은 실", 1)),
+    ("물안개 비단 만들기", "-", {"고급 옷감": 1, "고급 실크": 1, "물이 든 병": 1}, ("물안개 비단", 1)),
+    ("사막 드래곤의 피 만들기", "-", {"사막 드래곤의 비늘": 2, "사막 드래곤의 발톱": 1, "잠자는 아이스웜의 비늘": 1}, ("사막 드래곤의 피", 1)),
+    ("투파이 조련 미끼", "-", {"쿠르클레 조련 미끼": 5, "황금 버섯": 1, "커다란 고기덩어리": 1}, ("투파이 조련 미끼", 5)),
+]
+# 레시피 표기 → 경매장 이름 후보(띄어쓰기 등). 앞에서부터 매물이 있는 이름을 씀.
+ALIASES = {"네잎클로버": ["네잎클로버", "네잎 클로버"], "작은 녹색 구슬": ["작은 녹색 구슬", "작은 녹색구슬"],
+           "작은 파란 구슬": ["작은 파란 구슬", "작은 파란구슬"], "작은 빨간 구슬": ["작은 빨간 구슬", "작은 빨간구슬"],
+           "작은 은색 구슬": ["작은 은색 구슬", "작은 은색구슬"], "반짝이 종이": ["반짝이 종이", "빤짝이 종이"],
+           "커다란 고기덩어리": ["커다란 고기덩어리", "커다란 고기 덩어리"], "금광석": ["금광석", "금광석 조각"],
+           "은광석": ["은광석", "은광석 조각"]}
+_cache = {}
+USED = {}
+def listings(name):
+    for cand in ALIASES.get(name, [name]):
+        got = _raw(cand)
+        if got:
+            USED[name] = cand
+            return got
+    return []
+def _raw(name):
+    if name not in _cache:
+        u = "https://open.api.nexon.com/mabinogi/v1/auction/list?" + urllib.parse.urlencode({"item_name": name})
+        try:
+            d = json.load(urllib.request.urlopen(urllib.request.Request(u, headers={"x-nxopen-api-key": "dummy"}), timeout=20))
+        except urllib.error.HTTPError:  # 400 = 경매장에 없는 이름(거래 불가 등)
+            d = {}
+        _cache[name] = sorted((x["auction_price_per_unit"], x.get("item_count") or 1)
+                              for x in d.get("auction_item") or [] if x.get("item_display_name") == name)
+    return _cache[name]
+def buy(name, count):
+    need, cost = count, 0
+    for p, q in listings(name):
+        t = min(q, need); cost += p * t; need -= t
+        if need == 0:
+            return cost
+    return None
+for title, rank, mats, (out, n) in RECIPES:
+    parts = {m: buy(m, c) for m, c in mats.items()}
+    val = buy(out, n)
+    stock = sum(q for _, q in listings(out))
+    if None in parts.values() or val is None:
+        miss = [k for k, v in parts.items() if v is None] + ([out] if val is None else [])
+        print(f"{title}({rank}): 시세 없음 {miss}"); continue
+    cost = sum(parts.values())
+    print(f"{title}({rank}): 재료 {cost:,} → {out} x{n} {val:,} = {val - cost:+,} | 결과 매물 {stock:,}개 | " +
+          ", ".join(f"{k} {v:,}" for k, v in parts.items()))
+print("이름 바꿔 찾은 것:", {k: v for k, v in USED.items() if k != v})
