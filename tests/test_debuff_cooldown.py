@@ -548,3 +548,152 @@ def test_sound_on_plays_once(window, monkeypatch):
     assert played == [1]
     c.sound.setChecked(False)
     assert played == [1]
+
+
+# ---- 투아림 100% → 쿨타임 초기화(사용자 12-18 '투아림 100이면 붕괴의 파동도 다시 쓸 수 있음') ----
+
+from mabinogi_addon.tracker.tuarim import REARM_FRAMES, TuarimFullDetector  # noqa: E402
+
+
+def feed(detector, steps):
+    """steps: 정수 = 확정값, 'F' = 100% 직접 인식, None = 판독 없음. 사건 난 칸 번호 목록."""
+    return [i for i, s in enumerate(steps) if detector.observe(None if s == 'F' else s, s == 'F')]
+
+
+def test_full_detector_needs_two_full_reads_and_fires_once_per_cycle():
+    d = TuarimFullDetector()
+    assert feed(d, [95, 98, 'F']) == []  # 100% 한 번(오독일 수 있음)은 그대로
+    assert feed(d, ['F']) == [0]  # 연속 두 번 → 사건
+    assert feed(d, ['F'] * 10 + [80, 60, 0, 4] * 3 + ['F'] * 5) == []  # 100% 유지·'00' 잘림 노이즈 → 다시 안 남
+    assert feed(d, [0] * REARM_FRAMES + [40, 95, 'F', 'F']) == [REARM_FRAMES + 3]  # 진짜 리셋 뒤 다음 바퀴
+
+
+def test_full_detector_single_full_misread_between_values_does_nothing():
+    d = TuarimFullDetector()
+    assert feed(d, [50, 'F', 52, 'F', 55, None, 'F', 60]) == []
+
+
+def test_full_detector_drop_from_high_counts_when_100_missed():
+    d = TuarimFullDetector()
+    steps = [92, 97] + [0] * (REARM_FRAMES - 1)
+    assert feed(d, steps) == []
+    assert feed(d, [0]) == [0]  # ≥90 뒤 0 근처 지속(진짜 리셋) → 사건
+    assert feed(d, [0] * 30) == []  # 같은 바퀴엔 다시 없음
+    d2 = TuarimFullDetector()
+    assert feed(d2, [92, 97, 0, 4, 0, 85, 'F', 'F']) == [7]  # 짧은 0 근처(노이즈)는 사건 아님, 뒤 100%는 사건
+
+
+def test_board_make_ready_running_only_and_cancels_lead_warning():
+    board = CooldownBoard()
+    board.set_items([default_item(COLLAPSE)])
+    assert board.make_ready(10.0) == []  # 아직 안 걸림
+    board.observe(lambda d: 0.0, 1.0)
+    done = board.make_ready(100.0)
+    assert [i.debuff for i in done] == [COLLAPSE]
+    rows, fresh = board.observe(lambda d: 0.0, 100.0)
+    assert rows[0].ready and rows[0].text == "가능" and fresh == []
+    item, started = board.warning(100.0)
+    assert item.debuff == COLLAPSE and started and board.text == "붕괴의 파동 가능"
+    assert board.make_ready(101.0) == []  # 이미 가능 → 알림 없음
+    board.observe(lambda d: 0.0, 300.0)
+    assert board.warning(300.0) == (None, False)  # 미리 알림 다시 안 옴
+    rows, _ = board.observe(lambda d: 400.0, 401.0)  # 새로 걸리면 평소처럼 다시 셈
+    assert not rows[0].ready
+
+
+def test_board_make_ready_replaces_pending_lead_warning():
+    board = CooldownBoard()
+    board.set_items([default_item(COLLAPSE)])
+    board.observe(lambda d: 0.0, 175.0)  # 미리 알림 구간 진입(대기 줄에 들어감)
+    board.make_ready(175.5)
+    item, started = board.warning(175.5)
+    assert started and board.text == "붕괴의 파동 가능"
+    assert board.warning(175.5 + WARN_SHOW_SEC) == (None, False)
+
+
+def test_tuarim_full_resets_running_cooldown_with_warning_and_sound(window, monkeypatch):
+    w, app, c, fake, now = controller(window, monkeypatch)
+    played = []
+    monkeypatch.setattr(c, '_play', lambda *a, **k: played.append(1))
+    select(w, COLLAPSE)
+    c.sound.setChecked(True)
+    played.clear()
+    fake.values[COLLAPSE] = 1000.0
+    now[0] = 1010.0
+    c._tick()
+    assert not c._warning.isVisible() and played == []
+    w.tuarim_tab.full_reached.emit()  # main_window 연결 경로
+    c._tick()
+    assert [r[1:] for r in c._list._rows] == [("붕괴의 파동", "가능", True)]
+    assert c._warning.isVisible() and c._warning._text == "붕괴의 파동 가능" and played == [1]
+    w.tuarim_tab.full_reached.emit()  # 이미 가능 → 아무것도 안 함
+    now[0] = 1020.0
+    c._tick()
+    assert played == [1]
+
+
+def test_tuarim_full_ignored_when_not_tracked_or_not_creator(window, monkeypatch):
+    w, app, c, fake, now = controller(window, monkeypatch)
+    fake.values[COLLAPSE] = 1000.0
+    now[0] = 1010.0
+    c._tick()
+    w._open_setup_feature('debuff')
+    app.processEvents()
+    select(w, COLLAPSE)
+    w.debuff_tab.display_check.setChecked(False)  # '이 디버프 추적' 끔
+    assert not c.wants_tuarim() and c.tuarim_full() == []
+    w2, app2, c2, *_ = w, app, c
+    set_creator(monkeypatch, False)
+    c2.login_refresh()
+    c2._tick()
+    assert not c2.wants_tuarim() and c2.tuarim_full() == []
+
+
+def test_cooldown_alert_requests_tuarim_reading(window, monkeypatch):
+    w, app, c, fake, now = controller(window, monkeypatch)
+    c._tick()
+    assert c.wants_tuarim() and w.tuarim_tab._reset_requested()
+    assert not w.tuarim_tab.enable.isChecked()
+
+
+def tuarim_reads(monkeypatch, tab, values):
+    """투아림 탭 판독을 차례 값으로 흉내(정수 = 숫자, 'F' = 100%). 영역·게임 활성은 있다고 둠."""
+    from mabinogi_addon.ui import tuarim_tab as mod
+    seq = iter(values)
+    cur = [None]
+
+    def percent(frame):
+        cur[0] = next(seq)
+        return None if cur[0] == 'F' else cur[0]
+    monkeypatch.setattr(mod, 'read_percent', percent)
+    monkeypatch.setattr(mod, 'read_observation', lambda frame: 100 if cur[0] == 'F' else cur[0])
+    monkeypatch.setattr(tab, '_grab_rect', lambda *a: np.zeros((20, 40, 3), np.uint8))
+    monkeypatch.setattr(tab._watcher, 'is_game_active', lambda: True)
+
+
+def test_tuarim_tab_reads_for_cooldown_and_emits_full_once(window, monkeypatch):
+    w, app, c, fake, now = controller(window, monkeypatch)
+    c._tick()
+    tab = w.tuarim_tab
+    monkeypatch.setattr(type(tab), '_region', {"x": 10, "y": 10, "w": 40, "h": 20}, raising=False)
+    tuarim_reads(monkeypatch, tab, [95, 95, 98, 98, 'F', 'F', 'F', 'F'])
+    fired = []
+    tab.full_reached.connect(lambda: fired.append(1))
+    for _ in range(8):
+        tab._tick_enabled()
+    assert fired == [1]
+
+
+def test_tuarim_no_region_keeps_cooldown(window, monkeypatch):
+    w, app, c, fake, now = controller(window, monkeypatch)
+    fake.values[COLLAPSE] = 1000.0
+    now[0] = 1010.0
+    c._tick()
+    tab = w.tuarim_tab
+    monkeypatch.setattr(type(tab), '_region', None, raising=False)
+    fired = []
+    tab.full_reached.connect(lambda: fired.append(1))
+    for _ in range(5):
+        tab._tick_enabled()
+    c._tick()
+    assert fired == [] and [r[1:] for r in c._list._rows] == [("붕괴의 파동", "170초 전", False)]

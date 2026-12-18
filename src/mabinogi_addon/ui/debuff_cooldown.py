@@ -389,6 +389,16 @@ class DebuffCooldown(QObject):
         """보스 존재 판정이 필요한가 — 쿨다운 알림을 세는 중(제작자·켠 항목 있음)일 때."""
         return bool(self._last_access) and bool(self.board.ids)
 
+    def wants_tuarim(self):
+        """투아림 판독이 필요한가 — 쿨다운 알림을 세는 중이면 100%(쿨타임 초기화)를 봐야 한다(사용자 12-18)."""
+        return self.wants_boss_presence()
+
+    def tuarim_full(self):
+        """투아림 100%: 파티 전원 쿨타임 초기화 → 도는 줄을 바로 '가능'으로. 알림은 다음 틱의 경고 줄이 낸다."""
+        if not self.wants_tuarim():
+            return []
+        return self.board.make_ready(self._now())
+
     def _stop(self):
         engine = self._engine()
         if engine is not None and hasattr(engine, "row_visible"):
@@ -454,7 +464,7 @@ class DebuffCooldown(QObject):
         item, started = self.board.warning(now)
         if item is not None:
             if started:
-                self._warning.show_message(warning_text(item), 3000)
+                self._warning.show_message(self.board.text or warning_text(item), 3000)
                 if item.sound:
                     self._play()
         elif self._warning.locked and now >= self._preview_until:

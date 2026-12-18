@@ -74,3 +74,53 @@ class TuarimTracker:
         """영역 변경 시 이전 영역의 연속 판독 증거만 비우고 주기별 발화는 보존한다."""
         self._low = 0
         self._hi = {t: 0 for t in self._thresholds}
+
+
+# 투아림 한 바퀴 '가득 참' 판정(붕괴 쿨다운 초기화용, 사용자 12-18 '투아림 100이면 쿨타임 초기화').
+FULL_HIGH = 90  # 이 이상을 본 뒤 0 근처로 떨어지면(100%를 못 읽었어도) 한 바퀴가 찬 것으로 본다
+
+
+class TuarimFullDetector:
+    """투아림 100% 사건을 한 바퀴에 한 번만 낸다.
+
+    - 100% 직접 인식(read_observation==100, 숫자 판독 보류)이 FIRE_FRAMES틱 연속 → 사건.
+    - 또는 확정값 ≥FULL_HIGH를 본 뒤 확정값 ≤REARM_VALUE가 REARM_FRAMES틱 연속(진짜 리셋) → 사건
+      (100% 순간을 놓친 경우의 대비 — 100% 유지 중 '00' 잘림 노이즈는 최대 12틱이라 걸리지 않음).
+    - 사건 뒤에는 진짜 리셋(≤REARM_VALUE가 REARM_FRAMES틱 연속)이 지나야 다시 무장 → 한 바퀴 한 번.
+    """
+
+    def __init__(self) -> None:
+        self.reset()
+
+    def reset(self) -> None:
+        self._armed = True
+        self._saw_high = False
+        self._full = 0
+        self._low = 0
+
+    def observe(self, value: int | None, full: bool) -> bool:
+        """value = 확정값(0~99, 없으면 None), full = 이번 틱 100% 직접 인식. 사건이면 True."""
+        if full:
+            self._full += 1
+            self._low = 0
+            if self._full >= FIRE_FRAMES and self._armed:
+                return self._fire()
+            return False
+        self._full = 0
+        if value is None:
+            return False
+        if value <= REARM_VALUE:
+            self._low += 1
+            if self._low >= REARM_FRAMES:
+                fired = self._armed and self._saw_high
+                self._armed, self._saw_high = True, False
+                return fired
+            return False
+        self._low = 0
+        if value >= FULL_HIGH and self._armed:
+            self._saw_high = True
+        return False
+
+    def _fire(self) -> bool:
+        self._armed = self._saw_high = False
+        return True

@@ -28,8 +28,9 @@ from PySide6.QtWidgets import (
 
 from .palette import color
 from .. import config, image_io, paths
-from ..detect.tuarim_reader import read_percent
+from ..detect.tuarim_reader import read_observation, read_percent
 from ..tracker import TuarimTracker
+from ..tracker.tuarim import TuarimFullDetector
 from .help_dialog import tab_header
 from .widgets import CapturePathLabel, checkbox, hint_label, switch
 
@@ -69,6 +70,7 @@ class TuarimTab(QWidget):
     from .. import autofind_regions as _afr
     _region = _afr.region_property("tuarim")  # 자동 찾기 v2: 읽기 = 쓸 영역, 쓰기 = 저장 영역
     observed = Signal(object)
+    full_reached = Signal()  # 투아림 100%(한 바퀴에 한 번) — 붕괴 쿨다운 초기화(사용자 12-18)
 
     def __init__(self, watcher) -> None:
         super().__init__()
@@ -85,6 +87,8 @@ class TuarimTab(QWidget):
         self._shutting_down = False
         self._autofind_highlight = None
         self._display_requested = lambda: False
+        self._reset_requested = lambda: False  # 쿨다운 알림이 투아림 100%를 봐야 할 때(main_window가 연결)
+        self._full_detector = TuarimFullDetector()
         self._selector = None
         self._save_failed = False
         # 숫자 템플릿 수집용 상태
@@ -317,6 +321,7 @@ class TuarimTab(QWidget):
     def reset_for_new_game(self):
         """게임 종료·재시작(프로세스 기준): 지난 관측·확정값을 비운다(영역·기준값은 유지)."""
         self._tracker.reset_observations()
+        self._full_detector.reset()
         self.observed.emit(None)
         self._prev_raw = self._stable_value = self._last_value = None
         self._last_frame = None
@@ -326,6 +331,7 @@ class TuarimTab(QWidget):
         self._afr.auto_return("tuarim")  # 지정 해제 = 직접 지정 고정 풀기
         self._region = None
         self._tracker.reset_observations()
+        self._full_detector.reset()
         self._prev_raw = self._stable_value = self._last_value = None
         self._last_frame = self._last_saved_frame = None
         self.preview.clear()
@@ -395,7 +401,7 @@ class TuarimTab(QWidget):
         if self._shutting_down or self._autofind_busy or (self._selector is not None and self._selector.isVisible()):
             self.observed.emit(None)
             return
-        if self.enable.isChecked() or self._display_requested():
+        if self.enable.isChecked() or self._display_requested() or self._reset_requested():
             self._tick()
         else:
             self._prev_raw = None
@@ -425,9 +431,10 @@ class TuarimTab(QWidget):
         self._last_frame = frame  # 스냅샷 저장 대상
         raw = read_percent(frame)
         self._last_value = raw  # 스냅샷 파일명 태그용(원시값)
+        seen = raw if raw is not None else read_observation(frame)  # 100%는 read_percent가 보류(None)
+        full = raw is None and seen == 100
         if self._afr.active():  # 자동 찾기 v2 판독 상태 — 100%(숫자 없음)도 읽힌 것으로
-            from ..detect.tuarim_reader import read_observation
-            self._afr.report("tuarim", raw is not None or read_observation(frame) is not None)
+            self._afr.report("tuarim", seen is not None)
         # 안정화: 같은 값이 2번 연속 읽혀야 '확정'으로 채택한다. 게이지는 150ms당
         # 천천히 변하므로, 단발 오탐(한 프레임만 다른 값)은 걸러져 거짓/중복 알림을 막는다.
         value = self._stable_value
@@ -438,6 +445,8 @@ class TuarimTab(QWidget):
             observation = raw
         self._prev_raw = raw
         self.observed.emit(observation)
+        if self._full_detector.observe(observation, full):
+            self.full_reached.emit()
         self.value_label.setText(
             f"최근 확정: {value}%" if value is not None else "최근 확정: —"
         )

@@ -118,28 +118,45 @@ def warning_text(item: CooldownItem) -> str:
     return f"{item.label} 가능 {item.lead}초 전"
 
 
+def ready_text(item: CooldownItem) -> str:
+    """투아림 100%로 쿨타임이 바로 끝났을 때 경고 줄."""
+    return f"{item.label} 가능"
+
+
 class CooldownClock:
     def __init__(self, item: CooldownItem) -> None:
         self.item = item
         self.start: float | None = None
         self._onset: float | None = None
         self._warned: float | None = None
+        self._forced = False  # 투아림 100%로 바로 '가능'이 됨(다음 새 걸림 전까지)
 
     def set_item(self, item: CooldownItem) -> None:
         """설정이 바뀌면 지금 세는 것도 새 값(쿨다운·보정)으로 다시 계산한다."""
         self.item = item
-        if self.start is not None:
+        if self.start is not None and not self._forced:
             self.start = self._onset - item.offset
 
     def reset(self) -> None:
         """세던 것을 비운다. 마지막으로 본 걸림은 기억해, 그 걸림으로 다시 세지 않는다(다음 새 걸림부터)."""
         self.start = self._warned = None
+        self._forced = False
+
+    def make_ready(self, now: float) -> bool:
+        """도는 중이면 지금 바로 '가능'으로(남은 시간 0, 미리 알림 없음). 도는 중이었으면 True."""
+        if self.start is None or self.item.cooldown - (now - self.start) <= 0:
+            return False
+        self.start = now - self.item.cooldown
+        self._warned = self.start
+        self._forced = True
+        return True
 
     def observe(self, onset: float | None, now: float) -> CooldownState:
         if onset is not None and onset != self._onset:
             self._onset = onset
             self.start = onset - self.item.offset
             self._warned = None
+            self._forced = False
         if self.start is None:
             return CooldownState("idle", None)
         remaining = self.item.cooldown - (now - self.start)
@@ -172,8 +189,9 @@ class CooldownBoard:
     def __init__(self) -> None:
         self.clocks: dict[str, CooldownClock] = {}
         self._order: list[str] = []
-        self._queue: list[CooldownItem] = []
+        self._queue: list[tuple[CooldownItem, str]] = []
         self._current: tuple[CooldownItem, float] | None = None
+        self.text = ""  # 지금 띄울 경고 문구(warning()이 고른 것)
 
     def set_items(self, items: list[CooldownItem]) -> None:
         """켠 항목만 순서대로. 이미 세던 항목은 시계를 이어 쓴다(이름·값만 바뀜)."""
@@ -187,7 +205,7 @@ class CooldownBoard:
             clocks[item.debuff] = clock
         self.clocks = clocks
         self._order = [item.debuff for item in items]
-        self._queue = [q for q in self._queue if q.debuff in clocks]
+        self._queue = [q for q in self._queue if q[0].debuff in clocks]
 
     @property
     def ids(self) -> list[str]:
@@ -210,8 +228,21 @@ class CooldownBoard:
             rows.append(CooldownRow(clock.item, state))
             if state.warn_now:
                 fresh.append(clock.item)
-                self._queue.append(clock.item)
+                self._queue.append((clock.item, warning_text(clock.item)))
         return rows, fresh
+
+    def make_ready(self, now: float) -> list[CooldownItem]:
+        """투아림 100%: 도는 줄을 모두 '가능'으로, 그 항목의 미리 알림 대기는 지우고 '가능' 경고를 넣는다.
+
+        이미 '가능'이거나 아직 안 걸린 항목은 그대로(알림 없음). 돌려주는 값 = 바로 가능해진 항목.
+        """
+        done = [self.clocks[did].item for did in self._order if self.clocks[did].make_ready(now)]
+        ids = {item.debuff for item in done}
+        self._queue = [q for q in self._queue if q[0].debuff not in ids]
+        if self._current is not None and self._current[0].debuff in ids:
+            self._current = None
+        self._queue[:0] = [(item, ready_text(item)) for item in done]
+        return done
 
     def warning(self, now: float) -> tuple[CooldownItem | None, bool]:
         """지금 띄울 경고(없으면 None), 이번에 막 띄우기 시작했는지(소리용)."""
@@ -220,6 +251,6 @@ class CooldownBoard:
         self._current = None
         if not self._queue:
             return None, False
-        item = self._queue.pop(0)
+        item, self.text = self._queue.pop(0)
         self._current = (item, now + WARN_SHOW_SEC)
         return item, True
