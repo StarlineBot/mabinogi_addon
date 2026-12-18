@@ -1,0 +1,69 @@
+# 알바 탭 코스 고르기 시안(기획, 12-18) — 견본 위젯만(동작 없음).
+# FONTCONFIG_FILE=$PWD/packaging/fonts-ci.conf QT_QPA_PLATFORM=offscreen uv run --frozen python mock.py out.png
+import os, sys
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+from PySide6.QtWidgets import (QApplication, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QGroupBox,
+                               QRadioButton, QButtonGroup, QPushButton)
+app = QApplication([])
+from mabinogi_addon.ui import theme; theme.apply_theme("light")
+from mabinogi_addon.ui.palette import color
+from mabinogi_addon.ui.widgets import FeatureHeader, hint_label
+
+GROUPS = [
+    ("가볍게 — 마을 하나", [
+        ("5회 · 던바튼 아침", "07→12시 · 현실 7분 30초"),
+        ("5회 · 이멘 마하 아침", "07→12시 · 현실 7분 30초"),
+        ("5회 · 던바튼 오후", "12시 넘어 시작 · 현실 8분쯤"),
+        ("9회 · 던바튼 한 바퀴", "07→17시 · 현실 15분"),
+    ]),
+    ("부지런히 — 티르코네일·던바튼", [
+        ("10회 · 빠르게", "07→16시 · 현실 13분 30초"),
+        ("10회 · 여유 있게", "07→17시 · 현실 15분"),
+    ]),
+    ("알바왕 — 여러 마을", [
+        ("15회 · 티르코네일 출발", "여섯 마을 · 등대에서 끝"),
+        ("15회 · 타라 출발", "여섯 마을 · 등대에서 끝"),
+        ("20회 · 일곱 마을", "재료를 미리 챙겨 받자마자 보고"),
+        ("23회 · 여덟 마을", "벨바스트 두 번 · 등대에서 끝"),
+    ]),
+]
+STEPS = [("던바튼", "마누스", "힐러의 집", "09:00"), ("", "에반", "관청", "09:00"), ("", "발터", "잡화점", "09:00"),
+         ("", "스튜어트", "도서관", "11:00 (책 2권↑ 13:00)"), ("", "시몬", "의류점", "12:00"),
+         ("", "글리니스", "식료품점", "14:00"), ("", "아이라", "서점", "15:00"), ("", "크리스텔", "성당", "16:00"),
+         ("", "네리스", "무기점", "17:00")]
+
+w = QWidget(); v = QVBoxLayout(w); v.setContentsMargins(12, 12, 12, 12); v.setSpacing(10)
+v.addWidget(FeatureHeader("알바", "추천 코스를 골라 게임 위에 띄우고, 보고 시각에 맞춰 하나씩 따라가요."))
+body = QHBoxLayout(); body.setSpacing(12)
+left = QVBoxLayout(); left.setSpacing(8)
+group = QButtonGroup(w)
+for title, courses in GROUPS:
+    box = QGroupBox(title); b = QVBoxLayout(box); b.setSpacing(4)
+    for name, detail in courses:
+        r = QHBoxLayout(); rb = QRadioButton(name); group.addButton(rb)
+        if name == "9회 · 던바튼 한 바퀴": rb.setChecked(True)
+        r.addWidget(rb); d = QLabel(detail); d.setStyleSheet(f"color:{color('muted')};"); r.addStretch(); r.addWidget(d)
+        b.addLayout(r)
+    left.addWidget(box)
+left.addStretch()
+right = QGroupBox("9회 · 던바튼 한 바퀴 — 순서"); rv = QVBoxLayout(right); rv.setSpacing(4)
+head = QHBoxLayout()
+for t, wd in (("#", 22), ("NPC", 70), ("알바", 80), ("보고 시작", 0)):
+    l = QLabel(t); l.setStyleSheet(f"color:{color('muted')};")
+    if wd: l.setFixedWidth(wd)
+    head.addWidget(l)
+head.addStretch(); rv.addLayout(head)
+for i, (town, npc, job, rep) in enumerate(STEPS, 1):
+    r = QHBoxLayout()
+    for t, wd in ((str(i), 22), (npc, 70), (job, 80), (rep, 0)):
+        l = QLabel(t)
+        if wd: l.setFixedWidth(wd)
+        r.addWidget(l)
+    r.addStretch(); rv.addLayout(r)
+rv.addWidget(hint_label("└ 알바는 한 번에 하나 — 보고하고 다음을 받아요. 마감은 모두 23:00."))
+row = QHBoxLayout(); row.addStretch(); row.addWidget(QPushButton("게임 위에 띄우기")); rv.addLayout(row)
+rv.addStretch()
+body.addLayout(left, 11); body.addWidget(right, 9)
+v.addLayout(body)
+w.resize(860, 640); w.show(); app.processEvents(); app.processEvents()
+w.grab().save(sys.argv[1])
