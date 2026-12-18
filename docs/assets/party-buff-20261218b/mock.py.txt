@@ -1,0 +1,41 @@
+# 파티원 빠짐 알림 — '줄 안 늘리기' 시안(기획, 12-18). 실제 BuffTab을 띄우고 화면만 바꿔 찍음.
+# FONTCONFIG_FILE=$PWD/packaging/fonts-ci.conf QT_QPA_PLATFORM=offscreen uv run --frozen python mock.py out.png
+import os, sys, tempfile
+from pathlib import Path
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+from PySide6.QtWidgets import QApplication, QLabel
+app = QApplication([])
+from mabinogi_addon import config, feature_access
+config.LOCAL_CONFIG_PATH = Path(tempfile.mkdtemp()) / "config.json"
+config.load_discord_user = lambda: {"id": feature_access.CREATOR_DISCORD_ID, "tier": "creator", "name": "c"}
+from mabinogi_addon.ui import theme; theme.apply_theme("light")
+from mabinogi_addon.ui.buff_tab import BuffTab
+from mabinogi_addon.ui.palette import color
+t = BuffTab()
+a = t.party_alert
+a._grab_fn = lambda: None
+# 1) 공용 줄 없앰
+a.display_box.setVisible(False); a.display_box.setParent(None)
+# 2) 기존 '영역 지정' 상자 상태 줄 바로 아래에 파티 목록 상태 한 줄만
+status = next(l for l in t.findChildren(QLabel) if "지정 안 됨" in l.text() and l.isVisibleTo(t))
+lay = status.parentWidget().layout()
+idx = lay.indexOf(status)
+party = QLabel("● 파티 목록 5명 보는 중  <span style='color:%s'>— 게임 화면 왼쪽 위에서 알아서 찾아요</span>" % color("muted"))
+party.setStyleSheet(f"color:{color('ok')};")
+if idx >= 0:
+    lay.insertWidget(idx + 1, party)
+else:
+    lay.parentWidget().layout().addWidget(party)
+# 3) 버프 상자: 체크 두 개 + 안내만
+from mabinogi_addon.ui import party_buff_alert as pba
+for l in a.item_box.findChildren(QLabel):
+    if "파티 목록에서" in l.text():
+        l.setText("└ 파티 목록에서 있던 버프가 사라지면 화면 가운데에 '2번 · 행진곡 빠짐'처럼 알려요.\n"
+                  "   전장의 서곡과 비바체는 둘 중 하나만 있어도 받은 것으로 봐요. 보스 체력바가 보일 때만 알려요.\n"
+                  "   경고 위치는 위 '위치 잠금'을 풀면 버프 오버레이와 함께 옮길 수 있어요.")
+lst = t.buff_list
+for i in range(lst.count()):
+    if "행진곡" in lst.item(i).text():
+        lst.setCurrentRow(i); break
+t.resize(820, 1000); t.show(); app.processEvents(); app.processEvents()
+t.grab().save(sys.argv[1])
