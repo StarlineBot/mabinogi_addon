@@ -1,0 +1,29 @@
+import json, sys, time, urllib.parse, urllib.request, urllib.error
+sys.path.insert(0, sys.argv[1]); from rewards import R
+cache = {}
+def listings(n):
+    if n in cache: return cache[n]
+    u = "https://open.api.nexon.com/mabinogi/v1/auction/list?" + urllib.parse.urlencode({"item_name": n})
+    try:
+        d = json.load(urllib.request.urlopen(urllib.request.Request(u, headers={"x-nxopen-api-key": "dummy"}), timeout=20))
+        L = sorted((x["auction_price_per_unit"], x.get("item_count") or 1) for x in d.get("auction_item") or [] if x.get("item_display_name") == n)
+    except urllib.error.HTTPError as e:
+        L = None if e.code == 400 else ("ERR", e.code)
+    cache[n] = L; time.sleep(0.25); return L
+out = []
+for shop, label, names, cnt, pt in R:
+    hit = None
+    for n in names:
+        L = listings(n)
+        if isinstance(L, tuple): hit = (n, L); break
+        if L: hit = (n, L); break
+    if not hit or isinstance(hit[1], tuple):
+        out.append((shop, label, cnt, pt, hit[0] if hit else None, None, 0, hit[1] if hit else "매물 없음")); continue
+    n, L = hit; need = cnt; cost = 0
+    for p, q in L:
+        t = min(q, need); cost += p * t; need -= t
+        if not need: break
+    tot = sum(q for _, q in L)
+    out.append((shop, label, cnt, pt, n, cost if not need else None, tot, "" if not need else "매물 모자람"))
+json.dump(out, open(sys.argv[2], "w"), ensure_ascii=False)
+for o in out: print(o)

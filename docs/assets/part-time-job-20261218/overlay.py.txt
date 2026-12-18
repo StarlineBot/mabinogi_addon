@@ -1,0 +1,38 @@
+# 알바 코스 게임 위 표시 시안(기획, 12-18) — 메모 오버레이(MemoOverlay)에 코스를 마크다운 표로 넣어 어두운 배경 위에 찍음.
+# FONTCONFIG_FILE=$PWD/packaging/fonts-ci.conf QT_QPA_PLATFORM=offscreen uv run --frozen python overlay.py out.png
+import os, sys
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+from PySide6.QtCore import QPoint
+from PySide6.QtGui import QColor, QPainter, QPixmap
+from PySide6.QtWidgets import QApplication
+app = QApplication([])
+from mabinogi_addon.ui.memo_overlay import MemoOverlay
+
+COURSES = {
+ "9회 · 던바튼 한 바퀴": [("던바튼", "마누스", "힐러의 집", "09"), ("", "에반", "관청", "09"), ("", "발터", "잡화점", "09"),
+   ("", "스튜어트", "도서관", "11 (책 2권↑ 13)"), ("", "시몬", "의류점", "12"), ("", "글리니스", "식료품점", "14"),
+   ("", "아이라", "서점", "15"), ("", "크리스텔", "성당", "16"), ("", "네리스", "무기점", "17")],
+ "23회 · 여덟 마을": [("타라", "한스", "거리의 화가", "09"), ("던바튼", "발터", "잡화점", "09"), ("", "마누스", "힐러의 집", "09"),
+   ("", "에반", "관청", "09"), ("벨바스트", "몬트", "은행 (받기 14까지)", "10"), ("던바튼", "스튜어트", "도서관", "11"),
+   ("", "시몬", "의류점", "12"), ("티르코네일", "피르아스", "여관", "09"), ("", "퍼거스", "대장간", "13"), ("", "데이안", "근교 양치기", "09"),
+   ("이멘 마하", "네일", "음악상점 (받기 15까지)", "12"), ("", "델", "꽃집 (받기 16까지)", "10"), ("", "레리", "인형 가게", "16"),
+   ("탈틴", "아이바", "연금술사의 집", "14"), ("던바튼", "글리니스", "식료품점", "14"), ("", "아이라", "서점", "15"),
+   ("", "크리스텔", "성당", "16"), ("", "네리스", "무기점", "17"), ("반호르", "숀", "채굴장", "15"),
+   ("타라", "코렌틴", "법황청", "14"), ("", "리리스", "마창대회장", "15"), ("벨바스트", "베리", "주점", "14"), ("카브 항구", "아스콘", "등대", "19")],
+}
+
+def markdown(name, steps):
+    rows = [f"### 알바 · {name}", "", "| # | 마을 | NPC | 알바 | 보고 |", "|---|---|---|---|---|"]
+    rows += [f"| {i} | {t} | {n} | {j} | {r} |" for i, (t, n, j, r) in enumerate(steps, 1)]
+    return "\n".join(rows + ["", "한 번에 하나 · 마감 23:00"])
+
+shots = []
+for name, steps in COURSES.items():
+    o = MemoOverlay(font_size=14); o.resize(420, 200); o.set_markdown(markdown(name, steps)); o.set_locked(True); o.show(); app.processEvents()
+    shots.append(o)
+W = 20 + sum(o.width() + 20 for o in shots); H = 40 + max(o.height() for o in shots)
+canvas = QPixmap(W, H); canvas.fill(QColor("#3b4a3a"))  # 게임 화면 대신 어두운 배경
+p = QPainter(canvas); x = 20
+for o in shots:
+    o.render(p, QPoint(x, 20)); x += o.width() + 20
+p.end(); canvas.save(sys.argv[1])

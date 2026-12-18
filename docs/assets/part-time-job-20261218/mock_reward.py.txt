@@ -1,0 +1,76 @@
+# 알바 탭 + 보상 시세 시안 v2(기획, 12-18) — 표는 다른 화면(던전 비용 등)과 같은 QTableWidget 설정. 값은 12-18 실제 조회.
+# FONTCONFIG_FILE=$PWD/packaging/fonts-ci.conf QT_QPA_PLATFORM=offscreen uv run --frozen python mock_reward.py out.png
+import os, sys
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (QApplication, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QGroupBox, QRadioButton,
+                               QButtonGroup, QPushButton, QTableWidget, QTableWidgetItem, QAbstractItemView, QHeaderView)
+app = QApplication([])
+from mabinogi_addon.ui import theme; theme.apply_theme("light")
+from mabinogi_addon.ui.palette import color
+from mabinogi_addon.ui.widgets import FeatureHeader, hint_label, NEXON_CREDIT, credit_label
+
+GROUPS = [
+    ("가볍게 — 마을 하나", [("5회 · 던바튼 아침", "07→12시 · 7분 30초"), ("5회 · 이멘 마하 아침", "07→12시 · 7분 30초"),
+                         ("5회 · 던바튼 오후", "12시 넘어 · 8분쯤"), ("9회 · 던바튼 한 바퀴", "07→17시 · 15분")]),
+    ("부지런히 — 티르코네일·던바튼", [("10회 · 빠르게", "07→16시 · 13분 30초"), ("10회 · 여유 있게", "07→17시 · 15분")]),
+    ("알바왕 — 여러 마을", [("15회 · 티르코네일 출발", "여섯 마을"), ("15회 · 타라 출발", "여섯 마을"), ("23회 · 여덟 마을", "여덟 마을")]),
+]
+STEPS = [("마누스", "힐러의 집", "09", "마나 300 포션 x10", "121"), ("에반", "관청", "09", "다이아몬드", "50"),
+         ("발터", "잡화점", "09", "양털 x10", "37"), ("스튜어트", "도서관", "11", "힐링 원드", "75"),
+         ("시몬", "의류점", "12", "튼튼한 고리", "120"), ("글리니스", "식료품점", "14", "밀가루", "16"),
+         ("아이라", "서점", "15", "부드러운 양피지 x10", "80"), ("크리스텔", "성당", "16", "축복의 포션 x2", "24"),
+         ("네리스", "무기점", "17", "시세 없음", "")]
+SHOP = [("튼튼한 고리", "1", "400", "120", ""), ("차가운 실", "1", "360", "67", "매물 17개 — 팔면 값이 내려가요"),
+        ("고급 실크", "2", "100", "62", ""), ("고급 옷감", "2", "100", "50", ""), ("매듭끈", "5", "150", "50", ""),
+        ("굵은 실뭉치", "5", "60", "46", ""), ("최고급 실크", "2", "160", "40", ""), ("가는 실뭉치", "5", "60", "24", "")]
+SEL = 4
+
+def table(headers, rows, numeric=(), stretch=None, select=None):
+    t = QTableWidget(len(rows), len(headers))
+    t.verticalHeader().hide()
+    t.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+    t.setAlternatingRowColors(True)
+    t.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+    t.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection if select is not None else QAbstractItemView.SelectionMode.NoSelection)
+    t.setHorizontalHeaderLabels(headers)
+    h = t.horizontalHeader()
+    for c in range(len(headers)):
+        h.setSectionResizeMode(c, QHeaderView.ResizeMode.Stretch if c == stretch else QHeaderView.ResizeMode.ResizeToContents)
+    for r, row in enumerate(rows):
+        for c, text in enumerate(row):
+            it = QTableWidgetItem(text)
+            if c in numeric: it.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+            if text == "시세 없음": it.setForeground(Qt.gray)
+            t.setItem(r, c, it)
+    if select is not None: t.selectRow(select)
+    t.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+    t.setFixedHeight(h.height() + sum(t.rowHeight(i) for i in range(len(rows))) + 4)
+    return t
+
+w = QWidget(); v = QVBoxLayout(w); v.setContentsMargins(12, 12, 12, 12); v.setSpacing(10)
+v.addWidget(FeatureHeader("알바", "추천 코스를 골라 게임 위에 띄우고, 보고 시각에 맞춰 하나씩 따라가요."))
+body = QHBoxLayout(); body.setSpacing(12)
+left = QVBoxLayout(); left.setSpacing(8); group = QButtonGroup(w)
+for title, courses in GROUPS:
+    box = QGroupBox(title); b = QVBoxLayout(box); b.setSpacing(4)
+    for name, detail in courses:
+        r = QHBoxLayout(); rb = QRadioButton(name); group.addButton(rb); rb.setChecked(name.startswith("9회"))
+        d = QLabel(detail); d.setStyleSheet(f"color:{color('muted')};")
+        r.addWidget(rb); r.addStretch(); r.addWidget(d); b.addLayout(r)
+    left.addWidget(box)
+left.addStretch()
+right = QVBoxLayout(); right.setSpacing(6)
+top = QHBoxLayout(); title = QLabel("9회 · 던바튼 한 바퀴"); title.setStyleSheet("font-weight:700;"); top.addWidget(title); top.addStretch()
+top.addWidget(QPushButton("경매장 시세 보기")); top.addWidget(QPushButton("게임 위에 띄우기")); right.addLayout(top)
+right.addWidget(table(["#", "NPC", "알바", "보고", "추천 보상", "pt당 골드"],
+                      [(str(i), *s) for i, s in enumerate(STEPS, 1)], numeric=(0, 3, 5), stretch=4, select=SEL))
+sub = QLabel("의류점(시몬) 보상 — pt당 골드 높은 순"); sub.setStyleSheet("font-weight:700;"); right.addWidget(sub)
+right.addWidget(table(["보상", "개수", "포인트", "pt당 골드", "참고"], SHOP, numeric=(1, 2, 3), stretch=4))
+right.addWidget(hint_label("└ 코스 표에서 줄을 고르면 그 가게 보상을 모두 보여줘요. 경매장 12:41 기준, 1개짜리는 장난 매물을 거른 값."))
+right.addWidget(credit_label(NEXON_CREDIT))
+right.addStretch()
+body.addLayout(left, 9); body.addLayout(right, 12)
+v.addLayout(body)
+w.resize(960, 760); w.show(); app.processEvents(); app.processEvents()
+w.grab().save(sys.argv[1])
