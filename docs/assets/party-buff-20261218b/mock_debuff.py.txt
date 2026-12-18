@@ -1,0 +1,27 @@
+# 디버프 탭 '줄 안 늘리기' 시안(기획, 12-18) — 쿨다운 공용 줄 없애고 '목록 표시'는 쿨다운 알림 상자로, 잠금은 탭 '위치 잠금' 하나로.
+# FONTCONFIG_FILE=$PWD/packaging/fonts-ci.conf QT_QPA_PLATFORM=offscreen uv run --frozen python mock_debuff.py out.png
+import os, sys, tempfile
+from pathlib import Path
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+from PySide6.QtWidgets import QApplication, QLabel
+app = QApplication([])
+from mabinogi_addon import config, feature_access
+config.LOCAL_CONFIG_PATH = Path(tempfile.mkdtemp()) / "config.json"
+config.load_discord_user = lambda: {"id": feature_access.CREATOR_DISCORD_ID, "tier": "creator", "name": "c"}
+from mabinogi_addon.ui import theme; theme.apply_theme("light")
+from mabinogi_addon.ui.widgets import hint_label
+from mabinogi_addon.ui.debuff_tab import DebuffTab
+t = DebuffTab()
+c = t.cooldown
+c.display_box.setVisible(False)
+box = c.item_box.layout()
+c.list_check.setText("다음 붕괴 목록 창 보이기")
+box.insertWidget(box.indexOf(c.sound) + 1, c.list_check)
+c.display_box.setParent(None)
+box.addWidget(hint_label("└ 경고·목록 창 위치는 위 '위치 잠금'을 풀면 디버프 오버레이와 함께 옮길 수 있어요."))
+lst = t.debuff_list
+for i in range(lst.count()):
+    if "붕괴" in lst.item(i).text():
+        lst.setCurrentRow(i); break
+t.resize(820, 1000); t.show(); app.processEvents(); app.processEvents()
+t.grab().save(sys.argv[1])
