@@ -1,0 +1,24 @@
+# 파티원 빠짐 알림 공용 줄 '● 파티 목록 찾는 중' 렌더(사용자 확인용, 12-18)
+# QT_QPA_PLATFORM=offscreen uv run python shot.py out.png
+import os, sys, tempfile
+from pathlib import Path
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+from PySide6.QtWidgets import QApplication
+app = QApplication([])
+from mabinogi_addon import config, feature_access
+config.LOCAL_CONFIG_PATH = Path(tempfile.mkdtemp()) / "config.json"  # 실제 설정을 건드리지 않음
+config.load_discord_user = lambda: {"id": feature_access.CREATOR_DISCORD_ID, "tier": "creator", "name": "c"}
+from mabinogi_addon.ui import theme; theme.apply_theme("light")
+from mabinogi_addon.ui.buff_tab import BuffTab
+t = BuffTab()
+a = t.party_alert
+a._screen_fn = lambda fx, fy: (None, 0, 0)  # 게임 화면 없음 → 찾는 중
+a._grab_fn = lambda: None
+a._tick()
+lst = t.buff_list
+for i in range(lst.count()):
+    if "행진곡" in lst.item(i).text():
+        lst.setCurrentRow(i)
+        break
+t.resize(820, 1060); t.show(); app.processEvents(); app.processEvents()
+t.grab().save(sys.argv[1])
