@@ -195,7 +195,11 @@ def set_creator(monkeypatch, on=True):
     monkeypatch.setattr(config, 'load_discord_user', lambda: user)
 
 
-def alert(window, monkeypatch, *, creator=True, frames=None):
+FOUND = (0, 192, 295, 183)  # image.png에서 찾은 파티 목록 자리
+
+
+def alert(window, monkeypatch, *, creator=True, frames=None, found=False):
+    """found: 파티 목록을 이미 찾은 상태로(게임 화면 찾기는 테스트마다 _screen_fn으로)."""
     w, app = window
     set_creator(monkeypatch, creator)
     a = w.buff_tab.party_alert
@@ -206,7 +210,11 @@ def alert(window, monkeypatch, *, creator=True, frames=None):
         calls.append(1)
         return feed[0]
     a._grab_fn = grab
+    a._screen_fn = lambda fx, fy: (None, 0, 0)  # 기본: 게임 화면 없음
+    w.buff_tab.set_lock_state(True)  # 탭 위치 잠금 = 경고 고정(풀려 있으면 견본만 보임)
     a.login_refresh()
+    if found:
+        a._region, a._found_rows = FOUND, 5
     return w, app, a, feed, calls
 
 
@@ -215,26 +223,24 @@ def select(w, bid):
     tab.buff_list.setCurrentRow(tab._rows().index(bid))
 
 
-def save_region():
-    raw = config._read_local_config()
-    raw["partyBuffAlert"] = {"region": {"x": 0, "y": 192, "w": 295, "h": 183}}
-    config._write_local_config(raw)
-
-
 def test_non_creator_buff_tab_unchanged(window, monkeypatch):
-    save_region()
-    w, app, a, feed, calls = alert(window, monkeypatch, creator=False)
+    w, app, a, feed, calls = alert(window, monkeypatch, creator=False, found=True)
     select(w, MARCH)
     a._tick()
-    assert not a.display_box.isVisibleTo(w.buff_tab) and not a.item_box.isVisibleTo(w.buff_tab)
+    assert not a.item_box.isVisibleTo(w.buff_tab) and not a.status_label.isVisibleTo(w.buff_tab)
     assert calls == [] and not a._warning.isVisible()
 
 
 def test_creator_boxes_defaults_and_save(window, monkeypatch):
     w, app, a, feed, calls = alert(window, monkeypatch)
     select(w, MARCH)
-    assert a.display_box.isVisibleTo(w.buff_tab) and a.item_box.isVisibleTo(w.buff_tab)
-    assert a.count_label.text() == "○ 지정 안 됨" and not a.view_btn.isEnabled()
+    assert a.item_box.isVisibleTo(w.buff_tab) and a.status_label.isVisibleTo(w.buff_tab)
+    assert a.status_label.text() == "○ 파티 목록 안 보임"
+    # 사용자 12-18: 공용 줄·영역 버튼·항목별 잠금/미리보기 없음 — 상태는 '영역 지정' 상태 줄 아래 한 줄
+    for attr in ("display_box", "auto_btn", "pick_btn", "view_btn", "warn_lock", "preview_btn", "count_label"):
+        assert not hasattr(a, attr)
+    assert w.buff_tab.region_section.isAncestorOf(a.status_label)
+    assert "partyBuffAlert" not in config._read_local_config() or "region" not in config._read_local_config()["partyBuffAlert"]
     assert a.on_check.isChecked() and a.sound.isChecked() and a.sound.isEnabled()
     select(w, SHARP)
     assert not a.on_check.isChecked() and not a.sound.isEnabled()
@@ -242,16 +248,15 @@ def test_creator_boxes_defaults_and_save(window, monkeypatch):
     assert config._read_local_config()["partyBuffAlert"]["items"][SHARP] == {"on": True, "sound": True}
     assert w.buff_tab._display_name(SHARP) in [s.label for s in a.watch.slots]
     a._tick()
-    assert calls == []  # 영역이 없으면 판독 안 함
+    assert calls == []  # 목록을 못 찾았으면 판독 안 함
 
 
 def test_live_drop_shows_center_warning(window, monkeypatch, tmp_path):
-    save_region()
     area, rows = party_area()
-    w, app, a, feed, calls = alert(window, monkeypatch, frames=[area])
+    w, app, a, feed, calls = alert(window, monkeypatch, frames=[area], found=True)
     monkeypatch.setattr(a, '_sound_path', lambda: tmp_path / "파티 버프 알림.mp3")  # 파일 없음 → 소리 없이
     a._tick()
-    assert calls and a.count_label.text() == "● 5명" and not a._warning.isVisible()
+    assert calls and a.status_label.text().startswith("● 파티 목록 5명 보는 중") and not a._warning.isVisible()
     feed[0] = erase(area, rows, 2, MARCH)
     a._tick()
     assert not a._warning.isVisible()
@@ -260,26 +265,47 @@ def test_live_drop_shows_center_warning(window, monkeypatch, tmp_path):
     feed[0] = screen()[600:783, 600:895].copy()  # 목록 안 보임
     a._now = lambda: 1e9
     a._tick()
-    assert a.count_label.text() == "● 안 보임" and a.watch.rows == 0
+    assert a.status_label.text() == "○ 파티 목록 안 보임" and a.watch.rows == 0
 
 
-def test_preview_and_paused(window, monkeypatch, tmp_path):
-    w, app, a, feed, calls = alert(window, monkeypatch)
-    monkeypatch.setattr(a, '_sound_path', lambda: tmp_path / "파티 버프 알림.mp3")
-    a._preview()
-    assert a._warning._text == "2번 · 행진곡 빠짐" and a._notifier is None
-    save_region()
+def test_paused_does_not_read(window, monkeypatch):
+    w, app, a, feed, calls = alert(window, monkeypatch, found=True)
     w._paused = True
     a._tick()
     assert calls == []
 
 
+def test_tab_lock_moves_party_warning(window, monkeypatch):
+    """사용자 12-18: 버프 탭 '위치 잠금' 하나로 — 풀면 경고 견본이 나와 옮김, 잠그면 고정."""
+    w, app, a, feed, calls = alert(window, monkeypatch)
+    tab = w.buff_tab
+    tab.set_lock_state(False)
+    assert not a._warning.locked and a._warning.isVisible()
+    tab.set_lock_state(True)
+    assert a._warning.locked and not a._warning.isVisible()
+    set_creator(monkeypatch, False)
+    a.login_refresh()
+    tab.set_lock_state(False)
+    assert a._warning.locked  # 비제작자: 견본 없음
+
+
+def test_sound_on_plays_once(window, monkeypatch, tmp_path):
+    w, app, a, feed, calls = alert(window, monkeypatch)
+    played = []
+    monkeypatch.setattr(a, '_play', lambda *, preview=False: played.append(preview))
+    select(w, MARCH)
+    assert played == []  # 고를 때는 안 울림
+    a.sound.setChecked(False)
+    assert played == []
+    a.sound.setChecked(True)
+    assert played == [True]
+
+
 # ---- 보스 체력바가 보일 때만(사용자 12-17) ----
 
 def boss_alert(window, monkeypatch, tmp_path, boss):
-    save_region()
     area, rows = party_area()
-    w, app, a, feed, calls = alert(window, monkeypatch, frames=[area])
+    w, app, a, feed, calls = alert(window, monkeypatch, frames=[area], found=True)
     monkeypatch.setattr(a, '_sound_path', lambda: tmp_path / "파티 버프 알림.mp3")
     a._boss_fn = lambda: boss[0]
     a._boss_open = False  # 준비 중 첫 틱(보스 영역 없음 = 늘 봄)은 지움
@@ -295,7 +321,7 @@ def test_no_boss_bar_no_matching_no_alert(window, monkeypatch, tmp_path):
     feed[0] = erase(area, rows, 2, MARCH)
     a._tick()
     a._tick()
-    assert calls == [] and not a._warning.isVisible() and a.count_label.text() == "● 보스 체력바 기다림"
+    assert calls == [] and not a._warning.isVisible() and a.status_label.text() == "○ 보스 체력바 기다림"
     assert a.wants_boss_presence()
 
 
@@ -348,7 +374,7 @@ def test_no_boss_region_always_reads(window, monkeypatch, tmp_path):
     boss = [(False, None)]
     a, feed, calls, area, rows = boss_alert(window, monkeypatch, tmp_path, boss)
     a._tick()
-    assert calls and a.count_label.text() == "● 5명"
+    assert calls and a.status_label.text().startswith("● 파티 목록 5명 보는 중")
 
 
 def test_game_inactive_keeps_last_boss_state(window, monkeypatch, tmp_path):
@@ -369,8 +395,7 @@ def test_game_inactive_keeps_last_boss_state(window, monkeypatch, tmp_path):
 
 
 def test_presence_consumer_asks_when_party_alert_on(window, monkeypatch):
-    save_region()
-    w, app, a, feed, calls = alert(window, monkeypatch)
+    w, app, a, feed, calls = alert(window, monkeypatch, found=True)
     assert w.boss_tab._presence_wanted()
     set_creator(monkeypatch, False)
     a.login_refresh()
@@ -433,3 +458,117 @@ def test_pair_slot_uses_only_tracked_one(window, monkeypatch):
     tab.display_check.setChecked(False)
     assert OVERTURE not in watched(a) and VIVACE in watched(a)
     assert [s.buffs for s in a.watch.slots if VIVACE in s.buffs] == [frozenset({VIVACE})]
+
+
+# ---- 늘 스스로 찾기(사용자 12-18 — 영역 지정 없음, 게임 화면 왼쪽 위) ----
+
+BIG = {"스크린샷 2026-12-17 224200.png": 2,  # 2560×1440, 펫 줄('P …')이 끼어 줄 간격 44 — 두 줄 다 행진곡
+       "스크린샷 2026-12-17 231000.png": 1}  # 줄 간격 22 — 행진곡은 1번 줄에만
+
+
+def screen_alert(window, monkeypatch, shot, now):
+    """게임 화면(왼쪽 위 부분)과 파티 목록 캡처를 같은 스크린샷으로 흉내."""
+    w, app, a, feed, calls = alert(window, monkeypatch)
+    frame = [shot]
+    scans = []
+
+    def screen(fx, fy):
+        scans.append(1)
+        h, wd = frame[0].shape[:2]
+        return frame[0][:int(h * fy), :int(wd * fx)].copy(), 0, 0
+
+    def grab():
+        calls.append(1)
+        x, y, wd, h = a._region
+        return frame[0][y:y + h, x:x + wd].copy()
+    a._screen_fn, a._grab_fn = screen, grab
+    a._now = lambda: now[0]
+    a._last_scan = float("-inf")
+    return w, app, a, frame, scans, calls
+
+
+@pytest.mark.parametrize("name", list(BIG))
+def test_finds_party_list_itself_and_alerts(window, monkeypatch, name):
+    shot = image_io.imread(DATA / name)
+    now = [100.0]
+    w, app, a, frame, scans, calls = screen_alert(window, monkeypatch, shot, now)
+    a._tick()
+    assert scans == [1] and a._region is not None and a._region[:2] == (0, 161)
+    assert a.watch.rows == 2 and a.status_label.text().startswith("● 파티 목록 2명 보는 중")
+    assert "partyBuffAlert" not in config._read_local_config() or "region" not in config._read_local_config()["partyBuffAlert"]
+    row = BIG[name]
+    x, y, wd, h = a._region
+    _, rows = pb.find_party_list(shot[:720, :853])
+    missing = shot.copy()
+    missing[y:y + h, x:x + wd] = erase(shot[y:y + h, x:x + wd], rows, row, MARCH)
+    frame[0] = missing
+    for t in (100.25, 100.5):
+        now[0] = t
+        a._tick()
+    assert a._warning.isVisible() and a._warning._text == f"{row}번 · 행진곡 빠짐"
+
+
+def test_not_found_retries_every_two_seconds_and_no_read(window, monkeypatch):
+    now = [100.0]
+    w, app, a, frame, scans, calls = screen_alert(window, monkeypatch, np.zeros((1440, 2560, 3), np.uint8), now)
+    a._tick()
+    now[0] = 101.0
+    a._tick()
+    assert scans == [1] and a._region is None and calls == [] and a.status_label.text() == "○ 파티 목록 안 보임"
+    now[0] = 102.1
+    a._tick()
+    assert scans == [1, 1]
+
+
+def test_list_gone_or_rows_changed_finds_again(window, monkeypatch):
+    shot = image_io.imread(DATA / "스크린샷 2026-12-17 231000.png")
+    now = [100.0]
+    w, app, a, frame, scans, calls = screen_alert(window, monkeypatch, shot, now)
+    a._tick()
+    first = a._region
+    # 창이 옮겨진 것처럼 목록이 아래로 300px(먼저 찾은 자리를 벗어남)
+    moved = np.zeros_like(shot)
+    moved[300:] = shot[:-300]
+    frame[0] = moved
+    now[0] = 103.0
+    a._tick()
+    assert a._region == (first[0], first[1] + 300, first[2], first[3])
+    # 목록을 닫음 → 다시 찾아도 없으면 자리 그대로
+    frame[0] = np.zeros_like(shot)
+    now[0] = 106.0
+    a._tick()
+    assert a._region == (first[0], first[1] + 300, first[2], first[3]) and a.watch.rows == 0
+
+
+def test_no_scan_without_on_items_or_for_non_creator(window, monkeypatch):
+    shot = image_io.imread(DATA / "스크린샷 2026-12-17 231000.png")
+    now = [100.0]
+    set_creator(monkeypatch, False)
+    w, app, a, frame, scans, calls = screen_alert(window, monkeypatch, shot, now)
+    set_creator(monkeypatch, False)
+    a.login_refresh()
+    assert scans == [] and not a.status_label.isVisibleTo(w.buff_tab)
+    set_creator(monkeypatch, True)
+    a.login_refresh()
+    assert scans == [1]
+    raw = config._read_local_config()
+    raw["partyBuffAlert"] = {"items": {b: {"on": False, "sound": True} for b in (OVERTURE, VIVACE, MARCH, SHARP)}}
+    config._write_local_config(raw)
+    a.refresh_items()
+    scans.clear()
+    a._last_scan = float("-inf")
+    a._region = None
+    a._tick()
+    assert scans == [] and not a.status_label.isVisibleTo(w.buff_tab)
+
+
+def test_find_speed():
+    import time
+    cv2.setNumThreads(1)
+    part = image_io.imread(DATA / "스크린샷 2026-12-17 224200.png")[:720, :853]
+    times = []
+    for _ in range(5):
+        t0 = time.perf_counter()
+        assert pb.find_party_list(part) is not None
+        times.append(time.perf_counter() - t0)
+    assert min(times) < 0.05

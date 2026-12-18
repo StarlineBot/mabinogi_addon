@@ -762,6 +762,19 @@
         "tests/test_buff_favorites_ui.py"
       ],
       "reason": "파티원 빠짐 알림 12-17(제작자 전용) — 버프 트래커 안: 파티 목록 체크 표시로 줄 찾기·줄마다 버프 아이콘(전장/비바체 한 칸·행진곡)·있던 버프 2회 연속 없으면 가운데 경고·소리 '파티 버프 알림.mp3'(없으면 조용히) · 공용 줄(공통 설정 아래·목록 위)·버프 설정 맨 아래 상자"
+    },
+    "src/mabinogi_addon/ui/region_section.py": {
+      "tests": [
+        "tests/test_party_buff_alert.py",
+        "tests/test_tracker_top_width.py"
+      ],
+      "reason": "영역 지정 줄 아래 추가 상태 줄(파티원 빠짐 '파티 목록 N명 보는 중', 기획 12-18)"
+    },
+    "src/mabinogi_addon/ui/screen_grab.py": {
+      "tests": [
+        "tests/test_party_buff_alert.py"
+      ],
+      "reason": "게임 창 왼쪽 위 일부만 캡처(grab_game_part — 파티 목록 스스로 찾기, 기획 12-18)"
     }
   }
 }

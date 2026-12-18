@@ -1,7 +1,8 @@
 """디버프 트래커 안 '쿨다운 알림' — 제작자 전용(docs/collapse-cooldown-spec.md 12-17 개편).
 
 디버프 엔진이 이미 읽는 보스 디버프 줄에서 '새로 걸린' 순간부터 항목별 쿨다운을 센다(누가 썼든, 마지막 걸림 기준).
-화면: 목록 위 공용 줄 '쿨다운 표시'(목록 창·경고 창 잠금, 미리보기), 항목 설정의 '쿨다운 알림' 상자.
+화면(사용자 12-18 — 공용 줄 0개): 항목 설정의 '쿨다운 알림' 상자(값·소리·목록 창 보이기 + 안내),
+창 위치는 디버프 탭 '위치 잠금' 하나로(풀면 목록·경고 견본이 같이 나옴).
 창: 쿨다운 목록 하나(아이콘·이름·남은 시간/가능), 쿨다운 경고 하나(먼저 온 것부터 차례로).
 일반 사용자에게는 상자·창·감지 모두 없다.
 """
@@ -12,13 +13,12 @@ import time
 
 from PySide6.QtCore import QObject, QSignalBlocker, QTimer, Qt, Signal
 from PySide6.QtGui import QPixmap
-from PySide6.QtWidgets import QGroupBox, QHBoxLayout, QPushButton, QVBoxLayout
+from PySide6.QtWidgets import QGroupBox, QHBoxLayout, QVBoxLayout
 
 from .. import config, feature_access
 from ..feature_access import Recheck
 from ..tracker.debuff_cooldown import (COLLAPSE, COOLDOWN_RANGE, COOLDOWN_TARGETS, LEAD_RANGE, OFFSET_RANGE, CooldownBoard,
                                        default_item, load_item, migrate, warning_text)
-from .settings_layout import set_lock_text
 from .widgets import SuffixSpinBox, checkbox, hint_label
 
 CONFIG_KEY = "debuffCooldown"
@@ -87,27 +87,7 @@ class DebuffCooldown(QObject):
             if ok:
                 overlay.move(pos['x'], pos['y'])
 
-        from .settings_layout import lock_button, name_label
-        # 목록 위 공용 줄(시안 디버프탭_시안.png)
-        self.display_box = QGroupBox('쿨다운 표시 (모든 추적 항목 공용)')
-        row = QHBoxLayout(self.display_box)
-        names = ('쿨다운 목록', '쿨다운 경고')
-        self.list_lock = lock_button(True)
-        self.warn_lock = lock_button(True)
-        for name, button, overlay in ((names[0], self.list_lock, self._list), (names[1], self.warn_lock, self._warning)):
-            row.addWidget(name_label(name, names))
-            button.clicked.connect(lambda _=False, o=overlay, b=button: self._toggle_lock(o, b))
-            row.addWidget(button)
-        self.preview_alert = QPushButton('알림 미리보기')
-        self.preview_alert.clicked.connect(self._preview)
-        row.addWidget(self.preview_alert)
-        # 목록 창을 띄울지 따로(사용자 12-17) — 꺼도 세기·가운데 경고·소리는 그대로
-        self.list_check = checkbox('목록 표시')
-        self.list_check.setChecked(section.get('listVisible') is not False)
-        self.list_check.toggled.connect(self._save_list_visible)
-        row.addWidget(self.list_check)
-        row.addStretch()
-
+        from .settings_layout import name_label
         # 항목 설정 '쿨다운 알림' 상자('표시' 상자 아래)
         self.item_box = QGroupBox('쿨다운 알림')
         box = QVBoxLayout(self.item_box)
@@ -137,8 +117,16 @@ class DebuffCooldown(QObject):
             line.addStretch()
             box.addLayout(line)
         self.sound = checkbox('소리 알림')
-        self.sound.toggled.connect(self._save_item)
+        self.sound.toggled.connect(self._on_sound_toggled)
         box.addWidget(self.sound)
+        # 목록 창을 띄울지 따로(사용자 12-17) — 꺼도 세기·가운데 경고·소리는 그대로
+        self.list_check = checkbox('다음 붕괴 목록 창 보이기')
+        self.list_check.setChecked(section.get('listVisible') is not False)
+        self.list_check.toggled.connect(self._save_list_visible)
+        box.addWidget(self.list_check)
+        box.addWidget(hint_label("└ 경고·목록 창 위치는 위 '위치 잠금'을 풀면 디버프 오버레이와 함께 옮길 수 있어요."))
+        self._tab_locked = tab.lock_btn.isChecked()
+        tab.lock_toggled.connect(self.set_tab_locked)
 
         self.refresh_items()
         self._timer = QTimer(self)
@@ -194,6 +182,8 @@ class DebuffCooldown(QObject):
         self.board.set_items([item for item in items if item.on])
         self._icons.clear()
         self._list.set_sample_rows(self._sample_rows())
+        if self._last_access is not None:
+            self._apply_window_lock()
 
     def select(self, did):
         """고른 디버프 — 쿨다운 알림 대상(붕괴의 파동)일 때만 상자를 보임(사용자 12-17)."""
@@ -282,8 +272,8 @@ class DebuffCooldown(QObject):
         allowed = self._allowed()
         if allowed != self._last_access:
             self._last_access = allowed
-            self.display_box.setVisible(allowed)
             self.item_box.setVisible(allowed and self._current is not None)
+            self._apply_window_lock()
             self.access_changed.emit(allowed)
             if allowed:
                 self.items_changed.emit()
@@ -320,13 +310,24 @@ class DebuffCooldown(QObject):
             self._warning.move(area.x() + (area.width() - self._warning.width()) // 2,
                                area.y() + area.height() * 2 // 5)
 
-    def _toggle_lock(self, overlay, button):
-        if not self._allowed():
-            return
-        self._place()
-        overlay.set_locked(not overlay.locked)
-        button.setChecked(overlay.locked)
-        set_lock_text(button, overlay.locked)
+    def set_tab_locked(self, locked):
+        """디버프 탭 '위치 잠금' 하나로 쿨다운 목록·경고 창도(사용자 12-18): 풀면 견본이 나와 끌어 옮김, 잠그면 같이 고정."""
+        self._tab_locked = bool(locked)
+        self._apply_window_lock()
+
+    def _apply_window_lock(self):
+        locked = self._tab_locked or not (self._last_access and self.board.ids)
+        if locked != self._warning.locked:
+            if not locked:
+                self._place()
+            self._list.set_sample_rows(self._sample_rows())
+            for overlay in (self._list, self._warning):
+                overlay.set_locked(locked)
+
+    def _on_sound_toggled(self, on):
+        self._save_item()
+        if on:  # 소리 미리듣기 — 켜는 순간 한 번(파일 있을 때)
+            self._play(preview=True)
 
     def _hide_live(self):
         previewing = self._now() < self._preview_until
@@ -336,25 +337,6 @@ class DebuffCooldown(QObject):
             if overlay.locked and not (overlay is self._warning and previewing):
                 overlay._timer.stop()
                 overlay.hide()
-
-    def _preview_item(self):
-        section = read_section()
-        did = self._current if self._current is not None else COLLAPSE
-        item = load_item(section, did, self._label(did))
-        if not item.on and self.board.ids:
-            did = self.board.ids[0]
-            item = load_item(section, did, self._label(did))
-        return item
-
-    def _preview(self):
-        if not self._allowed() or getattr(self._tab.window(), '_paused', False):
-            return
-        self._place()
-        self._preview_until = self._now() + 2.5
-        item = self._preview_item()
-        self._warning.show_message(warning_text(item), 2500)
-        if item.sound:
-            self._play(preview=True)
 
     # ---- 소리 ----
     def _sound_path(self):
