@@ -1,0 +1,9 @@
+import json, sys, collections
+out = json.load(open(sys.argv[1]))
+by = collections.OrderedDict()
+for shop, label, cnt, pt, n, cost, tot, note in out:
+    by.setdefault(shop, []).append((label, cnt, pt, cost, tot, note))
+for shop, items in by.items():
+    rows = sorted(items, key=lambda r: -(r[3] / r[2]) if r[3] else 0)
+    s = " / ".join(f"{l} x{c}({p}pt) {round(co/p)}" if co else f"{l}({p}pt) -" for l, c, p, co, t, no in rows)
+    print(f"{shop}: {s}")
