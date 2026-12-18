@@ -1,0 +1,57 @@
+# 알바 탭·게임 위 표시 구현 렌더(DEV 12-18). 시세는 기획 12-18 조회 결과(보상시세_20261218.txt)로 만든 가짜 경매장.
+# FONTCONFIG_FILE=$PWD/packaging/fonts-ci.conf QT_QPA_PLATFORM=offscreen uv run --frozen python ptj_shot.py <out_dir>
+import os, re, sys, tempfile, time
+from pathlib import Path
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+from PySide6.QtCore import QPoint
+from PySide6.QtGui import QColor, QPainter, QPixmap
+from PySide6.QtWidgets import QApplication
+app = QApplication([])
+from mabinogi_addon import config
+config.LOCAL_CONFIG_PATH = Path(tempfile.mkdtemp()) / "config.json"
+config.get_nexon_api_key = lambda: "dummy"
+from mabinogi_addon.ui import theme; theme.apply_theme("light")
+from mabinogi_addon import part_time_jobs as jobs
+from mabinogi_addon.ui.part_time_tab import PartTimeTab
+out = Path(sys.argv[1])
+gold = {}  # (가게, 표 이름) → pt당 골드
+for line in (Path(__file__).parent / "보상시세_20261218.txt").read_text(encoding="utf-8").splitlines():
+    shop, rest = line.split(": ", 1)
+    for part in rest.split(" / "):
+        m = re.match(r"(.+?)(?: x\d+)?\((\d+)pt\) (\S+)$", part)
+        if m and m.group(3) != "-":
+            gold[(shop, m.group(1))] = int(m.group(3))
+STOCK = {"차가운 실": 17, "팔리아스의 조각": 73, "캠프 키트": 16}
+by_name = {}
+for r in jobs.REWARDS:
+    g = gold.get((r.shop, r.label))
+    if g and r.names:
+        by_name.setdefault(r.names[0], (g * r.points / r.count, STOCK.get(r.names[0], 1000)))
+def factory(key, deadline):
+    def fetch(name):
+        if name not in by_name:
+            raise jobs.NotListed(name)
+        unit, count = by_name[name]
+        return [{"item_display_name": name, "auction_price_per_unit": max(1, round(unit)), "item_count": count}]
+    return fetch
+t = PartTimeTab(fetch_factory=factory, now=lambda: time.mktime((2026, 12, 18, 12, 41, 0, 0, 0, -1)))
+t.request_prices()
+while t._pending is not None:
+    t._receive(); time.sleep(0.01)
+t.course_table.selectRow(4)
+t.resize(960, 760); t.show(); app.processEvents(); app.processEvents()
+t.grab().save(str(out / "구현_알바탭.png"))
+t.show_btn.setChecked(True); app.processEvents()
+t.grab().save(str(out / "구현_알바탭_띄움.png"))
+from mabinogi_addon.ui.memo_overlay import MemoOverlay
+shots = []
+for name in ("9회 · 던바튼 한 바퀴", "23회 · 여덟 마을"):
+    o = MemoOverlay(font_size=14); from mabinogi_addon.ui.part_time_tab import OVERLAY_WIDTH; o.resize(OVERLAY_WIDTH, 200); o.set_markdown(jobs.overlay_markdown(jobs.COURSES[name]))
+    o.set_locked(True); o.show(); app.processEvents(); shots.append(o)
+W = 20 + sum(o.width() + 20 for o in shots); H = 40 + max(o.height() for o in shots)
+canvas = QPixmap(W, H); canvas.fill(QColor("#3b4a3a"))
+p = QPainter(canvas); x = 20
+for o in shots:
+    o.render(p, QPoint(x, 20)); x += o.width() + 20
+p.end(); canvas.save(str(out / "구현_게임위.png"))
+t.shutdown()
