@@ -2426,3 +2426,35 @@ def save_character(path: Path = LOCAL_CONFIG_PATH, **fields) -> None:
     sec.update(fields)
     data["character"] = sec
     _write_local_config(data, path)
+
+
+def load_part_time_job(path: Path = LOCAL_CONFIG_PATH) -> dict:
+    """알바 탭(docs/part-time-job-helper-spec.md 12-18, 제작자 전용): {course, overlay{show, locked, fontSize, pos{x,y,w}|None}}."""
+    sec = _read_local_config(path).get("partTimeJob")
+    sec = sec if isinstance(sec, dict) else {}
+    ov = sec.get("overlay")
+    ov = ov if isinstance(ov, dict) else {}
+    pos = ov.get("pos")
+    pos = ({k: int(pos[k]) for k in ("x", "y", "w")}
+           if isinstance(pos, dict) and all(type(pos.get(k)) is int for k in ("x", "y", "w")) else None)
+    font = ov.get("fontSize")
+    course = sec.get("course")
+    return {"course": course if isinstance(course, str) else None,
+            "overlay": {"show": ov.get("show") is True, "locked": ov.get("locked") is not False,
+                        "fontSize": max(8, min(48, font)) if type(font) is int else 14, "pos": pos}}
+
+
+def save_part_time_job(*, course: str | None = None, overlay: dict | None = None,
+                       path: Path = LOCAL_CONFIG_PATH) -> None:
+    cfg = _read_local_config(path)
+    sec = cfg.get("partTimeJob")
+    sec = dict(sec) if isinstance(sec, dict) else {}
+    if course is not None:
+        sec["course"] = course
+    if overlay is not None:
+        ov = sec.get("overlay")
+        ov = dict(ov) if isinstance(ov, dict) else {}
+        ov.update(overlay)
+        sec["overlay"] = ov
+    cfg["partTimeJob"] = sec
+    _write_local_config(cfg, path)

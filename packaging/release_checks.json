@@ -59,7 +59,8 @@
     "tests/test_screen_polish.py",
     "tests/test_buff_hidden_kept.py",
     "tests/test_buff_opacity_reorder.py",
-    "tests/test_buff_favorites_ui.py"
+    "tests/test_buff_favorites_ui.py",
+    "tests/test_part_time_jobs.py"
   ],
   "coverage": {
     "src/mabinogi_addon/character/affinity.py": {
@@ -169,9 +170,10 @@
         "tests/test_card_menu.py",
         "tests/test_character.py",
         "tests/test_erinn_alarm.py",
-        "tests/test_erinn_time.py"
+        "tests/test_erinn_time.py",
+        "tests/test_part_time_jobs.py"
       ],
-      "reason": "testBackup — 시험 전 호감도·옷 저장(껐다 켜도 되돌리기) · 없앤 목소리 팩(자연스러운 남성) 저장값 → 기본(빈 값) 한 번 옮김(12-07) · 제작자 전용 에린 알람·에린 시각 표시·보정(alarm-spec 6절, 12-12) · 에린 기본 보정 0초·밤 19~7·저장 보정 한 번 0(12-12)"
+      "reason": "testBackup — 시험 전 호감도·옷 저장(껐다 켜도 되돌리기) · 없앤 목소리 팩(자연스러운 남성) 저장값 → 기본(빈 값) 한 번 옮김(12-07) · 제작자 전용 에린 알람·에린 시각 표시·보정(alarm-spec 6절, 12-12) · 에린 기본 보정 0초·밤 19~7·저장 보정 한 번 0(12-12) · 알바 탭 설정 partTimeJob(코스·게임 위 표시, 12-18)"
     },
     "src/mabinogi_addon/ui/quest_marks.py": {
       "tests": [
@@ -265,9 +267,10 @@
         "tests/test_card_menu.py",
         "tests/test_erinn_alarm.py",
         "tests/test_debuff_cooldown.py",
-        "tests/test_party_buff_alert.py"
+        "tests/test_party_buff_alert.py",
+        "tests/test_part_time_jobs.py"
       ],
-      "reason": "탭 → 펫 연결(quest_handler·memory_handler·companion_check) · 제작자 전용 에린 알람·에린 시각 표시·보정(alarm-spec 6절, 12-12) · 에린 알람 모두 공개(12-12) · 붕괴의 파동 쿨다운 알림(제작자 전용, 12-16) — 새로 걸린 순간부터 셈·보정·미리 알림·소리 파일 없으면 조용히·비제작자 탭·탐지 없음 · 쿨다운 알림 12-17 개편 — 디버프 트래커 안(제작자 전용): 항목별 쿨다운 추적·공용 목록/경고 창·0.74.0 설정 옮기기·공용 소리 '쿨다운 알림.mp3'·보스 패턴 알림 탭 없앰 · 파티원 빠짐 알림 12-17(제작자 전용) — 버프 트래커 안: 파티 목록 체크 표시로 줄 찾기·줄마다 버프 아이콘(전장/비바체 한 칸·행진곡)·있던 버프 2회 연속 없으면 가운데 경고·소리 '파티 버프 알림.mp3'(없으면 조용히)"
+      "reason": "탭 → 펫 연결(quest_handler·memory_handler·companion_check) · 제작자 전용 에린 알람·에린 시각 표시·보정(alarm-spec 6절, 12-12) · 에린 알람 모두 공개(12-12) · 붕괴의 파동 쿨다운 알림(제작자 전용, 12-16) — 새로 걸린 순간부터 셈·보정·미리 알림·소리 파일 없으면 조용히·비제작자 탭·탐지 없음 · 쿨다운 알림 12-17 개편 — 디버프 트래커 안(제작자 전용): 항목별 쿨다운 추적·공용 목록/경고 창·0.74.0 설정 옮기기·공용 소리 '쿨다운 알림.mp3'·보스 패턴 알림 탭 없앰 · 파티원 빠짐 알림 12-17(제작자 전용) — 버프 트래커 안: 파티 목록 체크 표시로 줄 찾기·줄마다 버프 아이콘(전장/비바체 한 칸·행진곡)·있던 버프 2회 연속 없으면 가운데 경고·소리 '파티 버프 알림.mp3'(없으면 조용히) · 편의기능 '알바' 탭(알람 뒤, 제작자 전용, 12-18)"
     },
     "src/mabinogi_addon/assets/characters/다래/lines.json": {
       "tests": [
@@ -762,6 +765,31 @@
         "tests/test_buff_favorites_ui.py"
       ],
       "reason": "파티원 빠짐 알림 12-17(제작자 전용) — 버프 트래커 안: 파티 목록 체크 표시로 줄 찾기·줄마다 버프 아이콘(전장/비바체 한 칸·행진곡)·있던 버프 2회 연속 없으면 가운데 경고·소리 '파티 버프 알림.mp3'(없으면 조용히) · 공용 줄(공통 설정 아래·목록 위)·버프 설정 맨 아래 상자"
+    },
+    "src/mabinogi_addon/ui/region_section.py": {
+      "tests": [
+        "tests/test_party_buff_alert.py",
+        "tests/test_tracker_top_width.py"
+      ],
+      "reason": "영역 지정 줄 아래 추가 상태 줄(파티원 빠짐 '파티 목록 N명 보는 중', 기획 12-18)"
+    },
+    "src/mabinogi_addon/ui/screen_grab.py": {
+      "tests": [
+        "tests/test_party_buff_alert.py"
+      ],
+      "reason": "게임 창 왼쪽 위 일부만 캡처(grab_game_part — 파티 목록 스스로 찾기, 기획 12-18)"
+    },
+    "src/mabinogi_addon/part_time_jobs.py": {
+      "tests": [
+        "tests/test_part_time_jobs.py"
+      ],
+      "reason": "알바 도우미 코스·NPC 시간표·교환표·보상 시세 계산(part-time-job-helper-spec 12-18, 제작자 전용)"
+    },
+    "src/mabinogi_addon/ui/part_time_tab.py": {
+      "tests": [
+        "tests/test_part_time_jobs.py"
+      ],
+      "reason": "편의기능 '알바' 탭·게임 위 표시·경매장 시세 보기(12-18, 제작자 전용)"
     }
   }
 }

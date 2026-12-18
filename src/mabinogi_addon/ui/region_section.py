@@ -192,9 +192,24 @@ class RegionSection(QWidget):
         self.toggle.toggled.connect(self._toggled)
         self.set_registered(False)
 
+    def add_extra_status(self, label: QWidget) -> None:
+        """다른 기능의 상태 한 줄(파티원 빠짐 알림 등, 사용자 12-18 '공용 줄 대신 기존 상태 줄 아래') —
+        지정 전에는 '영역 지정' 상자의 '아직 지정 안 됨' 줄 아래, 지정 후에는 머리 상태 줄 아래."""
+        self._extras = [*self.__dict__.get("_extras", []), label]
+        self._place_extras()
+
+    def _place_extras(self) -> None:
+        layout = self.layout()
+        for i, label in enumerate(self.__dict__.get("_extras", [])):
+            if self.registered:
+                layout.insertWidget((1 if self.header else 0) + i, label)
+            else:
+                self._box_layout.insertWidget(1 + i, label)
+
     def set_registered(self, registered: bool, *, just_set: bool = False) -> None:
         """영역 지정 여부 반영. just_set: 방금 지정을 마침 → 이번엔 펼쳐 두고 탭을 다시 열 때 접는다."""
         self.registered = bool(registered)
+        self._place_extras()
         target = self._fold_layout if registered else self._box_layout
         if self.body.parentWidget() is not (self.fold if registered else self.box):
             target.addWidget(self.body)

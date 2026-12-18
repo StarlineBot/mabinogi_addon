@@ -227,3 +227,31 @@ def _warn_no_game_window() -> None:
         )
     except Exception:  # noqa: BLE001 — 안내 실패는 무시
         pass
+
+
+def grab_game_part(fx: float, fy: float) -> tuple[np.ndarray | None, int, int]:
+    """게임 창 왼쪽 위 부분(너비 fx·높이 fy 비율)만 조용히 캡처 → (이미지, left, top) 물리 픽셀.
+
+    앱 창을 숨기지 않고 진단도 남기지 않는 주기적 찾기용 — 파티원 빠짐 알림 파티 목록 찾기(사용자 12-18).
+    게임 창을 못 찾으면 (None, 0, 0)(엉뚱한 화면을 훑지 않게 데스크톱으로 폴백하지 않음)."""
+    try:
+        from .. import config
+        from ..system import dwm_thumbnail
+        from ..system.window_watcher import DEFAULT_GAME_TITLES
+
+        hwnd = dwm_thumbnail.find_game_window(config.load_game_exe(), DEFAULT_GAME_TITLES)
+        rect = dwm_thumbnail.window_rect(hwnd) if hwnd else None
+    except Exception:  # noqa: BLE001 — Windows 전용/pywin32 없음
+        return None, 0, 0
+    if not rect:
+        return None, 0, 0
+    left, top, right, bottom = rect
+    w, h = int((right - left) * fx), int((bottom - top) * fy)
+    if w <= 0 or h <= 0:
+        return None, 0, 0
+    try:
+        shot = _mss().grab({"left": left, "top": top, "width": w, "height": h})
+        img = np.frombuffer(shot.bgra, np.uint8).reshape(shot.height, shot.width, 4)
+        return np.ascontiguousarray(img[:, :, :3]), int(left), int(top)
+    except Exception:  # noqa: BLE001
+        return None, 0, 0

@@ -262,6 +262,7 @@ def controller(window, monkeypatch, *, creator=True):
     w, app = window
     set_creator(monkeypatch, creator)
     c = w.debuff_tab.cooldown
+    w.debuff_tab.set_lock_state(True)  # 탭 '위치 잠금' 풀림이면 경고·목록 창이 견본을 보이므로 잠근 채로
     c.login_refresh()
     fake = FakeEngine()
     now = [1000.0]
@@ -292,7 +293,7 @@ def test_non_creator_debuff_tab_unchanged(window, monkeypatch):
     w, app, c, fake, now = controller(window, monkeypatch, creator=False)
     fake.values[COLLAPSE] = 1000.0
     c._tick()
-    assert not c.display_box.isVisibleTo(w.debuff_tab) and not c.item_box.isVisibleTo(w.debuff_tab)
+    assert not c.item_box.isVisibleTo(w.debuff_tab)
     assert fake.calls == 0 and not c._list.isVisible() and not c._warning.isVisible()
     assert w._debuff_cooldown_ids() == []
 
@@ -302,7 +303,8 @@ def test_creator_boxes_and_collapse_defaults(window, monkeypatch):
     w._open_setup_feature('debuff')
     app.processEvents()
     select(w, COLLAPSE)
-    assert c.display_box.isVisible() and c.item_box.isVisible()
+    assert c.item_box.isVisible() and not hasattr(c, 'display_box')
+    assert c.list_check.text() == '다음 붕괴 목록 창 보이기' and c.item_box.isAncestorOf(c.list_check)
     assert c.on_check.isChecked() and (c.cooldown_spin.value(), c.lead_spin.value(), c.offset_spin.value()) == (180, 10, 0)
     assert w._debuff_cooldown_ids() == [COLLAPSE]
 
@@ -381,9 +383,8 @@ def test_missing_sound_file_is_silent(window, monkeypatch, tmp_path):
     w, app, c, fake, now = controller(window, monkeypatch)
     monkeypatch.setattr(c, '_sound_path', lambda: tmp_path / "쿨다운 알림.mp3")
     select(w, COLLAPSE)
-    c.sound.setChecked(True)
-    c._preview()
-    assert c._warning._text == "붕괴의 파동 가능 10초 전" and c._notifier is None
+    c.sound.setChecked(True)  # 켤 때 한 번 들려 주기 — 파일이 없으면 조용히
+    assert c._notifier is None
     fake.values[COLLAPSE] = 1000.0
     now[0] = 1171.0
     c._tick()
@@ -514,3 +515,36 @@ def test_non_creator_does_not_want_boss_presence(window, monkeypatch):
     w, app, c, fake, now = controller(window, monkeypatch, creator=False)
     c._tick()
     assert not c.wants_boss_presence()
+
+
+def test_tab_lock_moves_list_and_warning(window, monkeypatch):
+    """기획 12-18: 공용 줄 없음 — 디버프 탭 '위치 잠금'을 풀면 경고·목록 창이 견본으로 떠서 옮길 수 있음."""
+    w, app, c, fake, now = controller(window, monkeypatch)
+    tab = w.debuff_tab
+    select(w, COLLAPSE)
+    assert c._list._locked and c._warning._locked
+    tab.set_lock_state(False)
+    assert not c._list._locked and not c._warning._locked
+    assert c._list.isVisible() and c._warning.isVisible()
+    tab.set_lock_state(True)
+    assert c._list._locked and c._warning._locked
+    assert not c._warning.isVisible()
+
+
+def test_tab_unlock_ignored_for_non_creator(window, monkeypatch):
+    w, app, c, fake, now = controller(window, monkeypatch, creator=False)
+    w.debuff_tab.set_lock_state(False)
+    assert c._list._locked and c._warning._locked and not c._list.isVisible() and not c._warning.isVisible()
+
+
+def test_sound_on_plays_once(window, monkeypatch):
+    w, app, c, fake, now = controller(window, monkeypatch)
+    select(w, COLLAPSE)
+    played = []
+    monkeypatch.setattr(c, '_play', lambda *a, **k: played.append(1))
+    c.sound.setChecked(False)
+    played.clear()
+    c.sound.setChecked(True)
+    assert played == [1]
+    c.sound.setChecked(False)
+    assert played == [1]

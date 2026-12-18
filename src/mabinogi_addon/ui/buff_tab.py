@@ -187,10 +187,11 @@ class BuffTab(QWidget):
         ))
         list_panel = self._build_list_panel()
         outer.addWidget(self.top_area)  # 공통 설정은 위 전체 폭(명세 17절)
-        # 파티원 빠짐 알림(제작자 전용, docs/party-buff-check-spec.md 12-17): 공용 줄은 공통 설정 아래·목록 위
+        # 파티원 빠짐 알림(제작자 전용, docs/party-buff-check-spec.md 12-18): 공용 줄 없음 — 상태는 '영역 지정' 상태 줄 아래 한 줄,
+        # 경고 위치는 이 탭 '위치 잠금' 하나로, 설정은 버프 설정 맨 아래 상자
         from .party_buff_alert import PartyBuffAlert
         self.party_alert = PartyBuffAlert(self)
-        outer.addWidget(self.party_alert.display_box)
+        self.region_section.add_extra_status(self.party_alert.status_label)
         self.tracking_changed.connect(self.party_alert.refresh_items)
         self.catalog_changed.connect(self.party_alert.refresh_items)
         self._buff_editor = self._build_form_panel()
