@@ -1,0 +1,36 @@
+# '세바 도우미' 따로 탭 시안(기획, 12-18) — 실제 위젯 모양만 빌려 찍은 견본(동작 없음).
+# FONTCONFIG_FILE=$PWD/packaging/fonts-ci.conf QT_QPA_PLATFORM=offscreen uv run --frozen python mock_tab.py out.png
+import os, sys
+from pathlib import Path
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QPixmap
+from PySide6.QtWidgets import QApplication, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QGroupBox, QPushButton
+app = QApplication([])
+from mabinogi_addon.ui import theme; theme.apply_theme("light")
+from mabinogi_addon.ui.palette import color
+from mabinogi_addon.ui.widgets import FeatureHeader, checkbox, hint_label
+from mabinogi_addon.ui.settings_layout import lock_button
+import mabinogi_addon
+ICON = Path(mabinogi_addon.__file__).parent / "assets/buff/icon"
+
+def icon(name):
+    l = QLabel(); l.setPixmap(QPixmap(str(ICON / f"{name}.png")).scaled(28, 28, Qt.KeepAspectRatio, Qt.SmoothTransformation)); return l
+
+w = QWidget(); v = QVBoxLayout(w); v.setContentsMargins(12, 12, 12, 12); v.setSpacing(10)
+v.addWidget(FeatureHeader("세바 도우미", "전투 중 파티원에게서 전장·비바체·행진곡이 빠지면 바로 알려줘요."))
+st = QLabel(f"<span style='color:{color('ok')}'>● 파티 목록 5명 보는 중</span>"
+            f"<span style='color:{color('muted')}'> — 게임 화면 왼쪽 위에서 알아서 찾아요</span>")
+v.addWidget(st)
+row = QHBoxLayout(); lock = lock_button(True); row.addWidget(lock); row.addWidget(QPushButton("알림 미리보기")); row.addStretch(); v.addLayout(row)
+box = QGroupBox("빠지면 알릴 버프"); b = QVBoxLayout(box); b.setSpacing(8)
+for names, text, on in ((("overture_of_the_battlefield", "vivace"), "전장의 서곡 / 비바체  (둘 중 하나만 있어도 받은 것)", True),
+                        (("march",), "행진곡", True), (("sharp",), "상태지원", False)):
+    r = QHBoxLayout(); c = checkbox(""); c.setChecked(on); r.addWidget(c)
+    for n in names: r.addWidget(icon(n))
+    r.addWidget(QLabel(text)); r.addStretch(); b.addLayout(r)
+snd = checkbox("소리 알림"); snd.setChecked(True); b.addWidget(snd)
+b.addWidget(hint_label("└ 보스 체력바가 보일 때만, 있던 버프가 사라지면 화면 가운데에 '2번 · 행진곡 빠짐'처럼 알려요."))
+v.addWidget(box); v.addStretch()
+w.resize(820, 430); w.show(); app.processEvents(); app.processEvents()
+w.grab().save(sys.argv[1])
