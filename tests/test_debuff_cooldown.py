@@ -601,6 +601,32 @@ def test_single_full_hp_misread_keeps_counting(window, monkeypatch):
         assert counting(c)
 
 
+def test_boss_hp_zero_clears_at_once_without_alert(window, monkeypatch):
+    """사용자 12-18 '0%가 되면 안 보이게': HP 1 → 0(연속 확정) → 바가 보이는 채로 바로 비움, 알림 없음."""
+    w, app, c, fake, now = controller(window, monkeypatch)
+    played = []
+    monkeypatch.setattr(c, '_play', lambda *a, **k: played.append(1))
+    present, hp = boss_fight(c, monkeypatch, 1)
+    fake.values[COLLAPSE] = 1000.0
+    for t, h in ((1010.0, 1), (1011.0, 0)):
+        now[0], hp[0] = t, h
+        c._tick()
+        assert counting(c)
+    now[0] = 1011.3
+    c._tick()
+    assert c.board.clocks[COLLAPSE].start is None and not c._list.isVisible() and played == []
+
+
+def test_single_zero_hp_misread_keeps_counting(window, monkeypatch):
+    w, app, c, fake, now = controller(window, monkeypatch)
+    present, hp = boss_fight(c, monkeypatch, 30)
+    fake.values[COLLAPSE] = 1000.0
+    for t, h in ((1010.0, 30), (1011.0, 0), (1011.3, 29), (1012.0, 29)):
+        now[0], hp[0] = t, h
+        c._tick()
+        assert counting(c)
+
+
 def test_boss_pattern_tab_has_no_collapse_tab(window):
     w, app = window
     tabs = w.boss_tab.pattern_tabs

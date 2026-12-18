@@ -68,6 +68,7 @@ class DebuffCooldown(QObject):
         self._last_boss_hp = None  # 보스바가 보일 때 마지막으로 읽힌 확정 HP(%)
         self._boss_hp_dropped = False  # 이번 전투에서 확정 HP ≤99를 봄(재시도 판단용)
         self._boss_full_ticks = 0  # 그 뒤 확정 HP 100 연속 틱 수
+        self._boss_zero_ticks = 0  # 확정 HP 0 연속 틱 수(보스 죽음 — 바로 비움)
         self._watcher_fn = None
         self._shutting_down = False
         self._notifier = None
@@ -471,6 +472,12 @@ class DebuffCooldown(QObject):
             self._boss_gone_since = None
             # 던전 재시도: 낮아졌던 보스 HP가 다시 100%(연속 확정) → 새 전투 시작과 같게 비움(알림 없음).
             # 처음부터 100%인 채 붕괴가 걸리는 건 그대로 센다(낮아진 적이 없으므로).
+            # 보스 HP 0%(연속 확정) → 바가 사라지길 기다리지 않고 바로 비움(사용자 12-18 '0%가 되면 안 보이게').
+            self._boss_zero_ticks = self._boss_zero_ticks + 1 if hp == 0 else 0
+            if self._boss_zero_ticks >= BOSS_RETRY_TICKS:
+                self.board.reset()
+                self._boss_zero_ticks = 0
+                rows = []
             if hp is not None and hp < 100:
                 self._boss_hp_dropped, self._boss_full_ticks = True, 0
             elif hp == 100 and self._boss_hp_dropped:
