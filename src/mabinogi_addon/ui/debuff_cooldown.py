@@ -23,7 +23,10 @@ from .widgets import SuffixSpinBox, checkbox, hint_label
 
 CONFIG_KEY = "debuffCooldown"
 SOUND_FILE = "쿨다운 알림.mp3"  # 모든 항목 공용(12-17 결정) — 파일은 사용자가 넣음, 없으면 조용히
-BOSS_GONE_RESET_SEC = 60.0  # 모두 '가능'인 채 보스가 이만큼 안 보이면 전투가 끝난 것으로 보고 비운다(사용자 12-17)
+# 던전이 끝나면 쿨이 안 보이게(사용자 12-18 '끝났는데도 계속 돌아감'). 보스바 '없음'은 이미 ~1.8초 유예 뒤 신호다.
+BOSS_GONE_RESET_SEC = 45.0  # 보스바가 이만큼 계속 없으면 세는 중이어도 비운다(패턴으로 사라지는 건 30초 안쪽 — 사용자 12-18)
+BOSS_DEAD_HP = 3  # 사라지기 직전 확정 HP가 이 % 이하면 보스가 죽은 것으로 본다
+BOSS_DEAD_RESET_SEC = 5.0  # 죽은 보스는 바가 사라진 뒤 이만큼 지나면 비운다
 
 
 def read_section() -> dict:
@@ -60,6 +63,8 @@ class DebuffCooldown(QObject):
         self._now = clock
         self._engine_fn = None
         self._boss_present_fn = None
+        self._boss_hp_fn = None
+        self._last_boss_hp = None  # 보스바가 보일 때 마지막으로 읽힌 확정 HP(%)
         self._watcher_fn = None
         self._shutting_down = False
         self._notifier = None
@@ -379,6 +384,13 @@ class DebuffCooldown(QObject):
             return None
         return bool(boss.is_boss_present())
 
+    def _boss_hp(self):
+        """보스 확정 HP(%) — 등록 보스만, 못 읽으면 None."""
+        if self._boss_hp_fn is not None:
+            return self._boss_hp_fn()
+        boss = getattr(self._tab.window(), 'boss_tab', None)
+        return None if boss is None else boss.stable_hp()
+
     def _game_active(self):
         if self._watcher_fn is not None:
             return self._watcher_fn()
@@ -404,7 +416,7 @@ class DebuffCooldown(QObject):
         if engine is not None and hasattr(engine, "row_visible"):
             engine.row_visible = None
         self.board.reset()
-        self._boss_gone_since = None
+        self._boss_gone_since = self._last_boss_hp = None
         self._preview_until = float('-inf')
         self._stop_audio()
         for overlay in (self._list, self._warning):
@@ -441,15 +453,26 @@ class DebuffCooldown(QObject):
             self._hide_live()
             return
         now = self._now()
-        # 보스 체력바가 패턴으로 사라져도 목록·경고·세기는 그대로(사용자 12-17 '계속 보이고 셈').
-        # 비우기는 모든 항목이 '가능'인 채 보스바가 BOSS_GONE_RESET_SEC 넘게 안 보일 때만 — 세는 중에는 안 비움.
+        # 보스 체력바가 패턴으로 사라져도(30초 안쪽) 목록·경고·세기는 그대로(사용자 12-17 '계속 보이고 셈').
+        # 던전이 끝나면 비운다(사용자 12-18): 죽은 보스(마지막 HP ≤BOSS_DEAD_HP)는 사라진 뒤 BOSS_DEAD_RESET_SEC,
+        # 그 밖(HP 못 읽는 미등록 보스·살아 있음)은 BOSS_GONE_RESET_SEC 넘게 계속 없으면 — 세는 중이어도.
         rows, _fresh = self.board.observe(engine.onset, now)
-        if self._boss_present() is False and rows and all(r.ready for r in rows):
+        present = self._boss_present()
+        if present:
+            if self._boss_gone_since is not None:
+                self._last_boss_hp = None  # 다시 보임 → 지금 보스 HP로 새로 판단(지난 보스 값 안 씀)
+            hp = self._boss_hp()
+            if hp is not None:
+                self._last_boss_hp = hp
+            self._boss_gone_since = None
+        elif present is False:
             if self._boss_gone_since is None:
                 self._boss_gone_since = now
-            if now - self._boss_gone_since > BOSS_GONE_RESET_SEC:
+            gone = now - self._boss_gone_since
+            dead = self._last_boss_hp is not None and self._last_boss_hp <= BOSS_DEAD_HP
+            if rows and (gone > BOSS_GONE_RESET_SEC or dead and gone >= BOSS_DEAD_RESET_SEC):
                 self.board.reset()
-                self._boss_gone_since = None
+                self._boss_gone_since = self._last_boss_hp = None
                 rows = []
         else:
             self._boss_gone_since = None

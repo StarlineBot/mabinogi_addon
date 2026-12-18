@@ -955,6 +955,10 @@ class BossTab(QWidget):
         다른 탭(체력바 저체력 알림)이 '보스전 중일 때만' 울리도록 공유하는 신호다."""
         return self._boss_present
 
+    def stable_hp(self) -> int | None:
+        """확정 HP(%) — 등록 보스를 식별해 읽은 값, 없으면 None(쿨다운 알림의 '보스 죽음' 판단용)."""
+        return self._stable_hp
+
     def presence_known(self) -> bool:
         """존재 신호를 믿을 수 있는지 — 영역이 있고 멈춤이 아닐 때(동행 캐릭터: 모르면 게임 중 늘 구석, 12-02)."""
         return bool(self._region) and not self._paused

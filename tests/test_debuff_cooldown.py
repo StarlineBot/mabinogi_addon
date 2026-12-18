@@ -428,37 +428,128 @@ def test_boss_gone_keeps_counting_and_warns(window, monkeypatch):
     c._tick()
     assert c._list.isVisible() and c.board.clocks[COLLAPSE].start is not None
     assert [r[1:] for r in c._list._rows] == [("붕괴의 파동", "139초 전", False)]
+    present[0] = True  # 패턴 끝(30초 안쪽) → 다시 보임
+    now[0] = 1042.0
+    c._tick()
     now[0] = 1175.0
     c._tick()
     assert c._warning.isVisible() and c._warning._text == "붕괴의 파동 가능 10초 전"
 
 
-def test_boss_gone_resets_only_after_ready_for_60s(window, monkeypatch):
-    w, app, c, fake, now = controller(window, monkeypatch)
-    present = [False]
+def boss_fight(c, monkeypatch, hp):
+    """보스바 보임(HP hp) 상태에서 붕괴가 1000초에 걸림 → 신호 목록 present·hp를 바꿔 가며 진행."""
+    present, cur = [True], [hp]
     c._boss_present_fn = lambda: present[0]
+    c._boss_hp_fn = lambda: cur[0]
+    return present, cur
+
+
+def counting(c):
+    return c.board.clocks[COLLAPSE].start is not None and c._list.isVisible()
+
+
+def test_dead_boss_clears_cooldown_soon_after_bar_gone(window, monkeypatch):
+    """사용자 12-18 '던전 끝나면 쿨이 안 보이게': HP 2%에서 바가 사라짐 → 5초 뒤 비움(세는 중이어도)."""
+    w, app, c, fake, now = controller(window, monkeypatch)
+    present, hp = boss_fight(c, monkeypatch, 40)
     fake.values[COLLAPSE] = 1000.0
-    for t in (1010.0, 1100.0, 1179.0):  # 세는 중에는 보스바가 몇 분 없어도 안 비움
+    for t, h in ((1010.0, 40), (1020.0, 2)):
+        now[0], hp[0] = t, h
+        c._tick()
+    present[0], hp[0] = False, None
+    for t in (1021.0, 1025.9):
         now[0] = t
         c._tick()
-        assert c.board.clocks[COLLAPSE].start is not None and c._list.isVisible()
-    now[0] = 1180.0  # 가능
+        assert counting(c)
+    now[0] = 1026.0
     c._tick()
-    assert [r[1:] for r in c._list._rows] == [("붕괴의 파동", "가능", True)]
-    now[0] = 1239.0  # 가능 뒤 59초
+    assert c.board.clocks[COLLAPSE].start is None and not c._list.isVisible() and not c._warning.isVisible()
+    present[0], hp[0] = True, 100  # 다음 보스에 붕괴가 걸리면 평소대로 새로 셈
+    fake.values[COLLAPSE] = 1100.0
+    now[0] = 1101.0
     c._tick()
-    assert c._list.isVisible() and [r[1:] for r in c._list._rows] == [("붕괴의 파동", "가능", True)]
-    now[0] = 1241.0  # 61초 → 비움
+    assert counting(c) and [r[1:] for r in c._list._rows] == [("붕괴의 파동", "179초 전", False)]
+
+
+def test_alive_boss_pattern_keeps_counting_until_45s(window, monkeypatch):
+    """HP 40%에서 바가 사라짐(패턴): 30초는 그대로 세고 보임, 45초 넘으면 비움."""
+    w, app, c, fake, now = controller(window, monkeypatch)
+    present, hp = boss_fight(c, monkeypatch, 40)
+    fake.values[COLLAPSE] = 1000.0
+    now[0] = 1010.0
+    c._tick()
+    present[0] = False
+    for t in (1011.0, 1041.0, 1056.0):
+        now[0] = t
+        c._tick()
+        assert counting(c)
+    now[0] = 1056.1  # 45초 넘음
     c._tick()
     assert c.board.clocks[COLLAPSE].start is None and not c._list.isVisible()
 
 
-def test_boss_back_restarts_ready_timer(window, monkeypatch):
+def test_unregistered_boss_without_hp_clears_after_45s(window, monkeypatch):
+    w, app, c, fake, now = controller(window, monkeypatch)
+    present, hp = boss_fight(c, monkeypatch, None)
+    fake.values[COLLAPSE] = 1000.0
+    now[0] = 1010.0
+    c._tick()
+    present[0] = False
+    now[0] = 1011.0
+    c._tick()
+    now[0] = 1050.0
+    c._tick()
+    assert counting(c)
+    now[0] = 1057.0
+    c._tick()
+    assert c.board.clocks[COLLAPSE].start is None
+
+
+def test_all_ready_uses_same_45s_rule(window, monkeypatch):
+    """모두 '가능'일 때도 같은 기준(예전 60초 대체)."""
+    w, app, c, fake, now = controller(window, monkeypatch)
+    present, hp = boss_fight(c, monkeypatch, 40)
+    fake.values[COLLAPSE] = 1000.0
+    now[0] = 1180.0
+    c._tick()
+    assert [r[1:] for r in c._list._rows] == [("붕괴의 파동", "가능", True)]
+    present[0] = False
+    now[0] = 1181.0
+    c._tick()
+    now[0] = 1226.0
+    c._tick()
+    assert c._list.isVisible()
+    now[0] = 1226.1
+    c._tick()
+    assert c.board.clocks[COLLAPSE].start is None and not c._list.isVisible()
+
+
+def test_old_dead_boss_hp_not_reused_for_next_bar(window, monkeypatch):
+    """지난 보스가 2%에서 사라졌어도, 다시 보인 바(HP 못 읽음)가 사라질 땐 45초 기준."""
+    w, app, c, fake, now = controller(window, monkeypatch)
+    present, hp = boss_fight(c, monkeypatch, 2)
+    now[0] = 990.0
+    c._tick()  # 아직 붕괴 안 걸림(줄 없음)
+    present[0] = False
+    now[0] = 991.0
+    c._tick()
+    present[0], hp[0] = True, None
+    fake.values[COLLAPSE] = 1000.0
+    now[0] = 1001.0
+    c._tick()
+    present[0] = False
+    for t in (1002.0, 1010.0):
+        now[0] = t
+        c._tick()
+    assert counting(c)
+
+
+def test_boss_back_restarts_gone_timer(window, monkeypatch):
     w, app, c, fake, now = controller(window, monkeypatch)
     present = [False]
     c._boss_present_fn = lambda: present[0]
     fake.values[COLLAPSE] = 1000.0
-    for t, p in ((1180.0, False), (1230.0, True), (1231.0, False), (1290.0, False)):
+    for t, p in ((1001.0, False), (1040.0, True), (1041.0, False), (1080.0, False)):
         now[0], present[0] = t, p
         c._tick()
     assert c.board.clocks[COLLAPSE].start is not None and c._list.isVisible()
