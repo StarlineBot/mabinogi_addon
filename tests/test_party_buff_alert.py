@@ -10,6 +10,7 @@ from test_navigation import window
 from mabinogi_addon import catalog, config, feature_access, image_io
 from mabinogi_addon.detect import party_buffs as pb
 from mabinogi_addon.tracker.party_buffs import (
+    BLINK_MISS_SEC, READ_SEC, STEADY_MISS_SEC,
     MARCH,
     OVERTURE,
     PAIR_LABEL,
@@ -111,11 +112,20 @@ def test_defaults_and_pair_slot():
     assert (item.on, item.sound) == (True, True)
 
 
-def test_had_then_missing_twice_alerts_once():
+STEADY_N = round(STEADY_MISS_SEC / READ_SEC)  # 꾸준히 보이던 칸: 이만큼 판독(0.25초 간격) 계속 없으면 빠짐
+
+
+def miss(w, rows, n):
+    """같은 판독 n번 — 마지막 판독의 빠짐(그 전엔 없어야 함)."""
+    for _ in range(n - 1):
+        assert w.observe(rows) == []
+    return w.observe(rows)
+
+
+def test_had_then_missing_alerts_once_after_steady_time():
     w = watch()
     assert w.observe([FULL, FULL]) == []
-    assert w.observe([FULL, frozenset({OVERTURE})]) == []  # 한 번 없음 — 아직
-    drops = w.observe([FULL, frozenset({OVERTURE})])
+    drops = miss(w, [FULL, frozenset({OVERTURE})], STEADY_N)  # 1.5초 — 그 전엔 아직
     assert [(d.row, d.slot.label) for d in drops] == [(2, "행진곡")] and warning_text(drops) == "2번 · 행진곡 빠짐"
     assert w.observe([FULL, frozenset({OVERTURE})]) == []  # 계속 없음 — 다시 안 알림
 
@@ -129,17 +139,16 @@ def test_single_miss_is_ignored():
 
 def test_never_had_is_not_alerted():
     w = watch()
-    for _ in range(5):
+    for _ in range(20):
         assert w.observe([FULL, frozenset({OVERTURE})]) == []
 
 
 def test_overture_vivace_swap_is_not_a_drop():
     w = watch()
     w.observe([FULL])
-    for _ in range(3):
+    for _ in range(10):
         assert w.observe([frozenset({VIVACE, MARCH})]) == []
-    w.observe([frozenset({MARCH})])
-    drops = w.observe([frozenset({MARCH})])
+    drops = miss(w, [frozenset({MARCH})], STEADY_N)
     assert warning_text(drops) == f"1번 · {PAIR_LABEL} 빠짐"
 
 
@@ -148,43 +157,102 @@ def test_whole_list_gone_resets_without_alert():
     w.observe([FULL, FULL])
     assert w.observe(None) == [] and w.observe([]) == [] and w.rows == 0
     # 다시 보였을 때 없는 사람은 '처음부터 없음'
-    for _ in range(3):
+    for _ in range(20):
         assert w.observe([FULL, frozenset({OVERTURE})]) == []
 
 
 def test_reacquire_then_drop_again_alerts_again():
     w = watch()
     w.observe([FULL])
-    w.observe([frozenset({OVERTURE})])
-    assert w.observe([frozenset({OVERTURE})])
+    assert miss(w, [frozenset({OVERTURE})], STEADY_N)
     w.observe([FULL])
-    w.observe([frozenset({OVERTURE})])
-    assert warning_text(w.observe([frozenset({OVERTURE})])) == "1번 · 행진곡 빠짐"
+    assert warning_text(miss(w, [frozenset({OVERTURE})], STEADY_N)) == "1번 · 행진곡 빠짐"  # 빠짐 뒤 다시 받음 = 새로 꾸준히
 
 
 def test_many_rows_same_moment_one_text():
     w = watch()
     w.observe([FULL] * 4)
     lost = [FULL, frozenset({MARCH}), FULL, frozenset({MARCH})]
-    w.observe(lost)
-    drops = w.observe(lost)
-    assert warning_text(drops) == f"2번·4번 · {PAIR_LABEL} 빠짐"
+    assert warning_text(miss(w, lost, STEADY_N)) == f"2번·4번 · {PAIR_LABEL} 빠짐"
     w2 = watch()
     w2.observe([FULL] * 4)
     mixed = [FULL, frozenset({OVERTURE}), FULL, frozenset({MARCH})]
-    w2.observe(mixed)
-    assert warning_text(w2.observe(mixed)) == f"2번 · 행진곡 빠짐 / 4번 · {PAIR_LABEL} 빠짐"
+    assert warning_text(miss(w2, mixed, STEADY_N)) == f"2번 · 행진곡 빠짐 / 4번 · {PAIR_LABEL} 빠짐"
 
 
 def test_row_count_change_restarts_without_alert_and_sound_flag():
     w = watch()
     w.observe([FULL, FULL, FULL])
-    assert w.observe([FULL, frozenset()]) == [] and w.observe([FULL, frozenset()]) == []  # 한 사람 나감 → 처음부터
+    for _ in range(20):  # 한 사람 나감 → 처음부터
+        assert w.observe([FULL, frozenset()]) == []
     quiet = PartyWatch([WatchItem(MARCH, "행진곡", on=True, sound=False)])
     quiet.observe([FULL])
-    quiet.observe([frozenset()])
-    drops = quiet.observe([frozenset()])
+    drops = miss(quiet, [frozenset()], STEADY_N)
     assert drops and not wants_sound(drops)
+
+
+# 사용자 12-18 '연장할 때 깜빡거리는 걸로 빠졌다고 인식': 만료 임박 아이콘 깜빡임(실측 비바체 2.4초 주기)
+
+def blink(w, period, seconds, *, other=None, t0=0.0):
+    """2번 줄 행진곡이 period초 주기(켜짐/꺼짐 반반)로 깜빡이는 판독을 seconds초 동안(0.25초 간격) — 빠짐 목록."""
+    drops = []
+    steps = int(seconds / READ_SEC)
+    for i in range(steps):
+        t = t0 + i * READ_SEC
+        on = (t % period) < period / 2
+        row2 = FULL if on else frozenset({OVERTURE})
+        row1 = FULL if other is None else other(t)
+        drops += w.observe([row1, row2], t)
+    return drops
+
+
+@pytest.mark.parametrize("period", [1.0, 1.6, 2.4])
+def test_blinking_icon_is_not_a_drop(period):
+    w = watch()
+    w.observe([FULL, FULL], -1.0)
+    assert blink(w, period, 10.0) == []
+
+
+@pytest.mark.parametrize("period", [1.0, 1.6, 2.4])
+def test_blinking_then_gone_alerts_once_about_3s_later(period):
+    w = watch()
+    w.observe([FULL, FULL], -1.0)
+    assert blink(w, period, 10.0) == []
+    last_on = max(i * READ_SEC for i in range(40) if (i * READ_SEC % period) < period / 2)
+    drops, when = [], []
+    for i in range(41, 80):
+        t = i * READ_SEC
+        got = w.observe([FULL, frozenset({OVERTURE})], t)
+        if got:
+            drops += got
+            when.append(t)
+    assert [(d.row, d.slot.label) for d in drops] == [(2, "행진곡")]
+    assert abs(when[0] - last_on - BLINK_MISS_SEC) <= READ_SEC
+
+
+def test_steady_then_gone_alerts_at_steady_time():
+    w = watch()
+    for i in range(20):
+        w.observe([FULL, FULL], i * READ_SEC)
+    seen = 19 * READ_SEC
+    hits = [t for t in (seen + k * READ_SEC for k in range(1, 20)) if w.observe([FULL, frozenset({OVERTURE})], t)]
+    assert hits == [seen + STEADY_MISS_SEC]
+
+
+def test_other_row_blinking_does_not_slow_this_row():
+    """1번 줄 행진곡이 깜빡여도 2번 줄(꾸준히 있다 사라짐) 판정은 1.5초 그대로."""
+    w = watch()
+    w.observe([FULL, FULL], -1.0)
+    flick = lambda t: FULL if (t % 2.4) < 1.2 else frozenset({OVERTURE})  # noqa: E731
+    for i in range(20):
+        t = i * READ_SEC
+        assert w.observe([flick(t), FULL], t) == []
+    seen = 19 * READ_SEC
+    hits = []
+    for k in range(1, 9):
+        t = seen + k * READ_SEC
+        hits += [(t, d.row) for d in w.observe([flick(t), frozenset({OVERTURE})], t)]
+    assert hits == [(seen + STEADY_MISS_SEC, 2)]
 
 
 # ---- 화면(버프 탭, 제작자 전용) ----
@@ -211,11 +279,21 @@ def alert(window, monkeypatch, *, creator=True, frames=None, found=False):
         return feed[0]
     a._grab_fn = grab
     a._screen_fn = lambda fx, fy: (None, 0, 0)  # 기본: 게임 화면 없음
+    clock = [1000.0]
+    a._now = lambda: clock[0]
+    a._test_clock = clock
     w.buff_tab.set_lock_state(True)  # 탭 위치 잠금 = 경고 고정(풀려 있으면 견본만 보임)
     a.login_refresh()
     if found:
         a._region, a._found_rows = FOUND, 5
     return w, app, a, feed, calls
+
+
+def step(a, n=1):
+    """판독 간격(0.25초)씩 시계를 넘기며 틱 n번."""
+    for _ in range(n):
+        a._test_clock[0] += READ_SEC
+        a._tick()
 
 
 def select(w, bid):
@@ -258,9 +336,9 @@ def test_live_drop_shows_center_warning(window, monkeypatch, tmp_path):
     a._tick()
     assert calls and a.status_label.text().startswith("● 파티 목록 5명 보는 중") and not a._warning.isVisible()
     feed[0] = erase(area, rows, 2, MARCH)
-    a._tick()
+    step(a, STEADY_N - 1)
     assert not a._warning.isVisible()
-    a._tick()
+    step(a)
     assert a._warning.isVisible() and a._warning._text == "2번 · 행진곡 빠짐" and a._notifier is None
     feed[0] = screen()[600:783, 600:895].copy()  # 목록 안 보임
     a._now = lambda: 1e9
@@ -328,10 +406,9 @@ def test_no_boss_bar_no_matching_no_alert(window, monkeypatch, tmp_path):
 def test_boss_bar_visible_drop_alerts(window, monkeypatch, tmp_path):
     boss = [(True, True)]
     a, feed, calls, area, rows = boss_alert(window, monkeypatch, tmp_path, boss)
-    a._tick()
+    step(a)
     feed[0] = erase(area, rows, 2, MARCH)
-    a._tick()
-    a._tick()
+    step(a, STEADY_N)
     assert a._warning.isVisible() and a._warning._text == "2번 · 행진곡 빠짐"
 
 
@@ -345,12 +422,13 @@ def test_boss_bar_gone_keeps_memory_and_alerts_when_back(window, monkeypatch, tm
     feed[0] = erase(area, rows, 2, MARCH)  # 보스바 없는 동안 빠짐
     n = len(calls)
     for _ in range(4):
+        a._test_clock[0] += 5.0  # 보스바 없는 20초(그동안 안 읽음 — 없는 시간으로 안 셈)
         a._tick()
     assert len(calls) == n and not a._warning.isVisible() and a.watch.rows == 5  # 읽지 않고 기억 그대로
     boss[0] = (True, True)
-    a._tick()
+    step(a)
     assert not a._warning.isVisible()
-    a._tick()  # 평소처럼 연속 2회 확정
+    step(a, STEADY_N - 1)  # 평소처럼 1.5초 확정(안 읽은 동안의 시간은 세지 않음)
     assert a._warning.isVisible() and a._warning._text == "2번 · 행진곡 빠짐"
 
 
@@ -383,8 +461,7 @@ def test_game_inactive_keeps_last_boss_state(window, monkeypatch, tmp_path):
     a._tick()
     boss[0] = (True, None)  # 판정 불가 — 직전(보임) 그대로 읽음
     feed[0] = erase(area, rows, 2, MARCH)
-    a._tick()
-    a._tick()
+    step(a, STEADY_N)
     assert a._warning._text == "2번 · 행진곡 빠짐"
     boss[0] = (True, False)
     a._tick()
@@ -502,8 +579,8 @@ def test_finds_party_list_itself_and_alerts(window, monkeypatch, name):
     missing = shot.copy()
     missing[y:y + h, x:x + wd] = erase(shot[y:y + h, x:x + wd], rows, row, MARCH)
     frame[0] = missing
-    for t in (100.25, 100.5):
-        now[0] = t
+    for k in range(1, STEADY_N + 1):
+        now[0] = 100.0 + k * READ_SEC
         a._tick()
     assert a._warning.isVisible() and a._warning._text == f"{row}번 · 행진곡 빠짐"
 

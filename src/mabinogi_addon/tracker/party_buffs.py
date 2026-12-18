@@ -2,7 +2,7 @@
 
 화면·Qt 없는 순수 계산. 판독 한 번 = 파티 목록 줄마다 '있는 버프 id 집합'(위에서부터, detect.party_buffs.read_buffs).
 - 칸: 켠 버프마다 한 칸, 전장의 서곡·비바체를 둘 다 켜면 한 칸(둘 중 하나만 있어도 받은 것).
-- 그 줄에서 '있던' 칸이 연속 CONFIRM_MISSES번 없으면 빠짐 확정 → 한 번 알림. 다시 받으면 또 빠질 때 다시 알림.
+- 그 줄에서 '있던' 칸이 STEADY_MISS_SEC(깜빡이는 중이면 BLINK_MISS_SEC) 계속 없으면 빠짐 확정 → 한 번 알림. 다시 받으면 또 빠질 때 다시 알림.
 - 처음부터 없던 칸은 안 알림. 줄(체크 표시)이 한꺼번에 다 없어지면(목록 닫힘·가림) 알리지 않고 비움.
   줄 수가 바뀌면(들어오고 나감 — 줄 번호가 밀림) 알리지 않고 그 판독부터 다시 셈.
 설정(config partyBuffAlert): items = 버프 id → on·sound, region(파티 목록 영역), warnPos(경고 창 자리).
@@ -17,7 +17,14 @@ OVERTURE, VIVACE, MARCH, SHARP = "overture_of_the_battlefield", "vivace", "march
 PARTY_VISIBLE = (OVERTURE, VIVACE, MARCH, SHARP)
 DEFAULT_ON = (OVERTURE, VIVACE, MARCH)  # 기본 켬(12-17 결정) — 상태지원은 꺼짐, 켜면 같은 방식
 PAIR_LABEL = "전장/비바체"
-CONFIRM_MISSES = 2  # 연속 이만큼 판독에서 없어야 빠짐(깜빡임·가림 한 번 거름 — 판독 0.25초 간격이면 0.5초)
+# 빠짐 확정 — 마지막으로 보인 뒤 계속 없는 시간(사용자 12-18 '연장할 때 깜빡거리는 걸로 빠졌다고 인식').
+# 만료 임박 아이콘은 깜빡인다(실측 비바체 2.4초 주기 — 꺼진 쪽 ~1.2초, detect/favorites.py 주석).
+# 꾸준히 보이던 칸의 첫 깜빡임도 거르려면 꺼진 반 주기(최대 ~1.2초)보다 길어야 한다 → 1.5초.
+# 최근 BLINK_WINDOW_SEC 안에 '없음 → 다시 있음'을 본 칸(깜빡이는 중)은 한 주기보다 넉넉히 BLINK_MISS_SEC.
+STEADY_MISS_SEC = 1.5
+BLINK_MISS_SEC = 3.0
+BLINK_WINDOW_SEC = 6.0
+READ_SEC = 0.25  # 판독 간격(시각을 안 주면 판독 한 번 = 이만큼 지난 것으로 셈)
 
 
 @dataclass(frozen=True)
@@ -81,7 +88,11 @@ class PartyWatch:
         self.slots: list[Slot] = []
         self._count = 0
         self._had: dict[tuple[int, str], bool] = {}
-        self._misses: dict[tuple[int, str], int] = {}
+        self._seen: dict[tuple[int, str], float] = {}  # 마지막으로 보인 시각
+        self._missing: set[tuple[int, str]] = set()  # 지금 없는 중
+        self._returned: dict[tuple[int, str], float] = {}  # 마지막 '없음 → 다시 있음' 시각(깜빡임)
+        self._clock = 0.0
+        self._last_read: float | None = None
         self.set_items(items or [])
 
     def set_items(self, items: list[WatchItem]) -> None:
@@ -91,15 +102,26 @@ class PartyWatch:
     def reset(self) -> None:
         self._count = 0
         self._had.clear()
-        self._misses.clear()
+        self._seen.clear()
+        self._missing.clear()
+        self._returned.clear()
 
     @property
     def rows(self) -> int:
         """지금 보고 있는 줄 수(0 = 목록 안 보임)."""
         return self._count
 
-    def observe(self, rows: list[frozenset[str]] | None) -> list[Drop]:
-        """판독 한 번 → 이번에 확정된 빠짐(줄·칸 순)."""
+    def observe(self, rows: list[frozenset[str]] | None, now: float | None = None) -> list[Drop]:
+        """판독 한 번 → 이번에 확정된 빠짐(줄·칸 순). now = 판독 시각(초), 없으면 READ_SEC씩 지난 것으로."""
+        self._clock = self._clock + READ_SEC if now is None else now
+        now = self._clock
+        # 읽지 않은 동안(보스바 안 보임·게임 비활성 등)은 '없는 시간'으로 세지 않는다 — 그만큼 기록을 미룸.
+        gap = 0.0 if self._last_read is None else now - self._last_read - READ_SEC
+        self._last_read = now
+        if gap > READ_SEC:
+            for table in (self._seen, self._returned):
+                for key in table:
+                    table[key] += gap
         if not rows:
             self.reset()
             return []
@@ -111,17 +133,21 @@ class PartyWatch:
             for slot in self.slots:
                 key = (index, slot.key)
                 if present_ids & slot.buffs:
+                    if key in self._missing and self._had.get(key):
+                        self._returned[key] = now  # 없다가 다시 보임 = 깜빡임
+                    self._missing.discard(key)
                     self._had[key] = True
-                    self._misses[key] = 0
+                    self._seen[key] = now
                 elif self._had.get(key):
-                    misses = self._misses.get(key, 0) + 1
-                    if misses >= CONFIRM_MISSES:
+                    self._missing.add(key)
+                    blinking = now - self._returned.get(key, float("-inf")) <= BLINK_WINDOW_SEC
+                    need = BLINK_MISS_SEC if blinking else STEADY_MISS_SEC
+                    if now - self._seen[key] >= need - 1e-9:
                         drops.append(Drop(index + 1, slot))
                         self._had[key] = False
-                        misses = 0
-                    self._misses[key] = misses
+                        self._missing.discard(key)
+                        self._returned.pop(key, None)
         return drops
-
 
 def warning_text(drops: list[Drop]) -> str:
     """'2번 · 행진곡 빠짐', 같은 칸 여럿이면 '2번·4번 · 전장/비바체 빠짐', 칸이 여럿이면 ' / '로 잇는다."""

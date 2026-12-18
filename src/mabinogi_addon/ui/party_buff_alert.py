@@ -361,9 +361,9 @@ class PartyBuffAlert(QObject):
             self._last_full = now
             rows = detect.find_rows(frame)
         if rows is None:  # 체크 열은 기억(목록이 같은 자리에 다시 뜸) — 옮겨졌으면 다음 전체 훑기가 찾음
-            return self.watch.observe(None)
+            return self.watch.observe(None, now)
         self._col_x = rows.x
-        return self.watch.observe(detect.read_buffs(frame, rows, self._icons))
+        return self.watch.observe(detect.read_buffs(frame, rows, self._icons), now)
 
     def _boss(self):
         """(보스 체력바 영역 등록됨, 보임 True/False·게임 비활성이면 None) — 디버프 '보스바가 보일 때만'과 같은 신호."""
