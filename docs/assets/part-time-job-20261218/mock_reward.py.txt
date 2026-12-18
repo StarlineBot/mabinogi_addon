@@ -1,0 +1,72 @@
+# 알바 탭 + 보상 시세 시안(기획, 12-18) — '경매장 시세 보기'를 누른 뒤 모습. 값은 12-18 실제 조회(보상시세_20261218.txt).
+# FONTCONFIG_FILE=$PWD/packaging/fonts-ci.conf QT_QPA_PLATFORM=offscreen uv run --frozen python mock_reward.py out.png
+import os, sys
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+from PySide6.QtWidgets import (QApplication, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QGroupBox,
+                               QRadioButton, QButtonGroup, QPushButton, QFrame)
+app = QApplication([])
+from mabinogi_addon.ui import theme; theme.apply_theme("light")
+from mabinogi_addon.ui.palette import color
+from mabinogi_addon.ui.widgets import FeatureHeader, hint_label
+
+GROUPS = [
+    ("가볍게 — 마을 하나", [("5회 · 던바튼 아침", "07→12시 · 7분 30초"), ("5회 · 이멘 마하 아침", "07→12시 · 7분 30초"),
+                         ("5회 · 던바튼 오후", "12시 넘어 · 8분쯤"), ("9회 · 던바튼 한 바퀴", "07→17시 · 15분")]),
+    ("부지런히 — 티르코네일·던바튼", [("10회 · 빠르게", "07→16시 · 13분 30초"), ("10회 · 여유 있게", "07→17시 · 15분")]),
+    ("알바왕 — 여러 마을", [("15회 · 티르코네일 출발", "여섯 마을"), ("15회 · 타라 출발", "여섯 마을"), ("23회 · 여덟 마을", "여덟 마을")]),
+]
+STEPS = [("마누스", "힐러의 집", "09", "마나 300 포션 x10 · 121"), ("에반", "관청", "09", "다이아몬드 · 50"),
+         ("발터", "잡화점", "09", "양털 x10 · 37"), ("스튜어트", "도서관", "11", "힐링 원드 · 75"),
+         ("시몬", "의류점", "12", "튼튼한 고리 · 120"), ("글리니스", "식료품점", "14", "밀가루 · 16"),
+         ("아이라", "서점", "15", "부드러운 양피지 x10 · 80"), ("크리스텔", "성당", "16", "축복의 포션 x2 · 24"),
+         ("네리스", "무기점", "17", "시세 없음")]
+SHOP = [("튼튼한 고리", "1개 · 400pt", "120", ""), ("차가운 실", "1개 · 360pt", "67", "매물 17개 — 팔면 값이 내려가요"),
+        ("고급 실크", "2개 · 100pt", "62", ""), ("고급 옷감", "2개 · 100pt", "50", ""), ("매듭끈", "5개 · 150pt", "50", ""),
+        ("굵은 실뭉치", "5개 · 60pt", "46", ""), ("최고급 실크", "2개 · 160pt", "40", ""), ("가는 실뭉치", "5개 · 60pt", "24", "")]
+SEL = 4
+
+def cell(t, wd=0, muted=False, bold=False):
+    l = QLabel(t)
+    if wd: l.setFixedWidth(wd)
+    st = []
+    if muted: st.append(f"color:{color('muted')}")
+    if bold: st.append("font-weight:600")
+    if st: l.setStyleSheet(";".join(st) + ";")
+    return l
+
+w = QWidget(); v = QVBoxLayout(w); v.setContentsMargins(12, 12, 12, 12); v.setSpacing(10)
+v.addWidget(FeatureHeader("알바", "추천 코스를 골라 게임 위에 띄우고, 보고 시각에 맞춰 하나씩 따라가요."))
+body = QHBoxLayout(); body.setSpacing(12)
+left = QVBoxLayout(); left.setSpacing(8); group = QButtonGroup(w)
+for title, courses in GROUPS:
+    box = QGroupBox(title); b = QVBoxLayout(box); b.setSpacing(4)
+    for name, detail in courses:
+        r = QHBoxLayout(); rb = QRadioButton(name); group.addButton(rb); rb.setChecked(name.startswith("9회"))
+        r.addWidget(rb); r.addStretch(); r.addWidget(cell(detail, muted=True)); b.addLayout(r)
+    left.addWidget(box)
+left.addStretch()
+right = QGroupBox("9회 · 던바튼 한 바퀴"); rv = QVBoxLayout(right); rv.setSpacing(3)
+top = QHBoxLayout(); top.addWidget(cell("경매장 12:41 기준 · pt당 골드", muted=True)); top.addStretch()
+top.addWidget(QPushButton("경매장 시세 보기")); top.addWidget(QPushButton("게임 위에 띄우기")); rv.addLayout(top)
+head = QHBoxLayout()
+for t, wd in (("#", 18), ("NPC", 62), ("알바", 64), ("보고", 34), ("추천 보상 · pt당 골드", 0)):
+    head.addWidget(cell(t, wd, muted=True))
+head.addStretch(); rv.addLayout(head)
+for i, (npc, job, rep, rew) in enumerate(STEPS, 1):
+    f = QFrame(); r = QHBoxLayout(f); r.setContentsMargins(0, 2, 0, 2)
+    if i - 1 == SEL: f.setStyleSheet(f"QFrame{{background:{color('accent_soft') if False else '#d8efe9'};border-radius:4px;}}")
+    for t, wd in ((str(i), 18), (npc, 62), (job, 64), (rep, 34)):
+        r.addWidget(cell(t, wd))
+    r.addWidget(cell(("▾ " if i - 1 == SEL else "▸ ") + rew, muted=(rew == "시세 없음")))
+    r.addStretch(); rv.addWidget(f)
+shop = QGroupBox("의류점(시몬) 보상 — pt당 골드 높은 순"); sv = QVBoxLayout(shop); sv.setSpacing(3)
+for name, amt, gold, note in SHOP:
+    r = QHBoxLayout(); r.addWidget(cell(name, 90)); r.addWidget(cell(amt, 86, muted=True)); r.addWidget(cell(gold, 34, bold=(gold == "120")))
+    r.addWidget(cell(note, muted=True)); r.addStretch(); sv.addLayout(r)
+rv.addSpacing(6); rv.addWidget(shop)
+rv.addWidget(hint_label("└ 줄을 누르면 그 가게 보상을 모두 보여줘요. 1개짜리는 장난 매물을 거른 값이에요."))
+rv.addStretch()
+body.addLayout(left, 10); body.addWidget(right, 11)
+v.addLayout(body)
+w.resize(900, 700); w.show(); app.processEvents(); app.processEvents()
+w.grab().save(sys.argv[1])
