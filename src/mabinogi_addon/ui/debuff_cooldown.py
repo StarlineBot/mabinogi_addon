@@ -27,6 +27,7 @@ SOUND_FILE = "쿨다운 알림.mp3"  # 모든 항목 공용(12-17 결정) — �
 BOSS_GONE_RESET_SEC = 45.0  # 보스바가 이만큼 계속 없으면 세는 중이어도 비운다(패턴으로 사라지는 건 30초 안쪽 — 사용자 12-18)
 BOSS_DEAD_HP = 3  # 사라지기 직전 확정 HP가 이 % 이하면 보스가 죽은 것으로 본다
 BOSS_DEAD_RESET_SEC = 5.0  # 죽은 보스는 바가 사라진 뒤 이만큼 지나면 비운다
+BOSS_RETRY_TICKS = 2  # HP가 낮아졌던 보스가 다시 100%로 이만큼 연속 확정되면 재시도(새 전투)로 보고 비운다(사용자 12-18)
 
 
 def read_section() -> dict:
@@ -65,6 +66,8 @@ class DebuffCooldown(QObject):
         self._boss_present_fn = None
         self._boss_hp_fn = None
         self._last_boss_hp = None  # 보스바가 보일 때 마지막으로 읽힌 확정 HP(%)
+        self._boss_hp_dropped = False  # 이번 전투에서 확정 HP ≤99를 봄(재시도 판단용)
+        self._boss_full_ticks = 0  # 그 뒤 확정 HP 100 연속 틱 수
         self._watcher_fn = None
         self._shutting_down = False
         self._notifier = None
@@ -417,6 +420,7 @@ class DebuffCooldown(QObject):
             engine.row_visible = None
         self.board.reset()
         self._boss_gone_since = self._last_boss_hp = None
+        self._boss_hp_dropped, self._boss_full_ticks = False, 0
         self._preview_until = float('-inf')
         self._stop_audio()
         for overlay in (self._list, self._warning):
@@ -465,6 +469,16 @@ class DebuffCooldown(QObject):
             if hp is not None:
                 self._last_boss_hp = hp
             self._boss_gone_since = None
+            # 던전 재시도: 낮아졌던 보스 HP가 다시 100%(연속 확정) → 새 전투 시작과 같게 비움(알림 없음).
+            # 처음부터 100%인 채 붕괴가 걸리는 건 그대로 센다(낮아진 적이 없으므로).
+            if hp is not None and hp < 100:
+                self._boss_hp_dropped, self._boss_full_ticks = True, 0
+            elif hp == 100 and self._boss_hp_dropped:
+                self._boss_full_ticks += 1
+                if self._boss_full_ticks >= BOSS_RETRY_TICKS:
+                    self.board.reset()
+                    self._boss_hp_dropped, self._boss_full_ticks = False, 0
+                    rows = []
         elif present is False:
             if self._boss_gone_since is None:
                 self._boss_gone_since = now
@@ -473,6 +487,7 @@ class DebuffCooldown(QObject):
             if rows and (gone > BOSS_GONE_RESET_SEC or dead and gone >= BOSS_DEAD_RESET_SEC):
                 self.board.reset()
                 self._boss_gone_since = self._last_boss_hp = None
+                self._boss_hp_dropped, self._boss_full_ticks = False, 0
                 rows = []
         else:
             self._boss_gone_since = None

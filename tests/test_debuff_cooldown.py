@@ -555,6 +555,52 @@ def test_boss_back_restarts_gone_timer(window, monkeypatch):
     assert c.board.clocks[COLLAPSE].start is not None and c._list.isVisible()
 
 
+def test_retry_boss_back_to_full_hp_clears_without_alert(window, monkeypatch):
+    """사용자 12-18 '던전 재시도 — 보스 피가 100%면 쿨타임 초기화': 60 → 100(연속 확정) → 비움·알림 없음, 새 붕괴는 새로 셈."""
+    w, app, c, fake, now = controller(window, monkeypatch)
+    played = []
+    monkeypatch.setattr(c, '_play', lambda *a, **k: played.append(1))
+    present, hp = boss_fight(c, monkeypatch, 60)
+    fake.values[COLLAPSE] = 1000.0
+    for t, h in ((1010.0, 60), (1011.0, 100)):
+        now[0], hp[0] = t, h
+        c._tick()
+        assert counting(c)
+    now[0] = 1011.3
+    c._tick()
+    assert c.board.clocks[COLLAPSE].start is None and not c._list.isVisible() and not c._warning.isVisible()
+    assert played == []
+    for t in (1020.0, 1180.0):  # 같은 걸림으로는 다시 안 셈
+        now[0] = t
+        c._tick()
+        assert c.board.clocks[COLLAPSE].start is None
+    fake.values[COLLAPSE] = 1200.0  # 재시도 전투에서 새로 걸림 → 평소대로
+    now[0] = 1201.0
+    c._tick()
+    assert counting(c) and [r[1:] for r in c._list._rows] == [("붕괴의 파동", "179초 전", False)]
+
+
+def test_start_at_full_hp_keeps_counting(window, monkeypatch):
+    """전투 시작 HP 100%인 채 붕괴를 바로 거는 경우 — 낮아진 적이 없으니 그대로 셈."""
+    w, app, c, fake, now = controller(window, monkeypatch)
+    present, hp = boss_fight(c, monkeypatch, 100)
+    fake.values[COLLAPSE] = 1000.0
+    for t in (1001.0, 1002.0, 1003.0, 1010.0):
+        now[0] = t
+        c._tick()
+        assert counting(c)
+
+
+def test_single_full_hp_misread_keeps_counting(window, monkeypatch):
+    w, app, c, fake, now = controller(window, monkeypatch)
+    present, hp = boss_fight(c, monkeypatch, 60)
+    fake.values[COLLAPSE] = 1000.0
+    for t, h in ((1010.0, 60), (1011.0, 100), (1011.3, 58), (1012.0, 57)):
+        now[0], hp[0] = t, h
+        c._tick()
+        assert counting(c)
+
+
 def test_boss_pattern_tab_has_no_collapse_tab(window):
     w, app = window
     tabs = w.boss_tab.pattern_tabs
