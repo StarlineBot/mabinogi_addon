@@ -1,0 +1,44 @@
+# 12-18 화면 다시 짜기 렌더: ① 버프 트래커(행진곡) ② 디버프 트래커(붕괴의 파동) — 제작자 화면
+# QT_QPA_PLATFORM=offscreen uv run python shot2.py 버프.png 디버프.png
+import os, sys, tempfile
+from pathlib import Path
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+from PySide6.QtWidgets import QApplication
+app = QApplication([])
+from mabinogi_addon import config, feature_access
+config.LOCAL_CONFIG_PATH = Path(tempfile.mkdtemp()) / "config.json"  # 실제 설정을 건드리지 않음
+config.load_discord_user = lambda: {"id": feature_access.CREATOR_DISCORD_ID, "tier": "creator", "name": "c"}
+from mabinogi_addon.ui import theme; theme.apply_theme("light")
+from mabinogi_addon.ui.buff_tab import BuffTab
+from mabinogi_addon.ui.debuff_tab import DebuffTab
+from mabinogi_addon.tracker.debuff_cooldown import COLLAPSE
+
+
+def pick(lst, text):
+    for i in range(lst.count()):
+        if text in lst.item(i).text():
+            lst.setCurrentRow(i)
+            return
+
+
+t = BuffTab()
+a = t.party_alert
+a._screen_fn = lambda fx, fy: (None, 0, 0)
+a._grab_fn = lambda: None
+a._show_status = a._show_status
+a.watch.reset()
+pick(t.buff_list, "행진곡")
+a._tick()
+# 찾은 뒤 모습(● 2명 보는 중)으로 보여 주기
+a.watch._rows = 2 if hasattr(a.watch, "_rows") else None
+from mabinogi_addon.ui.palette import color
+a.count_label.setText("● 2명 보는 중"); a.count_label.setStyleSheet(f"color:{color('ok')};")
+t.resize(820, 1060); t.show(); app.processEvents(); app.processEvents()
+t.grab().save(sys.argv[1])
+
+d = DebuffTab()
+c = d.cooldown
+c._tick = lambda: None
+pick(d.debuff_list, "붕괴")
+d.resize(820, 900); d.show(); app.processEvents(); app.processEvents()
+d.grab().save(sys.argv[2])
