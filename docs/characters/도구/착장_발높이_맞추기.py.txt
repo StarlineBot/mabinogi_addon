@@ -1,0 +1,26 @@
+# (기획 12-18) 착장 결과에서 발이 입력(기본판)보다 아래로 내려간 것을 맞춤 — 코트 자락 아래(A행)부터 발끝까지를 세로로 줄여 발끝을 입력과 같은 줄에.
+# 이안 I51 길드 고위 정복: 받은 영상 발끝 1103~1105, 기본판 1097(머리 위 182는 같음) → 줄이 상자 아래로 잘려 신발 바닥이 깎임.
+# 실행: uv run --no-project --with numpy --with opencv-python-headless --with av python -I 이파일.py 입력기본.mp4 받은.mp4 출력.mp4 [A행=960]
+import sys, av, numpy as np, cv2
+base, res, out = sys.argv[1:4]; A = int(sys.argv[4]) if len(sys.argv) > 4 else 960
+def frames(p): return [f.to_ndarray(format="rgb24") for f in av.open(p).decode(video=0)]
+def bottom(f):
+    g = f.astype(np.int16); m = (g[..., 1] - np.maximum(g[..., 0], g[..., 2]) < 30).astype(np.uint8)
+    n, l, st, _ = cv2.connectedComponentsWithStats(m, 8); k = 1 + int(np.argmax(st[1:, 4])); return st[k, 1] + st[k, 3] - 1
+B, R = frames(base), frames(res)
+o = av.open(out, "w"); s = o.add_stream("libx264", rate=24); s.width, s.height = R[0].shape[1], R[0].shape[0]; s.pix_fmt = "yuv420p"; s.options = {"crf": "16"}
+log = []
+for i, r in enumerate(R):
+    fb, fr = bottom(B[min(i, len(B) - 1)]), bottom(r)
+    new = r.copy()
+    if fr > fb:
+        bg = np.median(r[-40:, :40].reshape(-1, 3), 0).astype(np.uint8)
+        seg = r[A:fr + 4]; segn = cv2.resize(seg, (r.shape[1], fb + 4 - A), interpolation=cv2.INTER_AREA)
+        new[A:] = bg; new[A:fb + 4] = segn
+        # 발 아래(워터마크 자리 포함)는 받은 그림을 그대로 위로 당겨 붙임
+        tail = r[fr + 4:]; new[fb + 4:fb + 4 + len(tail)] = tail
+    log.append((i, int(fb), int(fr), int(bottom(new))))
+    for p in s.encode(av.VideoFrame.from_ndarray(np.ascontiguousarray(new), format="rgb24")): o.mux(p)
+for p in s.encode(): o.mux(p)
+o.close()
+print(log[::12], log[-1])
