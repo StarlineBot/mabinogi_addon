@@ -537,7 +537,8 @@ class MainWindow(QMainWindow):
         self.settings_tab.login_changed.connect(self.buff_tab.login_refresh)
         cooldown.attach_buff_tab(self.buff_tab)
         self.settings_tab.login_changed.connect(cooldown.login_refresh)
-        self.settings_tab.login_changed.connect(self.buff_tab.party_alert.login_refresh)  # 파티원 빠짐 알림(제작자 전용)
+        self.settings_tab.login_changed.connect(self.buff_tab.party_alert.login_refresh)
+        self.buff_tab.party_alert.below_fn = self._halo_warning_placed  # 기본 자리 = 헤일로 경고 아래(12-19)  # 파티원 빠짐 알림(제작자 전용)
         cooldown.tracking_needed.connect(self._start_debuff_tracking)
         cooldown.items_changed.connect(self._on_debuff_tracking_changed)
         self.settings_tab.login_changed.connect(self._refresh_harp_access)
@@ -2469,6 +2470,12 @@ class MainWindow(QMainWindow):
                               registered=self.boss_tab.has_region(), present=present)
         if self.debuff_controller is not None:
             self.debuff_controller.set_gate_visible(visible)
+
+    def _halo_warning_placed(self):
+        """헤일로 경고 창(저장 자리 없으면 패턴 경고 아래로 먼저 놓음) — 파티원 빠짐 경고 기본 자리 기준(12-19)."""
+        halo = self.boss_tab.halo_capture
+        halo._place_warning()
+        return halo._warning
 
     def _debuff_cooldown_ids(self) -> list[str]:
         return _debuff_cooldown_ids()

@@ -203,7 +203,7 @@ def test_two_items_list_warnings_in_turn_ready_stays_and_restarts():
     board.observe(onsets.get, 171.0)
     onsets[SNOW] = 115.0
     rows, _ = board.observe(onsets.get, 171.0)
-    assert [(r.item.label, r.text) for r in rows] == [("붕괴의 파동", "9초 전"), ("스노우스톰", "4초 전")]
+    assert [(r.item.label, r.text) for r in rows] == [("붕괴의 파동", "9초"), ("스노우스톰", "4초")]  # 곧 가능 구간은 큰 글자 '9초'(12-19)
     first, _ = board.warning(171.0)
     assert first.debuff == COLLAPSE
     assert board.warning(171.0 + WARN_SHOW_SEC - 0.1)[0].debuff == COLLAPSE
@@ -342,7 +342,8 @@ def test_cooldown_list_window(window, monkeypatch):
     assert c._list.isVisible() and [r[1:] for r in c._list._rows] == [("붕괴의 파동", "167초 전", False)]
     now[0] = 1175.0
     c._tick()
-    assert c._warning.isVisible() and c._warning._text == "붕괴의 파동 가능 10초 전"
+    # 가운데 알림 정리(12-19): 목록 창이 켜져 있으면 가운데 글자 없음 → 그 줄이 '곧 가능'(주황 띠·큰 숫자)
+    assert not c._warning.isVisible() and [r[1:] for r in c._list._rows] == [("붕괴의 파동", "5초", "soon")]
     now[0] = 1200.0
     c._tick()
     assert [r[1:] for r in c._list._rows] == [("붕괴의 파동", "가능", True)]
@@ -385,6 +386,7 @@ def test_missing_sound_file_is_silent(window, monkeypatch, tmp_path):
     select(w, COLLAPSE)
     c.sound.setChecked(True)  # 켤 때 한 번 들려 주기 — 파일이 없으면 조용히
     assert c._notifier is None
+    c.list_check.setChecked(False)  # 가운데 경고는 목록 창을 끈 사람만(12-19)
     fake.values[COLLAPSE] = 1000.0
     now[0] = 1171.0
     c._tick()
@@ -433,7 +435,8 @@ def test_boss_gone_keeps_counting_and_warns(window, monkeypatch):
     c._tick()
     now[0] = 1175.0
     c._tick()
-    assert c._warning.isVisible() and c._warning._text == "붕괴의 파동 가능 10초 전"
+    # 목록 창을 켠 사람: 가운데 글자 없이 목록 줄 강조(곧 가능, 12-19)
+    assert not c._warning.isVisible() and [r[1:] for r in c._list._rows] == [("붕괴의 파동", "5초", "soon")]
 
 
 def boss_fight(c, monkeypatch, hp):
@@ -788,7 +791,7 @@ def test_tuarim_full_resets_running_cooldown_with_warning_and_sound(window, monk
     w.tuarim_tab.full_reached.emit()  # main_window 연결 경로
     c._tick()
     assert [r[1:] for r in c._list._rows] == [("붕괴의 파동", "가능", True)]
-    assert c._warning.isVisible() and c._warning._text == "붕괴의 파동 가능" and played == [1]
+    assert not c._warning.isVisible() and played == [1]  # 목록 창 켬 → 가운데 글자 없이 목록 '가능' 강조, 소리 그대로(12-19)
     w.tuarim_tab.full_reached.emit()  # 이미 가능 → 아무것도 안 함
     now[0] = 1020.0
     c._tick()
@@ -860,3 +863,81 @@ def test_tuarim_no_region_keeps_cooldown(window, monkeypatch):
         tab._tick_enabled()
     c._tick()
     assert fired == [] and [r[1:] for r in c._list._rows] == [("붕괴의 파동", "170초 전", False)]
+
+
+# ---- 가운데 알림 정리(12-19, docs/screen-edit-mode-spec.md 1-1) ----
+
+def test_list_off_keeps_center_warning_and_sound_once(window, monkeypatch):
+    """'쿨다운 목록 창 보이기'를 끈 사람만 지금처럼 가운데 경고. 소리는 목록 창과 상관없이 미리 알림 시점에 한 번."""
+    w, app, c, fake, now = controller(window, monkeypatch)
+    played = []
+    monkeypatch.setattr(c, '_play', lambda *a, **k: played.append(1))
+    select(w, COLLAPSE)
+    c.sound.setChecked(True)
+    played.clear()
+    c.list_check.setChecked(False)
+    fake.values[COLLAPSE] = 1000.0
+    now[0] = 1175.0
+    c._tick()
+    assert c._warning.isVisible() and c._warning._text == "붕괴의 파동 가능 10초 전" and played == [1]
+    assert not c._list.isVisible()
+    now[0] = 1176.0
+    c._tick()
+    assert played == [1]
+
+
+def test_list_on_sound_once_without_center_text(window, monkeypatch):
+    w, app, c, fake, now = controller(window, monkeypatch)
+    played = []
+    monkeypatch.setattr(c, '_play', lambda *a, **k: played.append(1))
+    select(w, COLLAPSE)
+    c.sound.setChecked(True)
+    played.clear()
+    fake.values[COLLAPSE] = 1000.0
+    for t in (1175.0, 1176.0, 1179.0):
+        now[0] = t
+        c._tick()
+    assert played == [1] and not c._warning.isVisible()
+    assert [r[1:] for r in c._list._rows] == [("붕괴의 파동", "1초", "soon")]
+
+
+def _edge(img, x, y):
+    color = img.pixelColor(x, y)
+    return color.red(), color.green(), color.blue()
+
+
+@pytest.mark.parametrize("marks,edge", [((False, False), None), (("soon", False), "#FFB340"), (("soon", True), "#7CE0A0")])
+def test_list_rows_emphasis_and_border(window, marks, edge):
+    """곧 가능 줄 = 주황 띠·큰 글자, 가능 줄 = 초록 띠, 창 테두리 = 가능이 있으면 초록 > 곧 가능이면 주황 > 없음."""
+    from PySide6.QtGui import QColor, QImage, QPainter
+    from mabinogi_addon.ui.cooldown_list_overlay import CooldownListOverlay
+    overlay = CooldownListOverlay()
+    overlay._locked = True
+    overlay._rows = [(None, "붕괴의 파동", "8초" if marks[0] == "soon" else "120초 전", marks[0]),
+                     (None, "수호의 축복", "가능" if marks[1] is True else "90초 전", marks[1])]
+    overlay._relayout()
+    img = QImage(overlay.size(), QImage.Format.Format_ARGB32)
+    img.fill(QColor(0, 0, 0, 0))
+    overlay.render(img)
+    mid = img.height() // 2
+    left = _edge(img, 1, mid)
+    if edge is None:
+        assert left == (20, 16, 24) or img.pixelColor(1, mid).alpha() < 255
+    else:
+        want = QColor(edge)
+        assert abs(left[0] - want.red()) < 40 and abs(left[1] - want.green()) < 40 and abs(left[2] - want.blue()) < 40, left
+    overlay.close()
+
+
+def test_emphasis_keeps_window_width(window):
+    """곧 가능·가능으로 바뀌어도 창 폭이 튀지 않음(큰 글자 폭을 늘 잡아 둠)."""
+    from mabinogi_addon.ui.cooldown_list_overlay import CooldownListOverlay
+    overlay = CooldownListOverlay()
+    overlay._locked = True
+    widths = []
+    for mark, text in ((False, "120초 전"), ("soon", "8초"), (True, "가능")):
+        overlay._rows = [(None, "붕괴의 파동", text, mark)]
+        overlay._relayout()
+        widths.append(overlay.width())
+    assert len(set(widths)) == 1
+    overlay.close()

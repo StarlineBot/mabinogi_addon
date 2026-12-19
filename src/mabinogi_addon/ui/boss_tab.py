@@ -56,6 +56,8 @@ HIGHLIGHT_SUB = "보스 이름 ~ HP% 가 다 들어오게"
 # 다른 해상도면 '영역 수정'으로 바에 맞춘다(판독기가 박스 높이로 스케일 보정).
 DEFAULT_BOX = {"x": 1017, "y": 1248, "w": 523, "h": 36}
 
+WARN_BELOW_BAR = 12  # 보스 패턴 경고 기본 자리 = 보스 체력 바 기본 자리 아래 +12px(docs/screen-edit-mode-spec.md 1-2)
+
 
 class BossTab(QWidget):
     from .. import autofind_regions as _afr
@@ -403,14 +405,27 @@ class BossTab(QWidget):
 
     # ---- 경고 위치 ----
     def _place_warn_default(self) -> None:
-        """기본 위치: 화면 상단 중앙(기존 경고 위치와 비슷하게)."""
+        """기본 위치: 보스 체력 바 기본 자리 아래 +12px, 가운데(가운데 알림 정리 12-19 — 예전 14%는 체력 바와 겹침).
+        체력 바 크기는 배율 따라 달라 계산으로. 헤일로 카운트다운·경고는 이 아래로 이어 붙는다."""
         screen = QGuiApplication.primaryScreen()
         if screen is None:
             return
+        from .boss_bar_overlay import default_rect
         g = screen.geometry()
+        section = getattr(self, 'bar_section', None)  # 처음(섹션 만들기 전)엔 설정에서
+        bar = default_rect(g, section._cfg["scale"] if section is not None else config.load_boss_bar_overlay()["scale"])
         self._overlay._relayout()  # 샘플 크기로 폭 확정 후 중앙 정렬
-        x = int((g.width() - self._overlay.width()) / 2)
-        self._overlay.move(max(0, x), int(g.height() * 0.14))
+        x = g.x() + (g.width() - self._overlay.width()) // 2
+        self._overlay.move(max(g.x(), x), bar.bottom() + WARN_BELOW_BAR)  # 명세 1920×1080: 바 129~186 → 경고 197
+
+    def _follow_bar_default(self) -> None:
+        """보스바 배율이 바뀌면 — 저장 자리 없는 경고만 다시 체력 바 아래로(헤일로도 따라감)."""
+        if config.load_boss_pattern().get("warnPos"):
+            return
+        self._place_warn_default()
+        halo = getattr(self, 'halo_capture', None)
+        if halo is not None:
+            halo._place_warning()
 
     def _sync_warn_btn(self) -> None:
         self.warn_lock_btn.setChecked(self._overlay.locked)

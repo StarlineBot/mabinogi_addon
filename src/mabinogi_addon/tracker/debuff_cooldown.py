@@ -186,8 +186,22 @@ class CooldownRow:
         return self.state.phase == "ready"
 
     @property
+    def soon(self) -> bool:
+        """미리 알림 구간(기본 10초 전부터) — 목록 창에서 주황 띠로 강조(docs/screen-edit-mode-spec.md 1-1)."""
+        return self.state.phase == "warning"
+
+    @property
+    def mark(self):
+        """목록 창 줄 표시: True = 가능(초록), 'soon' = 곧 가능(주황), False = 보통."""
+        return True if self.ready else ("soon" if self.soon else False)
+
+    @property
     def text(self) -> str:
-        return "가능" if self.ready else seconds_text(self.state.remaining)
+        if self.ready:
+            return "가능"
+        if self.soon:  # 곧 가능 줄은 큰 글자로 '8초'(가운데 알림 정리 12-19 시안)
+            return f"{max(0, math.ceil(self.state.remaining))}초"
+        return seconds_text(self.state.remaining)
 
 
 class CooldownBoard:

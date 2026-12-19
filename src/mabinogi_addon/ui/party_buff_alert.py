@@ -40,6 +40,8 @@ def read_section() -> dict:
     section = config._read_local_config().get(CONFIG_KEY)
     return dict(section) if isinstance(section, dict) else {}
 
+BELOW_HALO = 16  # 파티원 빠짐 경고 기본 자리 = 헤일로 경고 아래 +16px(docs/screen-edit-mode-spec.md 1-2)
+
 
 class PartyBuffAlert(QObject):
     def __init__(self, tab, *, clock=time.monotonic, grab=None):
@@ -48,6 +50,7 @@ class PartyBuffAlert(QObject):
         self._now = clock
         self._grab_fn = grab  # 테스트: () → BGR 영역 그림
         self._boss_fn = None  # 테스트: () → (보스 영역 등록됨, 보임/None)
+        self.below_fn = None  # () → 헤일로 경고 창(기본 자리를 그 아래 +16px로, 가운데 알림 정리 12-19) — main_window가 연결
         self._boss_open = False
         self._source = None
         self._source_region = None
@@ -258,7 +261,8 @@ class PartyBuffAlert(QObject):
 
     # ---- 경고·소리 ----
     def _place(self):
-        """처음 자리: 화면 가운데(쿨다운 경고와 같은 높이보다 조금 위 — 둘이 겹치지 않게)."""
+        """처음 자리: 헤일로 경고(보스 체력 바 → 패턴 경고 → 헤일로 카운트다운 → 헤일로 경고) 아래 +16px, 가운데
+        (가운데 알림 정리 12-19, docs/screen-edit-mode-spec.md 1-2 — 예전 30%는 헤일로 경고와 겹침). 헤일로를 모르면 예전 30%."""
         if self._positioned:
             return
         screen = self._warning.screen()
@@ -266,8 +270,13 @@ class PartyBuffAlert(QObject):
             return
         area = screen.availableGeometry()
         self._warning._relayout()
-        self._warning.move(area.x() + (area.width() - self._warning.width()) // 2,
-                           area.y() + area.height() * 3 // 10)
+        x = area.x() + (area.width() - self._warning.width()) // 2
+        above = self.below_fn() if self.below_fn is not None else None
+        if above is not None:
+            above._relayout()
+            self._warning.move(x, above.y() + above.height() - 1 + BELOW_HALO)  # 명세 1920×1080: 헤일로 경고 332~389 → 404
+        else:
+            self._warning.move(x, area.y() + area.height() * 3 // 10)
 
     def set_tab_locked(self, locked):
         """버프 탭 '위치 잠금' 하나로 경고 위치도(사용자 12-18): 풀면 견본이 나와 끌어 옮김, 잠그면 같이 고정."""

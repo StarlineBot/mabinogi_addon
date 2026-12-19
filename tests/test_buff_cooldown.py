@@ -195,7 +195,9 @@ def test_guardian_counts_warns_and_shares_one_window_with_collapse(window, monke
     assert [r[1:] for r in c._list._rows] == [("붕괴의 파동", "160초 전", False), ("수호의 축복", "110초 전", False)]
     now[0] = 1111.0  # 120초 − 10초 전 지남
     c._tick()
-    assert c._warning.isVisible() and c._warning._text == "수호의 축복 가능 10초 전" and played == [1]
+    # 가운데 알림 정리(12-19): 목록 창 켬 → 가운데 글자 없이 그 줄 '곧 가능' 강조, 소리 그대로
+    assert not c._warning.isVisible() and played == [1]
+    assert ("수호의 축복", "9초", "soon") in [r[1:] for r in c._list._rows]
     now[0] = 1121.0
     c._tick()
     assert ("수호의 축복", "가능", True) in [r[1:] for r in c._list._rows]
@@ -223,7 +225,7 @@ def test_tuarim_full_makes_guardian_ready(window, monkeypatch):
     w.tuarim_tab.full_reached.emit()
     c._tick()
     assert [r[1:] for r in c._list._rows] == [("수호의 축복", "가능", True)]
-    assert c._warning._text == "수호의 축복 가능"
+    assert not c._warning.isVisible()  # 목록 창 켬 → 가운데 글자 없음(12-19)
 
 
 def test_boss_end_rules_clear_guardian(window, monkeypatch):

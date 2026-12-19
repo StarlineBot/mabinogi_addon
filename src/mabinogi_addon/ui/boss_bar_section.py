@@ -153,8 +153,8 @@ class BossBarSection(QGroupBox):
         from PySide6.QtGui import QGuiApplication
         screen = QGuiApplication.primaryScreen()
         if screen is not None:
-            g = screen.geometry()
-            ov.move(g.x() + (g.width() - ov.width()) // 2, g.y() + int(g.height() * 0.12))
+            from .boss_bar_overlay import default_rect
+            ov.move(default_rect(screen.geometry(), round(ov._scale * 100)).topLeft())
 
     # ---- 옵션 ----
     def _save(self, **data) -> None:
@@ -173,6 +173,9 @@ class BossBarSection(QGroupBox):
             bar_top = ov.y() + ov._scale_h()
             ov.set_scale(value)
             ov.move(ov.x(), bar_top - ov._scale_h())  # 배율이 바뀌어도 바 위쪽 자리는 그대로(눈금 글자 줄 높이만 바뀜)
+        follow = getattr(self._tab, '_follow_bar_default', None)
+        if follow is not None:
+            follow()  # 보스 패턴 경고(저장 자리 없을 때)가 체력 바 아래를 따라감
 
     def _on_opacity(self, value: int) -> None:
         self._save(opacity=int(value))

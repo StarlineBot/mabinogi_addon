@@ -208,3 +208,16 @@ class BossBarOverlay(QWidget):
             from . import grid
             grid.hide_guide()
             self.moved.emit()
+
+
+def overlay_size(scale_percent: int) -> tuple[int, int]:
+    """배율에서 오버레이 크기(set_scale과 같은 계산) — 창 없이 기본 자리를 잴 때."""
+    scale = max(50, min(300, int(scale_percent))) / 100
+    return round(BASE_W * scale) + 4, round(BASE_H * scale) + 4 + round(SCALE_H * UNIT * scale)
+
+
+def default_rect(geometry, scale_percent: int):
+    """처음 자리(저장 안 함): 화면 위쪽 가운데 12% — 보스 패턴 경고 기본 자리가 이 아래로 붙는다(가운데 알림 정리 12-19)."""
+    from PySide6.QtCore import QRect
+    width, height = overlay_size(scale_percent)
+    return QRect(geometry.x() + (geometry.width() - width) // 2, geometry.y() + int(geometry.height() * 0.12), width, height)

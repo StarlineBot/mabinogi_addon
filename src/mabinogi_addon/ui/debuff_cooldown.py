@@ -580,14 +580,17 @@ class DebuffCooldown(QObject):
             self._hide_live()
             return
         self._place()
-        if self._boxes['debuff'].list_check.isChecked():
-            self._list.show_rows([(self._icon(r.item.debuff), r.item.label, r.text, r.ready) for r in rows], 1000)
+        listed = self._boxes['debuff'].list_check.isChecked()
+        if listed:
+            self._list.show_rows([(self._icon(r.item.debuff), r.item.label, r.text, r.mark) for r in rows], 1000)
         elif self._list.locked:
             self._list.hide()
         item, started = self.board.warning(now)
         if item is not None:
             if started:
-                self._warning.show_message(self.board.text or warning_text(item), 3000)
+                # 목록 창을 켠 사람은 가운데 글자 없이 목록 줄 강조로(가운데 알림 정리 12-19, screen-edit-mode-spec 1-1) — 소리는 그대로
+                if not listed:
+                    self._warning.show_message(self.board.text or warning_text(item), 3000)
                 if item.sound:
                     self._play()
         elif self._warning.locked and now >= self._preview_until:
