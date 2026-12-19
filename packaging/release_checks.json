@@ -744,7 +744,7 @@
       "tests": [
         "tests/test_party_buff_alert.py"
       ],
-      "reason": "파티원 빠짐 알림 12-17(제작자 전용) — 버프 트래커 안: 파티 목록 체크 표시로 줄 찾기·줄마다 버프 아이콘(전장/비바체 한 칸·행진곡)·있던 버프 2회 연속 없으면 가운데 경고·소리 '파티 버프 알림.mp3'(없으면 조용히)"
+      "reason": "파티원 빠짐 알림 12-17(제작자 전용) — 버프 트래커 안: 파티 목록 체크 표시로 줄 찾기·줄마다 버프 아이콘(전장/비바체 한 칸·행진곡)·있던 버프 2회 연속 없으면 가운데 경고·소리 '파티 버프 알림.mp3'(없으면 조용히) · 두 열 파티창(필드 나눔 던전, 필드 아이콘 기준·두 열 모두 읽음, 12-19)"
     },
     "src/mabinogi_addon/tracker/party_buffs.py": {
       "tests": [
@@ -839,6 +839,18 @@
         "tests/test_buff_detector.py"
       ],
       "reason": "수호의 축복 찾을 아이콘(스크린샷 2026-12-19 175828 y=585·x=16, 12-19)"
+    },
+    "src/mabinogi_addon/detect/templates/party/field_left.png": {
+      "tests": [
+        "tests/test_party_buff_alert.py"
+      ],
+      "reason": "두 열 파티창 필드 아이콘(mabinogi_2026_01_16_220220.png에서 16px, 12-19)"
+    },
+    "src/mabinogi_addon/detect/templates/party/field_right.png": {
+      "tests": [
+        "tests/test_party_buff_alert.py"
+      ],
+      "reason": "두 열 파티창 필드 아이콘(mabinogi_2026_01_16_220220.png에서 16px, 12-19)"
     }
   }
 }

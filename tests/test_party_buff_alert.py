@@ -649,3 +649,85 @@ def test_find_speed():
         assert pb.find_party_list(part) is not None
         times.append(time.perf_counter() - t0)
     assert min(times) < 0.05
+
+
+# ---- 두 열 배치(필드를 나눠 사냥하는 던전 — 사용자 12-19, 체크 표시·번호 없음) ----
+
+SPLIT8 = "mabinogi_2026_01_16_220220.png"  # 8명: 왼쪽 열 x 100, 오른쪽 열 x 275, 줄 y 231·283·335·387 — 버프는 오른쪽 넷째 줄만
+SPLIT3 = "mabinogi_2026_07_24_230523.png"  # 3명: 왼쪽 1줄, 오른쪽 2줄(둘 다 상태지원 등 버프)
+
+
+def split_area(name):
+    shot = image_io.imread(DATA / name)[:720, :853]
+    (x, y, w, h), rows = pb.find_party_list(shot)
+    return shot[y:y + h, x:x + w].copy(), rows, (x, y)
+
+
+@pytest.mark.parametrize("name,expected", [
+    (SPLIT8, [(100, y) for y in (231, 283, 335, 387)] + [(275, y) for y in (231, 283, 335, 387)]),
+    (SPLIT3, [(100, 231), (275, 231), (275, 283)]),
+])
+def test_split_layout_finds_rows_in_both_columns(name, expected):
+    area, rows, (x0, y0) = split_area(name)
+    assert [(x + x0, y + y0) for x, y in zip(rows.split_xs, rows.ys)] == expected
+    assert pb.find_rows(area) == rows == pb.find_rows(area, near_x=rows.x)
+
+
+def test_split_layout_reads_buffs_only_where_shown():
+    area, rows, _ = split_area(SPLIT8)
+    found = pb.read_buffs(area, rows, icons(OVERTURE, VIVACE, MARCH, SHARP))
+    assert found == [frozenset()] * 7 + [frozenset({VIVACE, MARCH, SHARP})]  # 내가 속한 쪽 줄만 버프가 보임
+    area, rows, _ = split_area(SPLIT3)
+    assert pb.read_buffs(area, rows, icons(OVERTURE, VIVACE, MARCH, SHARP)) == [frozenset(), frozenset({SHARP}),
+                                                                                frozenset({SHARP})]
+
+
+def test_check_layout_unchanged_and_not_split():
+    for name in ("image.png", "스크린샷 2026-12-17 224200.png", "스크린샷 2026-12-17 231000.png"):
+        shot = image_io.imread(DATA / name)
+        assert pb.find_split_rows(shot[:720, :853]) is None
+        _, rows = pb.find_party_list(shot[:720, :853])
+        assert rows.split_xs is None
+
+
+def erase_split(area, rows, row, bid):
+    out = area.copy()
+    x, y = rows.split_xs[row - 1] + pb.SPLIT_STRIP_LEFT, rows.ys[row - 1] + pb.SPLIT_STRIP_TOP
+    band = out[y:y + pb.STRIP_HEIGHT, x:x + pb.SPLIT_STRIP_WIDTH]
+    _, _, _, (ix, iy) = cv2.minMaxLoc(cv2.matchTemplate(band, icons(bid)[bid], cv2.TM_CCOEFF_NORMED))
+    band[iy:iy + 16, ix:ix + 16] = band[iy:iy + 16, 140:156].copy()  # 띠 오른쪽 빈 바탕
+    return out
+
+
+def test_split_layout_drop_alerts_only_for_shown_column():
+    """반대쪽 열은 버프가 한 번도 안 보이니 '없음'이 이어져도 알림 0, 보이던 줄에서 빠지면 알림(사용자 12-19 '넣기')."""
+    area, rows, _ = split_area(SPLIT8)
+    ic = icons(OVERTURE, VIVACE, MARCH)
+    w = watch()
+    for _ in range(STEADY_N * 3):
+        assert w.observe(pb.read_buffs(area, rows, ic)) == []
+    gone = erase_split(area, rows, 8, MARCH)
+    assert pb.read_buffs(gone, rows, ic)[7] == frozenset({VIVACE})
+    drops = miss(w, pb.read_buffs(gone, rows, ic), STEADY_N)
+    assert [(d.row, d.slot.label) for d in drops] == [(8, "행진곡")]
+
+
+def test_split_layout_live_scan(window, monkeypatch):
+    shot = image_io.imread(DATA / SPLIT8)
+    now = [100.0]
+    w, app, a, frame, scans, calls = screen_alert(window, monkeypatch, shot, now)
+    a._tick()
+    assert a.watch.rows == 8 and a.status_label.text().startswith("● 파티 목록 8명 보는 중")
+
+
+def test_split_find_speed():
+    import time
+    cv2.setNumThreads(1)
+    area, rows, _ = split_area(SPLIT8)
+    ic = icons(OVERTURE, VIVACE, MARCH)
+    times = []
+    for _ in range(20):
+        t0 = time.perf_counter()
+        pb.read_buffs(area, pb.find_rows(area, near_x=rows.x), ic)
+        times.append(time.perf_counter() - t0)
+    assert min(times) < 0.005

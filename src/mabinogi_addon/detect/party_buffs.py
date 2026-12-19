@@ -6,6 +6,10 @@
 - 버프: 줄의 아이콘 띠에서 흑백으로 후보 자리를 찾고(빠름), 그 자리만 색(BGR) TM_CCOEFF_NORMED로 다시 재 문턱을 넘으면 '있음'
   (1080p: 전장의 서곡 0.983·행진곡 0.929·상태지원 1.000, 다른 버프 ≤0.65 — 흑백만 쓰면 다른 버프가 0.8 가까이 올라 색으로 확인).
   닉네임은 읽지 않는다(줄 번호만).
+- 두 열 배치(12-19 사용자 — 필드를 나눠 사냥하는 한 던전, 최대 8명 4줄씩 두 열, 체크 표시·번호 없음): 줄마다 이름 오른쪽의
+  필드 아이콘(templates/party/field_left·right.png, 16px)을 기준으로 줄을 찾고, 그 줄 이름 아래 띠에서 버프를 읽는다.
+  두 열을 모두 읽는다 — 내가 없는 쪽 열은 버프가 원래 안 보여 '있던 버프가 사라짐'이 생기지 않으므로 알림도 없다
+  (12-19 사용자 결정: 아이디·번호가 없어 '내 열'을 고르지 않음).
 """
 
 from __future__ import annotations
@@ -19,6 +23,14 @@ import numpy as np
 from .. import image_io
 
 CHECK_PATH = Path(__file__).parent / "templates" / "party" / "check.png"
+FIELD_PATHS = tuple(Path(__file__).parent / "templates" / "party" / f"field_{side}.png" for side in ("left", "right"))
+FIELD_THRESHOLD = 0.85
+SPLIT_STRIP_LEFT = -94   # 필드 아이콘 왼쪽 → 버프 띠 시작(첫 아이콘이 이름 아래 x−92, 2560 실측 220220·230523)
+SPLIT_STRIP_TOP = 28     # 필드 아이콘 위 → 버프 띠 위(아이콘이 +30, 이름·HP바 아래 줄)
+SPLIT_PITCH = 52         # 두 열 배치 줄 간격(2560 실측)
+SPLIT_ROWS = 4           # 열마다 최대 줄
+SPLIT_COLUMN_GAP = 175   # 두 열 사이(필드 아이콘 x 차, 2560 실측) — 줄 다시 찾기는 이 자리 둘레 띠만
+SPLIT_STRIP_WIDTH = 170  # 열 간격(175)보다 좁게 — 왼쪽 열 띠가 오른쪽 열 버프(같은 높이)를 읽지 않게
 CHECK_THRESHOLD = 0.8
 ICON_THRESHOLD = 0.8
 ICON_SIZE = 16
@@ -41,6 +53,7 @@ class PartyRows:
     """체크 표시 왼쪽 위 좌표(영역 안) — 위에서부터 줄 번호 1, 2, …"""
     x: int
     ys: tuple[int, ...]
+    split_xs: tuple[int, ...] | None = None  # 두 열 배치면 줄마다 필드 아이콘 x(ys와 짝), 체크 배치면 None
 
     @property
     def count(self) -> int:
@@ -116,32 +129,110 @@ def _columns(peaks) -> list[PartyRows]:
     return sorted(out, key=lambda r: -r.count)
 
 
+_field_cache: tuple[np.ndarray, ...] | None = None
+
+
+def field_templates() -> tuple[np.ndarray, ...]:
+    global _field_cache
+    if _field_cache is None:
+        _field_cache = tuple(np.ascontiguousarray(image_io.imread(p, cv2.IMREAD_COLOR)) for p in FIELD_PATHS)
+    return _field_cache
+
+
+def _field_peaks(image: np.ndarray, gray: np.ndarray, template: np.ndarray, near_x: int | None):
+    """필드 아이콘 자리(x, y, 점수). near_x를 주면 그 열·옆 열(±SPLIT_COLUMN_GAP) 둘레 띠만 — 영역 전체 15ms → 1ms 안팎."""
+    if near_x is None:
+        bands = [(0, image.shape[1])]
+    else:
+        bands = [(max(0, cx - BAND), min(image.shape[1], cx + ICON_SIZE + BAND))
+                 for cx in (near_x - SPLIT_COLUMN_GAP, near_x, near_x + SPLIT_COLUMN_GAP)]
+    peaks = []
+    gray_template = _gray(template)
+    for left, right in bands:
+        part = image[:, left:right]
+        if part.shape[1] < ICON_SIZE:
+            continue
+        # 흑백으로 후보(빠름 — 색 맞춤은 8배 느림) → 후보 자리만 색으로 다시 잼
+        score = np.nan_to_num(cv2.matchTemplate(gray[:, left:right], gray_template, cv2.TM_CCOEFF_NORMED), nan=0.0)
+        for x, y, _v in _peaks(score, FIELD_THRESHOLD, ICON_SIZE):
+            patch = part[max(0, y - 1):y + ICON_SIZE + 1, max(0, x - 1):x + ICON_SIZE + 1]
+            value = float(np.nan_to_num(cv2.matchTemplate(patch, template, cv2.TM_CCOEFF_NORMED), nan=0.0).max())
+            if value >= FIELD_THRESHOLD:
+                peaks.append((x + left, y, value))
+    return peaks
+
+
+def find_split_rows(image: np.ndarray, near_x: int | None = None) -> PartyRows | None:
+    """두 열 배치 줄(필드 아이콘) — 열마다 같은 x에 SPLIT_PITCH 간격. 왼쪽 열 위→아래, 오른쪽 열 위→아래 차례.
+    아이콘 색(BGR)으로 맞춰 다른 화면의 비슷한 무늬를 거른다. 하나도 없으면 None."""
+    if image is None or image.ndim != 3 or image.shape[0] < ICON_SIZE or image.shape[1] < ICON_SIZE:
+        return None
+    image = np.ascontiguousarray(image[..., :3])
+    gray = _gray(image)
+    columns = []
+    for template in field_templates():
+        peaks = _field_peaks(image, gray, template, near_x)
+        if not peaks:
+            continue
+        x = min(peaks, key=lambda p: (p[1], p[0]))[0]  # 맨 위 줄의 x
+        ys = sorted(p[1] for p in peaks if abs(p[0] - x) <= COLUMN_TOLERANCE)
+        run = [ys[0]]
+        for y in ys[1:]:
+            if abs(y - run[-1] - SPLIT_PITCH) <= PITCH_TOLERANCE and len(run) < SPLIT_ROWS:
+                run.append(y)
+        columns.append((x, run))
+    if not columns:
+        return None
+    if len(columns) == 2 and abs(columns[0][1][0] - columns[1][1][0]) > PITCH_TOLERANCE:
+        return None  # 두 열은 같은 높이에서 시작한다(아니면 다른 무늬)
+    columns.sort(key=lambda c: c[0])
+    xs = tuple(x for x, run in columns for _ in run)
+    ys = tuple(y for _, run in columns for y in run)
+    return PartyRows(xs[0], ys, split_xs=xs)
+
+
 def find_rows(image: np.ndarray, near_x: int | None = None) -> PartyRows | None:
     """영역 안 파티 줄(체크 표시). 하나도 없으면 None(목록 닫힘·가림).
-    near_x(지난번 체크 열 x)를 주면 그 열 둘레 띠만 본다 — 마스크 맞춤이 영역 전체면 12ms, 띠면 1ms 안팎."""
+    near_x(지난번 체크 열 x)를 주면 그 열 둘레 띠만 본다 — 마스크 맞춤이 영역 전체면 12ms, 띠면 1ms 안팎.
+    체크 표시가 없으면 두 열 배치(필드 아이콘)로 찾는다(영역이 작아 1ms 안팎)."""
     if image is None or image.ndim != 3:
         return None
     left = 0
+    full = image
     if near_x is not None:
         left = max(0, near_x - BAND)
         image = image[:, left:near_x + check_template()[0].shape[1] + BAND]
     score = _check_score(image)
-    if score is None:
-        return None
-    columns = _columns(_peaks(score, CHECK_THRESHOLD, check_template()[0].shape[0]))
+    columns = [] if score is None else _columns(_peaks(score, CHECK_THRESHOLD, check_template()[0].shape[0]))
     if not columns:
-        return None
+        return find_split_rows(full, near_x)
     return PartyRows(columns[0].x + left, columns[0].ys)
 
 
+def _split_area(frame: np.ndarray, rows: PartyRows) -> tuple[tuple[int, int, int, int], PartyRows]:
+    """두 열 배치 목록 영역: 열마다 4줄·버프 띠까지(사람이 늘어도 영역 안)."""
+    height, width = frame.shape[:2]
+    x0 = max(0, min(rows.split_xs) + SPLIT_STRIP_LEFT - 4)
+    x1 = min(width, max(rows.split_xs) + SPLIT_STRIP_LEFT + SPLIT_STRIP_WIDTH + 4)
+    top = min(rows.ys)
+    y0 = max(0, top - AREA_TOP)
+    y1 = min(height, top + SPLIT_PITCH * (SPLIT_ROWS - 1) + SPLIT_STRIP_TOP + STRIP_HEIGHT + AREA_TOP)
+    local = PartyRows(rows.x - x0, tuple(y - y0 for y in rows.ys), tuple(x - x0 for x in rows.split_xs))
+    return (x0, y0, x1 - x0, y1 - y0), local
+
+
 def find_party_list(frame: np.ndarray) -> tuple[tuple[int, int, int, int], PartyRows] | None:
-    """화면 전체에서 파티 목록 자동 찾기 → ((x, y, w, h) 프레임 좌표, 줄). 2줄 이상 고른 간격일 때만."""
+    """화면 전체에서 파티 목록 자동 찾기 → ((x, y, w, h) 프레임 좌표, 줄). 2줄 이상 고른 간격일 때만.
+    체크 표시 목록이 없으면 두 열 배치(필드 아이콘, 두 열 합쳐 2줄 이상)."""
     score = _check_score(frame)
     if score is None:
         return None
     columns = [c for c in _columns(_peaks(score, CHECK_THRESHOLD, check_template()[0].shape[0])) if c.count >= 2]
     if not columns:
-        return None
+        split = find_split_rows(frame)
+        if split is None or split.count < 2:
+            return None
+        return _split_area(frame, split)
     rows = columns[0]
     pitch = rows.ys[1] - rows.ys[0]
     height, width = frame.shape[:2]
@@ -199,10 +290,47 @@ def _block_scores(block: np.ndarray, gray: np.ndarray, y0: int, rows: PartyRows,
     return out
 
 
+def _split_block(image: np.ndarray, rows: PartyRows):
+    """두 열 배치: 줄마다 이름 아래 띠(STRIP_HEIGHT × SPLIT_STRIP_WIDTH)를 위아래로 쌓은 한 덩어리(BGR, 흑백)."""
+    strips = []
+    for x, y in zip(rows.split_xs, rows.ys):
+        x0, y0 = max(0, x + SPLIT_STRIP_LEFT), max(0, y + SPLIT_STRIP_TOP)
+        strip = np.zeros((STRIP_HEIGHT, SPLIT_STRIP_WIDTH, 3), np.uint8)
+        part = image[y0:y0 + STRIP_HEIGHT, x0:x0 + SPLIT_STRIP_WIDTH, :3]
+        strip[:part.shape[0], :part.shape[1]] = part
+        strips.append(strip)
+    block = np.ascontiguousarray(np.vstack(strips))
+    return block, _gray(block)
+
+
+def _split_scores(block: np.ndarray, gray: np.ndarray, count: int, icon: np.ndarray) -> list[float]:
+    """쌓은 띠를 흑백 한 번 맞춘 뒤 줄마다 최고 자리만 색으로 다시 잼(체크 배치 _block_scores와 같은 방식)."""
+    score = np.nan_to_num(cv2.matchTemplate(gray, _gray(icon), cv2.TM_CCOEFF_NORMED), nan=0.0)
+    out = []
+    for index in range(count):
+        top = index * STRIP_HEIGHT
+        part = score[top:top + STRIP_HEIGHT - ICON_SIZE + 1]  # 띠 경계를 넘는 자리는 안 봄
+        py, px = np.unravel_index(int(np.argmax(part)), part.shape)
+        best = float(part[py, px])
+        if best >= PREFILTER:
+            py += top
+            patch = block[max(top, py - 1):min(top + STRIP_HEIGHT, py + ICON_SIZE + 1), max(0, px - 1):px + ICON_SIZE + 1]
+            best = float(np.nan_to_num(cv2.matchTemplate(patch, icon, cv2.TM_CCOEFF_NORMED), nan=0.0).max())
+        out.append(best)
+    return out
+
+
 def read_buffs(image: np.ndarray, rows: PartyRows, icons: dict[str, np.ndarray],
                threshold: float = ICON_THRESHOLD) -> list[frozenset[str]]:
-    """줄마다 있는 버프 id 집합(위에서부터)."""
+    """줄마다 있는 버프 id 집합(위에서부터 — 두 열 배치면 왼쪽 열 다음 오른쪽 열)."""
     found = [set() for _ in rows.ys]
+    if rows.split_xs is not None:
+        block, gray = _split_block(image, rows)
+        for bid, icon in icons.items():
+            for index, value in enumerate(_split_scores(block, gray, rows.count, icon)):
+                if value >= threshold:
+                    found[index].add(bid)
+        return [frozenset(f) for f in found]
     block, y0 = _block(image, rows)
     gray = _gray(block) if block.size else block
     for bid, icon in icons.items():
@@ -214,6 +342,10 @@ def read_buffs(image: np.ndarray, rows: PartyRows, icons: dict[str, np.ndarray],
 
 def best_scores(image: np.ndarray, rows: PartyRows, icons: dict[str, np.ndarray]) -> list[dict[str, float]]:
     """줄마다 버프별 점수(진단·테스트용 — read_buffs와 같은 계산)."""
+    if rows.split_xs is not None:
+        block, gray = _split_block(image, rows)
+        per = {bid: _split_scores(block, gray, rows.count, icon) for bid, icon in icons.items()}
+        return [{bid: per[bid][i] for bid in icons} for i in range(rows.count)]
     block, y0 = _block(image, rows)
     gray = _gray(block) if block.size else block
     per = {bid: _block_scores(block, gray, y0, rows, icon) for bid, icon in icons.items()}
