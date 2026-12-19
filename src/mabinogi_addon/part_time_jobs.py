@@ -108,7 +108,7 @@ DEFAULT_COURSE = "9회 · 던바튼 한 바퀴"
 
 def overlay_markdown(course: Course) -> str:
     """게임 위 표시(메모 오버레이) 내용 — 마을은 바뀌는 줄에만."""
-    rows = [f"### 알바 · {course.name}", "", "| # | 마을 | NPC | 알바 | 보고 |", "|---|---|---|---|---|"]
+    rows = [f"### 알바도우미 · {course.name}", "", "| # | 마을 | NPC | 알바 | 보고 |", "|---|---|---|---|---|"]
     town = None
     for i, step in enumerate(course.steps, 1):
         shown = step.job.town if step.job.town != town else ""

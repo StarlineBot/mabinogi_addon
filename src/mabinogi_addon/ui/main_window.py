@@ -444,7 +444,8 @@ class MainWindow(QMainWindow):
         self.alarm_tab = AlarmTab(self._watcher)
         self._alarm_scroll = _scrolled(self.alarm_tab)
         self._convenience_tabs.addTab(self._alarm_scroll, "알람")
-        # 알바(docs/part-time-job-helper-spec.md 12-18, 제작자 전용): 알람 뒤 — 로그인이 바뀌면 다시 판정(_refresh_part_time_access)
+        # 알바도우미(docs/part-time-job-helper-spec.md 12-18, 제작자 전용): 알람 앞 — 알람이 늘 마지막(사용자 12-19).
+        # 로그인이 바뀌면 다시 판정(_refresh_part_time_access)
         from .part_time_tab import PartTimeTab
         self.part_time_tab = PartTimeTab(self._watcher)
         self._part_time_scroll = _scrolled(self.part_time_tab)
@@ -931,7 +932,7 @@ class MainWindow(QMainWindow):
             tabs.addTab(self._harp_scroll, CHANNEL_TAB_TITLE)
 
     def _refresh_part_time_access(self, *_args) -> None:
-        """알바 탭(제작자 전용, 12-18): 제작자면 편의기능 '알람' 뒤에 넣고, 아니면 빼고 게임 위 표시도 숨김."""
+        """알바도우미 탭(제작자 전용, 12-18): 제작자면 편의기능 '알람' 앞에 넣고(알람이 늘 마지막 — 사용자 12-19), 아니면 빼고 게임 위 표시도 숨김."""
         from ..feature_access import is_creator
         try:
             creator = bool(is_creator())
@@ -940,7 +941,8 @@ class MainWindow(QMainWindow):
         tabs = self._convenience_tabs
         index = tabs.indexOf(self._part_time_scroll)
         if creator and index < 0:
-            tabs.insertTab(tabs.indexOf(self._alarm_scroll) + 1, self._part_time_scroll, "알바")
+            from .part_time_tab import TITLE
+            tabs.insertTab(tabs.indexOf(self._alarm_scroll), self._part_time_scroll, TITLE)
         elif not creator and index >= 0:
             tabs.removeTab(index)
         self.part_time_tab.set_allowed(creator)

@@ -1,4 +1,4 @@
-"""편의기능 › 알바(docs/part-time-job-helper-spec.md 12-18, 제작자 전용).
+"""편의기능 › 알바도우미(docs/part-time-job-helper-spec.md 12-18, 제작자 전용).
 
 코드 → 동작:
 - 왼쪽 묶음 셋의 라디오로 코스를 고르면(config partTimeJob.course) 오른쪽 코스 표·게임 위 표시가 바로 바뀐다.
@@ -38,6 +38,7 @@ HINT_IDLE = "└ 코스 표에서 줄을 고르면 그 가게 보상을 모두 �
 HINT_DONE = "└ 코스 표에서 줄을 고르면 그 가게 보상을 모두 보여줘요. 경매장 {stamp} 기준, 장난 매물은 거른 값."
 HINT_BUSY = "└ 경매장 시세를 가져오는 중이에요…"
 HINT_NO_KEY = "└ 넥슨 API 키가 없어 시세를 볼 수 없어요."
+TITLE = "알바도우미"  # 탭·제목 이름(사용자 12-19 — 예전 '알바')
 COURSE_COLUMNS = ("#", "NPC", "알바", "보고", "추천 보상", "pt당 골드")
 SHOP_COLUMNS = ("보상", "개수", "포인트", "pt당 골드", "참고")
 OVERLAY_WIDTH = 470  # 23회의 '(받기 14까지)'·'(책 2권↑ 13)'가 한 줄에 들어가게
@@ -143,7 +144,7 @@ class PartTimeTab(QWidget):
         root = QVBoxLayout(self)
         root.setContentsMargins(12, 12, 12, 12)
         root.setSpacing(10)
-        root.addWidget(FeatureHeader("알바", DESCRIPTION))
+        root.addWidget(FeatureHeader(TITLE, DESCRIPTION))
         body = QHBoxLayout()
         body.setSpacing(12)
         root.addLayout(body)

@@ -81,7 +81,7 @@ def test_exchange_table_copied_from_plan_data():
 def test_overlay_markdown_town_only_when_it_changes():
     md = jobs.overlay_markdown(jobs.COURSES["23회 · 여덟 마을"])
     lines = md.splitlines()
-    assert lines[0] == "### 알바 · 23회 · 여덟 마을" and lines[2] == "| # | 마을 | NPC | 알바 | 보고 |"
+    assert lines[0] == "### 알바도우미 · 23회 · 여덟 마을" and lines[2] == "| # | 마을 | NPC | 알바 | 보고 |"
     assert lines[4] == "| 1 | 타라 | 한스 | 거리의 화가 | 09 |"
     assert lines[5] == "| 2 | 던바튼 | 발터 | 잡화점 | 09 |" and lines[6] == "| 3 |  | 마누스 | 힐러의 집 | 09 |"
     assert "| 5 | 벨바스트 | 몬트 | 은행 (받기 14까지) | 10 |" in lines
@@ -253,7 +253,7 @@ def test_overlay_toggle_saved_and_only_over_game(monkeypatch):
         t.tick()
         assert t._overlay.isVisible() and t._overlay.text() == jobs.overlay_markdown(t.course)
         t.radios["5회 · 던바튼 아침"].setChecked(True)
-        assert t._overlay.text().startswith("### 알바 · 5회 · 던바튼 아침")  # 코스 바꾸면 바로
+        assert t._overlay.text().startswith("### 알바도우미 · 5회 · 던바튼 아침")  # 코스 바꾸면 바로
         t.font_spin.setValue(20)
         t.lock_btn.setChecked(True)
         saved = config.load_part_time_job()["overlay"]
@@ -286,13 +286,17 @@ def test_tab_only_for_creator(monkeypatch):
     win = MainWindow()
     try:
         titles = lambda: [win._convenience_tabs.tabText(i) for i in range(win._convenience_tabs.count())]  # noqa: E731
-        assert "알바" not in titles() and not win.part_time_tab._allowed
+        # 사용자 12-19: 알람이 늘 마지막, 이름 '알바도우미'
+        assert titles() == ["계산기", "그림대화 만들기", "알람"] and not win.part_time_tab._allowed
         user["value"] = {"id": feature_access.CREATOR_DISCORD_ID, "tier": "creator", "name": "c"}
         win.settings_tab.login_changed.emit()
-        assert titles()[titles().index("알람") + 1] == "알바" and win.part_time_tab._allowed
+        assert titles() == ["계산기", "그림대화 만들기", "알바도우미", "알람"] and win.part_time_tab._allowed
+        win.settings_tab.login_changed.emit()  # 같은 로그인 다시 → 그대로
+        assert titles() == ["계산기", "그림대화 만들기", "알바도우미", "알람"]
+        assert win._convenience_tabs.indexOf(win._alarm_scroll) == 3
         user["value"] = {"id": "1", "tier": "user", "name": "u"}
         win.settings_tab.login_changed.emit()
-        assert "알바" not in titles()
+        assert titles() == ["계산기", "그림대화 만들기", "알람"]
     finally:
         win._force_quit = True
         win.close()
