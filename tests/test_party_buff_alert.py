@@ -730,4 +730,15 @@ def test_split_find_speed():
         t0 = time.perf_counter()
         pb.read_buffs(area, pb.find_rows(area, near_x=rows.x), ic)
         times.append(time.perf_counter() - t0)
+    print(f"split find+read min {min(times) * 1000:.2f}ms")
     assert min(times) < 0.005
+
+
+def test_split_bands_inside_area_no_duplicate_peaks():
+    """왼쪽 열 near_x면 그 왼쪽 띠(영역 밖)는 버림 — 음수 끝 슬라이스로 영역 전체를 보며 같은 자리를 두 번 잡던 버그(12-19 QA)."""
+    area, rows, _ = split_area(SPLIT8)
+    gray = pb._gray(np.ascontiguousarray(area[..., :3]))
+    for template in pb.field_templates():
+        peaks = pb._field_peaks(np.ascontiguousarray(area[..., :3]), gray, template, rows.x)
+        spots = [(x, y) for x, y, _v in peaks]
+        assert len(spots) == len(set(spots)) == 4

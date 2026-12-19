@@ -144,14 +144,14 @@ def _field_peaks(image: np.ndarray, gray: np.ndarray, template: np.ndarray, near
     if near_x is None:
         bands = [(0, image.shape[1])]
     else:
+        # 영역 밖 열(왼쪽 열이면 그 왼쪽)은 버림 — 끝이 음수면 슬라이스가 '끝에서부터'가 되어 영역 거의 전체를 보게 됨
         bands = [(max(0, cx - BAND), min(image.shape[1], cx + ICON_SIZE + BAND))
                  for cx in (near_x - SPLIT_COLUMN_GAP, near_x, near_x + SPLIT_COLUMN_GAP)]
+        bands = [(left, right) for left, right in bands if right - left >= ICON_SIZE]
     peaks = []
     gray_template = _gray(template)
     for left, right in bands:
         part = image[:, left:right]
-        if part.shape[1] < ICON_SIZE:
-            continue
         # 흑백으로 후보(빠름 — 색 맞춤은 8배 느림) → 후보 자리만 색으로 다시 잼
         score = np.nan_to_num(cv2.matchTemplate(gray[:, left:right], gray_template, cv2.TM_CCOEFF_NORMED), nan=0.0)
         for x, y, _v in _peaks(score, FIELD_THRESHOLD, ICON_SIZE):
