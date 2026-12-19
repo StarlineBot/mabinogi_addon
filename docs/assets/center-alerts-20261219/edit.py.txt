@@ -1,0 +1,74 @@
+# 화면 편집 모드 시안 — QT_QPA_PLATFORM=offscreen:configfile=cfg.json (1920x1080)
+import sys, pathlib
+from PySide6.QtWidgets import (QApplication, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QCheckBox, QPushButton, QGridLayout, QFrame)
+from PySide6.QtGui import QPixmap, QPainter, QColor, QPen, QFont
+from PySide6.QtCore import Qt, QRect
+app = QApplication([])
+from mabinogi_addon.ui.pattern_overlay import PatternWarningOverlay
+from mabinogi_addon.ui.cooldown_list_overlay import CooldownListOverlay
+from mabinogi_addon.ui.boss_bar_overlay import BossBarOverlay
+from mabinogi_addon.ui.overlay import BuffOverlay
+from mabinogi_addon.ui.stat_overlay import StatBarOverlay
+from mabinogi_addon.ui.memo_overlay import MemoOverlay
+W, H = 1920, 1080
+OUT = pathlib.Path(sys.argv[1])
+bg = QPixmap(str(OUT.parent / 'bg.png')).scaled(W, H, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
+canvas = QPixmap(bg); p = QPainter(canvas)
+p.fillRect(canvas.rect(), QColor(0, 0, 0, 70))           # 편집 중: 게임 화면 살짝 어둡게
+# 격자(32px, 화면 가운데 기준) + 가운데 십자
+p.setPen(QPen(QColor(255, 255, 255, 38), 1))
+for x in range(W // 2 % 32, W, 32): p.drawLine(x, 0, x, H)
+for y in range(H // 2 % 32, H, 32): p.drawLine(0, y, W, y)
+p.setPen(QPen(QColor(0, 209, 167, 120), 1)); p.drawLine(W // 2, 0, W // 2, H); p.drawLine(0, H // 2, W, H // 2)
+def put(w, x, y):
+    if hasattr(w, '_relayout'): w._relayout()
+    pm = w.grab(); p.drawPixmap(int(x), int(y), pm); return QRect(int(x), int(y), pm.width(), pm.height())
+def unlocked(o):
+    o.set_locked(False); return o
+bb = BossBarOverlay(); bb.set_state('보스 체력 바', 63); unlocked(bb); r_bb = put(bb, (W - bb.width()) // 2, int(H * .12))
+pw = unlocked(PatternWarningOverlay()); r_pw = put(pw, (W - pw.width()) // 2, r_bb.bottom() + 12)
+hc = unlocked(PatternWarningOverlay(sample='다음 헤일로 00:51', font_scale=.85)); r_hc = put(hc, r_pw.x(), r_pw.bottom() + 8)
+pb = unlocked(PatternWarningOverlay(sample='2번 · 행진곡 빠짐', font_scale=.85)); r_pb = put(pb, (W - pb.width()) // 2, r_hc.bottom() + 16)
+cl = CooldownListOverlay(); cl.set_sample_rows([(None, '붕괴의 파동', '120초 전', False), (None, '수호의 축복', '가능', True)]); unlocked(cl); put(cl, W - cl.width() - 60, int(H * .3))
+bo = BuffOverlay(); unlocked(bo); put(bo, 980, 760)
+do = BuffOverlay(placeholder_name='디버프'); unlocked(do); put(do, 700, 760)
+try:
+    hp = StatBarOverlay('hp'); unlocked(hp); put(hp, (W - hp.width()) // 2, 900)
+except Exception as e: print('stat', e)
+mo = MemoOverlay(); 
+try: mo.set_text('오늘 할 일\n- 브리레흐 21:00')
+except Exception as e: print('memo', e)
+unlocked(mo); put(mo, 1500, 650)
+# 편집 패널
+panel = QFrame(); panel.setObjectName('panel')
+panel.setStyleSheet("""
+#panel { background: rgba(22,20,30,235); border: 1px solid #00D1A7; border-radius: 10px; }
+QLabel { color: #F2E8CB; font-size: 13px; } QLabel#title { font-size: 17px; font-weight: bold; }
+QLabel#group { color: #8FE3CF; font-size: 13px; font-weight: bold; padding-top: 6px; }
+QLabel#hint { color: #A8A3B5; font-size: 12px; }
+QCheckBox { color: #F2E8CB; font-size: 13px; spacing: 6px; } QCheckBox:disabled { color: #6E6A78; }
+QPushButton { color: #F2E8CB; background: #2E2A3A; border: 1px solid #4A4458; border-radius: 6px; padding: 5px 10px; font-size: 13px; }
+QPushButton#done { background: #00A884; border-color: #00D1A7; color: white; font-weight: bold; }
+""")
+v = QVBoxLayout(panel); v.setContentsMargins(14, 12, 14, 12); v.setSpacing(4)
+t = QLabel('화면 편집'); t.setObjectName('title'); v.addWidget(t)
+h = QLabel('체크하면 견본이 떠요. 끌어서 옮기면 격자에 맞춰 붙어요.'); h.setObjectName('hint'); v.addWidget(h)
+groups = [
+    ('전투 보조', [('버프 목록', 1), ('디버프 목록', 1), ('보스 체력 바', 1), ('보스 패턴 경고', 1), ('다음 패턴 목록', 0),
+                ('헤일로', 1), ('쿨다운 추적', 1), ('파티원 빠짐 경고', 1), ('도르카', 0),
+                ('생명·마나·스태미나 바', 1), ('단축바 조각', 0), ('스킬 쿨다운', 0)]),
+    ('편의 기능', [('메모', 1), ('알람 목록', 0), ('알바 메모', 0), ('요리 게이지', 0), ('사용자 오버레이', 0), ('FPS 표시', 0)]),
+]
+for g, items in groups:
+    gl = QLabel(g); gl.setObjectName('group'); v.addWidget(gl)
+    grid = QGridLayout(); grid.setHorizontalSpacing(18); grid.setVerticalSpacing(3)
+    for i, (name, on) in enumerate(items):
+        cb = QCheckBox(name); cb.setChecked(bool(on)); grid.addWidget(cb, i // 2, i % 2)
+    v.addLayout(grid)
+sw = QCheckBox('끈 기능도 목록에 보이기'); sw.setChecked(True); v.addSpacing(6); v.addWidget(sw)
+row = QHBoxLayout(); row.setSpacing(6)
+for name in ('모두 보기', '모두 숨기기', '기본 자리로'): row.addWidget(QPushButton(name))
+v.addSpacing(4); v.addLayout(row)
+done = QPushButton('끝내기 (위치 저장)'); done.setObjectName('done'); v.addSpacing(2); v.addWidget(done)
+panel.adjustSize(); put(panel, 270, 330)
+p.end(); canvas.save(str(OUT)); print('saved')
