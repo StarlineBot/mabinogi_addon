@@ -70,7 +70,8 @@
     "tests/test_buff_detector.py",
     "tests/test_tracker_side_scroll.py",
     "tests/test_blackbox_public.py",
-    "tests/test_music_buff.py"
+    "tests/test_music_buff.py",
+    "tests/test_navigation_all_widths.py"
   ],
   "coverage": {
     "src/mabinogi_addon/character/affinity.py": {
@@ -805,9 +806,10 @@
     },
     "src/mabinogi_addon/ui/part_time_tab.py": {
       "tests": [
-        "tests/test_part_time_jobs.py"
+        "tests/test_part_time_jobs.py",
+        "tests/test_navigation_all_widths.py"
       ],
-      "reason": "편의기능 '알바' 탭·게임 위 표시·경매장 시세 보기(12-18, 제작자 전용) · 편의기능 알람 늘 마지막·이름 알바도우미(12-19) · 알바도우미 모두 공개(12-19)"
+      "reason": "편의기능 '알바' 탭·게임 위 표시·경매장 시세 보기(12-18, 제작자 전용) · 편의기능 알람 늘 마지막·이름 알바도우미(12-19) · 알바도우미 모두 공개(12-19) · 큰 글꼴(20px)에서 두 칸이 창 폭을 넘으면 위아래로 접음 — 가로 스크롤 없음(12-19, 알바도우미 공개로 비제작자도 이 탭이 보임)"
     },
     "src/mabinogi_addon/tracker/tuarim.py": {
       "tests": [
