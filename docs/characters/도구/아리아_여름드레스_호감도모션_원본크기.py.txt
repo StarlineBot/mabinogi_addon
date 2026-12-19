@@ -1,0 +1,63 @@
+# (기획 12-19) 아리아 가벼운 여름 드레스 A53~A55 착장2 원본크기 — 기본·티셔츠와 같은 배율·자르기(앱에 있는 기본·티셔츠 틀은 그대로 두고 여름 드레스만 씀).
+# 이안_길드정복_호감도모션_원본크기.py.txt(같은 배율 i×2.4 40장, 발밑 조각 지움, 첫 장 색이 서 있기와 ΔE 6 넘으면 분위 맞춤)에
+# 아리아_여름드레스_원본크기.py.txt의 place(밀짚모자가 기본 상자 밖으로 나가면 그만큼만 정수 px로 틀을 넓힘 — 배율 같음, 놓는 자리는 앱 빌드가 발로)를 합친 것.
+# 실행: scratchpad에 영상검증.py.txt를 vcheck.py로 둔 뒤 uv run --with pillow --with opencv-python-headless python -I 이파일.py
+# 결과: 의상/가벼운 여름 드레스/원본크기/A53_치유빛공·A54_탄쿠키·A55_소풍스킵(40장), 같은 폴더 맞춤.json '장'에 틀·기본틀_대비·겹침·색 기록.
+import sys, os, json, shutil, numpy as np, cv2
+SP="/tmp/claude-0/s/280668271024/scratchpad/"; sys.path.insert(0,SP); import vcheck as V
+A="/home/user/mabinogi_addon/docs/characters/assets/아리아/"; PAD=8
+BO=A+"영상/원본크기/"; OUT=A+"의상/가벼운 여름 드레스/원본크기/"; TS=A+"의상/티셔츠 차림/원본크기/"
+ITEMS=[('A53_호감도100_치유빛공','A53_치유빛공'),('A54_호감도125_탄쿠키','A54_탄쿠키'),('A55_호감도150_소풍스킵','A55_소풍스킵')]
+def fade(a):
+    a=a.copy(); h,w=a.shape[:2]; r=np.ones((h,w),np.float32); n=10; ramp=np.linspace(0,1,n,endpoint=False)
+    r[:,:n]*=ramp[None,:]; r[:,-n:]*=ramp[::-1][None,:]; r[:n,:]*=ramp[:,None]; a[...,3]=(a[...,3]*r).astype(np.uint8); return a
+def clean(a):
+    m=(a[...,3]>40).astype(np.uint8); n,l,st,c=cv2.connectedComponentsWithStats(m)
+    if n<=1: return a
+    bi=1+int(np.argmax(st[1:,4])); foot=st[bi,1]+st[bi,3]; a=a.copy()
+    for k in range(1,n):
+        if k!=bi and st[k,4]<800 and st[k,1]>=foot-10: a[...,3][l==k]=0
+    return a
+def hgt(a): ys=np.where((a[...,3]>128).any(1))[0]; return ys.max()-ys.min()+1
+rd=lambda p: cv2.imdecode(np.fromfile(p,np.uint8),cv2.IMREAD_UNCHANGED)
+BANDS=[(0,90),(90,190),(190,256)]
+def bands(a):
+    px=cv2.cvtColor(np.ascontiguousarray(a[...,:3]),cv2.COLOR_BGR2LAB).astype(float)[a[...,3]>200]; L=px[:,0]
+    return np.array([px[(L>=lo)&(L<hi)].mean(0) if ((L>=lo)&(L<hi)).sum()>30 else np.full(3,np.nan) for lo,hi in BANDS])
+def de(a,ref): return [round(float(x),1) for x in np.nan_to_num(np.linalg.norm(bands(a)-bands(ref),axis=1))]
+def colorfix2(F,ref):
+    lab=lambda a: cv2.cvtColor(np.ascontiguousarray(a[...,:3]),cv2.COLOR_BGR2LAB)
+    s=lab(F[0])[F[0][...,3]>200]; r=lab(ref)[ref[...,3]>200]; q=np.linspace(0,100,101)
+    lut=np.maximum.accumulate(np.interp(np.arange(256),np.percentile(s[:,0],q),np.percentile(r[:,0],q))); out=[]
+    for a in F:
+        l=lab(a); l[...,0]=np.clip(lut[l[...,0]],0,255).astype(np.uint8); b=a.copy(); b[...,:3]=cv2.cvtColor(l,cv2.COLOR_LAB2BGR); out.append(b)
+    return out
+J=json.load(open(BO+"배율.json",encoding="utf-8")); M=json.load(open(OUT+"맞춤.json",encoding="utf-8")); st=rd(OUT+"stand_00.png")
+for req,name in ITEMS:
+    R=A+"요청/"+req+"/"; B=V.load(R+"결과.mp4"); idx=[min(len(B)-1,round(i*2.4)) for i in range(40)]
+    FB=[fade(clean(B[i])) for i in idx]; T=V.load(R+"착장1_결과.mp4"); FT=[fade(clean(T[min(len(T)-1,i)])) for i in idx]
+    N=V.load(R+"착장2_결과.mp4"); FN=[fade(clean(N[min(len(N)-1,i)])) for i in idx]
+    k=hgt(rd(BO+"stand_00.png"))/hgt(FB[0]); assert abs(k-J[name]["배율"])<1e-3,(name,k,J[name]["배율"])
+    U=np.any([a[...,3]>20 for a in FB+FT],axis=0); yy,xx=np.where(U); bb=[yy.min(),yy.max()+1,xx.min(),xx.max()+1]
+    th,tw=J[name]["틀"]; assert abs(round((bb[1]-bb[0])*k)-th)<=1 and abs(round((bb[3]-bb[2])*k)-tw)<=1,(name,bb,k,th,tw)
+    # 이 옷 실루엣이 기본 상자 밖으로 나간 만큼(원본 px) 넓히고, 틀은 같은 배율로 키움
+    V2=np.any([a[...,3]>20 for a in FN],axis=0); ty,tx=np.where(V2)
+    eu=max(0,bb[0]-ty.min()); ed=max(0,ty.max()+1-bb[1]); el=max(0,bb[2]-tx.min()); er=max(0,tx.max()+1-bb[3])
+    sy=th/(bb[1]-bb[0]); sx=tw/(bb[3]-bb[2]); up,dn,lf,rt=[int(round(v*s)) for v,s in ((eu,sy),(ed,sy),(el,sx),(er,sx))]
+    H,W=th+up+dn,tw+lf+rt
+    G=[np.pad(cv2.resize(a[bb[0]-eu:bb[1]+ed,bb[2]-el:bb[3]+er],(W,H),interpolation=cv2.INTER_AREA),((PAD,PAD),(PAD,PAD),(0,0))) for a in FN]
+    before=de(G[0],st); fixed=max(before)>6
+    if fixed: G=colorfix2(G,st)
+    d=OUT+name+"/"; shutil.rmtree(d,ignore_errors=True); os.makedirs(d)
+    for i,g in enumerate(G): cv2.imencode(".png",g)[1].tofile(d+f"{i:02d}.png")
+    base=[rd(BO+name+f"/{i:02d}.png") for i in range(40)]; ious=[]
+    for g,b in zip(G,base):
+        m=np.zeros(g.shape[:2],bool); m[up:up+b.shape[0],lf:lf+b.shape[1]]=b[...,3]>128; ma=g[...,3]>128; ious.append((ma&m).sum()/max(1,(ma|m).sum()))
+    M["장"][name]=dict(장수=40,틀=list(G[0].shape[:2]),기본틀=list(base[0].shape[:2]),기본틀_대비=[up,dn,lf,rt],둘레=PAD,
+        기본옷과_겹침_최소=round(float(min(ious)),3),평균=round(float(np.mean(ious)),3),결과="요청/"+req+"/착장2_결과.mp4(i×2.4)",
+        키비_첫끝=[round(hgt(G[0])/hgt(st),3),round(hgt(G[-1])/hgt(st),3)],색ΔE_첫장=de(G[0],st),색맞춤전=(before if fixed else None))
+    print(name,json.dumps(M["장"][name],ensure_ascii=False),flush=True)
+json.dump(M,open(OUT+"맞춤.json","w",encoding="utf-8"),ensure_ascii=False,indent=1)
+for req,name in ITEMS:
+    J[name]["메모"]=J[name]["메모"].replace("착장판(티셔츠 차림)","착장판(티셔츠 차림·여름 드레스 12-19 — 여름 드레스는 밀짚모자만큼 틀을 넓힘, 맞춤.json)")
+json.dump(J,open(BO+"배율.json","w",encoding="utf-8"),ensure_ascii=False,indent=1)
