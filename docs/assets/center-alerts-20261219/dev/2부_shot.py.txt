@@ -31,7 +31,7 @@ w.grab(QRect(0, 0, w.width(), 90)).save(str(OUT / '2부_버튼_홈옆.png'))
 for t in screen_edit_targets.build(w):
     if t.unlocked(): t.set_unlocked(False)
 w.start_screen_edit(); ed = w.screen_edit
-for k in ('buff', 'debuff', 'boss_bar', 'boss_warn', 'halo', 'cooldown', 'party_alert', 'memo'):
+for k in ('buff', 'debuff', 'boss_bar', 'boss_warn', 'halo', 'cooldown', 'memo'):
     ed.toggle(k, True)
 ed._fill()
 w.buff_overlay.move(980, 760); w.debuff_overlay.move(700, 760); w.memo_overlay.move(1500, 650)

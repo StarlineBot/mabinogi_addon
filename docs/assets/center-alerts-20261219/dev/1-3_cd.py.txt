@@ -1,0 +1,32 @@
+import os, sys
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+from pathlib import Path
+from PySide6.QtWidgets import QApplication
+from PySide6.QtGui import QPixmap, QPainter, QColor
+from PySide6.QtCore import QPoint, QRect
+app = QApplication([])
+from mabinogi_addon.ui.inplace_marks import ReadyPillOverlay
+from mabinogi_addon.ui.cooldown_list_overlay import CooldownListOverlay
+out = Path(sys.argv[1]); A = Path('/home/user/mabinogi_addon/src/mabinogi_addon/assets')
+icons = list((A).rglob('*.png'))
+def icon(part):
+    for p in icons:
+        if part in p.name:
+            return QPixmap(str(p)).scaled(64, 64)
+    return None
+bg = QPixmap('/home/user/mabinogi_addon/tests/data/mabinogi_2026_01_16_220220.png')
+for side, lx in (("왼쪽", 1980), ("오른쪽", 300)):
+    lst = CooldownListOverlay(); lst.set_locked(True)
+    rows = [(icon('collapse') or icon('붕괴'), '붕괴의 파동', '8초', 'soon'), (icon('guardian') or icon('수호'), '수호의 축복', '가능', True)]
+    lst._paused = False
+    lst.show_rows(rows, 100000)
+    lst.move(lx, 380)
+    pills = ReadyPillOverlay()
+    pills.set_pills(lst.geometry(), [lst.row_center_y(1)], screen_center_x=1280)
+    canvas = bg.copy()
+    p = QPainter(canvas)
+    lst.render(p, lst.pos()); pills.render(p, pills.pos())
+    p.end()
+    x0 = min(lst.x(), pills.x()) - 30
+    crop = canvas.copy(QRect(x0, 340, lst.width() + pills.width() + 60, lst.height() + 80))
+    crop.save(str(out / f'1-3_쿨다운_사용가능_{side}.png')); print(side, crop.size(), pills.left)

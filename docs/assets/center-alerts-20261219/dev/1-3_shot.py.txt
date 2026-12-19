@@ -1,0 +1,49 @@
+import os, sys
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+from pathlib import Path
+from PySide6.QtWidgets import QApplication
+from PySide6.QtGui import QPixmap, QPainter, QImage, QColor, QFont
+from PySide6.QtCore import QPoint, QRect, Qt
+app = QApplication([])
+from mabinogi_addon import image_io
+from mabinogi_addon.detect import party_buffs as pb
+from mabinogi_addon.ui.inplace_marks import PartyMarkOverlay, ReadyPillOverlay
+from mabinogi_addon.ui.cooldown_list_overlay import CooldownListOverlay
+out = Path(sys.argv[1])
+ROOT = Path('/home/user/mabinogi_addon')
+
+def to_pix(bgr):
+    import numpy as np
+    rgb = bgr[:, :, ::-1].copy()
+    h, w = rgb.shape[:2]
+    return QPixmap.fromImage(QImage(rgb.data, w, h, 3 * w, QImage.Format.Format_RGB888).copy())
+
+def party(name, pick, fname, text="행진곡 빠짐!"):
+    shot = image_io.imread(ROOT / 'tests/data' / name)
+    H, W = shot.shape[:2]
+    (x, y, w, h), rows = pb.find_party_list(shot[: H // 2, : W // 3])
+    print(name, (x, y, w, h), rows)
+    o = PartyMarkOverlay()
+    marks = []
+    for row, t in pick(rows):
+        box = pb.mark_box(rows, row)
+        marks.append((box, pb.mark_pill_x(rows, box), t))
+    o.set_marks((x, y, w, h), marks)
+    pix = to_pix(shot)
+    p = QPainter(pix)
+    o.render(p, QPoint(x, y), renderFlags=o.RenderFlag.DrawChildren)
+    p.end()
+    crop = pix.copy(QRect(0, max(0, y - 40), min(W, x + w + 460), h + 80))
+    crop.save(str(out / fname)); print(fname, crop.size())
+
+big = 'mabinogi_2026_01_16_220220.png'
+def right4(rows):
+    idx = sorted(range(len(rows.ys)), key=lambda i: (rows.split_xs[i], rows.ys[i]))
+    right = [i for i in idx if rows.split_xs[i] == max(rows.split_xs)]
+    return [(right[3] + 1, text) for text in ["행진곡 빠짐!"]]
+party(big, right4, '1-3_파티_두열_오른쪽4번째.png')
+def left2(rows):
+    idx = [i for i in range(len(rows.ys)) if rows.split_xs[i] == min(rows.split_xs)]
+    return [(idx[1] + 1, "전장/비바체 빠짐!")]
+party(big, lambda r: right4(r) + left2(r), '1-3_파티_두열_두줄.png')
+party('image.png' if (ROOT/'tests/data/image.png').exists() else big, lambda r: [(2, "행진곡 빠짐!")], '1-3_파티_한열.png')
