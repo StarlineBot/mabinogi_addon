@@ -76,8 +76,6 @@ class EditBackdrop(QWidget):
     def __init__(self, geometry: QRect, cell: int) -> None:
         super().__init__(None, Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint
                          | Qt.WindowType.Tool)
-        from . import overlay_capture
-        overlay_capture.watch(self)  # 판독 캡처에서 빼기(편집 끝나면 어차피 닫힘)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -140,8 +138,6 @@ class EditPanel(QFrame):
     def __init__(self) -> None:
         super().__init__(None, Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint
                          | Qt.WindowType.Tool)
-        from . import overlay_capture
-        overlay_capture.watch(self)
         self.setObjectName("screenEditPanel")
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setStyleSheet(PANEL_STYLE)

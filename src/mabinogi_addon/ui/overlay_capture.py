@@ -26,7 +26,8 @@ OVERLAYS = frozenset({
     "GameNotice", "AlarmListOverlay",  # ② 게임 위 알림(BlackboxToast도 이 부모로 — is_overlay는 상속을 봄)·게임 위 알람 목록(알람 명세 0.48.0)
 })
 # 항상 위에 뜨지만 오버레이가 아닌 창 — 영역 지정·안내·시작 화면(사용자가 캡처해 보낼 수 있어야 함)
-NOT_OVERLAYS = frozenset({"RegionSelector", "TopEdgeSelector", "RegionHighlight", "Splash", "TourOverlay"})
+NOT_OVERLAYS = frozenset({"RegionSelector", "TopEdgeSelector", "RegionHighlight", "Splash", "TourOverlay",
+                          "EditBackdrop", "EditPanel"})  # 화면 편집 막·패널(편집 중엔 판독이 멈춤 — 캡처해 보낼 수 있게)
 
 
 def is_overlay(widget) -> bool:
