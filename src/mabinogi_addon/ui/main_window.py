@@ -444,11 +444,12 @@ class MainWindow(QMainWindow):
         self.alarm_tab = AlarmTab(self._watcher)
         self._alarm_scroll = _scrolled(self.alarm_tab)
         self._convenience_tabs.addTab(self._alarm_scroll, "알람")
-        # 알바도우미(docs/part-time-job-helper-spec.md 12-18, 제작자 전용): 알람 앞 — 알람이 늘 마지막(사용자 12-19).
-        # 로그인이 바뀌면 다시 판정(_refresh_part_time_access)
-        from .part_time_tab import PartTimeTab
+        # 알바도우미(docs/part-time-job-helper-spec.md 12-18, 12-19 모두 공개): 알람 앞 — 알람이 늘 마지막(사용자 12-19)
+        from .part_time_tab import PartTimeTab, TITLE as PART_TIME_TITLE
         self.part_time_tab = PartTimeTab(self._watcher)
         self._part_time_scroll = _scrolled(self.part_time_tab)
+        self._convenience_tabs.insertTab(self._convenience_tabs.indexOf(self._alarm_scroll), self._part_time_scroll,
+                                         PART_TIME_TITLE)
         # 마우스 커서 표시(마우스 커서 명세): 0.37.0부터 최적화 2단 세 번째(`최적화 · FPS 측정 · 마우스 커서`), 모두에게 공개.
         # 오버레이(CursorFx)는 창과 함께 살며 최적화 시작·종료와 무관하게 켜는 즉시 동작한다.
         from .cursor_overlay import CursorFx
@@ -534,8 +535,6 @@ class MainWindow(QMainWindow):
         cooldown.tracking_needed.connect(self._start_debuff_tracking)
         cooldown.items_changed.connect(self._on_debuff_tracking_changed)
         self.settings_tab.login_changed.connect(self._refresh_harp_access)
-        self.settings_tab.login_changed.connect(self._refresh_part_time_access)
-        self._refresh_part_time_access()
         self.setCentralWidget(central)
         # 홈(탐색 구조 명세 12절): 상위 탭이 아니라 앱 창 전체(상태 줄·탭 포함)를 덮는 중앙 위젯의 자식.
         from .home_page import HomePage
@@ -930,22 +929,6 @@ class MainWindow(QMainWindow):
         tabs = self.optimization_tools.panel.tabs
         if tabs.indexOf(self._harp_scroll) < 0:
             tabs.addTab(self._harp_scroll, CHANNEL_TAB_TITLE)
-
-    def _refresh_part_time_access(self, *_args) -> None:
-        """알바도우미 탭(제작자 전용, 12-18): 제작자면 편의기능 '알람' 앞에 넣고(알람이 늘 마지막 — 사용자 12-19), 아니면 빼고 게임 위 표시도 숨김."""
-        from ..feature_access import is_creator
-        try:
-            creator = bool(is_creator())
-        except Exception:  # noqa: BLE001 — 판정 실패는 비제작자로
-            creator = False
-        tabs = self._convenience_tabs
-        index = tabs.indexOf(self._part_time_scroll)
-        if creator and index < 0:
-            from .part_time_tab import TITLE
-            tabs.insertTab(tabs.indexOf(self._alarm_scroll), self._part_time_scroll, TITLE)
-        elif not creator and index >= 0:
-            tabs.removeTab(index)
-        self.part_time_tab.set_allowed(creator)
 
     def showEvent(self, event):
         super().showEvent(event)

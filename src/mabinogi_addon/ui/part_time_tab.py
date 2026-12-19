@@ -1,4 +1,4 @@
-"""편의기능 › 알바도우미(docs/part-time-job-helper-spec.md 12-18, 제작자 전용).
+"""편의기능 › 알바도우미(docs/part-time-job-helper-spec.md 12-18, 12-19 모두 공개).
 
 코드 → 동작:
 - 왼쪽 묶음 셋의 라디오로 코스를 고르면(config partTimeJob.course) 오른쪽 코스 표·게임 위 표시가 바로 바뀐다.
@@ -126,7 +126,6 @@ class PartTimeTab(QWidget):
         self._watcher = watcher
         self._fetch_factory = fetch_factory or _api_fetch   # (key, deadline) → fetch(name) — 테스트는 가짜
         self._now = now
-        self._allowed = False
         self._closed = False
         self._overlay = None
         self._prices: dict[str, list[jobs.Price]] = {}
@@ -388,11 +387,11 @@ class PartTimeTab(QWidget):
             return False
 
     def tick(self) -> None:
-        """게임이 앞이면 보임, 위치 잠금을 풀었으면 앱이 앞일 때도(옮기기). 제작자·'띄우기' 켬일 때만."""
+        """게임이 앞이면 보임, 위치 잠금을 풀었으면 앱이 앞일 때도(옮기기). '띄우기' 켬일 때만."""
         ov = self._cfg["overlay"]
         game = self._watcher is not None and self._safe(self._watcher.is_game_active)
         own = self._watcher is not None and self._safe(self._watcher.is_self_active)
-        visible = (self._allowed and ov["show"] and not self._closed
+        visible = (ov["show"] and not self._closed
                    and (game or (own and not ov["locked"])))
         if not visible:
             if self._overlay is not None and self._overlay.isVisible():
@@ -401,11 +400,6 @@ class PartTimeTab(QWidget):
         overlay = self._ensure_overlay()
         if not overlay.isVisible():
             overlay.show()
-
-    def set_allowed(self, allowed: bool) -> None:
-        """제작자 전용 — 아니면 게임 위 표시도 숨김."""
-        self._allowed = bool(allowed)
-        self.tick()
 
     def shutdown(self) -> None:
         self._closed = True
