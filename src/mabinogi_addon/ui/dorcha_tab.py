@@ -200,7 +200,7 @@ class DorchaTab(QWidget):
         from . import screen_edit
         visible = (not self._render_suspended() and not self._paused and self._active()
                    and ((self._cfg["enabled"] and self._region is not None) or self.percent_requested())
-                   or screen_edit.sample(self._cfg["locked"]) and self._region is not None)  # 화면 편집 견본
+                   or screen_edit.sample(self._cfg["locked"]))  # 화면 편집 견본 — 게임 창·영역이 없어도(QA 반려 12-19)
         if visible:
             self._ensure_overlay()
             self._update_elements()

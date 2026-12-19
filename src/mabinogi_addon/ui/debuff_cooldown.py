@@ -97,6 +97,7 @@ class DebuffCooldown(QObject):
         from .inplace_marks import ReadyPillOverlay
         self._pills = ReadyPillOverlay()  # 목록 창 옆 '사용 가능!'(1-3, 12-19)
         self._ready_since: dict[str, float] = {}  # 가능해진 순간(줄이 가능인 동안만)
+        self._area_fn = None  # () → 기본 자리 기준 화면 영역(게임 모니터 availableGeometry) — main_window가 연결
         self._warning = PatternWarningOverlay(sample='붕괴의 파동 가능 10초 전', font_scale=.85,
                                               bold=False, text_color='#F2E8CB')
         self._positioned = {}
@@ -373,11 +374,12 @@ class DebuffCooldown(QObject):
         return [(self._icon(did), self._label(did), '가능' if i else '120초 전', bool(i)) for i, did in enumerate(ids)]
 
     def _place(self):
-        """처음 자리(사용자 12-17): 쿨다운 목록 = 화면 오른쪽, 경고 = 화면 가운데."""
-        screen = self._list.screen()
-        if screen is None:
+        """처음 자리(사용자 12-17): 쿨다운 목록 = 화면 오른쪽, 경고 = 화면 가운데.
+        기준 모니터 = 게임 모니터(_area_fn, main_window가 연결) — 모르면 기본 모니터. 숨은 창의 screen()은 쓰지 않는다
+        (다중 모니터에서 견본이 다른 모니터로 건너간 QA 반려 12-19)."""
+        area = self._area()
+        if area is None:
             return
-        area = screen.availableGeometry()
         if not self._positioned['listPos']:
             self._list._relayout()
             self._list.move(area.right() - self._list.width() - 60, area.y() + area.height() * 3 // 10)
@@ -385,6 +387,18 @@ class DebuffCooldown(QObject):
             self._warning._relayout()
             self._warning.move(area.x() + (area.width() - self._warning.width()) // 2,
                                area.y() + area.height() * 2 // 5)
+
+    def _area(self):
+        if self._area_fn is not None:
+            try:
+                area = self._area_fn()
+            except Exception:  # noqa: BLE001 — 게임 창 조회 실패는 기본 모니터로
+                area = None
+            if area is not None:
+                return area
+        from PySide6.QtGui import QGuiApplication
+        screen = QGuiApplication.primaryScreen()
+        return screen.availableGeometry() if screen is not None else None
 
     def set_tab_locked(self, locked):
         """디버프 탭 '위치 잠금' 하나로 쿨다운 목록·경고 창도(사용자 12-18): 풀면 견본이 나와 끌어 옮김, 잠그면 같이 고정."""

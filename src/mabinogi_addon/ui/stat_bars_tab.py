@@ -539,8 +539,8 @@ class StatBarsTab(QWidget):
 
     def _apply_visibility(self) -> None:
         from . import screen_edit
-        if screen_edit.active() and self._region and not self._shutting_down:
-            self._ensure_overlays()  # 화면 편집: 잠금 푼 바만 견본(일시정지·게임 앞 여부와 상관없이)
+        if screen_edit.active() and not self._shutting_down:
+            self._ensure_overlays()  # 화면 편집: 잠금 푼 바만 견본(일시정지·게임 앞·판독 영역 여부와 상관없이 — QA 반려 12-19)
             for sid, ov in self._overlays.items():
                 ov.setVisible(not ov.locked and self._bars_cfg[sid]["show"])
             return

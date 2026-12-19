@@ -22,6 +22,7 @@ GROUPS = (COMBAT, CONVENIENCE)
 DIM_ALPHA = 70  # 막 어둡기(검정 알파)
 GRID_COLOR = QColor(255, 255, 255, 38)
 CROSS_COLOR = QColor(0, 209, 167, 120)  # 민트
+HOLD_MS = 700  # 편집 중 버튼 모양 유지·견본 다시 올리기 주기
 
 _active = False
 
@@ -47,6 +48,49 @@ class Target:
     set_unlocked: Callable[[bool], None]  # 탭 '위치 잠금'과 같은 경로로 풀기/잠그기(잠글 때 저장)
     allowed: Callable[[], bool] = lambda: True  # 제작자 전용 기능은 제작자만
     reset: Callable[[], None] | None = None  # 기본 자리로(없으면 그 줄은 건너뜀)
+    buttons: tuple = ()  # 이 줄이 쓰는 탭 '위치 잠금' 버튼 — 편집 중엔 보이는 모양을 편집 전 그대로 둔다(QA 반려 12-19)
+
+
+class ButtonFreeze:
+    """편집 중 탭 '위치 잠금' 버튼 모양 고정 — 체크·모두 보기가 안에서 버튼을 눌러도 앱 화면은 '위치 잠금됨' 그대로
+    (사용자 12-19 '선택할 때마다 풀리나? 불안'). 실제 상태(isChecked)는 바뀌므로 다른 코드가 읽는 값은 그대로 맞다.
+    편집 중엔 버튼을 마우스로 누를 수 없게(모양과 실제가 어긋난 채 눌리지 않게) — 끝내기에서 원래대로."""
+
+    def __init__(self, button) -> None:
+        self.button = button
+        self.text = button.text()
+        self.checked = button.isChecked()
+        self.style = button.styleSheet()
+        self.transparent = button.testAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        from .settings_layout import lock_style
+        from .palette import color
+        if self.checked:
+            look = (f"QPushButton, QPushButton:checked:enabled {{ background:{color('accent')}; "
+                    f"color:{color('on-accent')}; border-color:{color('accent')}; }}")
+        else:
+            look = ("QPushButton:checked:enabled { background:palette(button); color:palette(button-text);"
+                    " border-color:palette(mid); }")
+        self._style = (self.style or lock_style()) + look
+        button.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        self.hold()
+
+    def hold(self) -> None:
+        """탭 처리기가 글자·모양을 바꿨어도 편집 전 모양으로(편집 중 주기적으로)."""
+        button = self.button
+        if button.text() != self.text:
+            button.setText(self.text)
+        if button.styleSheet() != self._style:
+            button.setStyleSheet(self._style)
+
+    def release(self) -> None:
+        button = self.button
+        button.setStyleSheet(self.style)
+        button.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, self.transparent)
+        if button.isChecked() == self.checked:
+            button.setText(self.text)
+        else:  # 끝내기 뒤 상태가 편집 전과 다르면 그 상태 글자로(보통은 다시 잠겨 같음)
+            from .settings_layout import set_lock_text
+            set_lock_text(button, button.isChecked())
 
 
 def grid_icon(color: str, size: int = 14) -> QPixmap:
@@ -72,13 +116,15 @@ class EditBackdrop(QWidget):
     """한 모니터를 덮는 막: 어둡게 + 격자(화면 가운데 기준, grid.size()) + 가운데 십자선. 클릭은 막이 받는다."""
 
     escape = Signal()
+    pressed = Signal()  # 막을 눌렀다 → 패널·견본을 다시 위로(QA 반려 12-19)
 
     def __init__(self, geometry: QRect, cell: int) -> None:
+        # 막은 포커스·활성화를 받지 않는다(Windows WS_EX_NOACTIVATE) — 눌러도 막이 맨 위로 올라와 패널·견본을 가리지 않게
         super().__init__(None, Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint
-                         | Qt.WindowType.Tool)
+                         | Qt.WindowType.Tool | Qt.WindowType.WindowDoesNotAcceptFocus)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
-        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setGeometry(geometry)
         self.cell = max(4, int(cell))
 
@@ -100,6 +146,15 @@ class EditBackdrop(QWidget):
         p.drawLine(self.width() // 2, 0, self.width() // 2, self.height())
         p.drawLine(0, self.height() // 2, self.width(), self.height() // 2)
         p.end()
+
+    def mousePressEvent(self, event) -> None:
+        self.pressed.emit()
+        super().mousePressEvent(event)
+
+    def changeEvent(self, event) -> None:
+        if event.type() == event.Type.ActivationChange and self.isActiveWindow():
+            self.pressed.emit()  # 어쩌다 활성화돼도 패널·견본을 다시 위로
+        super().changeEvent(event)
 
     def keyPressEvent(self, event) -> None:
         if event.key() == Qt.Key.Key_Escape:
@@ -178,6 +233,10 @@ class EditPanel(QFrame):
         self.done_btn.clicked.connect(self.finish)
         v.addSpacing(2)
         v.addWidget(self.done_btn)
+        from PySide6.QtGui import QKeySequence, QShortcut
+        esc = QShortcut(QKeySequence(Qt.Key.Key_Escape), self)  # 막이 포커스를 안 받으므로 Esc는 앱 어디서든 끝내기
+        esc.setContext(Qt.ShortcutContext.ApplicationShortcut)
+        esc.activated.connect(self.finish)
 
     def set_rows(self, rows: list[tuple[str, str, str, bool, bool]]) -> None:
         """rows: (key, label, group, checked, enabled). 묶음마다 두 칸 격자. 끈 기능은 흐린 글자."""
@@ -270,6 +329,8 @@ class ScreenEdit:
         self.checked: set[str] = set()
         self._was_paused = False
         self._targets: dict[str, Target] = {}
+        self._frozen: list[ButtonFreeze] = []
+        self._hold_timer = None
 
     @property
     def running(self) -> bool:
@@ -289,10 +350,18 @@ class ScreenEdit:
         if not self._was_paused:
             self._pause(True)
         self._targets = self.targets()
-        self.checked = {k for k, t in self._targets.items() if t.unlocked()}  # 이미 풀어 둔 것은 체크된 채로
+        seen = set()
+        for target in self._targets.values():  # 탭 잠금 버튼 모양은 편집 전 그대로(QA 반려 12-19)
+            for button in target.buttons:
+                if button is not None and id(button) not in seen:
+                    seen.add(id(button))
+                    self._frozen.append(ButtonFreeze(button))
+        # 처음 체크 = 이미 풀어 둔 것 + 켠 기능(사용자 12-19 '사용하는 건 기본이 노출되는 게 나을 듯')
+        self.checked = {k for k, t in self._targets.items() if t.unlocked() or t.enabled()}
         geo = self._screen_fn()
         self.backdrop = EditBackdrop(geo, self._cell_fn())
         self.backdrop.escape.connect(self.finish)
+        self.backdrop.pressed.connect(self._raise_samples)
         self.backdrop.show()
         self.panel = EditPanel()
         self.panel.toggled.connect(self.toggle)
@@ -301,12 +370,21 @@ class ScreenEdit:
         self.panel.hide_all.connect(self.hide_all)
         self.panel.reset_checked.connect(self.reset_checked)
         self.panel.finish.connect(self.finish)
+        for key in self.checked:
+            target = self._targets[key]
+            if not target.unlocked():
+                target.set_unlocked(True)
         self._fill()
         self.panel.move(geo.x() + 270 * geo.width() // 1920, geo.y() + 330 * geo.height() // 1080)
         self.panel.show()
         self.panel.raise_()
         self.panel.activateWindow()
         self._raise_samples()
+        from PySide6.QtCore import QTimer
+        self._hold_timer = QTimer()
+        self._hold_timer.setInterval(HOLD_MS)
+        self._hold_timer.timeout.connect(self._hold)
+        self._hold_timer.start()
         if self._on_change:
             self._on_change(True)
 
@@ -330,8 +408,12 @@ class ScreenEdit:
             self.checked.discard(key)
         if target.unlocked() != on:
             target.set_unlocked(on)
+        for freeze in self._frozen:
+            freeze.hold()
         if on:
             self._raise_samples()
+            from PySide6.QtCore import QTimer
+            QTimer.singleShot(150, self._raise_samples)  # 탭이 견본을 한 박자 늦게 띄워도 막 위로
 
     def _set_box(self, key: str, on: bool) -> None:
         box = self.panel.boxes.get(key) if self.panel else None
@@ -365,6 +447,14 @@ class ScreenEdit:
         if self.panel is not None:
             self.panel.raise_()
 
+    def _hold(self) -> None:
+        """편집 중 주기(HOLD_MS): 탭 잠금 버튼 모양 유지 + 늦게 뜬 견본도 막 위로."""
+        if not self.running:
+            return
+        for freeze in self._frozen:
+            freeze.hold()
+        self._raise_samples()
+
     def finish(self) -> None:
         """체크한 창 모두 잠그고 저장(각 탭 경로) → 막·패널 닫기 → 판독 원래대로."""
         global _active
@@ -375,6 +465,12 @@ class ScreenEdit:
             if target is not None and target.unlocked():
                 target.set_unlocked(False)
         self.checked = set()
+        if self._hold_timer is not None:
+            self._hold_timer.stop()
+            self._hold_timer = None
+        for freeze in self._frozen:
+            freeze.release()
+        self._frozen = []
         panel, backdrop = self.panel, self.backdrop
         self.panel = self.backdrop = None
         for w in (panel, backdrop):

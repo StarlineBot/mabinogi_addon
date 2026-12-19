@@ -221,7 +221,9 @@ class OptimizationController(QObject):
 
     def _hide_overlay(self):
         self._last_fps = None  # 다시 보일 때는 새 값부터(비활성·일시정지·대상 경계 뒤 옛 값을 유지하지 않음)
-        if self._overlay is not None: self._overlay.hide()
+        from . import screen_edit
+        if self._overlay is not None and not screen_edit.sample(self._overlay._locked):  # 화면 편집 견본은 게임 없어도 보임
+            self._overlay.hide()
 
     def refresh_access(self, recheck=True):
         if recheck:  # 로그인 변경 등 외부 요청: 설정을 바로 다시 읽는다

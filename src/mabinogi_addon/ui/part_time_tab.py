@@ -402,8 +402,9 @@ class PartTimeTab(QWidget):
         ov = self._cfg["overlay"]
         game = self._watcher is not None and self._safe(self._watcher.is_game_active)
         own = self._watcher is not None and self._safe(self._watcher.is_self_active)
+        from . import screen_edit
         visible = (ov["show"] and not self._closed
-                   and (game or (own and not ov["locked"])))
+                   and (game or (own and not ov["locked"]) or screen_edit.sample(ov["locked"])))  # 화면 편집 견본
         if not visible:
             if self._overlay is not None and self._overlay.isVisible():
                 self._overlay.hide()

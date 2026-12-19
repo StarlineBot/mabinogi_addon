@@ -538,6 +538,7 @@ class MainWindow(QMainWindow):
         # 버프 트래커 '수호의 축복'도 같은 쿨다운 알림(12-19) — 같은 목록·경고 창 하나. 로그인 바뀌면 버프 목록부터 다시 읽음
         self.settings_tab.login_changed.connect(self.buff_tab.login_refresh)
         cooldown.attach_buff_tab(self.buff_tab)
+        cooldown._area_fn = self._game_screen_area  # 기본 자리는 게임 모니터 기준(다중 모니터, QA 반려 12-19)
         self.settings_tab.login_changed.connect(cooldown.login_refresh)
         self.settings_tab.login_changed.connect(self.buff_tab.party_alert.login_refresh)
         cooldown.tracking_needed.connect(self._start_debuff_tracking)
@@ -2779,6 +2780,16 @@ class MainWindow(QMainWindow):
     def _screen_edit_geometry(self):
         """막을 띄울 모니터 = 게임 창이 있는 모니터(모르면 기본 모니터)."""
         from PySide6.QtCore import QRect
+        screen = self._game_screen()
+        return screen.geometry() if screen is not None else QRect(0, 0, 1920, 1080)
+
+    def _game_screen_area(self):
+        """기본 자리 기준 영역 = 게임 모니터의 작업 영역(모르면 기본 모니터) — 쿨다운 목록 등(QA 반려 12-19 다중 모니터)."""
+        screen = self._game_screen()
+        return screen.availableGeometry() if screen is not None else None
+
+    def _game_screen(self):
+        from PySide6.QtCore import QRect
         from PySide6.QtGui import QGuiApplication
         try:
             rects = self._watcher.visible_game_rects() or []  # 물리 px (l, t, r, b)
@@ -2791,9 +2802,8 @@ class MainWindow(QMainWindow):
                 g, dpr = screen.geometry(), screen.devicePixelRatio()
                 if QRect(round(g.x() * dpr), round(g.y() * dpr), round(g.width() * dpr),
                          round(g.height() * dpr)).contains(cx, cy):
-                    return g
-        screen = QGuiApplication.primaryScreen()
-        return screen.geometry() if screen is not None else QRect(0, 0, 1920, 1080)
+                    return screen
+        return QGuiApplication.primaryScreen()
 
     def _set_paused(self, paused: bool, *, quiet: bool = False) -> None:
         """사냥용 오버레이(버프·디버프·커스텀)를 끄거나(True) 다시 켠다(False).
