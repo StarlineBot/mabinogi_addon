@@ -51,3 +51,22 @@ def test_catalog_absent_buff_not_detected():
 
     found = {d.buff_id for d in detect_buffs(region, templates, ICON_COLUMN)}
     assert "vivace" not in found  # 이 화면엔 비바체가 없다
+
+
+def test_guardian_blessing_uses_cropped_screenshot_image():
+    """수호의 축복 기본 오버레이 그림 = 사용자 스크린샷(12-20) 아이콘에서 검은 테두리를 잘라낸 40×40(다른 *_enable과 같은 크기)."""
+    import numpy as np
+    from scripts.build_guardian_image import SRC, crop_inner
+
+    by_id = {b.id: b for b in load_catalog()}
+    image_path = by_id["guardian_blessing"].display_image
+    assert image_path is not None and image_path.name == "guardian_blessing_enable.png"
+    image = image_io.imread(image_path, cv2.IMREAD_UNCHANGED)
+    march = image_io.imread(by_id["march"].display_image, cv2.IMREAD_UNCHANGED)
+    assert image.shape == march.shape == (40, 40, 4)
+    bright = image[..., :3].max(-1)
+    edges = np.concatenate([bright[0], bright[-1], bright[:, 0], bright[:, -1]])
+    assert edges.min() > 60                       # 검은 테두리 픽셀이 가장자리에 안 남음
+    assert (image[..., 3] == 255).all()
+    # 스크립트로 다시 만들면 같은 그림
+    assert np.array_equal(crop_inner(image_io.imread(SRC, cv2.IMREAD_UNCHANGED)), image)
