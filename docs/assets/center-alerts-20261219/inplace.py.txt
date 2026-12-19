@@ -1,0 +1,37 @@
+# 제자리 표시 시안 — ① 파티창 그 줄에 '행진곡 빠짐!' ② 쿨다운 추적 창 옆 '사용 가능!' 말풍선
+import sys, pathlib, importlib.util
+from PySide6.QtWidgets import QApplication
+from PySide6.QtGui import QPixmap, QPainter, QColor, QPen, QFont, QPainterPath, QFontMetrics, QBrush
+from PySide6.QtCore import Qt, QRect, QRectF, QPointF
+app = QApplication([])
+from mabinogi_addon.ui.cooldown_list_overlay import CooldownListOverlay, TEXT_COLOR
+A = pathlib.Path('/home/user/mabinogi_addon/src/mabinogi_addon/assets')
+out = pathlib.Path(sys.argv[1])
+def pill(p, x, y, text, fg, bg, px=22, arrow=None):
+    f = QFont(); f.setPixelSize(px); f.setBold(True); fm = QFontMetrics(f)
+    w, h = fm.horizontalAdvance(text) + 24, fm.height() + 10
+    r = QRectF(x, y - h / 2, w, h)
+    p.setPen(QPen(QColor(fg), 2)); p.setBrush(QColor(bg)); p.drawRoundedRect(r, 8, 8)
+    p.setFont(f); p.setPen(QColor(fg)); p.drawText(r, int(Qt.AlignmentFlag.AlignCenter), text)
+    return r
+# ① 파티창(2560 원본) — Starline 줄(오른쪽 넷째) 버프 아이콘 줄 끝에 빨간 알약 + 줄 밑줄
+bg = QPixmap(str(out / 'bg.png'))
+c1 = bg.copy(0, 150, 720, 330); p = QPainter(c1); p.setRenderHint(QPainter.RenderHint.Antialiasing)
+iy = 425 - 150                          # 버프 아이콘 줄 세로 가운데(원본 y≈425)
+p.setPen(QPen(QColor('#FF4D4D'), 2)); p.setBrush(Qt.BrushStyle.NoBrush); p.drawRoundedRect(QRectF(180, iy - 12, 116, 24), 4, 4)
+pill(p, 306, iy, '행진곡 빠짐!', '#FFFFFF', '#D93838', 20)
+p.end()
+# ② 쿨다운 추적 창 + 왼쪽 '사용 가능!' 말풍선(가능해진 줄 높이)
+bg2 = QPixmap(str(out / 'b.png'))      # 1920 시안 배경(쿨다운 창 자리 포함)
+c2 = bg2.copy(1260, 300, 660, 160); p = QPainter(c2); p.setRenderHint(QPainter.RenderHint.Antialiasing)
+ry = 408 - 300                          # '수호의 축복' 줄 세로 가운데
+r = pill(p, 60, ry, '사용 가능!', '#0B3D24', '#7CE0A0', 22)
+p.setPen(QPen(QColor('#7CE0A0'), 3)); p.drawLine(QPointF(r.right(), ry), QPointF(1578 - 1260, ry))
+p.end()
+W = max(c1.width(), c2.width()) + 40
+canvas = QPixmap(W, 40 + c1.height() + 60 + c2.height() + 20); canvas.fill(QColor('#F4F4F6'))
+p = QPainter(canvas); f = QFont(); f.setPixelSize(17); f.setBold(True); p.setFont(f); p.setPen(QColor('#222'))
+p.drawText(20, 28, '① 버프 빠짐 — 게임 파티창, 빠짐을 판정한 그 줄에 (다시 받을 때까지 남음)'); p.drawPixmap(20, 40, c1)
+y = 40 + c1.height() + 20
+p.drawText(20, y + 24, '② 쿨다운 — 쿨다운 추적 창 옆, 가능해진 줄 높이에 (가능해진 순간부터 잠깐)'); p.drawPixmap(20, y + 36, c2)
+p.end(); canvas.save(str(out / 'inplace.png')); print(canvas.size())

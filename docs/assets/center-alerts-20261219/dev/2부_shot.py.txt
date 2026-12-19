@@ -1,0 +1,61 @@
+# 화면 편집 렌더: QT_QPA_PLATFORM=offscreen:configfile=docs/assets/center-alerts-20261219/cfg.json (1920x1080)
+import sys, pathlib
+from copy import deepcopy
+from PySide6.QtCore import QRect, QTimer, Qt, QPoint
+from PySide6.QtGui import QPixmap, QPainter, QColor
+from PySide6.QtWidgets import QApplication
+app = QApplication([])
+from mabinogi_addon import config, feature_access
+raw = {"general": {"skipSetup": True}}
+config._read_local_config = lambda *a, **k: deepcopy(raw)
+def _w(data, *a, **k):
+    raw.clear(); raw.update(deepcopy(data))
+config._write_local_config = _w
+user = {'id': feature_access.CREATOR_DISCORD_ID, 'tier': 'creator', 'name': 'c'}
+config.load_discord_user = lambda: user
+QApplication.quit = lambda: None
+from mabinogi_addon.ui.main_window import MainWindow
+from mabinogi_addon.ui import screen_edit_targets
+OUT = pathlib.Path(sys.argv[1]); BG = sys.argv[2]
+OUT.mkdir(parents=True, exist_ok=True)
+W, H = 1920, 1080
+w = MainWindow(); w._post_show_done = True
+w.resize(820, 600); w.show(); w._leave_setup(); w._booting = False
+for t in w.findChildren(QTimer): t.stop()
+w._refresh_screen_edit_access()
+w.debuff_tab.cooldown.login_refresh(); w.buff_tab.party_alert.login_refresh()
+app.processEvents()
+# (1) 홈 옆 버튼 — 상태 줄
+w.grab(QRect(0, 0, w.width(), 90)).save(str(OUT / '2부_버튼_홈옆.png'))
+# 다 잠근 뒤 편집 시작
+for t in screen_edit_targets.build(w):
+    if t.unlocked(): t.set_unlocked(False)
+w.start_screen_edit(); ed = w.screen_edit
+for k in ('buff', 'debuff', 'boss_bar', 'boss_warn', 'halo', 'cooldown', 'memo'):
+    ed.toggle(k, True)
+ed._fill()
+w.buff_overlay.move(980, 760); w.debuff_overlay.move(700, 760); w.memo_overlay.move(1500, 650)
+ed.panel.move(270, 330)
+for _ in range(3): app.processEvents()
+ed.panel.grab().save(str(OUT / '2부_패널.png'))
+# (2) 전체 화면 합성
+canvas = QPixmap(BG).scaled(W, H, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
+p = QPainter(canvas)
+p.drawPixmap(0, 0, ed.backdrop.grab())
+for tl in QApplication.topLevelWidgets():
+    if tl in (ed.backdrop, ed.panel, w) or not tl.isVisible() or tl.width() < 10:
+        continue
+    if not (tl.windowFlags() & Qt.WindowType.WindowStaysOnTopHint):
+        continue
+    print('draw', type(tl).__name__, tl.geometry().getRect())
+    p.drawPixmap(tl.pos(), tl.grab())
+p.drawPixmap(ed.panel.pos(), ed.panel.grab())
+p.end(); canvas.save(str(OUT / '2부_편집화면_전체.png'))
+# (3) 끈 기능도 목록에 보이기
+ed.panel.show_off.setChecked(True); app.processEvents()
+ed.panel.grab().save(str(OUT / '2부_패널_끈기능도.png'))
+ed.finish()
+# (4) 트레이 메뉴
+menu = w._build_tray_menu(); w._refresh_screen_edit_access(); w._refresh_tray_menu() if hasattr(w, '_refresh_tray_menu') else None
+menu.adjustSize(); menu.grab().save(str(OUT / '2부_트레이메뉴.png'))
+print('saved')
