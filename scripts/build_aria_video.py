@@ -47,12 +47,12 @@ FOLDERS = {
     "sidesit_rise": ("A37_옆으로앉기다시에서일어나기", range(40), 39),   # 0 = 앉은 자세 → 39 = 서기(살짝 뜨는 장은 사용자 '오리지널로')
     # 서 있기 대기(기획 12-08 — 40장 0.1초, 00·39 = 서기, 영상판 착장도 같은 이름·같은 상자)
     "hum": ("A40_콧노래빙글", range(40), 0),         # 제자리 한 바퀴(뒷모습 장 있음)
-    # 호감도 ♥100·125·150 모션(기획 12-15 — 40장 0.1초 한 번, 00·39 = 서기). 기본·티셔츠 차림만(여름 드레스는 원본 없음 → 뺌)
+    # 호감도 ♥100·125·150 모션(기획 12-15 — 40장 0.1초 한 번, 00·39 = 서기). 기본·티셔츠·여름 드레스(12-19 원본 추가) 차림
     "motion_heal_ball": ("A53_치유빛공", range(40), 0),
     "motion_burnt_cookie": ("A54_탄쿠키", range(40), 0),
     "motion_picnic_skip": ("A55_소풍스킵", range(40), 0),
 }
-OPTIONAL = {"motion_heal_ball", "motion_burnt_cookie", "motion_picnic_skip"}   # 원본 폴더가 없는 옷은 건너뜀
+OPTIONAL = {"motion_heal_ball", "motion_burnt_cookie", "motion_picnic_skip"}   # 원본 폴더가 없는 옷(앞으로 추가될 착장)은 건너뜀
 
 
 def _folders(src=None) -> dict:

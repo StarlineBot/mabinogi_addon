@@ -28,8 +28,8 @@ NEW = {"다래": ("motion_dream_cloud", "motion_key_door", "motion_sunshade"),
        "아리아": ("motion_heal_ball", "motion_burnt_cookie", "motion_picnic_skip"),
        "시엘": ("motion_poem", "motion_violin", "motion_mug")}
 OUTFITS = {"다래": ("", "frill_pajama", "white_offshoulder"), "레나": ("", "lab", "red_dress"), "이안": ("", "vest_tie"),
-           "아리아": ("", "tshirt"), "시엘": ("", "hood_coat")}
-WITHOUT = {"이안": "guild_uniform", "아리아": "summer_dress", "시엘": "knit_muffler"}
+           "아리아": ("", "tshirt", "summer_dress"), "시엘": ("", "hood_coat")}
+WITHOUT = {"이안": "guild_uniform", "시엘": "knit_muffler"}   # 아리아 여름 드레스는 12-19 원본 추가
 LINE_AT = {"motion_dream_cloud": 10, "motion_key_door": 20, "motion_sunshade": 16, "motion_circle_check": 14,
            "motion_first_magic": 18, "motion_toast": 10, "motion_stamp": 8, "motion_clock": 12, "motion_salute": 10,
            "motion_heal_ball": 12, "motion_burnt_cookie": 16, "motion_picnic_skip": 12,
