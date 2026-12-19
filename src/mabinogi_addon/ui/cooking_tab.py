@@ -709,8 +709,10 @@ class CookingTab(QWidget):
         """게임(또는 이 앱)이 앞에 있을 때만 — 다른 오버레이와 같은 규칙. 전투 보조 일시정지와는 무관(편의기능)."""
         if self.overlay is None:
             return
+        from . import screen_edit
         want = (self._overlay_on and self._selected is not None and self._game_visible()
-                and self.auto_state != "closed")  # 요리창이 꺼지면 숨김(자동 찾기)
+                and self.auto_state != "closed"  # 요리창이 꺼지면 숨김(자동 찾기)
+                or screen_edit.sample(self.overlay.locked))  # 화면 편집 견본 — 게임·요리창 없어도(QA 반려 12-19)
         if want and not self.overlay.isVisible():
             self.overlay.show()
         elif not want and self.overlay.isVisible():

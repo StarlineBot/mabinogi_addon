@@ -247,3 +247,198 @@ def test_login_lost_while_editing_finishes(window, monkeypatch):
     ed = start(w, app)
     set_creator(monkeypatch, w, False)
     assert not ed.running and not w._paused and w._edit_btn.isHidden()
+
+
+# ---- QA 반려 12-19(0.75.0 후보 50505551864, 사용자 Windows 다중 모니터) ----
+
+def test_backdrop_never_takes_focus_and_press_raises_panel_and_samples(window, monkeypatch):
+    w, app = window
+    set_creator(monkeypatch, w)
+    ed = start(w, app)
+    try:
+        assert ed.backdrop.windowFlags() & Qt.WindowType.WindowDoesNotAcceptFocus
+        assert ed.backdrop.focusPolicy() == Qt.FocusPolicy.NoFocus
+        raised = []
+        monkeypatch.setattr(ed.panel, 'raise_', lambda: raised.append('panel'))
+        ed.backdrop.pressed.emit()  # 막을 누르면
+        assert raised == ['panel']
+        from PySide6.QtCore import QPointF
+        from PySide6.QtGui import QMouseEvent
+        ev = QMouseEvent(QEvent.Type.MouseButtonPress, QPointF(5, 5), QPointF(5, 5), Qt.MouseButton.LeftButton,
+                         Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+        ed.backdrop.mousePressEvent(ev)
+        assert raised == ['panel', 'panel']
+        assert ed._hold_timer is not None and ed._hold_timer.isActive()  # 늦게 뜬 견본도 주기적으로 막 위로
+    finally:
+        ed.finish()
+
+
+def test_samples_show_without_game_window(window, monkeypatch):
+    """도르카·FPS·요리 게이지: 마비노기 창이 없어도 편집 중 체크하면 견본이 보임."""
+    w, app = window
+    set_creator(monkeypatch, w)
+    lock_all(w)
+    w.cooking_tab.set_overlay(True)
+    monkeypatch.setattr(w._watcher, 'is_game_active', lambda: False)
+    monkeypatch.setattr(w._watcher, 'is_self_active', lambda: False)
+    w.dorcha_tab._region = None
+    ed = start(w, app)
+    try:
+        ed.panel.show_off.setChecked(True)
+        for key in ('dorcha', 'fps', 'cooking'):
+            ed.panel.boxes[key].setChecked(True)
+        app.processEvents()
+        dorcha = w.dorcha_tab
+        dorcha._sync_overlay()
+        assert dorcha._overlay is not None and dorcha._overlay.isVisible()
+        fps = w.optimization_tools
+        fps._hide_overlay()  # 게임 없음·비활성 경로에서 숨기려 해도 견본은 그대로
+        assert fps.overlay.isVisible() and fps.overlay._items
+        w.cooking_tab._sync_overlay()
+        assert w.cooking_tab.overlay.isVisible()
+    finally:
+        ed.finish()
+        w.cooking_tab.set_overlay(False)
+    assert not w.optimization_tools.overlay.isVisible() or w.optimization_tools.frames
+
+
+def test_cooldown_default_place_stays_on_game_monitor(window, monkeypatch):
+    """다중 모니터: 저장 자리 없는 쿨다운 목록 견본은 게임 모니터(가짜 왼쪽 모니터) 오른쪽 — 다른 모니터로 안 감."""
+    from PySide6.QtCore import QRect
+    w, app = window
+    set_creator(monkeypatch, w)
+    lock_all(w)
+    cd = w.debuff_tab.cooldown
+    left = QRect(-1920, 0, 1920, 1040)
+    monkeypatch.setattr(cd, '_area_fn', lambda: left)
+    cd._positioned = {key: False for key in cd._positioned}
+    cd._list.move(3000, 100)  # 숨은 창이 다른 모니터 쪽에 있어도
+    cd.list_check.setChecked(True)
+    ed = start(w, app)
+    try:
+        ed.panel.show_off.setChecked(True)
+        ed.panel.boxes['cooldown'].setChecked(True)
+        geo = cd._list.frameGeometry()
+        assert left.contains(geo.center()) and geo.right() <= left.right()
+    finally:
+        ed.finish()
+
+
+def test_debuff_sample_movable_above_backdrop(window, monkeypatch):
+    w, app = window
+    set_creator(monkeypatch, w)
+    lock_all(w)
+    ed = start(w, app)
+    try:
+        ed.panel.show_off.setChecked(True)
+        ed.panel.boxes['debuff'].setChecked(True)
+        ov = w.debuff_overlay
+        assert ov.isVisible() and not ov.locked
+        assert not ov.testAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)  # 끌 수 있음
+        assert ov.cursor().shape() != Qt.CursorShape.ArrowCursor or not ov.locked
+    finally:
+        ed.finish()
+    assert w.debuff_overlay.locked
+
+
+def test_tab_lock_buttons_keep_look_while_editing(window, monkeypatch):
+    """체크·모두 보기가 앱 탭 '위치 잠금됨' 버튼을 '위치 잠금'으로 바꿔 보이지 않게 — 끝내기 뒤 잠김."""
+    w, app = window
+    set_creator(monkeypatch, w)
+    lock_all(w)
+    buttons = (w.buff_tab.lock_btn, w.debuff_tab.lock_btn, w.boss_tab.warn_lock_btn, w.memo_tab.lock_btn)
+    before = [b.text() for b in buttons]
+    assert all(b.isChecked() for b in buttons) and before[0] == '위치 잠금됨'
+    ed = start(w, app)
+    try:
+        ed.panel.show_off.setChecked(True)
+        ed.panel.all_btn.click()
+        app.processEvents()
+        assert not w.buff_tab.lock_btn.isChecked()  # 실제로는 풀림(견본)
+        assert [b.text() for b in buttons] == before  # 보이는 글자는 그대로
+        assert all(b.testAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents) for b in buttons)
+        ed._hold()
+        assert [b.text() for b in buttons] == before
+    finally:
+        ed.finish()
+    assert all(b.isChecked() for b in buttons) and [b.text() for b in buttons] == before
+    assert not any(b.testAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents) for b in buttons)
+    assert w.buff_overlay.locked and w.debuff_overlay.locked
+
+
+def test_enabled_features_start_checked(window, monkeypatch):
+    w, app = window
+    set_creator(monkeypatch, w)
+    lock_all(w)
+    ed = start(w, app)
+    try:
+        enabled = {k for k, t in ed._targets.items() if t.enabled()}
+        assert enabled and ed.checked == enabled
+        assert all(ed.panel.boxes[k].isChecked() for k in enabled)
+        assert all(ed._targets[k].unlocked() for k in enabled)
+        assert not ed.panel.show_off.isChecked()
+    finally:
+        ed.finish()
+    assert not any(t.unlocked() for t in screen_edit_targets.build(w) if t.key in enabled)
+
+
+def test_stat_bar_sample_shows_without_region(window, monkeypatch):
+    w, *_ = window
+    """판독 영역을 아직 안 잡았어도 편집 중엔 체력바 견본이 뜬다(QA 반려 12-19)."""
+    from mabinogi_addon.ui import screen_edit
+    tab = w.stat_bars_tab
+    tab._region = None
+    for cfg in tab._bars_cfg.values():
+        cfg["show"] = True
+        cfg["locked"] = False
+    monkeypatch.setattr(screen_edit, "_active", True)
+    tab._apply_visibility()
+    try:
+        assert tab._overlays and all(ov.isVisible() for ov in tab._overlays.values())
+    finally:
+        for ov in tab._overlays.values():
+            ov.hide()
+
+
+def test_panel_grid_size_saves_redraws_and_syncs_settings(window, monkeypatch):
+    """편집 패널 격자 크기 = 설정 격자 크기(QA 반려 12-19): 저장·막 격자·끌기 맞춤·설정 콤보가 같이 바뀐다."""
+    from mabinogi_addon.ui import grid
+    w, app = window
+    set_creator(monkeypatch, w)
+    ed = start(w, app)
+    combo = ed.panel.grid_size
+    assert combo.currentData() == config.load_grid_size() == ed.backdrop.cell
+    combo.setCurrentIndex(combo.findData(48))
+    assert config.load_grid_size() == 48 and grid.size() == 48 and ed.backdrop.cell == 48
+    settings = w.settings_tab
+    assert settings._grid_size.currentData() == 48
+    settings._grid_size.setCurrentIndex(settings._grid_size.findData(16))
+    assert ed.panel.grid_size.currentData() == 16 and ed.backdrop.cell == 16
+    ed.finish()
+    grid.set_size(24)  # 끝낸 뒤 알림이 닫힌 패널로 가지 않는다
+    assert config.load_grid_size() == 24
+
+
+def test_reset_button_says_what_it_does_and_dims_without_default(window, monkeypatch):
+    """'체크한 창 기본 자리로' — 기본 자리 있는 창만 ↺, 체크된 것이 없으면 흐림, 누르면 옮긴 창 안내(QA 반려 12-19)."""
+    from mabinogi_addon.ui import screen_edit
+    w, app = window
+    set_creator(monkeypatch, w)
+    lock_all(w)
+    ed = start(w, app)
+    ed.panel.show_off.setChecked(True)
+    btn = ed.panel.reset_btn
+    assert btn.text() == '체크한 창 기본 자리로'
+    for key in list(ed.checked):
+        ed.panel.boxes[key].setChecked(False)
+    ed.panel.boxes['buff'].setChecked(True)  # 기본 자리 없는 창만
+    assert not btn.isEnabled() and '체크하세요' in btn.toolTip()
+    assert screen_edit.RESET_MARK in ed.panel.boxes['boss_bar'].text()
+    assert screen_edit.RESET_MARK not in ed.panel.boxes['buff'].text()
+    ed.panel.boxes['boss_bar'].setChecked(True)
+    ed.panel.boxes['boss_warn'].setChecked(True)
+    assert btn.isEnabled()
+    btn.click()
+    assert not ed.panel.notice.isHidden()
+    assert ed.panel.notice.text() == '보스 체력 바·보스 패턴 경고를 기본 자리로 옮겼어요.'
+    ed.finish()

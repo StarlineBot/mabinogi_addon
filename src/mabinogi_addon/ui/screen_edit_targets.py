@@ -26,7 +26,7 @@ def _button(btn, after=None):
             btn.click()
         if after is not None:
             after(on)
-    return _safe(lambda: not btn.isChecked()), set_unlocked
+    return _safe(lambda: not btn.isChecked()), set_unlocked, (btn,)
 
 
 def build(mw) -> list[Target]:
@@ -34,10 +34,12 @@ def build(mw) -> list[Target]:
 
     targets: list[Target] = []
 
-    def add(key, label, group, enabled, pair, *, allowed=None, reset=None):
-        unlocked, set_unlocked = pair
+    def add(key, label, group, enabled, pair, *, allowed=None, reset=None, buttons=()):
+        unlocked, set_unlocked, *rest = pair
+        buttons = tuple(buttons) + (tuple(rest[0]) if rest else ())
         targets.append(Target(key, label, group, _safe(enabled), unlocked, set_unlocked,
-                              allowed=_safe(allowed, False) if allowed else (lambda: True), reset=reset))
+                              allowed=_safe(allowed, False) if allowed else (lambda: True), reset=reset,
+                              buttons=buttons))
 
     creator = feature_access.is_creator
     boss, halo = mw.boss_tab, mw.boss_tab.halo_capture
@@ -76,7 +78,8 @@ def build(mw) -> list[Target]:
         halo._place_warning()
         halo._save_countdown_position()
         halo._save_warning_position()
-    add("halo", "헤일로", COMBAT, lambda: setup_state.enabled("halo_timer"), (_safe(halo_unlocked), halo_set),
+    add("halo", "헤일로", COMBAT, lambda: setup_state.enabled("halo_timer"),
+        (_safe(halo_unlocked), halo_set, (halo.countdown_lock, halo.warn_lock)),
         reset=reset_halo)
 
     # 파티원 빠짐은 1-3(12-19)부터 게임 파티창 그 줄에 붙어 다님 — 목록에 없음(명세 1-3)
@@ -119,12 +122,13 @@ def build(mw) -> list[Target]:
         if cooking.overlay is not None and on:
             cooking.overlay.show()
     add("cooking", "요리 게이지", CONVENIENCE, lambda: cooking._overlay_on,
-        (_safe(lambda: cooking.overlay is not None and not cooking.overlay.locked), cooking_set),
+        (_safe(lambda: cooking.overlay is not None and not cooking.overlay.locked), cooking_set,
+         (cooking.lock_btn,) if cooking.lock_btn is not None else ()),
         allowed=lambda: cooking.overlay is not None)
     custom = mw.custom_overlay_tab
-    _, custom_set = _button(custom.lock_all_btn, after=lambda _on: custom._mgr._tick())
+    _, custom_set, custom_buttons = _button(custom.lock_all_btn, after=lambda _on: custom._mgr._tick())
     add("custom", "사용자 오버레이", CONVENIENCE, lambda: custom.enable.isChecked() and bool(custom._mgr.overlays()),
-        (_safe(lambda: any(not o.locked for o in custom._mgr.overlays())), custom_set))
+        (_safe(lambda: any(not o.locked for o in custom._mgr.overlays())), custom_set, custom_buttons))
     fps = mw.optimization_tools
     add("fps", "FPS 표시", CONVENIENCE, lambda: fps.panel.frames_toggle.isChecked(),
         _button(fps.panel.lock, after=lambda on: _fps_sample(fps, on)))
@@ -134,6 +138,9 @@ def build(mw) -> list[Target]:
 def _fps_sample(fps, on):
     from . import screen_edit
     if on and screen_edit.active():
-        fps.overlay.show()
+        overlay = fps.overlay
+        if not overlay._items:  # 측정 전(게임 없음)에도 견본 글자가 있게
+            overlay.set_items(fps.overlay_items(None, {}))
+        overlay.show()
     elif not on:
         fps._hide_overlay()
