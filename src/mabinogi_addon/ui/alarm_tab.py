@@ -593,8 +593,9 @@ class AlarmTab(QWidget):
         own = self._watcher is not None and self._safe(self._watcher.is_self_active)
         lines = self.overlay_lines(now) if self.enable.isChecked() else []
         from . import screen_edit
-        visible = ov["show"] and not self._closed and ((game and bool(lines)) or (own and not ov["locked"])
-                                                       or screen_edit.sample(ov["locked"]))  # 화면 편집 견본
+        visible = not self._closed and (
+            (ov["show"] and ((game and bool(lines)) or (own and not ov["locked"])))
+            or screen_edit.sample(ov["locked"]))  # 화면 편집 견본 — '띄우기'를 꺼 둬도 자리 미리 잡기(QA 반려 12-19)
         if not visible:
             if self._overlay is not None and self._overlay.isVisible():
                 self._overlay.hide()

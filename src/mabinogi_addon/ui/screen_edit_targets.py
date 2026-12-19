@@ -109,9 +109,9 @@ def build(mw) -> list[Target]:
         _button(mw.memo_tab.lock_btn, after=lambda _on: mw._tick_memo_visibility()))
     alarm = mw.alarm_tab
     add("alarm", "알람 목록", CONVENIENCE, lambda: alarm.enable.isChecked() and alarm.show_check.isChecked(),
-        _button(alarm.lock_btn))
+        _button(alarm.lock_btn, after=lambda _on: alarm._update_overlay(alarm._now())))
     part = mw.part_time_tab
-    add("part_time", "알바 메모", CONVENIENCE, lambda: part.show_btn.isChecked(), _button(part.lock_btn))
+    add("part_time", "알바 메모", CONVENIENCE, lambda: part.show_btn.isChecked(), _button(part.lock_btn, after=lambda _on: part.tick()))
     cooking = mw.cooking_tab
 
     def cooking_set(on):

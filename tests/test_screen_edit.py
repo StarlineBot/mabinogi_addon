@@ -442,3 +442,115 @@ def test_reset_button_says_what_it_does_and_dims_without_default(window, monkeyp
     assert not ed.panel.notice.isHidden()
     assert ed.panel.notice.text() == '보스 체력 바·보스 패턴 경고를 기본 자리로 옮겼어요.'
     ed.finish()
+
+
+def _drive_timers(w, app, ms=3000, step=50):
+    """창·견본의 반복 QTimer를 제 주기대로 timeout.emit() — 편집 중 틱이 견본을 숨기는지(QA 반려 12-19 재현 방식)."""
+    from PySide6.QtCore import QTimer
+    from PySide6.QtWidgets import QApplication
+    owners = [w, *QApplication.topLevelWidgets()]
+    timers = {id(t): t for o in owners for t in o.findChildren(QTimer)
+              if t.interval() >= 50 and not t.isSingleShot()}
+    for now in range(step, ms + step, step):
+        for t in list(timers.values()):
+            if now % t.interval() < step:
+                t.timeout.emit()
+        app.processEvents()
+
+
+class _HideCount(__import__('PySide6.QtCore', fromlist=['QObject']).QObject):
+    def __init__(self):
+        super().__init__()
+        self.hides = {}
+
+    def eventFilter(self, obj, event):
+        if event.type() == QEvent.Type.Hide:
+            self.hides[id(obj)] = self.hides.get(id(obj), 0) + 1
+        return False
+
+
+def _samples_survive_ticks(w, app, monkeypatch, game, own):
+    monkeypatch.setattr(w._watcher, 'is_game_active', lambda: game)
+    monkeypatch.setattr(w._watcher, 'is_self_active', lambda: own)
+    ed = start(w, app)
+    ed.panel.show_off.setChecked(True)
+    ed.show_all()
+    for _ in range(3):
+        app.processEvents()
+    shown = ed._sample_windows()
+    must = {'도르카': w.dorcha_tab._overlay, '다음 패턴 목록': w.boss_tab._upcoming,
+            '알바 메모': w.part_time_tab._overlay, '알람 목록': w.alarm_tab._overlay}
+    for name, ov in must.items():
+        assert ov is not None and ov.isVisible(), name
+    counter = _HideCount()
+    for ov in shown:
+        ov.installEventFilter(counter)
+    _drive_timers(w, app)
+    hidden = [type(ov).__name__ for ov in shown if counter.hides.get(id(ov)) or not ov.isVisible()]
+    for ov in shown:
+        ov.removeEventFilter(counter)
+    ed.finish()
+    assert hidden == []
+
+
+def test_samples_never_hide_on_ticks_default_settings_game_front(window, monkeypatch):
+    """기본 설정(영역 없음)·게임 앞: 편집 중 모든 타이머가 돌아도 체크한 견본이 한 번도 숨지 않는다(QA 반려 12-19)."""
+    w, app = window
+    set_creator(monkeypatch, w)
+    lock_all(w)
+    _samples_survive_ticks(w, app, monkeypatch, game=True, own=False)
+
+
+def test_samples_never_hide_on_ticks_nothing_front(window, monkeypatch):
+    """게임·앱 둘 다 앞이 아닐 때도 같음(Windows 실측 — 도르카·다음 패턴 목록 깜빡임)."""
+    w, app = window
+    set_creator(monkeypatch, w)
+    lock_all(w)
+    _samples_survive_ticks(w, app, monkeypatch, game=False, own=False)
+
+
+def test_part_time_and_alarm_samples_show_with_float_off(window, monkeypatch):
+    """알바 메모·알람 '게임 위에 띄우기'를 꺼 둬도 편집에서 체크하면 견본이 뜬다(메모와 같게, QA 반려 12-19)."""
+    w, app = window
+    set_creator(monkeypatch, w)
+    lock_all(w)
+    w.part_time_tab._cfg['overlay']['show'] = False
+    w.alarm_tab._cfg['overlay']['show'] = False
+    ed = start(w, app)
+    ed.panel.show_off.setChecked(True)
+    for key in ('part_time', 'alarm'):
+        ed.panel.boxes[key].setChecked(True)
+    app.processEvents()
+    assert w.part_time_tab._overlay is not None and w.part_time_tab._overlay.isVisible()
+    assert w.alarm_tab._overlay is not None and w.alarm_tab._overlay.isVisible()
+    ed.finish()
+    w.part_time_tab.tick()
+    w.alarm_tab._update_overlay(w.alarm_tab._now())
+    assert not w.part_time_tab._overlay.isVisible() and not w.alarm_tab._overlay.isVisible()
+
+
+def test_hold_raises_only_newly_shown_samples(window, monkeypatch):
+    """주기 _hold는 이미 올린 견본을 다시 올리지 않고, 새로 뜬 창만 한 번(Windows 깜빡임, QA 반려 12-19)."""
+    w, app = window
+    set_creator(monkeypatch, w)
+    lock_all(w)
+    ed = start(w, app)
+    ed.panel.show_off.setChecked(True)
+    ed.panel.boxes['buff'].setChecked(True)
+    app.processEvents()
+    raised = []
+    monkeypatch.setattr(type(w.buff_overlay), 'raise_', lambda self: raised.append(self), raising=False)
+    for _ in range(5):
+        ed._hold()
+    assert w.buff_overlay not in raised
+    ed.panel.boxes['memo'].setChecked(False)
+    w.memo_overlay.hide()
+    app.processEvents()
+    ed._hold()
+    raised.clear()
+    monkeypatch.setattr(type(w.memo_overlay), 'raise_', lambda self: raised.append(self), raising=False)
+    w.memo_overlay.show()
+    ed._hold()
+    ed._hold()
+    assert raised.count(w.memo_overlay) == 1
+    ed.finish()

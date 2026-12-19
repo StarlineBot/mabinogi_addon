@@ -397,6 +397,7 @@ class ScreenEdit:
         self._on_change = on_change
         self.backdrop: EditBackdrop | None = None
         self.panel: EditPanel | None = None
+        self._raised: set[int] = set()
         self.checked: set[str] = set()
         self._was_paused = False
         self._targets: dict[str, Target] = {}
@@ -533,24 +534,36 @@ class ScreenEdit:
             names = "·".join(moved)
             self.panel.show_notice(f"{names}{_object_particle(names)} 기본 자리로 옮겼어요.")
 
-    def _raise_samples(self) -> None:
-        """막 위로: 견본 창들 → 패널(막이 맨 위 창이라 나중에 띄운 것도 다시 올림)."""
+    def _sample_windows(self) -> list:
+        """보이는 항상-위 창(막·패널 빼고) — 견본들."""
         from PySide6.QtWidgets import QApplication
-        for w in QApplication.topLevelWidgets():
-            if w is self.backdrop or w is self.panel or not w.isVisible():
-                continue
-            if w.windowFlags() & Qt.WindowType.WindowStaysOnTopHint:
-                w.raise_()
+        return [w for w in QApplication.topLevelWidgets()
+                if w is not self.backdrop and w is not self.panel and w.isVisible()
+                and w.windowFlags() & Qt.WindowType.WindowStaysOnTopHint]
+
+    def _raise_samples(self) -> None:
+        """막 위로: 견본 창들 → 패널(막 누름·체크·모두 보기·기본 자리 때)."""
+        shown = self._sample_windows()
+        for w in shown:
+            w.raise_()
+        self._raised = {id(w) for w in shown}
         if self.panel is not None:
             self.panel.raise_()
 
     def _hold(self) -> None:
-        """편집 중 주기(HOLD_MS): 탭 잠금 버튼 모양 유지 + 늦게 뜬 견본도 막 위로."""
+        """편집 중 주기(HOLD_MS): 탭 잠금 버튼 모양 유지 + **새로 뜬** 견본만 막 위로.
+        이미 올린 견본을 주기마다 다시 올리면 Windows에서 항상-위 창을 다시 놓느라 깜빡임(QA 반려 12-19)."""
         if not self.running:
             return
         for freeze in self._frozen:
             freeze.hold()
-        self._raise_samples()
+        shown = self._sample_windows()
+        fresh = [w for w in shown if id(w) not in self._raised]
+        for w in fresh:
+            w.raise_()
+        self._raised = {id(w) for w in shown}   # 숨었다 다시 뜨면 그때 또 한 번 올림
+        if fresh and self.panel is not None:
+            self.panel.raise_()
 
     def finish(self) -> None:
         """체크한 창 모두 잠그고 저장(각 탭 경로) → 막·패널 닫기 → 판독 원래대로."""

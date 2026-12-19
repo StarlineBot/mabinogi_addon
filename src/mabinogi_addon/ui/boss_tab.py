@@ -280,7 +280,7 @@ class BossTab(QWidget):
             self._apply_collect_gate()
             if not self._region:
                 self._boss_present = False
-                self._upcoming.hide()
+                self._hide_upcoming()
                 return
             self._tick()
         except Exception:  # noqa: BLE001 — 틱 격리(앱 생존 우선)
@@ -475,15 +475,17 @@ class BossTab(QWidget):
           그만큼 남으면 보스가 떠난 뒤에도 '다가오는 %'가 한참 떠 있다(#4). 그래서
           목록은 보스가 화면에서 사라지면(_UPCOMING_GONE_FRAMES) 금방 감춘다."""
         from . import screen_edit
-        if self._paused and not screen_edit.sample(self._upcoming.locked) or not self.show_upcoming.isChecked():
+        sample = screen_edit.sample(self._upcoming.locked)   # 화면 편집 견본: 일시정지·'표시' 꺼짐과 상관없이(QA 반려 12-19)
+        if not sample and (self._paused or not self.show_upcoming.isChecked()):
             self._upcoming.hide()
             return
         if not self._upcoming.locked:
             # 위치 조정 중 — 항상 보여준다(비면 샘플).
             items = self._tracker.upcoming(hp) if self._tracker is not None else []
             self._upcoming.set_items(items)
-            self._upcoming.show()
-            overlay_capture.raise_overlay(self._upcoming)  # 커서 창은 다시 그 위로(0.38.1)
+            if not self._upcoming.isVisible():   # 이미 보이면 다시 올리지 않음(틱마다 올리면 Windows에서 깜빡임)
+                self._upcoming.show()
+                overlay_capture.raise_overlay(self._upcoming)  # 커서 창은 다시 그 위로(0.38.1)
             return
         # 고정: 보스가 최근 식별됐을 때만(짧은 유예로 전투 중 1~2프레임 미식별은 버팀).
         recent = self._unidentified <= self._UPCOMING_GONE_FRAMES
@@ -500,12 +502,20 @@ class BossTab(QWidget):
             self._upcoming.hide()
 
     # ---- 읽기 루프 ----
+    def _hide_upcoming(self) -> None:
+        """다음 패턴 목록 숨김 — 화면 편집 견본이면 숨기지 않고 견본 유지(QA 반려 12-19 깜빡임)."""
+        from . import screen_edit
+        if screen_edit.sample(self._upcoming.locked):
+            self._update_upcoming(None)
+        else:
+            self._upcoming.hide()
+
     def _tick(self) -> None:
         active = self._watcher.is_game_active() or self._watcher.is_self_active()
         if not self._region or not active:
             self.halo_capture.set_boss_context(None)
             self._boss_present = False  # 게임 비활성 → '보스전 아님'(저체력 알림 게이트)
-            self._upcoming.hide()
+            self._hide_upcoming()
             return
         if getattr(self, "_tick_job", None) is not None:
             return
@@ -768,7 +778,7 @@ class BossTab(QWidget):
         if pattern_on:
             self._update_upcoming(hp)
         else:
-            self._upcoming.hide()
+            self._hide_upcoming()
         if self._bar_overlay_sink is not None and "overlay" in out:
             shown = timed("오버레이", self._bar_overlay_sink, out["overlay"])
             if shown is not None:
@@ -1329,7 +1339,7 @@ class BossTab(QWidget):
         if not paused and not self._overlay.locked and not getattr(self.window(),'_closing',False):
             self._overlay.set_locked(False)  # Restore placement sample, never a queued warning.
         if paused:
-            self._upcoming.hide()
+            self._hide_upcoming()
             if self._notifier is not None:
                 self._notifier.stop()
 

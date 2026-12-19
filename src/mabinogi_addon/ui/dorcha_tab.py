@@ -272,7 +272,11 @@ class DorchaTab(QWidget):
         self._update_value_label()
         if self._overlay is not None:
             self._overlay.set_percent(None)
-            self._overlay.hide()
+            from . import screen_edit
+            if screen_edit.sample(self._cfg["locked"]):
+                self._sync_overlay()  # 화면 편집 견본은 일시정지·비활성 틱에도 그대로(QA 반려 12-19 깜빡임)
+            else:
+                self._overlay.hide()
 
     def reset_for_new_game(self):
         """게임 종료·재시작(프로세스 기준): 지난 도르카·투아림 값을 지우고 오버레이를 숨긴다(영역은 유지, 새 게임에서 다시 읽음)."""
