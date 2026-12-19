@@ -62,7 +62,12 @@
     "tests/test_buff_favorites_ui.py",
     "tests/test_part_time_jobs.py",
     "tests/test_tuarim.py",
-    "tests/test_tuarim_native_autofind.py"
+    "tests/test_tuarim_native_autofind.py",
+    "tests/test_buff_cooldown.py",
+    "tests/test_engine.py",
+    "tests/test_catalog.py",
+    "tests/test_new_default_buffs.py",
+    "tests/test_buff_detector.py"
   ],
   "coverage": {
     "src/mabinogi_addon/character/affinity.py": {
@@ -270,9 +275,10 @@
         "tests/test_erinn_alarm.py",
         "tests/test_debuff_cooldown.py",
         "tests/test_party_buff_alert.py",
-        "tests/test_part_time_jobs.py"
+        "tests/test_part_time_jobs.py",
+        "tests/test_buff_cooldown.py"
       ],
-      "reason": "탭 → 펫 연결(quest_handler·memory_handler·companion_check) · 제작자 전용 에린 알람·에린 시각 표시·보정(alarm-spec 6절, 12-12) · 에린 알람 모두 공개(12-12) · 붕괴의 파동 쿨다운 알림(제작자 전용, 12-16) — 새로 걸린 순간부터 셈·보정·미리 알림·소리 파일 없으면 조용히·비제작자 탭·탐지 없음 · 쿨다운 알림 12-17 개편 — 디버프 트래커 안(제작자 전용): 항목별 쿨다운 추적·공용 목록/경고 창·0.74.0 설정 옮기기·공용 소리 '쿨다운 알림.mp3'·보스 패턴 알림 탭 없앰 · 파티원 빠짐 알림 12-17(제작자 전용) — 버프 트래커 안: 파티 목록 체크 표시로 줄 찾기·줄마다 버프 아이콘(전장/비바체 한 칸·행진곡)·있던 버프 2회 연속 없으면 가운데 경고·소리 '파티 버프 알림.mp3'(없으면 조용히) · 편의기능 '알바' 탭(알람 뒤, 제작자 전용, 12-18) · 투아림 100%(한 바퀴 한 번)면 도는 쿨다운을 바로 가능으로(12-18) · 편의기능 알람 늘 마지막·이름 알바도우미(12-19) · 알바도우미 모두 공개(12-19)"
+      "reason": "탭 → 펫 연결(quest_handler·memory_handler·companion_check) · 제작자 전용 에린 알람·에린 시각 표시·보정(alarm-spec 6절, 12-12) · 에린 알람 모두 공개(12-12) · 붕괴의 파동 쿨다운 알림(제작자 전용, 12-16) — 새로 걸린 순간부터 셈·보정·미리 알림·소리 파일 없으면 조용히·비제작자 탭·탐지 없음 · 쿨다운 알림 12-17 개편 — 디버프 트래커 안(제작자 전용): 항목별 쿨다운 추적·공용 목록/경고 창·0.74.0 설정 옮기기·공용 소리 '쿨다운 알림.mp3'·보스 패턴 알림 탭 없앰 · 파티원 빠짐 알림 12-17(제작자 전용) — 버프 트래커 안: 파티 목록 체크 표시로 줄 찾기·줄마다 버프 아이콘(전장/비바체 한 칸·행진곡)·있던 버프 2회 연속 없으면 가운데 경고·소리 '파티 버프 알림.mp3'(없으면 조용히) · 편의기능 '알바' 탭(알람 뒤, 제작자 전용, 12-18) · 투아림 100%(한 바퀴 한 번)면 도는 쿨다운을 바로 가능으로(12-18) · 편의기능 알람 늘 마지막·이름 알바도우미(12-19) · 알바도우미 모두 공개(12-19) · 수호의 축복(버프) 쿨다운 — 붕괴와 같은 목록·경고 창·초기화(제작자 전용, 12-19)"
     },
     "src/mabinogi_addon/assets/characters/다래/lines.json": {
       "tests": [
@@ -688,9 +694,10 @@
     },
     "src/mabinogi_addon/tracker/debuff_cooldown.py": {
       "tests": [
-        "tests/test_debuff_cooldown.py"
+        "tests/test_debuff_cooldown.py",
+        "tests/test_buff_cooldown.py"
       ],
-      "reason": "쿨다운 알림 12-17 개편 — 디버프 트래커 안(제작자 전용): 항목별 쿨다운 추적·공용 목록/경고 창·0.74.0 설정 옮기기·공용 소리 '쿨다운 알림.mp3'·보스 패턴 알림 탭 없앰 · 투아림 100%(한 바퀴 한 번)면 도는 쿨다운을 바로 가능으로(12-18)"
+      "reason": "쿨다운 알림 12-17 개편 — 디버프 트래커 안(제작자 전용): 항목별 쿨다운 추적·공용 목록/경고 창·0.74.0 설정 옮기기·공용 소리 '쿨다운 알림.mp3'·보스 패턴 알림 탭 없앰 · 투아림 100%(한 바퀴 한 번)면 도는 쿨다운을 바로 가능으로(12-18) · 수호의 축복(버프) 쿨다운 — 붕괴와 같은 목록·경고 창·초기화(제작자 전용, 12-19)"
     },
     "src/mabinogi_addon/tracker/debuff_engine.py": {
       "tests": [
@@ -708,9 +715,10 @@
     },
     "src/mabinogi_addon/ui/debuff_cooldown.py": {
       "tests": [
-        "tests/test_debuff_cooldown.py"
+        "tests/test_debuff_cooldown.py",
+        "tests/test_buff_cooldown.py"
       ],
-      "reason": "쿨다운 알림 12-17 개편 — 디버프 트래커 안(제작자 전용): 항목별 쿨다운 추적·공용 목록/경고 창·0.74.0 설정 옮기기·공용 소리 '쿨다운 알림.mp3'·보스 패턴 알림 탭 없앰 · 투아림 100%(한 바퀴 한 번)면 도는 쿨다운을 바로 가능으로(12-18) · 던전 끝나면 비움(죽은 보스 5초·바 없음 45초, 12-18) · 던전 재시도(보스 HP 낮아졌다 다시 100% 연속)면 비움(12-18) · 보스 HP 0%(연속 확정)면 바로 비움(12-18)"
+      "reason": "쿨다운 알림 12-17 개편 — 디버프 트래커 안(제작자 전용): 항목별 쿨다운 추적·공용 목록/경고 창·0.74.0 설정 옮기기·공용 소리 '쿨다운 알림.mp3'·보스 패턴 알림 탭 없앰 · 투아림 100%(한 바퀴 한 번)면 도는 쿨다운을 바로 가능으로(12-18) · 던전 끝나면 비움(죽은 보스 5초·바 없음 45초, 12-18) · 던전 재시도(보스 HP 낮아졌다 다시 100% 연속)면 비움(12-18) · 보스 HP 0%(연속 확정)면 바로 비움(12-18) · 수호의 축복(버프) 쿨다운 — 붕괴와 같은 목록·경고 창·초기화(제작자 전용, 12-19)"
     },
     "src/mabinogi_addon/ui/debuff_tab.py": {
       "tests": [
@@ -764,9 +772,10 @@
         "tests/test_screen_polish.py",
         "tests/test_buff_hidden_kept.py",
         "tests/test_buff_opacity_reorder.py",
-        "tests/test_buff_favorites_ui.py"
+        "tests/test_buff_favorites_ui.py",
+        "tests/test_buff_cooldown.py"
       ],
-      "reason": "파티원 빠짐 알림 12-17(제작자 전용) — 버프 트래커 안: 파티 목록 체크 표시로 줄 찾기·줄마다 버프 아이콘(전장/비바체 한 칸·행진곡)·있던 버프 2회 연속 없으면 가운데 경고·소리 '파티 버프 알림.mp3'(없으면 조용히) · 공용 줄(공통 설정 아래·목록 위)·버프 설정 맨 아래 상자"
+      "reason": "파티원 빠짐 알림 12-17(제작자 전용) — 버프 트래커 안: 파티 목록 체크 표시로 줄 찾기·줄마다 버프 아이콘(전장/비바체 한 칸·행진곡)·있던 버프 2회 연속 없으면 가운데 경고·소리 '파티 버프 알림.mp3'(없으면 조용히) · 공용 줄(공통 설정 아래·목록 위)·버프 설정 맨 아래 상자 · 수호의 축복(버프) 쿨다운 — 붕괴와 같은 목록·경고 창·초기화(제작자 전용, 12-19)"
     },
     "src/mabinogi_addon/ui/region_section.py": {
       "tests": [
@@ -807,6 +816,28 @@
         "tests/test_tuarim_native_autofind.py"
       ],
       "reason": "쿨다운 알림 중에도 투아림 판독·100% 신호(full_reached), 자동 찾기 판독 보고 경로 정리(12-18)"
+    },
+    "src/mabinogi_addon/tracker/engine.py": {
+      "tests": [
+        "tests/test_buff_cooldown.py",
+        "tests/test_engine.py"
+      ],
+      "reason": "버프 '새로 나타남'(onset) — 쿨다운 알림 수호의 축복(디버프 엔진과 같은 3초·2초 기준, 판정 불가 프레임은 빈틈 아님, 12-19)"
+    },
+    "src/mabinogi_addon/catalog.py": {
+      "tests": [
+        "tests/test_buff_cooldown.py",
+        "tests/test_catalog.py",
+        "tests/test_new_default_buffs.py"
+      ],
+      "reason": "기본 버프 수호의 축복(guardian_blessing) — 제작자 전용 CREATOR_ONLY_BUFFS(12-19)"
+    },
+    "src/mabinogi_addon/assets/buff/icon/guardian_blessing.png": {
+      "tests": [
+        "tests/test_buff_cooldown.py",
+        "tests/test_buff_detector.py"
+      ],
+      "reason": "수호의 축복 찾을 아이콘(스크린샷 2026-12-19 175828 y=585·x=16, 12-19)"
     }
   }
 }

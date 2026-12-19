@@ -304,7 +304,7 @@ def test_creator_boxes_and_collapse_defaults(window, monkeypatch):
     app.processEvents()
     select(w, COLLAPSE)
     assert c.item_box.isVisible() and not hasattr(c, 'display_box')
-    assert c.list_check.text() == '다음 붕괴 목록 창 보이기' and c.item_box.isAncestorOf(c.list_check)
+    assert c.list_check.text() == '쿨다운 목록 창 보이기' and c.item_box.isAncestorOf(c.list_check)
     assert c.on_check.isChecked() and (c.cooldown_spin.value(), c.lead_spin.value(), c.offset_spin.value()) == (180, 10, 0)
     assert w._debuff_cooldown_ids() == [COLLAPSE]
 

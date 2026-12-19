@@ -5,6 +5,10 @@
 창 위치는 디버프 탭 '위치 잠금' 하나로(풀면 목록·경고 견본이 같이 나옴).
 창: 쿨다운 목록 하나(아이콘·이름·남은 시간/가능), 쿨다운 경고 하나(먼저 온 것부터 차례로).
 일반 사용자에게는 상자·창·감지 모두 없다.
+
+12-19(사용자): 버프 트래커의 '수호의 축복'도 같은 목록·경고 창 하나에(창이 늘지 않게). 버프 항목 설정에 같은 모양 상자,
+버프 엔진의 '새로 나타난' 순간(BuffEngine.onset)부터 셈. 초기화(투아림 100%·보스 끝·재시도·HP 0)도 같다.
+창 위치는 지금처럼 디버프 탭 '위치 잠금' 하나로(버프 오버레이를 옮길 때 견본이 끼어들지 않게).
 """
 
 from __future__ import annotations
@@ -17,8 +21,10 @@ from PySide6.QtWidgets import QGroupBox, QHBoxLayout, QVBoxLayout
 
 from .. import config, feature_access
 from ..feature_access import Recheck
-from ..tracker.debuff_cooldown import (COLLAPSE, COOLDOWN_RANGE, COOLDOWN_TARGETS, LEAD_RANGE, OFFSET_RANGE, CooldownBoard,
-                                       default_item, load_item, migrate, warning_text)
+from types import SimpleNamespace
+
+from ..tracker.debuff_cooldown import (BUFF_COOLDOWN_TARGETS, COLLAPSE, COOLDOWN_RANGE, COOLDOWN_TARGETS, LEAD_RANGE,
+                                       OFFSET_RANGE, CooldownBoard, default_item, load_item, migrate, warning_text)
 from .widgets import SuffixSpinBox, checkbox, hint_label
 
 CONFIG_KEY = "debuffCooldown"
@@ -63,6 +69,8 @@ class DebuffCooldown(QObject):
         self._tab = tab
         self._now = clock
         self._engine_fn = None
+        self._buff_engine_fn = None
+        self._buff_tab = None  # attach_buff_tab — 버프 트래커(수호의 축복)
         self._boss_present_fn = None
         self._boss_hp_fn = None
         self._last_boss_hp = None  # 보스바가 보일 때 마지막으로 읽힌 확정 HP(%)
@@ -96,44 +104,13 @@ class DebuffCooldown(QObject):
             if ok:
                 overlay.move(pos['x'], pos['y'])
 
-        from .settings_layout import name_label
-        # 항목 설정 '쿨다운 알림' 상자('표시' 상자 아래)
-        self.item_box = QGroupBox('쿨다운 알림')
-        box = QVBoxLayout(self.item_box)
-        box.setSpacing(6)
-        self.on_check = checkbox('쿨다운 추적 (새로 걸린 순간부터 셈)')
-        self.on_check.toggled.connect(self._on_toggled)
-        box.addWidget(self.on_check)
-        spins = ('쿨다운', '미리 알림', '시간 보정')
-
-        def spin(lo_hi, suffix):
-            widget = SuffixSpinBox()
-            widget.setRange(*lo_hi)
-            widget.setSuffix(suffix)
-            widget.setFixedWidth(90)
-            widget.valueChanged.connect(self._save_item)
-            return widget
-
-        self.cooldown_spin = spin(COOLDOWN_RANGE, ' 초')
-        self.lead_spin = spin(LEAD_RANGE, ' 초 전')
-        self.offset_spin = spin(OFFSET_RANGE, ' 초')
-        for name, widget in zip(spins, (self.cooldown_spin, self.lead_spin, self.offset_spin)):
-            line = QHBoxLayout()
-            line.addWidget(name_label(name, spins))
-            line.addWidget(widget)
-            if widget is self.offset_spin:
-                line.addWidget(hint_label('늦으면 +, 빠르면 −'))
-            line.addStretch()
-            box.addLayout(line)
-        self.sound = checkbox('소리 알림')
-        self.sound.toggled.connect(self._on_sound_toggled)
-        box.addWidget(self.sound)
-        # 목록 창을 띄울지 따로(사용자 12-17) — 꺼도 세기·가운데 경고·소리는 그대로
-        self.list_check = checkbox('다음 붕괴 목록 창 보이기')
-        self.list_check.setChecked(section.get('listVisible') is not False)
-        self.list_check.toggled.connect(self._save_list_visible)
-        box.addWidget(self.list_check)
-        box.addWidget(hint_label("└ 경고·목록 창 위치는 위 '위치 잠금'을 풀면 디버프 오버레이와 함께 옮길 수 있어요."))
+        # 항목 설정 '쿨다운 알림' 상자('표시' 상자 아래) — 디버프 탭용. 버프 탭 상자는 attach_buff_tab에서 같은 모양으로.
+        self._boxes = {'debuff': self._make_box('debuff', section)}
+        debuff_box = self._boxes['debuff']
+        self.item_box, self.on_check = debuff_box.item_box, debuff_box.on_check
+        self.cooldown_spin, self.lead_spin, self.offset_spin = debuff_box.cooldown_spin, debuff_box.lead_spin, debuff_box.offset_spin
+        self.sound, self.list_check = debuff_box.sound, debuff_box.list_check
+        self.buff_box = None
         self._tab_locked = tab.lock_btn.isChecked()
         tab.lock_toggled.connect(self.set_tab_locked)
 
@@ -143,6 +120,62 @@ class DebuffCooldown(QObject):
         self._timer.timeout.connect(self._tick)
         self._timer.start()
         self._apply_access()
+
+    def _make_box(self, kind, section, hint="└ 경고·목록 창 위치는 위 '위치 잠금'을 풀면 디버프 오버레이와 함께 옮길 수 있어요."):
+        from .settings_layout import name_label
+        b = SimpleNamespace(kind=kind, current=None)
+        b.item_box = QGroupBox('쿨다운 알림')
+        box = QVBoxLayout(b.item_box)
+        box.setSpacing(6)
+        b.on_check = checkbox('쿨다운 추적 (새로 걸린 순간부터 셈)' if kind == 'debuff' else '쿨다운 추적 (새로 나타난 순간부터 셈)')
+        b.on_check.toggled.connect(lambda on, b=b: self._on_toggled(on, b))
+        box.addWidget(b.on_check)
+        spins = ('쿨다운', '미리 알림', '시간 보정')
+
+        def spin(lo_hi, suffix):
+            widget = SuffixSpinBox()
+            widget.setRange(*lo_hi)
+            widget.setSuffix(suffix)
+            widget.setFixedWidth(90)
+            widget.valueChanged.connect(lambda _v, b=b: self._save_item(b))
+            return widget
+
+        b.cooldown_spin = spin(COOLDOWN_RANGE, ' 초')
+        b.lead_spin = spin(LEAD_RANGE, ' 초 전')
+        b.offset_spin = spin(OFFSET_RANGE, ' 초')
+        for name, widget in zip(spins, (b.cooldown_spin, b.lead_spin, b.offset_spin)):
+            line = QHBoxLayout()
+            line.addWidget(name_label(name, spins))
+            line.addWidget(widget)
+            if widget is b.offset_spin:
+                line.addWidget(hint_label('늦으면 +, 빠르면 −'))
+            line.addStretch()
+            box.addLayout(line)
+        b.sound = checkbox('소리 알림')
+        b.sound.toggled.connect(lambda on, b=b: self._on_sound_toggled(on, b))
+        box.addWidget(b.sound)
+        # 목록 창을 띄울지 따로(사용자 12-17) — 꺼도 세기·가운데 경고·소리는 그대로. 창은 하나라 버프·디버프 상자가 같은 값
+        b.list_check = checkbox('쿨다운 목록 창 보이기')
+        b.list_check.setChecked(section.get('listVisible') is not False)
+        b.list_check.toggled.connect(self._save_list_visible)
+        box.addWidget(b.list_check)
+        box.addWidget(hint_label(hint))
+        b.item_box.setVisible(False)
+        return b
+
+    def attach_buff_tab(self, buff_tab):
+        """버프 트래커에도 같은 상자(수호의 축복, 12-19) — 같은 목록·경고 창·같은 설정 section."""
+        self._buff_tab = buff_tab
+        b = self._boxes['buff'] = self._make_box(
+            'buff', read_section(), "└ 붕괴의 파동과 같은 목록·경고 창이에요. 창 위치는 디버프 트래커의 '위치 잠금'을 풀면 옮길 수 있어요.")
+        self.buff_box = b
+        buff_tab.tracking_changed.connect(self.refresh_items)
+        buff_tab.catalog_changed.connect(self.refresh_items)
+        buff_tab.attach_cooldown(self)
+        self.refresh_items()
+        self._last_access = None
+        self._apply_access()
+        return b.item_box
 
     # ---- 설정 ----
     @staticmethod
@@ -169,23 +202,37 @@ class DebuffCooldown(QObject):
         except OSError:
             return False
 
+    @staticmethod
+    def _is_buff(did):
+        return did in BUFF_COOLDOWN_TARGETS
+
+    def _source_tab(self, did):
+        return self._buff_tab if self._is_buff(did) else self._tab
+
     def _label(self, did):
-        return self._tab._display_name(did)
+        tab = self._source_tab(did)
+        return did if tab is None else tab._display_name(did)
 
     def _ids(self):
-        return [did for did in self._tab._order if did in COOLDOWN_TARGETS]
+        ids = [did for did in self._tab._order if did in COOLDOWN_TARGETS]
+        if self._buff_tab is not None:
+            ids += [bid for bid in self._buff_tab._order if bid in BUFF_COOLDOWN_TARGETS and bid in self._buff_tab._catalog]
+        return ids
 
     def _tracked(self, did):
-        """'이 디버프 추적'을 켠 디버프만 센다(사용자 결정 12-17) — 끈 디버프는 저장값 on이어도 board에서 뺀다."""
-        settings = self._tab._settings.get(did)
+        """'이 디버프(버프) 추적'을 켠 항목만 센다(사용자 결정 12-17) — 끈 항목은 저장값 on이어도 board에서 뺀다."""
+        tab = self._source_tab(did)
+        settings = None if tab is None else tab._settings.get(did)
         return settings is not None and not settings.hidden
 
-    def set_tracked(self, tracked):
+    def set_tracked(self, tracked, kind='debuff'):
         """추적을 끈 동안 상자 전체를 흐리게(값은 그대로 보존·표시 — 다시 켜면 그대로)."""
-        self.item_box.setEnabled(bool(tracked))
+        box = self._boxes.get(kind)
+        if box is not None:
+            box.item_box.setEnabled(bool(tracked))
 
     def refresh_items(self):
-        """디버프 목록 순서·이름에 맞춰 추적 중이고 켠 항목을 다시 모은다."""
+        """디버프(·버프) 목록 순서·이름에 맞춰 추적 중이고 켠 항목을 다시 모은다."""
         section = read_section()
         items = [load_item(section, did, self._label(did)) for did in self._ids() if self._tracked(did)]
         self.board.set_items([item for item in items if item.on])
@@ -194,48 +241,60 @@ class DebuffCooldown(QObject):
         if self._last_access is not None:
             self._apply_window_lock()
 
-    def select(self, did):
-        """고른 디버프 — 쿨다운 알림 대상(붕괴의 파동)일 때만 상자를 보임(사용자 12-17)."""
-        self._current = did if did in COOLDOWN_TARGETS else None
-        self.item_box.setVisible(bool(self._last_access) and self._current is not None)
-        if self._current is None:
+    def select(self, did, kind='debuff'):
+        """고른 디버프(버프) — 쿨다운 알림 대상(붕괴의 파동·수호의 축복)일 때만 상자를 보임(사용자 12-17·12-19)."""
+        b = self._boxes.get(kind)
+        if b is None:
             return
-        did = self._current
+        targets = BUFF_COOLDOWN_TARGETS if kind == 'buff' else COOLDOWN_TARGETS
+        b.current = did if did in targets else None
+        if kind == 'debuff':
+            self._current = b.current
+        b.item_box.setVisible(bool(self._last_access) and b.current is not None)
+        if b.current is None:
+            return
+        did = b.current
         item = load_item(read_section(), did, self._label(did))
-        widgets = (self.on_check, self.cooldown_spin, self.lead_spin, self.offset_spin, self.sound)
+        widgets = (b.on_check, b.cooldown_spin, b.lead_spin, b.offset_spin, b.sound)
         blockers = [QSignalBlocker(w) for w in widgets]
-        self.on_check.setChecked(item.on)
-        self.cooldown_spin.setValue(item.cooldown)
-        self.lead_spin.setValue(item.lead)
-        self.offset_spin.setValue(item.offset)
-        self.sound.setChecked(item.sound)
+        b.on_check.setChecked(item.on)
+        b.cooldown_spin.setValue(item.cooldown)
+        b.lead_spin.setValue(item.lead)
+        b.offset_spin.setValue(item.offset)
+        b.sound.setChecked(item.sound)
         del blockers
-        self._enable_fields(item.on)
+        self._enable_fields(item.on, b)
 
-    def _enable_fields(self, on):
-        for widget in (self.cooldown_spin, self.lead_spin, self.offset_spin, self.sound):
+    def select_buff(self, bid):
+        self.select(bid, 'buff')
+
+    def _enable_fields(self, on, b=None):
+        b = b or self._boxes['debuff']
+        for widget in (b.cooldown_spin, b.lead_spin, b.offset_spin, b.sound):
             widget.setEnabled(on)
 
-    def _on_toggled(self, on):
-        did = self._current
+    def _on_toggled(self, on, b=None):
+        b = b or self._boxes['debuff']
+        did = b.current
         if did is None:
             return
-        if on and did != COLLAPSE and did not in (read_section().get('items') or {}):
+        if on and did not in (COLLAPSE, *BUFF_COOLDOWN_TARGETS) and did not in (read_section().get('items') or {}):
             # 처음 켜면 그 항목의 기본값(60초·5초 전·0)으로
             item = default_item(did, self._label(did))
-            for widget, value in ((self.cooldown_spin, item.cooldown), (self.lead_spin, item.lead),
-                                  (self.offset_spin, item.offset)):
+            for widget, value in ((b.cooldown_spin, item.cooldown), (b.lead_spin, item.lead),
+                                  (b.offset_spin, item.offset)):
                 with QSignalBlocker(widget):
                     widget.setValue(value)
-        self._enable_fields(on)
-        self._save_item()
+        self._enable_fields(on, b)
+        self._save_item(b)
 
-    def _save_item(self, _value=None):
-        did = self._current
+    def _save_item(self, b=None):
+        b = b if isinstance(b, SimpleNamespace) else self._boxes['debuff']
+        did = b.current
         if did is None:
             return
-        values = dict(on=self.on_check.isChecked(), cooldown=self.cooldown_spin.value(), lead=self.lead_spin.value(),
-                      offset=self.offset_spin.value(), sound=self.sound.isChecked())
+        values = dict(on=b.on_check.isChecked(), cooldown=b.cooldown_spin.value(), lead=b.lead_spin.value(),
+                      offset=b.offset_spin.value(), sound=b.sound.isChecked())
 
         def update(section):
             items = section.get('items')
@@ -250,9 +309,10 @@ class DebuffCooldown(QObject):
         if not on and self._list.locked:
             self._list._timer.stop()
             self._list.hide()
-        if not self._write(lambda section: section.__setitem__('listVisible', bool(on))):
-            with QSignalBlocker(self.list_check):
-                self.list_check.setChecked(not on)
+        ok = self._write(lambda section: section.__setitem__('listVisible', bool(on)))
+        for b in self._boxes.values():  # 창이 하나라 두 상자가 같은 값(실패면 되돌림)
+            with QSignalBlocker(b.list_check):
+                b.list_check.setChecked(bool(on) if ok else not on)
 
     def _save_position(self, overlay, key):
         point = dict(x=overlay.x(), y=overlay.y())
@@ -281,7 +341,8 @@ class DebuffCooldown(QObject):
         allowed = self._allowed()
         if allowed != self._last_access:
             self._last_access = allowed
-            self.item_box.setVisible(allowed and self._current is not None)
+            for b in self._boxes.values():
+                b.item_box.setVisible(allowed and b.current is not None)
             self._apply_window_lock()
             self.access_changed.emit(allowed)
             if allowed:
@@ -292,7 +353,8 @@ class DebuffCooldown(QObject):
     def _icon(self, did):
         pixmap = self._icons.get(did)
         if pixmap is None:
-            buff = self._tab._catalog.get(did)
+            tab = self._source_tab(did)
+            buff = None if tab is None else tab._catalog.get(did)
             path = (buff.display_image or buff.match_icon) if buff is not None else None
             pixmap = QPixmap(str(path)) if path is not None else QPixmap()
             if not pixmap.isNull():
@@ -333,8 +395,8 @@ class DebuffCooldown(QObject):
             for overlay in (self._list, self._warning):
                 overlay.set_locked(locked)
 
-    def _on_sound_toggled(self, on):
-        self._save_item()
+    def _on_sound_toggled(self, on, b=None):
+        self._save_item(b)
         if on:  # 소리 미리듣기 — 켜는 순간 한 번(파일 있을 때)
             self._play(preview=True)
 
@@ -378,6 +440,11 @@ class DebuffCooldown(QObject):
         if self._engine_fn is not None:
             return self._engine_fn()
         return getattr(self._tab.window(), '_debuff_engine', None)
+
+    def _buff_engine(self):
+        if self._buff_engine_fn is not None:
+            return self._buff_engine_fn()
+        return getattr(self._tab.window(), '_engine', None)
 
     def _boss_present(self):
         """True/False = 보스바 신호, None = 보스바 영역이 없어 모름(그때는 디버프만 보고 센다)."""
@@ -443,25 +510,36 @@ class DebuffCooldown(QObject):
             if overlay._paused != paused:
                 overlay.set_paused(paused)
         ids = self.board.ids
-        engine = self._engine()
-        if not ids or engine is None:
-            self._hide_live()
-            return
-        # 보스 체력바가 안 보이는 동안(패턴 등)은 디버프 줄도 안 보임 → 엔진이 그 시간을 '빈틈'으로 세지 않게(QA 반려 12-17).
-        engine.row_visible = self._boss_present()
-        missing = tuple(did for did in ids if not engine.tracks(did))
-        if missing:
-            key = (id(engine), missing)
-            if self._requested != key:
-                self._requested = key
-                self.tracking_needed.emit()
+        debuff_ids = [did for did in ids if not self._is_buff(did)]
+        buff_ids = [did for did in ids if self._is_buff(did)]
+        engine = self._engine() if debuff_ids else None
+        buff_engine = self._buff_engine() if buff_ids else None
+        if engine is not None:
+            # 보스 체력바가 안 보이는 동안(패턴 등)은 디버프 줄도 안 보임 → 엔진이 그 시간을 '빈틈'으로 세지 않게(QA 반려 12-17).
+            engine.row_visible = self._boss_present()
+            missing = tuple(did for did in debuff_ids if not engine.tracks(did))
+            if missing:
+                key = (id(engine), missing)
+                if self._requested != key:
+                    self._requested = key
+                    self.tracking_needed.emit()
+                engine = None  # 디버프 쪽은 엔진이 다시 짜일 때까지 쉼(버프 쪽은 그대로)
+        # 버프 엔진은 '이 버프 추적'을 켠 버프를 늘 판독한다(main _detect_ids) — 영역이 없거나 아직 다시 짜이는 중이면 쉼
+        if buff_engine is not None and not all(buff_engine.tracks(bid) for bid in buff_ids):
+            buff_engine = None
+        if engine is None and buff_engine is None:
             self._hide_live()
             return
         now = self._now()
+
+        def onset(did):
+            source = buff_engine if self._is_buff(did) else engine
+            return None if source is None else source.onset(did)
         # 보스 체력바가 패턴으로 사라져도(30초 안쪽) 목록·경고·세기는 그대로(사용자 12-17 '계속 보이고 셈').
         # 던전이 끝나면 비운다(사용자 12-18): 죽은 보스(마지막 HP ≤BOSS_DEAD_HP)는 사라진 뒤 BOSS_DEAD_RESET_SEC,
         # 그 밖(HP 못 읽는 미등록 보스·살아 있음)은 BOSS_GONE_RESET_SEC 넘게 계속 없으면 — 세는 중이어도.
-        rows, _fresh = self.board.observe(engine.onset, now)
+        # 수호의 축복(버프)도 같은 규칙(12-19).
+        rows, _fresh = self.board.observe(onset, now)
         present = self._boss_present()
         if present:
             if self._boss_gone_since is not None:
@@ -502,7 +580,7 @@ class DebuffCooldown(QObject):
             self._hide_live()
             return
         self._place()
-        if self.list_check.isChecked():
+        if self._boxes['debuff'].list_check.isChecked():
             self._list.show_rows([(self._icon(r.item.debuff), r.item.label, r.text, r.ready) for r in rows], 1000)
         elif self._list.locked:
             self._list.hide()

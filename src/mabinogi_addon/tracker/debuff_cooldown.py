@@ -13,6 +13,10 @@ from dataclasses import dataclass, replace
 COLLAPSE = "붕괴의 파동"
 # 쿨다운 알림을 쓸 수 있는 디버프(사용자 12-17 — 다른 건 의미 있게 추적할 게 없어 붕괴 하나만, 늘릴 땐 여기에)
 COOLDOWN_TARGETS = (COLLAPSE,)
+# 버프 쪽(12-19 사용자 — 세바 스킬 '수호의 축복'): 버프 상자에 '새로 나타난' 순간부터 센다(BuffEngine.onset).
+# 같은 설정 items(버프 id 키)·같은 목록/경고 창·같은 초기화 규칙(투아림 100%·보스 끝).
+GUARDIAN = "guardian_blessing"
+BUFF_COOLDOWN_TARGETS = (GUARDIAN,)
 VERSION = 2
 COOLDOWN_RANGE, LEAD_RANGE, OFFSET_RANGE = (10, 900), (1, 60), (-10, 10)
 WARN_SHOW_SEC = 3.0  # 경고 한 개를 띄우는 시간 — 겹치면 먼저 온 것부터 차례로
@@ -30,10 +34,13 @@ class CooldownItem:
 
 
 def default_item(debuff: str, label: str | None = None) -> CooldownItem:
-    """붕괴의 파동은 켜짐 180초·10초 전, 그 밖(사용자 추가 포함)은 꺼짐 60초·5초 전(12-17 결정)."""
+    """붕괴의 파동은 켜짐 180초·10초 전, 수호의 축복은 켜짐 120초·10초 전(12-19),
+    그 밖(사용자 추가 포함)은 꺼짐 60초·5초 전(12-17 결정)."""
     label = debuff if label is None else label
     if debuff == COLLAPSE:
         return CooldownItem(debuff, label, on=True, cooldown=180, lead=10)
+    if debuff == GUARDIAN:
+        return CooldownItem(debuff, label, on=True, cooldown=120, lead=10)
     return CooldownItem(debuff, label)
 
 

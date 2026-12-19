@@ -52,12 +52,17 @@ DEFAULT_BUFF_NAMES: dict[str, str] = {
     "speed": "이동 속도 증가 포션",
     # 제작자 11-05: 요새화 — 등록 안 된 요새화 줄을 비바체로 오인(아이콘 0.735 닮음)하던 것을 막으려 기본 버프로
     "fortification": "요새화",
+    # 12-19 사용자: 세바 스킬 '수호의 축복'(쿨다운 추적용, 제작자 전용 — CREATOR_ONLY_BUFFS)
+    "guardian_blessing": "수호의 축복",
 }
 
 # 처음 설치·업데이트 때 '오버레이 표시 꺼짐'이 기본인 버프(사용자 11-05). 켜면 그때 표시.
 DEFAULT_HIDDEN_BUFFS: frozenset[str] = frozenset({"fortification"})
 # 표시를 꺼도 판독은 하는 버프 — 자기 줄을 차지해 비슷한 아이콘의 다른 버프가 그 줄을 가져가지 못하게(요새화 ↔ 비바체 오인, 11-05).
 DETECT_ALWAYS_BUFFS: frozenset[str] = frozenset({"fortification"})
+# 제작자에게만 목록·탐지에 나오는 기본 버프(세바도우미 — 12-19 사용자 '세바도우미는 제작자 그대로').
+# 일반 사용자의 버프 목록·판독·오버레이에는 없다(available_catalog에서 뺌).
+CREATOR_ONLY_BUFFS: frozenset[str] = frozenset({"guardian_blessing"})
 
 # 기본 버프 표시 순서(사용자가 순서를 바꾸기 전 초기값). 앵커(premium_battle)는
 # 어차피 GUI에서 맨 위로 고정되지만, 목록 선두에 둬 catalog 순서도 자연스럽게.
@@ -78,6 +83,7 @@ DEFAULT_BUFF_ORDER: tuple[str, ...] = (
     "music_boost",
     "speed",
     "fortification",
+    "guardian_blessing",
 )
 
 # 기본 디버프 표시 순서(파일명=한글 이름 기준). 없는 이름은 뒤에 가나다순으로 붙는다.
@@ -228,10 +234,12 @@ def default_debuff_ids() -> set[str]:
 
 
 def available_catalog() -> list[BuffDef]:
-    """앱에서 실제로 쓰는 버프 목록(기본+커스텀 − 사용자가 지운 기본)."""
-    from . import config
+    """앱에서 실제로 쓰는 버프 목록(기본+커스텀 − 사용자가 지운 기본 − 제작자가 아니면 제작자 전용)."""
+    from . import config, feature_access
 
     removed = config.load_removed_defaults("buffTracker")
+    if not feature_access.is_creator():
+        removed = set(removed) | CREATOR_ONLY_BUFFS
     return [b for b in load_catalog() if b.id not in removed]
 
 

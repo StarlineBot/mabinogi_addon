@@ -530,6 +530,9 @@ class MainWindow(QMainWindow):
         self.settings_tab.login_changed.connect(self.dorcha_tab.login_refresh)
         self.settings_tab.login_changed.connect(self.boss_tab.halo_capture.login_refresh)
         cooldown = self.debuff_tab.cooldown  # 디버프 트래커 안 쿨다운 알림(제작자 전용)
+        # 버프 트래커 '수호의 축복'도 같은 쿨다운 알림(12-19) — 같은 목록·경고 창 하나. 로그인 바뀌면 버프 목록부터 다시 읽음
+        self.settings_tab.login_changed.connect(self.buff_tab.login_refresh)
+        cooldown.attach_buff_tab(self.buff_tab)
         self.settings_tab.login_changed.connect(cooldown.login_refresh)
         self.settings_tab.login_changed.connect(self.buff_tab.party_alert.login_refresh)  # 파티원 빠짐 알림(제작자 전용)
         cooldown.tracking_needed.connect(self._start_debuff_tracking)

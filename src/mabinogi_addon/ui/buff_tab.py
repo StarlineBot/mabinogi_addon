@@ -176,6 +176,7 @@ class BuffTab(QWidget):
         self._current: str | None = None
         self._name_id: str | None = None
         self._loading = False
+        self._cooldown = None  # 쿨다운 알림(수호의 축복, 제작자 전용 12-19) — attach_cooldown
 
         from .help_dialog import tab_header
 
@@ -853,12 +854,31 @@ class BuffTab(QWidget):
         if not is_anchor:  # 기준 버프는 위에서 전부 비활성
             self._apply_tracked(not s.hidden)
             self.party_alert.select(bid)
+        if self._cooldown is not None:
+            self._cooldown.select_buff(None if is_anchor else bid)
         self._loading = False
 
     def _apply_tracked(self, tracked: bool) -> None:
-        """추적을 끈 동안 지속시간·사라짐 경고·알림·파티원 빠짐 알림은 흐리게(값은 그대로 보존 — 다시 켜면 그대로)."""
+        """추적을 끈 동안 지속시간·사라짐 경고·알림·파티원 빠짐 알림·쿨다운 알림은 흐리게(값은 그대로 보존 — 다시 켜면 그대로)."""
         for widget in (self.show_duration, self.warn_gone_check, self._alert_box, self.party_alert.item_box):
             widget.setEnabled(tracked)
+        if self._cooldown is not None:
+            self._cooldown.set_tracked(tracked, 'buff')
+
+    def attach_cooldown(self, cooldown) -> None:
+        """디버프 트래커의 쿨다운 알림(공용 목록·경고 창)이 버프 쪽 상자를 붙인다 — 알림 상자 아래(파티원 빠짐 알림 위)."""
+        self._cooldown = cooldown
+        editor = self._buff_editor.layout()
+        editor.insertWidget(editor.indexOf(self.party_alert.item_box), cooldown.buff_box.item_box)
+        bid = self._current_id()
+        if bid is not None and bid != ANCHOR_ID:
+            cooldown.select_buff(bid)
+            cooldown.set_tracked(not self._settings[bid].hidden, 'buff')
+
+    def login_refresh(self) -> None:
+        """로그인이 바뀌면 제작자 전용 버프(수호의 축복)가 목록에 들고 나도록 카탈로그를 다시 읽는다."""
+        if {b.id for b in available_catalog()} != set(self._catalog):
+            self._reload_catalog(select=self._current_id())
 
     def _on_alert_toggled(self, enabled: bool) -> None:
         self._apply_alert_enabled(enabled)

@@ -24,6 +24,12 @@ from .buff_state import BuffStateMachine, Event, State
 
 _log = logging.getLogger(__name__)
 
+# 새로 나타남(쿨다운 알림 — 수호의 축복, 12-19): 디버프 엔진(ONSET_GAP_SEC·ONSET_TICK_MAX_SEC)과 같은 기준.
+# 이만큼(초) 넘게 안 보이다가 다시 나타나야 '새 시작' — 한두 프레임 놓침·갱신은 같은 것으로 본다.
+ONSET_GAP_SEC = 3.0
+ONSET_TICK_MAX_SEC = 2.0  # 틱 사이가 이보다 길면(멈춤·캡처 끊김) 이만큼만 빈틈으로 센다
+ONSET_CONFIRM_TICKS = 2  # 연속 이만큼 보여야 나타남 확정(디버프의 검출 디바운스 대신 — 한 프레임 오검출 무시)
+
 
 def _fmt(value) -> str:
     return "없음" if value is None else f"{value:.1f}"
@@ -150,6 +156,34 @@ class BuffEngine:
         self.gone_info: dict[str, dict] = {}
         self.last_diag: dict | None = None
         self._prev_region: np.ndarray | None = None
+        # 쿨다운 알림용(디버프 엔진 onset과 같은 뜻): 마지막 나타남 뒤 '판정 가능한 화면에서' 못 본 시간, 새로 나타난 순간
+        self._missing_visible: dict[str, float] = {}
+        self._onsets: dict[str, float] = {}
+        self._onset_streak: dict[str, tuple[int, float]] = {}  # 연속 검출 수, 첫 검출 시각
+        self._onset_prev_tick: float | None = None
+
+    def tracks(self, bid: str) -> bool:
+        return bid in self._templates
+
+    def onset(self, bid: str) -> float | None:
+        """가장 최근에 '새로 나타난' 순간(첫 검출 시각). 한 번도 없으면 None."""
+        return self._onsets.get(bid)
+
+    def _note_onset(self, bid: str, detected: bool, frame_valid: bool, dt: float, now: float) -> None:
+        """버프 쪽 차이: 보스 체력바 신호 대신 기준 버프(앵커) 판정 — 판정 불가 프레임(상태창 가림)은 빈틈으로 세지 않는다."""
+        if detected:
+            count, first = self._onset_streak.get(bid, (0, now))
+            count += 1
+            self._onset_streak[bid] = (count, first)
+            if count >= ONSET_CONFIRM_TICKS:
+                missing = self._missing_visible.get(bid)
+                if missing is None or missing >= ONSET_GAP_SEC:
+                    self._onsets[bid] = first
+                self._missing_visible[bid] = 0.0
+            return
+        self._onset_streak.pop(bid, None)
+        if frame_valid and bid in self._missing_visible:
+            self._missing_visible[bid] += dt
 
     # 초. 임박 근처가 아니면 이 간격으로만 시간 판독(OCR 비용 절약). 단 이 값이 크면
     # 임박 전에 '재버프(연장)'한 경우 반영이 이만큼 늦어 보인다(옛 클럭이 계속 내려가다
@@ -204,6 +238,8 @@ class BuffEngine:
 
         alerts: list[str] = []
         alerts2: list[str] = []
+        prev_tick, self._onset_prev_tick = self._onset_prev_tick, now
+        onset_dt = 0.0 if prev_tick is None else min(max(now - prev_tick, 0.0), ONSET_TICK_MAX_SEC)
         for bid, machine in self._machines.items():
             det = present.get(bid)
             detected = det is not None
@@ -250,6 +286,7 @@ class BuffEngine:
                         self._read_ok[bid] = True
             if not detected:
                 self._read_ok.pop(bid, None)
+            self._note_onset(bid, detected, frame_valid, onset_dt, now)
             # 구분선을 아직 모를 때(즐겨찾기 칸이 영역에 있으면 꺼진 즐겨찾기도 목록 아이콘으로 잡힌다) 시간을 못 읽는 줄은
             # 알림을 보류한다 — 꺼진 즐겨찾기는 시간이 없어 내부 시계만 줄어 거짓 종료 알림을 냈다(2026-10-31 테스터 제보).
             # 진짜 목록 버프는 임박 구간에서 매 틱 시간을 읽으므로 그대로 울린다. 보류는 '포그라운드 아님'과 같게 소비하지 않는다.
