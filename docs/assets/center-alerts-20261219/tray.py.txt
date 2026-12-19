@@ -1,0 +1,17 @@
+import os, sys; os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+from PySide6.QtWidgets import QApplication, QMenu, QLabel
+from PySide6.QtGui import QAction, QPixmap, QPainter, QColor, QFont
+from PySide6.QtCore import Qt
+app = QApplication([]); app.setStyle("Fusion")
+m = QMenu(); m.addAction("●  전투 보조: 켜짐").setEnabled(False); m.addSeparator()
+for t in ("열기", "화면 편집", "전투 보조 일시정지"): m.addAction(t)
+m.addSeparator(); m.addAction("종료"); m.adjustSize()
+tray = m.grab()
+L = QPixmap(sys.argv[1] + '/btn_left.png'); R = QPixmap(sys.argv[1] + '/btn_right.png')
+W = L.width() + 40; Hh = 60 + L.height() + 50 + R.height() + 50 + tray.height() + 30
+c = QPixmap(W, Hh); c.fill(QColor('#F4F4F6')); p = QPainter(c)
+f = QFont(); f.setPixelSize(17); f.setBold(True); p.setFont(f); p.setPen(QColor('#222'))
+y = 20; p.drawText(20, y + 18, "가안 (추천) — 홈 옆, 왼쪽 위: 모든 탭에서 늘 보임"); y += 34; p.drawPixmap(20, y, L); y += L.height() + 20
+p.drawText(20, y + 18, "나안 — 오른쪽 위, 전투 보조 상태 옆"); y += 34; p.drawPixmap(20, y, R); y += R.height() + 20
+p.drawText(20, y + 18, "트레이 메뉴(두 안 공통) — 게임 중에도 바로"); y += 34; p.drawPixmap(20, y, tray)
+p.end(); c.save(sys.argv[1] + '/btn_compare.png'); print(c.size())

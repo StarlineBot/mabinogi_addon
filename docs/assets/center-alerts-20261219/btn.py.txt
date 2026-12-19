@@ -1,0 +1,47 @@
+# 화면 편집 버튼 자리 시안 — 실제 메인 창에 버튼만 끼워 렌더
+from contextlib import ExitStack
+from copy import deepcopy
+from pathlib import Path
+from unittest.mock import patch
+import os, sys
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+sys.path.insert(0, '/home/user/mabinogi_addon')
+from PySide6.QtCore import QRect, QTimer, Qt
+from PySide6.QtGui import QIcon, QPixmap, QPainter, QPen, QColor
+from PySide6.QtWidgets import QApplication, QPushButton, QHBoxLayout
+from mabinogi_addon import config
+from mabinogi_addon.ui.main_window import MainWindow
+from test_support.boundaries import ExternalBoundaries
+out = Path(sys.argv[1]); mode = sys.argv[2]
+app = QApplication.instance() or QApplication([]); app.setStyle("Fusion")
+raw = {"general": {"skipSetup": True}, "buffTracker": {"enabled": False}, "debuffTracker": {"enabled": False}}
+def grid_icon(c):
+    pm = QPixmap(32, 32); pm.fill(Qt.GlobalColor.transparent); p = QPainter(pm); p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    p.setPen(QPen(QColor(c), 3)); p.drawRoundedRect(4, 4, 24, 24, 3, 3); p.drawLine(16, 4, 16, 28); p.drawLine(4, 16, 28, 16); p.end(); return QIcon(pm)
+with ExitStack() as st:
+    st.enter_context(ExternalBoundaries())
+    st.enter_context(patch.object(config, "_read_local_config", lambda *a, **k: deepcopy(raw)))
+    st.enter_context(patch.object(config, "_write_local_config", lambda *a, **k: None))
+    st.enter_context(patch.object(config, "load_discord_user", lambda *a, **k: {"id": "preview", "name": "미리보기"}))
+    st.enter_context(patch.object(QApplication, "quit", lambda: None))
+    st.enter_context(patch("os._exit", lambda *a: None))
+    scr = type(app.primaryScreen())
+    st.enter_context(patch.object(scr, "availableGeometry", lambda self: QRect(0, 0, 900, 1000)))
+    st.enter_context(patch.object(scr, "geometry", lambda self: QRect(0, 0, 900, 1000)))
+    w = MainWindow(); w._post_show_done = True; w.move(0, 0); w._leave_setup()
+    from mabinogi_addon.ui.palette import color
+    b = QPushButton(" 화면 편집"); b.setObjectName("editButton"); b.setIcon(grid_icon(color('accent')))
+    b.setToolTip("화면 편집: 오버레이를 한꺼번에 띄워 격자 위에서 자리 잡기")
+    b.setStyleSheet(w._home_btn.styleSheet().replace('homeButton', 'editButton'))
+    lay = w._home_btn.parentWidget().layout()
+    if mode == 'left':
+        lay.insertWidget(1, b)
+    else:
+        lay.insertWidget(lay.indexOf(w._combat_status), b)
+    w.show()
+    for t in w.findChildren(QTimer): t.stop()
+    w._open_setup_feature('buff')
+    for _ in range(8): app.processEvents()
+    full = w.grab(); full.save(str(out / f'btn_{mode}_full.png'))
+    full.copy(0, 0, full.width(), 150).save(str(out / f'btn_{mode}.png'))
+    print('ok', full.size())
