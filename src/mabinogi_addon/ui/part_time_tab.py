@@ -19,7 +19,7 @@ import urllib.request
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import (QAbstractItemView, QButtonGroup, QGroupBox, QHBoxLayout, QHeaderView, QLabel,
+from PySide6.QtWidgets import (QAbstractItemView, QBoxLayout, QButtonGroup, QGroupBox, QHBoxLayout, QHeaderView, QLabel,
                                QPushButton, QRadioButton, QSpinBox, QTableWidget, QTableWidgetItem, QVBoxLayout,
                                QWidget)
 
@@ -144,9 +144,10 @@ class PartTimeTab(QWidget):
         root.setContentsMargins(12, 12, 12, 12)
         root.setSpacing(10)
         root.addWidget(FeatureHeader(TITLE, DESCRIPTION))
-        body = QHBoxLayout()
+        body = QBoxLayout(QBoxLayout.Direction.LeftToRight)
         body.setSpacing(12)
         root.addLayout(body)
+        self._body = body
 
         left = QVBoxLayout()
         left.setSpacing(8)
@@ -223,12 +224,22 @@ class PartTimeTab(QWidget):
         right.addStretch()
         body.addLayout(left, 9)
         body.addLayout(right, 12)
+        self._left, self._right = left, right
         self._render_course()
 
     # ---- 코스 ----
     @property
     def course(self) -> jobs.Course:
         return self._course
+
+    def fit_width(self, width: int) -> None:
+        """두 칸(코스 목록 | 표)이 창 폭에 안 들어가면(큰 글꼴 등) 위아래로 접는다 — 가로 스크롤 없이(버프 탭 TrackerColumns와 같은 규칙)."""
+        margins = self.layout().contentsMargins()
+        need = (self._left.minimumSize().width() + self._right.minimumSize().width()
+                + self._body.spacing() + margins.left() + margins.right())
+        direction = QBoxLayout.Direction.TopToBottom if need > width else QBoxLayout.Direction.LeftToRight
+        if direction != self._body.direction():
+            self._body.setDirection(direction)
 
     def _select_course(self, course: jobs.Course) -> None:
         if course is self._course:
