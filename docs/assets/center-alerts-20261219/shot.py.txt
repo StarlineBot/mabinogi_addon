@@ -1,0 +1,85 @@
+# 가운데 알림 기본 배치 시안 — QT_QPA_PLATFORM=offscreen:configfile=cfg.json (1920x1080)
+import sys, pathlib
+from PySide6.QtWidgets import QApplication
+from PySide6.QtGui import QPixmap, QPainter, QColor, QFont, QPen
+from PySide6.QtCore import Qt, QRect, QPoint
+app = QApplication([])
+from mabinogi_addon.ui.pattern_overlay import PatternWarningOverlay
+from mabinogi_addon.ui.cooldown_list_overlay import CooldownListOverlay, READY_COLOR, TEXT_COLOR
+from mabinogi_addon.ui.upcoming_overlay import UpcomingPatternsOverlay
+from mabinogi_addon.ui.boss_bar_overlay import BossBarOverlay
+from mabinogi_addon.ui.game_notice import GameNotice, ALARM_COLORS
+import mabinogi_addon.ui.pattern_overlay as po
+A = pathlib.Path('/home/user/mabinogi_addon/src/mabinogi_addon/assets')
+W, H = 1920, 1080
+OUT = pathlib.Path(sys.argv[1]); mode = sys.argv[2]
+bg = QPixmap(str(OUT.parent / 'bg.png')).scaled(W, H, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
+canvas = QPixmap(bg); p = QPainter(canvas)
+def put(w, x, y, label=None):
+    w._relayout() if hasattr(w, '_relayout') else None
+    pm = w.grab(); p.drawPixmap(int(x), int(y), pm)
+    return QRect(int(x), int(y), pm.width(), pm.height())
+def cx(w): w._relayout(); return (W - w.width()) // 2
+def msg(sample, scale=1.0, color='#FFD54A'):
+    o = PatternWarningOverlay(sample=sample, font_scale=scale, text_color=color) if color else PatternWarningOverlay(sample=sample, font_scale=scale)
+    o._text = sample; return o
+icon = lambda f: QPixmap(str(f))
+blk = icon(A / 'debuff/icon/붕괴의 파동.png'); grd = icon(A / 'buff/icon/guardian_blessing.png')
+# 1) 게임 위 알림(알람) — 위 가운데 알약
+gn = GameNotice(size='large', colors=ALARM_COLORS); gn._text = '길드 레이드 10분 전'; gn._kind = 'pre'
+try:
+    gn.show_message('길드 레이드 10분 전', kind='pre', screen_rect=QRect(0, 0, W, H)); gn.hide()
+except Exception as e: print('gn', e)
+r_gn = put(gn, (W - gn.width()) // 2, max(24, H // 14))
+# 2) 보스 체력 오버레이 — 위 12%
+bb = BossBarOverlay(); bb.set_state('글라스 기브넨', 63, frac='38'); bb.resize(bb.sizeHint() if bb.sizeHint().isValid() else bb.size())
+r_bb = put(bb, (W - bb.width()) // 2, int(H * 0.12))
+# 3) 보스 패턴 경고 — 위 14%
+pw = msg('브레스 3초 전', 1.0, None); r_pw = put(pw, cx(pw), (r_bb.bottom() + 12) if mode == 'b2' else int(H * 0.14))
+# 4) 헤일로 카운트다운·경고 — 패턴 경고 바로 아래
+hc = msg('다음 헤일로 00:51', .85); r_hc = put(hc, r_pw.x(), r_pw.bottom() + 8)
+hw = msg('헤일로 5초 전', .85); r_hw = put(hw, r_hc.x(), r_hc.bottom() + 8)
+# 5) 다음 패턴 목록 — 왼쪽 1/4, 40%
+up = UpcomingPatternsOverlay()
+try: up.set_items([0, 1, 2])
+except Exception as e: print('up', e)
+r_up = put(up, int(W * .25), int(H * .40))
+# 6) 파티원 버프 빠짐 — 가운데 30%
+pb = msg('2번 · 행진곡 빠짐', .85); r_pb = put(pb, cx(pb), (r_hw.bottom() + 16) if mode == 'b2' else int(H * 3 / 10))
+print('rects', r_gn, r_bb, r_pw, r_hc, r_hw, r_pb)
+# 7) 쿨다운 경고 — 가운데 40%
+if mode == 'now':
+    cw = msg('붕괴의 파동 가능 10초 전', .85); r_cw = put(cw, cx(cw), int(H * 2 / 5))
+# 8) 쿨다운 추적 목록 — 오른쪽 30%
+class Mock(CooldownListOverlay):
+    """안2 시안: 10초 전 줄은 주황 띠+큰 숫자, 가능 줄은 초록 띠+굵은 '가능', 창 테두리도 그 색."""
+    def paintEvent(self, e):
+        rows = self._current_rows(); icon_, name_w, time_w, row_h, bold, _ = self._metrics()
+        q = QPainter(self); q.setRenderHint(QPainter.RenderHint.Antialiasing)
+        band = self.rect().adjusted(1, 1, -1, -1); q.setPen(Qt.PenStyle.NoPen); q.setBrush(QColor(20, 16, 24, 200)); q.drawRoundedRect(band, 6, 6)
+        state = 'ready' if any(r[3] == 'ready' for r in rows) else ('soon' if any(r[3] == 'soon' for r in rows) else '')
+        if state:
+            q.setPen(QPen(QColor('#7CE0A0' if state == 'ready' else '#FFB340'), 3)); q.setBrush(Qt.BrushStyle.NoBrush); q.drawRoundedRect(band, 6, 6)
+        y = 6; q.setFont(bold); q.setPen(QColor(TEXT_COLOR))
+        q.drawText(QRect(10, y, self.width() - 20, self._title_h() - 4), int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft), '쿨다운 추적')
+        y += self._title_h()
+        for pm, name, text, st in rows:
+            if st:
+                q.setPen(Qt.PenStyle.NoPen); q.setBrush(QColor(124, 224, 160, 70) if st == 'ready' else QColor(255, 179, 64, 70))
+                q.drawRoundedRect(QRect(4, y - 2, self.width() - 8, row_h + 4), 4, 4)
+            q.drawPixmap(QRect(10, y + (row_h - icon_) // 2, icon_, icon_), pm)
+            f = self._font(); q.setFont(f); q.setPen(QColor(TEXT_COLOR))
+            q.drawText(QRect(10 + icon_ + 8, y, name_w, row_h), int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft), name)
+            b = QFont(bold); b.setPixelSize(round(self._font_px * (1.35 if st else 1)))
+            q.setFont(b); q.setPen(QColor('#7CE0A0' if st == 'ready' else ('#FFB340' if st == 'soon' else TEXT_COLOR)))
+            q.drawText(QRect(self.width() - 10 - time_w - 30, y - 4, time_w + 30, row_h + 8), int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight), text)
+            y += row_h + 4
+        q.end()
+    def _metrics(self):
+        m = list(super()._metrics()); m[2] += 30; return tuple(m)
+if mode == 'now':
+    cl = CooldownListOverlay(); cl._rows = [(blk, '붕괴의 파동', '10초 전', False), (grd, '수호의 축복', '가능', True)]
+else:
+    cl = Mock(); cl._rows = [(blk, '붕괴의 파동', '8초', 'soon'), (grd, '수호의 축복', '가능', 'ready')]
+cl._relayout(); r_cl = put(cl, W - cl.width() - 60, int(H * 3 / 10))
+p.end(); canvas.save(str(OUT)); print('saved', OUT)
