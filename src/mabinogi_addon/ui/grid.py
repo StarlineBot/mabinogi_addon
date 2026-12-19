@@ -15,9 +15,11 @@ _DEFAULT_SIZE = 32  # 격자 한 칸(px) 기본값. 설정에서 조절 가능.
 
 
 def enabled() -> bool:
+    """격자 맞춤 설정 — 화면 편집 중에는 설정과 상관없이 붙인다(화면 편집 명세 2부)."""
     from .. import config
+    from . import screen_edit
 
-    return config.load_general_flag("gridSnap", False)
+    return screen_edit.active() or config.load_general_flag("gridSnap", False)
 
 
 def size() -> int:

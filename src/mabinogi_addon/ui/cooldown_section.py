@@ -581,6 +581,9 @@ class CooldownSection(QGroupBox):
 
     def _should_show(self, set_no: int | None = None) -> bool:
         """그 세트(없으면 아무 세트나)를 띄울지 — 표시 조건은 세트마다 같다. 칸 없는 세트는 띄우지 않는다."""
+        from . import screen_edit
+        if screen_edit.sample(self._cfg["locked"]) and self._cfg["enabled"] and self.slots and not self._shutting_down:
+            return (set_no is None or set_no in self._sets())  # 화면 편집 견본(일시정지·게임 앞 여부와 상관없이)
         if not (self._enabled() and self._display_active()):
             return False
         sets = self._sets() if set_no is None else [set_no]

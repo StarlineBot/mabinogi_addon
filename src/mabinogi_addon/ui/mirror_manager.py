@@ -239,6 +239,12 @@ class MirrorManager(QObject):
 
     @perf_meter.timed("커스텀 미러")  # 앱 CPU 절감 1단계: 기능별 처리 시간(측정만)
     def _tick(self) -> None:
+        from . import screen_edit
+        if screen_edit.active():  # 화면 편집: 잠금 푼 것만 견본(캡처는 쉼), 끝나면 아래 규칙으로 다시 맞춤
+            for o in self._overlays:
+                o.setVisible(not o.locked)
+            self._shown = False
+            return
         # 일시정지 또는 게임 비활성/최소화: 캡처를 쉬고(가장 큰 비용) 오버레이를 숨긴다.
         if self._paused or not self._is_active():
             if self._shown:

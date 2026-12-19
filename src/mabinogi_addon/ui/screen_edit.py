@@ -1,0 +1,402 @@
+"""화면 편집 모드(docs/screen-edit-mode-spec.md 2부, 12-19 — 제작자 전용 먼저).
+
+켜면: 게임 모니터 전체에 반투명 막·격자·가운데 십자선(클릭은 막이 받음 — 게임으로 안 넘어감) + 떠 있는 패널.
+패널에서 체크한 오버레이는 '위치 잠금'을 풀어 견본을 띄우고(각 탭 버튼과 같은 경로), 끝내기(Esc)에서 다시 잠근다.
+편집 중에는 끌기가 격자에 붙고(설정과 상관없이), 판독·알림은 멈춘다(전투 보조 일시정지와 같은 경로, 견본은 보임).
+
+오버레이마다 다른 잠금·저장 방식은 Target의 함수 넷으로 감싼다 — 목록은 screen_edit_targets.py.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Callable
+
+from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QGuiApplication, QPainter, QPen, QPixmap
+from PySide6.QtWidgets import (QCheckBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout,
+                               QWidget)
+
+COMBAT, CONVENIENCE = "전투 보조", "편의 기능"
+GROUPS = (COMBAT, CONVENIENCE)
+DIM_ALPHA = 70  # 막 어둡기(검정 알파)
+GRID_COLOR = QColor(255, 255, 255, 38)
+CROSS_COLOR = QColor(0, 209, 167, 120)  # 민트
+
+_active = False
+
+
+def active() -> bool:
+    """편집 중인가 — 격자 맞춤(grid.enabled)·일시정지 중 견본 보이기가 이걸 본다."""
+    return _active
+
+
+def sample(locked: bool) -> bool:
+    """편집 중 잠금이 풀린 견본 창은 일시정지·게임 앞 여부와 상관없이 보인다(잠긴 실제 알림은 그대로 멈춤)."""
+    return _active and not locked
+
+
+@dataclass
+class Target:
+    """편집 목록 한 줄. 함수는 부를 때마다 지금 상태를 읽는다(탭 버튼과 같은 결과가 나오게 탭 경로를 부름)."""
+    key: str
+    label: str
+    group: str
+    enabled: Callable[[], bool]  # 기능이 켜져 있나(처음 목록은 켠 것만)
+    unlocked: Callable[[], bool]  # 지금 잠금이 풀려 견본이 떠 있나
+    set_unlocked: Callable[[bool], None]  # 탭 '위치 잠금'과 같은 경로로 풀기/잠그기(잠글 때 저장)
+    allowed: Callable[[], bool] = lambda: True  # 제작자 전용 기능은 제작자만
+    reset: Callable[[], None] | None = None  # 기본 자리로(없으면 그 줄은 건너뜀)
+
+
+def grid_icon(color: str, size: int = 14) -> QPixmap:
+    """'화면 편집' 버튼의 격자 모양(이모지 금지 — 직접 그림, 홈 집 아이콘과 같은 굵기)."""
+    pixmap = QPixmap(size * 2, size * 2)
+    pixmap.fill(Qt.GlobalColor.transparent)
+    pixmap.setDevicePixelRatio(2)
+    p = QPainter(pixmap)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    pen = QPen(QColor(color), 1.5)
+    pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+    p.setPen(pen)
+    s = float(size)
+    p.drawRoundedRect(QRectF(1.5, 1.5, s - 3, s - 3), 1.5, 1.5)
+    for t in (s / 3 + 0.5, 2 * s / 3 - 0.5):
+        p.drawLine(QPointF(t, 1.5), QPointF(t, s - 1.5))
+        p.drawLine(QPointF(1.5, t), QPointF(s - 1.5, t))
+    p.end()
+    return pixmap
+
+
+class EditBackdrop(QWidget):
+    """한 모니터를 덮는 막: 어둡게 + 격자(화면 가운데 기준, grid.size()) + 가운데 십자선. 클릭은 막이 받는다."""
+
+    escape = Signal()
+
+    def __init__(self, geometry: QRect, cell: int) -> None:
+        super().__init__(None, Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint
+                         | Qt.WindowType.Tool)
+        from . import overlay_capture
+        overlay_capture.watch(self)  # 판독 캡처에서 빼기(편집 끝나면 어차피 닫힘)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setGeometry(geometry)
+        self.cell = max(4, int(cell))
+
+    def lines(self) -> tuple[list[int], list[int]]:
+        """격자 세로·가로 선 위치(위젯 좌표) — 화면 가운데를 지나도록."""
+        w, h, s = self.width(), self.height(), self.cell
+        return list(range(w // 2 % s, w, s)), list(range(h // 2 % s, h, s))
+
+    def paintEvent(self, _event) -> None:
+        p = QPainter(self)
+        p.fillRect(self.rect(), QColor(0, 0, 0, DIM_ALPHA))
+        xs, ys = self.lines()
+        p.setPen(QPen(GRID_COLOR, 1))
+        for x in xs:
+            p.drawLine(x, 0, x, self.height())
+        for y in ys:
+            p.drawLine(0, y, self.width(), y)
+        p.setPen(QPen(CROSS_COLOR, 1))
+        p.drawLine(self.width() // 2, 0, self.width() // 2, self.height())
+        p.drawLine(0, self.height() // 2, self.width(), self.height() // 2)
+        p.end()
+
+    def keyPressEvent(self, event) -> None:
+        if event.key() == Qt.Key.Key_Escape:
+            self.escape.emit()
+            return
+        super().keyPressEvent(event)
+
+
+PANEL_STYLE = """
+#screenEditPanel { background: rgba(22,20,30,235); border: 1px solid #00D1A7; border-radius: 10px; }
+QLabel { color: #F2E8CB; font-size: 13px; background: transparent; }
+QLabel#title { font-size: 17px; font-weight: bold; }
+QLabel#group { color: #8FE3CF; font-size: 13px; font-weight: bold; padding-top: 6px; }
+QLabel#hint { color: #A8A3B5; font-size: 12px; }
+QCheckBox { color: #F2E8CB; font-size: 13px; spacing: 6px; background: transparent; }
+QCheckBox#off { color: #8C879A; }
+QCheckBox::indicator { width: 13px; height: 13px; border: 1px solid #8C879A; border-radius: 3px; background: #1C1A24; }
+QCheckBox::indicator:checked { background: #00D1A7; border-color: #8FE3CF; }
+QPushButton { color: #F2E8CB; background: #2E2A3A; border: 1px solid #4A4458; border-radius: 6px;
+              padding: 5px 10px; font-size: 13px; }
+QPushButton:hover { border-color: #00D1A7; }
+QPushButton#done { background: #00A884; border-color: #00D1A7; color: white; font-weight: bold; }
+"""
+
+
+class EditPanel(QFrame):
+    """떠 있는 '화면 편집' 패널(제목 줄을 끌어 옮김). 목록은 controller가 채운다."""
+
+    toggled = Signal(str, bool)
+    show_off_changed = Signal(bool)
+    show_all = Signal()
+    hide_all = Signal()
+    reset_checked = Signal()
+    finish = Signal()
+
+    def __init__(self) -> None:
+        super().__init__(None, Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint
+                         | Qt.WindowType.Tool)
+        from . import overlay_capture
+        overlay_capture.watch(self)
+        self.setObjectName("screenEditPanel")
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setStyleSheet(PANEL_STYLE)
+        self.boxes: dict[str, QCheckBox] = {}
+        self._drag: QPoint | None = None
+        v = QVBoxLayout(self)
+        v.setContentsMargins(14, 12, 14, 12)
+        v.setSpacing(4)
+        self.title = QLabel("화면 편집")
+        self.title.setObjectName("title")
+        self.title.setCursor(Qt.CursorShape.SizeAllCursor)
+        v.addWidget(self.title)
+        hint = QLabel("체크하면 견본이 떠요. 끌어서 옮기면 격자에 맞춰 붙어요.")
+        hint.setObjectName("hint")
+        v.addWidget(hint)
+        self._list = QVBoxLayout()
+        self._list.setSpacing(4)
+        v.addLayout(self._list)
+        self.show_off = QCheckBox("끈 기능도 목록에 보이기")
+        self.show_off.toggled.connect(self.show_off_changed)
+        v.addSpacing(6)
+        v.addWidget(self.show_off)
+        row = QHBoxLayout()
+        row.setSpacing(6)
+        self.all_btn = QPushButton("모두 보기")
+        self.none_btn = QPushButton("모두 숨기기")
+        self.reset_btn = QPushButton("기본 자리로")
+        self.reset_btn.setToolTip("체크한 것만 처음 자리로 옮겨요. 저장은 끝낼 때 해요.")
+        for btn, sig in ((self.all_btn, self.show_all), (self.none_btn, self.hide_all),
+                         (self.reset_btn, self.reset_checked)):
+            btn.clicked.connect(sig)
+            row.addWidget(btn)
+        v.addSpacing(4)
+        v.addLayout(row)
+        self.done_btn = QPushButton("끝내기 (위치 저장)")
+        self.done_btn.setObjectName("done")
+        self.done_btn.setToolTip("체크한 창을 모두 잠그고 위치를 저장해요. Esc도 같아요.")
+        self.done_btn.clicked.connect(self.finish)
+        v.addSpacing(2)
+        v.addWidget(self.done_btn)
+
+    def set_rows(self, rows: list[tuple[str, str, str, bool, bool]]) -> None:
+        """rows: (key, label, group, checked, enabled). 묶음마다 두 칸 격자. 끈 기능은 흐린 글자."""
+        _clear(self._list)
+        self.boxes = {}
+        for group in GROUPS:
+            mine = [r for r in rows if r[2] == group]
+            if not mine:
+                continue
+            label = QLabel(group)
+            label.setObjectName("group")
+            self._list.addWidget(label)
+            grid = QGridLayout()
+            grid.setHorizontalSpacing(18)
+            grid.setVerticalSpacing(3)
+            for i, (key, text, _g, checked, on) in enumerate(mine):
+                box = QCheckBox(text)
+                box.setChecked(checked)
+                if not on:
+                    box.setObjectName("off")
+                    box.setToolTip("꺼진 기능이에요. 자리만 미리 잡을 수 있어요(기능은 켜지지 않아요).")
+                box.toggled.connect(lambda on_, k=key: self.toggled.emit(k, on_))
+                grid.addWidget(box, i // 2, i % 2)
+                self.boxes[key] = box
+            self._list.addLayout(grid)
+        self.adjustSize()
+
+    def paintEvent(self, event) -> None:  # 반투명 둥근 배경(스타일시트 배경은 WA_TranslucentBackground에서 안 칠해짐)
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setPen(QPen(QColor("#00D1A7"), 1))
+        p.setBrush(QColor(22, 20, 30, 235))
+        p.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 10, 10)
+        p.end()
+
+    def mousePressEvent(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._drag = event.globalPosition().toPoint() - self.frameGeometry().topLeft()
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event) -> None:
+        if self._drag is not None and event.buttons() & Qt.MouseButton.LeftButton:
+            self.move(event.globalPosition().toPoint() - self._drag)
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:
+        self._drag = None
+        super().mouseReleaseEvent(event)
+
+    def keyPressEvent(self, event) -> None:
+        if event.key() == Qt.Key.Key_Escape:
+            self.finish.emit()
+            return
+        super().keyPressEvent(event)
+
+
+def _clear(layout) -> None:
+    while layout.count():
+        item = layout.takeAt(0)
+        widget = item.widget()
+        if widget is not None:
+            widget.hide()  # 지우기 전 바로 안 보이게(deleteLater는 다음 이벤트 루프에서)
+            widget.setParent(None)
+            widget.deleteLater()
+        else:
+            child = item.layout()
+            if child is not None:
+                _clear(child)
+                child.setParent(None)
+
+
+class ScreenEdit:
+    """편집 켜기·끄기와 목록 상태. targets_fn은 부를 때마다 지금 기능 목록을 돌려준다.
+
+    pause(on, before) — 판독·알림 멈춤/복귀(on=False일 때 before는 편집 전 일시정지 상태).
+    screen_fn — 막을 띄울 모니터 geometry(게임 창이 있는 모니터).
+    """
+
+    def __init__(self, targets_fn: Callable[[], list[Target]], *, pause: Callable[[bool], None],
+                 is_paused: Callable[[], bool], screen_fn: Callable[[], QRect] | None = None,
+                 cell_fn: Callable[[], int] | None = None, on_change: Callable[[bool], None] | None = None) -> None:
+        self._targets_fn = targets_fn
+        self._pause = pause
+        self._is_paused = is_paused
+        self._screen_fn = screen_fn or _primary_geometry
+        self._cell_fn = cell_fn or _grid_size
+        self._on_change = on_change
+        self.backdrop: EditBackdrop | None = None
+        self.panel: EditPanel | None = None
+        self.checked: set[str] = set()
+        self._was_paused = False
+        self._targets: dict[str, Target] = {}
+
+    @property
+    def running(self) -> bool:
+        return self.panel is not None
+
+    def targets(self) -> dict[str, Target]:
+        return {t.key: t for t in self._targets_fn() if t.allowed()}
+
+    def start(self) -> None:
+        global _active
+        if self.running:
+            self.panel.raise_()
+            self.panel.activateWindow()
+            return
+        _active = True
+        self._was_paused = bool(self._is_paused())
+        if not self._was_paused:
+            self._pause(True)
+        self._targets = self.targets()
+        self.checked = {k for k, t in self._targets.items() if t.unlocked()}  # 이미 풀어 둔 것은 체크된 채로
+        geo = self._screen_fn()
+        self.backdrop = EditBackdrop(geo, self._cell_fn())
+        self.backdrop.escape.connect(self.finish)
+        self.backdrop.show()
+        self.panel = EditPanel()
+        self.panel.toggled.connect(self.toggle)
+        self.panel.show_off_changed.connect(lambda _on: self._fill())
+        self.panel.show_all.connect(self.show_all)
+        self.panel.hide_all.connect(self.hide_all)
+        self.panel.reset_checked.connect(self.reset_checked)
+        self.panel.finish.connect(self.finish)
+        self._fill()
+        self.panel.move(geo.x() + 270 * geo.width() // 1920, geo.y() + 330 * geo.height() // 1080)
+        self.panel.show()
+        self.panel.raise_()
+        self.panel.activateWindow()
+        self._raise_samples()
+        if self._on_change:
+            self._on_change(True)
+
+    def visible_rows(self) -> list[Target]:
+        show_off = self.panel is not None and self.panel.show_off.isChecked()
+        return [t for k, t in self._targets.items() if show_off or k in self.checked or t.enabled()]
+
+    def _fill(self) -> None:
+        if self.panel is None:
+            return
+        self.panel.set_rows([(t.key, t.label, t.group, t.key in self.checked, t.enabled())
+                             for t in self.visible_rows()])
+
+    def toggle(self, key: str, on: bool) -> None:
+        target = self._targets.get(key)
+        if target is None:
+            return
+        if on:
+            self.checked.add(key)
+        else:
+            self.checked.discard(key)
+        if target.unlocked() != on:
+            target.set_unlocked(on)
+        if on:
+            self._raise_samples()
+
+    def _set_box(self, key: str, on: bool) -> None:
+        box = self.panel.boxes.get(key) if self.panel else None
+        if box is not None and box.isChecked() != on:
+            box.setChecked(on)  # toggled → toggle()
+        else:
+            self.toggle(key, on)
+
+    def show_all(self) -> None:
+        for t in self.visible_rows():
+            self._set_box(t.key, True)
+
+    def hide_all(self) -> None:
+        for key in list(self.checked):
+            self._set_box(key, False)
+
+    def reset_checked(self) -> None:
+        for key, target in self._targets.items():  # 목록 순서(체력 바 → 패턴 경고 → 헤일로 …) — 아래 것이 위 자리를 따름
+            if key in self.checked and target.reset is not None:
+                target.reset()
+        self._raise_samples()
+
+    def _raise_samples(self) -> None:
+        """막 위로: 견본 창들 → 패널(막이 맨 위 창이라 나중에 띄운 것도 다시 올림)."""
+        from PySide6.QtWidgets import QApplication
+        for w in QApplication.topLevelWidgets():
+            if w is self.backdrop or w is self.panel or not w.isVisible():
+                continue
+            if w.windowFlags() & Qt.WindowType.WindowStaysOnTopHint:
+                w.raise_()
+        if self.panel is not None:
+            self.panel.raise_()
+
+    def finish(self) -> None:
+        """체크한 창 모두 잠그고 저장(각 탭 경로) → 막·패널 닫기 → 판독 원래대로."""
+        global _active
+        if not self.running:
+            return
+        for key in list(self.checked):
+            target = self._targets.get(key)
+            if target is not None and target.unlocked():
+                target.set_unlocked(False)
+        self.checked = set()
+        panel, backdrop = self.panel, self.backdrop
+        self.panel = self.backdrop = None
+        for w in (panel, backdrop):
+            if w is not None:
+                w.hide()
+                w.deleteLater()
+        _active = False
+        if not self._was_paused:
+            self._pause(False)
+        if self._on_change:
+            self._on_change(False)
+
+
+def _primary_geometry() -> QRect:
+    screen = QGuiApplication.primaryScreen()
+    return screen.geometry() if screen is not None else QRect(0, 0, 1920, 1080)
+
+
+def _grid_size() -> int:
+    from . import grid
+    return grid.size()

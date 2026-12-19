@@ -501,6 +501,10 @@ class BuffController(QObject):
         self._apply_visibility()
 
     def _apply_visibility(self) -> None:
+        from . import screen_edit
+        if screen_edit.sample(self._overlay.locked):  # 화면 편집 견본: 일시정지·게임 앞 여부와 상관없이
+            self._overlay.show()
+            return
         if self._paused or not self._window_visible:  # 일시정지·창 보이기 끔: 포그라운드·고정 상태와 무관하게 숨김
             self._overlay.hide()
             return

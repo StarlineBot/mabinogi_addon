@@ -113,7 +113,8 @@ class PatternWarningOverlay(QWidget):
             self._timer.stop()
             self._text = self._sample
             self._relayout()
-            if not self._paused:
+            from . import screen_edit
+            if not self._paused or screen_edit.active():  # 화면 편집 중엔 일시정지여도 견본(잠긴 실제 알림은 멈춤)
                 self.show()
                 overlay_capture.raise_overlay(self)  # 커서 창은 다시 그 위로(0.38.1)
         self.update()

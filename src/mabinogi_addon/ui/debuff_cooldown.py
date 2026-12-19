@@ -112,6 +112,7 @@ class DebuffCooldown(QObject):
         self.sound, self.list_check = debuff_box.sound, debuff_box.list_check
         self.buff_box = None
         self._tab_locked = tab.lock_btn.isChecked()
+        self._edit_unlocked = False  # 화면 편집에서 이 창만 풀기(탭 잠금과 따로)
         tab.lock_toggled.connect(self.set_tab_locked)
 
         self.refresh_items()
@@ -386,14 +387,29 @@ class DebuffCooldown(QObject):
         self._tab_locked = bool(locked)
         self._apply_window_lock()
 
+    def set_edit_unlocked(self, on):
+        """화면 편집(docs/screen-edit-mode-spec.md 2부): 탭 잠금과 따로 이 창만 풀기 — 목록 창을 켠 사람은 목록만,
+        끈 사람은 가운데 경고만(쓰는 창만). 끄면 탭 잠금 상태로 돌아감. 위치 저장은 탭과 같이 끌 때(moved)."""
+        self._edit_unlocked = bool(on)
+        self._apply_window_lock()
+
+    def edit_unlocked(self):
+        return not (self._list.locked and self._warning.locked)
+
     def _apply_window_lock(self):
-        locked = self._tab_locked or not (self._last_access and self.board.ids)
-        if locked != self._warning.locked:
-            if not locked:
-                self._place()
+        from . import screen_edit
+        tab_locked = self._tab_locked or screen_edit.active()  # 화면 편집 중엔 이 창 칸으로만(디버프 목록 칸과 따로)
+        edit_only = self._edit_unlocked and tab_locked
+        locked = (tab_locked and not self._edit_unlocked) or not (self._last_access and (self.board.ids or self._edit_unlocked))
+        listed = self.list_check.isChecked()
+        list_locked = locked or (edit_only and not listed)
+        warn_locked = locked or (edit_only and listed)
+        if list_locked != self._list.locked or warn_locked != self._warning.locked:
             self._list.set_sample_rows(self._sample_rows())
-            for overlay in (self._list, self._warning):
-                overlay.set_locked(locked)
+            self._list.set_locked(list_locked)
+            self._warning.set_locked(warn_locked)
+            if not locked:
+                self._place()  # 풀린 견본 크기로 정한 뒤 자리(예전엔 잠긴 작은 폭으로 놓여 오른쪽 끝을 넘음)
 
     def _on_sound_toggled(self, on, b=None):
         self._save_item(b)

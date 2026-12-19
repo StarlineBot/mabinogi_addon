@@ -223,6 +223,12 @@ class SkillbarTab(QWidget):
         )
 
     def _apply_visibility(self) -> None:
+        from . import screen_edit
+        if screen_edit.active() and self._anchor is not None and not self._shutting_down:
+            self._ensure_overlays()  # 화면 편집: 잠금 푼 조각만 견본(일시정지·게임 앞 여부와 상관없이)
+            for key, ov in self._overlays.items():
+                ov.setVisible(not ov.locked and self._chunks_cfg.get(key, {}).get("show", True))
+            return
         if self._anchor is None or self._paused or self._shutting_down:
             for ov in self._overlays.values():
                 ov.hide()

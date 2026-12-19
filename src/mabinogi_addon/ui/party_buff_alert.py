@@ -95,6 +95,7 @@ class PartyBuffAlert(QObject):
         box.addWidget(self.sound)
         box.addWidget(hint_label(GUIDE))
         self._tab_locked = tab.lock_btn.isChecked()
+        self._edit_unlocked = False  # 화면 편집에서 이 창만 풀기(탭 잠금과 따로)
         tab.lock_toggled.connect(self.set_tab_locked)
 
         self.refresh_items()
@@ -273,8 +274,13 @@ class PartyBuffAlert(QObject):
         x = area.x() + (area.width() - self._warning.width()) // 2
         above = self.below_fn() if self.below_fn is not None else None
         if above is not None:
+            shown = above._text
+            above._text = shown or getattr(above, "_sample", shown)  # 잠겨 빈 글자면 견본 높이로(경고가 뜰 때 높이)
             above._relayout()
-            self._warning.move(x, above.y() + above.height() - 1 + BELOW_HALO)  # 명세 1920×1080: 헤일로 경고 332~389 → 404
+            height = above.height()
+            above._text = shown
+            above._relayout()
+            self._warning.move(x, above.y() + height - 1 + BELOW_HALO)  # 명세 1920×1080: 헤일로 경고 332~389 → 404
         else:
             self._warning.move(x, area.y() + area.height() * 3 // 10)
 
@@ -283,8 +289,15 @@ class PartyBuffAlert(QObject):
         self._tab_locked = bool(locked)
         self._apply_warning_lock()
 
+    def set_edit_unlocked(self, on):
+        """화면 편집(docs/screen-edit-mode-spec.md 2부): 탭 잠금과 따로 경고 창만 풀기. 끄면 탭 잠금 상태로."""
+        self._edit_unlocked = bool(on)
+        self._apply_warning_lock()
+
     def _apply_warning_lock(self):
-        locked = self._tab_locked or not (self._last_access and self.watch.slots)
+        from . import screen_edit
+        tab_locked = self._tab_locked or screen_edit.active()  # 화면 편집 중엔 이 창 칸으로만(버프 목록 칸과 따로)
+        locked = (tab_locked and not self._edit_unlocked) or not (self._last_access and (self.watch.slots or self._edit_unlocked))
         if locked != self._warning.locked:
             if not locked:
                 self._place()

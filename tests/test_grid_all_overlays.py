@@ -42,6 +42,7 @@ def test_draggable_overlays_found():
 # 격자 맞춤을 일부러 쓰지 않는 오버레이(사용자 결정 이유와 함께 — 새로 넣을 땐 결정 근거를 적는다)
 FREE_DRAG = {
     "CookingBarOverlay": "11-19 사용자 결정: 게임 요리창 바에 1px 단위로 맞춰야 해서 격자 없이 자유 이동(tests/test_cooking.py)",
+    "EditPanel": "화면 편집 패널(12-19 명세 2부)은 오버레이가 아니라 조작 패널 — 끌어 옮기기만, 저장 안 함(편집 중 오버레이는 격자에 붙음)",
 }
 
 

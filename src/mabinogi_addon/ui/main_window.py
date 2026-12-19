@@ -515,6 +515,8 @@ class MainWindow(QMainWindow):
         self._update_found.connect(self._on_update_found)
         cv.addWidget(self._update_banner)
         cv.addWidget(self._build_status_bar())  # 탭 위 최상단: 재생/일시정지 + 상태
+        self.settings_tab.login_changed.connect(self._refresh_screen_edit_access)  # 화면 편집: 제작자 전용 동안 버튼·트레이 메뉴
+        self._refresh_screen_edit_access()
         # 첫 사용 안내 v3(docs/first-use-v3-spec.md 2절): 1 시작 · 2 쓸 기능 켜기 · 3 준비 끝 — 영역 지정 단계 없음
         from .first_use import FirstUseGuide
         from ..system.window_watcher import list_windows
@@ -1295,6 +1297,17 @@ class MainWindow(QMainWindow):
                                      " border:1px solid rgba(128,128,128,0.45); }")
         self._home_btn.clicked.connect(self._show_home)
         h.addWidget(self._home_btn)
+        # 화면 편집(docs/screen-edit-mode-spec.md 2부): 홈 바로 옆, 같은 모양·직접 그린 격자 아이콘. 제작자 전용 동안 비제작자는 숨김.
+        from .screen_edit import grid_icon
+        self._edit_btn = QPushButton(" 화면 편집")
+        self._edit_btn.setObjectName("screenEditButton")
+        self._edit_btn.setIcon(QIcon(grid_icon(color('accent'))))
+        self._edit_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._edit_btn.setToolTip("화면 편집: 게임 위 창들을 한 번에 띄워 자리를 옮겨요")
+        self._edit_btn.setStyleSheet(self._home_btn.styleSheet().replace("#homeButton", "#screenEditButton"))
+        self._edit_btn.clicked.connect(self.start_screen_edit)
+        self._edit_btn.hide()
+        h.addWidget(self._edit_btn)
         h.addStretch(1)  # 오른쪽 정렬: 상태·버튼을 우상단에 모은다.
         # 최적화 상태(명세 13.2, 제작자 전용). 작업이 없으면 숨기고, 누르면 최적화 탭으로 이동한다.
         self._optimization_badge = QPushButton()
@@ -2579,6 +2592,10 @@ class MainWindow(QMainWindow):
         """메모 표시 규칙: 영역 등록 + 전체 재개 + 게임 포그라운드면 표시. 해제(편집) 상태면
         우리 앱에서도 표시(위치/입력). 고정인데 게임이 포그라운드 아니면 숨김."""
         if self._paused or self._closing or self._config_pending_restart or config.load_capture_region("memoTracker") is None:
+            from . import screen_edit
+            if screen_edit.sample(self.memo_overlay.locked) and not self._closing:  # 화면 편집 견본
+                self.memo_overlay.show()
+                return
             self.memo_overlay.hide()
             return
         if self._watcher.is_game_active() or self._watcher.is_self_active() and not self.memo_overlay.locked:
@@ -2625,7 +2642,11 @@ class MainWindow(QMainWindow):
         self._pause_act.triggered.connect(lambda: self._set_paused(not self._paused))
         quit_act = QAction("종료", self)
         quit_act.triggered.connect(self._quit_from_tray)
+        self._edit_act = QAction("화면 편집", self)  # 화면 편집 명세 2부: '열기' 아래, 제작자 전용 동안 비제작자 숨김
+        self._edit_act.triggered.connect(self.start_screen_edit)
+        self._edit_act.setVisible(False)
         menu.addAction(open_act)
+        menu.addAction(self._edit_act)
         menu.addAction(self._pause_act)
         menu.addSeparator()
         menu.addAction(quit_act)
@@ -2734,7 +2755,54 @@ class MainWindow(QMainWindow):
         self.close()
 
     # ---- 오버레이 일시정지(사냥 안 할 때 잠깐 끄기) ----
-    def _set_paused(self, paused: bool) -> None:
+    # ---- 화면 편집(docs/screen-edit-mode-spec.md 2부, 제작자 전용 먼저) ----
+    def screen_edit_allowed(self) -> bool:
+        from ..feature_access import is_creator
+        return is_creator()
+
+    def _refresh_screen_edit_access(self) -> None:
+        allowed = self.screen_edit_allowed()
+        btn = getattr(self, "_edit_btn", None)
+        if btn is not None and btn.isHidden() == allowed:
+            btn.setVisible(allowed)
+        act = getattr(self, "_edit_act", None)
+        if act is not None:
+            act.setVisible(allowed)
+        editor = getattr(self, "screen_edit", None)
+        if not allowed and editor is not None and editor.running:
+            editor.finish()
+
+    def start_screen_edit(self) -> None:
+        if not self.screen_edit_allowed() or self._closing:
+            return
+        if getattr(self, "screen_edit", None) is None:
+            from . import screen_edit_targets
+            from .screen_edit import ScreenEdit
+            self.screen_edit = ScreenEdit(lambda: screen_edit_targets.build(self),
+                                          pause=lambda on: self._set_paused(on, quiet=True),
+                                          is_paused=lambda: self._paused, screen_fn=self._screen_edit_geometry)
+        self.screen_edit.start()
+
+    def _screen_edit_geometry(self):
+        """막을 띄울 모니터 = 게임 창이 있는 모니터(모르면 기본 모니터)."""
+        from PySide6.QtCore import QRect
+        from PySide6.QtGui import QGuiApplication
+        try:
+            rects = self._watcher.visible_game_rects() or []  # 물리 px (l, t, r, b)
+        except Exception:  # noqa: BLE001
+            rects = []
+        if rects:
+            l, t, r, b = rects[0][:4]
+            cx, cy = (l + r) // 2, (t + b) // 2
+            for screen in QGuiApplication.screens():
+                g, dpr = screen.geometry(), screen.devicePixelRatio()
+                if QRect(round(g.x() * dpr), round(g.y() * dpr), round(g.width() * dpr),
+                         round(g.height() * dpr)).contains(cx, cy):
+                    return g
+        screen = QGuiApplication.primaryScreen()
+        return screen.geometry() if screen is not None else QRect(0, 0, 1920, 1080)
+
+    def _set_paused(self, paused: bool, *, quiet: bool = False) -> None:
         """사냥용 오버레이(버프·디버프·커스텀)를 끄거나(True) 다시 켠다(False).
 
         추적 스레드는 그대로 두고 표시·알림만 토글하므로, 다시 켜면 재시작 없이
@@ -2774,6 +2842,8 @@ class MainWindow(QMainWindow):
         self._update_tray_tooltip()
         from .toast import show_toast
 
+        if quiet:  # 화면 편집이 판독을 잠깐 멈출 때는 알림 띄우지 않음
+            return
         if paused:
             show_toast("전투 보조 일시정지", "전투 보조의 오버레이와 소리 알림을 잠시 껐어요.", 2500)
         else:
@@ -3110,6 +3180,9 @@ class MainWindow(QMainWindow):
             QTimer.singleShot(200, self.close)
             return
 
+        editor = getattr(self, "screen_edit", None)
+        if editor is not None and editor.running:
+            editor.finish()  # 화면 편집 중 종료: 끝내기와 같이 잠그고 저장
         # 종료 정리 중 Qt 이벤트가 처리되어도 새 캡처/워커를 만들지 않는다.
         self._closing = True
         if self._autofind_v2 is not None:

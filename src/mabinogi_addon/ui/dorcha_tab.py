@@ -197,8 +197,10 @@ class DorchaTab(QWidget):
                 overlay.set_elements(self._cfg["enabled"],self._cfg["showTuarim"] and self._alpha_ready)
 
     def _sync_overlay(self):
+        from . import screen_edit
         visible = (not self._render_suspended() and not self._paused and self._active()
-                   and ((self._cfg["enabled"] and self._region is not None) or self.percent_requested()))
+                   and ((self._cfg["enabled"] and self._region is not None) or self.percent_requested())
+                   or screen_edit.sample(self._cfg["locked"]) and self._region is not None)  # 화면 편집 견본
         if visible:
             self._ensure_overlay()
             self._update_elements()

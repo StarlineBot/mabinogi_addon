@@ -474,7 +474,8 @@ class BossTab(QWidget):
           트래커·HP는 긴 패턴을 버티려 _GONE_FRAMES(~18초)까지 유지되지만, 목록까지
           그만큼 남으면 보스가 떠난 뒤에도 '다가오는 %'가 한참 떠 있다(#4). 그래서
           목록은 보스가 화면에서 사라지면(_UPCOMING_GONE_FRAMES) 금방 감춘다."""
-        if self._paused or not self.show_upcoming.isChecked():
+        from . import screen_edit
+        if self._paused and not screen_edit.sample(self._upcoming.locked) or not self.show_upcoming.isChecked():
             self._upcoming.hide()
             return
         if not self._upcoming.locked:

@@ -109,7 +109,9 @@ class BossBarSection(QGroupBox):
 
     def _show(self, shown=None) -> None:
         shown = shown or self.value.shown()
-        visible = self.wanted() and self._display_active() and (shown.value is not None or not self._cfg["locked"])
+        from . import screen_edit
+        visible = (self.wanted() and self._display_active() and (shown.value is not None or not self._cfg["locked"])
+                   or screen_edit.sample(self._cfg["locked"]) and self.allowed())  # 화면 편집 견본
         if not visible:
             if self._overlay is not None and self._overlay.isVisible():
                 self._overlay.hide()
