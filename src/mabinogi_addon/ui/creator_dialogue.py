@@ -441,7 +441,9 @@ class CreatorDialogue(QObject):
             height = min(height, max(200, screen.availableGeometry().height() - frame))
         self._floating_footer = self._can_expand(footer, height)
         for tab in (self.window.buff_tab, self.window.debuff_tab):
-            tab.form_panel.layout().setContentsMargins(0, 0, 0, 64 if self._floating_footer and not self._home() else 0)
+            # 떠 있는 얼굴(오른쪽 아래) 자리: 오른쪽 설정 칸이 자기 안에서 스크롤하므로(12-19) 내용 여백이 아니라
+            # 칸(내용·스크롤 막대)을 그만큼 위에서 끝낸다 — 스크롤 위치와 상관없이 얼굴 뒤에 설정·막대가 깔리지 않게
+            tab._columns.set_bottom_reserve(64 if self._floating_footer and not self._home() else 0)
         if self._floating_footer:
             layout.removeWidget(self.footer)
             self.footer.setFixedWidth(76)

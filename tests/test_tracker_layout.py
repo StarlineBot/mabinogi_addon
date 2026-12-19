@@ -26,7 +26,8 @@ def window(monkeypatch):
     assert w.buff_tab.name_edit.isEnabled()
     monkeypatch.setattr(w, "screen", lambda: SimpleNamespace(availableGeometry=lambda: QRect(0, 0, 1600, 1100)))
     w.show()
-    app.processEvents()
+    for _ in range(3):  # 12-19: 목록이 창 높이를 채우므로(오른쪽만 스크롤) 배치가 한 틱 더 정리된 뒤를 기준으로
+        app.processEvents()
     yield w, app
     w._force_quit = True
     w.close()
@@ -288,6 +289,9 @@ def test_small_area_layout_is_safe_for_measured_content(window, monkeypatch, fon
             widget = tab.form_panel.layout().itemAt(item_index).widget()
             if widget is not None and widget.isVisible():
                 rect = QRect(widget.mapTo(w.centralWidget(), QPoint()), widget.size())
+                # 12-19: 오른쪽 설정 칸은 자기 안에서 스크롤 — 보이는 부분(칸의 보이는 영역과 겹친 곳)만 얼굴과 겹치면 안 됨
+                side = tab._columns.right_scroll
+                rect = rect.intersected(QRect(side.mapTo(w.centralWidget(), QPoint()), side.size()))
                 assert not rect.intersects(d.footer.geometry()), (state, rect.getRect())
     else:
         assert w._pages.geometry().bottom() < d.footer.y(), state

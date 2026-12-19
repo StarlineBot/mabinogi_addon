@@ -271,6 +271,9 @@ class MainWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
         from ..version import display_version
+        from .widgets import install_wheel_guard
+
+        install_wheel_guard()  # 앱 시작에서 이미 걸었으면 그대로(테스트·다른 진입도 같은 동작)
 
         self.setWindowTitle(f"{config.APP_NAME}  {display_version()}")
         self.setWindowIcon(app_icon())

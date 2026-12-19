@@ -122,6 +122,9 @@ def _main(startup) -> None:
     from mabinogi_addon.ui.dialogs import install_korean_buttons
 
     install_korean_buttons(app)  # 확인 창 표준 버튼 예/아니요·확인/취소
+    from mabinogi_addon.ui.widgets import install_wheel_guard
+
+    install_wheel_guard(app)  # 숫자 칸·드롭다운은 클릭한 뒤에만 휠로 바뀜(12-19)
     # 저장된 테마(시스템/라이트/다크) 적용
     from mabinogi_addon.ui.theme import apply_theme
 

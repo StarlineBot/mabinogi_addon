@@ -7,9 +7,11 @@
 from __future__ import annotations
 
 import math
-from PySide6.QtCore import QEvent, QPointF, QRectF, QSize, Qt
+from PySide6.QtCore import QEvent, QObject, QPointF, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QFontInfo, QFocusEvent, QPainter, QPalette, QPen, QTextLayout, QTextOption
-from PySide6.QtWidgets import QAbstractButton, QHBoxLayout, QVBoxLayout, QBoxLayout, QCheckBox, QFormLayout, QLabel, QMessageBox, QSizePolicy, QSpinBox, QWidget
+from PySide6.QtWidgets import (QAbstractButton, QAbstractSpinBox, QApplication, QBoxLayout, QCheckBox, QComboBox, QFormLayout, QFrame,
+                               QHBoxLayout, QLabel, QMessageBox, QScrollArea, QSizePolicy, QSpinBox, QStyle, QVBoxLayout,
+                               QWidget)
 from .palette import color
 
 
@@ -71,29 +73,124 @@ class CapturePathLabel(QLabel):
         painter.end()
 
 
+_WHEEL_VALUE_WIDGETS = (QAbstractSpinBox, QComboBox)
+
+
+class _WheelGuard(QObject):
+    """앱 전체 숫자 칸·드롭다운: 클릭(포커스)한 칸만 휠로 값이 바뀐다(12-19 사용자 결정 '클릭한 뒤에만 — 앱 전체').
+    포커스 없는 칸 위의 휠은 무시하고 부모(페이지·스크롤 영역)로 넘겨 화면이 내려가게 한다 — 스크롤하다 120초가 122초로 바뀌던 문제.
+    휠로 포커스를 가져가지 않게 WheelFocus 칸은 처음 그려질 때(Polish) StrongFocus로 바꾼다."""
+
+    def eventFilter(self, watched, event):
+        kind = event.type()
+        if kind == QEvent.Type.Polish and isinstance(watched, _WHEEL_VALUE_WIDGETS):
+            if watched.focusPolicy() == Qt.FocusPolicy.WheelFocus:
+                watched.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        elif kind == QEvent.Type.Wheel and isinstance(watched, _WHEEL_VALUE_WIDGETS) and not watched.hasFocus():
+            event.ignore()  # 처리 안 함 → Qt가 부모로 넘김(스크롤)
+            return True
+        return False
+
+
+_wheel_guard: _WheelGuard | None = None
+
+
+def install_wheel_guard(app=None) -> None:
+    """앱에 휠 가드를 한 번만 건다(앱 시작·MainWindow 생성 때 — 여러 번 불러도 하나)."""
+    global _wheel_guard
+    app = app or QApplication.instance()
+    if app is None:
+        return
+    if _wheel_guard is None:
+        _wheel_guard = _WheelGuard(app)
+    app.removeEventFilter(_wheel_guard)
+    app.installEventFilter(_wheel_guard)
+
+
+class _SideScroll(QScrollArea):
+    """오른쪽 설정 칸 스크롤(12-19 사용자 결정 '오른쪽만 스크롤'). 두 칸일 때는 높이를 차지하지 않아(Ignored)
+    페이지 높이는 왼쪽 목록이 정하고, 설정이 길면 이 칸만 자기 안에서 스크롤한다.
+    내용 최소 높이는 '현재 폭에서 실제로 필요한 높이'로 고정 — 넘칠 때 찌그러지지 않고 스크롤(main_window._VScroll과 같은 까닭)."""
+
+    def __init__(self, panel):
+        super().__init__()
+        self.setObjectName("trackerSideScroll")
+        self.setWidgetResizable(True)
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Ignored)  # 높이는 감싼 상자(right_box)가 정함
+        self.setStyleSheet("QScrollArea#trackerSideScroll, QScrollArea#trackerSideScroll > QWidget > QWidget"
+                           " { background: transparent; }")
+        self.setWidget(panel)
+        panel.installEventFilter(self)
+
+    def needed_height(self, width: int) -> int:
+        panel = self.widget()
+        layout = panel.layout()
+        height = layout.heightForWidth(width) if layout is not None and layout.hasHeightForWidth() else -1
+        return height if height > 0 else panel.sizeHint().height()
+
+    def _fit(self):
+        self.widget().setMinimumHeight(self.needed_height(self.viewport().width()))
+
+    def resizeEvent(self, event):
+        self._fit()
+        super().resizeEvent(event)
+
+    def eventFilter(self, watched, event):
+        if watched is self.widget() and event.type() == QEvent.Type.LayoutRequest:
+            self._fit()
+        return super().eventFilter(watched, event)
+
+
 class TrackerColumns(QBoxLayout):
-    """기본 두 열을 유지하고 실제 최소 폭이 넘칠 때만 세로로 배치한다."""
+    """기본 두 열을 유지하고 실제 최소 폭이 넘칠 때만 세로로 배치한다.
+    오른쪽 설정 칸은 자기 스크롤 영역(right_scroll) 안 — 두 열이면 그 칸만 스크롤하고 왼쪽 목록·'＋ 추가' 줄은 늘 보인다(12-19).
+    한 칸(세로)으로 접히면 설정 칸은 제 높이대로 펼쳐 페이지 전체가 스크롤한다."""
 
     def __init__(self, left, right):
         super().__init__(QBoxLayout.Direction.LeftToRight)
         self.setSpacing(14)
+        self.left, self.right = left, right
+        self.right_scroll = _SideScroll(right)
+        # 스크롤 칸을 감싼 상자 — 아래 여백(set_bottom_reserve)으로 떠 있는 얼굴 자리를 비운다(막대까지 그 위에서 끝남)
+        self.right_box = QWidget()
+        self.right_box.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Ignored)
+        box = QVBoxLayout(self.right_box)
+        box.setContentsMargins(0, 0, 0, 0)
+        box.addWidget(self.right_scroll)
         self.addWidget(left, 1)
-        self.addWidget(right, 1)
+        self.addWidget(self.right_box, 1)
+
+    def set_bottom_reserve(self, pixels: int) -> None:
+        """오른쪽 칸 아래 비울 높이(창 오른쪽 아래 떠 있는 캐릭터 얼굴 자리)."""
+        self.right_box.layout().setContentsMargins(0, 0, 0, pixels)
 
     @property
     def stacked(self):
         return self.direction() == QBoxLayout.Direction.TopToBottom
 
+    def _bar(self) -> int:
+        return self.right_scroll.style().pixelMetric(QStyle.PixelMetric.PM_ScrollBarExtent, None, self.right_scroll)
+
     def fit_width(self, width):
         margins = self.parentWidget().layout().contentsMargins()
         available = width - margins.left() - margins.right()
-        required = self.spacing() + sum(
-            max(self.itemAt(i).widget().minimumSizeHint().width(), self.itemAt(i).widget().minimumWidth())
-            for i in range(2))
+        widths = [max(w.minimumSizeHint().width(), w.minimumWidth()) for w in (self.left, self.right)]  # 오른쪽은 스크롤 안 설정 칸 기준
+        widths[1] += self._bar()  # 오른쪽 칸 스크롤 막대 자리
+        required = self.spacing() + sum(widths)
         direction = (QBoxLayout.Direction.TopToBottom if required > available
                      else QBoxLayout.Direction.LeftToRight)
         if direction != self.direction():
             self.setDirection(direction)
+        self.right_scroll.setMinimumWidth(widths[1])
+        if self.stacked:  # 세로로 접힘: 설정 칸을 제 높이대로(안쪽 스크롤 없음)
+            self.right_box.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
+            self.right_scroll.setFixedHeight(self.right_scroll.needed_height(available))
+        else:
+            self.right_box.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Ignored)
+            self.right_scroll.setMinimumHeight(0)
+            self.right_scroll.setMaximumHeight(16777215)
 
 
 class WrapRow(QWidget):

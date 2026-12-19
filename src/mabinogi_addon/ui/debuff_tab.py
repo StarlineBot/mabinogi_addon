@@ -346,7 +346,7 @@ class DebuffTab(QWidget):
 
         order_row = QHBoxLayout()
         order_row.setSpacing(4)
-        add_btn = QPushButton("＋ 추가")
+        self.add_btn = add_btn = QPushButton("＋ 추가")
         add_btn.setToolTip("새 디버프 등록")
         add_btn.clicked.connect(self._on_register)
         del_btn = QPushButton("－ 삭제")

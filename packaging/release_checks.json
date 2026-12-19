@@ -67,7 +67,10 @@
     "tests/test_engine.py",
     "tests/test_catalog.py",
     "tests/test_new_default_buffs.py",
-    "tests/test_buff_detector.py"
+    "tests/test_buff_detector.py",
+    "tests/test_tracker_side_scroll.py",
+    "tests/test_blackbox_public.py",
+    "tests/test_music_buff.py"
   ],
   "coverage": {
     "src/mabinogi_addon/character/affinity.py": {
@@ -276,9 +279,10 @@
         "tests/test_debuff_cooldown.py",
         "tests/test_party_buff_alert.py",
         "tests/test_part_time_jobs.py",
-        "tests/test_buff_cooldown.py"
+        "tests/test_buff_cooldown.py",
+        "tests/test_tracker_side_scroll.py"
       ],
-      "reason": "탭 → 펫 연결(quest_handler·memory_handler·companion_check) · 제작자 전용 에린 알람·에린 시각 표시·보정(alarm-spec 6절, 12-12) · 에린 알람 모두 공개(12-12) · 붕괴의 파동 쿨다운 알림(제작자 전용, 12-16) — 새로 걸린 순간부터 셈·보정·미리 알림·소리 파일 없으면 조용히·비제작자 탭·탐지 없음 · 쿨다운 알림 12-17 개편 — 디버프 트래커 안(제작자 전용): 항목별 쿨다운 추적·공용 목록/경고 창·0.74.0 설정 옮기기·공용 소리 '쿨다운 알림.mp3'·보스 패턴 알림 탭 없앰 · 파티원 빠짐 알림 12-17(제작자 전용) — 버프 트래커 안: 파티 목록 체크 표시로 줄 찾기·줄마다 버프 아이콘(전장/비바체 한 칸·행진곡)·있던 버프 2회 연속 없으면 가운데 경고·소리 '파티 버프 알림.mp3'(없으면 조용히) · 편의기능 '알바' 탭(알람 뒤, 제작자 전용, 12-18) · 투아림 100%(한 바퀴 한 번)면 도는 쿨다운을 바로 가능으로(12-18) · 편의기능 알람 늘 마지막·이름 알바도우미(12-19) · 알바도우미 모두 공개(12-19) · 수호의 축복(버프) 쿨다운 — 붕괴와 같은 목록·경고 창·초기화(제작자 전용, 12-19)"
+      "reason": "탭 → 펫 연결(quest_handler·memory_handler·companion_check) · 제작자 전용 에린 알람·에린 시각 표시·보정(alarm-spec 6절, 12-12) · 에린 알람 모두 공개(12-12) · 붕괴의 파동 쿨다운 알림(제작자 전용, 12-16) — 새로 걸린 순간부터 셈·보정·미리 알림·소리 파일 없으면 조용히·비제작자 탭·탐지 없음 · 쿨다운 알림 12-17 개편 — 디버프 트래커 안(제작자 전용): 항목별 쿨다운 추적·공용 목록/경고 창·0.74.0 설정 옮기기·공용 소리 '쿨다운 알림.mp3'·보스 패턴 알림 탭 없앰 · 파티원 빠짐 알림 12-17(제작자 전용) — 버프 트래커 안: 파티 목록 체크 표시로 줄 찾기·줄마다 버프 아이콘(전장/비바체 한 칸·행진곡)·있던 버프 2회 연속 없으면 가운데 경고·소리 '파티 버프 알림.mp3'(없으면 조용히) · 편의기능 '알바' 탭(알람 뒤, 제작자 전용, 12-18) · 투아림 100%(한 바퀴 한 번)면 도는 쿨다운을 바로 가능으로(12-18) · 편의기능 알람 늘 마지막·이름 알바도우미(12-19) · 알바도우미 모두 공개(12-19) · 수호의 축복(버프) 쿨다운 — 붕괴와 같은 목록·경고 창·초기화(제작자 전용, 12-19) · 트래커 오른쪽 설정 칸만 스크롤('＋ 추가' 늘 보임)·숫자 칸은 클릭한 뒤에만 휠(앱 전체, 12-19 0.75.0 후보 반려)"
     },
     "src/mabinogi_addon/assets/characters/다래/lines.json": {
       "tests": [
@@ -340,7 +344,7 @@
         "tests/test_release_checks.py",
         "tests/test_release_notes_trigger.py"
       ],
-      "reason": "v0.67.0 노트 — 새 캐릭터 베르타(호감도 수치 없음)·쓰다듬기 대사 겹침 다듬기·다른 폴더 새 버전 실행 시 예전 버전 꺼짐 · v0.71.1 노트 — 레나 책 덮을 때 크기 고침"
+      "reason": "v0.67.0 노트 — 새 캐릭터 베르타(호감도 수치 없음)·쓰다듬기 대사 겹침 다듬기·다른 폴더 새 버전 실행 시 예전 버전 꺼짐 · v0.71.1 노트 — 레나 책 덮을 때 크기 고침 · v0.75.0 노트 — 숫자 칸 휠은 클릭한 뒤에만"
     },
     "packaging/release_checks.json": {
       "tests": [
@@ -491,9 +495,10 @@
     "src/mabinogi_addon/__init__.py": {
       "tests": [
         "tests/test_single_instance.py",
-        "tests/test_startup_build.py"
+        "tests/test_startup_build.py",
+        "tests/test_tracker_side_scroll.py"
       ],
-      "reason": "시작 때 단일 인스턴스 넘겨받기(request_handover → acquire HANDOVER_WAIT)·watch on_quit"
+      "reason": "시작 때 단일 인스턴스 넘겨받기(request_handover → acquire HANDOVER_WAIT)·watch on_quit · 트래커 오른쪽 설정 칸만 스크롤('＋ 추가' 늘 보임)·숫자 칸은 클릭한 뒤에만 휠(앱 전체, 12-19 0.75.0 후보 반려)"
     },
     "src/mabinogi_addon/ui/notifier.py": {
       "tests": [
@@ -728,9 +733,10 @@
         "tests/test_debuff_applied.py",
         "tests/test_debuff_identity.py",
         "tests/test_interaction_polish.py",
-        "tests/test_screen_polish.py"
+        "tests/test_screen_polish.py",
+        "tests/test_tracker_side_scroll.py"
       ],
-      "reason": "쿨다운 알림 12-17 개편 — 디버프 트래커 안(제작자 전용): 항목별 쿨다운 추적·공용 목록/경고 창·0.74.0 설정 옮기기·공용 소리 '쿨다운 알림.mp3'·보스 패턴 알림 탭 없앰"
+      "reason": "쿨다운 알림 12-17 개편 — 디버프 트래커 안(제작자 전용): 항목별 쿨다운 추적·공용 목록/경고 창·0.74.0 설정 옮기기·공용 소리 '쿨다운 알림.mp3'·보스 패턴 알림 탭 없앰 · 트래커 오른쪽 설정 칸만 스크롤('＋ 추가' 늘 보임)·숫자 칸은 클릭한 뒤에만 휠(앱 전체, 12-19 0.75.0 후보 반려)"
     },
     "src/mabinogi_addon/ui/cooldown_list_overlay.py": {
       "tests": [
@@ -851,6 +857,22 @@
         "tests/test_party_buff_alert.py"
       ],
       "reason": "두 열 파티창 필드 아이콘(mabinogi_2026_01_16_220220.png에서 16px, 12-19)"
+    },
+    "src/mabinogi_addon/ui/widgets.py": {
+      "tests": [
+        "tests/test_tracker_side_scroll.py",
+        "tests/test_tracker_layout.py",
+        "tests/test_blackbox_public.py",
+        "tests/test_music_buff.py"
+      ],
+      "reason": "트래커 오른쪽 설정 칸만 스크롤('＋ 추가' 늘 보임)·숫자 칸은 클릭한 뒤에만 휠(앱 전체, 12-19 0.75.0 후보 반려)"
+    },
+    "src/mabinogi_addon/ui/creator_dialogue.py": {
+      "tests": [
+        "tests/test_tracker_side_scroll.py",
+        "tests/test_tracker_layout.py"
+      ],
+      "reason": "트래커 오른쪽 설정 칸만 스크롤('＋ 추가' 늘 보임)·숫자 칸은 클릭한 뒤에만 휠(앱 전체, 12-19 0.75.0 후보 반려)"
     }
   }
 }
