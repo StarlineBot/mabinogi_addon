@@ -34,6 +34,7 @@ BOSS_GONE_RESET_SEC = 45.0  # 보스바가 이만큼 계속 없으면 세는 중
 BOSS_DEAD_HP = 3  # 사라지기 직전 확정 HP가 이 % 이하면 보스가 죽은 것으로 본다
 BOSS_DEAD_RESET_SEC = 5.0  # 죽은 보스는 바가 사라진 뒤 이만큼 지나면 비운다
 BOSS_RETRY_TICKS = 2  # HP가 낮아졌던 보스가 다시 100%로 이만큼 연속 확정되면 재시도(새 전투)로 보고 비운다(사용자 12-18)
+READY_PILL_SEC = 5.0  # 목록 창 옆 '사용 가능!' 알약 — 가능해진 순간부터(docs/screen-edit-mode-spec.md 1-3)
 
 
 def read_section() -> dict:
@@ -93,6 +94,9 @@ class DebuffCooldown(QObject):
         from .cooldown_list_overlay import CooldownListOverlay
         from .pattern_overlay import PatternWarningOverlay
         self._list = CooldownListOverlay()
+        from .inplace_marks import ReadyPillOverlay
+        self._pills = ReadyPillOverlay()  # 목록 창 옆 '사용 가능!'(1-3, 12-19)
+        self._ready_since: dict[str, float] = {}  # 가능해진 순간(줄이 가능인 동안만)
         self._warning = PatternWarningOverlay(sample='붕괴의 파동 가능 10초 전', font_scale=.85,
                                               bold=False, text_color='#F2E8CB')
         self._positioned = {}
@@ -410,6 +414,7 @@ class DebuffCooldown(QObject):
             self._warning.set_locked(warn_locked)
             if not locked:
                 self._place()  # 풀린 견본 크기로 정한 뒤 자리(예전엔 잠긴 작은 폭으로 놓여 오른쪽 끝을 넘음)
+            self._pills.set_pills(None, [])
 
     def _on_sound_toggled(self, on, b=None):
         self._save_item(b)
@@ -424,6 +429,7 @@ class DebuffCooldown(QObject):
             if overlay.locked and not (overlay is self._warning and previewing):
                 overlay._timer.stop()
                 overlay.hide()
+        self._pills.set_pills(None, [])
 
     # ---- 소리 ----
     def _sound_path(self):
@@ -507,6 +513,8 @@ class DebuffCooldown(QObject):
         self._boss_hp_dropped, self._boss_full_ticks = False, 0
         self._preview_until = float('-inf')
         self._stop_audio()
+        self._ready_since.clear()
+        self._pills.set_pills(None, [])
         for overlay in (self._list, self._warning):
             overlay._timer.stop()
             overlay.hide()
@@ -592,6 +600,12 @@ class DebuffCooldown(QObject):
                 rows = []
         else:
             self._boss_gone_since = None
+        ready = {r.item.debuff for r in rows if r.ready}
+        for did in list(self._ready_since):
+            if did not in ready:
+                del self._ready_since[did]  # 다시 씀(가능 아님) → 다음에 가능해지면 다시 알약
+        for did in ready:
+            self._ready_since.setdefault(did, now)
         if not rows or paused or not self._game_active():
             self._hide_live()
             return
@@ -601,6 +615,7 @@ class DebuffCooldown(QObject):
             self._list.show_rows([(self._icon(r.item.debuff), r.item.label, r.text, r.mark) for r in rows], 1000)
         elif self._list.locked:
             self._list.hide()
+        self._show_pills(rows, now, listed)
         item, started = self.board.warning(now)
         if item is not None:
             if started:
@@ -611,6 +626,17 @@ class DebuffCooldown(QObject):
                     self._play()
         elif self._warning.locked and now >= self._preview_until:
             self._warning.hide()
+
+    def _show_pills(self, rows, now, listed):
+        """가능해진 순간부터 READY_PILL_SEC 동안 그 줄 높이에 '사용 가능!'(1-3) — 목록 창이 떠 있을 때만(끈 사람은 1-1 가운데 경고)."""
+        if not (listed and self._list.locked and self._list.isVisible()):
+            self._pills.set_pills(None, [])
+            return
+        ys = [self._list.row_center_y(i) for i, r in enumerate(rows)
+              if r.ready and now - self._ready_since.get(r.item.debuff, now) < READY_PILL_SEC]
+        screen = self._list.screen()
+        center = screen.geometry().center().x() if screen is not None else None
+        self._pills.set_pills(self._list.geometry(), ys, screen_center_x=center)
 
     def set_paused(self, paused):
         for overlay in (self._list, self._warning):
@@ -627,3 +653,4 @@ class DebuffCooldown(QObject):
         self._timer.stop()
         self._list.close()
         self._warning.close()
+        self._pills.close()

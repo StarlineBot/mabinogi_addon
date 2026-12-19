@@ -941,3 +941,74 @@ def test_emphasis_keeps_window_width(window):
         widths.append(overlay.width())
     assert len(set(widths)) == 1
     overlay.close()
+
+
+# ---- 제자리 표시(12-19, docs/screen-edit-mode-spec.md 1-3) — 목록 창 옆 '사용 가능!' ----
+
+def test_ready_pill_beside_list_for_5s(window, monkeypatch):
+    w, app, c, fake, now = controller(window, monkeypatch)
+    select(w, COLLAPSE)
+    fake.values[COLLAPSE] = 1000.0
+    now[0] = 1175.0
+    c._tick()
+    assert c._list.isVisible() and not c._pills.isVisible()  # 곧 가능 — 알약 없음
+    now[0] = 1180.0
+    c._tick()
+    assert c._pills.isVisible() and c._pills.ys == [c._list.row_center_y(0)]
+    screen = c._list.screen().geometry()
+    assert c._list.geometry().center().x() > screen.center().x()  # 기본 자리 = 오른쪽 → 알약은 왼쪽 바깥
+    assert c._pills.left and c._pills.geometry().right() + 1 == c._list.x()
+    assert c._pills.geometry().y() == c._list.y()
+    now[0] = 1184.75
+    c._tick()
+    assert c._pills.isVisible()
+    now[0] = 1185.0
+    c._tick()
+    assert not c._pills.isVisible() and [r[1:] for r in c._list._rows] == [("붕괴의 파동", "가능", True)]  # 줄은 그대로
+
+
+def test_ready_pill_right_side_when_list_on_left(window, monkeypatch):
+    w, app, c, fake, now = controller(window, monkeypatch)
+    select(w, COLLAPSE)
+    c._positioned['listPos'] = True
+    c._list.move(40, 200)
+    fake.values[COLLAPSE] = 1000.0
+    now[0] = 1200.0
+    c._tick()
+    assert c._pills.isVisible() and not c._pills.left and c._pills.x() == c._list.geometry().right() + 1
+
+
+def test_ready_pill_none_when_list_off_center_warning_instead(window, monkeypatch):
+    w, app, c, fake, now = controller(window, monkeypatch)
+    select(w, COLLAPSE)
+    c.list_check.setChecked(False)
+    fake.values[COLLAPSE] = 1000.0
+    now[0] = 1175.0
+    c._tick()
+    assert c._warning.isVisible()  # 1-1 가운데 경고 그대로
+    now[0] = 1200.0
+    c._tick()
+    assert not c._pills.isVisible() and not c._list.isVisible()
+
+
+def test_ready_pill_again_after_reuse_and_hidden_when_paused(window, monkeypatch):
+    w, app, c, fake, now = controller(window, monkeypatch)
+    select(w, COLLAPSE)
+    fake.values[COLLAPSE] = 1000.0
+    now[0] = 1200.0
+    c._tick()
+    assert c._pills.isVisible()
+    w._paused = True
+    c._tick()
+    assert not c._pills.isVisible()
+    w._paused = False
+    fake.values[COLLAPSE] = 1300.0  # 다시 씀 → 120초 뒤 다시 가능
+    now[0] = 1301.0
+    c._tick()
+    assert not c._pills.isVisible()
+    now[0] = 1479.0
+    c._tick()
+    assert not c._pills.isVisible()
+    now[0] = 1480.0
+    c._tick()
+    assert c._pills.isVisible()

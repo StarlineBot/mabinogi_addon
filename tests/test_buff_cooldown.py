@@ -253,3 +253,14 @@ def test_buff_engine_tracks_guardian_when_creator_tracks_it(window, monkeypatch)
 def test_list_window_title():
     from mabinogi_addon.ui.cooldown_list_overlay import TITLE
     assert TITLE == '쿨다운 추적'  # 12-19 사용자('추적 중인 쿨다운'에서)
+
+
+def test_two_ready_at_once_two_pills(window, monkeypatch):
+    """제자리 표시(1-3): 둘이 동시에 가능해지면 각 줄 높이에 '사용 가능!' 하나씩."""
+    w, app, c, debuff, buff, now = creator_window(window, monkeypatch)
+    assert c.board.ids == [COLLAPSE, GUARDIAN]
+    debuff.values[COLLAPSE] = 1000.0
+    buff.values[GUARDIAN] = 1000.0
+    now[0] = 1200.0
+    c._tick()
+    assert c._pills.isVisible() and c._pills.ys == [c._list.row_center_y(0), c._list.row_center_y(1)]

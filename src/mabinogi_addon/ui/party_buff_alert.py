@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import time
 
 from PySide6.QtCore import QObject, QSignalBlocker, QTimer
@@ -19,7 +20,7 @@ from PySide6.QtWidgets import QGroupBox, QLabel, QVBoxLayout
 from .. import config, feature_access
 from ..detect import party_buffs as detect
 from ..feature_access import Recheck
-from ..tracker.party_buffs import PARTY_VISIBLE, PartyWatch, load_item, wants_sound, warning_text
+from ..tracker.party_buffs import PARTY_VISIBLE, PartyWatch, load_item, mark_text, wants_sound
 from .palette import color
 from .widgets import checkbox, hint_label
 
@@ -30,17 +31,14 @@ FULL_SCAN_SEC = 2.0  # 체크 열을 못 찾을 때 영역 전체를 다시 훑�
 # 파티 목록 찾기(사용자 12-18 '화면을 읽는 새 기능은 늘 스스로 찾기'): 게임 창 왼쪽 위 이 비율만 훑는다(파티창은 게임 안에서 고정).
 SCAN_FRACTION = (1 / 3, 1 / 2)
 SCAN_SEC = 2.0  # 못 찾았을 때 다시 찾는 간격(1회 ≈10ms, 2560×1440 기준)
-WARN_MS = 3000
-GUIDE = ("└ 파티 목록에서 있던 버프가 사라지면 화면 가운데에 '2번 · 행진곡 빠짐'처럼 알려요.\n"
-         "   전장의 서곡과 비바체는 둘 중 하나만 있어도 받은 것으로 봐요. 보스 체력바가 보일 때만 알려요.\n"
-         "   경고 위치는 위 '위치 잠금'을 풀면 버프 오버레이와 함께 옮길 수 있어요.")
+GUIDE = ("└ 파티 목록에서 있던 버프가 사라지면 그 줄에 빨간 테두리와 '행진곡 빠짐!'을 띄워요(다시 받을 때까지).\n"
+         "   전장의 서곡과 비바체는 둘 중 하나만 있어도 받은 것으로 봐요. 보스 체력바가 보일 때만 알려요.")
 
 
 def read_section() -> dict:
     section = config._read_local_config().get(CONFIG_KEY)
     return dict(section) if isinstance(section, dict) else {}
 
-BELOW_HALO = 16  # 파티원 빠짐 경고 기본 자리 = 헤일로 경고 아래 +16px(docs/screen-edit-mode-spec.md 1-2)
 
 
 class PartyBuffAlert(QObject):
@@ -50,7 +48,6 @@ class PartyBuffAlert(QObject):
         self._now = clock
         self._grab_fn = grab  # 테스트: () → BGR 영역 그림
         self._boss_fn = None  # 테스트: () → (보스 영역 등록됨, 보임/None)
-        self.below_fn = None  # () → 헤일로 경고 창(기본 자리를 그 아래 +16px로, 가운데 알림 정리 12-19) — main_window가 연결
         self._boss_open = False
         self._source = None
         self._source_region = None
@@ -62,6 +59,7 @@ class PartyBuffAlert(QObject):
         self._screen_fn = None  # 테스트: (fx, fy) → (게임 창 왼쪽 위 그림, left, top)
         self._region = None  # 찾은 파티 목록 자리(물리 좌표 x, y, w, h) — 저장하지 않음
         self._found_rows = 0
+        self._rows = None  # 마지막 판독 줄 자리(영역 안) — 빠짐 표시 자리
         self._last_scan = float("-inf")
         self._icons: dict = {}
         self._last_access = None
@@ -69,14 +67,15 @@ class PartyBuffAlert(QObject):
         self.watch = PartyWatch()
         section = read_section()
 
-        from .pattern_overlay import PatternWarningOverlay
-        self._warning = PatternWarningOverlay(sample="2번·4번 · 전장/비바체 빠짐", font_scale=.85,
-                                              bold=False, text_color="#F2E8CB")
-        self._warning.moved.connect(self._save_position)
-        pos = section.get("warnPos")
-        self._positioned = isinstance(pos, dict) and all(type(pos.get(k)) is int for k in ("x", "y"))
-        if self._positioned:
-            self._warning.move(pos["x"], pos["y"])
+        # 빠짐은 게임 파티창 그 줄에 표시(1-3, 12-19) — 화면 가운데 경고·위치 잠금 견본·저장 자리(warnPos)는 없앰
+        from .inplace_marks import PartyMarkOverlay
+        self._marks = PartyMarkOverlay()
+        if "warnPos" in section:  # 예전 경고 저장 자리 — 제작자 여부와 무관하게 한 번 지움
+            raw = config._read_local_config()
+            if isinstance(raw.get(CONFIG_KEY), dict):
+                raw[CONFIG_KEY] = {k: v for k, v in raw[CONFIG_KEY].items() if k != "warnPos"}
+                with contextlib.suppress(OSError):
+                    config._write_local_config(raw)
 
         # 버프 탭 '영역 지정' 상태 줄 아래 한 줄(탭이 끼워 넣음) — 제작자이고 켠 칸이 있을 때만
         self.status_label = QLabel()
@@ -94,9 +93,6 @@ class PartyBuffAlert(QObject):
         self.sound.toggled.connect(self._on_sound_toggled)
         box.addWidget(self.sound)
         box.addWidget(hint_label(GUIDE))
-        self._tab_locked = tab.lock_btn.isChecked()
-        self._edit_unlocked = False  # 화면 편집에서 이 창만 풀기(탭 잠금과 따로)
-        tab.lock_toggled.connect(self.set_tab_locked)
 
         self.refresh_items()
         self._show_status()
@@ -146,7 +142,6 @@ class PartyBuffAlert(QObject):
                 if icon is not None:
                     self._icons[bid] = icon
         if self._last_access is not None:
-            self._apply_warning_lock()
             self._show_status()
 
     def select(self, bid):
@@ -178,11 +173,6 @@ class PartyBuffAlert(QObject):
             section["items"] = items
         if self._write(update):
             self.refresh_items()
-
-    def _save_position(self):
-        point = dict(x=self._warning.x(), y=self._warning.y())
-        if self._write(lambda section: section.__setitem__("warnPos", point)):
-            self._positioned = True
 
     def _show_status(self):
         """파티 목록 상태 한 줄: N명 보는 중 / 안 보임 / 보스 체력바 기다림. 제작자이고 켠 칸이 있을 때만."""
@@ -256,53 +246,12 @@ class PartyBuffAlert(QObject):
         if allowed != self._last_access:
             self._last_access = allowed
             self.item_box.setVisible(allowed and self._current is not None)
-            self._apply_warning_lock()
+            if not allowed:
+                self._marks.set_marks(None, [])
             self._show_status()
         return allowed
 
     # ---- 경고·소리 ----
-    def _place(self):
-        """처음 자리: 헤일로 경고(보스 체력 바 → 패턴 경고 → 헤일로 카운트다운 → 헤일로 경고) 아래 +16px, 가운데
-        (가운데 알림 정리 12-19, docs/screen-edit-mode-spec.md 1-2 — 예전 30%는 헤일로 경고와 겹침). 헤일로를 모르면 예전 30%."""
-        if self._positioned:
-            return
-        screen = self._warning.screen()
-        if screen is None:
-            return
-        area = screen.availableGeometry()
-        self._warning._relayout()
-        x = area.x() + (area.width() - self._warning.width()) // 2
-        above = self.below_fn() if self.below_fn is not None else None
-        if above is not None:
-            shown = above._text
-            above._text = shown or getattr(above, "_sample", shown)  # 잠겨 빈 글자면 견본 높이로(경고가 뜰 때 높이)
-            above._relayout()
-            height = above.height()
-            above._text = shown
-            above._relayout()
-            self._warning.move(x, above.y() + height - 1 + BELOW_HALO)  # 명세 1920×1080: 헤일로 경고 332~389 → 404
-        else:
-            self._warning.move(x, area.y() + area.height() * 3 // 10)
-
-    def set_tab_locked(self, locked):
-        """버프 탭 '위치 잠금' 하나로 경고 위치도(사용자 12-18): 풀면 견본이 나와 끌어 옮김, 잠그면 같이 고정."""
-        self._tab_locked = bool(locked)
-        self._apply_warning_lock()
-
-    def set_edit_unlocked(self, on):
-        """화면 편집(docs/screen-edit-mode-spec.md 2부): 탭 잠금과 따로 경고 창만 풀기. 끄면 탭 잠금 상태로."""
-        self._edit_unlocked = bool(on)
-        self._apply_warning_lock()
-
-    def _apply_warning_lock(self):
-        from . import screen_edit
-        tab_locked = self._tab_locked or screen_edit.active()  # 화면 편집 중엔 이 창 칸으로만(버프 목록 칸과 따로)
-        locked = (tab_locked and not self._edit_unlocked) or not (self._last_access and (self.watch.slots or self._edit_unlocked))
-        if locked != self._warning.locked:
-            if not locked:
-                self._place()
-            self._warning.set_locked(locked)
-
     def _on_sound_toggled(self, on):
         self._save_item()
         if on:  # 소리 미리듣기 — 켜는 순간 한 번(파일 있을 때)
@@ -314,7 +263,7 @@ class PartyBuffAlert(QObject):
 
     def _play(self, *, preview=False):
         if (not self._allowed() or getattr(self._tab.window(), "_paused", False)
-                or not preview and not self._warning.locked):
+):
             return
         try:
             sound = self._sound_path()
@@ -366,8 +315,8 @@ class PartyBuffAlert(QObject):
         self._region = None
         self._stop_audio()
         self._close_source()
-        self._warning._timer.stop()
-        self._warning.hide()
+        self._rows = None
+        self._marks.set_marks(None, [])
 
     def _tick(self):
         try:
@@ -383,8 +332,10 @@ class PartyBuffAlert(QObject):
             self._last_full = now
             rows = detect.find_rows(frame)
         if rows is None:  # 체크 열은 기억(목록이 같은 자리에 다시 뜸) — 옮겨졌으면 다음 전체 훑기가 찾음
+            self._rows = None
             return self.watch.observe(None, now)
         self._col_x = rows.x
+        self._rows = rows
         return self.watch.observe(detect.read_buffs(frame, rows, self._icons), now)
 
     def _boss(self):
@@ -418,15 +369,15 @@ class PartyBuffAlert(QObject):
             self._stop()
             return
         paused = getattr(self._tab.window(), "_paused", False)
-        if self._warning._paused != paused:
-            self._warning.set_paused(paused)
         if not self.watch.slots or paused:
+            self._marks.set_marks(None, [])
             self.watch.reset()
             if not self.watch.slots:
                 self._close_source()
             self._show_status()
             return
-        if not self._game_active():
+        if not self._game_active():  # 게임이 앞에 없으면 표시만 숨김(기억 그대로 — 돌아오면 다시 그림)
+            self._marks.set_marks(None, [])
             self._show_status()
             return
         if self._region is None:
@@ -434,31 +385,43 @@ class PartyBuffAlert(QObject):
             self._show_status()
             if self._region is None:
                 return
-        if not self._boss_gate():  # 판독·매칭만 멈춤(기억 그대로)
+        if not self._boss_gate():  # 판독·매칭만 멈춤(기억 그대로) — 보스바가 다시 보여 판독하면 표시도 다시
+            self._marks.set_marks(None, [])
             self._show_status()
             return
         frame = self._grab(self._region)
         if frame is None:
             return
+        region = self._region
         drops = self.read(frame)
+        self._show_marks(region)
         if self.watch.rows == 0 or self.watch.rows != self._found_rows:
             self._scan()  # 목록이 사라졌거나 줄 수가 바뀜 → 다시 찾기(찾았을 때만 자리 바꿈, 간격 SCAN_SEC)
         self._show_status()
-        if drops:
-            self._place()
-            self._warning.show_message(warning_text(drops), WARN_MS)
-            if wants_sound(drops):
-                self._play()
+        if drops and wants_sound(drops):  # 소리는 빠지는 순간 한 번(표시는 다시 받을 때까지 그대로)
+            self._play()
+
+    def _show_marks(self, region):
+        """빠진 줄 표시(1-3) — 이번 판독 줄 자리 기준. 줄이 없으면(목록 사라짐) 표시도 없음."""
+        rows = self._rows
+        if rows is None or region is None:
+            self._marks.set_marks(None, [])
+            return
+        marks = []
+        for row, slots in self.watch.marks().items():
+            if row > len(rows.ys):
+                continue
+            box = detect.mark_box(rows, row)
+            marks.append((box, detect.mark_pill_x(rows, box), mark_text(slots)))
+        self._marks.set_marks(region, marks)
 
     def set_paused(self, paused):
-        self._warning.set_paused(paused)
-        if not paused and not self._warning.locked and self._allowed():
-            self._warning.set_locked(False)
         if paused:
+            self._marks.set_marks(None, [])
             self._stop_audio()
 
     def shutdown(self):
         self._stop()
         self._shutting_down = True
         self._timer.stop()
-        self._warning.close()
+        self._marks.close()

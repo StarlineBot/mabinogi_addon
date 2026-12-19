@@ -156,28 +156,27 @@ def test_creator_only_items_hidden_for_others(window, monkeypatch):
     w, app = window
     set_creator(monkeypatch, w, False)
     keys = {t.key for t in screen_edit_targets.build(w) if t.allowed()}
-    assert 'cooldown' not in keys and 'party_alert' not in keys
+    assert 'cooldown' not in keys
     set_creator(monkeypatch, w)
     keys = {t.key for t in screen_edit_targets.build(w) if t.allowed()}
-    assert {'cooldown', 'party_alert'} <= keys
+    assert 'cooldown' in keys and 'party_alert' not in keys  # 파티원 빠짐은 파티창에 붙어 다님(1-3)
 
 
-def test_cooldown_and_party_unlock_alone_without_tab_lock(window, monkeypatch):
+def test_cooldown_unlocks_alone_without_tab_lock(window, monkeypatch):
     """탭 잠금은 잠긴 채, 편집에서 그 창만 풂(끈 기능이어도 자리 잡기) → 끝내면 다시 잠김."""
     w, app = window
     set_creator(monkeypatch, w)
     lock_all(w)
     ed = start(w, app)
     ed.panel.show_off.setChecked(True)
-    cd, party = w.debuff_tab.cooldown, w.buff_tab.party_alert
+    cd = w.debuff_tab.cooldown
     cd.list_check.setChecked(True)
-    for key in ('cooldown', 'party_alert'):
-        ed.panel.boxes[key].setChecked(True)
-    assert w.debuff_tab.lock_btn.isChecked() and w.buff_tab.lock_btn.isChecked()
+    ed.panel.boxes['cooldown'].setChecked(True)
+    assert w.debuff_tab.lock_btn.isChecked()
     assert not cd._list.locked and cd._warning.locked  # 목록 창을 켠 사람은 목록만
-    assert cd._list.isVisible() and not party._warning.locked and party._warning.isVisible()
+    assert cd._list.isVisible()
     ed.finish()
-    assert cd._list.locked and cd._warning.locked and party._warning.locked
+    assert cd._list.locked and cd._warning.locked
 
 
 def test_cooldown_list_off_unlocks_center_warning_instead(window, monkeypatch):
@@ -212,16 +211,16 @@ def test_reset_moves_only_checked_to_part1_defaults_stacked(window, monkeypatch)
     w, app = window
     set_creator(monkeypatch, w)
     lock_all(w)
-    boss, halo, party = w.boss_tab, w.boss_tab.halo_capture, w.buff_tab.party_alert
+    boss, halo = w.boss_tab, w.boss_tab.halo_capture
     bar = boss.bar_section._ensure_overlay()
-    for ov in (bar, boss._overlay, halo._countdown, halo._warning, party._warning, w.buff_overlay):
+    for ov in (bar, boss._overlay, halo._countdown, halo._warning, w.buff_overlay):
         ov.move(5, 5)
     ed = start(w, app)
     ed.panel.show_off.setChecked(True)
-    for key in ('boss_bar', 'boss_warn', 'halo', 'party_alert'):
+    for key in ('boss_bar', 'boss_warn', 'halo'):
         ed.panel.boxes[key].setChecked(True)
     ed.panel.reset_btn.click()
-    rects = [o.frameGeometry() for o in (bar, boss._overlay, halo._countdown, halo._warning, party._warning)]
+    rects = [o.frameGeometry() for o in (bar, boss._overlay, halo._countdown, halo._warning)]
     for upper, lower in zip(rects, rects[1:]):
         assert lower.top() > upper.bottom()  # 위에서부터 겹치지 않게
     assert (w.buff_overlay.x(), w.buff_overlay.y()) == (5, 5)  # 체크 안 한 것·기본 자리 없는 것은 그대로

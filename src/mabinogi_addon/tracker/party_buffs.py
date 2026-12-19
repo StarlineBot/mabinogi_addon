@@ -91,6 +91,7 @@ class PartyWatch:
         self._seen: dict[tuple[int, str], float] = {}  # 마지막으로 보인 시각
         self._missing: set[tuple[int, str]] = set()  # 지금 없는 중
         self._returned: dict[tuple[int, str], float] = {}  # 마지막 '없음 → 다시 있음' 시각(깜빡임)
+        self._marked: dict[tuple[int, str], Slot] = {}  # 빠짐 표시 중(다시 받거나 줄이 바뀔 때까지, 1-3 제자리 표시)
         self._clock = 0.0
         self._last_read: float | None = None
         self.set_items(items or [])
@@ -105,6 +106,16 @@ class PartyWatch:
         self._seen.clear()
         self._missing.clear()
         self._returned.clear()
+        self._marked.clear()
+
+    def marks(self) -> dict[int, list[Slot]]:
+        """지금 빠짐 표시할 줄(1부터) → 칸(목록 순). 다시 받으면·줄 수가 바뀌거나 목록이 사라지면 지워진다."""
+        out: dict[int, list[Slot]] = {}
+        for slot in self.slots:
+            for (index, key), marked in sorted(self._marked.items()):
+                if key == slot.key:
+                    out.setdefault(index + 1, []).append(marked)
+        return dict(sorted(out.items()))
 
     @property
     def rows(self) -> int:
@@ -136,6 +147,7 @@ class PartyWatch:
                     if key in self._missing and self._had.get(key):
                         self._returned[key] = now  # 없다가 다시 보임 = 깜빡임
                     self._missing.discard(key)
+                    self._marked.pop(key, None)  # 다시 받음 → 표시 지움
                     self._had[key] = True
                     self._seen[key] = now
                 elif self._had.get(key):
@@ -144,6 +156,7 @@ class PartyWatch:
                     need = BLINK_MISS_SEC if blinking else STEADY_MISS_SEC
                     if now - self._seen[key] >= need - 1e-9:
                         drops.append(Drop(index + 1, slot))
+                        self._marked[key] = slot
                         self._had[key] = False
                         self._missing.discard(key)
                         self._returned.pop(key, None)
@@ -159,6 +172,11 @@ def warning_text(drops: list[Drop]) -> str:
         rows = "·".join(f"{d.row}번" for d in sorted(group, key=lambda d: d.row))
         parts.append(f"{rows} · {group[0].slot.label} 빠짐")
     return " / ".join(parts)
+
+
+def mark_text(slots: list[Slot]) -> str:
+    """파티창 그 줄 알약 글자 — '행진곡 빠짐!', 칸 여럿이면 '행진곡/전장/비바체 빠짐!'(1-3)."""
+    return "/".join(slot.label for slot in slots) + " 빠짐!"
 
 
 def wants_sound(drops: list[Drop]) -> bool:

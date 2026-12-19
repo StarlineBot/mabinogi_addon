@@ -1,6 +1,7 @@
 """가운데 알림 기본 자리 겹침 정리(12-19, docs/screen-edit-mode-spec.md 1-2) — 위치를 한 번도 저장하지 않은 사람만.
 
-위에서부터: 보스 체력 바(12%) → 보스 패턴 경고(체력 바 아래 +12) → 헤일로 카운트다운·경고(이어 붙음) → 파티원 빠짐 경고(헤일로 경고 아래 +16).
+위에서부터: 보스 체력 바(12%) → 보스 패턴 경고(체력 바 아래 +12) → 헤일로 카운트다운·경고(이어 붙음).
+파티원 빠짐은 1-3(12-19)부터 게임 파티창 그 줄에 표시 — 가운데 경고가 없다.
 """
 
 from copy import deepcopy
@@ -39,10 +40,8 @@ def _stack(w):
     pattern = w.boss_tab._overlay
     halo = w.boss_tab.halo_capture
     halo._place_warning()
-    party = w.buff_tab.party_alert
-    party._place()
     return [("bar", bar)] + [(name, QRect(o.pos(), o.size())) for name, o in (
-        ("pattern", pattern), ("halo_countdown", halo._countdown), ("halo_warning", halo._warning), ("party", party._warning))]
+        ("pattern", pattern), ("halo_countdown", halo._countdown), ("halo_warning", halo._warning))]
 
 
 @pytest.mark.parametrize("size,scale", [((1920, 1080), None), ((2560, 1440), None), ((1920, 1080), 150), ((2560, 1440), 60)])
@@ -55,10 +54,9 @@ def test_default_center_alerts_do_not_overlap(monkeypatch, size, scale):
         for (upper_name, upper), (lower_name, lower) in zip(rects, rects[1:]):
             assert not upper.intersects(lower), state
             assert lower.top() > upper.bottom(), state  # 위에서 아래로 차례
-        bar, pattern, party = rects[0][1], rects[1][1], rects[4][1]
+        bar, pattern = rects[0][1], rects[1][1]
         assert pattern.top() == bar.bottom() + 12, state
-        assert party.top() == rects[3][1].bottom() + 16, state
-        for rect in (bar, pattern, party):  # 가운데 줄(헤일로는 예전처럼 패턴 경고 왼쪽 끝에 맞춤 — 명세 '바꿀 것 없음')
+        for rect in (bar, pattern):  # 가운데 줄(헤일로는 예전처럼 패턴 경고 왼쪽 끝에 맞춤 — 명세 '바꿀 것 없음')
             assert abs(rect.center().x() - size[0] // 2) <= 2, state
         assert rects[2][1].x() == rects[3][1].x() == pattern.x(), state
     finally:
@@ -81,15 +79,10 @@ def test_spec_numbers_1920(monkeypatch):
 
 def test_saved_positions_stay(monkeypatch):
     raw = {"general": {"skipSetup": True},
-           "bossPattern": {"warnPos": {"x": 300, "y": 40}},
-           "partyBuffAlert": {"warnPos": {"x": 500, "y": 700}}}
+           "bossPattern": {"warnPos": {"x": 300, "y": 40}}}
     w, app = _window(monkeypatch, 1920, 1080, raw=raw)
     try:
         assert (w.boss_tab._overlay.x(), w.boss_tab._overlay.y()) == (300, 40)
-        party = w.buff_tab.party_alert
-        assert party._positioned
-        party._place()
-        assert (party._warning.x(), party._warning.y()) == (500, 700)
         w.boss_tab._follow_bar_default()  # 저장 자리는 배율이 바뀌어도 그대로
         assert (w.boss_tab._overlay.x(), w.boss_tab._overlay.y()) == (300, 40)
     finally:

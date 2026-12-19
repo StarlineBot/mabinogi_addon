@@ -1,7 +1,7 @@
 """화면 편집 목록(docs/screen-edit-mode-spec.md 2부) — 오버레이마다 '탭의 위치 잠금 버튼과 같은 경로'로 풀고 잠근다.
 
 잠금 버튼은 모두 checked == 잠김. 풀기/잠그기는 그 버튼을 눌러(click) 탭 처리기를 그대로 탄다(저장 경로도 같음).
-탭 잠금 하나가 여러 창을 함께 묶는 쿨다운 추적·파티원 빠짐 경고만 창별 set_edit_unlocked를 쓴다.
+탭 잠금 하나가 여러 창을 함께 묶는 쿨다운 추적만 창별 set_edit_unlocked를 쓴다.
 기본 자리로는 1부(가운데 알림 정리) 기본 자리가 있는 창만 — 보스 체력 바 → 패턴 경고 → 헤일로 → 파티원 빠짐 → 쿨다운 추적.
 """
 
@@ -42,7 +42,7 @@ def build(mw) -> list[Target]:
     creator = feature_access.is_creator
     boss, halo = mw.boss_tab, mw.boss_tab.halo_capture
     bar = boss.bar_section
-    cooldown, party = mw.debuff_tab.cooldown, mw.buff_tab.party_alert
+    cooldown = mw.debuff_tab.cooldown
 
     # ---- 전투 보조 ----
     add("buff", "버프 목록", COMBAT, lambda: setup_state.enabled("buff"), _button(mw.buff_tab.lock_btn))
@@ -79,13 +79,7 @@ def build(mw) -> list[Target]:
     add("halo", "헤일로", COMBAT, lambda: setup_state.enabled("halo_timer"), (_safe(halo_unlocked), halo_set),
         reset=reset_halo)
 
-    def reset_party():
-        party._positioned = False
-        party._place()
-        party._save_position()
-    add("party_alert", "파티원 빠짐 경고", COMBAT, lambda: bool(party.watch.slots),
-        (_safe(lambda: not party._warning.locked), party.set_edit_unlocked), allowed=creator, reset=reset_party)
-
+    # 파티원 빠짐은 1-3(12-19)부터 게임 파티창 그 줄에 붙어 다님 — 목록에 없음(명세 1-3)
     def reset_cooldown():
         cooldown._positioned = {key: False for key in cooldown._positioned}
         cooldown._place()
