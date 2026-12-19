@@ -398,3 +398,47 @@ def test_stat_bar_sample_shows_without_region(window, monkeypatch):
     finally:
         for ov in tab._overlays.values():
             ov.hide()
+
+
+def test_panel_grid_size_saves_redraws_and_syncs_settings(window, monkeypatch):
+    """편집 패널 격자 크기 = 설정 격자 크기(QA 반려 12-19): 저장·막 격자·끌기 맞춤·설정 콤보가 같이 바뀐다."""
+    from mabinogi_addon.ui import grid
+    w, app = window
+    set_creator(monkeypatch, w)
+    ed = start(w, app)
+    combo = ed.panel.grid_size
+    assert combo.currentData() == config.load_grid_size() == ed.backdrop.cell
+    combo.setCurrentIndex(combo.findData(48))
+    assert config.load_grid_size() == 48 and grid.size() == 48 and ed.backdrop.cell == 48
+    settings = w.settings_tab
+    assert settings._grid_size.currentData() == 48
+    settings._grid_size.setCurrentIndex(settings._grid_size.findData(16))
+    assert ed.panel.grid_size.currentData() == 16 and ed.backdrop.cell == 16
+    ed.finish()
+    grid.set_size(24)  # 끝낸 뒤 알림이 닫힌 패널로 가지 않는다
+    assert config.load_grid_size() == 24
+
+
+def test_reset_button_says_what_it_does_and_dims_without_default(window, monkeypatch):
+    """'체크한 창 기본 자리로' — 기본 자리 있는 창만 ↺, 체크된 것이 없으면 흐림, 누르면 옮긴 창 안내(QA 반려 12-19)."""
+    from mabinogi_addon.ui import screen_edit
+    w, app = window
+    set_creator(monkeypatch, w)
+    lock_all(w)
+    ed = start(w, app)
+    ed.panel.show_off.setChecked(True)
+    btn = ed.panel.reset_btn
+    assert btn.text() == '체크한 창 기본 자리로'
+    for key in list(ed.checked):
+        ed.panel.boxes[key].setChecked(False)
+    ed.panel.boxes['buff'].setChecked(True)  # 기본 자리 없는 창만
+    assert not btn.isEnabled() and '체크하세요' in btn.toolTip()
+    assert screen_edit.RESET_MARK in ed.panel.boxes['boss_bar'].text()
+    assert screen_edit.RESET_MARK not in ed.panel.boxes['buff'].text()
+    ed.panel.boxes['boss_bar'].setChecked(True)
+    ed.panel.boxes['boss_warn'].setChecked(True)
+    assert btn.isEnabled()
+    btn.click()
+    assert not ed.panel.notice.isHidden()
+    assert ed.panel.notice.text() == '보스 체력 바·보스 패턴 경고를 기본 자리로 옮겼어요.'
+    ed.finish()

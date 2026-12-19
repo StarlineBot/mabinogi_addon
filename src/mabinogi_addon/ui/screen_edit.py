@@ -14,7 +14,7 @@ from typing import Callable
 
 from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QGuiApplication, QPainter, QPen, QPixmap
-from PySide6.QtWidgets import (QCheckBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout,
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout,
                                QWidget)
 
 COMBAT, CONVENIENCE = "전투 보조", "편의 기능"
@@ -22,7 +22,10 @@ GROUPS = (COMBAT, CONVENIENCE)
 DIM_ALPHA = 70  # 막 어둡기(검정 알파)
 GRID_COLOR = QColor(255, 255, 255, 38)
 CROSS_COLOR = QColor(0, 209, 167, 120)  # 민트
-HOLD_MS = 700  # 편집 중 버튼 모양 유지·견본 다시 올리기 주기
+HOLD_MS = 700
+RESET_TEXT = "체크한 창 기본 자리로"
+RESET_MARK = "↺"
+NOTICE_MS = 3000  # 편집 중 버튼 모양 유지·견본 다시 올리기 주기
 
 _active = False
 
@@ -176,6 +179,11 @@ QCheckBox::indicator:checked { background: #00D1A7; border-color: #8FE3CF; }
 QPushButton { color: #F2E8CB; background: #2E2A3A; border: 1px solid #4A4458; border-radius: 6px;
               padding: 5px 10px; font-size: 13px; }
 QPushButton:hover { border-color: #00D1A7; }
+QPushButton:disabled { color: #6E6980; border-color: #3A3546; }
+QComboBox { color: #F2E8CB; background: #2E2A3A; border: 1px solid #4A4458; border-radius: 6px;
+            padding: 3px 8px; font-size: 13px; }
+QComboBox QAbstractItemView { color: #F2E8CB; background: #2E2A3A; selection-background-color: #00A884; }
+QLabel#notice { color: #8FE3CF; font-size: 12px; }
 QPushButton#done { background: #00A884; border-color: #00D1A7; color: white; font-weight: bold; }
 """
 
@@ -188,6 +196,7 @@ class EditPanel(QFrame):
     show_all = Signal()
     hide_all = Signal()
     reset_checked = Signal()
+    grid_size_changed = Signal(int)
     finish = Signal()
 
     def __init__(self) -> None:
@@ -215,31 +224,79 @@ class EditPanel(QFrame):
         self.show_off.toggled.connect(self.show_off_changed)
         v.addSpacing(6)
         v.addWidget(self.show_off)
+        from .. import config
+        size_row = QHBoxLayout()  # 격자 크기 — 설정의 격자 크기와 같은 값(QA 반려 12-19)
+        size_row.setSpacing(6)
+        size_row.addWidget(QLabel("격자 크기"))
+        self.grid_size = QComboBox()
+        for px in config.GRID_SIZES:
+            self.grid_size.addItem(f"{px} px", px)
+        self.set_grid_size(config.load_grid_size())
+        self.grid_size.currentIndexChanged.connect(
+            lambda _i: self.grid_size_changed.emit(int(self.grid_size.currentData())))
+        size_row.addWidget(self.grid_size)
+        size_row.addStretch(1)
+        v.addSpacing(2)
+        v.addLayout(size_row)
         row = QHBoxLayout()
         row.setSpacing(6)
         self.all_btn = QPushButton("모두 보기")
         self.none_btn = QPushButton("모두 숨기기")
-        self.reset_btn = QPushButton("기본 자리로")
-        self.reset_btn.setToolTip("체크한 것만 처음 자리로 옮겨요. 저장은 끝낼 때 해요.")
-        for btn, sig in ((self.all_btn, self.show_all), (self.none_btn, self.hide_all),
-                         (self.reset_btn, self.reset_checked)):
+        for btn, sig in ((self.all_btn, self.show_all), (self.none_btn, self.hide_all)):
             btn.clicked.connect(sig)
             row.addWidget(btn)
         v.addSpacing(4)
         v.addLayout(row)
+        self.reset_btn = QPushButton(RESET_TEXT)  # 동작 그대로 쓴 글자(QA 반려 12-19 '무슨 뜻인지 알기 어려움')
+        self.reset_btn.clicked.connect(self.reset_checked)
+        self.set_reset_enabled(False)
+        v.addWidget(self.reset_btn)
         self.done_btn = QPushButton("끝내기 (위치 저장)")
         self.done_btn.setObjectName("done")
         self.done_btn.setToolTip("체크한 창을 모두 잠그고 위치를 저장해요. Esc도 같아요.")
         self.done_btn.clicked.connect(self.finish)
         v.addSpacing(2)
         v.addWidget(self.done_btn)
+        self.notice = QLabel("")
+        self.notice.setObjectName("notice")
+        self.notice.setWordWrap(True)
+        self.notice.hide()
+        v.addWidget(self.notice)
+        from PySide6.QtCore import QTimer
+        self._notice_timer = QTimer(self)
+        self._notice_timer.setSingleShot(True)
+        self._notice_timer.timeout.connect(self._hide_notice)
         from PySide6.QtGui import QKeySequence, QShortcut
         esc = QShortcut(QKeySequence(Qt.Key.Key_Escape), self)  # 막이 포커스를 안 받으므로 Esc는 앱 어디서든 끝내기
         esc.setContext(Qt.ShortcutContext.ApplicationShortcut)
         esc.activated.connect(self.finish)
 
-    def set_rows(self, rows: list[tuple[str, str, str, bool, bool]]) -> None:
-        """rows: (key, label, group, checked, enabled). 묶음마다 두 칸 격자. 끈 기능은 흐린 글자."""
+    def set_grid_size(self, px: int) -> None:
+        idx = self.grid_size.findData(int(px))
+        if idx >= 0 and idx != self.grid_size.currentIndex():
+            self.grid_size.blockSignals(True)
+            self.grid_size.setCurrentIndex(idx)
+            self.grid_size.blockSignals(False)
+
+    def set_reset_enabled(self, on: bool) -> None:
+        self.reset_btn.setEnabled(on)
+        self.reset_btn.setToolTip(
+            f"{RESET_MARK} 표시가 있는 창 중 체크한 것을 처음 자리로 옮겨요. 저장은 끝낼 때 해요." if on
+            else f"기본 자리가 있는 창({RESET_MARK} 표시)을 체크하세요.")
+
+    def show_notice(self, text: str, ms: int = NOTICE_MS) -> None:
+        self.notice.setText(text)
+        self.notice.show()
+        self.adjustSize()
+        self._notice_timer.start(ms)
+
+    def _hide_notice(self) -> None:
+        self.notice.hide()
+        self.adjustSize()
+
+    def set_rows(self, rows: list[tuple]) -> None:
+        """rows: (key, label, group, checked, enabled[, has_reset]). 묶음마다 두 칸 격자. 끈 기능은 흐린 글자.
+        기본 자리가 있는 창은 이름 뒤 ↺ 표시·툴팁(QA 반려 12-19)."""
         _clear(self._list)
         self.boxes = {}
         for group in GROUPS:
@@ -252,12 +309,18 @@ class EditPanel(QFrame):
             grid = QGridLayout()
             grid.setHorizontalSpacing(18)
             grid.setVerticalSpacing(3)
-            for i, (key, text, _g, checked, on) in enumerate(mine):
-                box = QCheckBox(text)
+            for i, (key, text, _g, checked, on, *rest) in enumerate(mine):
+                has_reset = bool(rest and rest[0])
+                box = QCheckBox(f"{text} {RESET_MARK}" if has_reset else text)
                 box.setChecked(checked)
+                tips = []
+                if has_reset:
+                    tips.append(f"'{RESET_TEXT}'로 처음 자리에 돌아가는 창이에요.")
                 if not on:
                     box.setObjectName("off")
-                    box.setToolTip("꺼진 기능이에요. 자리만 미리 잡을 수 있어요(기능은 켜지지 않아요).")
+                    tips.append("꺼진 기능이에요. 자리만 미리 잡을 수 있어요(기능은 켜지지 않아요).")
+                if tips:
+                    box.setToolTip("\n".join(tips))
                 box.toggled.connect(lambda on_, k=key: self.toggled.emit(k, on_))
                 grid.addWidget(box, i // 2, i % 2)
                 self.boxes[key] = box
@@ -291,6 +354,14 @@ class EditPanel(QFrame):
             self.finish.emit()
             return
         super().keyPressEvent(event)
+
+
+def _object_particle(text: str) -> str:
+    """마지막 글자 받침에 맞는 목적격 조사(을/를). 한글이 아니면 '를'."""
+    last = text.rstrip()[-1:] if text.strip() else ""
+    if "가" <= last <= "힣":
+        return "을" if (ord(last) - 0xAC00) % 28 else "를"
+    return "를"
 
 
 def _clear(layout) -> None:
@@ -369,6 +440,9 @@ class ScreenEdit:
         self.panel.show_all.connect(self.show_all)
         self.panel.hide_all.connect(self.hide_all)
         self.panel.reset_checked.connect(self.reset_checked)
+        self.panel.grid_size_changed.connect(self._set_grid_size)
+        from . import grid
+        grid.size_notifier().changed.connect(self._grid_size_changed)
         self.panel.finish.connect(self.finish)
         for key in self.checked:
             target = self._targets[key]
@@ -395,8 +469,25 @@ class ScreenEdit:
     def _fill(self) -> None:
         if self.panel is None:
             return
-        self.panel.set_rows([(t.key, t.label, t.group, t.key in self.checked, t.enabled())
+        self.panel.set_rows([(t.key, t.label, t.group, t.key in self.checked, t.enabled(), t.reset is not None)
                              for t in self.visible_rows()])
+        self._sync_reset()
+
+    def _sync_reset(self) -> None:
+        if self.panel is not None:
+            self.panel.set_reset_enabled(any(
+                k in self.checked and t.reset is not None for k, t in self._targets.items()))
+
+    def _set_grid_size(self, px: int) -> None:
+        from . import grid
+        grid.set_size(px)  # 저장 + 알림 → _grid_size_changed·설정 콤보
+
+    def _grid_size_changed(self, px: int) -> None:
+        if self.backdrop is not None:
+            self.backdrop.cell = max(4, int(px))
+            self.backdrop.update()
+        if self.panel is not None:
+            self.panel.set_grid_size(px)
 
     def toggle(self, key: str, on: bool) -> None:
         target = self._targets.get(key)
@@ -410,6 +501,7 @@ class ScreenEdit:
             target.set_unlocked(on)
         for freeze in self._frozen:
             freeze.hold()
+        self._sync_reset()
         if on:
             self._raise_samples()
             from PySide6.QtCore import QTimer
@@ -431,10 +523,15 @@ class ScreenEdit:
             self._set_box(key, False)
 
     def reset_checked(self) -> None:
+        moved = []
         for key, target in self._targets.items():  # 목록 순서(체력 바 → 패턴 경고 → 헤일로 …) — 아래 것이 위 자리를 따름
             if key in self.checked and target.reset is not None:
                 target.reset()
+                moved.append(target.label)
         self._raise_samples()
+        if moved and self.panel is not None:
+            names = "·".join(moved)
+            self.panel.show_notice(f"{names}{_object_particle(names)} 기본 자리로 옮겼어요.")
 
     def _raise_samples(self) -> None:
         """막 위로: 견본 창들 → 패널(막이 맨 위 창이라 나중에 띄운 것도 다시 올림)."""
@@ -471,6 +568,11 @@ class ScreenEdit:
         for freeze in self._frozen:
             freeze.release()
         self._frozen = []
+        from . import grid
+        try:
+            grid.size_notifier().changed.disconnect(self._grid_size_changed)
+        except (RuntimeError, TypeError):
+            pass
         panel, backdrop = self.panel, self.backdrop
         self.panel = self.backdrop = None
         for w in (panel, backdrop):

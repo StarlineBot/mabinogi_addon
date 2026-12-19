@@ -7,7 +7,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, QObject, QPoint, Qt, QTimer
+from PySide6.QtCore import QEvent, QObject, QPoint, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QGuiApplication, QPainter, QPen
 from PySide6.QtWidgets import QWidget
 
@@ -26,6 +26,32 @@ def size() -> int:
     from .. import config
 
     return config.load_grid_size()
+
+
+class _SizeNotifier(QObject):
+    changed = Signal(int)
+
+
+_notifier: _SizeNotifier | None = None
+
+
+def size_notifier() -> _SizeNotifier:
+    """격자 크기가 바뀌면 changed(px) — 설정 콤보·화면 편집 패널이 서로 맞추려고 듣는다(QA 반려 12-19)."""
+    global _notifier
+    if _notifier is None:
+        _notifier = _SizeNotifier()
+    return _notifier
+
+
+def set_size(px: int) -> None:
+    """격자 크기 저장 + 알림(같은 값이면 아무 일 없음). 끌기 맞춤은 끌기 시작마다 size()를 읽어 바로 새 크기."""
+    from .. import config
+
+    px = int(px)
+    if px == config.load_grid_size():
+        return
+    config.save_grid_size(px)
+    size_notifier().changed.emit(config.load_grid_size())
 
 
 def _screen_center() -> tuple[int, int]:

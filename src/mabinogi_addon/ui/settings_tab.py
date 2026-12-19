@@ -834,6 +834,13 @@ class SettingsTab(QWidget):
         if box.clickedButton() is open_btn:
             paths.open_folder(result.directory)
 
+    def _on_grid_size_changed(self, px: int) -> None:
+        idx = self._grid_size.findData(px)
+        if idx >= 0 and idx != self._grid_size.currentIndex():
+            self._grid_size.blockSignals(True)
+            self._grid_size.setCurrentIndex(idx)
+            self._grid_size.blockSignals(False)
+
     def _on_grid_snap(self, on: bool) -> None:
         config.save_general_flag(_GRID_SNAP, on)
         if not on:  # 11-05: 끄면 남아 있던 격자 안내선도 바로 숨긴다
@@ -1001,9 +1008,11 @@ class SettingsTab(QWidget):
         cur = config.load_grid_size()
         idx = _GRID_SIZES.index(cur) if cur in _GRID_SIZES else _GRID_SIZES.index(32)
         self._grid_size.setCurrentIndex(idx)
+        from . import grid as _grid
         self._grid_size.currentIndexChanged.connect(
-            lambda _i: config.save_grid_size(self._grid_size.currentData())
+            lambda _i: _grid.set_size(self._grid_size.currentData())
         )
+        _grid.size_notifier().changed.connect(self._on_grid_size_changed)  # 화면 편집 패널에서 바꿔도 같은 값
         size_row.addWidget(self._grid_size)
         size_row.addStretch(1)
         v.addLayout(size_row)
