@@ -6607,3 +6607,4 @@
 - 12-19 DEV: 알바도우미 탭 큰 글꼴(20px) 가로 스크롤 213px — ecabcb087(모두 공개)부터 test_navigation_all_widths[20-*] 실패(비제작자도 탭이 보여 검사 대상이 됨, release_checks 목록 밖이라 못 잡음). 두 칸이 창 폭을 넘으면 위아래로 접음(PartTimeTab.fit_width) — 기본 790은 그대로 두 칸. release_checks에 test_navigation_all_widths 추가.
 - 12-19 사용자 '디스코드봇하고 연계해서 일정있으면 앱에서도 알림주는 기능' → 앱 docs·status·TODO엔 예전 기록 없음. 봇 코드 확인(discord_bot main): /파티모집 출발시간·참가자 멘션 → 출발 10분 전 참가자 DM(cronJob partyScheduleJob), /주간일정 가능시간·파티 달력. 연결안(봇→addon_server SQLite→GET /me/parties→앱 게임 위 알림, 로그인 필수) TODO.md에 적고 결정 4가지 사용자에게 물음.
 - 12-19 사용자 '일단 아이디어만' → 봇 파티 일정 → 앱 알림은 TODO.md 아이디어(보류)로만 둠, DEV·봇 DEV에 보내지 않음. 재개 시 결정 4가지(추천안 함께) TODO에 있음.
+- 12-19 DEV: QA 요청(붕괴·수호 쿨다운 보정 기본 +2초·설정 v3)을 만들어 검사까지 통과(30c39ad8c, 1842 passed)했으나 사용자 '다시 0초로 바꾸고' → 커밋 버림, 보정 기본 0 유지(설정 version 2 그대로).
