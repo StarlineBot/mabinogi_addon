@@ -246,3 +246,8 @@ def test_buff_engine_tracks_guardian_when_creator_tracks_it(window, monkeypatch)
     w, app, c, debuff, buff, now = creator_window(window, monkeypatch)
     order, *_ = w._compute_tracking(catalog.available_catalog())
     assert GUARDIAN in order and GUARDIAN in w._detect_ids(order, catalog.available_catalog())
+
+
+def test_list_window_title():
+    from mabinogi_addon.ui.cooldown_list_overlay import TITLE
+    assert TITLE == '쿨다운 추적'  # 12-19 사용자('추적 중인 쿨다운'에서)

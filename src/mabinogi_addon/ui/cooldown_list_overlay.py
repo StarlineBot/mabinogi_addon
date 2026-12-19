@@ -1,4 +1,4 @@
-"""쿨다운 목록 창 — 제목 '추적 중인 쿨다운' 아래 줄마다 아이콘·이름·남은 시간('120초 전'), 다 차면 초록 '가능'
+"""쿨다운 목록 창 — 제목 '쿨다운 추적'(12-19 사용자 — 예전 '추적 중인 쿨다운') 아래 줄마다 아이콘·이름·남은 시간('120초 전'), 다 차면 초록 '가능'
 (docs/collapse-cooldown-spec.md 12-17, 화면 오른쪽 목록 — 사용자 12-17).
 
 보스 경고 창(PatternWarningOverlay)과 같은 규칙: 고정이면 클릭 통과·필요할 때만 뜸, 해제면 샘플을 띄워 끌어 옮김.
@@ -14,7 +14,7 @@ from . import overlay_capture
 from .pattern_overlay import _HEADER_H, _HINT, PatternWarningOverlay
 
 _PAD_X, _PAD_Y, _GAP, _ROW_GAP = 10, 6, 8, 4
-TITLE = '추적 중인 쿨다운'
+TITLE = '쿨다운 추적'
 READY_COLOR = '#7CE0A0'
 TEXT_COLOR = '#F2E8CB'
 
