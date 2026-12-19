@@ -163,7 +163,7 @@ jobs:
     needs: [request, regression]
     if: github.ref == 'refs/heads/main' && inputs.mode != 'publish-existing'
     runs-on: windows-2022
-    timeout-minutes: 15
+    timeout-minutes: 20
     env:
       APP_VERSION: ${{ needs.request.outputs.version }}
       RELEASE_MODE: ${{ inputs.mode }}
@@ -241,16 +241,16 @@ jobs:
         timeout-minutes: 13
         run: uv run --frozen --group build python packaging/build_windows.py --version "$env:APP_VERSION"
       # 만든 exe를 실제로 실행(0.64.3 — 0.64.1 켜지지 않는 exe가 CI를 통과함): QApplication·캐릭터 그림(webp)·이 버전 노트 → 0으로 끝,
-      # 30초 제한. 실패하면 봉인·업로드 전에 멈춤(후보 안 만듦).
+      # 90초 제한(500MB 한 파일 exe 풀기만 23~29초 — 30초는 느린 러너에서 넘침, 12-19 run 50515836168). 실패하면 봉인·업로드 전에 멈춤(후보 안 만듦).
       - name: Run exe self-check
         id: selfcheck
-        timeout-minutes: 2
+        timeout-minutes: 3
         shell: pwsh
         run: |
           $out = Join-Path $env:RUNNER_TEMP 'self-check.txt'
           $p = Start-Process -FilePath 'dist\mabinogi-addon.exe' -ArgumentList '--self-check','--self-check-out',$out -PassThru
           $null = $p.Handle   # 핸들을 먼저 잡아야 끝난 뒤 ExitCode가 채워짐(PowerShell Start-Process)
-          if (-not $p.WaitForExit(30000)) { $p.Kill(); throw 'exe self-check timed out (30s)' }
+          if (-not $p.WaitForExit(90000)) { $p.Kill(); throw 'exe self-check timed out (90s)' }
           if (Test-Path $out) { Get-Content $out }
           if ($p.ExitCode -ne 0) { throw "exe self-check failed (exit $($p.ExitCode))" }
       - name: Seal verified candidate

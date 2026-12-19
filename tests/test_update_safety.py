@@ -145,7 +145,7 @@ def test_ci_runs_exe_self_check_before_sealing():
     names = [step.get("name") for step in steps]
     check = steps[names.index("Run exe self-check")]
     assert names.index("Verify exe build") < names.index("Run exe self-check") < names.index("Seal verified candidate")
-    assert "--self-check" in check["run"] and "WaitForExit(30000)" in check["run"] and "ExitCode -ne 0" in check["run"]
+    assert "--self-check" in check["run"] and "WaitForExit(90000)" in check["run"] and "ExitCode -ne 0" in check["run"]
 
 
 def test_self_check_frozen_runs_sound_cv2_and_blackbox_checks(tmp_path, monkeypatch):

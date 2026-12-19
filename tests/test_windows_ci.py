@@ -258,7 +258,8 @@ def test_watchdog_bounds_keep_feature_gate_and_publish_only_safe_diagnostics():
         assert store['with']['path']=='test-diagnostics/**/public/*'
         assert store['with']['retention-days']=='1'
         assert '.raw' not in store['with']['path'] and 'continue-on-error' not in store
-    assert all(jobs[name]['timeout-minutes']=='15' for name in ('request','validate'))
+    assert jobs['request']['timeout-minutes']=='15'
+    assert jobs['validate']['timeout-minutes']=='20'  # 12-19 QA: 느린 러너에서 14분 걸림 + self-check 90초
     assert jobs['regression']['timeout-minutes']=='25'  # 11-19 QA: apt 대체 경로(원래 미러 순서로 한 번 더) 포함
     feature=next(s for s in jobs['regression']['steps'] if s.get('id')=='unit')
     assert feature['timeout-minutes']=='14'
