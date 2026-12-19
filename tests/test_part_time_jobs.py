@@ -244,7 +244,6 @@ def test_overlay_toggle_saved_and_only_over_game(monkeypatch):
     w = Watcher()
     t = PartTimeTab(w)
     try:
-        t.set_allowed(True)
         assert not t.overlay_row.isVisible() and t._overlay is None
         t.show_btn.setChecked(True)
         assert config.load_part_time_job()["overlay"]["show"] is True
@@ -263,10 +262,7 @@ def test_overlay_toggle_saved_and_only_over_game(monkeypatch):
         assert not t._overlay.isVisible()  # 잠금이면 앱이 앞일 때 숨김
         t.lock_btn.setChecked(False)
         assert t._overlay.isVisible()      # 풀면 옮기려고 보임
-        t.set_allowed(False)
-        assert not t._overlay.isVisible()  # 제작자 아님
         t.show_btn.setChecked(False)
-        t.set_allowed(True)
         w.game = True
         t.tick()
         assert not t._overlay.isVisible()
@@ -274,7 +270,7 @@ def test_overlay_toggle_saved_and_only_over_game(monkeypatch):
         t.shutdown()
 
 
-def test_tab_only_for_creator(monkeypatch):
+def test_tab_for_everyone_alarm_last(monkeypatch):
     from PySide6.QtCore import QRect
     from mabinogi_addon.ui.main_window import MainWindow
     app = QApplication.instance() or QApplication([])
@@ -286,17 +282,25 @@ def test_tab_only_for_creator(monkeypatch):
     win = MainWindow()
     try:
         titles = lambda: [win._convenience_tabs.tabText(i) for i in range(win._convenience_tabs.count())]  # noqa: E731
-        # 사용자 12-19: 알람이 늘 마지막, 이름 '알바도우미'
-        assert titles() == ["계산기", "그림대화 만들기", "알람"] and not win.part_time_tab._allowed
+        # 사용자 12-19: 알람이 늘 마지막, 이름 '알바도우미', 모두 공개(제작자 아니어도)
+        four = ["계산기", "그림대화 만들기", "알바도우미", "알람"]
+        assert titles() == four and win._convenience_tabs.indexOf(win._alarm_scroll) == 3
         user["value"] = {"id": feature_access.CREATOR_DISCORD_ID, "tier": "creator", "name": "c"}
         win.settings_tab.login_changed.emit()
-        assert titles() == ["계산기", "그림대화 만들기", "알바도우미", "알람"] and win.part_time_tab._allowed
-        win.settings_tab.login_changed.emit()  # 같은 로그인 다시 → 그대로
-        assert titles() == ["계산기", "그림대화 만들기", "알바도우미", "알람"]
-        assert win._convenience_tabs.indexOf(win._alarm_scroll) == 3
+        assert titles() == four
         user["value"] = {"id": "1", "tier": "user", "name": "u"}
         win.settings_tab.login_changed.emit()
-        assert titles() == ["계산기", "그림대화 만들기", "알람"]
+        assert titles() == four
+        # 게임 위 표시도 누구나(비제작자)
+        win.part_time_tab.show_btn.setChecked(True)
+        monkeypatch.setattr(win._watcher, "is_game_active", lambda: True)
+        win.part_time_tab.tick()
+        assert win.part_time_tab._overlay is not None and win.part_time_tab._overlay.isVisible()
+        win.part_time_tab.show_btn.setChecked(False)
+        # 제작자 전용은 그대로: 파티원 빠짐 알림·쿨다운 알림 상자는 비제작자에게 안 보임
+        win.buff_tab.party_alert.login_refresh()
+        win.debuff_tab.cooldown.login_refresh()
+        assert not win.buff_tab.party_alert._allowed() and not win.debuff_tab.cooldown._allowed()
     finally:
         win._force_quit = True
         win.close()
