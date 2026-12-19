@@ -244,6 +244,28 @@ def find_party_list(frame: np.ndarray) -> tuple[tuple[int, int, int, int], Party
     return (x0, y0, x1 - x0, y1 - y0), local
 
 
+MARK_ICONS = 6          # 빠짐 표시 테두리 폭 = 아이콘 이만큼(줄 앞쪽 — 시안 12-19)
+MARK_PITCH = 18         # 아이콘 간격(16px + 2)
+MARK_GAP = 8            # 테두리·파티창 오른쪽 끝 → 알약
+
+
+def mark_box(rows: PartyRows, row: int) -> tuple[int, int, int, int]:
+    """row(1부터) 줄 버프 아이콘 줄 앞쪽 테두리(영역 안 물리 px x, y, w, h) — 판독 띠와 같은 자리."""
+    i = row - 1
+    if rows.split_xs is not None:
+        x, y = rows.split_xs[i] + SPLIT_STRIP_LEFT, rows.ys[i] + SPLIT_STRIP_TOP
+    else:
+        x, y = rows.x + check_template()[0].shape[1] + STRIP_LEFT, rows.ys[i] + STRIP_TOP
+    return max(0, x), max(0, y), MARK_ICONS * MARK_PITCH + 2, STRIP_HEIGHT
+
+
+def mark_pill_x(rows: PartyRows, box: tuple[int, int, int, int]) -> int:
+    """알약 왼쪽 x(영역 안) — 두 열이면 파티창 오른쪽 바깥(왼쪽 열 알약이 오른쪽 열을 가리지 않게), 한 열이면 테두리 바로 옆."""
+    if rows.split_xs is not None:
+        return max(rows.split_xs) + SPLIT_STRIP_LEFT + SPLIT_STRIP_WIDTH + MARK_GAP
+    return box[0] + box[2] + MARK_GAP
+
+
 def load_icon(path: Path | None) -> np.ndarray | None:
     """앱 버프 아이콘(찾을 아이콘) → BGR. 16px 아니면 16px로."""
     if path is None:

@@ -296,6 +296,13 @@ def step(a, n=1):
         a._tick()
 
 
+def shown(a):
+    """보이는 빠짐 표시 {줄: 알약 글자}(1-3 제자리 표시)."""
+    if not a._marks.isVisible():
+        return {}
+    return {row: text for row, (_, _, text) in zip(a.watch.marks(), a._marks.marks)}
+
+
 def select(w, bid):
     tab = w.buff_tab
     tab.buff_list.setCurrentRow(tab._rows().index(bid))
@@ -306,7 +313,7 @@ def test_non_creator_buff_tab_unchanged(window, monkeypatch):
     select(w, MARCH)
     a._tick()
     assert not a.item_box.isVisibleTo(w.buff_tab) and not a.status_label.isVisibleTo(w.buff_tab)
-    assert calls == [] and not a._warning.isVisible()
+    assert calls == [] and shown(a) == {}
 
 
 def test_creator_boxes_defaults_and_save(window, monkeypatch):
@@ -329,21 +336,23 @@ def test_creator_boxes_defaults_and_save(window, monkeypatch):
     assert calls == []  # 목록을 못 찾았으면 판독 안 함
 
 
-def test_live_drop_shows_center_warning(window, monkeypatch, tmp_path):
+def test_live_drop_marks_row_in_place(window, monkeypatch, tmp_path):
     area, rows = party_area()
     w, app, a, feed, calls = alert(window, monkeypatch, frames=[area], found=True)
     monkeypatch.setattr(a, '_sound_path', lambda: tmp_path / "파티 버프 알림.mp3")  # 파일 없음 → 소리 없이
     a._tick()
-    assert calls and a.status_label.text().startswith("● 파티 목록 5명 보는 중") and not a._warning.isVisible()
+    assert calls and a.status_label.text().startswith("● 파티 목록 5명 보는 중") and shown(a) == {}
     feed[0] = erase(area, rows, 2, MARCH)
     step(a, STEADY_N - 1)
-    assert not a._warning.isVisible()
+    assert shown(a) == {}
     step(a)
-    assert a._warning.isVisible() and a._warning._text == "2번 · 행진곡 빠짐" and a._notifier is None
+    assert shown(a) == {2: "행진곡 빠짐!"} and a._notifier is None
+    step(a, 20)
+    assert shown(a) == {2: "행진곡 빠짐!"}  # 다시 받을 때까지 그대로(가운데 3초 경고 없음 — 1-3)
     feed[0] = screen()[600:783, 600:895].copy()  # 목록 안 보임
     a._now = lambda: 1e9
     a._tick()
-    assert a.status_label.text() == "○ 파티 목록 안 보임" and a.watch.rows == 0
+    assert a.status_label.text() == "○ 파티 목록 안 보임" and a.watch.rows == 0 and shown(a) == {}
 
 
 def test_paused_does_not_read(window, monkeypatch):
@@ -353,18 +362,52 @@ def test_paused_does_not_read(window, monkeypatch):
     assert calls == []
 
 
-def test_tab_lock_moves_party_warning(window, monkeypatch):
-    """사용자 12-18: 버프 탭 '위치 잠금' 하나로 — 풀면 경고 견본이 나와 옮김, 잠그면 고정."""
+def test_no_center_warning_or_lock_sample(window, monkeypatch):
+    """1-3(12-19): 가운데 경고·위치 잠금 견본이 없어짐 — 탭 잠금을 풀어도 아무것도 안 뜨고, 예전 저장 자리는 지움."""
+    raw = config._read_local_config()
+    raw["partyBuffAlert"] = {"warnPos": {"x": 10, "y": 20}}
+    config._write_local_config(raw)
     w, app, a, feed, calls = alert(window, monkeypatch)
-    tab = w.buff_tab
-    tab.set_lock_state(False)
-    assert not a._warning.locked and a._warning.isVisible()
-    tab.set_lock_state(True)
-    assert a._warning.locked and not a._warning.isVisible()
-    set_creator(monkeypatch, False)
-    a.login_refresh()
-    tab.set_lock_state(False)
-    assert a._warning.locked  # 비제작자: 견본 없음
+    assert not hasattr(a, "_warning")
+    w.buff_tab.set_lock_state(False)
+    assert shown(a) == {}
+    from mabinogi_addon.ui.party_buff_alert import PartyBuffAlert
+    fresh = PartyBuffAlert(w.buff_tab)
+    assert "warnPos" not in config._read_local_config().get("partyBuffAlert", {})
+    fresh.shutdown()
+    w.buff_tab.set_lock_state(True)
+
+
+def test_mark_clears_when_buff_received_again_and_sound_once(window, monkeypatch, tmp_path):
+    area, rows = party_area()
+    w, app, a, feed, calls = alert(window, monkeypatch, frames=[area], found=True)
+    played = []
+    monkeypatch.setattr(a, '_play', lambda *, preview=False: played.append(preview))
+    a._tick()
+    feed[0] = erase(erase(area, rows, 2, MARCH), rows, 4, MARCH)
+    step(a, STEADY_N + 8)
+    assert shown(a) == {2: "행진곡 빠짐!", 4: "행진곡 빠짐!"} and played == [False]  # 두 줄 같은 순간 → 소리 한 번
+    feed[0] = erase(area, rows, 4, MARCH)  # 2번 다시 받음
+    step(a)
+    assert shown(a) == {4: "행진곡 빠짐!"} and played == [False]
+    w._paused = True
+    a._tick()
+    assert shown(a) == {}  # 일시정지 중엔 숨김
+    w._paused = False
+
+
+def test_mark_box_and_pill_positions():
+    """한 열(체크): 테두리 = 판독 띠 앞쪽 6칸, 알약은 바로 옆 / 두 열: 알약은 오른쪽 열 바깥."""
+    area, rows = party_area()
+    assert rows.split_xs is None
+    box = pb.mark_box(rows, 2)
+    assert box[1] == rows.ys[1] + pb.STRIP_TOP and box[2:] == (pb.MARK_ICONS * pb.MARK_PITCH + 2, pb.STRIP_HEIGHT)
+    assert pb.mark_pill_x(rows, box) == box[0] + box[2] + pb.MARK_GAP
+    split = pb.PartyRows(x=0, ys=(10, 10, 40), split_xs=(100, 250, 100))
+    left, right = pb.mark_box(split, 1), pb.mark_box(split, 2)
+    assert left[0] == 100 + pb.SPLIT_STRIP_LEFT and right[0] == 250 + pb.SPLIT_STRIP_LEFT
+    assert left[1] == 10 + pb.SPLIT_STRIP_TOP
+    assert pb.mark_pill_x(split, left) == pb.mark_pill_x(split, right) == 250 + pb.SPLIT_STRIP_LEFT + pb.SPLIT_STRIP_WIDTH + pb.MARK_GAP
 
 
 def test_sound_on_plays_once(window, monkeypatch, tmp_path):
@@ -399,7 +442,7 @@ def test_no_boss_bar_no_matching_no_alert(window, monkeypatch, tmp_path):
     feed[0] = erase(area, rows, 2, MARCH)
     a._tick()
     a._tick()
-    assert calls == [] and not a._warning.isVisible() and a.status_label.text() == "○ 보스 체력바 기다림"
+    assert calls == [] and shown(a) == {} and a.status_label.text() == "○ 보스 체력바 기다림"
     assert a.wants_boss_presence()
 
 
@@ -409,7 +452,7 @@ def test_boss_bar_visible_drop_alerts(window, monkeypatch, tmp_path):
     step(a)
     feed[0] = erase(area, rows, 2, MARCH)
     step(a, STEADY_N)
-    assert a._warning.isVisible() and a._warning._text == "2번 · 행진곡 빠짐"
+    assert shown(a) == {2: "행진곡 빠짐!"}
 
 
 def test_boss_bar_gone_keeps_memory_and_alerts_when_back(window, monkeypatch, tmp_path):
@@ -424,12 +467,12 @@ def test_boss_bar_gone_keeps_memory_and_alerts_when_back(window, monkeypatch, tm
     for _ in range(4):
         a._test_clock[0] += 5.0  # 보스바 없는 20초(그동안 안 읽음 — 없는 시간으로 안 셈)
         a._tick()
-    assert len(calls) == n and not a._warning.isVisible() and a.watch.rows == 5  # 읽지 않고 기억 그대로
+    assert len(calls) == n and shown(a) == {} and a.watch.rows == 5  # 읽지 않고 기억 그대로
     boss[0] = (True, True)
     step(a)
-    assert not a._warning.isVisible()
+    assert shown(a) == {}
     step(a, STEADY_N - 1)  # 평소처럼 1.5초 확정(안 읽은 동안의 시간은 세지 않음)
-    assert a._warning.isVisible() and a._warning._text == "2번 · 행진곡 빠짐"
+    assert shown(a) == {2: "행진곡 빠짐!"}
 
 
 def test_row_count_change_still_resets_after_boss_pause(window, monkeypatch, tmp_path):
@@ -445,7 +488,7 @@ def test_row_count_change_still_resets_after_boss_pause(window, monkeypatch, tmp
     boss[0] = (True, True)
     for _ in range(4):
         a._tick()
-    assert a.watch.rows == 4 and not a._warning.isVisible()  # 줄 수 바뀜 → 처음부터(무알림)
+    assert a.watch.rows == 4 and shown(a) == {}  # 줄 수 바뀜 → 처음부터(무알림)
 
 
 def test_no_boss_region_always_reads(window, monkeypatch, tmp_path):
@@ -462,7 +505,7 @@ def test_game_inactive_keeps_last_boss_state(window, monkeypatch, tmp_path):
     boss[0] = (True, None)  # 판정 불가 — 직전(보임) 그대로 읽음
     feed[0] = erase(area, rows, 2, MARCH)
     step(a, STEADY_N)
-    assert a._warning._text == "2번 · 행진곡 빠짐"
+    assert shown(a) == {2: "행진곡 빠짐!"}
     boss[0] = (True, False)
     a._tick()
     boss[0] = (True, None)  # 직전(안 보임) 그대로 — 안 읽음
@@ -582,7 +625,7 @@ def test_finds_party_list_itself_and_alerts(window, monkeypatch, name):
     for k in range(1, STEADY_N + 1):
         now[0] = 100.0 + k * READ_SEC
         a._tick()
-    assert a._warning.isVisible() and a._warning._text == f"{row}번 · 행진곡 빠짐"
+    assert shown(a) == {row: "행진곡 빠짐!"}
 
 
 def test_not_found_retries_every_two_seconds_and_no_read(window, monkeypatch):

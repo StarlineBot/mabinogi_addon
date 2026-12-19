@@ -97,6 +97,12 @@ class CooldownListOverlay(PatternWarningOverlay):
         title_w = bm.horizontalAdvance(TITLE)
         return icon, name_w, time_w, row_h, bold, title_w
 
+    def row_center_y(self, index: int) -> int:
+        """index(0부터) 줄 세로 가운데(창 안 y) — '사용 가능!' 알약 자리(1-3)."""
+        row_h = self._metrics()[3]
+        header = (0 if self._locked else _HEADER_H) + _PAD_Y + self._title_h()
+        return header + index * (row_h + _ROW_GAP) + row_h // 2
+
     def _title_h(self):
         return QFontMetrics(self._font()).height() + _ROW_GAP
 
