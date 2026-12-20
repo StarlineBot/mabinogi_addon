@@ -218,7 +218,8 @@ class SkillbarTab(QWidget):
         return self._chunks_cfg.get(key, {}).get("cells", [True] * 4)
 
     def _active(self) -> bool:
-        return self._watcher.is_game_active() or (
+        from . import letterbox_hide  # 대화·컷신 중엔 게임이 뒤일 때와 같게(docs/letterbox-hide-spec.md)
+        return (self._watcher.is_game_active() and not letterbox_hide.hidden()) or (
             self._watcher.is_self_active() and self.isVisible()
         )
 

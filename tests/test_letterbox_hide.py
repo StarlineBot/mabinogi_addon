@@ -1,0 +1,175 @@
+"""대화·컷신 중 단축바·체력바·도르카 숨기기(docs/letterbox-hide-spec.md, 사용자 12-20 — 제작자 전용 먼저, 기본 켬)."""
+from __future__ import annotations
+
+import os
+from concurrent.futures import Future
+from pathlib import Path
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+import pytest
+
+from mabinogi_addon import config, feature_access
+from mabinogi_addon.detect import cooking_window as cw
+from mabinogi_addon.image_io import imread
+from mabinogi_addon.ui import letterbox_hide as lh
+from test_cooking_autofind import COOKING, SHRUNK, SIGNAL_NOT_COOKING
+from test_navigation import window
+
+DATA = Path(__file__).parent / "data"
+
+
+@pytest.fixture(autouse=True)
+def _reset_hidden():
+    lh._set_hidden(False)
+    yield
+    lh._set_hidden(False)
+
+
+def _ratio(frame):
+    h, w = frame.shape[:2]
+    x, y, bw, bh = cw.band_rect(w, h)
+    return cw.black_ratio(frame[y:y + bh, x:x + bw])
+
+
+def _steps(ratio, n=3):
+    gate = lh.Gate()
+    return [gate.step(ratio) for _ in range(n)]
+
+
+@pytest.mark.parametrize("name", sorted(COOKING))
+def test_cooking_screens_hide_on_second_check(name):
+    ratio = _ratio(imread(DATA / name))
+    assert ratio >= cw.SIGNAL_RATIO
+    assert _steps(ratio) == [False, True, True]  # 두 번 연속(약 1초)부터 숨김
+
+
+def test_screens_without_bottom_black_band_never_hide():
+    """요리창 없는 tests/data 화면 전부(가로 1200px 이상) — 숨김 없음. 크래프트 창(위아래 검은 띠)은 대화창처럼 숨김."""
+    checked = 0
+    for path in sorted(DATA.iterdir()):
+        if path.suffix.lower() not in (".png", ".webp", ".jpg") or path.name in COOKING or path.name in SHRUNK:
+            continue
+        frame = imread(path)
+        if frame is None or frame.shape[1] < 1200:
+            continue
+        checked += 1
+        hide = _steps(_ratio(frame))[-1]
+        assert hide == (path.name in SIGNAL_NOT_COOKING), (path.name, _ratio(frame))
+    assert checked >= 100
+
+
+def test_shows_right_away_when_signal_goes_and_capture_failure_counts_as_no_signal():
+    gate = lh.Gate()
+    assert [gate.step(r) for r in (0.9, 0.9, 0.1, 0.9, None, 0.95, 0.95)] == [False, True, False, False, False, False, True]
+
+
+class _Probe:
+    """작업 스레드 대신 바로 끝난 Future로 비율을 돌려줌."""
+
+    def __init__(self, ratios):
+        self.ratios = list(ratios)
+        self.released = 0
+
+    def measure_band(self):
+        return self.ratios.pop(0) if self.ratios else 0.0
+
+    def submit(self, fn):
+        f = Future()
+        f.set_result(fn())
+        return f
+
+    def release(self):
+        self.released += 1
+
+    def shutdown(self):
+        pass
+
+
+def _controller(ratios, run=lambda: True):
+    from PySide6.QtWidgets import QApplication
+    QApplication.instance() or QApplication([])
+    return lh.LetterboxHide(run, probe=_Probe(ratios), start=False)
+
+
+def test_controller_hides_after_two_signals_and_shows_on_first_miss(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "LOCAL_CONFIG_PATH", tmp_path / "c.json")
+    c = _controller([0.9, 0.9, 0.9, 0.2])
+    seen = []
+    for _ in range(5):
+        c.tick()
+        seen.append(lh.hidden())
+    # 첫 tick은 읽기만 걸고, 다음 tick부터 결과 반영(0.9, 0.9 → 숨김, 0.9 유지, 0.2 → 바로 보임)
+    assert seen == [False, False, True, True, False]
+
+
+def test_setting_off_or_not_running_never_hides_and_releases_camera(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "LOCAL_CONFIG_PATH", tmp_path / "c.json")
+    config.save_general_flag(lh.SETTING, False)
+    c = _controller([0.9] * 5)
+    for _ in range(4):
+        c.tick()
+    assert not lh.hidden()
+    config.save_general_flag(lh.SETTING, True)
+    running = [True]
+    c = _controller([0.9] * 5, run=lambda: running[0])
+    for _ in range(3):
+        c.tick()
+    assert lh.hidden()
+    running[0] = False  # 게임이 뒤로·일시정지·세 기능 끔 → 바로 보임, 카메라 놓기
+    c.tick()
+    assert not lh.hidden() and c._probe.released == 1
+
+
+def _set_creator(monkeypatch, w, on=True):
+    user = ({'id': feature_access.CREATOR_DISCORD_ID, 'tier': 'creator', 'name': 'c'} if on
+            else {'id': '1', 'tier': 'user', 'name': 'u'})
+    monkeypatch.setattr(config, 'load_discord_user', lambda: user)
+    w.settings_tab._refresh_diag()
+
+
+def test_runs_only_for_creator_with_a_feature_on_and_game_front(window, monkeypatch):
+    w, app = window
+    monkeypatch.setattr(w._watcher, 'is_game_active', lambda: True)
+    w.dorcha_tab.enable.setChecked(True)
+    _set_creator(monkeypatch, w, False)
+    assert not w._letterbox_should_run()  # 비제작자: 동작 없음
+    assert w.settings_tab.letterbox_hide.isHidden()  # 체크도 안 보임
+    _set_creator(monkeypatch, w)
+    assert w._letterbox_should_run() and not w.settings_tab.letterbox_hide.isHidden()
+    assert w.settings_tab.letterbox_hide.isChecked()  # 기본 켬
+    from mabinogi_addon.ui import screen_edit
+    monkeypatch.setattr(screen_edit, 'active', lambda: True)
+    assert not w._letterbox_should_run()  # 화면 편집 중엔 판정 안 함(견본 그대로)
+    monkeypatch.setattr(screen_edit, 'active', lambda: False)
+    monkeypatch.setattr(w._watcher, 'is_game_active', lambda: False)
+    assert not w._letterbox_should_run()  # 게임이 뒤
+
+
+def test_hidden_takes_game_behind_path_and_stops_reading(window, monkeypatch):
+    """숨김 동안 세 탭은 '게임이 뒤'와 같게 — 오버레이 숨김, 캡처·판독 없음, 체력바 화면 경고 초기화."""
+    w, app = window
+    monkeypatch.setattr(w._watcher, 'is_game_active', lambda: True)
+    monkeypatch.setattr(w._watcher, 'is_self_active', lambda: False)
+    stat, skill, dorcha = w.stat_bars_tab, w.skillbar_tab, w.dorcha_tab
+    assert stat._active() and skill._active() and dorcha._active()
+    lh._set_hidden(True)
+    assert not stat._active() and not skill._active() and not dorcha._active()
+    grabs = []
+    stat._region = {"x": 0, "y": 0, "w": 100, "h": 20}
+    monkeypatch.setattr(stat, '_grab_rect', lambda *a: grabs.append(a))
+    resets = []
+    monkeypatch.setattr(stat, '_reset_visual_alerts', lambda: resets.append(1))
+    stat._tick()
+    assert grabs == [] and resets  # 체력바 판독 없음·화면 경고 초기화
+    hides = []
+    monkeypatch.setattr(dorcha, '_hide', lambda: hides.append(1))
+    dorcha._tick()
+    assert hides  # 도르카(투아림 칸 포함) 숨김·판독 없음
+    requests = []
+    capture = skill._capture()
+    monkeypatch.setattr(capture, 'set_request', lambda *a, **k: requests.append(a))
+    skill._anchor = skill._anchor or object()
+    skill._tick()
+    assert requests == []  # 단축바 조각 캡처 없음
+    for ov in skill._overlays.values():
+        assert not ov.isVisible()

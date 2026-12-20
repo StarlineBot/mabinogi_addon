@@ -78,7 +78,8 @@
     "tests/test_grid_all_overlays.py",
     "tests/test_dorcha_overlay.py",
     "tests/test_cooking.py",
-    "tests/test_overlay_unlocked.py"
+    "tests/test_overlay_unlocked.py",
+    "tests/test_letterbox_hide.py"
   ],
   "coverage": {
     "src/mabinogi_addon/character/affinity.py": {
@@ -291,9 +292,10 @@
         "tests/test_tracker_side_scroll.py",
         "tests/test_center_alert_defaults.py",
         "tests/test_screen_edit.py",
-        "tests/test_tray_status.py"
+        "tests/test_tray_status.py",
+        "tests/test_letterbox_hide.py"
       ],
-      "reason": "탭 → 펫 연결(quest_handler·memory_handler·companion_check) · 제작자 전용 에린 알람·에린 시각 표시·보정(alarm-spec 6절, 12-12) · 에린 알람 모두 공개(12-12) · 붕괴의 파동 쿨다운 알림(제작자 전용, 12-16) — 새로 걸린 순간부터 셈·보정·미리 알림·소리 파일 없으면 조용히·비제작자 탭·탐지 없음 · 쿨다운 알림 12-17 개편 — 디버프 트래커 안(제작자 전용): 항목별 쿨다운 추적·공용 목록/경고 창·0.74.0 설정 옮기기·공용 소리 '쿨다운 알림.mp3'·보스 패턴 알림 탭 없앰 · 파티원 빠짐 알림 12-17(제작자 전용) — 버프 트래커 안: 파티 목록 체크 표시로 줄 찾기·줄마다 버프 아이콘(전장/비바체 한 칸·행진곡)·있던 버프 2회 연속 없으면 가운데 경고·소리 '파티 버프 알림.mp3'(없으면 조용히) · 편의기능 '알바' 탭(알람 뒤, 제작자 전용, 12-18) · 투아림 100%(한 바퀴 한 번)면 도는 쿨다운을 바로 가능으로(12-18) · 편의기능 알람 늘 마지막·이름 알바도우미(12-19) · 알바도우미 모두 공개(12-19) · 수호의 축복(버프) 쿨다운 — 붕괴와 같은 목록·경고 창·초기화(제작자 전용, 12-19) · 트래커 오른쪽 설정 칸만 스크롤('＋ 추가' 늘 보임)·숫자 칸은 클릭한 뒤에만 휠(앱 전체, 12-19 0.75.0 후보 반려) · 화면 편집 모드 2부(제작자 전용, 12-19) — 홈 옆 '화면 편집'·트레이 메뉴, 막·격자·패널로 오버레이 견본 한곳에서 옮기기, 편집 중 판독·알림 멈춤 · 화면 편집 QA 반려(12-19) — 게임 창 없이도 켠 기능 견본 보이기·탭 잠금 버튼 모양 유지·게임 모니터 기본 자리·막 클릭 뒤 견본 앞으로"
+      "reason": "탭 → 펫 연결(quest_handler·memory_handler·companion_check) · 제작자 전용 에린 알람·에린 시각 표시·보정(alarm-spec 6절, 12-12) · 에린 알람 모두 공개(12-12) · 붕괴의 파동 쿨다운 알림(제작자 전용, 12-16) — 새로 걸린 순간부터 셈·보정·미리 알림·소리 파일 없으면 조용히·비제작자 탭·탐지 없음 · 쿨다운 알림 12-17 개편 — 디버프 트래커 안(제작자 전용): 항목별 쿨다운 추적·공용 목록/경고 창·0.74.0 설정 옮기기·공용 소리 '쿨다운 알림.mp3'·보스 패턴 알림 탭 없앰 · 파티원 빠짐 알림 12-17(제작자 전용) — 버프 트래커 안: 파티 목록 체크 표시로 줄 찾기·줄마다 버프 아이콘(전장/비바체 한 칸·행진곡)·있던 버프 2회 연속 없으면 가운데 경고·소리 '파티 버프 알림.mp3'(없으면 조용히) · 편의기능 '알바' 탭(알람 뒤, 제작자 전용, 12-18) · 투아림 100%(한 바퀴 한 번)면 도는 쿨다운을 바로 가능으로(12-18) · 편의기능 알람 늘 마지막·이름 알바도우미(12-19) · 알바도우미 모두 공개(12-19) · 수호의 축복(버프) 쿨다운 — 붕괴와 같은 목록·경고 창·초기화(제작자 전용, 12-19) · 트래커 오른쪽 설정 칸만 스크롤('＋ 추가' 늘 보임)·숫자 칸은 클릭한 뒤에만 휠(앱 전체, 12-19 0.75.0 후보 반려) · 화면 편집 모드 2부(제작자 전용, 12-19) — 홈 옆 '화면 편집'·트레이 메뉴, 막·격자·패널로 오버레이 견본 한곳에서 옮기기, 편집 중 판독·알림 멈춤 · 화면 편집 QA 반려(12-19) — 게임 창 없이도 켠 기능 견본 보이기·탭 잠금 버튼 모양 유지·게임 모니터 기본 자리·막 클릭 뒤 견본 앞으로 · 대화·컷신 중 단축바·체력바·도르카 숨기기(letterbox-hide-spec, 12-20 제작자 전용 먼저)"
     },
     "src/mabinogi_addon/assets/characters/다래/lines.json": {
       "tests": [
@@ -923,9 +925,10 @@
     },
     "src/mabinogi_addon/ui/dorcha_tab.py": {
       "tests": [
-        "tests/test_screen_edit.py"
+        "tests/test_screen_edit.py",
+        "tests/test_letterbox_hide.py"
       ],
-      "reason": "화면 편집 모드 2부(제작자 전용, 12-19) — 홈 옆 '화면 편집'·트레이 메뉴, 막·격자·패널로 오버레이 견본 한곳에서 옮기기, 편집 중 판독·알림 멈춤 · 화면 편집 QA 반려(12-19) — 게임 창 없이도 켠 기능 견본 보이기·탭 잠금 버튼 모양 유지·게임 모니터 기본 자리·막 클릭 뒤 견본 앞으로 · 화면 편집 QA 반려(12-19 2차) — 견본이 틱에 숨지 않게(도르카·다음 패턴), 띄우기 끈 알바·알람도 견본, 주기 raise 없앰"
+      "reason": "화면 편집 모드 2부(제작자 전용, 12-19) — 홈 옆 '화면 편집'·트레이 메뉴, 막·격자·패널로 오버레이 견본 한곳에서 옮기기, 편집 중 판독·알림 멈춤 · 화면 편집 QA 반려(12-19) — 게임 창 없이도 켠 기능 견본 보이기·탭 잠금 버튼 모양 유지·게임 모니터 기본 자리·막 클릭 뒤 견본 앞으로 · 화면 편집 QA 반려(12-19 2차) — 견본이 틱에 숨지 않게(도르카·다음 패턴), 띄우기 끈 알바·알람도 견본, 주기 raise 없앰 · 대화·컷신 중 단축바·체력바·도르카 숨기기(letterbox-hide-spec, 12-20 제작자 전용 먼저)"
     },
     "src/mabinogi_addon/ui/grid.py": {
       "tests": [
@@ -961,15 +964,17 @@
     },
     "src/mabinogi_addon/ui/skillbar_tab.py": {
       "tests": [
-        "tests/test_screen_edit.py"
+        "tests/test_screen_edit.py",
+        "tests/test_letterbox_hide.py"
       ],
-      "reason": "화면 편집 모드 2부(제작자 전용, 12-19) — 홈 옆 '화면 편집'·트레이 메뉴, 막·격자·패널로 오버레이 견본 한곳에서 옮기기, 편집 중 판독·알림 멈춤"
+      "reason": "화면 편집 모드 2부(제작자 전용, 12-19) — 홈 옆 '화면 편집'·트레이 메뉴, 막·격자·패널로 오버레이 견본 한곳에서 옮기기, 편집 중 판독·알림 멈춤 · 대화·컷신 중 단축바·체력바·도르카 숨기기(letterbox-hide-spec, 12-20 제작자 전용 먼저)"
     },
     "src/mabinogi_addon/ui/stat_bars_tab.py": {
       "tests": [
-        "tests/test_screen_edit.py"
+        "tests/test_screen_edit.py",
+        "tests/test_letterbox_hide.py"
       ],
-      "reason": "화면 편집 모드 2부(제작자 전용, 12-19) — 홈 옆 '화면 편집'·트레이 메뉴, 막·격자·패널로 오버레이 견본 한곳에서 옮기기, 편집 중 판독·알림 멈춤 · 화면 편집 QA 반려(12-19) — 게임 창 없이도 켠 기능 견본 보이기·탭 잠금 버튼 모양 유지·게임 모니터 기본 자리·막 클릭 뒤 견본 앞으로"
+      "reason": "화면 편집 모드 2부(제작자 전용, 12-19) — 홈 옆 '화면 편집'·트레이 메뉴, 막·격자·패널로 오버레이 견본 한곳에서 옮기기, 편집 중 판독·알림 멈춤 · 화면 편집 QA 반려(12-19) — 게임 창 없이도 켠 기능 견본 보이기·탭 잠금 버튼 모양 유지·게임 모니터 기본 자리·막 클릭 뒤 견본 앞으로 · 대화·컷신 중 단축바·체력바·도르카 숨기기(letterbox-hide-spec, 12-20 제작자 전용 먼저)"
     },
     "src/mabinogi_addon/ui/cooking_tab.py": {
       "tests": [
@@ -985,9 +990,10 @@
     },
     "src/mabinogi_addon/ui/settings_tab.py": {
       "tests": [
-        "tests/test_screen_edit.py"
+        "tests/test_screen_edit.py",
+        "tests/test_letterbox_hide.py"
       ],
-      "reason": "화면 편집 패널 격자 크기·'체크한 창 기본 자리로'(QA 반려 12-19) — 설정 격자 크기와 서로 맞춤"
+      "reason": "화면 편집 패널 격자 크기·'체크한 창 기본 자리로'(QA 반려 12-19) — 설정 격자 크기와 서로 맞춤 · 대화·컷신 중 단축바·체력바·도르카 숨기기(letterbox-hide-spec, 12-20 제작자 전용 먼저)"
     },
     "src/mabinogi_addon/ui/dorcha_overlay.py": {
       "tests": [
@@ -1070,6 +1076,18 @@
         "tests/test_overlay_unlocked.py"
       ],
       "reason": "잠금 풀림 모양 통일(QA 반려 12-20 보강, 사용자 '통일된 느낌') — 공용 overlay_unlocked: 창 전체 옅은 바탕·민트 점선·SizeAll"
+    },
+    "src/mabinogi_addon/ui/letterbox_hide.py": {
+      "tests": [
+        "tests/test_letterbox_hide.py"
+      ],
+      "reason": "대화·컷신 중 단축바·체력바·도르카 숨기기(letterbox-hide-spec, 12-20 제작자 전용 먼저)"
+    },
+    "src/mabinogi_addon/ui/cooking_autofind.py": {
+      "tests": [
+        "tests/test_letterbox_hide.py"
+      ],
+      "reason": "대화·컷신 중 단축바·체력바·도르카 숨기기(letterbox-hide-spec, 12-20 제작자 전용 먼저)"
     }
   }
 }

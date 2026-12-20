@@ -517,6 +517,9 @@ class MainWindow(QMainWindow):
         cv.addWidget(self._build_status_bar())  # 탭 위 최상단: 재생/일시정지 + 상태
         self.settings_tab.login_changed.connect(self._refresh_screen_edit_access)  # 화면 편집: 로그인 바뀌면 버튼·메뉴·목록 다시(지금은 모두 공개)
         self._refresh_screen_edit_access()
+        # 대화·컷신 중 단축바·체력바·도르카 숨기기(docs/letterbox-hide-spec.md, 제작자 전용 먼저)
+        from .letterbox_hide import LetterboxHide
+        self.letterbox = LetterboxHide(self._letterbox_should_run, parent=self)
         # 첫 사용 안내 v3(docs/first-use-v3-spec.md 2절): 1 시작 · 2 쓸 기능 켜기 · 3 준비 끝 — 영역 지정 단계 없음
         from .first_use import FirstUseGuide
         from ..system.window_watcher import list_windows
@@ -2750,6 +2753,16 @@ class MainWindow(QMainWindow):
 
     # ---- 오버레이 일시정지(사냥 안 할 때 잠깐 끄기) ----
     # ---- 화면 편집(docs/screen-edit-mode-spec.md 2부, 0.75.0 모두 공개) ----
+    def _letterbox_should_run(self) -> bool:
+        """대화·컷신 숨기기 판정 조건: 제작자 + 세 기능 중 하나 켬 + 게임 앞 + 일시정지·화면 편집·종료 아님."""
+        from .. import feature_access, setup_state
+        from . import screen_edit
+        if self._closing or self._paused or screen_edit.active() or not feature_access.is_creator():
+            return False
+        features = (setup_state.enabled("skillbar") or self.stat_bars_tab.any_shown()
+                    or self.dorcha_tab.enable.isChecked())
+        return features and self._watcher.is_game_active()
+
     def screen_edit_allowed(self) -> bool:
         return True  # 0.75.0 모두에게 공개(사용자 결정 12-20). 목록 안 제작자 전용 대상은 Target.allowed가 따로 가린다
 
@@ -3194,6 +3207,7 @@ class MainWindow(QMainWindow):
         self.craft_tab.shutdown()
         self.music_buff_tab.shutdown()
         self.cooking_tab.shutdown()
+        self.letterbox.shutdown()
         self.cursor_fx.shutdown()
         self.harp_tab.shutdown()
         self.alarm_tab.shutdown()
