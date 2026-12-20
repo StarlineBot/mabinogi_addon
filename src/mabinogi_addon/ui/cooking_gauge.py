@@ -12,6 +12,7 @@ from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QWidget
 
 from .. import cooking, paths
+from . import overlay_unlocked
 
 # 재료 색(목록 색 점과 같은 순서). 게임 바 위에서도 잘 보이는 밝은 색
 COLORS = ("#EBC351", "#E3665C", "#3FC28E", "#5BA4EC", "#B381E3", "#EE9A50", "#7CD3DB")
@@ -125,7 +126,7 @@ class CookingBarOverlay(QWidget):
             grid.owner_locked(self)
         self._locked = locked
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, locked)
-        self.setCursor(Qt.CursorShape.ArrowCursor if locked else Qt.CursorShape.SizeAllCursor)  # 다른 오버레이와 같게(QA 반려 12-20)
+        overlay_unlocked.apply_cursor(self, locked)
         from ..system.clickthrough import set_click_through
         set_click_through(self, locked)
         self.update()
@@ -172,8 +173,8 @@ class CookingBarOverlay(QWidget):
         top = self.height() - bh
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
-        if not self._locked:  # 잠금 풀림: 창 전체를 옅게 칠해 어디를 잡아도 끌리게(투명 픽셀은 Windows가 클릭 통과 — QA 반려 12-20)
-            p.fillRect(self.rect(), QColor(0, 0, 0, 120))
+        if not self._locked:
+            overlay_unlocked.paint_back(p, self.rect())
         bar = QRectF(0, top, bw, bh)
         inner = bar.adjusted(1, 1, -1, -1)
         # 바(테두리·바탕·재료 칸)만 불투명도 — 게임 게이지가 차는 게 비쳐 보이게(사용자 11-24). 경계 점선은 늘 100%.
@@ -200,8 +201,6 @@ class CookingBarOverlay(QWidget):
             for b in cooking.boundaries(self._dish.recipe):
                 x = round(inner.left() + inner.width() * b)
                 p.drawLine(QPoint(x, 0), QPoint(x, self.height() - 1))
-        if not self._locked:  # 잠금 해제 중엔 '끌 수 있음' 옅은 테두리(다른 오버레이와 같음)
-            p.setPen(QPen(QColor(0, 209, 167), 1, Qt.PenStyle.DashLine))
-            p.setBrush(Qt.BrushStyle.NoBrush)
-            p.drawRect(self.rect().adjusted(0, 0, -1, -1))
+        if not self._locked:
+            overlay_unlocked.paint_border(p, self.rect())
         p.end()

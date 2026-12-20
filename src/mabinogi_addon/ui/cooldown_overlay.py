@@ -16,6 +16,7 @@ from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QWidget
 
 from .. import perf_meter
+from . import overlay_unlocked
 
 _log = logging.getLogger(__name__)
 MINT = QColor(0, 209, 167)
@@ -94,7 +95,7 @@ class CooldownOverlay(QWidget):
             from . import grid as _grid
             _grid.owner_locked(self)
         self._locked = bool(locked)
-        self.setCursor(Qt.CursorShape.ArrowCursor if locked else Qt.CursorShape.SizeAllCursor)
+        overlay_unlocked.apply_cursor(self, locked)
         from ..system.clickthrough import set_click_through
         set_click_through(self, self._locked)
         self._relayout()
@@ -216,9 +217,7 @@ class CooldownOverlay(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         if not self._locked:
-            p.fillRect(self.rect().adjusted(0, 0, -1, -1), QColor(0, 0, 0, 120))
-            p.setPen(MINT)
-            p.drawRect(self.rect().adjusted(0, 0, -1, -1))
+            overlay_unlocked.paint_back(p, self.rect())
             f = QFont()
             f.setPixelSize(10)
             p.setFont(f)
@@ -242,6 +241,8 @@ class CooldownOverlay(QWidget):
                 p.setBrush(Qt.BrushStyle.NoBrush)
                 p.setPen(QPen(MINT, BORDER))
                 p.drawRect(rect.adjusted(1, 1, -2, -2))
+        if not self._locked:
+            overlay_unlocked.paint_border(p, self.rect())
         p.end()
 
     # ---- 드래그(격자 맞춤 공용) ----

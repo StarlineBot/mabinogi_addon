@@ -77,7 +77,8 @@
     "tests/test_tray_status.py",
     "tests/test_grid_all_overlays.py",
     "tests/test_dorcha_overlay.py",
-    "tests/test_cooking.py"
+    "tests/test_cooking.py",
+    "tests/test_overlay_unlocked.py"
   ],
   "coverage": {
     "src/mabinogi_addon/character/affinity.py": {
@@ -758,9 +759,10 @@
       "tests": [
         "tests/test_debuff_cooldown.py",
         "tests/test_overlay_capture.py",
-        "tests/test_buff_cooldown.py"
+        "tests/test_buff_cooldown.py",
+        "tests/test_overlay_unlocked.py"
       ],
-      "reason": "쿨다운 알림 12-17 개편 — 디버프 트래커 안(제작자 전용): 항목별 쿨다운 추적·공용 목록/경고 창·0.74.0 설정 옮기기·공용 소리 '쿨다운 알림.mp3'·보스 패턴 알림 탭 없앰 · 제목 '쿨다운 추적'(12-19 사용자)"
+      "reason": "쿨다운 알림 12-17 개편 — 디버프 트래커 안(제작자 전용): 항목별 쿨다운 추적·공용 목록/경고 창·0.74.0 설정 옮기기·공용 소리 '쿨다운 알림.mp3'·보스 패턴 알림 탭 없앰 · 제목 '쿨다운 추적'(12-19 사용자) · 잠금 풀림 모양 통일(QA 반려 12-20 보강, 사용자 '통일된 느낌') — 공용 overlay_unlocked: 창 전체 옅은 바탕·민트 점선·SizeAll"
     },
     "src/mabinogi_addon/detect/party_buffs.py": {
       "tests": [
@@ -940,9 +942,10 @@
     },
     "src/mabinogi_addon/ui/pattern_overlay.py": {
       "tests": [
-        "tests/test_screen_edit.py"
+        "tests/test_screen_edit.py",
+        "tests/test_overlay_unlocked.py"
       ],
-      "reason": "화면 편집 모드 2부(제작자 전용, 12-19) — 홈 옆 '화면 편집'·트레이 메뉴, 막·격자·패널로 오버레이 견본 한곳에서 옮기기, 편집 중 판독·알림 멈춤"
+      "reason": "화면 편집 모드 2부(제작자 전용, 12-19) — 홈 옆 '화면 편집'·트레이 메뉴, 막·격자·패널로 오버레이 견본 한곳에서 옮기기, 편집 중 판독·알림 멈춤 · 잠금 풀림 모양 통일(QA 반려 12-20 보강, 사용자 '통일된 느낌') — 공용 overlay_unlocked: 창 전체 옅은 바탕·민트 점선·SizeAll"
     },
     "src/mabinogi_addon/ui/screen_edit.py": {
       "tests": [
@@ -989,16 +992,84 @@
     "src/mabinogi_addon/ui/dorcha_overlay.py": {
       "tests": [
         "tests/test_screen_edit.py",
-        "tests/test_dorcha_overlay.py"
+        "tests/test_dorcha_overlay.py",
+        "tests/test_overlay_unlocked.py"
       ],
-      "reason": "화면 편집 QA 반려(12-20 3차) — 도르카·요리 게이지 잠금 풀면 창 어디를 잡아도 끌림(SizeAll·옅은 바탕), FPS 견본은 켠 항목·꽉 찬 값"
+      "reason": "화면 편집 QA 반려(12-20 3차) — 도르카·요리 게이지 잠금 풀면 창 어디를 잡아도 끌림(SizeAll·옅은 바탕), FPS 견본은 켠 항목·꽉 찬 값 · 잠금 풀림 모양 통일(QA 반려 12-20 보강, 사용자 '통일된 느낌') — 공용 overlay_unlocked: 창 전체 옅은 바탕·민트 점선·SizeAll"
     },
     "src/mabinogi_addon/ui/cooking_gauge.py": {
       "tests": [
         "tests/test_screen_edit.py",
-        "tests/test_cooking.py"
+        "tests/test_cooking.py",
+        "tests/test_overlay_unlocked.py"
       ],
-      "reason": "화면 편집 QA 반려(12-20 3차) — 도르카·요리 게이지 잠금 풀면 창 어디를 잡아도 끌림(SizeAll·옅은 바탕), FPS 견본은 켠 항목·꽉 찬 값"
+      "reason": "화면 편집 QA 반려(12-20 3차) — 도르카·요리 게이지 잠금 풀면 창 어디를 잡아도 끌림(SizeAll·옅은 바탕), FPS 견본은 켠 항목·꽉 찬 값 · 잠금 풀림 모양 통일(QA 반려 12-20 보강, 사용자 '통일된 느낌') — 공용 overlay_unlocked: 창 전체 옅은 바탕·민트 점선·SizeAll"
+    },
+    "src/mabinogi_addon/ui/overlay_unlocked.py": {
+      "tests": [
+        "tests/test_overlay_unlocked.py"
+      ],
+      "reason": "잠금 풀림 모양 통일(QA 반려 12-20 보강, 사용자 '통일된 느낌') — 공용 overlay_unlocked: 창 전체 옅은 바탕·민트 점선·SizeAll"
+    },
+    "src/mabinogi_addon/ui/alarm_overlay.py": {
+      "tests": [
+        "tests/test_overlay_unlocked.py"
+      ],
+      "reason": "잠금 풀림 모양 통일(QA 반려 12-20 보강, 사용자 '통일된 느낌') — 공용 overlay_unlocked: 창 전체 옅은 바탕·민트 점선·SizeAll"
+    },
+    "src/mabinogi_addon/ui/boss_bar_overlay.py": {
+      "tests": [
+        "tests/test_overlay_unlocked.py"
+      ],
+      "reason": "잠금 풀림 모양 통일(QA 반려 12-20 보강, 사용자 '통일된 느낌') — 공용 overlay_unlocked: 창 전체 옅은 바탕·민트 점선·SizeAll"
+    },
+    "src/mabinogi_addon/ui/cooldown_overlay.py": {
+      "tests": [
+        "tests/test_overlay_unlocked.py"
+      ],
+      "reason": "잠금 풀림 모양 통일(QA 반려 12-20 보강, 사용자 '통일된 느낌') — 공용 overlay_unlocked: 창 전체 옅은 바탕·민트 점선·SizeAll"
+    },
+    "src/mabinogi_addon/ui/frame_overlay.py": {
+      "tests": [
+        "tests/test_overlay_unlocked.py"
+      ],
+      "reason": "잠금 풀림 모양 통일(QA 반려 12-20 보강, 사용자 '통일된 느낌') — 공용 overlay_unlocked: 창 전체 옅은 바탕·민트 점선·SizeAll"
+    },
+    "src/mabinogi_addon/ui/memo_overlay.py": {
+      "tests": [
+        "tests/test_overlay_unlocked.py"
+      ],
+      "reason": "잠금 풀림 모양 통일(QA 반려 12-20 보강, 사용자 '통일된 느낌') — 공용 overlay_unlocked: 창 전체 옅은 바탕·민트 점선·SizeAll"
+    },
+    "src/mabinogi_addon/ui/mirror_overlay.py": {
+      "tests": [
+        "tests/test_overlay_unlocked.py"
+      ],
+      "reason": "잠금 풀림 모양 통일(QA 반려 12-20 보강, 사용자 '통일된 느낌') — 공용 overlay_unlocked: 창 전체 옅은 바탕·민트 점선·SizeAll"
+    },
+    "src/mabinogi_addon/ui/overlay.py": {
+      "tests": [
+        "tests/test_overlay_unlocked.py"
+      ],
+      "reason": "잠금 풀림 모양 통일(QA 반려 12-20 보강, 사용자 '통일된 느낌') — 공용 overlay_unlocked: 창 전체 옅은 바탕·민트 점선·SizeAll"
+    },
+    "src/mabinogi_addon/ui/skillbar_mirror.py": {
+      "tests": [
+        "tests/test_overlay_unlocked.py"
+      ],
+      "reason": "잠금 풀림 모양 통일(QA 반려 12-20 보강, 사용자 '통일된 느낌') — 공용 overlay_unlocked: 창 전체 옅은 바탕·민트 점선·SizeAll"
+    },
+    "src/mabinogi_addon/ui/stat_overlay.py": {
+      "tests": [
+        "tests/test_overlay_unlocked.py"
+      ],
+      "reason": "잠금 풀림 모양 통일(QA 반려 12-20 보강, 사용자 '통일된 느낌') — 공용 overlay_unlocked: 창 전체 옅은 바탕·민트 점선·SizeAll"
+    },
+    "src/mabinogi_addon/ui/upcoming_overlay.py": {
+      "tests": [
+        "tests/test_overlay_unlocked.py"
+      ],
+      "reason": "잠금 풀림 모양 통일(QA 반려 12-20 보강, 사용자 '통일된 느낌') — 공용 overlay_unlocked: 창 전체 옅은 바탕·민트 점선·SizeAll"
     }
   }
 }

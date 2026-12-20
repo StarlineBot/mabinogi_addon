@@ -17,6 +17,7 @@ from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QWidget
 
 from ..duration import format_duration
+from . import overlay_unlocked
 
 # 남은 시간이 이 값 미만이면 숫자를 빨갛게(임박 경고). 점멸 대신 색으로 알린다.
 WARN_SEC = 60.0
@@ -106,6 +107,7 @@ class BuffOverlay(QWidget):
             from . import grid as _grid
             _grid.owner_locked(self)
         self._locked = locked
+        overlay_unlocked.apply_cursor(self, locked)
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, locked)
         from ..system.clickthrough import set_click_through
 
@@ -198,6 +200,8 @@ class BuffOverlay(QWidget):
         icon, gap, text_h = self._metrics()
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, False)
+        if not self._locked:
+            overlay_unlocked.paint_back(painter, self.rect())
 
         font = QFont()
         font.setPixelSize(max(9, int(text_h * 0.8)))
@@ -225,14 +229,15 @@ class BuffOverlay(QWidget):
                 # 1분 미만(warn)이면 빨강, 아니면 흰색
                 self._draw_text(painter, rect, item.duration_text, warn=item.warn)
             x += icon + gap
+        if not self._locked:
+            overlay_unlocked.paint_border(painter, self.rect())
         painter.end()
 
     def _paint_placeholder(self) -> None:
         """고정 해제 + 비어있을 때 드래그용 안내 박스."""
         painter = QPainter(self)
-        painter.fillRect(self.rect(), QColor(0, 0, 0, 120))
-        painter.setPen(QColor(0, 209, 167))
-        painter.drawRect(self.rect().adjusted(0, 0, -1, -1))
+        overlay_unlocked.paint_back(painter, self.rect())
+        overlay_unlocked.paint_border(painter, self.rect())
         painter.setPen(QColor(255, 255, 255))
         painter.drawText(
             self.rect(),

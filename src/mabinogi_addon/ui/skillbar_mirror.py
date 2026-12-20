@@ -20,6 +20,7 @@ import numpy as np
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QImage, QPainter, QPixmap
 from PySide6.QtWidgets import QWidget
+from . import overlay_unlocked
 
 # 고정 격자(앵커=첫 아이콘 좌상단 기준, 단위 px @100% 배율)
 ICON = 40
@@ -137,6 +138,7 @@ class ChunkOverlay(QWidget):
             from . import grid as _grid
             _grid.owner_locked(self)
         self._locked = locked
+        overlay_unlocked.apply_cursor(self, locked)
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, locked)
         from ..system.clickthrough import set_click_through
 
@@ -203,6 +205,8 @@ class ChunkOverlay(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, False)
         isz = round(ICON * s)
+        if not self._locked:
+            overlay_unlocked.paint_back(painter, self.rect())
         for i, pm in enumerate(self._cells):
             x = round(i * IPITCH * s)
             if self._hidden[i]:
@@ -230,11 +234,7 @@ class ChunkOverlay(QWidget):
             painter.drawPixmap(x, 0, scaled)
         # 고정 해제 시 옅은 테두리(드래그 가능 안내)
         if not self._locked:
-            from PySide6.QtGui import QColor, QPen
-
-            painter.setPen(QPen(QColor(0, 209, 167), 1, Qt.PenStyle.DashLine))
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.drawRect(self.rect().adjusted(0, 0, -1, -1))
+            overlay_unlocked.paint_border(painter, self.rect())
         painter.end()
 
 

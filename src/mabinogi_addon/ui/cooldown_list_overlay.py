@@ -14,6 +14,7 @@ from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen, QPixmap
 from .. import perf_meter
 from . import overlay_capture
 from .pattern_overlay import _HEADER_H, _HINT, PatternWarningOverlay
+from . import overlay_unlocked
 
 _PAD_X, _PAD_Y, _GAP, _ROW_GAP = 10, 6, 8, 4
 TITLE = '쿨다운 추적'
@@ -129,13 +130,12 @@ class CooldownListOverlay(PatternWarningOverlay):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         band = self.rect().adjusted(0, header, 0, 0)
+        if not self._locked:
+            overlay_unlocked.paint_back(p, self.rect())
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QColor(20, 16, 24, 190))
         p.drawRoundedRect(band, 6, 6)
         if not self._locked:
-            p.setPen(QColor(0, 209, 167))
-            p.setBrush(Qt.BrushStyle.NoBrush)
-            p.drawRoundedRect(band, 6, 6)
             hint = QFont()
             hint.setPixelSize(11)
             p.setFont(hint)
@@ -175,4 +175,6 @@ class CooldownListOverlay(PatternWarningOverlay):
             p.drawText(QRect(self.width() - _PAD_X - time_w, y, time_w, row_h),
                        int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight), text)
             y += row_h + _ROW_GAP
+        if not self._locked:
+            overlay_unlocked.paint_border(p, self.rect())
         p.end()

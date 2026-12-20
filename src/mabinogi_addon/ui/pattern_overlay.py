@@ -25,6 +25,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QWidget
 from . import overlay_capture
+from . import overlay_unlocked
 
 # 글씨 = 화면높이 / FONT_DIV (크면 작아짐), 최소 FONT_MIN.
 _FONT_DIV = 28
@@ -98,9 +99,7 @@ class PatternWarningOverlay(QWidget):
             from . import grid as _grid
             _grid.owner_locked(self)
         self._locked = locked
-        self.setCursor(
-            Qt.CursorShape.ArrowCursor if locked else Qt.CursorShape.SizeAllCursor
-        )
+        overlay_unlocked.apply_cursor(self, locked)
         from ..system.clickthrough import set_click_through
 
         set_click_through(self, locked)
@@ -184,6 +183,8 @@ class PatternWarningOverlay(QWidget):
         font.setBold(self._bold)
         fm = QFontMetrics(font)
         header = 0 if self._locked else _HEADER_H
+        if not self._locked:
+            overlay_unlocked.paint_back(p, self.rect())
 
         # 가독성 배경 띠(은은한 어두운 반투명)
         band = self.rect().adjusted(0, header, 0, 0)
@@ -192,10 +193,7 @@ class PatternWarningOverlay(QWidget):
         p.drawRoundedRect(band, 10, 10)
 
         if not self._locked:
-            # 이동 안내 + 드래그 가능 테두리(해제 상태)
-            p.setPen(QColor(0, 209, 167))
-            p.setBrush(Qt.BrushStyle.NoBrush)
-            p.drawRoundedRect(band, 10, 10)
+            # 이동 안내(테두리는 끝에 공용 점선)
             hint_font = QFont()
             hint_font.setPixelSize(11)
             p.setFont(hint_font)
@@ -217,4 +215,6 @@ class PatternWarningOverlay(QWidget):
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QColor(self._text_color))
         p.drawPath(path)
+        if not self._locked:
+            overlay_unlocked.paint_border(p, self.rect())
         p.end()

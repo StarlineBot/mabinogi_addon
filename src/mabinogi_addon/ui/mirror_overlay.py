@@ -15,6 +15,7 @@ import logging
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QWidget
+from . import overlay_unlocked
 
 _log = logging.getLogger("mabinogi_addon.mirror")
 
@@ -154,9 +155,7 @@ class MirrorOverlay(QWidget):
             from . import grid as _grid
             _grid.owner_locked(self)
         self._locked = locked
-        self.setCursor(
-            Qt.CursorShape.ArrowCursor if locked else Qt.CursorShape.SizeAllCursor
-        )
+        overlay_unlocked.apply_cursor(self, locked)
         # 다른 오버레이와 동일: Qt 레벨 마우스 투과도 함께 토글(해제=받음, 고정=통과).
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, locked)
         from ..system.clickthrough import set_click_through
@@ -247,12 +246,12 @@ class MirrorOverlay(QWidget):
             )
             painter.end()
             return
+        if not self._locked:
+            overlay_unlocked.paint_back(painter, self.rect())
         if self._pix is not None:
             painter.drawPixmap(self.rect(), self._pix)
-        else:
+        elif self._locked:
             painter.fillRect(self.rect(), QColor(0, 0, 0, 120))
         if not self._locked:
-            # 해제 상태: 이동 가능 표시 테두리
-            painter.setPen(QPen(QColor(0, 209, 167), 2))
-            painter.drawRect(self.rect().adjusted(0, 0, -1, -1))
+            overlay_unlocked.paint_border(painter, self.rect())
         painter.end()

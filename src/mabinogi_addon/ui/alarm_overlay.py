@@ -9,6 +9,7 @@ from __future__ import annotations
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QGuiApplication, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QWidget
+from . import overlay_unlocked
 
 _HEADER_H = 20
 _PAD_X = 14
@@ -95,7 +96,7 @@ class AlarmListOverlay(QWidget):
             from . import grid as _grid
             _grid.owner_locked(self)
         self._locked = locked
-        self.setCursor(Qt.CursorShape.ArrowCursor if locked else Qt.CursorShape.SizeAllCursor)
+        overlay_unlocked.apply_cursor(self, locked)
         from ..system.clickthrough import set_click_through
         set_click_through(self, locked)
         self._relayout()
@@ -133,13 +134,7 @@ class AlarmListOverlay(QWidget):
         fm = QFontMetrics(font)
         items, left, _right = self._columns(fm)
         if not self._locked:
-            rect = self.rect().adjusted(0, 0, -1, -1)
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QColor(0, 0, 0, 120))
-            p.drawRoundedRect(rect, 8, 8)
-            p.setPen(QColor(0, 209, 167))
-            p.setBrush(Qt.BrushStyle.NoBrush)
-            p.drawRoundedRect(rect, 8, 8)
+            overlay_unlocked.paint_back(p, self.rect())
             hint_font = QFont()
             hint_font.setPixelSize(11)
             p.setFont(hint_font)
@@ -159,4 +154,6 @@ class AlarmListOverlay(QWidget):
                 p.setPen(Qt.PenStyle.NoPen)
                 p.setBrush(fill)
                 p.drawPath(path)
+        if not self._locked:
+            overlay_unlocked.paint_border(p, self.rect())
         p.end()

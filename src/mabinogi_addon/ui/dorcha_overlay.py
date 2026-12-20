@@ -4,6 +4,7 @@ from .. import perf_meter
 from PySide6.QtCore import QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import QWidget
+from . import overlay_unlocked
 
 BAR_WIDTH = 225
 BAR_HEIGHT = 16
@@ -81,7 +82,7 @@ class DorchaOverlay(QWidget):
             self._drag_offset = None
         self._locked = locked
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, locked)
-        self.setCursor(Qt.CursorShape.ArrowCursor if locked else Qt.CursorShape.SizeAllCursor)  # 다른 오버레이와 같게(QA 반려 12-20)
+        overlay_unlocked.apply_cursor(self, locked)
         if self.isWindow():
             set_click_through(self, locked)
         self.update()
@@ -102,8 +103,8 @@ class DorchaOverlay(QWidget):
     def paintEvent(self, event):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        if not self._locked:  # 잠금 풀림: 창 전체를 옅게 칠해 어디를 잡아도 끌리게(투명 픽셀은 Windows가 클릭 통과 — QA 반려 12-20)
-            painter.fillRect(self.rect(), QColor(0, 0, 0, 120))
+        if not self._locked:
+            overlay_unlocked.paint_back(painter, self.rect())
         for index, rect in enumerate(self.cell_rects() if self._show_dorcha else []):
             painter.setPen(QPen(QColor(0, 0, 0, 220), 1))
             painter.setBrush(QColor(170, 85, 218) if self._value is not None and index < self._value
@@ -127,9 +128,7 @@ class DorchaOverlay(QWidget):
             painter.setPen(QColor(255,255,255))
             painter.drawText(rect, alignment, text)
         if not self._locked:
-            painter.setPen(QPen(QColor(0,209,167), 1, Qt.PenStyle.DashLine))
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.drawRect(self.rect().adjusted(0,0,-1,-1))
+            overlay_unlocked.paint_border(painter, self.rect())
         painter.end()
 
     def mousePressEvent(self, event):

@@ -17,6 +17,7 @@ import time
 from PySide6.QtCore import QPoint, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QWidget
+from . import overlay_unlocked
 
 # 스탯별 기본 색(게임 바 색과 맞춤).
 STAT_COLORS = {
@@ -154,6 +155,7 @@ class StatBarOverlay(QWidget):
             from . import grid as _grid
             _grid.owner_locked(self)
         self._locked = locked
+        overlay_unlocked.apply_cursor(self, locked or self._embedded)  # 묶음 안(embedded)은 묶음 창이 끌린다
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, locked)
         from ..system.clickthrough import set_click_through
 
@@ -229,6 +231,8 @@ class StatBarOverlay(QWidget):
         font.setPixelSize(max(9, int(bh * 0.72)))
         font.setBold(True)
         painter.setFont(font)
+        if not self._locked:
+            overlay_unlocked.paint_back(painter, self.rect())
 
         painter.save()
         painter.translate(self._shake_margin + self._shake_offset, 0)
@@ -255,9 +259,7 @@ class StatBarOverlay(QWidget):
 
         # 고정 해제 중엔 '드래그 가능' 느낌으로 옅은 테두리(어느 바인지 라벨도).
         if not self._locked:
-            painter.setPen(QPen(QColor(0, 209, 167), 1, Qt.PenStyle.DashLine))
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.drawRect(self.rect().adjusted(self._shake_margin, 0, -self._shake_margin - 1, -1))
+            overlay_unlocked.paint_border(painter, self.rect())
         painter.end()
 
     def _draw_text(self, painter: QPainter, rect: QRectF, text: str) -> None:

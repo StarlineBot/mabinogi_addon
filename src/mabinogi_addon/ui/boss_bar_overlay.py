@@ -12,6 +12,7 @@ from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPen
 from PySide6.QtWidgets import QWidget
 
 from .. import perf_meter
+from . import overlay_unlocked
 
 # 기본 크기(제작자 시험 #194, 11-05): 예전 150%(540×39)를 새 100%로, 길이는 조금 더 길게 640×39.
 # 글자·테두리는 예전 150% 비율 그대로(UNIT). 저장된 예전 배율은 config에서 같은 높이가 되게 환산(예전 150% → 새 100%).
@@ -82,7 +83,7 @@ class BossBarOverlay(QWidget):
             from . import grid as _grid
             _grid.owner_locked(self)
         self._locked = bool(locked)
-        self.setCursor(Qt.CursorShape.ArrowCursor if locked else Qt.CursorShape.SizeAllCursor)
+        overlay_unlocked.apply_cursor(self, locked)
         from ..system.clickthrough import set_click_through
         set_click_through(self, self._locked)
         self.update()
@@ -98,6 +99,8 @@ class BossBarOverlay(QWidget):
         s = self._scale * UNIT  # 글자·테두리 배율(크기는 BASE_W·BASE_H × 배율)
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        if not self._locked:
+            overlay_unlocked.paint_back(p, self.rect())
         if stale:
             p.setOpacity(0.5)
         top = self._scale_h()
@@ -159,10 +162,7 @@ class BossBarOverlay(QWidget):
                 p.drawText(round(right), round(base), text)
         p.setFont(font)
         if not self._locked:
-            p.setOpacity(1.0)
-            p.setBrush(Qt.BrushStyle.NoBrush)
-            p.setPen(QPen(MINT, 1, Qt.PenStyle.DashLine))
-            p.drawRect(self.rect().adjusted(0, 0, -1, -1))
+            overlay_unlocked.paint_border(p, self.rect())
         p.end()
 
     def _draw_scale(self, p, inner, top: int, s: float) -> None:

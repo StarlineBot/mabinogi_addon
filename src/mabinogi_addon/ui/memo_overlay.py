@@ -16,6 +16,7 @@ from .. import perf_meter
 from PySide6.QtCore import QRect, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QPainter
 from PySide6.QtWidgets import QTextEdit, QVBoxLayout, QWidget
+from . import overlay_unlocked
 
 _EDIT_STYLE = """
 QTextEdit {
@@ -114,9 +115,7 @@ class MemoOverlay(QWidget):
             _grid.owner_locked(self)
         self._locked = locked
         # 본문은 항상 표시 전용(입력은 메모 탭). 고정은 클릭 통과/커서만 바꾼다.
-        self.setCursor(
-            Qt.CursorShape.ArrowCursor if locked else Qt.CursorShape.SizeAllCursor
-        )
+        overlay_unlocked.apply_cursor(self, locked)
         from ..system.clickthrough import set_click_through
 
         set_click_through(self, locked)  # 고정 시 Windows에서 클릭 통과
@@ -160,10 +159,8 @@ class MemoOverlay(QWidget):
         if self._locked:
             return  # 고정: 완전 투명(흰 글씨만)
         painter = QPainter(self)
-        rect = self.rect().adjusted(0, 0, -1, -1)
-        painter.fillRect(rect, QColor(0, 0, 0, 120))
-        painter.setPen(QColor(0, 209, 167))
-        painter.drawRect(rect)
+        overlay_unlocked.paint_back(painter, self.rect())
+        overlay_unlocked.paint_border(painter, self.rect())  # 본문은 자식 라벨이 위에 그림(테두리와 겹치지 않는 안쪽)
         # 상단 헤더: 이동 안내
         painter.setPen(QColor(150, 200, 190))
         font = QFont()

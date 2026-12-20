@@ -12,6 +12,7 @@ from .. import perf_meter
 from PySide6.QtCore import QPointF, QRect, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QWidget
+from . import overlay_unlocked
 
 MINT = QColor('#00d1a7')
 _HEADER_H = 18  # 해제 상태의 이동 안내 줄
@@ -135,7 +136,7 @@ class FrameOverlay(QWidget):
             from . import grid as _grid
             _grid.owner_locked(self)
         self._locked = bool(locked)
-        self.setCursor(Qt.CursorShape.ArrowCursor if locked else Qt.CursorShape.SizeAllCursor)
+        overlay_unlocked.apply_cursor(self, locked)
         from ..system.clickthrough import set_click_through
         set_click_through(self, self._locked)
         self._relayout()
@@ -167,10 +168,7 @@ class FrameOverlay(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         boxes, top, (nm, vm, _um), _w, _h = self._layout()
         if not self._locked:
-            rect = self.rect().adjusted(0, 0, -1, -1)
-            painter.fillRect(rect, QColor(0, 0, 0, 120))
-            painter.setPen(MINT)
-            painter.drawRect(rect)
+            overlay_unlocked.paint_back(painter, self.rect())
             painter.setPen(QColor(150, 200, 190))
             painter.setFont(_font(10, QFont.Weight.Normal))
             painter.drawText(QRect(6, 0, self.width() - 6, _HEADER_H),
@@ -188,6 +186,8 @@ class FrameOverlay(QWidget):
             if unit:
                 self._draw_text(painter, unit_font, QColor('white'), x + prefix_w + value_w + 2 * self._scale,
                                 value_base, unit)
+        if not self._locked:
+            overlay_unlocked.paint_border(painter, self.rect())
         painter.end()
 
     # ---- 드래그 이동 ----
