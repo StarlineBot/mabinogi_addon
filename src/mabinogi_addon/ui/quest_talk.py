@@ -44,7 +44,9 @@ class QuestTalk:
         return quests.of(self.host.talk_folder(), affinity.next_stage()) if affinity is not None else None
 
     def note_text(self) -> str:
-        return quests.progress_text(self.host.talk_affinity(), self.host.talk_folder(), self.host.talk_name())
+        from .. import config
+        return quests.progress_text(self.host.talk_affinity(), self.host.talk_folder(), self.host.talk_name(),
+                                    voice_on=config.load_alert_character_voice())
 
     def reset(self) -> None:
         self.queue, self.note, self.motion_wait = [], "", False

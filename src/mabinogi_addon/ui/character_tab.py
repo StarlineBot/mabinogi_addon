@@ -776,6 +776,7 @@ class AffinityEditor(QWidget):
 class CharacterTab(QWidget):
     """캐릭터 고르기 + 화면에 띄우기 스위치 + (제작자) 호감도 바·퀘스트·바로 바꾸기(베타 11-24 — 비제작자는 숨김)."""
     voice_pack_changed = Signal()
+    alert_voice_changed = Signal()   # '캐릭터 목소리로 알림' 켬·끔 — 실행 중 알림 재생기만 갱신(캐릭터·펫은 그대로, 12-20)
     pet_toggled = Signal(bool)
     affinity_edited = Signal()
     outfit_changed = Signal(str)   # 캐릭터 key — 그 캐릭터 옷을 갈아입음
@@ -804,14 +805,16 @@ class CharacterTab(QWidget):
         voice_row.addStretch(1)
         v.addLayout(voice_row)
         v.addWidget(hint_label("캐릭터가 말할 때 녹음된 대사는 목소리로도 들려줘요. 버프 알림 목소리와는 따로예요."))
-        # 기본 녹음 목소리로 돌아가기(0.56.0 — 설정의 목소리 고르기가 캐릭터 탭으로 옮겨와 카드만 누르면 돌아갈 길이 없었음)
-        default_row = QHBoxLayout()
-        self.default_button = QPushButton("기본 목소리로")
-        self.default_button.setToolTip("캐릭터를 고르지 않고 기본 녹음 목소리로 알림을 들어요.")
-        self.default_button.clicked.connect(self.choose_default)
-        default_row.addWidget(self.default_button)
-        default_row.addStretch(1)
-        v.addLayout(default_row)
+        # 캐릭터 목소리로 알림(사용자 12-20 — '기본 목소리로' 버튼 자리, docs/alert-voice-split-spec.md): 끄면 고른 캐릭터·펫은
+        # 그대로 두고 알림만 기본 녹음. 캐릭터를 안 골랐으면(팩 "") 흐리게.
+        alert_row = QHBoxLayout()
+        self.alert_voice_switch = switch("캐릭터 목소리로 알림")
+        self.alert_voice_switch.setChecked(config.load_alert_character_voice())
+        self.alert_voice_switch.toggled.connect(self._on_alert_voice)
+        alert_row.addWidget(self.alert_voice_switch)
+        alert_row.addStretch(1)
+        v.addLayout(alert_row)
+        v.addWidget(hint_label("끄면 캐릭터는 그대로 두고 알림만 기본 목소리로 들려줘요."))
         v.addSpacing(10)   # 첫 줄 테두리 장식이 위로 넘치는 자리
         grid = QGridLayout()
         grid.setContentsMargins(8, 0, 0, 0)   # 왼쪽 줄 장식(리본·꽃)이 탭 밖으로 안 잘리게
@@ -939,7 +942,7 @@ class CharacterTab(QWidget):
         else:
             text = "게임 중엔 구석에서 조용히 기다리고, 게임 밖에선 화면 아래를 돌아다녀요. 끌어서 옮길 수 있어요."
         self.pet_hint.setText(text)
-        self.default_button.setEnabled(bool(pack))   # 이미 기본이면 누를 일 없음
+        self.alert_voice_switch.setEnabled(bool(pack))   # 캐릭터를 안 골랐으면 알림은 원래 기본 녹음
 
     def set_affinity(self, key: str, value: int) -> None:
         """제작자가 호감도를 바로 바꿈 → 값 + 그 값까지의 구간 퀘스트는 깬 것으로(오늘 횟수·누적은 그대로)."""
@@ -1234,12 +1237,11 @@ class CharacterTab(QWidget):
         self.refresh()
         self.voice_pack_changed.emit()
 
-    def choose_default(self) -> None:
-        """'기본 목소리로' — 고른 캐릭터를 풀고 기본 녹음으로(카드 누름과 같이 미리듣기 한 번)."""
-        config.save_voice_pack("")
-        self._play_sample("")
-        self.refresh()
-        self.voice_pack_changed.emit()
+    def _on_alert_voice(self, on: bool) -> None:
+        """'캐릭터 목소리로 알림' — 저장 + 미리듣기 한 번(켬 = 그 캐릭터 인사, 끔 = 기본 녹음) + 실행 중 알림 재생기 갱신."""
+        config.save_character(alertCharacterVoice=bool(on))
+        self._play_sample(config.load_voice_pack() if on else "")
+        self.alert_voice_changed.emit()
 
     def _play_sample(self, pack: str) -> None:
         """그 팩 인사 듣기 — 인사.mp3·인사2~5.mp3 중 있는 것 무작위(연속 같은 것 없음), 없으면 투아림 알림."""

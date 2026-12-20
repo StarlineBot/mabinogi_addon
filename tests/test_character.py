@@ -1768,30 +1768,19 @@ def test_creator_affinity_edit_still_saves_in_beta(app, cfg):
     assert not tab.test_panel.isVisible()
 
 
-def test_default_voice_button_returns_to_recorded_voice(app, cfg, monkeypatch):
-    """0.56.0(사용자 11-24 '기본을 원하는 사람이 있긴 할 거 같은데'): 카드를 고른 뒤 `기본 목소리로` → 팩 "" ·
-    카드 선택 없음 · voice_pack_changed 1번 · 기본 안내 글 · 기본 녹음 미리듣기. 이미 기본이면 버튼 비활성."""
+def test_default_voice_button_replaced_by_alert_voice_switch(app, cfg):
+    """사용자 12-20(docs/alert-voice-split-spec.md): '기본 목소리로' 버튼(0.56.0)은 없애고 그 자리에 '캐릭터 목소리로 알림' 스위치 —
+    끄면 캐릭터는 그대로, 알림만 기본 녹음(자세한 동작은 tests/test_alert_voice_split.py)."""
     from mabinogi_addon.ui import character_tab as ct
-    from mabinogi_addon.ui import notifier
 
-    played = []
-    monkeypatch.setattr(ct.CharacterTab, "_play_sample",
-                        lambda self, pack: played.append(notifier.greeting_path(pack)))
     tab = ct.CharacterTab()
-    assert not tab.default_button.isEnabled()   # 처음엔 기본
-    tab.choose(roster.DARE)
-    assert tab.default_button.isEnabled()
-    changed = []
-    tab.voice_pack_changed.connect(lambda: changed.append(1))
-    tab.default_button.click()
-    assert config.load_voice_pack() == "" and not any(c.selected() for c in tab.cards) and changed == [1]
-    assert "기본 녹음 목소리" in tab.pet_hint.text() and not tab.default_button.isEnabled()
-    assert played[-1] == notifier.SOUND_DIR / notifier.SAMPLE_FILE   # 기본 녹음 미리듣기
+    assert not hasattr(tab, "default_button") and not hasattr(tab, "choose_default")
+    assert tab.alert_voice_switch.text() == "캐릭터 목소리로 알림"
 
 
 def test_card_click_previews_only_and_apply_button_moves(app, cfg, monkeypatch):
     """카드 고르기(사용자 11-25 B안): 누르면 인사만(저장 안 함), 쓰는 중이 아닌 카드엔 안쪽 '이 캐릭터로 적용'(한 번에 하나 —
-    다른 카드 누르면 옮겨 감), 쓰는 중인 카드는 눌러도 버튼 없음·대기 풀림, 적용 = 저장·신호, 기본 목소리로·탭 떠나기는 대기 풀림."""
+    다른 카드 누르면 옮겨 감), 쓰는 중인 카드는 눌러도 버튼 없음·대기 풀림, 적용 = 저장·신호, 탭 떠나기는 대기 풀림."""
     from mabinogi_addon.ui import character_tab as ct
 
     played, saved = [], []
@@ -1810,9 +1799,6 @@ def test_card_click_previews_only_and_apply_button_moves(app, cfg, monkeypatch):
     assert saved == ["조용한 여성"] and changed == [1] and by["다래"].selected() and not any(c.pending() for c in tab.cards)
     by["다래"].clicked.emit(by["다래"].character)                  # 쓰는 중 카드 — 인사만, 버튼 없음
     assert played[-1] == "조용한 여성" and not by["다래"].pending() and saved == ["조용한 여성"]
-    by["이안"].clicked.emit(by["이안"].character)
-    tab.default_button.click()
-    assert not any(c.pending() for c in tab.cards)
     by["이안"].clicked.emit(by["이안"].character)
     tab.show()
     tab.hide()

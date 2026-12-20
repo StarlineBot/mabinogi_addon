@@ -2384,6 +2384,18 @@ def load_pet_idle(path: Path = LOCAL_CONFIG_PATH) -> dict:
     return raw if isinstance(raw, dict) else {}
 
 
+def load_alert_character_voice(path: Path = LOCAL_CONFIG_PATH) -> bool:
+    """동행 탭 '캐릭터 목소리로 알림'(기본 켬, docs/alert-voice-split-spec.md 12-20) — 끄면 고른 캐릭터·펫은 그대로, 알림만 기본 녹음."""
+    return _character(path).get("alertCharacterVoice") is not False
+
+
+def load_alert_voice_pack(path: Path | None = None) -> str:
+    """알림 소리에 쓸 팩 — 고른 캐릭터 팩(load_voice_pack)인데 '캐릭터 목소리로 알림'을 끄면 ""(기본 녹음).
+    카드 인사·대사 목소리·펫은 load_voice_pack 그대로. (path 없으면 인자 없이 불러 테스트의 load_voice_pack 대역도 그대로 통함)"""
+    pack = load_voice_pack() if path is None else load_voice_pack(path)
+    return pack if pack and (load_alert_character_voice() if path is None else load_alert_character_voice(path)) else ""
+
+
 def load_voice_lines(path: Path = LOCAL_CONFIG_PATH) -> bool:
     """'대사 목소리'(기본 켬) — 끄면 펫 말풍선만, 알림 목소리에는 영향 없음."""
     return _character(path).get("voiceLines") is not False

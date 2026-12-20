@@ -96,14 +96,14 @@ def second_sound_path(filename: str) -> Path:
 
 
 def sound_path(filename: str) -> Path:
-    """활성 목소리 팩에 그 파일이 있으면 그 경로, 없으면 기본(flat) 경로.
+    """알림에 쓸 목소리 팩(config.load_alert_voice_pack)에 그 파일이 있으면 그 경로, 없으면 기본(flat) 경로.
 
     팩은 '같은 파일명, 다른 음성·말투' 묶음이라 폴더만 바뀐다. 팩에 없는 알림은
     기본 녹음본으로 폴백한다.
     """
     from .. import config
 
-    pack = config.load_voice_pack()
+    pack = config.load_alert_voice_pack()   # '캐릭터 목소리로 알림'을 끄면 ""(고른 캐릭터는 그대로, 12-20)
     if pack:
         candidate = SOUND_DIR / pack / filename
         if candidate.exists():

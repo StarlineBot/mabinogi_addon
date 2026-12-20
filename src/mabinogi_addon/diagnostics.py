@@ -73,7 +73,9 @@ def header_text() -> str:
         lines.append(f"투아림 영역: {tuarim}")
         dorcha = config.load_dorcha().get("box")
         lines.append(f"도르카 영역: {dorcha['w']}×{dorcha['h']} @ ({dorcha['x']},{dorcha['y']})" if dorcha else "도르카 영역: 미지정")
-        lines.append(f"알림 목소리: {config.load_voice_pack() or '기본(녹음)'}")
+        pack = config.load_voice_pack()
+        voice = (pack if config.load_alert_character_voice() else f"{pack}(알림은 기본 녹음)") if pack else "기본(녹음)"
+        lines.append(f"알림 목소리: {voice}")
     except Exception as exc:  # noqa: BLE001
         lines.append(f"(설정 읽기 실패: {exc!r})")
 

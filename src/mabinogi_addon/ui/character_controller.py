@@ -174,7 +174,7 @@ class CharacterController(QObject):
 
     def voice_used_today(self) -> bool:
         """오늘 캐릭터 목소리로 알림이 울렸는지 + 지금도 캐릭터 목소리(featureUsage character_voice)."""
-        return bool(config.load_voice_pack()) and self.voice_alert_day == today()
+        return bool(config.load_alert_voice_pack()) and self.voice_alert_day == today()
 
     def sync_window(self) -> None:
         """펫 창을 켜야 하면 만들고, 아니면 닫는다."""
@@ -749,9 +749,10 @@ class CharacterController(QObject):
             self._say(line)
 
     def _on_sound(self, _buff_id: str, path) -> None:
-        """알림 소리 → 대사 목소리는 멈춤(알림 우선), 그 캐릭터 목소리면 호감도 +1·알아챔·말풍선."""
+        """알림 소리 → 대사 목소리는 멈춤(알림 우선), 그 캐릭터 목소리면 호감도 +1·알아챔·말풍선.
+        '캐릭터 목소리로 알림'을 꺼서 기본 녹음으로 울린 것도 고른 캐릭터 알림으로 봄(12-20) — 단 voice_alert 퀘스트는 캐릭터 목소리만."""
         self.voice.stop()
-        if config.load_voice_pack():   # 기본 목소리가 아닌 팩을 고른 채 알림이 울림 — 사용 기록용(호감도와 무관)
+        if config.load_alert_voice_pack():   # 캐릭터 목소리로 알림이 울림 — 사용 기록용(호감도와 무관)
             self.voice_alert_day = today()
         if not self.enabled or self.character is None:
             return
@@ -760,13 +761,16 @@ class CharacterController(QObject):
             pack = path.parent.name
         except AttributeError:
             pack = None
-        if pack is None or pack != self.character.pack or self.affinity is None:
+        voiced = pack is not None and pack == self.character.pack
+        from .notifier import SOUND_DIR
+        stand_in = pack == SOUND_DIR.name and not config.load_alert_character_voice()   # 스위치 끔 → 기본 녹음이 그 캐릭터 대신
+        if not (voiced or stand_in) or self.affinity is None:
             # 기본 녹음 등 다른 목소리(팩에 없는 알림은 기본 녹음으로 대신 남) — 호감도·알아챔 없음
             if low and self.window is not None and self.window.isVisible():
                 self._say(self._pick(low))
             return
         self.affinity.alerted(self._clock(), today())  # 그 캐릭터 목소리 알림 — 행동 점수(25%)
-        if not low:
+        if not low and voiced:
             self._count("voice_alert")   # 레나 50·150 — 그 캐릭터 목소리 버프 알림 받기(8-3절)
         self._save_affinity()
         if self.window is not None:

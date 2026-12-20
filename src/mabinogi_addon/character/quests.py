@@ -182,9 +182,12 @@ def daily_label(kind: str, name: str, limit: int) -> str:
     return f"{label}{gap}(하루 {limit}번까지)" if limit > 1 else label
 
 
-def goal_lines(affinity, quest: Quest, name: str, today: str = "") -> list[str]:
+VOICE_OFF_NOTE = "캐릭터 목소리를 켜면 진행돼요"   # 동행 탭 '캐릭터 목소리로 알림' 끔 — voice_alert 칸은 안 셈(12-20)
+
+
+def goal_lines(affinity, quest: Quest, name: str, today: str = "", voice_on: bool = True) -> list[str]:
     """횟수 퀘스트 진행 목록(8-4절): 칸마다 '할 일 이름 한/목표 (n번 남음)' — 다 했으면 '(다 했어요)',
-    하루 제한 칸을 오늘 다 셌으면 '오늘 몫 끝'."""
+    하루 제한 칸을 오늘 다 셌으면 '오늘 몫 끝', 캐릭터 목소리 알림을 껐으면 목소리 칸에 VOICE_OFF_NOTE."""
     today = today or _today()
     out = []
     for kind, count in quest.goals:
@@ -197,21 +200,23 @@ def goal_lines(affinity, quest: Quest, name: str, today: str = "") -> list[str]:
         line = f"{label} {done}/{count} ({count - done}번 남음)"
         if limit and affinity.counted_today(kind, today) >= limit:
             line += " · 오늘 몫 끝"
+        elif kind == "voice_alert" and not voice_on:
+            line += f" · {VOICE_OFF_NOTE}"
         out.append(line)
     return out
 
 
-def progress_lines(affinity, folder: str, name: str, today: str = "") -> list[str]:
+def progress_lines(affinity, folder: str, name: str, today: str = "", voice_on: bool = True) -> list[str]:
     """받은 퀘스트(또는 받을 퀘스트)의 진행 목록 — 퀘스트 대사 말풍선 아래 회색 작은 글(줄마다)."""
     quest = of(folder, affinity.next_stage()) if affinity is not None else None
     if quest is None:
         return []
-    return goal_lines(affinity, quest, name, today) if quest.goals else first_lines(affinity, today)
+    return goal_lines(affinity, quest, name, today, voice_on) if quest.goals else first_lines(affinity, today)
 
 
-def progress_text(affinity, folder: str, name: str, today: str = "") -> str:
+def progress_text(affinity, folder: str, name: str, today: str = "", voice_on: bool = True) -> str:
     """진행 목록을 줄바꿈으로 이은 글(말풍선 note)."""
-    return "\n".join(progress_lines(affinity, folder, name, today))
+    return "\n".join(progress_lines(affinity, folder, name, today, voice_on))
 
 
 def card_text(affinity, folder: str, name: str) -> str:

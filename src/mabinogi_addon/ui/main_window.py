@@ -379,6 +379,7 @@ class MainWindow(QMainWindow):
         self.character_tools.set_boss_source(
             lambda: self.boss_tab.is_boss_present() if self.boss_tab.presence_known() else None)
         self.character_tab.voice_pack_changed.connect(self._on_voice_pack_changed)
+        self.character_tab.alert_voice_changed.connect(self._on_voice_pack_changed)   # 알림 소리만 다시(12-20)
         self.character_tab.voice_pack_changed.connect(self.character_tools.voice_changed)
         self.character_tab.voice_pack_changed.connect(self.settings_tab.sync_voice_choice)
         self.settings_tab.voice_pack_changed.connect(self.character_tools.voice_changed)

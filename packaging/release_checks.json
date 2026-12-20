@@ -1,6 +1,7 @@
 {
   "version": "0.75.1",
   "tests": [
+    "tests/test_alert_voice_split.py",
     "tests/test_debuff_cooldown.py",
     "tests/test_party_buff_alert.py",
     "tests/test_halo_capture.py",
@@ -109,9 +110,10 @@
         "tests/test_berta_video.py",
         "tests/test_bjorn_video.py",
         "tests/test_berta_bjorn_quests.py",
-        "tests/test_affinity_deep.py"
+        "tests/test_affinity_deep.py",
+        "tests/test_alert_voice_split.py"
       ],
-      "reason": "구간 퀘스트 데이터 — 다래 50(8-1) + 나머지 9개(8-3), 옷 그림 없는 단계(시엘) 잠김, 진행 글·카드 글 — 완료 그림은 캐릭터 프레임 폴더 밖(영상판 프레임 목록 검사) · 베르타 첫 퀘스트 50(2일 연속) · 비요른 퀘스트 없음(다음 버전) — 49에서 멈춤, 표시 없음(12-07) · 베르타 100·200·300·비요른 150·200·300 퀘스트(옷 SD 전엔 ready가 막음 — 베르타 99·비요른 149 멈춤, 12-07) · 진행 목록(first_lines·goal_lines·daily_label)·퀘스트별 하루 제한(Quest.daily — 비요른 150 하루 2·레나 50 하루 3)·베르타 200 egg_pet(12-08) · 베르타 200 egg_pet 5·300 any_touch 하루 1·비요른 200 쓰다듬기·찔러 보기 각 하루 1, Starline 25만(50·75 바로, 150 막힘) · 에린 기본 보정 0초·밤 19~7·저장 보정 한 번 0(12-12) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선)"
+      "reason": "구간 퀘스트 데이터 — 다래 50(8-1) + 나머지 9개(8-3), 옷 그림 없는 단계(시엘) 잠김, 진행 글·카드 글 — 완료 그림은 캐릭터 프레임 폴더 밖(영상판 프레임 목록 검사) · 베르타 첫 퀘스트 50(2일 연속) · 비요른 퀘스트 없음(다음 버전) — 49에서 멈춤, 표시 없음(12-07) · 베르타 100·200·300·비요른 150·200·300 퀘스트(옷 SD 전엔 ready가 막음 — 베르타 99·비요른 149 멈춤, 12-07) · 진행 목록(first_lines·goal_lines·daily_label)·퀘스트별 하루 제한(Quest.daily — 비요른 150 하루 2·레나 50 하루 3)·베르타 200 egg_pet(12-08) · 베르타 200 egg_pet 5·300 any_touch 하루 1·비요른 200 쓰다듬기·찔러 보기 각 하루 1, Starline 25만(50·75 바로, 150 막힘) · 에린 기본 보정 0초·밤 19~7·저장 보정 한 번 0(12-12) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선) · 동행 캐릭터는 그대로·알림만 기본 목소리 — '캐릭터 목소리로 알림' 스위치(alertCharacterVoice, 끄면 sound_path flat·호감도 그대로·voice_alert 안 셈, 12-20)"
     },
     "src/mabinogi_addon/character/memories.py": {
       "tests": [
@@ -191,9 +193,10 @@
         "tests/test_character.py",
         "tests/test_erinn_alarm.py",
         "tests/test_erinn_time.py",
-        "tests/test_part_time_jobs.py"
+        "tests/test_part_time_jobs.py",
+        "tests/test_alert_voice_split.py"
       ],
-      "reason": "testBackup — 시험 전 호감도·옷 저장(껐다 켜도 되돌리기) · 없앤 목소리 팩(자연스러운 남성) 저장값 → 기본(빈 값) 한 번 옮김(12-07) · 제작자 전용 에린 알람·에린 시각 표시·보정(alarm-spec 6절, 12-12) · 에린 기본 보정 0초·밤 19~7·저장 보정 한 번 0(12-12) · 알바 탭 설정 partTimeJob(코스·게임 위 표시, 12-18)"
+      "reason": "testBackup — 시험 전 호감도·옷 저장(껐다 켜도 되돌리기) · 없앤 목소리 팩(자연스러운 남성) 저장값 → 기본(빈 값) 한 번 옮김(12-07) · 제작자 전용 에린 알람·에린 시각 표시·보정(alarm-spec 6절, 12-12) · 에린 기본 보정 0초·밤 19~7·저장 보정 한 번 0(12-12) · 알바 탭 설정 partTimeJob(코스·게임 위 표시, 12-18) · 동행 캐릭터는 그대로·알림만 기본 목소리 — '캐릭터 목소리로 알림' 스위치(alertCharacterVoice, 끄면 sound_path flat·호감도 그대로·voice_alert 안 셈, 12-20)"
     },
     "src/mabinogi_addon/ui/quest_marks.py": {
       "tests": [
@@ -217,9 +220,10 @@
         "tests/test_card_menu.py",
         "tests/test_quests_more.py",
         "tests/test_affinity_deep.py",
-        "tests/test_quest_show_1215.py"
+        "tests/test_quest_show_1215.py",
+        "tests/test_alert_voice_split.py"
       ],
-      "reason": "퀘스트 대화 흐름(받기 → 진행 → 끝내기·옷·그림·남은 줄), 카드 옆 말풍선 호스트 · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선)"
+      "reason": "퀘스트 대화 흐름(받기 → 진행 → 끝내기·옷·그림·남은 줄), 카드 옆 말풍선 호스트 · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선) · 동행 캐릭터는 그대로·알림만 기본 목소리 — '캐릭터 목소리로 알림' 스위치(alertCharacterVoice, 끄면 sound_path flat·호감도 그대로·voice_alert 안 셈, 12-20)"
     },
     "src/mabinogi_addon/ui/pet_window.py": {
       "tests": [
@@ -251,9 +255,10 @@
         "tests/test_talk_waits.py",
         "tests/test_affinity_v2.py",
         "tests/test_affinity_deep.py",
-        "tests/test_quest_show_1215.py"
+        "tests/test_quest_show_1215.py",
+        "tests/test_alert_voice_split.py"
       ],
-      "reason": "퀘스트 셈 연결 — 에린 밤·밤 10시·졸 때 쓰다듬기·구석 30분(시엘)·앱 켠 날(이안)·쓰다듬기(아리아)·목소리 알림(레나) + 대사 고르기에 호감도 값·♥200 문턱을 펫에(값이 바뀔 때마다, 12-07) · 비요른 ♥200 반응 = 200 구간(값 아님, 12-07) · 퀘스트 하루 제한 퀘스트 값 먼저·egg_pet 칸 셈(12-08) · 대기 동작 클릭 대사(idle_extra_click) 없으면 서서 클릭 대사(다래·레나, 12-08) · _egg_stage_changed도 staged 조건(12-09) · 제작자 '모션 보기' 고른 동작 바로 재생(Brain.preview — 반복 3번·걷기·떨어짐·순간이동·날기·알 동작, 바쁠 땐 안 함, 12-10) · 대사 목소리를 말풍선이 실제로 뜰 때(on_show — 동작 중이면 끝난 뒤, 12-10) · brain.stage = 구간(창 만들 때·구간 바뀔 때, 12-11) · 에린 기본 보정 0초·밤 19~7·저장 보정 한 번 0(12-12) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선)"
+      "reason": "퀘스트 셈 연결 — 에린 밤·밤 10시·졸 때 쓰다듬기·구석 30분(시엘)·앱 켠 날(이안)·쓰다듬기(아리아)·목소리 알림(레나) + 대사 고르기에 호감도 값·♥200 문턱을 펫에(값이 바뀔 때마다, 12-07) · 비요른 ♥200 반응 = 200 구간(값 아님, 12-07) · 퀘스트 하루 제한 퀘스트 값 먼저·egg_pet 칸 셈(12-08) · 대기 동작 클릭 대사(idle_extra_click) 없으면 서서 클릭 대사(다래·레나, 12-08) · _egg_stage_changed도 staged 조건(12-09) · 제작자 '모션 보기' 고른 동작 바로 재생(Brain.preview — 반복 3번·걷기·떨어짐·순간이동·날기·알 동작, 바쁠 땐 안 함, 12-10) · 대사 목소리를 말풍선이 실제로 뜰 때(on_show — 동작 중이면 끝난 뒤, 12-10) · brain.stage = 구간(창 만들 때·구간 바뀔 때, 12-11) · 에린 기본 보정 0초·밤 19~7·저장 보정 한 번 0(12-12) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선) · 동행 캐릭터는 그대로·알림만 기본 목소리 — '캐릭터 목소리로 알림' 스위치(alertCharacterVoice, 끄면 sound_path flat·호감도 그대로·voice_alert 안 셈, 12-20)"
     },
     "src/mabinogi_addon/ui/card_menu.py": {
       "tests": [
@@ -278,9 +283,10 @@
         "tests/test_motion_preview.py",
         "tests/test_affinity_deep.py",
         "tests/test_mona_coming_soon.py",
-        "tests/test_test_panel_1216.py"
+        "tests/test_test_panel_1216.py",
+        "tests/test_alert_voice_split.py"
       ],
-      "reason": "카드 ! ? 표시, 호버 0.3초 메뉴(서랍은 옷장으로만), 칸 하나씩, 시험·되돌리기 · AffinityEditor 구간 수만큼만 버튼(비요른 300 두 번, 12-09 QA) · 제작자 '모션 보기' 고른 동작 바로 재생(Brain.preview — 반복 3번·걷기·떨어짐·순간이동·날기·알 동작, 바쁠 땐 안 함, 12-10) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선) · 모나 준비 중 카드(덮개·준비 중 칸·누름 없음, 12-15) · 시험 칸 12-16: 캐릭터 구간 전부(열리기 직전·이벤트 ! 직전 한 칸), 그림 버튼은 그림 있는 구간, X로만 닫힘, 구간 버튼 안 잘림"
+      "reason": "카드 ! ? 표시, 호버 0.3초 메뉴(서랍은 옷장으로만), 칸 하나씩, 시험·되돌리기 · AffinityEditor 구간 수만큼만 버튼(비요른 300 두 번, 12-09 QA) · 제작자 '모션 보기' 고른 동작 바로 재생(Brain.preview — 반복 3번·걷기·떨어짐·순간이동·날기·알 동작, 바쁠 땐 안 함, 12-10) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선) · 모나 준비 중 카드(덮개·준비 중 칸·누름 없음, 12-15) · 시험 칸 12-16: 캐릭터 구간 전부(열리기 직전·이벤트 ! 직전 한 칸), 그림 버튼은 그림 있는 구간, X로만 닫힘, 구간 버튼 안 잘림 · 동행 캐릭터는 그대로·알림만 기본 목소리 — '캐릭터 목소리로 알림' 스위치(alertCharacterVoice, 끄면 sound_path flat·호감도 그대로·voice_alert 안 셈, 12-20)"
     },
     "src/mabinogi_addon/ui/main_window.py": {
       "tests": [
@@ -294,9 +300,10 @@
         "tests/test_center_alert_defaults.py",
         "tests/test_screen_edit.py",
         "tests/test_tray_status.py",
-        "tests/test_letterbox_hide.py"
+        "tests/test_letterbox_hide.py",
+        "tests/test_alert_voice_split.py"
       ],
-      "reason": "탭 → 펫 연결(quest_handler·memory_handler·companion_check) · 제작자 전용 에린 알람·에린 시각 표시·보정(alarm-spec 6절, 12-12) · 에린 알람 모두 공개(12-12) · 붕괴의 파동 쿨다운 알림(제작자 전용, 12-16) — 새로 걸린 순간부터 셈·보정·미리 알림·소리 파일 없으면 조용히·비제작자 탭·탐지 없음 · 쿨다운 알림 12-17 개편 — 디버프 트래커 안(제작자 전용): 항목별 쿨다운 추적·공용 목록/경고 창·0.74.0 설정 옮기기·공용 소리 '쿨다운 알림.mp3'·보스 패턴 알림 탭 없앰 · 파티원 빠짐 알림 12-17(제작자 전용) — 버프 트래커 안: 파티 목록 체크 표시로 줄 찾기·줄마다 버프 아이콘(전장/비바체 한 칸·행진곡)·있던 버프 2회 연속 없으면 가운데 경고·소리 '파티 버프 알림.mp3'(없으면 조용히) · 편의기능 '알바' 탭(알람 뒤, 제작자 전용, 12-18) · 투아림 100%(한 바퀴 한 번)면 도는 쿨다운을 바로 가능으로(12-18) · 편의기능 알람 늘 마지막·이름 알바도우미(12-19) · 알바도우미 모두 공개(12-19) · 수호의 축복(버프) 쿨다운 — 붕괴와 같은 목록·경고 창·초기화(제작자 전용, 12-19) · 트래커 오른쪽 설정 칸만 스크롤('＋ 추가' 늘 보임)·숫자 칸은 클릭한 뒤에만 휠(앱 전체, 12-19 0.75.0 후보 반려) · 화면 편집 모드 2부(제작자 전용, 12-19) — 홈 옆 '화면 편집'·트레이 메뉴, 막·격자·패널로 오버레이 견본 한곳에서 옮기기, 편집 중 판독·알림 멈춤 · 화면 편집 QA 반려(12-19) — 게임 창 없이도 켠 기능 견본 보이기·탭 잠금 버튼 모양 유지·게임 모니터 기본 자리·막 클릭 뒤 견본 앞으로 · 대화·컷신 중 단축바·체력바·도르카 숨기기(letterbox-hide-spec, 12-20 제작자 전용 먼저)"
+      "reason": "탭 → 펫 연결(quest_handler·memory_handler·companion_check) · 제작자 전용 에린 알람·에린 시각 표시·보정(alarm-spec 6절, 12-12) · 에린 알람 모두 공개(12-12) · 붕괴의 파동 쿨다운 알림(제작자 전용, 12-16) — 새로 걸린 순간부터 셈·보정·미리 알림·소리 파일 없으면 조용히·비제작자 탭·탐지 없음 · 쿨다운 알림 12-17 개편 — 디버프 트래커 안(제작자 전용): 항목별 쿨다운 추적·공용 목록/경고 창·0.74.0 설정 옮기기·공용 소리 '쿨다운 알림.mp3'·보스 패턴 알림 탭 없앰 · 파티원 빠짐 알림 12-17(제작자 전용) — 버프 트래커 안: 파티 목록 체크 표시로 줄 찾기·줄마다 버프 아이콘(전장/비바체 한 칸·행진곡)·있던 버프 2회 연속 없으면 가운데 경고·소리 '파티 버프 알림.mp3'(없으면 조용히) · 편의기능 '알바' 탭(알람 뒤, 제작자 전용, 12-18) · 투아림 100%(한 바퀴 한 번)면 도는 쿨다운을 바로 가능으로(12-18) · 편의기능 알람 늘 마지막·이름 알바도우미(12-19) · 알바도우미 모두 공개(12-19) · 수호의 축복(버프) 쿨다운 — 붕괴와 같은 목록·경고 창·초기화(제작자 전용, 12-19) · 트래커 오른쪽 설정 칸만 스크롤('＋ 추가' 늘 보임)·숫자 칸은 클릭한 뒤에만 휠(앱 전체, 12-19 0.75.0 후보 반려) · 화면 편집 모드 2부(제작자 전용, 12-19) — 홈 옆 '화면 편집'·트레이 메뉴, 막·격자·패널로 오버레이 견본 한곳에서 옮기기, 편집 중 판독·알림 멈춤 · 화면 편집 QA 반려(12-19) — 게임 창 없이도 켠 기능 견본 보이기·탭 잠금 버튼 모양 유지·게임 모니터 기본 자리·막 클릭 뒤 견본 앞으로 · 대화·컷신 중 단축바·체력바·도르카 숨기기(letterbox-hide-spec, 12-20 제작자 전용 먼저) · 동행 캐릭터는 그대로·알림만 기본 목소리 — '캐릭터 목소리로 알림' 스위치(alertCharacterVoice, 끄면 sound_path flat·호감도 그대로·voice_alert 안 셈, 12-20)"
     },
     "src/mabinogi_addon/assets/characters/다래/lines.json": {
       "tests": [
@@ -517,9 +524,10 @@
     },
     "src/mabinogi_addon/ui/notifier.py": {
       "tests": [
-        "tests/test_character.py"
+        "tests/test_character.py",
+        "tests/test_alert_voice_split.py"
       ],
-      "reason": "설정 목소리 목록 = 캐릭터 목록(playable) 팩만 — 노출 전 비요른 '무뚝뚝한 남성' 폴더 안 보임(12-07)"
+      "reason": "설정 목소리 목록 = 캐릭터 목록(playable) 팩만 — 노출 전 비요른 '무뚝뚝한 남성' 폴더 안 보임(12-07) · 동행 캐릭터는 그대로·알림만 기본 목소리 — '캐릭터 목소리로 알림' 스위치(alertCharacterVoice, 끄면 sound_path flat·호감도 그대로·voice_alert 안 셈, 12-20)"
     },
     "src/mabinogi_addon/assets/characters/비요른/lines.json": {
       "tests": [
@@ -1099,6 +1107,12 @@
         "tests/test_debuff_cooldown.py"
       ],
       "reason": "알림 깜빡임(0.75.1 QA 요청, 제작자 전용) — 파티원 빠짐 표시·쿨다운 사용 가능(알약·목록 가능 줄·초록 테두리)이 처음 5초 0.8초 주기로 그림 투명도만 바뀜(창 hide/show 아님)"
+    },
+    "src/mabinogi_addon/diagnostics.py": {
+      "tests": [
+        "tests/test_alert_voice_split.py"
+      ],
+      "reason": "동행 캐릭터는 그대로·알림만 기본 목소리 — '캐릭터 목소리로 알림' 스위치(alertCharacterVoice, 끄면 sound_path flat·호감도 그대로·voice_alert 안 셈, 12-20)"
     }
   }
 }
