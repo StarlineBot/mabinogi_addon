@@ -683,9 +683,15 @@ def _r2(a: int, b: int) -> tuple[int, ...]:
 
 
 
+# R3-2 걷기 원본 영상은 38장(= 0장 자세)에서 한 바퀴가 끝나고 38~54를 다시 걷다가 56에서 처음 자세로 되감김(걸음 중간에 컷 —
+# QA·사용자 12-20 '나갔던 오른발부터 다시 시작해서 끊김') → 0~36(한 바퀴 19장) + 56~94(한 바퀴, 94 → 0 이음)만 쓴다.
+# 이음 36 → 56 차 10.4(보통 이웃 장 6~13). 장마다 발 이동은 그대로라 걷는 빠르기 BERTA_WALK_SPEED는 바꾸지 않음.
+BERTA_WALK = (*range(0, 38, 2), *range(56, 96, 2))
+
+
 BERTA_ANIMS = {
     "stand": (*_b("stand", _r2(0, 94)), True),          # R1 왕복(끝 → 처음 2px 차)
-    "walk": (*_b("walk", range(0, 96, 2)), True),       # R3 오른쪽 보는 제자리 옆걸음
+    "walk": (*_b("walk", BERTA_WALK), True),            # R3-2 오른쪽 보는 제자리 옆걸음(두 바퀴, 원본 컷 구간 뺌)
     "cross": (*_b("cross", range(0, 96, 2)), False),    # 대기 R4 가·나(다리 꼬기)·R11 기지개 셋 중
     "cross2": (*_b("cross2", range(0, 96, 2)), False),
     "stretch": (*_b("stretch", range(0, 96, 2)), False),
