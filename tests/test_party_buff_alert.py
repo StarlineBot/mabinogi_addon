@@ -785,3 +785,21 @@ def test_split_bands_inside_area_no_duplicate_peaks():
         peaks = pb._field_peaks(np.ascontiguousarray(area[..., :3]), gray, template, rows.x)
         spots = [(x, y) for x, y, _v in peaks]
         assert len(spots) == len(set(spots)) == 4
+
+
+def test_bundled_party_sound_exists_and_plays_once_on_drop(window, monkeypatch):
+    """사용자 12-20 '지금 추가한 소리를 버프 빠짐 알림음으로' — 기본 경로에 '파티 버프 알림.mp3'가 있고, 빠지는 순간 한 번 울린다."""
+    from mabinogi_addon import config
+    from mabinogi_addon.ui import party_buff_alert as pba
+    from mabinogi_addon.ui.notifier import SOUND_DIR, sound_path
+    monkeypatch.setattr(config, "load_voice_pack", lambda: "")
+    assert sound_path(pba.SOUND_FILE) == SOUND_DIR / pba.SOUND_FILE and sound_path(pba.SOUND_FILE).stat().st_size > 10_000
+    area, rows = party_area()
+    w, app, a, feed, calls = alert(window, monkeypatch, frames=[area], found=True)
+    plays = []
+    monkeypatch.setattr(a, "_play", lambda **k: plays.append(k))
+    a._tick()
+    feed[0] = erase(area, rows, 2, MARCH)
+    step(a, STEADY_N)
+    step(a, 20)
+    assert shown(a) == {2: "행진곡 빠짐!"} and plays == [{}]
