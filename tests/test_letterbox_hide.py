@@ -156,8 +156,65 @@ def test_controller_hides_after_two_signals_and_shows_on_first_miss(tmp_path, mo
     for _ in range(5):
         c.tick()
         seen.append(lh.hidden())
-    # 첫 tick은 읽기만 걸고, 다음 tick부터 결과 반영(0.9, 0.9 → 숨김, 0.9 유지, 0.2 → 바로 보임)
-    assert seen == [False, False, True, True, False]
+    # 읽기가 끝나자마자 반영(QA 반려 12-20): 0.9(첫 신호) → 0.9 숨김 → 0.9 유지 → 0.2 바로 보임
+    assert seen == [False, True, True, False, False]
+
+
+class _TimedProbe(_Probe):
+    """시뮬레이션 시각 clock[0]에 신호가 있는지로 비율을 돌려줌(캡처는 바로 끝남)."""
+
+    def __init__(self, clock, on_at, off_at):
+        super().__init__([])
+        self.clock, self.on_at, self.off_at = clock, on_at, off_at
+
+    def measure_frame(self, fn):
+        t = self.clock[0]
+        return 0.95 if self.on_at <= t < self.off_at else 0.1
+
+
+def test_enter_and_exit_delays_are_short(tmp_path, monkeypatch):
+    """QA 반려 12-20('들어갈 땐 눈에 띄게 느리고 나올 땐 바로'): 0.5초 틱 사이 무작위 시각에 대화가 시작·끝날 때
+    숨김까지 ≤ 0.8초(첫 신호 뒤 FAST_MS에 두 번째 확인), 다시 보임까지 ≤ 0.6초(결과를 다음 틱까지 미루지 않음)."""
+    import random
+    monkeypatch.setattr(config, "LOCAL_CONFIG_PATH", tmp_path / "c.json")
+    rnd = random.Random(7)
+    enter, leave = [], []
+    for _ in range(200):
+        clock = [0.0]
+        on_at = rnd.uniform(1.0, 1.5)
+        off_at = on_at + rnd.uniform(3.0, 3.5)
+        c = _controller([])
+        c._probe = _TimedProbe(clock, on_at, off_at)
+        changes = []
+        c._on_change = lambda: changes.append((clock[0], lh.hidden()))
+        periodic, fast_at = 0.0, None
+        while clock[0] < off_at + 2:
+            if c.fast.isActive() and fast_at is None:
+                fast_at = clock[0] + lh.FAST_MS / 1000
+            if fast_at is not None and fast_at <= periodic:
+                clock[0], fast_at = fast_at, None
+                c.fast.stop()
+            else:
+                clock[0] = periodic
+                periodic += lh.INTERVAL_MS / 1000
+            c.tick()
+        (t_hide, h1), (t_show, h2) = changes
+        assert h1 and not h2
+        enter.append(t_hide - on_at)
+        leave.append(t_show - off_at)
+        lh._set_hidden(False)
+    assert max(enter) <= 0.8 and max(leave) <= 0.6, (max(enter), max(leave))
+
+
+def test_main_window_redraws_three_tabs_on_change(window, monkeypatch):
+    w, app = window
+    calls = []
+    monkeypatch.setattr(w.skillbar_tab, "_apply_visibility", lambda: calls.append("skill"))
+    monkeypatch.setattr(w.stat_bars_tab, "_apply_visibility", lambda: calls.append("stat"))
+    monkeypatch.setattr(w.dorcha_tab, "_sync_overlay", lambda: calls.append("dorcha"))
+    assert w.letterbox._on_change == w._letterbox_changed
+    w._letterbox_changed()
+    assert calls == ["skill", "stat", "dorcha"]
 
 
 def test_setting_off_or_not_running_never_hides_and_releases_camera(tmp_path, monkeypatch):

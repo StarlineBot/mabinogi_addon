@@ -519,7 +519,7 @@ class MainWindow(QMainWindow):
         self._refresh_screen_edit_access()
         # 대화·컷신 중 단축바·체력바·도르카 숨기기(docs/letterbox-hide-spec.md, 제작자 전용 먼저)
         from .letterbox_hide import LetterboxHide
-        self.letterbox = LetterboxHide(self._letterbox_should_run, parent=self)
+        self.letterbox = LetterboxHide(self._letterbox_should_run, parent=self, on_change=self._letterbox_changed)
         # 첫 사용 안내 v3(docs/first-use-v3-spec.md 2절): 1 시작 · 2 쓸 기능 켜기 · 3 준비 끝 — 영역 지정 단계 없음
         from .first_use import FirstUseGuide
         from ..system.window_watcher import list_windows
@@ -2762,6 +2762,12 @@ class MainWindow(QMainWindow):
         features = (setup_state.enabled("skillbar") or self.stat_bars_tab.any_shown()
                     or self.dorcha_tab.enable.isChecked())
         return features and self._watcher.is_game_active()
+
+    def _letterbox_changed(self) -> None:
+        """대화·컷신 숨김·보임이 바뀐 순간 세 탭을 바로 다시 그림(다음 폴링 120~200ms를 기다리지 않게 — QA 반려 12-20)."""
+        self.skillbar_tab._apply_visibility()
+        self.stat_bars_tab._apply_visibility()
+        self.dorcha_tab._sync_overlay()
 
     def screen_edit_allowed(self) -> bool:
         return True  # 0.75.0 모두에게 공개(사용자 결정 12-20). 목록 안 제작자 전용 대상은 Target.allowed가 따로 가린다

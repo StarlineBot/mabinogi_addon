@@ -11,7 +11,7 @@
   위만 높은 화면 10-18 001116 위 0.99·아래 0.43. 위 띠 전체 비율은 왼쪽 버프 아이콘 때문에 여유가 없어(대화 0.64 vs 전투
   0.55) 칸별 최댓값을 쓴다.
 - 세 기능 중 하나라도 켜져 있고 게임이 앞(일시정지 아님)일 때 0.5초마다 띠를 읽는다(작업 스레드 1개, 캡처는 요리창 찾기와 같은 경로).
-- 신호 두 번 연속 → 숨김, 한 번이라도 없으면 바로 다시 보임. 숨김 동안 세 탭은 `hidden()`을 보고 '게임이 뒤'와 같은 경로를
+- 신호 두 번 연속(둘째는 첫 신호 0.15초 뒤) → 숨김, 한 번이라도 없으면 바로 다시 보임. 읽기가 끝나자마자 반영하고 세 탭을 바로 다시 그림. 숨김 동안 세 탭은 `hidden()`을 보고 '게임이 뒤'와 같은 경로를
   탄다(오버레이 숨김·판독 쉼·체력바 화면 경고 초기화). 화면 편집 견본은 각 탭의 편집 규칙이 먼저라 그대로 보인다.
 - 숨김·다시 보임이 바뀔 때만 로그 한 줄(띠 검은 비율).
 """
@@ -20,7 +20,7 @@ from __future__ import annotations
 import logging
 from concurrent.futures import Future
 
-from PySide6.QtCore import QObject, QTimer
+from PySide6.QtCore import QObject, QTimer, Signal
 
 import numpy as np
 
@@ -28,7 +28,8 @@ from ..detect.cooking_window import BLACK_LEVEL, SIGNAL_RATIO, band_rect, black_
 
 _log = logging.getLogger("mabinogi_addon.letterbox")
 INTERVAL_MS = 500
-NEED = 2          # 신호 연속 횟수(약 1초) — 이만큼 있어야 숨김
+NEED = 2          # 신호 연속 횟수 — 이만큼 있어야 숨김(첫 신호 뒤 FAST_MS에 두 번째 확인)
+FAST_MS = 150     # 첫 신호 뒤 두 번째 확인까지(QA 반려 12-20 — 들어갈 때 0.5초 더 기다리던 것)
 SETTING = "letterboxHide"  # config general 플래그(기본 켬)
 
 SIDE = 0.20         # 띠 좌우 각 이 비율만큼
@@ -112,19 +113,31 @@ def enabled() -> bool:
 
 
 class LetterboxHide(QObject):
-    """0.5초 타이머. run_fn이 참일 때만 띠를 읽고, 결과로 hidden()을 바꾼다."""
+    """0.5초 타이머. run_fn이 참일 때만 띠를 읽고, 결과로 hidden()을 바꾼다.
 
-    def __init__(self, run_fn, probe=None, parent=None, start: bool = True) -> None:
+    빠르기(QA 반려 12-20 — 사용자 '들어갈 땐 눈에 띄게 느리고 나올 땐 바로'): 캡처가 끝나면 다음 틱을 기다리지 않고 바로 반영
+    (작업 스레드 → _done 신호 → 화면 스레드), 첫 신호가 잡히면 다음 확인을 FAST_MS 뒤 한 번 더(두 번 연속 조건은 그대로).
+    숨김·보임이 바뀌면 on_change()로 세 탭이 다음 폴링을 기다리지 않고 바로 다시 그린다."""
+
+    _done = Signal(object)
+
+    def __init__(self, run_fn, probe=None, parent=None, start: bool = True, on_change=None) -> None:
         super().__init__(parent)
         self._run_fn = run_fn
         self._probe = probe
+        self._on_change = on_change
         self._future: Future | None = None
         self.gate = Gate()
         self.last_ratio: float | None = None
         self._running = False
+        self._done.connect(self._on_done)
         self.timer = QTimer(self)
         self.timer.setInterval(INTERVAL_MS)
         self.timer.timeout.connect(self.tick)
+        self.fast = QTimer(self)  # 첫 신호 뒤 한 번 더 빨리
+        self.fast.setSingleShot(True)
+        self.fast.setInterval(FAST_MS)
+        self.fast.timeout.connect(self.tick)
         if start:
             self.timer.start()
 
@@ -146,18 +159,35 @@ class LetterboxHide(QObject):
             self._stop()
             return
         self._running = True
+        if self._future is not None:
+            return  # 읽는 중 — 끝나면 _on_done
         probe = self._probe_obj()
-        if self._future is not None and self._future.done():
-            try:
-                ratio = self._future.result()
-            except Exception:  # noqa: BLE001
-                _log.debug("대화·컷신 숨기기: 띠 읽기 실패", exc_info=True)
-                ratio = None
-            self._future = None
-            self.last_ratio = ratio
-            self._apply(self.gate.step(ratio), ratio)
-        if self._future is None:
-            self._future = probe.submit(lambda: probe.measure_frame(read))
+        future = probe.submit(lambda: probe.measure_frame(read))
+        self._future = future
+        future.add_done_callback(self._emit_done)
+
+    def _emit_done(self, future) -> None:
+        """작업 스레드에서 불림 → 신호는 화면 스레드로(큐 연결). 앱 종료로 객체가 사라졌으면 버림."""
+        try:
+            self._done.emit(future)
+        except RuntimeError:
+            pass
+
+    def _on_done(self, future) -> None:
+        if future is not self._future:
+            return  # 멈춘 뒤 끝난 옛 읽기
+        self._future = None
+        try:
+            ratio = future.result()
+        except Exception:  # noqa: BLE001
+            _log.debug("대화·컷신 숨기기: 띠 읽기 실패", exc_info=True)
+            ratio = None
+        if not self._running:
+            return
+        self.last_ratio = ratio
+        self._apply(self.gate.step(ratio), ratio)
+        if 0 < self.gate.count < self.gate.need:
+            self.fast.start()  # 첫 신호 → 0.5초 대신 FAST_MS 뒤 한 번 더
 
     def _apply(self, hide: bool, ratio: float | None) -> None:
         if hide == hidden():
@@ -168,8 +198,14 @@ class LetterboxHide(QObject):
         else:
             text = "-" if ratio is None else f"{ratio:.2f}"
         _log.info("대화·컷신 숨기기: %s 띠검은비율=%s", "숨김" if hide else "다시 보임", text)
+        if self._on_change is not None:
+            try:
+                self._on_change()
+            except Exception:  # noqa: BLE001
+                _log.debug("대화·컷신 숨기기: 탭 갱신 실패", exc_info=True)
 
     def _stop(self) -> None:
+        self.fast.stop()
         self.gate.reset()
         self._apply(False, self.last_ratio)
         self._future = None
@@ -179,6 +215,7 @@ class LetterboxHide(QObject):
 
     def shutdown(self) -> None:
         self.timer.stop()
+        self.fast.stop()
         _set_hidden(False)
         self._future = None
         if self._probe is not None:
