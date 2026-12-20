@@ -288,3 +288,32 @@ def test_hidden_takes_game_behind_path_and_stops_reading(window, monkeypatch):
     assert requests == []  # 단축바 조각 캡처 없음
     for ov in skill._overlays.values():
         assert not ov.isVisible()
+
+
+def test_skillbar_hide_and_show_keeps_place_and_drops_stale_cells(window, monkeypatch, caplog):
+    """0.75.1 후보 제보(단축바 오버레이가 위로 밀림): 대화·컷신 숨김 → 다시 보임에서 조각 창 자리·읽는 자리는 그대로이고,
+    숨길 때 그림을 비워 다시 뜰 때 숨기기 전 그림이 잠깐 보이지 않는다. 읽는 자리가 바뀌면 app.log에 출처와 함께 한 줄."""
+    import logging
+    w, app = window
+    monkeypatch.setattr(w._watcher, 'is_game_active', lambda: True)
+    monkeypatch.setattr(w._watcher, 'is_self_active', lambda: False)
+    s = w.skillbar_tab
+    frame = imread(DATA / "스크린샷 2026-12-17 224200.png")
+    monkeypatch.setattr(s, "_grab_rect", lambda x, y, ww, hh: frame[y:y + hh, x:x + ww].copy())
+    s._anchor = {"x": 2, "y": 12}
+    with caplog.at_level(logging.INFO, logger="mabinogi_addon.ui.skillbar_tab"):
+        s._tick()
+        s._tick()
+    assert sum("단축바 미러: 읽는 자리" in r.getMessage() for r in caplog.records) == 1  # 바뀔 때만
+    shown = {k: ov.pos().toTuple() for k, ov in s._overlays.items() if ov.isVisible()}
+    assert shown and all(any(c is not None for c in s._overlays[k]._cells) for k in shown)
+    lh._set_hidden(True)
+    w._letterbox_changed()
+    assert not any(ov.isVisible() for ov in s._overlays.values())
+    assert all(c is None for k in shown for c in s._overlays[k]._cells)  # 숨기기 전 그림 버림
+    lh._set_hidden(False)
+    w._letterbox_changed()
+    s._tick()
+    assert {k: ov.pos().toTuple() for k, ov in s._overlays.items() if ov.isVisible()} == shown
+    assert s._anchor == {"x": 2, "y": 12}
+    assert all(any(c is not None for c in s._overlays[k]._cells) for k in shown)  # 새 캡처로 채움
