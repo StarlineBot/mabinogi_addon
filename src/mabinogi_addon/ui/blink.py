@@ -29,11 +29,14 @@ def blinking(since: float | None, at: float | None = None) -> bool:
 
 
 def alpha(since: float | None, at: float | None = None) -> float:
-    """since(처음 나타난 시각)부터 지난 시간에 맞는 불투명도 — 앞 반 주기 밝게, 뒤 반 주기 흐리게."""
+    """since(처음 나타난 시각)부터 지난 시간에 맞는 불투명도 — 밝게·흐리게 반 주기씩.
+
+    위상을 1/4 주기 당긴다(QA 반려 12-20): 다시 그리기 틱(since + TICK·k)이 밝음/흐림 경계(since + PERIOD/4 + TICK·k)와
+    반 틱 떨어져, 타이머가 ±PERIOD/4 흔들려도 밝게·흐리게가 번갈아 나온다(첫 장은 밝게)."""
     t = now() if at is None else at
     if not blinking(since, t):
         return 1.0
-    return 1.0 if (t - since) % PERIOD < PERIOD / 2 else DIM
+    return 1.0 if (t - since + PERIOD / 4) % PERIOD < PERIOD / 2 else DIM
 
 
 class Ticker:

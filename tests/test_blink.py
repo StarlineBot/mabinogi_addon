@@ -40,6 +40,22 @@ def test_alpha_bright_then_dim_then_stops_after_blink_sec():
     assert not blink.blinking(0, blink.BLINK_SEC)
 
 
+def test_alternates_even_when_ticks_jitter():
+    """틱이 TICK·k ± 0.15초로 흔들려도 밝게·흐리게가 번갈아(QA 반려 12-20 — 틱이 경계 바로 앞에 떨어져 20ms 늦으면 같은 상태가 두 번)."""
+    import random
+    tick = blink.TICK_MS / 1000
+    rnd = random.Random(1)
+    for jitter in (-0.15, 0.15, None):
+        seen = []
+        k = 0
+        while k * tick < blink.BLINK_SEC - tick:
+            j = rnd.uniform(-0.15, 0.15) if jitter is None else jitter
+            seen.append(blink.alpha(0, max(0.0, k * tick + j)))
+            k += 1
+        assert seen[0] == 1.0
+        assert all(a != b for a, b in zip(seen, seen[1:])), (jitter, seen)
+
+
 def _solid(widget):
     """거의 불투명한 픽셀 수 — 흐릴 땐 0에 가깝다."""
     img = widget.grab().toImage()
