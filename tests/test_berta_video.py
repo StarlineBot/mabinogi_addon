@@ -1807,8 +1807,10 @@ def test_walk_loop_has_no_jump():
     차(RGBA 평균 절대차)와 마지막 → 처음 이음이 모두 15 미만(옛 54 → 56은 19.9, 보통 이웃 6~13)."""
     import cv2
     import numpy as np
+
+    from mabinogi_addon.image_io import imread
     names = P.anims["walk"][0]
-    frames = [cv2.imread(str(DIR / f"{n}.webp"), cv2.IMREAD_UNCHANGED).astype(np.float32) for n in names]
+    frames = [imread(DIR / f"{n}.webp", cv2.IMREAD_UNCHANGED).astype(np.float32) for n in names]
     diffs = [float(np.abs(a - b).mean()) for a, b in zip(frames, frames[1:] + frames[:1])]
     assert max(diffs) < 15, list(zip(names, (round(d, 1) for d in diffs)))
     assert names == tuple(f"walk_{i}" for i in br.BERTA_WALK) and "walk_56" in names and "walk_54" not in names
