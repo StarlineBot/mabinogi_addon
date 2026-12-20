@@ -241,6 +241,8 @@ class SkillbarTab(QWidget):
                 if not ov.isVisible():
                     ov.show()
             else:
+                if ov.isVisible():
+                    ov.set_cells([None] * len(ov._cells))  # 다시 뜰 때 숨기기 전(대화 시작 등) 그림을 잠깐 보이지 않게 — 다음 캡처로 채움
                 ov.hide()
 
     # ---- 읽기 루프 ----
@@ -259,6 +261,7 @@ class SkillbarTab(QWidget):
 
         from ..detect.skillbar_anchor import compose, source_box_of
         rect = to_physical(dict(zip(("x", "y", "w", "h"), source_box_of(self._anchor))))
+        self._log_read_rect(rect)
         # 쿨타임 명세 9.1: 캡처·크기 조정·자르기는 공유 캡처의 작업 스레드에서(화면 스레드는 칸 그림만 바꾼다).
         keys = [key for key, ov in self._overlays.items() if ov.isVisible()]
         if self.groups.isVisible():  # 묶음 목록이 보이면 꺼 둔 묶음의 아이콘도(목록 칸 그림)
@@ -274,6 +277,17 @@ class SkillbarTab(QWidget):
                 frame = compose(frame, (0, 0, frame.shape[1], frame.shape[0]))
             return {key: slice_group_np(frame, defs[key], every) for key in keys}
         self._capture().set_request("mirror", rect, MIRROR_INTERVAL, crop, grab=self._grab_rect)
+
+    def _log_read_rect(self, rect) -> None:
+        """읽는 자리(물리)가 바뀔 때만 app.log 한 줄 — 출처(auto 자동 찾기 · v1 저장 영역 · user 직접 지정)와 함께.
+        0.75.1 후보 제보(단축바 오버레이가 위로 밀림, 껐다 켜면 정상)처럼 실행 중 자리가 바뀌었는지 로그로 가리려고."""
+        rect = tuple(rect.values()) if isinstance(rect, dict) else tuple(rect)
+        before = getattr(self, "_last_read_rect", None)
+        if rect == before:
+            return
+        self._last_read_rect = rect
+        import logging
+        logging.getLogger(__name__).info("단축바 미러: 읽는 자리 %s → %s (출처 %s)", before, rect, self._afr.source("skillbar"))
 
     def _capture(self):
         from .skillbar_capture import shared

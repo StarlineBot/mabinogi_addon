@@ -28,7 +28,7 @@ from ..tracker.debuff_cooldown import (BUFF_COOLDOWN_TARGETS, COLLAPSE, COOLDOWN
 from .widgets import SuffixSpinBox, checkbox, hint_label
 
 CONFIG_KEY = "debuffCooldown"
-SOUND_FILE = "쿨다운 알림.mp3"  # 모든 항목 공용(12-17 결정) — 파일은 사용자가 넣음, 없으면 조용히
+SOUND_FILE = "쿨다운 알림.mp3"  # 모든 항목 공용(12-17 결정) — 사용자 12-20 고름(universfield level-up, -1.8 dB로 -18.1 LUFS — 다른 알림음에 맞춤), 없으면 조용히
 # 던전이 끝나면 쿨이 안 보이게(사용자 12-18 '끝났는데도 계속 돌아감'). 보스바 '없음'은 이미 ~1.8초 유예 뒤 신호다.
 BOSS_GONE_RESET_SEC = 45.0  # 보스바가 이만큼 계속 없으면 세는 중이어도 비운다(패턴으로 사라지는 건 30초 안쪽 — 사용자 12-18)
 BOSS_DEAD_HP = 3  # 사라지기 직전 확정 HP가 이 % 이하면 보스가 죽은 것으로 본다

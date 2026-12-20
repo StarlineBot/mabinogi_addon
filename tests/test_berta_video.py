@@ -52,7 +52,7 @@ def test_every_frame_in_profile_exists_and_names_are_source_indices():
     assert not missing
     # 12fps: 짝수 장, 장 이름 = 원본 장 번호
     assert P.anims["stand"][0][:3] == ("stand_0", "stand_2", "stand_4")
-    assert all(abs(d - 1 / 12) < 1e-9 for d in P.anims["walk"][1]) and len(P.anims["walk"][0]) == 48
+    assert all(abs(d - 1 / 12) < 1e-9 for d in P.anims["walk"][1]) and len(P.anims["walk"][0]) == 39   # 원본 컷 38~54 뺌(QA 12-20)
     assert _meta()["frameStep"] == 2
 
 
@@ -1800,3 +1800,17 @@ def test_chain_cut_only_touches_pale_cells_by_the_horn_jewel():
     assert n > 0 and (out[150:170, 333:336, 3] < 255).all()
     assert (out[750:770, 333:336, 3] == 255).all() and (out[150:170, 603:606, 3] == 255).all()
     assert (out[..., :3] == im[..., :3]).all()   # 색은 그대로, 알파만
+
+
+def test_walk_loop_has_no_jump():
+    """R3-2 걷기 원본 컷(56장에서 걸음 중간에 처음 자세로 되감김 — QA·사용자 12-20)을 뺐는지: 걷기 장 순서대로 이웃 장
+    차(RGBA 평균 절대차)와 마지막 → 처음 이음이 모두 15 미만(옛 54 → 56은 19.9, 보통 이웃 6~13)."""
+    import cv2
+    import numpy as np
+
+    from mabinogi_addon.image_io import imread
+    names = P.anims["walk"][0]
+    frames = [imread(DIR / f"{n}.webp", cv2.IMREAD_UNCHANGED).astype(np.float32) for n in names]
+    diffs = [float(np.abs(a - b).mean()) for a, b in zip(frames, frames[1:] + frames[:1])]
+    assert max(diffs) < 15, list(zip(names, (round(d, 1) for d in diffs)))
+    assert names == tuple(f"walk_{i}" for i in br.BERTA_WALK) and "walk_56" in names and "walk_54" not in names

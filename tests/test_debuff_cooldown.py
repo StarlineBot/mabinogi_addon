@@ -1012,3 +1012,23 @@ def test_ready_pill_again_after_reuse_and_hidden_when_paused(window, monkeypatch
     now[0] = 1480.0
     c._tick()
     assert c._pills.isVisible()
+
+
+def test_bundled_cooldown_sound_exists_and_plays_once(window, monkeypatch):
+    """사용자 12-20 '지금 올린 걸 쿨다운 추적 사용 가능 알림음으로' — 기본 경로에 '쿨다운 알림.mp3'가 있고, 알림 시점에 한 번 실제 재생기로 간다."""
+    from mabinogi_addon.ui import debuff_cooldown as dc
+    from mabinogi_addon.ui import notifier
+    monkeypatch.setattr(config, "load_voice_pack", lambda: "")
+    path = notifier.sound_path(dc.SOUND_FILE)
+    assert path == notifier.SOUND_DIR / dc.SOUND_FILE and path.stat().st_size > 10_000
+    w, app, c, fake, now = controller(window, monkeypatch)
+    plays = []
+    monkeypatch.setattr(notifier.SoundNotifier, "play", lambda self, key, now=False: plays.append((key, self._sounds[key])))
+    select(w, COLLAPSE)
+    c.sound.setChecked(True)
+    plays.clear()
+    fake.values[COLLAPSE] = 1000.0
+    for t in (1175.0, 1176.0, 1179.0):
+        now[0] = t
+        c._tick()
+    assert plays == [("cooldown", path)]

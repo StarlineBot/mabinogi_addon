@@ -156,8 +156,65 @@ def test_controller_hides_after_two_signals_and_shows_on_first_miss(tmp_path, mo
     for _ in range(5):
         c.tick()
         seen.append(lh.hidden())
-    # 첫 tick은 읽기만 걸고, 다음 tick부터 결과 반영(0.9, 0.9 → 숨김, 0.9 유지, 0.2 → 바로 보임)
-    assert seen == [False, False, True, True, False]
+    # 읽기가 끝나자마자 반영(QA 반려 12-20): 0.9(첫 신호) → 0.9 숨김 → 0.9 유지 → 0.2 바로 보임
+    assert seen == [False, True, True, False, False]
+
+
+class _TimedProbe(_Probe):
+    """시뮬레이션 시각 clock[0]에 신호가 있는지로 비율을 돌려줌(캡처는 바로 끝남)."""
+
+    def __init__(self, clock, on_at, off_at):
+        super().__init__([])
+        self.clock, self.on_at, self.off_at = clock, on_at, off_at
+
+    def measure_frame(self, fn):
+        t = self.clock[0]
+        return 0.95 if self.on_at <= t < self.off_at else 0.1
+
+
+def test_enter_and_exit_delays_are_short(tmp_path, monkeypatch):
+    """QA 반려 12-20('들어갈 땐 눈에 띄게 느리고 나올 땐 바로'): 0.5초 틱 사이 무작위 시각에 대화가 시작·끝날 때
+    숨김까지 ≤ 0.8초(첫 신호 뒤 FAST_MS에 두 번째 확인), 다시 보임까지 ≤ 0.6초(결과를 다음 틱까지 미루지 않음)."""
+    import random
+    monkeypatch.setattr(config, "LOCAL_CONFIG_PATH", tmp_path / "c.json")
+    rnd = random.Random(7)
+    enter, leave = [], []
+    for _ in range(200):
+        clock = [0.0]
+        on_at = rnd.uniform(1.0, 1.5)
+        off_at = on_at + rnd.uniform(3.0, 3.5)
+        c = _controller([])
+        c._probe = _TimedProbe(clock, on_at, off_at)
+        changes = []
+        c._on_change = lambda: changes.append((clock[0], lh.hidden()))
+        periodic, fast_at = 0.0, None
+        while clock[0] < off_at + 2:
+            if c.fast.isActive() and fast_at is None:
+                fast_at = clock[0] + lh.FAST_MS / 1000
+            if fast_at is not None and fast_at <= periodic:
+                clock[0], fast_at = fast_at, None
+                c.fast.stop()
+            else:
+                clock[0] = periodic
+                periodic += lh.INTERVAL_MS / 1000
+            c.tick()
+        (t_hide, h1), (t_show, h2) = changes
+        assert h1 and not h2
+        enter.append(t_hide - on_at)
+        leave.append(t_show - off_at)
+        lh._set_hidden(False)
+    assert max(enter) <= 0.8 and max(leave) <= 0.6, (max(enter), max(leave))
+
+
+def test_main_window_redraws_three_tabs_on_change(window, monkeypatch):
+    w, app = window
+    calls = []
+    monkeypatch.setattr(w.skillbar_tab, "_apply_visibility", lambda: calls.append("skill"))
+    monkeypatch.setattr(w.stat_bars_tab, "_apply_visibility", lambda: calls.append("stat"))
+    monkeypatch.setattr(w.dorcha_tab, "_sync_overlay", lambda: calls.append("dorcha"))
+    assert w.letterbox._on_change == w._letterbox_changed
+    w._letterbox_changed()
+    assert calls == ["skill", "stat", "dorcha"]
 
 
 def test_setting_off_or_not_running_never_hides_and_releases_camera(tmp_path, monkeypatch):
@@ -231,3 +288,32 @@ def test_hidden_takes_game_behind_path_and_stops_reading(window, monkeypatch):
     assert requests == []  # 단축바 조각 캡처 없음
     for ov in skill._overlays.values():
         assert not ov.isVisible()
+
+
+def test_skillbar_hide_and_show_keeps_place_and_drops_stale_cells(window, monkeypatch, caplog):
+    """0.75.1 후보 제보(단축바 오버레이가 위로 밀림): 대화·컷신 숨김 → 다시 보임에서 조각 창 자리·읽는 자리는 그대로이고,
+    숨길 때 그림을 비워 다시 뜰 때 숨기기 전 그림이 잠깐 보이지 않는다. 읽는 자리가 바뀌면 app.log에 출처와 함께 한 줄."""
+    import logging
+    w, app = window
+    monkeypatch.setattr(w._watcher, 'is_game_active', lambda: True)
+    monkeypatch.setattr(w._watcher, 'is_self_active', lambda: False)
+    s = w.skillbar_tab
+    frame = imread(DATA / "스크린샷 2026-12-17 224200.png")
+    monkeypatch.setattr(s, "_grab_rect", lambda x, y, ww, hh: frame[y:y + hh, x:x + ww].copy())
+    s._anchor = {"x": 2, "y": 12}
+    with caplog.at_level(logging.INFO, logger="mabinogi_addon.ui.skillbar_tab"):
+        s._tick()
+        s._tick()
+    assert sum("단축바 미러: 읽는 자리" in r.getMessage() for r in caplog.records) == 1  # 바뀔 때만
+    shown = {k: ov.pos().toTuple() for k, ov in s._overlays.items() if ov.isVisible()}
+    assert shown and all(any(c is not None for c in s._overlays[k]._cells) for k in shown)
+    lh._set_hidden(True)
+    w._letterbox_changed()
+    assert not any(ov.isVisible() for ov in s._overlays.values())
+    assert all(c is None for k in shown for c in s._overlays[k]._cells)  # 숨기기 전 그림 버림
+    lh._set_hidden(False)
+    w._letterbox_changed()
+    s._tick()
+    assert {k: ov.pos().toTuple() for k, ov in s._overlays.items() if ov.isVisible()} == shown
+    assert s._anchor == {"x": 2, "y": 12}
+    assert all(any(c is not None for c in s._overlays[k]._cells) for k in shown)  # 새 캡처로 채움
