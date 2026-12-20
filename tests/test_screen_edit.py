@@ -30,15 +30,23 @@ def toasts(monkeypatch):
     return shown
 
 
-def test_non_creator_has_no_button_menu_or_mode(window, monkeypatch):
+def test_non_creator_sees_button_menu_and_edits_without_creator_items(window, monkeypatch):
+    """0.75.0 모두 공개(사용자 결정 12-20): 비제작자도 홈 옆 버튼·트레이 메뉴·편집 시작, 목록에 제작자 전용 대상(쿨다운 추적)은 없음."""
     w, app = window
     set_creator(monkeypatch, w, False)
     menu = w._build_tray_menu()  # 오프스크린엔 트레이가 없어 메뉴만 만들어 봄
     w._refresh_screen_edit_access()
-    assert w._edit_btn.isHidden() and not w._edit_act.isVisible()
+    assert not w._edit_btn.isHidden() and w._edit_act.isVisible()
     menu.deleteLater()
-    w.start_screen_edit()
-    assert getattr(w, 'screen_edit', None) is None and not screen_edit.active()
+    ed = start(w, app)
+    try:
+        assert screen_edit.active()
+        ed.panel.show_off.setChecked(True)
+        app.processEvents()
+        assert 'cooldown' not in ed.panel.boxes and 'dorcha' in ed.panel.boxes
+    finally:
+        ed.finish()
+    assert not screen_edit.active()
 
 
 def test_button_next_to_home_and_tray_under_open(window, monkeypatch):
@@ -241,12 +249,17 @@ def test_backdrop_grid_centered_and_covers_screen(window, monkeypatch):
     ed.finish()
 
 
-def test_login_lost_while_editing_finishes(window, monkeypatch):
+def test_login_change_while_editing_keeps_editing(window, monkeypatch):
+    """0.75.0 모두 공개: 편집 중 로그아웃해도 화면 편집은 그대로(버튼도 보임), 끝내면 원래대로."""
     w, app = window
     set_creator(monkeypatch, w)
     ed = start(w, app)
-    set_creator(monkeypatch, w, False)
-    assert not ed.running and not w._paused and w._edit_btn.isHidden()
+    try:
+        set_creator(monkeypatch, w, False)
+        assert ed.running and not w._edit_btn.isHidden()
+    finally:
+        ed.finish()
+    assert not ed.running and not w._paused
 
 
 # ---- QA 반려 12-19(0.75.0 후보 50505551864, 사용자 Windows 다중 모니터) ----

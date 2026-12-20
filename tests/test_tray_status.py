@@ -33,7 +33,7 @@ def test_menu_puts_status_lines_on_top_and_opens_tab(window, monkeypatch):
     texts = [a.text() for a in menu.actions()]
     assert texts[:3] == ['전투 보조: 켜짐', '블랙박스: 보관 중 3:12', '최적화: 적용 중'] and menu.actions()[3].isSeparator()
     assert texts[4:] == ['열기', '화면 편집', '전투 보조 일시정지', '', '종료']
-    assert not w._edit_act.isVisible()  # 화면 편집은 제작자 전용 동안 비제작자에게 숨김
+    assert w._edit_act.isVisible()  # 화면 편집은 0.75.0부터 모두에게 보임(사용자 결정 12-20)
     assert not menu.actions()[0].icon().isNull() and 'margin-left:12px' in menu.styleSheet()
     _show_badges(w)
     w._refresh_tray_menu()  # 열 때마다 새로: 배지가 사라지면 줄도 사라짐

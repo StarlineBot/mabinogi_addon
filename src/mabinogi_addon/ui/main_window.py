@@ -515,7 +515,7 @@ class MainWindow(QMainWindow):
         self._update_found.connect(self._on_update_found)
         cv.addWidget(self._update_banner)
         cv.addWidget(self._build_status_bar())  # 탭 위 최상단: 재생/일시정지 + 상태
-        self.settings_tab.login_changed.connect(self._refresh_screen_edit_access)  # 화면 편집: 제작자 전용 동안 버튼·트레이 메뉴
+        self.settings_tab.login_changed.connect(self._refresh_screen_edit_access)  # 화면 편집: 로그인 바뀌면 버튼·메뉴·목록 다시(지금은 모두 공개)
         self._refresh_screen_edit_access()
         # 첫 사용 안내 v3(docs/first-use-v3-spec.md 2절): 1 시작 · 2 쓸 기능 켜기 · 3 준비 끝 — 영역 지정 단계 없음
         from .first_use import FirstUseGuide
@@ -1297,7 +1297,7 @@ class MainWindow(QMainWindow):
                                      " border:1px solid rgba(128,128,128,0.45); }")
         self._home_btn.clicked.connect(self._show_home)
         h.addWidget(self._home_btn)
-        # 화면 편집(docs/screen-edit-mode-spec.md 2부): 홈 바로 옆, 같은 모양·직접 그린 격자 아이콘. 제작자 전용 동안 비제작자는 숨김.
+        # 화면 편집(docs/screen-edit-mode-spec.md 2부): 홈 바로 옆, 같은 모양·직접 그린 격자 아이콘. 0.75.0부터 모두에게 보임.
         from .screen_edit import grid_icon
         self._edit_btn = QPushButton(" 화면 편집")
         self._edit_btn.setObjectName("screenEditButton")
@@ -2636,9 +2636,9 @@ class MainWindow(QMainWindow):
         self._pause_act.triggered.connect(lambda: self._set_paused(not self._paused))
         quit_act = QAction("종료", self)
         quit_act.triggered.connect(self._quit_from_tray)
-        self._edit_act = QAction("화면 편집", self)  # 화면 편집 명세 2부: '열기' 아래, 제작자 전용 동안 비제작자 숨김
+        self._edit_act = QAction("화면 편집", self)  # 화면 편집 명세 2부: '열기' 아래(0.75.0부터 모두)
         self._edit_act.triggered.connect(self.start_screen_edit)
-        self._edit_act.setVisible(False)
+        self._edit_act.setVisible(self.screen_edit_allowed())
         menu.addAction(open_act)
         menu.addAction(self._edit_act)
         menu.addAction(self._pause_act)
@@ -2749,10 +2749,9 @@ class MainWindow(QMainWindow):
         self.close()
 
     # ---- 오버레이 일시정지(사냥 안 할 때 잠깐 끄기) ----
-    # ---- 화면 편집(docs/screen-edit-mode-spec.md 2부, 제작자 전용 먼저) ----
+    # ---- 화면 편집(docs/screen-edit-mode-spec.md 2부, 0.75.0 모두 공개) ----
     def screen_edit_allowed(self) -> bool:
-        from ..feature_access import is_creator
-        return is_creator()
+        return True  # 0.75.0 모두에게 공개(사용자 결정 12-20). 목록 안 제작자 전용 대상은 Target.allowed가 따로 가린다
 
     def _refresh_screen_edit_access(self) -> None:
         allowed = self.screen_edit_allowed()
