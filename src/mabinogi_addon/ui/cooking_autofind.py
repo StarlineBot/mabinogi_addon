@@ -137,17 +137,18 @@ class CookingAutoFind:
             return left, top, width, height, self._frame_grab(frame, left, top), f"{where}·라이브"
         return left, top, width, height, self._mss_grab(left, top), f"{where}·mss"
 
-    def measure_band(self) -> float | None:
-        """작업 스레드: 신호 띠(게임 창 높이 80~88%)의 검은 픽셀 비율만 — 대화·컷신 숨기기(docs/letterbox-hide-spec.md).
-        대상·캡처는 요리창 찾기와 같은 경로. 대상이 없거나 캡처 실패면 None."""
+    def measure_band(self, measure=None):
+        """작업 스레드: 신호 띠(게임 창 높이 80~88%)를 measure(band)로 잰 값 — 대화·컷신 숨기기(docs/letterbox-hide-spec.md).
+        기본은 검은 픽셀 비율. 대상·캡처는 요리창 찾기와 같은 경로. 대상이 없거나 캡처 실패면 None."""
         from ..detect.cooking_window import band_rect, black_ratio
+        measure = measure or black_ratio
         source = self._source()
         if source is None:
             return None
         _left, _top, width, height, grab, _where = source
         x, y, w, h = band_rect(width, height)
         band = grab(x, y, w, h)
-        return None if band is None else black_ratio(band)
+        return None if band is None else measure(band)
 
     def _job(self):
         source = self._source()

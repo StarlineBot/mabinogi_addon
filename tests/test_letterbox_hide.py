@@ -26,9 +26,17 @@ def _reset_hidden():
 
 
 def _ratio(frame):
+    """letterbox 측정값(띠 전체, 좌우 각 20%)."""
     h, w = frame.shape[:2]
     x, y, bw, bh = cw.band_rect(w, h)
-    return cw.black_ratio(frame[y:y + bh, x:x + bw])
+    return lh.measure(frame[y:y + bh, x:x + bw])
+
+
+# 화면 아래가 검게 가려지는데 요리창은 아닌 화면 — 숨김(대화·크래프트·은행/경매 창, 사용자 스샷)
+NPC = {"스크린샷 2026-12-20 130707.png": "NPC 대화창(띠 가운데 덮음 — 전체 0.60·좌우 1.00)",
+       "스크린샷 2026-12-20 164149.png": "NPC 대화창(포트레이트, 전체 0.60·좌우 1.00)",
+       "스크린샷 2026-12-20 130715.png": "은행/경매 창(전체 1.00)"}
+HIDES = set(SIGNAL_NOT_COOKING) | set(NPC)
 
 
 def _steps(ratio, n=3):
@@ -39,7 +47,7 @@ def _steps(ratio, n=3):
 @pytest.mark.parametrize("name", sorted(COOKING))
 def test_cooking_screens_hide_on_second_check(name):
     ratio = _ratio(imread(DATA / name))
-    assert ratio >= cw.SIGNAL_RATIO
+    assert lh.is_signal(ratio)
     assert _steps(ratio) == [False, True, True]  # 두 번 연속(약 1초)부터 숨김
 
 
@@ -54,8 +62,31 @@ def test_screens_without_bottom_black_band_never_hide():
             continue
         checked += 1
         hide = _steps(_ratio(frame))[-1]
-        assert hide == (path.name in SIGNAL_NOT_COOKING), (path.name, _ratio(frame))
+        assert hide == (path.name in HIDES), (path.name, _ratio(frame))
     assert checked >= 100
+
+
+@pytest.mark.parametrize("name", sorted(NPC))
+def test_npc_dialog_and_bank_screens_hide_on_second_check(name):
+    """QA 반려 12-20: NPC 대화창이 띠 가운데를 덮어 전체 0.60 → 좌우 20%로 잡는다. 요리창 찾기 신호는 그대로(전체만)."""
+    full, sides = _ratio(imread(DATA / name))
+    assert _steps((full, sides)) == [False, True, True], NPC[name]
+    if "대화" in NPC[name]:
+        assert full < cw.SIGNAL_RATIO and sides >= lh.SIDE_RATIO
+
+
+def test_battle_screens_keep_margin_below_side_threshold():
+    """좌우 기준 0.9 근거: 전투·일반 화면 좌우 최대 0.54(10-18 001541) — 여유 있게 아래."""
+    worst = 0.0
+    for path in sorted(DATA.iterdir()):
+        if path.suffix.lower() not in (".png", ".webp", ".jpg") or path.name in COOKING or path.name in SHRUNK \
+                or path.name in HIDES:
+            continue
+        frame = imread(path)
+        if frame is None or frame.shape[1] < 1200:
+            continue
+        worst = max(worst, _ratio(frame)[1])
+    assert worst < 0.6 < lh.SIDE_RATIO
 
 
 def test_shows_right_away_when_signal_goes_and_capture_failure_counts_as_no_signal():
@@ -70,7 +101,7 @@ class _Probe:
         self.ratios = list(ratios)
         self.released = 0
 
-    def measure_band(self):
+    def measure_band(self, measure=None):
         return self.ratios.pop(0) if self.ratios else 0.0
 
     def submit(self, fn):
