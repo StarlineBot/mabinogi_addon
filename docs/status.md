@@ -6687,3 +6687,4 @@
 - 12-20 DEV→기획: 아리아·이안·시엘 니트 호감도 모션 main 반영(20f5ebd93, 노트 정정 44f5c35ce — 노트 줄 뺌), QA에 넘김. 대화·컷신 숨기기는 사용자 렌더 확인 기다림.
 - 12-20 QA 20f5ebd93 + 노트 정정 44f5c35ce(main 3e4ce1836) 통과: 바뀐 것 = 세 옷 모션 webp·anchors.json, build_aria/ciel_video 주석, 테스트 4개(빠진 옷 처리 제거). 정정 뒤 노트·release_checks는 0.75.0 그대로(노트 줄 없음 — 아직 열 수 없는 옷 규칙 맞음). 바뀐 테스트 5파일 112 passed, 노트 테스트 22 passed, run_release_checks(정정 전 0.75.1) 1989 passed·3 skipped — 정정은 노트·버전 두 파일만. 급하지 않음 → 후보 만들지 않음(사용자 지시 12-09).
 - 12-20 DEV 대화·컷신 숨기기: 사용자 렌더 확인('좋아 그대로 올리고 QA 넘겨') → main 반영(제품 b14699a0b, main 위 머지). release_checks 0.75.0 --again 2002 passed, letterbox·screen_edit·cooking_autofind·affinity 129 통과. 노트 없음(제작자 전용). QA·기획에 알림.
+- 12-20 DEV→기획: 대화·컷신 숨기기 — 사용자가 DEV에 렌더 확인('좋아 그대로 올리고 QA 넘겨'), main 173e3688e 반영·QA에 넘김. NPC 대화·미니게임 스크린샷이 tests/data에 오면 비율 재고 테스트 더하기 남음.
