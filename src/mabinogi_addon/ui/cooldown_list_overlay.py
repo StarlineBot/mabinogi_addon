@@ -2,6 +2,7 @@
 (docs/collapse-cooldown-spec.md 12-17, 화면 오른쪽 목록 — 사용자 12-17).
 가운데 알림 정리(12-19, docs/screen-edit-mode-spec.md 1-1): 미리 알림 구간 줄은 주황 띠 + 크고 굵은 남은 시간, 가능 줄은 초록 띠 + 큰 '가능',
 창 테두리 3px도 그 색(가능이 하나라도 있으면 초록, 아니면 곧 가능이 있으면 주황).
+가능 줄(띠·'가능' 글자)과 초록 테두리는 가능해진 뒤 blink.BLINK_SEC 동안 그림 투명도로 깜빡인다(0.75.1 — 창 hide/show 아님).
 
 보스 경고 창(PatternWarningOverlay)과 같은 규칙: 고정이면 클릭 통과·필요할 때만 뜸, 해제면 샘플을 띄워 끌어 옮김.
 """
@@ -14,7 +15,7 @@ from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen, QPixmap
 from .. import perf_meter
 from . import overlay_capture
 from .pattern_overlay import _HEADER_H, _HINT, PatternWarningOverlay
-from . import overlay_unlocked
+from . import blink, overlay_unlocked
 
 _PAD_X, _PAD_Y, _GAP, _ROW_GAP = 10, 6, 8, 4
 TITLE = '쿨다운 추적'
@@ -31,6 +32,8 @@ class CooldownListOverlay(PatternWarningOverlay):
         self._font_px = max(15, self._font_px)
         self._rows: list[tuple[QPixmap | None, str, str, bool]] = []
         self._sample_rows: list[tuple[QPixmap | None, str, str, bool]] = [(None, '쿨다운 항목', '120초 전', False)]
+        self.ready_since: dict[str, float] = {}  # 이름 → 가능해진 시각(깜빡임 시작)
+        self.blinker = blink.Ticker(self)
 
     def set_sample_rows(self, rows) -> None:
         self._sample_rows = list(rows) or self._sample_rows
@@ -44,6 +47,9 @@ class CooldownListOverlay(PatternWarningOverlay):
         if self._paused or not self._locked:
             return
         self._rows = list(rows)
+        t = blink.now()
+        self.ready_since = {r[1]: self.ready_since.get(r[1], t) for r in self._rows if r[3] is True}
+        self.blinker.sync(lambda: any(blink.blinking(v) for v in self.ready_since.values()))
         if not self._rows:
             self._timer.stop()
             self.hide()
@@ -55,6 +61,10 @@ class CooldownListOverlay(PatternWarningOverlay):
         set_click_through(self, True)
         self._timer.start(duration_ms)
         self.update()
+
+    def hideEvent(self, event) -> None:
+        self.blinker.stop()
+        super().hideEvent(event)
 
     def _on_timeout(self) -> None:
         self._rows = []
@@ -145,11 +155,14 @@ class CooldownListOverlay(PatternWarningOverlay):
         marks = [r[3] for r in rows]
         edge = READY_COLOR if True in marks else (SOON_COLOR if 'soon' in marks else None)
         if edge is not None and self._locked:
+            if edge == READY_COLOR:
+                p.setOpacity(max((blink.alpha(self.ready_since.get(r[1])) for r in rows if r[3] is True), default=1.0))
             pen = QPen(QColor(edge))
             pen.setWidth(3)
             p.setPen(pen)
             p.setBrush(Qt.BrushStyle.NoBrush)
             p.drawRoundedRect(QRectF(band).adjusted(1.5, 1.5, -1.5, -1.5), 6, 6)
+            p.setOpacity(1.0)
         y = header + _PAD_Y
         p.setFont(bold)
         p.setPen(QColor(TEXT_COLOR))
@@ -158,12 +171,15 @@ class CooldownListOverlay(PatternWarningOverlay):
         y += self._title_h()
         for pixmap, name, text, mark in rows:
             color = READY_COLOR if mark is True else (SOON_COLOR if mark == 'soon' else None)
+            flash = blink.alpha(self.ready_since.get(name)) if mark is True else 1.0
             if color is not None:
+                p.setOpacity(flash)
                 fill = QColor(color)
                 fill.setAlpha(BAND_ALPHA)
                 p.setPen(Qt.PenStyle.NoPen)
                 p.setBrush(fill)
                 p.drawRoundedRect(QRect(_PAD_X // 2, y - _ROW_GAP // 2, self.width() - _PAD_X, row_h + _ROW_GAP), 4, 4)
+                p.setOpacity(1.0)
             if pixmap is not None and not pixmap.isNull():
                 p.drawPixmap(QRect(_PAD_X, y + (row_h - icon) // 2, icon, icon), pixmap)
             p.setFont(self._font())
@@ -172,8 +188,10 @@ class CooldownListOverlay(PatternWarningOverlay):
             p.drawText(QRect(x, y, name_w, row_h), int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft), name)
             p.setFont(self._big() if color is not None else bold)
             p.setPen(QColor(color or TEXT_COLOR))
+            p.setOpacity(flash)
             p.drawText(QRect(self.width() - _PAD_X - time_w, y, time_w, row_h),
                        int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight), text)
+            p.setOpacity(1.0)
             y += row_h + _ROW_GAP
         if not self._locked:
             overlay_unlocked.paint_border(p, self.rect())
