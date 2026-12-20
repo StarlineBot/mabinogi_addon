@@ -35,11 +35,6 @@ def _used():
     return names | {n for m in mo.of("아리아") for n in m.names()}
 
 
-def _deep():
-    """♥100·125·150 모션 장(기획 12-15) — 기본·티셔츠 차림만."""
-    return {n for m in mo.of("아리아") if m.stage >= 100 for n in m.names()}
-
-
 def _app():
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
@@ -272,7 +267,7 @@ def test_summer_dress_is_video_outfit_and_quest_opens():
     assert meta["standH"] == br.ARIA_STAND_H and set(meta) <= {"standH", "below"}   # below = 발 밑으로 나간 장(12-10)
     assert pw.video_outfit("아리아", "summer_dress") and br.profile_for("아리아") is AB
     frames = pw.load_frames("아리아", AB, outfit="summer_dress")
-    assert set(frames) == _used() - _deep() and frames.frame_h == br.ARIA_STAND_H   # ♥100~150 모션(12-15)은 여름 드레스엔 없음
+    assert set(frames) == _used() and frames.frame_h == br.ARIA_STAND_H   # ♥100~150 모션도 있음(기획 12-19)
     assert quests.of("아리아", 150) is quests.QUESTS["아리아"][150]
     a = aff.Affinity.load({"rules": 2, "value": 149, "cleared": 3})
     assert quests.state(a, "아리아") == "offer"

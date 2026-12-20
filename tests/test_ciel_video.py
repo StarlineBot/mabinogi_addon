@@ -178,8 +178,8 @@ def test_outfit_is_video_outfit_and_quest_opens(app, key, stage):
     hood = CA / "outfits" / key
     assert [(o.key, o.level) for o in outfits.of("시엘")] == [("", 0), ("hood_coat", 50), ("knit_muffler", 150)]
     assert pw.video_outfit("시엘", key) and not pw.dressed("시엘", key)
-    # ♥100·125·150 모션(12-15)은 기본·흰 후드 코트만 — 니트 머플러엔 없음(앱이 그 옷에선 뺌)
-    deep = {n for m in mo.of("시엘") if m.stage >= 100 for n in m.names()} if key == "knit_muffler" else set()
+    # ♥100·125·150 모션(12-15)은 두 옷 모두 있음(니트 머플러 원본은 기획 12-19에 추가)
+    deep: set = set()
     assert {p.stem for p in hood.glob("*.webp")} == {p.stem for p in CA.glob("*.webp")} - deep
     assert sorted(p.name for p in hood.glob("*.png")) == ["card.png"]
     frames = pw.load_frames("시엘", outfit=key)

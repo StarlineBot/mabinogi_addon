@@ -187,12 +187,11 @@ def test_video_outfit_has_every_base_frame(outfit):
 
     vest = LA / "outfits" / outfit
     assert pw.video_outfit("이안", outfit) and not pw.dressed("이안", outfit)
-    # ♥100·125·150 모션(12-14)은 기본·넥타이 조끼만 — 길드 고위 정복엔 없음(앱이 그 옷에선 뺌)
-    deep = {n for m in mo.of("이안") if m.stage >= 100 for n in m.names()} if outfit == "guild_uniform" else set()
-    assert {p.stem for p in vest.glob("*.webp")} == {p.stem for p in LA.glob("*.webp")} - deep
+    # ♥100·125·150 모션(12-14 기본·넥타이 조끼, 12-18 길드 고위 정복)도 두 옷 모두 기본과 같은 장
+    assert {p.stem for p in vest.glob("*.webp")} == {p.stem for p in LA.glob("*.webp")}
     assert sorted(p.name for p in vest.glob("*.png")) == ["card.png"]
     frames = pw.load_frames("이안", outfit=outfit)
-    assert isinstance(frames, pw.LazyFrames) and set(frames) == _used() - deep and frames.frame_h == br.IAN_STAND_H
+    assert isinstance(frames, pw.LazyFrames) and set(frames) == _used() and frames.frame_h == br.IAN_STAND_H
     assert all(frames._paths[n].parent == vest for n in frames._paths)
     assert br.profile_for("이안", pw.dressed("이안", outfit)) is LB
     assert mo.unlocked("이안", 75, frames, False) == {"motion_tidy": 1.0, "motion_tea": 2.0}
