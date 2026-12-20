@@ -1359,6 +1359,486 @@
   -5,
   0
  ],
+ "motion_mug_0": [
+  -4,
+  3
+ ],
+ "motion_mug_1": [
+  -4,
+  3
+ ],
+ "motion_mug_10": [
+  -4,
+  3
+ ],
+ "motion_mug_11": [
+  -4,
+  3
+ ],
+ "motion_mug_12": [
+  -4,
+  3
+ ],
+ "motion_mug_13": [
+  -4,
+  3
+ ],
+ "motion_mug_14": [
+  -4,
+  3
+ ],
+ "motion_mug_15": [
+  -4,
+  3
+ ],
+ "motion_mug_16": [
+  -4,
+  3
+ ],
+ "motion_mug_17": [
+  -4,
+  3
+ ],
+ "motion_mug_18": [
+  -4,
+  3
+ ],
+ "motion_mug_19": [
+  -4,
+  3
+ ],
+ "motion_mug_2": [
+  -4,
+  3
+ ],
+ "motion_mug_20": [
+  -4,
+  3
+ ],
+ "motion_mug_21": [
+  -4,
+  3
+ ],
+ "motion_mug_22": [
+  -4,
+  3
+ ],
+ "motion_mug_23": [
+  -4,
+  3
+ ],
+ "motion_mug_24": [
+  -4,
+  3
+ ],
+ "motion_mug_25": [
+  -4,
+  3
+ ],
+ "motion_mug_26": [
+  -4,
+  3
+ ],
+ "motion_mug_27": [
+  -4,
+  3
+ ],
+ "motion_mug_28": [
+  -4,
+  3
+ ],
+ "motion_mug_29": [
+  -4,
+  3
+ ],
+ "motion_mug_3": [
+  -4,
+  3
+ ],
+ "motion_mug_30": [
+  -4,
+  3
+ ],
+ "motion_mug_31": [
+  -4,
+  3
+ ],
+ "motion_mug_32": [
+  -4,
+  3
+ ],
+ "motion_mug_33": [
+  -4,
+  3
+ ],
+ "motion_mug_34": [
+  -4,
+  3
+ ],
+ "motion_mug_35": [
+  -4,
+  3
+ ],
+ "motion_mug_36": [
+  -4,
+  3
+ ],
+ "motion_mug_37": [
+  -4,
+  3
+ ],
+ "motion_mug_38": [
+  -4,
+  3
+ ],
+ "motion_mug_39": [
+  -4,
+  3
+ ],
+ "motion_mug_4": [
+  -4,
+  3
+ ],
+ "motion_mug_5": [
+  -4,
+  3
+ ],
+ "motion_mug_6": [
+  -4,
+  3
+ ],
+ "motion_mug_7": [
+  -4,
+  3
+ ],
+ "motion_mug_8": [
+  -4,
+  3
+ ],
+ "motion_mug_9": [
+  -4,
+  3
+ ],
+ "motion_poem_0": [
+  -6,
+  3
+ ],
+ "motion_poem_1": [
+  -6,
+  3
+ ],
+ "motion_poem_10": [
+  -6,
+  3
+ ],
+ "motion_poem_11": [
+  -6,
+  3
+ ],
+ "motion_poem_12": [
+  -6,
+  3
+ ],
+ "motion_poem_13": [
+  -6,
+  3
+ ],
+ "motion_poem_14": [
+  -6,
+  3
+ ],
+ "motion_poem_15": [
+  -6,
+  3
+ ],
+ "motion_poem_16": [
+  -6,
+  3
+ ],
+ "motion_poem_17": [
+  -6,
+  3
+ ],
+ "motion_poem_18": [
+  -6,
+  3
+ ],
+ "motion_poem_19": [
+  -6,
+  3
+ ],
+ "motion_poem_2": [
+  -6,
+  3
+ ],
+ "motion_poem_20": [
+  -6,
+  3
+ ],
+ "motion_poem_21": [
+  -6,
+  3
+ ],
+ "motion_poem_22": [
+  -6,
+  3
+ ],
+ "motion_poem_23": [
+  -6,
+  3
+ ],
+ "motion_poem_24": [
+  -6,
+  3
+ ],
+ "motion_poem_25": [
+  -6,
+  3
+ ],
+ "motion_poem_26": [
+  -6,
+  3
+ ],
+ "motion_poem_27": [
+  -6,
+  3
+ ],
+ "motion_poem_28": [
+  -6,
+  3
+ ],
+ "motion_poem_29": [
+  -6,
+  3
+ ],
+ "motion_poem_3": [
+  -6,
+  3
+ ],
+ "motion_poem_30": [
+  -6,
+  3
+ ],
+ "motion_poem_31": [
+  -6,
+  3
+ ],
+ "motion_poem_32": [
+  -6,
+  3
+ ],
+ "motion_poem_33": [
+  -6,
+  3
+ ],
+ "motion_poem_34": [
+  -6,
+  3
+ ],
+ "motion_poem_35": [
+  -6,
+  3
+ ],
+ "motion_poem_36": [
+  -6,
+  3
+ ],
+ "motion_poem_37": [
+  -6,
+  3
+ ],
+ "motion_poem_38": [
+  -6,
+  3
+ ],
+ "motion_poem_39": [
+  -6,
+  3
+ ],
+ "motion_poem_4": [
+  -6,
+  3
+ ],
+ "motion_poem_5": [
+  -6,
+  3
+ ],
+ "motion_poem_6": [
+  -6,
+  3
+ ],
+ "motion_poem_7": [
+  -6,
+  3
+ ],
+ "motion_poem_8": [
+  -6,
+  3
+ ],
+ "motion_poem_9": [
+  -6,
+  3
+ ],
+ "motion_violin_0": [
+  18,
+  3
+ ],
+ "motion_violin_1": [
+  18,
+  3
+ ],
+ "motion_violin_10": [
+  18,
+  3
+ ],
+ "motion_violin_11": [
+  18,
+  3
+ ],
+ "motion_violin_12": [
+  18,
+  3
+ ],
+ "motion_violin_13": [
+  18,
+  3
+ ],
+ "motion_violin_14": [
+  18,
+  3
+ ],
+ "motion_violin_15": [
+  18,
+  3
+ ],
+ "motion_violin_16": [
+  18,
+  3
+ ],
+ "motion_violin_17": [
+  18,
+  3
+ ],
+ "motion_violin_18": [
+  18,
+  3
+ ],
+ "motion_violin_19": [
+  18,
+  3
+ ],
+ "motion_violin_2": [
+  18,
+  3
+ ],
+ "motion_violin_20": [
+  18,
+  3
+ ],
+ "motion_violin_21": [
+  18,
+  3
+ ],
+ "motion_violin_22": [
+  18,
+  3
+ ],
+ "motion_violin_23": [
+  18,
+  3
+ ],
+ "motion_violin_24": [
+  18,
+  3
+ ],
+ "motion_violin_25": [
+  18,
+  3
+ ],
+ "motion_violin_26": [
+  18,
+  3
+ ],
+ "motion_violin_27": [
+  18,
+  3
+ ],
+ "motion_violin_28": [
+  18,
+  3
+ ],
+ "motion_violin_29": [
+  18,
+  3
+ ],
+ "motion_violin_3": [
+  18,
+  3
+ ],
+ "motion_violin_30": [
+  18,
+  3
+ ],
+ "motion_violin_31": [
+  18,
+  3
+ ],
+ "motion_violin_32": [
+  18,
+  3
+ ],
+ "motion_violin_33": [
+  18,
+  3
+ ],
+ "motion_violin_34": [
+  18,
+  3
+ ],
+ "motion_violin_35": [
+  18,
+  3
+ ],
+ "motion_violin_36": [
+  18,
+  3
+ ],
+ "motion_violin_37": [
+  18,
+  3
+ ],
+ "motion_violin_38": [
+  18,
+  3
+ ],
+ "motion_violin_39": [
+  18,
+  3
+ ],
+ "motion_violin_4": [
+  18,
+  3
+ ],
+ "motion_violin_5": [
+  18,
+  3
+ ],
+ "motion_violin_6": [
+  18,
+  3
+ ],
+ "motion_violin_7": [
+  18,
+  3
+ ],
+ "motion_violin_8": [
+  18,
+  3
+ ],
+ "motion_violin_9": [
+  18,
+  3
+ ],
  "pet_0": [
   -8,
   -1
