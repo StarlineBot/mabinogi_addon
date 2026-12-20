@@ -25,7 +25,7 @@ from .palette import color
 from .widgets import checkbox, hint_label
 
 CONFIG_KEY = "partyBuffAlert"
-SOUND_FILE = "파티 버프 알림.mp3"  # 사용자 12-20 고름(universfield error-notification-010) — 없으면 소리 없이 표시만(12-17 결정)
+SOUND_FILE = "파티 버프 알림.mp3"  # 사용자 12-20 고름(universfield error-notification-010, -1.8 dB로 -18.0 LUFS — 다른 알림음 가운데값에 맞춤) — 없으면 소리 없이 표시만(12-17 결정)
 TICK_MS = 250
 FULL_SCAN_SEC = 2.0  # 체크 열을 못 찾을 때 영역 전체를 다시 훑는 최소 간격(마스크 맞춤이 비쌈)
 # 파티 목록 찾기(사용자 12-18 '화면을 읽는 새 기능은 늘 스스로 찾기'): 게임 창 왼쪽 위 이 비율만 훑는다(파티창은 게임 안에서 고정).
