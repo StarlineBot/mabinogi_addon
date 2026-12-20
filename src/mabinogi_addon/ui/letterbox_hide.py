@@ -4,6 +4,12 @@
   검은 비율 ≥ 0.9. ②는 NPC 대화창(가로 30~70%)이 띠 가운데를 덮어 전체가 0.60인 화면용(QA 반려 12-20 — 사용자 스샷
   130707·164149: 전체 0.60·좌우 1.00). tests/data 가로 1200px 이상 149장 재 봄: 전투·일반 화면 좌우 최대 0.54
   (10-18 001541), 0.52(10-09 190901/905/915), 전체 최대 0.35. 요리창 찾기 신호(cooking_window)는 그대로.
+  ③ 위 띠(높이 1~6%)와 아래 띠를 각각 가로 10칸으로 나눠 가장 검은 칸의 비율(segmax)이 둘 다 ≥ 0.95 — 대화 중 인벤토리
+  창이 아래 띠 가운데·좌우를 덮은 화면용(QA 반려 12-20 — 사용자 '위에도 까맣게 된다', 스샷 195734 전체 0.64·좌우 0.24,
+  195801 전체 0.37·좌우 0.57 → 위·아래 segmax 1.00/1.00). tests/data 가로 1200px 이상 147장: 대화·요리·크래프트 화면은
+  위·아래 모두 1.00(11image만 위 0.72 — ①로 잡힘), 나머지 min(위, 아래) 최대 0.76(10-18 001541 위 0.76·아래 0.91),
+  위만 높은 화면 10-18 001116 위 0.99·아래 0.43. 위 띠 전체 비율은 왼쪽 버프 아이콘 때문에 여유가 없어(대화 0.64 vs 전투
+  0.55) 칸별 최댓값을 쓴다.
 - 세 기능 중 하나라도 켜져 있고 게임이 앞(일시정지 아님)일 때 0.5초마다 띠를 읽는다(작업 스레드 1개, 캡처는 요리창 찾기와 같은 경로).
 - 신호 두 번 연속 → 숨김, 한 번이라도 없으면 바로 다시 보임. 숨김 동안 세 탭은 `hidden()`을 보고 '게임이 뒤'와 같은 경로를
   탄다(오버레이 숨김·판독 쉼·체력바 화면 경고 초기화). 화면 편집 견본은 각 탭의 편집 규칙이 먼저라 그대로 보인다.
@@ -18,7 +24,7 @@ from PySide6.QtCore import QObject, QTimer
 
 import numpy as np
 
-from ..detect.cooking_window import SIGNAL_RATIO, black_ratio
+from ..detect.cooking_window import BLACK_LEVEL, SIGNAL_RATIO, band_rect, black_ratio, to_gray
 
 _log = logging.getLogger("mabinogi_addon.letterbox")
 INTERVAL_MS = 500
@@ -27,22 +33,52 @@ SETTING = "letterboxHide"  # config general 플래그(기본 켬)
 
 SIDE = 0.20         # 띠 좌우 각 이 비율만큼
 SIDE_RATIO = 0.9    # 좌우 검은 비율 기준
+TOP = (0.01, 0.06)  # 위 띠(게임 창 높이 비율)
+SEGMENTS = 10       # segmax 가로 칸 수
+SEG_RATIO = 0.95    # 위·아래 segmax 기준(둘 다)
 
 _hidden = False
 
 
-def measure(band) -> tuple[float, float]:
-    """(띠 전체 검은 비율, 띠 좌우 각 SIDE만의 검은 비율) — 작업 스레드에서 부른다."""
+def segmax(band, step: int = 4) -> float:
+    """띠를 가로 SEGMENTS칸으로 나눠 가장 검은 칸의 검은 비율."""
+    black = to_gray(band)[::step, ::step] < BLACK_LEVEL
+    if not black.size:
+        return 0.0
+    return max(float(c.mean()) for c in np.array_split(black, min(SEGMENTS, black.shape[1]), axis=1))
+
+
+def top_rect(width: int, height: int) -> tuple[int, int, int, int]:
+    """위 띠(x, y, w, h) — 게임 창 기준."""
+    y0, y1 = int(height * TOP[0]), int(height * TOP[1])
+    return 0, y0, width, max(1, y1 - y0)
+
+
+def measure(band, top=None) -> tuple[float, float, float, float]:
+    """(아래 띠 전체 검은 비율, 아래 띠 좌우 각 SIDE만의 검은 비율, 위 띠 segmax, 아래 띠 segmax) — 작업 스레드에서 부른다.
+    top이 없으면 위 segmax 0(③ 조건 없음)."""
     s = max(1, int(band.shape[1] * SIDE))
-    return black_ratio(band), black_ratio(np.hstack([band[:, :s], band[:, -s:]]))
+    top_seg = 0.0 if top is None else segmax(top)
+    return (black_ratio(band), black_ratio(np.hstack([band[:, :s], band[:, -s:]])), top_seg,
+            segmax(band) if top_seg >= SEG_RATIO else 0.0)  # 위가 기준 밑이면 아래 칸 계산 생략
+
+
+def read(grab, width: int, height: int):
+    """작업 스레드: 게임 창에서 아래 띠(요리창 찾기와 같은 자리)·위 띠를 잡아 measure. 캡처 실패면 None."""
+    band = grab(*band_rect(width, height))
+    if band is None:
+        return None
+    return measure(band, grab(*top_rect(width, height)))
 
 
 def is_signal(value) -> bool:
-    """value: measure() 결과(또는 옛 형식 숫자 하나 = 전체 비율). None(캡처 실패)은 신호 없음."""
+    """value: measure() 결과(옛 형식 (전체, 좌우)나 숫자 하나 = 전체 비율도 받음). None(캡처 실패)은 신호 없음."""
     if value is None:
         return False
-    full, sides = value if isinstance(value, tuple) else (value, 0.0)
-    return full >= SIGNAL_RATIO or sides >= SIDE_RATIO
+    if not isinstance(value, tuple):
+        value = (value,)
+    full, sides, top_seg, bottom_seg = (tuple(value) + (0.0, 0.0, 0.0))[:4]
+    return full >= SIGNAL_RATIO or sides >= SIDE_RATIO or (top_seg >= SEG_RATIO and bottom_seg >= SEG_RATIO)
 
 
 def hidden() -> bool:
@@ -121,14 +157,14 @@ class LetterboxHide(QObject):
             self.last_ratio = ratio
             self._apply(self.gate.step(ratio), ratio)
         if self._future is None:
-            self._future = probe.submit(lambda: probe.measure_band(measure))
+            self._future = probe.submit(lambda: probe.measure_frame(read))
 
     def _apply(self, hide: bool, ratio: float | None) -> None:
         if hide == hidden():
             return
         _set_hidden(hide)
         if isinstance(ratio, tuple):
-            text = f"{ratio[0]:.2f} 좌우={ratio[1]:.2f}"
+            text = f"{ratio[0]:.2f} 좌우={ratio[1]:.2f}" + (f" 위칸={ratio[2]:.2f} 아래칸={ratio[3]:.2f}" if len(ratio) > 3 else "")
         else:
             text = "-" if ratio is None else f"{ratio:.2f}"
         _log.info("대화·컷신 숨기기: %s 띠검은비율=%s", "숨김" if hide else "다시 보임", text)

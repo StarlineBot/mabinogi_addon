@@ -26,16 +26,17 @@ def _reset_hidden():
 
 
 def _ratio(frame):
-    """letterbox 측정값(띠 전체, 좌우 각 20%)."""
+    """letterbox 측정값(아래 띠 전체, 좌우 각 20%, 위 띠 segmax, 아래 띠 segmax) — 앱과 같은 lh.read 경로."""
     h, w = frame.shape[:2]
-    x, y, bw, bh = cw.band_rect(w, h)
-    return lh.measure(frame[y:y + bh, x:x + bw])
+    return lh.read(lambda x, y, bw, bh: frame[y:y + bh, x:x + bw], w, h)
 
 
 # 화면 아래가 검게 가려지는데 요리창은 아닌 화면 — 숨김(대화·크래프트·은행/경매 창, 사용자 스샷)
 NPC = {"스크린샷 2026-12-20 130707.png": "NPC 대화창(띠 가운데 덮음 — 전체 0.60·좌우 1.00)",
        "스크린샷 2026-12-20 164149.png": "NPC 대화창(포트레이트, 전체 0.60·좌우 1.00)",
-       "스크린샷 2026-12-20 130715.png": "은행/경매 창(전체 1.00)"}
+       "스크린샷 2026-12-20 130715.png": "은행/경매 창(전체 1.00)",
+       "스크린샷 2026-12-20 195734.png": "NPC 대화 + 인벤토리가 아래 띠를 덮음(전체 0.64·좌우 0.24 — 위·아래 칸 1.00)",
+       "스크린샷 2026-12-20 195801.png": "NPC 대화 + 인벤토리 여러 개(전체 0.37·좌우 0.57 — 위·아래 칸 1.00)"}
 HIDES = set(SIGNAL_NOT_COOKING) | set(NPC)
 
 
@@ -69,9 +70,11 @@ def test_screens_without_bottom_black_band_never_hide():
 @pytest.mark.parametrize("name", sorted(NPC))
 def test_npc_dialog_and_bank_screens_hide_on_second_check(name):
     """QA 반려 12-20: NPC 대화창이 띠 가운데를 덮어 전체 0.60 → 좌우 20%로 잡는다. 요리창 찾기 신호는 그대로(전체만)."""
-    full, sides = _ratio(imread(DATA / name))
-    assert _steps((full, sides)) == [False, True, True], NPC[name]
-    if "대화" in NPC[name]:
+    full, sides, top_seg, bottom_seg = _ratio(imread(DATA / name))
+    assert _steps((full, sides, top_seg, bottom_seg)) == [False, True, True], NPC[name]
+    if "인벤토리" in NPC[name]:  # QA 반려 12-20 둘째: 전체·좌우로는 못 잡고 위·아래 칸으로만
+        assert full < cw.SIGNAL_RATIO and sides < lh.SIDE_RATIO and min(top_seg, bottom_seg) >= lh.SEG_RATIO
+    elif "대화" in NPC[name]:
         assert full < cw.SIGNAL_RATIO and sides >= lh.SIDE_RATIO
 
 
@@ -89,6 +92,30 @@ def test_battle_screens_keep_margin_below_side_threshold():
     assert worst < 0.6 < lh.SIDE_RATIO
 
 
+def _segs(frame):
+    h, w = frame.shape[:2]
+    x, y, bw, bh = cw.band_rect(w, h)
+    t = lh.top_rect(w, h)
+    return lh.segmax(frame[t[1]:t[1] + t[3]]), lh.segmax(frame[y:y + bh])
+
+
+def test_top_and_bottom_segmax_margin_on_other_screens():
+    """위·아래 칸 기준 0.95 근거: 숨기지 않는 화면 min(위, 아래) 최대 0.76(10-18 001541 위 0.76·아래 0.91),
+    위만 높은 화면(10-18 001116 위 0.99·아래 0.43)도 아래가 낮아 안 걸림."""
+    worst = 0.0
+    for path in sorted(DATA.iterdir()):
+        if path.suffix.lower() not in (".png", ".webp", ".jpg") or path.name in COOKING or path.name in SHRUNK \
+                or path.name in HIDES:
+            continue
+        frame = imread(path)
+        if frame is None or frame.shape[1] < 1200:
+            continue
+        worst = max(worst, min(_segs(frame)))
+    assert worst < 0.85 < lh.SEG_RATIO
+    top, bottom = _segs(imread(DATA / "스크린샷 2026-10-18 001116.png"))
+    assert top >= lh.SEG_RATIO > 0.5 > bottom
+
+
 def test_shows_right_away_when_signal_goes_and_capture_failure_counts_as_no_signal():
     gate = lh.Gate()
     assert [gate.step(r) for r in (0.9, 0.9, 0.1, 0.9, None, 0.95, 0.95)] == [False, True, False, False, False, False, True]
@@ -101,7 +128,7 @@ class _Probe:
         self.ratios = list(ratios)
         self.released = 0
 
-    def measure_band(self, measure=None):
+    def measure_frame(self, fn):
         return self.ratios.pop(0) if self.ratios else 0.0
 
     def submit(self, fn):
