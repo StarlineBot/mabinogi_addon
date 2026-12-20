@@ -125,6 +125,7 @@ class CookingBarOverlay(QWidget):
             grid.owner_locked(self)
         self._locked = locked
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, locked)
+        self.setCursor(Qt.CursorShape.ArrowCursor if locked else Qt.CursorShape.SizeAllCursor)  # 다른 오버레이와 같게(QA 반려 12-20)
         from ..system.clickthrough import set_click_through
         set_click_through(self, locked)
         self.update()
@@ -171,6 +172,8 @@ class CookingBarOverlay(QWidget):
         top = self.height() - bh
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+        if not self._locked:  # 잠금 풀림: 창 전체를 옅게 칠해 어디를 잡아도 끌리게(투명 픽셀은 Windows가 클릭 통과 — QA 반려 12-20)
+            p.fillRect(self.rect(), QColor(0, 0, 0, 120))
         bar = QRectF(0, top, bw, bh)
         inner = bar.adjusted(1, 1, -1, -1)
         # 바(테두리·바탕·재료 칸)만 불투명도 — 게임 게이지가 차는 게 비쳐 보이게(사용자 11-24). 경계 점선은 늘 100%.

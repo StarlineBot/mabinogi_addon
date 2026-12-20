@@ -365,6 +365,7 @@ def test_bar_opacity_dims_bar_only_dashes_stay_solid():
     dish = {d.name: d for d in cooking.load()}["모둠회덮밥"]
     o = CookingBarOverlay()
     o.set_dish(dish)
+    o.set_locked(True)  # 게임 위 표시(잠금) 기준 — 잠금 풀면 창 전체 옅은 바탕이 깔려 끌기용(화면 편집 QA 반려 3)
     assert o.opacity() == 0.5
     image = o.grab().toImage()
     bar = image.pixelColor(30, o.height() - 5)

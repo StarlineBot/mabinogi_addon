@@ -554,3 +554,45 @@ def test_hold_raises_only_newly_shown_samples(window, monkeypatch):
     ed._hold()
     assert raised.count(w.memo_overlay) == 1
     ed.finish()
+
+
+def test_dorcha_and_cooking_unlocked_drag_anywhere_with_move_cursor(window):
+    """도르카·요리 게이지: 잠금 풀면 SizeAll 커서 + 창 전체가 옅게 칠해져(알파≥100) 빈 곳·여백도 잡힘.
+    Windows는 레이어드 창의 완전 투명 픽셀을 클릭 통과시킨다(QA 반려 3). 잠그면 화살표·여백 투명."""
+    from PySide6.QtCore import Qt
+    from mabinogi_addon.ui.cooking_gauge import CookingBarOverlay
+    from mabinogi_addon.ui.dorcha_overlay import DorchaOverlay
+    for overlay in (DorchaOverlay(), CookingBarOverlay()):
+        overlay.set_locked(False)
+        assert overlay.cursor().shape() == Qt.CursorShape.SizeAllCursor
+        image = overlay.grab().toImage()
+        corners = [(0, 0), (image.width() - 1, 0), (0, image.height() - 1), (image.width() - 1, image.height() - 1)]
+        assert min(image.pixelColor(x, y).alpha() for x, y in corners) >= 100, type(overlay).__name__
+        overlay.set_locked(True)
+        assert overlay.cursor().shape() == Qt.CursorShape.ArrowCursor
+        image = overlay.grab().toImage()
+        assert image.pixelColor(0, 0).alpha() == 0, type(overlay).__name__
+
+
+def test_fps_sample_shows_all_enabled_metrics_with_full_values(window, monkeypatch):
+    """FPS 견본: 켠 항목 그대로(FPS·CPU·GPU·메모리·시계), 값은 실제 값 또는 꽉 찬 견본 — '—' 없음(QA 반려 3)."""
+    w, app = window
+    set_creator(monkeypatch, w)
+    lock_all(w)
+    fps = w.optimization_tools
+    for key in ('fps', 'cpu', 'gpu', 'memory', 'clock'):
+        fps._metrics[key] = True
+    ed = start(w, app)
+    try:
+        ed.panel.show_off.setChecked(True)
+        ed.panel.boxes['fps'].setChecked(True)
+        app.processEvents()
+        items = fps.overlay._items
+        assert [item[0] for item in items] == ['FPS', '게임 CPU', 'GPU', '게임 메모리', '현재 시각']
+        assert all(item[1] != '—' for item in items)
+        assert items[0][1] == '144' and items[3][1:3] == ('12.3', 'GB')
+        # 실제 측정값이 있으면 그것을 쓰고, 없는 항목만 견본 값
+        mixed = fps.edit_sample_items(60, {'cpu': 7})
+        assert [item[1] for item in mixed[:4]] == ['60', '7', '100', '12.3']
+    finally:
+        ed.finish()

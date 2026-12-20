@@ -633,6 +633,15 @@ class OptimizationController(QObject):
         if self._metrics.get('clock'): items.append(self._clock_item())
         return items
 
+    # 화면 편집 견본 값 — 자릿수가 꽉 찬 값이라 잠금 푼 상자 크기가 실제 측정 때와 같다(0.75.0 QA 반려 3).
+    SAMPLE_FPS, SAMPLE_VALUES = 144, {'cpu': 100, 'gpu': 100, 'memory': 12.3 * 1024**3}
+
+    def edit_sample_items(self, fps=None, values=None):
+        """화면 편집 견본: 켠 항목 그대로·사용자 순서. 실제 값이 있으면 그것, 없으면('—') 견본 값."""
+        real = self.overlay_items(fps, values or {})
+        sample = self.overlay_items(self.SAMPLE_FPS, self.SAMPLE_VALUES)
+        return [r if r[1] != '—' else s for r, s in zip(real, sample)]
+
     def _lock(self, locked):
         if not self._can_start(): return
         self.overlay.set_locked(locked)
@@ -1090,6 +1099,11 @@ class OptimizationController(QObject):
         # 깜빡임 방지(2026-11-03 app.log: PresentMon 출력이 1~2.7초 묶여 와 fps가 순간 None → 숨김↔표시 반복).
         # 잠깐 비면 마지막 값을 FPS_HOLD초 유지하고, 계속 없으면 '—'. 숨기는 건 비활성·일시정지·측정 중지일 때만.
         fps, shown = self._display_fps(result['fps'], time.monotonic())
+        from . import screen_edit
+        if screen_edit.sample(self.overlay._locked):  # 편집 견본은 '—'·일시정지·표시 끔과 상관없이 꽉 찬 견본(QA 반려 3)
+            self.overlay.set_items(self.edit_sample_items(fps, self.sampler.latest))
+            self.overlay.show()
+            return
         items = self.overlay_items(fps, self.sampler.latest) if shown and not self._collect_only else []
         if items and not self.paused:
             self.overlay.set_items(items)

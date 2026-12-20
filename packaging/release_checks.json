@@ -75,7 +75,9 @@
     "tests/test_center_alert_defaults.py",
     "tests/test_screen_edit.py",
     "tests/test_tray_status.py",
-    "tests/test_grid_all_overlays.py"
+    "tests/test_grid_all_overlays.py",
+    "tests/test_dorcha_overlay.py",
+    "tests/test_cooking.py"
   ],
   "coverage": {
     "src/mabinogi_addon/character/affinity.py": {
@@ -952,7 +954,7 @@
       "tests": [
         "tests/test_screen_edit.py"
       ],
-      "reason": "화면 편집 모드 2부(제작자 전용, 12-19) — 홈 옆 '화면 편집'·트레이 메뉴, 막·격자·패널로 오버레이 견본 한곳에서 옮기기, 편집 중 판독·알림 멈춤 · 화면 편집 QA 반려(12-19) — 게임 창 없이도 켠 기능 견본 보이기·탭 잠금 버튼 모양 유지·게임 모니터 기본 자리·막 클릭 뒤 견본 앞으로 · 화면 편집 QA 반려(12-19 2차) — 견본이 틱에 숨지 않게(도르카·다음 패턴), 띄우기 끈 알바·알람도 견본, 주기 raise 없앰"
+      "reason": "화면 편집 모드 2부(제작자 전용, 12-19) — 홈 옆 '화면 편집'·트레이 메뉴, 막·격자·패널로 오버레이 견본 한곳에서 옮기기, 편집 중 판독·알림 멈춤 · 화면 편집 QA 반려(12-19) — 게임 창 없이도 켠 기능 견본 보이기·탭 잠금 버튼 모양 유지·게임 모니터 기본 자리·막 클릭 뒤 견본 앞으로 · 화면 편집 QA 반려(12-19 2차) — 견본이 틱에 숨지 않게(도르카·다음 패턴), 띄우기 끈 알바·알람도 견본, 주기 raise 없앰 · 화면 편집 QA 반려(12-20 3차) — 도르카·요리 게이지 잠금 풀면 창 어디를 잡아도 끌림(SizeAll·옅은 바탕), FPS 견본은 켠 항목·꽉 찬 값"
     },
     "src/mabinogi_addon/ui/skillbar_tab.py": {
       "tests": [
@@ -976,13 +978,27 @@
       "tests": [
         "tests/test_screen_edit.py"
       ],
-      "reason": "화면 편집 QA 반려(12-19) — 게임 창 없이도 켠 기능 견본 보이기·탭 잠금 버튼 모양 유지·게임 모니터 기본 자리·막 클릭 뒤 견본 앞으로"
+      "reason": "화면 편집 QA 반려(12-19) — 게임 창 없이도 켠 기능 견본 보이기·탭 잠금 버튼 모양 유지·게임 모니터 기본 자리·막 클릭 뒤 견본 앞으로 · 화면 편집 QA 반려(12-20 3차) — 도르카·요리 게이지 잠금 풀면 창 어디를 잡아도 끌림(SizeAll·옅은 바탕), FPS 견본은 켠 항목·꽉 찬 값"
     },
     "src/mabinogi_addon/ui/settings_tab.py": {
       "tests": [
         "tests/test_screen_edit.py"
       ],
       "reason": "화면 편집 패널 격자 크기·'체크한 창 기본 자리로'(QA 반려 12-19) — 설정 격자 크기와 서로 맞춤"
+    },
+    "src/mabinogi_addon/ui/dorcha_overlay.py": {
+      "tests": [
+        "tests/test_screen_edit.py",
+        "tests/test_dorcha_overlay.py"
+      ],
+      "reason": "화면 편집 QA 반려(12-20 3차) — 도르카·요리 게이지 잠금 풀면 창 어디를 잡아도 끌림(SizeAll·옅은 바탕), FPS 견본은 켠 항목·꽉 찬 값"
+    },
+    "src/mabinogi_addon/ui/cooking_gauge.py": {
+      "tests": [
+        "tests/test_screen_edit.py",
+        "tests/test_cooking.py"
+      ],
+      "reason": "화면 편집 QA 반려(12-20 3차) — 도르카·요리 게이지 잠금 풀면 창 어디를 잡아도 끌림(SizeAll·옅은 바탕), FPS 견본은 켠 항목·꽉 찬 값"
     }
   }
 }

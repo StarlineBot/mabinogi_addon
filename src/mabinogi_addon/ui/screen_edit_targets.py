@@ -139,8 +139,8 @@ def _fps_sample(fps, on):
     from . import screen_edit
     if on and screen_edit.active():
         overlay = fps.overlay
-        if not overlay._items:  # 측정 전(게임 없음)에도 견본 글자가 있게
-            overlay.set_items(fps.overlay_items(None, {}))
+        # 켠 항목 그대로 + 실제 값이 없으면 자릿수 꽉 찬 견본 값('FPS —'만 뜨던 것 — QA 반려 3)
+        overlay.set_items(fps.edit_sample_items(fps._last_fps, fps.sampler.latest))
         overlay.show()
     elif not on:
         fps._hide_overlay()
