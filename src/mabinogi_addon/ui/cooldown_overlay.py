@@ -11,12 +11,12 @@ import logging
 import math
 import time
 
-from PySide6.QtCore import QRect, Qt, QTimer, Signal
+from PySide6.QtCore import QRect, Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPixmap
-from PySide6.QtWidgets import QWidget
 
 from .. import perf_meter
 from . import overlay_unlocked
+from .overlay_base import MovableOverlay
 
 _log = logging.getLogger(__name__)
 MINT = QColor(0, 209, 167)
@@ -30,12 +30,10 @@ POP_SECONDS = 0.4
 POP_FRAME_MS = 25  # 초당 약 40번 — 커지는 칸이 있을 때만 돈다
 
 
-class CooldownOverlay(QWidget):
-    moved = Signal()
+class CooldownOverlay(MovableOverlay):
 
     def __init__(self, scale_percent: int = 100, set_no: int = 1) -> None:
-        super().__init__(None, Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint
-                         | Qt.WindowType.Tool)
+        super().__init__()   # 공용 오버레이 틀(overlay_base)
         from . import overlay_capture
         overlay_capture.watch(self)  # 판독 캡처에서 상시 제외(자기 자신을 원본으로 다시 찍지 않게)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
@@ -46,7 +44,6 @@ class CooldownOverlay(QWidget):
         self._thumbs: dict = {}
         self._hwnd = 0
         self._locked = True
-        self._drag = None
         self._scale = 1.0
         self.set_no = int(set_no)
         self._pops: dict[str, float] = {}  # 칸 id → 커지기 시작한 시각
@@ -86,18 +83,13 @@ class CooldownOverlay(QWidget):
     def set_opacity(self, percent) -> None:
         self.setWindowOpacity(max(30, min(100, int(percent))) / 100)
 
-    @property
-    def locked(self) -> bool:
-        return self._locked
+    def _drag_move(self, target) -> None:
+        """끄는 동안 칸 썸네일도 함께 옮김(공용 끌기 훅)."""
+        self.move(target)
+        self._sync_thumbs()
 
     def set_locked(self, locked: bool) -> None:
-        if locked:  # 끄던 중 고정되면 격자 안내선도 바로 숨긴다(공용)
-            from . import grid as _grid
-            _grid.owner_locked(self)
-        self._locked = bool(locked)
-        overlay_unlocked.apply_cursor(self, locked)
-        from ..system.clickthrough import set_click_through
-        set_click_through(self, self._locked)
+        self._apply_lock(locked)
         self._relayout()
 
     # ---- 배치 ----
@@ -246,29 +238,5 @@ class CooldownOverlay(QWidget):
         p.end()
 
     # ---- 드래그(격자 맞춤 공용) ----
-    def mousePressEvent(self, event) -> None:
-        if not self._locked and event.button() == Qt.MouseButton.LeftButton:
-            self._drag = event.globalPosition().toPoint() - self.frameGeometry().topLeft()
-            from . import grid
-            self._snap = grid.enabled()
-            self._grid_size = grid.size() if self._snap else None
-            if self._snap:
-                grid.show_guide(self)
-            event.accept()
 
-    def mouseMoveEvent(self, event) -> None:
-        if not self._locked and self._drag is not None:
-            target = event.globalPosition().toPoint() - self._drag
-            if getattr(self, "_snap", False):
-                from . import grid
-                target = grid.snap(target, getattr(self, "_grid_size", None))
-            self.move(target)
-            self._sync_thumbs()
-            event.accept()
 
-    def mouseReleaseEvent(self, _event) -> None:
-        if self._drag is not None:
-            self._drag = None
-            from . import grid
-            grid.hide_guide()
-            self.moved.emit()

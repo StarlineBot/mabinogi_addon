@@ -8,14 +8,20 @@ import urllib.request
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
-    QAbstractItemView, QHBoxLayout, QHeaderView, QLabel,
-    QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
+    QHBoxLayout,
+    QHeaderView,
+    QLabel,
+    QTableWidgetItem,
+    QVBoxLayout,
+    QWidget,
 )
 
-from .palette import color
 from .. import config
-from ..market import auction, dungeon_cost as calc
+from ..market import auction
+from ..market import dungeon_cost as calc
 from .calculator_sidebar import calculator_sidebar, refresh_button
+from .palette import color
+from .settings_layout import data_table
 from .widgets import NEXON_CREDIT, FeatureHeader, credit_label
 
 
@@ -76,11 +82,7 @@ class DungeonCostTab(QWidget):
         self.status.setWordWrap(True)
         right.addWidget(self.status)
         right.addWidget(credit_label(NEXON_CREDIT))
-        self.table = QTableWidget()
-        self.table.verticalHeader().hide()
-        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.table.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
-        self.table.setAlternatingRowColors(True)
+        self.table = data_table()   # 공용 표(settings_layout)
         right.addWidget(self.table, 1)
         self.note = QLabel()
         self.note.setWordWrap(True)

@@ -13,6 +13,7 @@ from PySide6.QtWidgets import QWidget
 
 from .. import cooking, paths
 from . import overlay_unlocked
+from .overlay_base import MovableOverlay
 
 # 재료 색(목록 색 점과 같은 순서). 게임 바 위에서도 잘 보이는 밝은 색
 COLORS = ("#EBC351", "#E3665C", "#3FC28E", "#5BA4EC", "#B381E3", "#EE9A50", "#7CD3DB")
@@ -62,22 +63,22 @@ DASH_FACTOR = 4          # 점선 길이 = 바 높이 × 4
 SCALE_MIN, SCALE_MAX, SCALE_STEP = 0.5, 3.0, 0.05
 
 
-class CookingBarOverlay(QWidget):
+class CookingBarOverlay(MovableOverlay):
     """게임 위 비율 바 — 바 + 경계 점선만. 끌기(격자 없이 1px)·휠 크기·잠금(클릭 통과)."""
-    moved = Signal()     # 끌어서 위치가 바뀜 → 저장
     scaled = Signal()    # 휠로 크기가 바뀜 → 저장
+    # 끌기는 격자 맞춤 없이 1px 단위(사용자 결정 11-19): 격자는 '화면 중앙 + 칸의 배수' 자리에만 서서 게임 요리창 바에
+    # 정확히 못 맞춘다 → gridSnap 설정이 켜져 있어도 이 바만 자유 이동, 격자 안내선도 띄우지 않음(다른 오버레이는 그대로).
+    GRID_SNAP = False
 
     def __init__(self, scale: float = 1.0, parent: QWidget | None = None) -> None:
-        super().__init__(parent, Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint
-                         | Qt.WindowType.Tool)
+        from .overlay_base import TOP_FLAGS
+        super().__init__(parent, TOP_FLAGS)   # 부모가 있어도 따로 뜨는 창(공용 오버레이 틀 — overlay_base)
         from . import overlay_capture
         overlay_capture.watch(self)  # 판독 캡처에서 빼기(다른 오버레이와 같음)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self._dish: cooking.Dish | None = None
         self._scale = max(SCALE_MIN, min(SCALE_MAX, scale))
-        self._locked = False
-        self._drag = None
         self._opacity = 0.5   # 바 불투명도(0.56.1 기본 50%) — 요리 탭이 저장값으로 바꿈
         self._relayout()
 
@@ -121,40 +122,8 @@ class CookingBarOverlay(QWidget):
 
     # ---- 잠금·끌기·휠(다른 오버레이와 같은 조작) ----
     def set_locked(self, locked: bool) -> None:
-        if locked:
-            from . import grid
-            grid.owner_locked(self)
-        self._locked = locked
-        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, locked)
-        overlay_unlocked.apply_cursor(self, locked)
-        from ..system.clickthrough import set_click_through
-        set_click_through(self, locked)
+        self._apply_lock(locked, block_mouse=True)
         self.update()
-
-    @property
-    def dragging(self) -> bool:
-        return self._drag is not None
-
-    @property
-    def locked(self) -> bool:
-        return self._locked
-
-    # 끌기는 격자 맞춤 없이 1px 단위(사용자 결정 11-19): 격자는 '화면 중앙 + 칸의 배수' 자리에만 서서 게임 요리창 바에
-    # 정확히 못 맞춘다 → gridSnap 설정이 켜져 있어도 이 바만 자유 이동, 격자 안내선도 띄우지 않음(다른 오버레이는 그대로).
-    def mousePressEvent(self, event) -> None:
-        if not self._locked and event.button() == Qt.MouseButton.LeftButton:
-            self._drag = event.globalPosition().toPoint() - self.pos()
-            event.accept()
-
-    def mouseMoveEvent(self, event) -> None:
-        if not self._locked and self._drag is not None:
-            self.move(event.globalPosition().toPoint() - self._drag)
-            event.accept()
-
-    def mouseReleaseEvent(self, event) -> None:
-        if self._drag is not None:
-            self._drag = None
-            self.moved.emit()
 
     def wheelEvent(self, event) -> None:
         if self._locked:

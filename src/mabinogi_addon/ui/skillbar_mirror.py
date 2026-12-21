@@ -19,8 +19,8 @@ from dataclasses import dataclass, field
 import numpy as np
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QImage, QPainter, QPixmap
-from PySide6.QtWidgets import QWidget
 from . import overlay_unlocked
+from .overlay_base import MovableOverlay
 
 # 고정 격자(앵커=첫 아이콘 좌상단 기준, 단위 px @100% 배율)
 ICON = 40
@@ -86,10 +86,9 @@ def _np_to_pixmap(bgr: np.ndarray) -> QPixmap:
     return QPixmap.fromImage(img.copy())
 
 
-class ChunkOverlay(QWidget):
+class ChunkOverlay(MovableOverlay):
     """그룹 한 개(최대 4칸)를 간격 투명으로 그리는 이동 가능한 오버레이."""
 
-    moved = Signal()
     cell_toggled = Signal(int)  # 우클릭으로 i번째 칸 표시/숨김 토글(빈칸 숨기기)
 
     def __init__(self, gdef: GroupDef, scale: float = 1.0) -> None:
@@ -108,7 +107,6 @@ class ChunkOverlay(QWidget):
         self._cells: list[QPixmap | None] = [None] * CELLS  # 각 칸 아이콘(없으면 빈 칸)
         self._hidden: list[bool] = [False] * CELLS  # 숨긴 칸(0.49.0: 잠금 해제면 흐린 자리로 그려 우클릭이 먹게)
         self._locked = False
-        self._drag_offset = None
 
     @property
     def gdef(self) -> GroupDef:
@@ -134,20 +132,8 @@ class ChunkOverlay(QWidget):
         self._relayout()
 
     def set_locked(self, locked: bool) -> None:
-        if locked:  # 끄던 중 고정되면 격자 안내선도 바로 숨긴다(공용 — grid.owner_locked)
-            from . import grid as _grid
-            _grid.owner_locked(self)
-        self._locked = locked
-        overlay_unlocked.apply_cursor(self, locked)
-        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, locked)
-        from ..system.clickthrough import set_click_through
-
-        set_click_through(self, locked)
+        self._apply_lock(locked, block_mouse=True)
         self.update()
-
-    @property
-    def locked(self) -> bool:
-        return self._locked
 
     def _relayout(self) -> None:
         s = self._scale
@@ -158,45 +144,14 @@ class ChunkOverlay(QWidget):
 
     # ---- 이동 ----
     def mousePressEvent(self, event) -> None:
-        if self._locked:
-            return
-        if event.button() == Qt.MouseButton.RightButton:
+        if not self._locked and event.button() == Qt.MouseButton.RightButton:
             # 우클릭한 칸 표시/숨김 토글(빈 슬롯 돌바닥 숨기기용). 숨긴 칸은 잠금 해제 때 흐린 자리라 다시 우클릭으로 되살린다.
             i = int(event.position().x() / max(1, IPITCH * self._scale))
             if 0 <= i < CELLS:
                 self.cell_toggled.emit(i)
             event.accept()
             return
-        if event.button() == Qt.MouseButton.LeftButton:
-            self._drag_offset = (
-                event.globalPosition().toPoint() - self.frameGeometry().topLeft()
-            )
-            # 다른 오버레이와 같은 격자 맞춤(mirror_overlay와 같은 방식, 0.36.1 사용자 제보)
-            from . import grid
-
-            self._snap = grid.enabled()
-            self._grid_size = grid.size() if self._snap else None
-            if self._snap:
-                grid.show_guide(self)
-            event.accept()
-
-    def mouseMoveEvent(self, event) -> None:
-        if not self._locked and self._drag_offset is not None:
-            target = event.globalPosition().toPoint() - self._drag_offset
-            if getattr(self, "_snap", False):
-                from . import grid
-
-                target = grid.snap(target, getattr(self, "_grid_size", None))
-            self.move(target)
-            event.accept()
-
-    def mouseReleaseEvent(self, event) -> None:
-        if self._drag_offset is not None:
-            self._drag_offset = None
-            from . import grid
-
-            grid.hide_guide()
-            self.moved.emit()
+        super().mousePressEvent(event)   # 왼쪽 끌기 = 공용(격자 맞춤 — 다른 오버레이와 같게, 0.36.1 사용자 제보)
 
     # ---- 그리기 ----
     @perf_meter.timed("그리기·단축바")  # 꼬리 끊김 조사: 오버레이 그리기 시간도 기능별 처리 시간에

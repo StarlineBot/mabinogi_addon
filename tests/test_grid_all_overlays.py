@@ -34,9 +34,38 @@ def _draggable_classes():
 DRAGGABLE = _draggable_classes()
 
 
+def _movable_subclasses():
+    """공용 틀(overlay_base.MovableOverlay)을 상속한 오버레이 — 끌기는 틀의 mouseMoveEvent(격자 맞춤)."""
+    from mabinogi_addon.ui import overlay_base
+    import importlib
+    for path in sorted(UI.glob("*.py")):
+        if "MovableOverlay" in path.read_text(encoding="utf-8"):
+            importlib.import_module(f"mabinogi_addon.ui.{path.stem}")
+    out, todo = {}, list(overlay_base.MovableOverlay.__subclasses__())
+    while todo:
+        c = todo.pop()
+        out[c.__name__] = c
+        todo += c.__subclasses__()
+    return out
+
+
+MOVABLE = _movable_subclasses()
+
+
 def test_draggable_overlays_found():
     names = {c for _f, c, _s in DRAGGABLE}
-    assert {"BuffOverlay", "CooldownOverlay", "BossBarOverlay", "MemoOverlay"} <= names
+    assert names == {"EditPanel"}   # 오버레이 끌기 코드는 공용 틀 한곳(overlay_base) — 따로 옮기는 건 화면 편집 패널뿐
+    assert {"BuffOverlay", "CooldownOverlay", "BossBarOverlay", "MemoOverlay"} <= set(MOVABLE)
+    import inspect
+    from mabinogi_addon.ui import overlay_base
+    assert "grid.snap(" in inspect.getsource(overlay_base.MovableOverlay.mouseMoveEvent)   # 공용 틀이 격자 맞춤
+
+
+@pytest.mark.parametrize("cls", sorted(MOVABLE))
+def test_every_movable_overlay_keeps_grid_snap(cls):
+    """공용 틀 하위는 GRID_SNAP을 끄지 않는다(끄는 건 FREE_DRAG에 이유와 함께)."""
+    snap = MOVABLE[cls].GRID_SNAP
+    assert snap is (cls not in FREE_DRAG), f"{cls}: GRID_SNAP={snap} — {FREE_DRAG.get(cls, '격자 맞춤을 써야 함')}"
 
 
 # 격자 맞춤을 일부러 쓰지 않는 오버레이(사용자 결정 이유와 함께 — 새로 넣을 땐 결정 근거를 적는다)

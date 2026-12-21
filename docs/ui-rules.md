@@ -124,8 +124,9 @@
 
 ## 9. 오버레이 공통
 
-- **위치 잠금** = 이동 막기 + 클릭 통과. 잠금을 풀면 드래그로 옮기고, 격자 맞춤(`ui/grid`)을 따른다.
-  - 새 오버레이도 드래그에 `grid.snap`·`grid.show_guide(self)`·뗄 때 `grid.hide_guide()`, 고정 때 `grid.owner_locked(self)`를 쓴다. `tests/test_grid_all_overlays.py`가 끌어서 옮기는 모든 오버레이를 훑어 빠지면 실패한다.
+- **끌어 옮기는 오버레이는 공용 틀 `ui/overlay_base.MovableOverlay`를 상속한다**(12-21 사용자 '각 오버레이가 따로 개발'). 창 모양(`TOP_FLAGS`)·잠금(`_apply_lock` — 격자 안내선 정리·커서·클릭 통과)·끌기(격자 맞춤·놓으면 `moved`)를 틀이 한다. 다르게 할 것은 훅만: `GRID_SNAP=False`(요리 바), `_can_drag`·`_drag_anchor`·`_drag_move`. QWidget을 직접 상속해 끌기를 새로 쓰면 `tests/test_overlay_base.py`가 실패한다.
+- **위치 잠금** = 이동 막기 + 클릭 통과. 잠금을 풀면 드래그로 옮기고, 격자 맞춤(`ui/grid`)을 따른다(공용 틀이 처리 — `tests/test_grid_all_overlays.py`).
+  - 탭의 위치 잠금 버튼은 `settings_layout.lock_button`/`set_lock_text`(글자 '위치 잠금'/'위치 잠금됨'·강조색·폭 같게). `QPushButton("위치 잠금")`을 직접 만들면 `tests/test_overlay_base.py`가 실패한다.
 - **잠금 풀림 모양은 하나**(12-20 사용자 '통일된 느낌'): 창 전체 옅은 검정 `QColor(0,0,0,120)`(완전 투명 픽셀 없음 → Windows에서 어디를 잡아도 끌림) + 민트 1px 점선 테두리 + `SizeAll` 커서, 잠그면 셋 다 없음. 공용 `ui/overlay_unlocked.py`(`apply_cursor`·`paint_back`·`paint_border`)만 쓴다 — `tests/test_overlay_unlocked.py`가 모든 오버레이를 훑어 빠지면 실패. 머리글('⠿ 끌어서 이동' 등)은 창마다 남겨도 된다.
 - **배율**은 `표시 배율` 칸이다. **불투명도**는 그 옆에 `불투명도 100%`(기본)~`20%`, 10%씩 둔다([15절](app-copy-help-combat-controls-spec.md)).
   - 지금 불투명도가 있는 곳: **버프·디버프만**(0.31.0).
@@ -142,6 +143,7 @@
 
 ## 10. 목록
 
+- **표는 `settings_layout.data_table(headers, selectable=)`로 만든다**(12-21) — 던전 입장 계산기 기준: 줄 번호 숨김·편집 불가·줄 색 번갈아·줄 단위 선택. `QTableWidget(`을 직접 만들면 `tests/test_overlay_base.py`가 실패한다.
 - 순서가 있는 목록은 **끌어서 순서 바꾸기 + ▲▼ 버튼**을 함께 둔다(`settings_layout.enable_drag_reorder`). 끌기 안내 문구는 두지 않는다. 기준 항목은 맨 위에 고정한다([15절](app-copy-help-combat-controls-spec.md)).
 
 ## 11. 홈

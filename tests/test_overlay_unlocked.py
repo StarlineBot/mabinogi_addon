@@ -16,11 +16,11 @@ from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import QApplication
 
 UI = Path(__file__).parents[1] / "src/mabinogi_addon/ui"
-NOT_OVERLAY = {"EditPanel"}  # 화면 편집 조작 패널(오버레이 아님)
+NOT_OVERLAY = {"EditPanel", "MovableOverlay"}  # 화면 편집 조작 패널(오버레이 아님)·공용 틀 자체(overlay_base)
 
 
 def _overlay_classes():
-    """창을 끌어 옮기는 클래스(mouseMoveEvent에서 self.move/move_base) + 그 하위 클래스."""
+    """창을 끌어 옮기는 클래스(공용 틀 MovableOverlay 상속, 또는 mouseMoveEvent에서 self.move/move_base) + 그 하위 클래스."""
     found, bases = {}, {}
     for path in sorted(UI.glob("*.py")):
         text = path.read_text(encoding="utf-8")
@@ -30,9 +30,10 @@ def _overlay_classes():
                 src = ast.get_source_segment(text, fn)
                 if ("self.move(" in src or "self.move_base(" in src) and cls.name not in NOT_OVERLAY:
                     found[cls.name] = (path, cls, text)
-    for name, (parents, path, cls, text) in bases.items():
-        if any(p in found for p in parents):
-            found[name] = (path, cls, text)
+    for _ in range(3):   # 하위의 하위까지(CooldownListOverlay ← PatternWarningOverlay ← MovableOverlay)
+        for name, (parents, path, cls, text) in bases.items():
+            if name not in NOT_OVERLAY and any(p in found or p == "MovableOverlay" for p in parents):
+                found[name] = (path, cls, text)
     return found
 
 
@@ -49,8 +50,8 @@ def test_overlay_uses_shared_unlocked_look(name):
     src = ast.get_source_segment(text, cls)
     if name == "CooldownListOverlay":  # set_locked는 부모(PatternWarningOverlay)가 커서를 맞춤
         assert "super().set_locked(locked)" in src
-    else:
-        assert "overlay_unlocked.apply_cursor(" in src, f"{name}: 커서는 공용 apply_cursor로"
+    else:   # 공용 틀의 잠금(_apply_lock → apply_cursor)을 쓰거나 apply_cursor를 직접
+        assert "self._apply_lock(" in src or "overlay_unlocked.apply_cursor(" in src, f"{name}: 커서는 공용 apply_cursor로"
     assert "overlay_unlocked.paint_back(" in src and "overlay_unlocked.paint_border(" in src, \
         f"{name}: 잠금 풀림 바탕·테두리는 공용 paint_back/paint_border로"
     assert "SizeAllCursor" not in src, f"{name}: 커서를 따로 정하지 말고 공용 함수로"

@@ -484,9 +484,9 @@ def test_bar_shows_only_when_game_or_cooking_tab_front():
     assert shown()                      # 애드온 앞 + 요리 탭 보임(위치 맞추는 중)
     tabs.setCurrentIndex(1)
     assert not shown()                  # 애드온 앞 + 다른 탭
-    o._drag = QPoint(1, 1)
+    o._drag_offset = QPoint(1, 1)
     assert shown()                      # 끄는 중엔 숨지 않음
-    o._drag = None
+    o._drag_offset = None
     tabs.hide()                         # 트레이로 숨김
     tabs.setCurrentIndex(0)
     assert not shown()

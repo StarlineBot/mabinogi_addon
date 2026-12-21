@@ -14,22 +14,20 @@ import time
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QBrush, QColor
 from PySide6.QtWidgets import (
-    QAbstractItemView,
     QHBoxLayout,
     QHeaderView,
     QLabel,
-    QPushButton,
-    QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
 
-from .palette import color
 from .. import config
 from ..market import auction, exchange
 from .calculator_sidebar import calculator_sidebar, refresh_button
-from .widgets import NEXON_CREDIT, FeatureHeader, credit_label, hint_label
+from .palette import color
+from .settings_layout import data_table
+from .widgets import NEXON_CREDIT, FeatureHeader, credit_label
 
 _CACHE_TTL = 10 * 60  # 경매 데이터가 ~10분 지연이라 던전별 10분 캐시
 def _gray():
@@ -74,13 +72,7 @@ class ExchangeTab(QWidget):
         right.addWidget(self.asof)
         right.addWidget(credit_label(NEXON_CREDIT))
 
-        self.table = QTableWidget(0, 4)
-        self.table.setHorizontalHeaderLabels(
-            ["재료명", "상품가격", "구슬개수", "구슬당 가격"]
-        )
-        self.table.verticalHeader().setVisible(False)
-        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.table.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
+        self.table = data_table(["재료명", "상품가격", "구슬개수", "구슬당 가격"])   # 공용 표(줄 색 번갈아 — 다른 표와 같게, 12-21)
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         header.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
