@@ -473,7 +473,8 @@ def test_074_settings_move_into_debuff_item(window, monkeypatch):
 
 
 def test_boss_gone_keeps_counting_and_warns(window, monkeypatch):
-    """사용자 12-17: 패턴으로 보스 체력바가 사라져도 목록·경고는 계속 보이고 셈."""
+    """사용자 12-17 '패턴 중에도 셈' + 12-21 '보이기는 보스 체력바 오버레이와 같이': 바가 사라지면 목록은 숨고 세기는 계속,
+    다시 보이면 이어 센 값으로."""
     w, app, c, fake, now = controller(window, monkeypatch)
     present = [True]
     c._boss_present_fn = lambda: present[0]
@@ -484,12 +485,14 @@ def test_boss_gone_keeps_counting_and_warns(window, monkeypatch):
     present[0] = False
     now[0] = 1011.0
     c._tick()
-    assert c._list.isVisible()
-    now[0] = 1041.0  # 보스바 30초 안 보임(예전 15초 비우기 넘김)
+    assert not c._list.isVisible() and not c._warning.isVisible()
+    now[0] = 1041.0  # 보스바 30초 안 보임 — 숨긴 채 세는 중
     c._tick()
-    assert c._list.isVisible() and c.board.clocks[COLLAPSE].start is not None
-    assert [r[1:] for r in c._list._rows] == [("붕괴의 파동", "139초 전", False)]
-    present[0] = True  # 패턴 끝(30초 안쪽) → 다시 보임
+    assert not c._list.isVisible() and c.board.clocks[COLLAPSE].start is not None
+    present[0] = True  # 패턴 끝(45초 안쪽) → 다시 보임, 이어 센 값
+    now[0] = 1042.0
+    c._tick()
+    assert c._list.isVisible() and [r[1:] for r in c._list._rows] == [("붕괴의 파동", "138초 전", False)]
     now[0] = 1042.0
     c._tick()
     now[0] = 1175.0
@@ -507,7 +510,12 @@ def boss_fight(c, monkeypatch, hp):
 
 
 def counting(c):
-    return c.board.clocks[COLLAPSE].start is not None and c._list.isVisible()
+    """세는 중(시계) — 보이기는 보스바와 같이(12-21)라 따로 본다."""
+    return c.board.clocks[COLLAPSE].start is not None
+
+
+def counting_shown(c):
+    return counting(c) and c._list.isVisible()
 
 
 def test_dead_boss_clears_cooldown_soon_after_bar_gone(window, monkeypatch):
@@ -530,7 +538,7 @@ def test_dead_boss_clears_cooldown_soon_after_bar_gone(window, monkeypatch):
     fake.values[COLLAPSE] = 1100.0
     now[0] = 1101.0
     c._tick()
-    assert counting(c) and [r[1:] for r in c._list._rows] == [("붕괴의 파동", "179초 전", False)]
+    assert counting_shown(c) and [r[1:] for r in c._list._rows] == [("붕괴의 파동", "179초 전", False)]
 
 
 def test_alive_boss_pattern_keeps_counting_until_45s(window, monkeypatch):
@@ -580,7 +588,7 @@ def test_all_ready_uses_same_45s_rule(window, monkeypatch):
     c._tick()
     now[0] = 1226.0
     c._tick()
-    assert c._list.isVisible()
+    assert counting(c) and not c._list.isVisible()  # 바 없음 — 숨긴 채 기억(12-21)
     now[0] = 1226.1
     c._tick()
     assert c.board.clocks[COLLAPSE].start is None and not c._list.isVisible()
@@ -614,7 +622,7 @@ def test_boss_back_restarts_gone_timer(window, monkeypatch):
     for t, p in ((1001.0, False), (1040.0, True), (1041.0, False), (1080.0, False)):
         now[0], present[0] = t, p
         c._tick()
-    assert c.board.clocks[COLLAPSE].start is not None and c._list.isVisible()
+    assert c.board.clocks[COLLAPSE].start is not None and not c._list.isVisible()  # 세는 중·바 없음이라 숨김(12-21)
 
 
 def test_retry_boss_back_to_full_hp_clears_without_alert(window, monkeypatch):
@@ -639,7 +647,7 @@ def test_retry_boss_back_to_full_hp_clears_without_alert(window, monkeypatch):
     fake.values[COLLAPSE] = 1200.0  # 재시도 전투에서 새로 걸림 → 평소대로
     now[0] = 1201.0
     c._tick()
-    assert counting(c) and [r[1:] for r in c._list._rows] == [("붕괴의 파동", "179초 전", False)]
+    assert counting_shown(c) and [r[1:] for r in c._list._rows] == [("붕괴의 파동", "179초 전", False)]
 
 
 def test_start_at_full_hp_keeps_counting(window, monkeypatch):
@@ -650,7 +658,7 @@ def test_start_at_full_hp_keeps_counting(window, monkeypatch):
     for t in (1001.0, 1002.0, 1003.0, 1010.0):
         now[0] = t
         c._tick()
-        assert counting(c)
+        assert counting_shown(c)
 
 
 def test_single_full_hp_misread_keeps_counting(window, monkeypatch):
@@ -673,7 +681,7 @@ def test_boss_hp_zero_clears_at_once_without_alert(window, monkeypatch):
     for t, h in ((1010.0, 1), (1011.0, 0)):
         now[0], hp[0] = t, h
         c._tick()
-        assert counting(c)
+        assert counting_shown(c)
     now[0] = 1011.3
     c._tick()
     assert c.board.clocks[COLLAPSE].start is None and not c._list.isVisible() and played == []
@@ -686,7 +694,7 @@ def test_single_zero_hp_misread_keeps_counting(window, monkeypatch):
     for t, h in ((1010.0, 30), (1011.0, 0), (1011.3, 29), (1012.0, 29)):
         now[0], hp[0] = t, h
         c._tick()
-        assert counting(c)
+        assert counting_shown(c)
 
 
 def test_boss_pattern_tab_has_no_collapse_tab(window):
@@ -1132,3 +1140,94 @@ def test_sound_only_when_ready_not_at_lead_warning(window, monkeypatch):
         now[0] = t
         c._tick()
     assert played == []
+
+
+# ---- 보이기는 보스 체력바 오버레이와 같이(사용자 12-21 — 디버프 오버레이와 같은 공용 게이트) ----
+
+def sound_on(w, c, monkeypatch, now):
+    played = []
+    monkeypatch.setattr(c, '_play', lambda *a, **k: played.append(now[0]))
+    select(w, COLLAPSE)
+    c.sound.setChecked(True)
+    played.clear()
+    return played
+
+
+def test_cooldown_and_party_use_shared_debuff_overlay_gate(window, monkeypatch):
+    from mabinogi_addon.debuff_gate import DebuffOverlayGate
+    w, app, c, fake, now = controller(window, monkeypatch)
+    assert isinstance(c._gate, DebuffOverlayGate)
+    assert isinstance(w.buff_tab.party_alert._gate, DebuffOverlayGate)
+
+
+def test_ready_while_bar_hidden_sounds_once_when_back(window, monkeypatch):
+    w, app, c, fake, now = controller(window, monkeypatch)
+    played = sound_on(w, c, monkeypatch, now)
+    present, hp = boss_fight(c, monkeypatch, 50)
+    fake.values[COLLAPSE] = 1000.0
+    now[0] = 1100.0
+    c._tick()
+    present[0] = False  # 패턴으로 바 숨음
+    for t in (1150.0, 1175.0, 1180.0, 1185.0):  # 숨은 동안(45초 안쪽) 미리 경고·가능
+        now[0] = t
+        c._tick()
+        assert not c._list.isVisible() and not c._warning.isVisible()
+    assert played == []
+    present[0] = True  # HP 그대로(50) 다시 보임
+    now[0] = 1186.0
+    c._tick()
+    assert played == [1186.0] and c._list.isVisible()
+    assert [r[1:] for r in c._list._rows] == [("붕괴의 파동", "가능", True)]
+    for t in (1187.0, 1200.0):
+        now[0] = t
+        c._tick()
+    assert played == [1186.0]  # 한 번만
+
+
+def test_lead_warning_while_hidden_not_shown_late(window, monkeypatch):
+    """목록 끈 사람(가운데 경고): 숨은 동안 생긴 노란 미리 경고 글자는 다시 보일 때 늦게 뜨지 않음."""
+    w, app, c, fake, now = controller(window, monkeypatch)
+    select(w, COLLAPSE)
+    c.list_check.setChecked(False)
+    present, hp = boss_fight(c, monkeypatch, 50)
+    fake.values[COLLAPSE] = 1000.0
+    now[0] = 1100.0
+    c._tick()
+    present[0] = False
+    for t in (1171.0, 1172.0):  # 가능 10초 전 미리 경고가 생기는 때
+        now[0] = t
+        c._tick()
+    assert not c._warning.isVisible()
+    present[0] = True
+    now[0] = 1173.0
+    c._tick()
+    assert not c._warning.isVisible()
+
+
+def test_ready_while_hidden_then_retry_full_hp_clears_without_sound(window, monkeypatch):
+    w, app, c, fake, now = controller(window, monkeypatch)
+    played = sound_on(w, c, monkeypatch, now)
+    present, hp = boss_fight(c, monkeypatch, 60)
+    fake.values[COLLAPSE] = 1000.0
+    now[0] = 1100.0
+    c._tick()
+    present[0] = False
+    for t in (1150.0, 1185.0):  # 45초 안쪽(바 없음 비우기 전)
+        now[0] = t
+        c._tick()
+    assert counting(c)
+    present[0], hp[0] = True, 100  # 던전 재시도 — 100%로 다시 보임
+    for t in (1186.0, 1186.3, 1187.0):
+        now[0] = t
+        c._tick()
+        assert not c._list.isVisible() and not c._warning.isVisible()
+    assert c.board.clocks[COLLAPSE].start is None and played == []
+
+
+def test_no_boss_region_always_shown(window, monkeypatch):
+    w, app, c, fake, now = controller(window, monkeypatch)  # _boss_present_fn → None(보스 영역 없음)
+    fake.values[COLLAPSE] = 1000.0
+    for t in (1010.0, 1100.0, 1170.0):
+        now[0] = t
+        c._tick()
+        assert c._list.isVisible()

@@ -83,6 +83,11 @@ class DebuffCooldown(QObject):
         self._notifier = None
         self._requested = None
         self._boss_gone_since = None
+        # 보이기는 디버프 오버레이 '보스바가 보일 때만'과 같은 게이트(사용자 12-21 '보스 체력바 오버레이랑 같은 방식'):
+        # 보스 영역이 있으면 보스바가 보일 때만 목록·경고, 안 보여도 세기는 계속. 영역 없으면 늘 보임.
+        from ..debuff_gate import DebuffOverlayGate
+        self._gate = DebuffOverlayGate()
+        self._held_sound: set[str] = set()  # 숨은 동안 가능해진 항목(소리 켬) — 다시 보일 때 한 번
         self._preview_until = float('-inf')
         self._current = None
         self._icons: dict[str, QPixmap] = {}
@@ -528,6 +533,7 @@ class DebuffCooldown(QObject):
         self._preview_until = float('-inf')
         self._stop_audio()
         self._ready_since.clear()
+        self._held_sound.clear()
         self._pills.set_pills(None, [])
         for overlay in (self._list, self._warning):
             overlay._timer.stop()
@@ -573,7 +579,7 @@ class DebuffCooldown(QObject):
         def onset(did):
             source = buff_engine if self._is_buff(did) else engine
             return None if source is None else source.onset(did)
-        # 보스 체력바가 패턴으로 사라져도(30초 안쪽) 목록·경고·세기는 그대로(사용자 12-17 '계속 보이고 셈').
+        # 보스 체력바가 패턴으로 사라져도 세기는 그대로(사용자 12-17), 보이기는 보스바와 같이(사용자 12-21 — 아래 _gate).
         # 던전이 끝나면 비운다(사용자 12-18): 죽은 보스(마지막 HP ≤BOSS_DEAD_HP)는 사라진 뒤 BOSS_DEAD_RESET_SEC,
         # 그 밖(HP 못 읽는 미등록 보스·살아 있음)은 BOSS_GONE_RESET_SEC 넘게 계속 없으면 — 세는 중이어도.
         # 수호의 축복(버프)도 같은 규칙(12-19).
@@ -620,9 +626,25 @@ class DebuffCooldown(QObject):
         became_ready = [r for r in rows if r.ready and r.item.debuff not in self._ready_since]
         for did in ready:
             self._ready_since.setdefault(did, now)
-        if not rows or paused or not self._game_active():
+        game = self._game_active()
+        shown = self._gate.update(now, enabled=True, registered=present is not None,
+                                  present=present if game else None)
+        if not rows:
+            self._held_sound.clear()  # 비워짐(재시도·던전 끝) → 숨은 동안 가능해진 것도 안 울림
+        if not rows or paused or not game:
             self._hide_live()
             return
+        if not shown or self._boss_full_ticks:
+            # 보스바 안 보임(또는 HP 다시 100% — 재시도 확인 중): 목록·경고·알약·소리 없이 세기만.
+            # 가능해진 항목의 소리는 다시 보이고 비워지지 않았을 때 한 번, 미리 경고 글자는 버림(늦게 뜨지 않게).
+            self._held_sound |= {r.item.debuff for r in became_ready if r.item.sound}
+            self.board.drop_warnings()
+            self._hide_live()
+            return
+        held = [r for r in rows if r.ready and r.item.debuff in self._held_sound]
+        self._held_sound.clear()
+        for r in held:
+            self._ready_since[r.item.debuff] = now  # '사용 가능!' 알약도 다시 보인 때부터
         self._place()
         listed = self._boxes['debuff'].list_check.isChecked()
         if listed:
@@ -632,7 +654,7 @@ class DebuffCooldown(QObject):
         self._show_pills(rows, now, listed)
         # 소리는 '사용 가능'이 되는 순간 한 번(QA 반려 12-21 — 사용자 '노랗게 됐을 때 소리가 남'; 고른 소리는 사용 가능 알림음).
         # 투아림 100%로 바로 가능해진 것(make_ready)도 같은 순간. 노란 미리 알림(가능 N초 전)은 소리 없이 표시만.
-        if any(r.item.sound for r in became_ready):
+        if held or any(r.item.sound for r in became_ready):
             self._play()
         item, started = self.board.warning(now)
         if item is not None:

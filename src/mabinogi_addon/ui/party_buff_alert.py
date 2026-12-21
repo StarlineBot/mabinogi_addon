@@ -59,6 +59,10 @@ class PartyBuffAlert(QObject):
         self._boss_hp_fn = None  # 테스트: () → 보스 확정 HP(%) 또는 None
         from ..tracker.boss_gone import BossGone
         self._boss_gone = BossGone()  # 보스바가 오래 안 보이면 기억 비움(쿨다운 추적과 같은 기준, 12-21)
+        # 판독 여부는 디버프 오버레이 '보스바가 보일 때만'과 같은 게이트(12-21 — 같은 신호를 따로 짜지 않게)
+        from ..debuff_gate import DebuffOverlayGate
+        self._gate = DebuffOverlayGate()
+        self._gate.visible = False  # 처음엔 보스바를 볼 때까지 닫힘(판정 불가면 직전 상태 유지)
         self._source = None
         self._source_region = None
         self._shutting_down = False
@@ -445,11 +449,10 @@ class PartyBuffAlert(QObject):
         끝난 것으로 보고 기억을 비운다(QA 반려 12-21 — 지난 전투의 '있었음'이 다음 보스전 시작에 빠짐·소리가 되던 것).
         그 밖에 기억을 지우는 때는 줄 수 바뀜·목록 통째로 사라짐·기능 끔."""
         registered, present = self._boss()
+        self._boss_open = self._gate.update(self._now(), enabled=True, registered=registered, present=present)
         if not registered:
-            self._boss_open = True
             self._gate_note = "보스 영역 없음(늘 봄)"
         elif present is not None:
-            self._boss_open = bool(present)
             hp = self._boss_hp() if present else None
             if self._boss_gone.step(bool(present), hp, self._now()):
                 self.watch.reset()

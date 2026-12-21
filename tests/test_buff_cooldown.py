@@ -286,6 +286,26 @@ def test_boss_end_rules_clear_guardian(window, monkeypatch):
     assert all(clock.start is None for clock in c.board.clocks.values())
 
 
+def test_guardian_row_hidden_with_boss_bar_and_keeps_counting(window, monkeypatch):
+    """사용자 12-21: 수호의 축복도 같은 목록 — 보스바가 안 보이면 숨고 세기는 계속, 다시 보이면 이어 센 값."""
+    w, app, c, debuff, buff, now = creator_window(window, monkeypatch)
+    present = [True]
+    c._boss_present_fn = lambda: present[0]
+    c._boss_hp_fn = lambda: 50
+    buff.values[GUARDIAN] = 1000.0
+    now[0] = 1010.0
+    c._tick()
+    assert c._list.isVisible()
+    present[0] = False
+    now[0] = 1020.0
+    c._tick()
+    assert not c._list.isVisible() and c.board.clocks[GUARDIAN].start is not None
+    present[0] = True
+    now[0] = 1030.0
+    c._tick()
+    assert c._list.isVisible() and [r[1:] for r in c._list._rows] == [("수호의 축복", "90초 전", False)]
+
+
 def test_buff_engine_tracks_guardian_when_creator_tracks_it(window, monkeypatch):
     w, app, c, debuff, buff, now = creator_window(window, monkeypatch)
     order, *_ = w._compute_tracking(catalog.available_catalog())

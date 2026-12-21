@@ -507,7 +507,7 @@ def test_game_inactive_keeps_last_boss_state(window, monkeypatch, tmp_path):
     step(a, STEADY_N)
     assert shown(a) == {2: "행진곡 빠짐!"}
     boss[0] = (True, False)
-    a._tick()
+    step(a)  # 시계가 흘러야 '안 보임'(같은 순간이면 방금 본 것 — 공용 게이트 DebuffOverlayGate)
     boss[0] = (True, None)  # 직전(안 보임) 그대로 — 안 읽음
     n = len(calls)
     a._tick()

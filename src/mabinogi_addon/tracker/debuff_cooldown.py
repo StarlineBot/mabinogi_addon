@@ -265,6 +265,11 @@ class CooldownBoard:
         self._queue[:0] = [(item, ready_text(item)) for item in done]
         return done
 
+    def drop_warnings(self) -> None:
+        """쌓인·떠 있는 경고를 버린다(목록이 숨은 동안 — 다시 보일 때 지난 경고가 늦게 뜨지 않게, 12-21)."""
+        self._queue.clear()
+        self._current = None
+
     def warning(self, now: float) -> tuple[CooldownItem | None, bool]:
         """지금 띄울 경고(없으면 None), 이번에 막 띄우기 시작했는지(소리용)."""
         if self._current is not None and now < self._current[1]:
