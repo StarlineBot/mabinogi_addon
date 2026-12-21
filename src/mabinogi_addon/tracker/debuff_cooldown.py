@@ -34,13 +34,13 @@ class CooldownItem:
 
 
 def default_item(debuff: str, label: str | None = None) -> CooldownItem:
-    """붕괴의 파동은 켜짐 180초·10초 전, 수호의 축복은 켜짐 120초·10초 전(12-19),
-    그 밖(사용자 추가 포함)은 꺼짐 60초·5초 전(12-17 결정)."""
+    """붕괴의 파동은 켜짐 180초·10초 전, 수호의 축복은 켜짐 120초·10초 전(12-19), 둘 다 소리 알림 켬(사용자 12-21 —
+    전용 알림음이 들어감), 그 밖(사용자 추가 포함)은 꺼짐 60초·5초 전·소리 꺼짐(12-17 결정)."""
     label = debuff if label is None else label
     if debuff == COLLAPSE:
-        return CooldownItem(debuff, label, on=True, cooldown=180, lead=10)
+        return CooldownItem(debuff, label, on=True, cooldown=180, lead=10, sound=True)
     if debuff == GUARDIAN:
-        return CooldownItem(debuff, label, on=True, cooldown=120, lead=10)
+        return CooldownItem(debuff, label, on=True, cooldown=120, lead=10, sound=True)
     return CooldownItem(debuff, label)
 
 

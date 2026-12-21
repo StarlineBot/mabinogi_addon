@@ -58,6 +58,8 @@ DEFAULT_BUFF_NAMES: dict[str, str] = {
 
 # 처음 설치·업데이트 때 '오버레이 표시 꺼짐'이 기본인 버프(사용자 11-05). 켜면 그때 표시.
 DEFAULT_HIDDEN_BUFFS: frozenset[str] = frozenset({"fortification"})
+# 처음(저장 설정 없음) '지속시간 표시'가 켜진 버프(사용자 12-21 '수호의 축복 기본 사양도 지속시간 표시까지'). 그 밖은 꺼짐.
+DEFAULT_DURATION_BUFFS: frozenset[str] = frozenset({"guardian_blessing"})
 # 표시를 꺼도 판독은 하는 버프 — 자기 줄을 차지해 비슷한 아이콘의 다른 버프가 그 줄을 가져가지 못하게(요새화 ↔ 비바체 오인, 11-05).
 DETECT_ALWAYS_BUFFS: frozenset[str] = frozenset({"fortification"})
 # 제작자에게만 목록·탐지에 나오는 기본 버프(세바도우미 — 12-19 사용자 '세바도우미는 제작자 그대로').

@@ -145,7 +145,29 @@ def test_guardian_only_in_creator_catalog(monkeypatch):
 
 def test_default_item_120s():
     item = default_item(GUARDIAN, "수호의 축복")
-    assert (item.on, item.cooldown, item.lead, item.offset, item.sound) == (True, 120, 10, 0, False)
+    assert (item.on, item.cooldown, item.lead, item.offset, item.sound) == (True, 120, 10, 0, True)  # 소리 기본 켬(12-21)
+
+
+def test_default_sound_on_only_for_collapse_and_guardian_saved_off_kept():
+    """사용자 12-21 '소리가 들어갔으니 기본 소리 알림 체크': 붕괴·수호의 축복만 기본 켬, 저장값 끔은 그대로."""
+    from mabinogi_addon.tracker.debuff_cooldown import clamp_item
+    assert default_item(COLLAPSE).sound and default_item(GUARDIAN).sound
+    assert not default_item("debuff_1", "스노우스톰").sound
+    assert clamp_item(default_item(COLLAPSE), {"sound": False}).sound is False
+    assert clamp_item(default_item(GUARDIAN), {"sound": False}).sound is False
+
+
+def test_guardian_duration_shown_by_default_others_off_saved_kept(window, monkeypatch):
+    """사용자 12-21 '수호의 축복 기본 사양도 지속시간 표시까지': 저장 설정 없으면 수호의 축복만 지속시간 표시 켬."""
+    w, app, c, debuff, buff, now = creator_window(window, monkeypatch)
+    assert catalog.DEFAULT_DURATION_BUFFS == frozenset({GUARDIAN})
+    settings, _order = w.buff_tab._load_state()
+    assert settings[GUARDIAN].show_duration is True
+    assert all(not s.show_duration for bid, s in settings.items() if bid != GUARDIAN)
+    saved = [config.BuffSettings(id=GUARDIAN, show_duration=False)]
+    monkeypatch.setattr(config, "load_buff_settings", lambda *a, **k: saved)
+    settings, _order = w.buff_tab._load_state()
+    assert settings[GUARDIAN].show_duration is False  # 저장값은 그대로
 
 
 # ---- 화면(버프 탭 + 공용 창) ----
