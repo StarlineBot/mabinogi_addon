@@ -751,17 +751,40 @@ def test_non_creator_does_not_want_boss_presence(window, monkeypatch):
 
 
 def test_tab_lock_moves_list_and_warning(window, monkeypatch):
-    """기획 12-18: 공용 줄 없음 — 디버프 탭 '위치 잠금'을 풀면 경고·목록 창이 견본으로 떠서 옮길 수 있음."""
+    """기획 12-18: 공용 줄 없음 — 디버프 탭 '위치 잠금'을 풀면 쓰는 창이 견본으로 떠서 옮길 수 있음.
+    QA 반려 12-21: 화면 편집과 같은 '쓰는 창만' — 목록 켬이면 목록만(가운데 경고 견본은 잔재), 끔이면 가운데 경고만."""
     w, app, c, fake, now = controller(window, monkeypatch)
     tab = w.debuff_tab
     select(w, COLLAPSE)
+    assert c.list_check.isChecked()
     assert c._list._locked and c._warning._locked
     tab.set_lock_state(False)
-    assert not c._list._locked and not c._warning._locked
-    assert c._list.isVisible() and c._warning.isVisible()
+    assert not c._list._locked and c._list.isVisible()
+    assert c._warning._locked and not c._warning.isVisible()  # 목록 켬 → 가운데 경고 견본 없음
+    c.list_check.setChecked(False)  # 풀린 채 목록 끔 → 가운데 경고만
+    assert c._list._locked and not c._list.isVisible()
+    assert not c._warning._locked and c._warning.isVisible()
+    c.list_check.setChecked(True)  # 다시 켬 → 목록만
+    assert not c._list._locked and c._list.isVisible()
+    assert c._warning._locked and not c._warning.isVisible()
     tab.set_lock_state(True)
     assert c._list._locked and c._warning._locked
     assert not c._warning.isVisible()
+
+
+def test_tab_unlock_and_screen_edit_same_rule(window, monkeypatch):
+    """탭 풀기와 화면 편집(set_edit_unlocked)이 같은 규칙 — 목록 켬·끔 각각 같은 창만 풀림."""
+    w, app, c, fake, now = controller(window, monkeypatch)
+    select(w, COLLAPSE)
+    for listed in (True, False):
+        c.list_check.setChecked(listed)
+        w.debuff_tab.set_lock_state(False)
+        by_tab = (c._list._locked, c._warning._locked)
+        w.debuff_tab.set_lock_state(True)
+        c.set_edit_unlocked(True)
+        by_edit = (c._list._locked, c._warning._locked)
+        c.set_edit_unlocked(False)
+        assert by_tab == by_edit == (not listed, listed)
 
 
 def test_tab_unlock_ignored_for_non_creator(window, monkeypatch):

@@ -324,6 +324,7 @@ class DebuffCooldown(QObject):
         for b in self._boxes.values():  # 창이 하나라 두 상자가 같은 값(실패면 되돌림)
             with QSignalBlocker(b.list_check):
                 b.list_check.setChecked(bool(on) if ok else not on)
+        self._apply_window_lock()  # 풀린 채 바꾸면 쓰는 창 견본도 바뀜
 
     def _save_position(self, overlay, key):
         point = dict(x=overlay.x(), y=overlay.y())
@@ -422,11 +423,12 @@ class DebuffCooldown(QObject):
     def _apply_window_lock(self):
         from . import screen_edit
         tab_locked = self._tab_locked or screen_edit.active()  # 화면 편집 중엔 이 창 칸으로만(디버프 목록 칸과 따로)
-        edit_only = self._edit_unlocked and tab_locked
         locked = (tab_locked and not self._edit_unlocked) or not (self._last_access and (self.board.ids or self._edit_unlocked))
+        # 탭 풀기·화면 편집 모두 '쓰는 창만'(QA 반려 12-21 — 목록 켠 사람은 가운데 경고를 안 쓰는데 탭 풀기에서 그 견본이 나옴):
+        # 목록 창 켬 → 목록만, 끔 → 가운데 경고만.
         listed = self.list_check.isChecked()
-        list_locked = locked or (edit_only and not listed)
-        warn_locked = locked or (edit_only and listed)
+        list_locked = locked or not listed
+        warn_locked = locked or listed
         if list_locked != self._list.locked or warn_locked != self._warning.locked:
             self._list.set_sample_rows(self._sample_rows())
             self._list.set_locked(list_locked)
