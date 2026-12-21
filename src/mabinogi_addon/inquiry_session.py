@@ -168,9 +168,14 @@ def buff_gone_dir() -> Path:
     return paths.user_data_dir() / "logs" / "buff-gone"
 
 
+def party_drop_dir() -> Path:
+    return paths.user_data_dir() / "logs" / "party-drop"
+
+
 def attach_buff_gone(session: "Session") -> None:
     """'버프 · 디버프' 문의(0.47.1): 사라짐 경고 확정 순간 버프 영역 PNG(최근 10장, 이 PC에만 있던 것)와
-    app.log의 사라짐·포커스 진단 줄(최근 200줄)을 함께 붙인다."""
+    app.log의 사라짐·포커스 진단 줄(최근 200줄)을 함께 붙인다.
+    파티원 빠짐(제작자 전용, QA 12-21): 확정 순간·직전 '있음' 파티 목록 PNG(최근 10번 = 20장)와 '[파티 빠짐]' 줄도."""
     try:
         pngs = sorted(buff_gone_dir().glob("*.png"))[-10:]
     except OSError:
@@ -178,10 +183,17 @@ def attach_buff_gone(session: "Session") -> None:
     for png in pngs:
         session.add_file(png, f"buff_gone_{png.name}", "사라짐 경고 순간 버프 영역")
     try:
+        drops = sorted(party_drop_dir().glob("*.png"))[-20:]
+    except OSError:
+        drops = []
+    for png in drops:
+        session.add_file(png, f"party_drop_{png.name}", "파티원 빠짐 확정 순간 파티 목록")
+    try:
         lines = _app_log().read_text(encoding="utf-8", errors="replace").splitlines()
     except OSError:
         lines = []
-    picked = [line for line in lines if "[사라짐" in line or "[포커스]" in line][-BUFF_GONE_LOG_LINES:]
+    picked = [line for line in lines if "[사라짐" in line or "[포커스]" in line
+              or "[파티 빠짐]" in line][-BUFF_GONE_LOG_LINES:]
     if picked:
         target = session.folder / "buff_gone_log.txt"
         target.write_text("\n".join(picked) + "\n", encoding="utf-8")

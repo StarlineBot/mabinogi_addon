@@ -838,3 +838,83 @@ def test_dead_boss_clears_memory_after_five_seconds(window, monkeypatch, tmp_pat
     a._test_clock[0] += 1.5
     a._tick()
     assert not a.watch._had  # 죽은 보스 5초 뒤 비움
+
+
+# ---- 빠짐 확정 진단(QA 12-21 — 실측 '빠진 게 아닌데 빠짐' 원인을 남기려고) ----
+
+def test_drop_logs_one_line_and_saves_two_pngs(window, monkeypatch, tmp_path, caplog):
+    import logging
+    area, rows = party_area()
+    w, app, a, feed, calls = alert(window, monkeypatch, frames=[area], found=True)
+    monkeypatch.setattr(a, '_sound_path', lambda: tmp_path / "없음.mp3")
+    a.drop_png_dir = tmp_path / "drop"
+    a._tick()
+    step(a, 8)
+    feed[0] = erase(area, rows, 2, MARCH)
+    with caplog.at_level(logging.INFO, logger="mabinogi_addon.party_drop"):
+        step(a, STEADY_N + 4)
+    lines = [r.getMessage() for r in caplog.records if "[파티 빠짐]" in r.getMessage()]
+    assert len(lines) == 1  # 확정 한 번에 한 줄
+    line = lines[0]
+    assert line.startswith("[파티 빠짐] 2번 행진곡(march): 마지막으로 보인 뒤 1.50초")
+    assert "(기준 0.80)" in line and "보스 영역 없음(늘 봄)" in line and "줄 5개" in line
+    history = line.split("최고 점수 [")[1].split("]")[0].split()
+    # 직전 14판독(3.5초): 있던 판독(기준 이상) 뒤 없는 6판독(1.5초)
+    assert len(history) == 14 and [float(v) >= pb.ICON_THRESHOLD for v in history] == [True] * 8 + [False] * 6
+    pngs = sorted(p.name for p in (tmp_path / "drop").glob("*.png"))
+    assert len(pngs) == 2 and pngs[0].endswith("_2번_march_before.png") and pngs[1].endswith("_2번_march_drop.png")
+    assert pngs[0][:-len("before.png")] == pngs[1][:-len("drop.png")]  # 같은 시각·줄·버프
+    before = image_io.imread(tmp_path / "drop" / pngs[0])
+    after = image_io.imread(tmp_path / "drop" / pngs[1])
+    assert np.array_equal(before, area) and np.array_equal(after, feed[0])  # 원본 그대로(직전 있음·확정 순간)
+    assert all(p in line for p in pngs)
+
+
+def test_drop_pngs_keep_latest_ten(window, monkeypatch, tmp_path):
+    area, rows = party_area()
+    w, app, a, feed, calls = alert(window, monkeypatch, frames=[area], found=True)
+    monkeypatch.setattr(a, '_sound_path', lambda: tmp_path / "없음.mp3")
+    folder = a.drop_png_dir = tmp_path / "drop"
+    folder.mkdir()
+    for i in range(12):  # 예전 기록 12번(쌍)
+        for suffix in ("before", "drop"):
+            (folder / f"20000101_0000{i:02d}_000000_1번_march_{suffix}.png").write_bytes(b"x")
+    a._tick()
+    feed[0] = erase(area, rows, 2, MARCH)
+    step(a, STEADY_N)
+    names = sorted(p.name for p in folder.glob("*.png"))
+    assert len(names) == 20  # 최근 10번만(번마다 2장)
+    assert not any(n.startswith("20000101_000000_") or n.startswith("20000101_000002_") for n in names)
+    assert names[-1].endswith("_2번_march_drop.png")
+
+
+def test_non_creator_saves_no_drop_png(window, monkeypatch, tmp_path):
+    area, rows = party_area()
+    w, app, a, feed, calls = alert(window, monkeypatch, creator=False, frames=[area], found=True)
+    a.drop_png_dir = tmp_path / "drop"
+    a._tick()
+    feed[0] = erase(area, rows, 2, MARCH)
+    step(a, STEADY_N + 4)
+    assert calls == [] and not (tmp_path / "drop").exists()  # 판독 자체를 안 함
+    # 판독이 불려도(직접) 저장은 제작자만
+    a.read(area)
+    drops = []
+    for _ in range(STEADY_N + 1):
+        a._test_clock[0] += READ_SEC
+        drops += a.read(feed[0])
+    assert drops and not (tmp_path / "drop").exists()
+
+
+def test_inquiry_buff_card_attaches_party_drop(tmp_path):
+    from mabinogi_addon import inquiry_session as inq, paths
+    folder = inq.party_drop_dir()
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "20261221_100000_000000_2번_march_drop.png").write_bytes(b"x")
+    log = paths.user_data_dir() / "logs" / "app.log"
+    log.write_text("10:00 INFO a: [파티 빠짐] 2번 행진곡\n10:00 INFO b: 다른 줄\n", encoding="utf-8")
+    s = inq.Session(inq.CARD_BY_KEY["buff"], root=tmp_path / "s")
+    inq.attach_buff_gone(s)
+    names = [x.name for x in s.attachments]
+    assert "party_drop_20261221_100000_000000_2번_march_drop.png" in names
+    item = next(x for x in s.attachments if x.name == "buff_gone_log.txt")
+    assert item.path.read_text(encoding="utf-8") == "10:00 INFO a: [파티 빠짐] 2번 행진곡\n"

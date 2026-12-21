@@ -11,7 +11,9 @@
 from __future__ import annotations
 
 import contextlib
+import logging
 import time
+from collections import deque
 
 from PySide6.QtCore import QObject, QSignalBlocker, QTimer
 from PySide6.QtCore import Qt
@@ -31,6 +33,11 @@ FULL_SCAN_SEC = 2.0  # 체크 열을 못 찾을 때 영역 전체를 다시 훑�
 # 파티 목록 찾기(사용자 12-18 '화면을 읽는 새 기능은 늘 스스로 찾기'): 게임 창 왼쪽 위 이 비율만 훑는다(파티창은 게임 안에서 고정).
 SCAN_FRACTION = (1 / 3, 1 / 2)
 SCAN_SEC = 2.0  # 못 찾았을 때 다시 찾는 간격(1회 ≈10ms, 2560×1440 기준)
+# 빠짐 확정 진단(QA 12-21 — '빠진 상태가 아닌데 빠짐'을 실측으로 가리려고): app.log 한 줄 + 파티 목록 원본 PNG
+# (확정 순간·그 칸이 마지막으로 보인 판독) logs/party-drop/에 최근 DROP_KEEP번만. 버프 사라짐 진단(buff-gone)과 같은 방식.
+DROP_KEEP = 10
+DROP_HISTORY = 14  # 로그에 남길 직전 판독 수(그 칸 아이콘 최고 점수) — 3.5초: 깜빡임 확정(3초)보다 길어 마지막 '있음'까지 보임
+_diag_log = logging.getLogger("mabinogi_addon.party_drop")
 GUIDE = ("└ 파티 목록에서 있던 버프가 사라지면 그 줄에 빨간 테두리와 '행진곡 빠짐!'을 띄워요(다시 받을 때까지).\n"
          "   전장의 서곡과 비바체는 둘 중 하나만 있어도 받은 것으로 봐요. 보스 체력바가 보일 때만 알려요.")
 
@@ -68,6 +75,10 @@ class PartyBuffAlert(QObject):
         self._last_access = None
         self._status = None
         self.watch = PartyWatch()
+        self.drop_png_dir = None  # 테스트: 진단 PNG 폴더(없으면 logs/party-drop)
+        self._scores = deque(maxlen=DROP_HISTORY)  # 직전 판독의 줄마다 버프별 점수
+        self._present_frames: dict = {}  # (줄 index, 칸 key) → 그 칸이 마지막으로 보인 판독 그림
+        self._gate_note = "보스바 판정 전"
         section = read_section()
 
         # 빠짐은 게임 파티창 그 줄에 표시(1-3, 12-19) — 화면 가운데 경고·위치 잠금 견본·저장 자리(warnPos)는 없앰
@@ -314,6 +325,7 @@ class PartyBuffAlert(QObject):
 
     def _stop(self):
         self.watch.reset()
+        self._forget_frames()
         self._col_x = None
         self._region = None
         self._stop_audio()
@@ -336,10 +348,84 @@ class PartyBuffAlert(QObject):
             rows = detect.find_rows(frame)
         if rows is None:  # 체크 열은 기억(목록이 같은 자리에 다시 뜸) — 옮겨졌으면 다음 전체 훑기가 찾음
             self._rows = None
+            self._forget_frames()
             return self.watch.observe(None, now)
         self._col_x = rows.x
         self._rows = rows
-        return self.watch.observe(detect.read_buffs(frame, rows, self._icons), now)
+        # 점수 한 번으로 판독·진단 둘 다(read_buffs와 같은 계산 — 기준 ICON_THRESHOLD 이상이면 있음)
+        scores = detect.best_scores(frame, rows, self._icons)
+        found = [frozenset(bid for bid, value in row.items() if value >= detect.ICON_THRESHOLD) for row in scores]
+        count = self.watch.rows
+        drops = self.watch.observe(found, now)
+        if self.watch.rows != count:
+            self._forget_frames()  # 줄 수가 바뀜 → 줄 번호가 밀려 예전 그림은 다른 사람
+        self._scores.append((now, scores))
+        if drops:
+            self._log_drops(drops, frame, now)
+        self._keep_present(found, frame)
+        return drops
+
+    # ---- 빠짐 진단(QA 12-21) ----
+    def _forget_frames(self):
+        self._present_frames.clear()
+        self._scores.clear()
+
+    def _keep_present(self, found, frame):
+        """칸마다 마지막으로 '있음'이던 판독 그림(빠짐 확정 때 비교용 — 한 판독에 한 장만 복사)."""
+        snap = None
+        for index, ids in enumerate(found):
+            for slot in self.watch.slots:
+                if ids & slot.buffs:
+                    if snap is None:
+                        snap = frame.copy()
+                    self._present_frames[(index, slot.key)] = snap
+
+    def _log_drops(self, drops, frame, now):
+        for drop in drops:
+            key = (drop.row - 1, drop.slot.key)
+            history = []
+            for _, scores in self._scores:
+                row = scores[drop.row - 1] if drop.row - 1 < len(scores) else {}
+                values = [row[bid] for bid in drop.slot.buffs if bid in row]
+                history.append(f"{max(values):.2f}" if values else "-")
+            seen = self.watch._seen.get(key)
+            since = "없음" if seen is None else f"{now - seen:.2f}초"
+            pngs = self._save_drop_pngs(drop, frame, self._present_frames.pop(key, None))
+            _diag_log.info(
+                "[파티 빠짐] %d번 %s(%s): 마지막으로 보인 뒤 %s · 직전 %d판독 최고 점수 [%s] (기준 %.2f) · %s · "
+                "줄 %d개 · 영역 %s · PNG=%s",
+                drop.row, drop.slot.label, "/".join(sorted(drop.slot.buffs)), since, len(history),
+                " ".join(history), detect.ICON_THRESHOLD, self._gate_note, self.watch.rows, self._region,
+                ", ".join(pngs) or "없음")
+
+    def _drop_dir(self):
+        from pathlib import Path
+
+        from .. import paths
+        return Path(self.drop_png_dir) if self.drop_png_dir is not None else paths.user_data_dir() / "logs" / "party-drop"
+
+    def _save_drop_pngs(self, drop, frame, before):
+        """확정 순간 파티 목록 원본(_drop)과 그 칸이 마지막으로 보인 판독(_before) — 제작자만, 최근 DROP_KEEP번."""
+        if not self._allowed():
+            return []
+        from datetime import datetime
+
+        from .. import image_io
+        try:
+            folder = self._drop_dir()
+            folder.mkdir(parents=True, exist_ok=True)
+            stem = f"{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}_{drop.row}번_{drop.slot.key}"
+            saved = []
+            for suffix, image in (("before", before), ("drop", frame)):
+                if image is not None and image_io.imwrite(folder / f"{stem}_{suffix}.png", image):
+                    saved.append(f"{stem}_{suffix}.png")
+            events = sorted({png.name.rsplit("_", 1)[0] for png in folder.glob("*.png")})
+            for old in events[:-DROP_KEEP]:
+                for png in folder.glob(f"{old}_*.png"):
+                    png.unlink(missing_ok=True)
+            return saved
+        except OSError:
+            return []  # 진단 저장 실패가 판독·표시를 멈추지 않게
 
     def _boss(self):
         """(보스 체력바 영역 등록됨, 보임 True/False·게임 비활성이면 None) — 디버프 '보스바가 보일 때만'과 같은 신호."""
@@ -361,10 +447,16 @@ class PartyBuffAlert(QObject):
         registered, present = self._boss()
         if not registered:
             self._boss_open = True
+            self._gate_note = "보스 영역 없음(늘 봄)"
         elif present is not None:
             self._boss_open = bool(present)
-            if self._boss_gone.step(bool(present), self._boss_hp() if present else None, self._now()):
+            hp = self._boss_hp() if present else None
+            if self._boss_gone.step(bool(present), hp, self._now()):
                 self.watch.reset()
+                self._forget_frames()
+            self._gate_note = f"보스바 {'보임' if present else '안 보임'} HP={'?' if hp is None else hp}"
+        else:
+            self._gate_note = f"보스바 판정 불가(직전 {'열림' if self._boss_open else '닫힘'})"
         return self._boss_open
 
     def _boss_hp(self):

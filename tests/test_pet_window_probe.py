@@ -214,6 +214,7 @@ def test_controller_logs_old_window_before_recreating_or_turning_off(caplog):
     caplog.set_level(logging.INFO, logger="mabinogi_addon.ui.pet_window")
     ctrl.enabled, ctrl.window, ctrl._window_for = True, old, "옛 캐릭터"
     ctrl.character = NS(has_pet=True)
+    ctrl.talk = NS(motion_wait=False)  # 퀘스트 대화 모션 기다림 없음(12-15 _window_replaced)
     ctrl._make_window = lambda: None
     orig = config.load_pet_on
     try:
