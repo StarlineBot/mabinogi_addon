@@ -12,12 +12,12 @@ from .. import perf_meter
 
 from dataclasses import dataclass
 
-from PySide6.QtCore import QRect, Qt, Signal
+from PySide6.QtCore import QRect, Qt
 from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPixmap
-from PySide6.QtWidgets import QWidget
 
 from ..duration import format_duration
 from . import overlay_unlocked
+from .overlay_base import MovableOverlay
 
 # 남은 시간이 이 값 미만이면 숫자를 빨갛게(임박 경고). 점멸 대신 색으로 알린다.
 WARN_SEC = 60.0
@@ -79,16 +79,10 @@ class OverlayItem:
     dim: bool = False  # 흐린 회색(흑백 + 반투명) — 디버프 '한눈에 보기'의 안 걸린 것
 
 
-class BuffOverlay(QWidget):
-    moved = Signal()  # 드래그로 위치가 바뀜 → main이 저장
+class BuffOverlay(MovableOverlay):
 
     def __init__(self, scale: float = 1.5, placeholder_name: str = "버프") -> None:
-        super().__init__(
-            None,
-            Qt.WindowType.FramelessWindowHint
-            | Qt.WindowType.WindowStaysOnTopHint
-            | Qt.WindowType.Tool,
-        )
+        super().__init__()   # 공용 오버레이 틀(창 모양·잠금·끌기 — overlay_base)
         from . import overlay_capture
         overlay_capture.watch(self)  # 0.37.1: 뜰 때마다 판독 캡처에서 빼기(이 창에만 필터)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
@@ -98,58 +92,13 @@ class BuffOverlay(QWidget):
         self._scale = scale
         self._items: list[OverlayItem] = []
         self._locked = False  # 고정=클릭 통과, 해제=드래그 이동
-        self._drag_offset = None
         self._opacity = 1.0  # 창 전체 불투명도(명세 15절) — 잠금·클릭 통과와 무관하게 같은 값
 
     # ---- 고정/이동 ----
     def set_locked(self, locked: bool) -> None:
-        if locked:  # 끄던 중 고정되면 격자 안내선도 바로 숨긴다(공용 — grid.owner_locked)
-            from . import grid as _grid
-            _grid.owner_locked(self)
-        self._locked = locked
-        overlay_unlocked.apply_cursor(self, locked)
-        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, locked)
-        from ..system.clickthrough import set_click_through
-
-        set_click_through(self, locked)
+        self._apply_lock(locked, block_mouse=True)
         self.setWindowOpacity(self._opacity)  # 확장 스타일을 바꾼 뒤에도 같은 불투명도(Windows 레이어드 창)
         self._relayout()  # 해제 시 비어 있어도 위치 잡게 플레이스홀더 크기
-
-    @property
-    def locked(self) -> bool:
-        return self._locked
-
-    def mousePressEvent(self, event) -> None:
-        if not self._locked and event.button() == Qt.MouseButton.LeftButton:
-            self._drag_offset = (
-                event.globalPosition().toPoint() - self.frameGeometry().topLeft()
-            )
-            from . import grid
-
-            self._snap = grid.enabled()
-            self._grid_size = grid.size() if self._snap else None
-            if self._snap:
-                grid.show_guide(self)
-            event.accept()
-
-    def mouseMoveEvent(self, event) -> None:
-        if not self._locked and self._drag_offset is not None:
-            target = event.globalPosition().toPoint() - self._drag_offset
-            if getattr(self, "_snap", False):
-                from . import grid
-
-                target = grid.snap(target, getattr(self, "_grid_size", None))
-            self.move(target)
-            event.accept()
-
-    def mouseReleaseEvent(self, event) -> None:
-        was_dragging = self._drag_offset is not None
-        self._drag_offset = None
-        if was_dragging:
-            from . import grid
-
-            grid.hide_guide()
-            self.moved.emit()
 
     def set_opacity(self, percent: int) -> None:
         """창 전체 불투명도(%) — 20~100. 바꾸는 즉시 반영(Qt setWindowOpacity)."""

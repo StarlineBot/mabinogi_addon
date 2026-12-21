@@ -72,7 +72,11 @@ def test_every_overlay_lock_uses_common_cleanup(app, monkeypatch, name):
     import inspect
     module_name, cls = name.split(".")
     module = importlib.import_module(f"mabinogi_addon.ui.{module_name}")
-    assert "owner_locked(self)" in inspect.getsource(getattr(module, cls).set_locked)
+    src = inspect.getsource(getattr(module, cls).set_locked)
+    if "self._apply_lock(" in src:   # 공용 오버레이 틀(overlay_base) — 잠금 공용 처리 안에서 owner_locked
+        from mabinogi_addon.ui import overlay_base
+        src = inspect.getsource(overlay_base.MovableOverlay._apply_lock)
+    assert "owner_locked(self)" in src
 
 
 def test_unrelated_overlay_lock_keeps_guide(app, monkeypatch):

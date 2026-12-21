@@ -500,12 +500,12 @@ class CookingTab(QWidget):
         self.overlay_btn.setChecked(self._overlay_on)
         self.overlay_btn.toggled.connect(self.set_overlay)
         buttons.addWidget(self.overlay_btn, 3)
-        self.lock_btn = QPushButton("위치 잠금")
-        self.lock_btn.setCheckable(True)
-        self.lock_btn.setChecked(config.load_cooking_overlay()["locked"])
+        from .settings_layout import lock_button, set_lock_text
+        self.lock_btn = lock_button(config.load_cooking_overlay()["locked"])   # 공용 위치 잠금 버튼(다른 탭과 같은 글자·색·폭, 12-21)
         self.lock_btn.setToolTip("잠그면 바를 클릭해도 게임으로 통과해요. 풀면 끌어서 옮기고 휠로 크기를 바꿔요.")
+        self.lock_btn.toggled.connect(lambda on: set_lock_text(self.lock_btn, on))
         self.lock_btn.toggled.connect(self._set_locked)
-        buttons.addWidget(self.lock_btn, 2)
+        buttons.addWidget(self.lock_btn)
         from .settings_layout import opacity_spin
         self.opacity_spin = opacity_spin(config.load_cooking_overlay()["opacity"])
         self.opacity_spin.setToolTip("바만 비쳐 보여요. 게임 게이지가 차는 게 보이고, 경계 점선은 그대로 보여요(20~100%).")

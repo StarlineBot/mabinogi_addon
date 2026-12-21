@@ -1,10 +1,10 @@
 """A stable fifteen-cell resource display, separate from the source game UI."""
 
 from .. import perf_meter
-from PySide6.QtCore import QRectF, Qt, Signal
+from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QPainter, QPen
-from PySide6.QtWidgets import QWidget
 from . import overlay_unlocked
+from .overlay_base import MovableOverlay
 
 BAR_WIDTH = 225
 BAR_HEIGHT = 16
@@ -13,13 +13,10 @@ LABEL_GAP = 4
 PAD = 4
 
 
-class DorchaOverlay(QWidget):
-    moved = Signal()
+class DorchaOverlay(MovableOverlay):
 
     def __init__(self, scale=1.5, parent=None):
-        flags = (Qt.WindowType.Widget if parent is not None else
-                 Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.Tool)
-        super().__init__(parent, flags)
+        super().__init__(parent)   # 공용 오버레이 틀(overlay_base) — 부모가 있으면(묶음 안) 일반 위젯
         from . import overlay_capture
         overlay_capture.watch(self)  # 0.37.1: 뜰 때마다 판독 캡처에서 빼기(이 창에만 필터)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, parent is None)
@@ -31,13 +28,8 @@ class DorchaOverlay(QWidget):
         self._show_dorcha = True
         self._show_tuarim = False
         self._locked = True
-        self._drag_offset = None
         self.set_scale(scale)
         self.set_locked(True)
-
-    @property
-    def locked(self):
-        return self._locked
 
     @property
     def value(self):
@@ -72,19 +64,9 @@ class DorchaOverlay(QWidget):
             self.update()
 
     def set_locked(self, locked):
-        if locked:  # 끄던 중 고정되면 격자 안내선도 바로 숨긴다(공용 — grid.owner_locked)
-            from . import grid as _grid
-            _grid.owner_locked(self)
-        from ..system.clickthrough import set_click_through
-        if locked and self._drag_offset is not None:
-            from . import grid
-            grid.hide_guide()
-            self._drag_offset = None
-        self._locked = locked
-        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, locked)
-        overlay_unlocked.apply_cursor(self, locked)
-        if self.isWindow():
-            set_click_through(self, locked)
+        if locked:
+            self._cancel_drag()   # 끄던 중 잠김 — 저장 없이 안내선만 치움
+        self._apply_lock(locked, block_mouse=True, click_through=self.isWindow())
         self.update()
 
     def cell_rects(self):
@@ -131,33 +113,6 @@ class DorchaOverlay(QWidget):
             overlay_unlocked.paint_border(painter, self.rect())
         painter.end()
 
-    def mousePressEvent(self, event):
-        if not self._locked and event.button() == Qt.MouseButton.LeftButton:
-            from . import grid
-            self._drag_offset = event.globalPosition().toPoint() - self.pos()
-            self._snap = grid.enabled()
-            self._grid_size = grid.size()
-            if self._snap:
-                grid.show_guide(self)
-            event.accept()
-
-    def mouseMoveEvent(self, event):
-        if not self._locked and self._drag_offset is not None:
-            from . import grid
-            target = event.globalPosition().toPoint() - self._drag_offset
-            self.move(grid.snap(target, self._grid_size) if self._snap else target)
-            event.accept()
-
-    def mouseReleaseEvent(self, event):
-        if self._drag_offset is not None:
-            from . import grid
-            grid.hide_guide()
-            self._drag_offset = None
-            self.moved.emit()
-
     def closeEvent(self, event):
-        if self._drag_offset is not None:
-            from . import grid
-            grid.hide_guide()
-            self._drag_offset = None
+        self._cancel_drag()
         super().closeEvent(event)

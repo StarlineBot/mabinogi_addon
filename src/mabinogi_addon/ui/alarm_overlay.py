@@ -6,10 +6,10 @@
 """
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QGuiApplication, QPainter, QPainterPath, QPen
-from PySide6.QtWidgets import QWidget
 from . import overlay_unlocked
+from .overlay_base import MovableOverlay
 
 _HEADER_H = 20
 _PAD_X = 14
@@ -20,18 +20,15 @@ COLORS = {"time": QColor("#FFD54A"), "timer": QColor("#3EE6C1"), "soon": QColor(
 _SAMPLE = [("10:30", "해야 할 일", "time"), ("28분 뒤", "요리 타이머", "timer"), ("21:00", "레이드", "time")]
 
 
-class AlarmListOverlay(QWidget):
-    moved = Signal()
+class AlarmListOverlay(MovableOverlay):
 
     def __init__(self, scale: int = 100, opacity: int = 100) -> None:
-        super().__init__(None, Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint
-                         | Qt.WindowType.Tool)
+        super().__init__()   # 공용 오버레이 틀(overlay_base)
         from . import overlay_capture
         overlay_capture.watch(self)  # 뜰 때마다 판독 캡처에서 빼기
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self._locked = False
-        self._drag_offset = None
         self._lines: list[tuple[str, str, str]] = []
         self._scale = scale
         self.setWindowOpacity(max(0.3, min(1.0, opacity / 100)))
@@ -48,10 +45,6 @@ class AlarmListOverlay(QWidget):
         font.setPixelSize(max(10, round(self._base_px() * self._scale / 100)))
         font.setBold(True)
         return font
-
-    @property
-    def locked(self) -> bool:
-        return self._locked
 
     @property
     def lines(self) -> list[tuple[str, str, str]]:
@@ -92,40 +85,8 @@ class AlarmListOverlay(QWidget):
         self.update()
 
     def set_locked(self, locked: bool) -> None:
-        if locked:
-            from . import grid as _grid
-            _grid.owner_locked(self)
-        self._locked = locked
-        overlay_unlocked.apply_cursor(self, locked)
-        from ..system.clickthrough import set_click_through
-        set_click_through(self, locked)
+        self._apply_lock(locked)
         self._relayout()
-
-    def mousePressEvent(self, event) -> None:
-        if not self._locked and event.button() == Qt.MouseButton.LeftButton:
-            self._drag_offset = event.globalPosition().toPoint() - self.frameGeometry().topLeft()
-            from . import grid
-            self._snap = grid.enabled()
-            self._grid_size = grid.size() if self._snap else None
-            if self._snap:
-                grid.show_guide(self)
-            event.accept()
-
-    def mouseMoveEvent(self, event) -> None:
-        if not self._locked and self._drag_offset is not None:
-            target = event.globalPosition().toPoint() - self._drag_offset
-            if getattr(self, "_snap", False):
-                from . import grid
-                target = grid.snap(target, getattr(self, "_grid_size", None))
-            self.move(target)
-            event.accept()
-
-    def mouseReleaseEvent(self, _event) -> None:
-        if self._drag_offset is not None:
-            self._drag_offset = None
-            from . import grid
-            grid.hide_guide()
-            self.moved.emit()
 
     def paintEvent(self, _event) -> None:
         p = QPainter(self)

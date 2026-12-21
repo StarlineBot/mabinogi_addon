@@ -7,12 +7,12 @@
 """
 from __future__ import annotations
 
-from PySide6.QtCore import QRectF, Qt, Signal
+from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPen
-from PySide6.QtWidgets import QWidget
 
 from .. import perf_meter
 from . import overlay_unlocked
+from .overlay_base import MovableOverlay
 
 # 기본 크기(제작자 시험 #194, 11-05): 예전 150%(540×39)를 새 100%로, 길이는 조금 더 길게 640×39.
 # 글자·테두리는 예전 150% 비율 그대로(UNIT). 저장된 예전 배율은 config에서 같은 높이가 되게 환산(예전 150% → 새 100%).
@@ -27,19 +27,16 @@ LOW_HP = 20
 EXAMPLE = ("보스", 75, (90, 60, 30))
 
 
-class BossBarOverlay(QWidget):
-    moved = Signal()
+class BossBarOverlay(MovableOverlay):
 
     def __init__(self, scale_percent: int = 100) -> None:
-        super().__init__(None, Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint
-                         | Qt.WindowType.Tool)
+        super().__init__()   # 공용 오버레이 틀(overlay_base)
         from . import overlay_capture
         overlay_capture.watch(self)  # 판독 캡처에서 상시 제외(보스 영역 위에 놓아도 자기 그림을 읽지 않게)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self._state: tuple | None = None  # (이름, 값, 흐림, 패턴 구간)
         self._locked = True
-        self._drag = None
         self._scale = 1.0
         self.set_scale(scale_percent)
 
@@ -74,18 +71,8 @@ class BossBarOverlay(QWidget):
     def set_opacity(self, percent) -> None:
         self.setWindowOpacity(max(30, min(100, int(percent))) / 100)
 
-    @property
-    def locked(self) -> bool:
-        return self._locked
-
     def set_locked(self, locked: bool) -> None:
-        if locked:
-            from . import grid as _grid
-            _grid.owner_locked(self)
-        self._locked = bool(locked)
-        overlay_unlocked.apply_cursor(self, locked)
-        from ..system.clickthrough import set_click_through
-        set_click_through(self, self._locked)
+        self._apply_lock(locked)
         self.update()
 
     # ---- 그리기 ----
@@ -183,31 +170,6 @@ class BossBarOverlay(QWidget):
                 p.drawText(round(x + dx), round(base + dy), text)
 
     # ---- 드래그(격자 맞춤 공용) ----
-    def mousePressEvent(self, event) -> None:
-        if not self._locked and event.button() == Qt.MouseButton.LeftButton:
-            self._drag = event.globalPosition().toPoint() - self.frameGeometry().topLeft()
-            from . import grid
-            self._snap = grid.enabled()
-            self._grid_size = grid.size() if self._snap else None
-            if self._snap:
-                grid.show_guide(self)
-            event.accept()
-
-    def mouseMoveEvent(self, event) -> None:
-        if not self._locked and self._drag is not None:
-            target = event.globalPosition().toPoint() - self._drag
-            if getattr(self, "_snap", False):
-                from . import grid
-                target = grid.snap(target, getattr(self, "_grid_size", None))
-            self.move(target)
-            event.accept()
-
-    def mouseReleaseEvent(self, _event) -> None:
-        if self._drag is not None:
-            self._drag = None
-            from . import grid
-            grid.hide_guide()
-            self.moved.emit()
 
 
 def overlay_size(scale_percent: int) -> tuple[int, int]:

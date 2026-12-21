@@ -18,6 +18,7 @@ from PySide6.QtCore import QPoint, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QWidget
 from . import overlay_unlocked
+from .overlay_base import MovableOverlay
 
 # 스탯별 기본 색(게임 바 색과 맞춤).
 STAT_COLORS = {
@@ -46,17 +47,11 @@ def shake_offset(elapsed: float, scale: float) -> float:
     return math.sin(phase / _SHAKE_BURST * 4 * math.pi) * _SHAKE_AMPLITUDE * scale
 
 
-class StatBarOverlay(QWidget):
-    moved = Signal()  # 드래그로 위치 바뀜 → 저장
+class StatBarOverlay(MovableOverlay):
     warning_interrupted = Signal()
 
     def __init__(self, stat_id: str, scale: float = 1.5, parent: QWidget | None = None) -> None:
-        super().__init__(
-            parent,
-            Qt.WindowType.Widget if parent is not None else Qt.WindowType.FramelessWindowHint
-            | Qt.WindowType.WindowStaysOnTopHint
-            | Qt.WindowType.Tool,
-        )
+        super().__init__(parent)   # 공용 오버레이 틀(overlay_base) — 부모가 있으면(묶음 안) 일반 위젯
         from . import overlay_capture
         overlay_capture.watch(self)  # 0.37.1: 뜰 때마다 판독 캡처에서 빼기(이 창에만 필터)
         self._embedded = parent is not None
@@ -69,7 +64,6 @@ class StatBarOverlay(QWidget):
         self._text: str | None = None  # None이면 "NN%" 자동
         self._align = "left"  # 퍼센트/수치 가로 정렬: "left" | "center" | "right"
         self._locked = False
-        self._drag_offset = None
         self._shake_margin = 0
         self._shake_offset = 0.0
         self._warning = False
@@ -150,54 +144,21 @@ class StatBarOverlay(QWidget):
             self.update()
 
     # ---- 고정/이동(버프 오버레이와 동일) ----
+    # ---- 끌기 훅(공용 틀) — 흔들림 여백을 뺀 받침 자리 기준, 묶음 안이면 묶음 창이 끌림 ----
+    def _can_drag(self) -> bool:
+        return not self._embedded and not self._locked
+
+    def _drag_anchor(self) -> QPoint:
+        return self.base_position
+
+    def _drag_move(self, target: QPoint) -> None:
+        self.move_base(target)
+
     def set_locked(self, locked: bool) -> None:
-        if locked:  # 끄던 중 고정되면 격자 안내선도 바로 숨긴다(공용 — grid.owner_locked)
-            from . import grid as _grid
-            _grid.owner_locked(self)
-        self._locked = locked
-        overlay_unlocked.apply_cursor(self, locked or self._embedded)  # 묶음 안(embedded)은 묶음 창이 끌린다
-        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, locked)
-        from ..system.clickthrough import set_click_through
-
-        if not self._embedded:
-            set_click_through(self, locked)
+        # 묶음 안(embedded)은 묶음 창이 끌린다 — 커서는 잠긴 모양, Windows 클릭 통과는 묶음 창이
+        self._apply_lock(locked, block_mouse=True, cursor_locked=locked or self._embedded,
+                         click_through=not self._embedded)
         self._relayout()
-
-    @property
-    def locked(self) -> bool:
-        return self._locked
-
-    def mousePressEvent(self, event) -> None:
-        if not self._embedded and not self._locked and event.button() == Qt.MouseButton.LeftButton:
-            self._drag_offset = (
-                event.globalPosition().toPoint() - self.base_position
-            )
-            from . import grid
-
-            self._snap = grid.enabled()
-            self._grid_size = grid.size() if self._snap else None
-            if self._snap:
-                grid.show_guide(self)
-            event.accept()
-
-    def mouseMoveEvent(self, event) -> None:
-        if not self._locked and self._drag_offset is not None:
-            target = event.globalPosition().toPoint() - self._drag_offset
-            if getattr(self, "_snap", False):
-                from . import grid
-
-                target = grid.snap(target, getattr(self, "_grid_size", None))
-            self.move_base(target)
-            event.accept()
-
-    def mouseReleaseEvent(self, event) -> None:
-        was_dragging = self._drag_offset is not None
-        self._drag_offset = None
-        if was_dragging:
-            from . import grid
-
-            grid.hide_guide()
-            self.moved.emit()
 
     def set_scale(self, scale: float) -> None:
         self._scale = max(0.5, min(3.0, scale))

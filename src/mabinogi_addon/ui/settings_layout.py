@@ -1,12 +1,14 @@
 """Small layout helpers shared by grouped settings pages."""
 
+import weakref
+
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont, QFontMetrics
 from PySide6.QtWidgets import QLabel, QPushButton, QToolButton
 from shiboken6 import isValid
 
 from .palette import color
-import weakref
+
 
 # 상태형 토글(위치 잠금·최적화·FPS 표시·블랙박스 사용) 공통 톤. 굵기 보통·세로 padding 0, 켜짐 초록(안내·도움말 명세 13.1 정정).
 # 높이는 스타일시트로 계산하지 않고 style_toggle에서 일반 버튼 높이로 고정한다(스타일시트를 입히면 Windows 기본 버튼 높이를 버리기 때문).
@@ -150,7 +152,7 @@ def enable_drag_reorder(list_widget, on_dropped, *, pinned=None):
     놓으면 on_dropped(지금 목록 순서의 id들, 놓은 id)를 부른다. pinned(id)는 끌 수 없는 항목(버프 기준) —
     그 위로 놓인 항목은 호출하는 쪽이 고정 항목 바로 아래로 둔다.
     """
-    from PySide6.QtCore import QTimer, Qt
+    from PySide6.QtCore import Qt, QTimer
     from PySide6.QtWidgets import QAbstractItemView
 
     list_widget.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
@@ -181,3 +183,19 @@ def equal_columns(*widgets, at_least=0):
     (숫자 칸 가로 화살표가 넓음)에서 790 창의 버프·디버프 탭이 두 칸 → 한 칸으로 접혔다(TrackerColumns.fit_width)."""
     for widget in widgets:
         widget.setMinimumWidth(max(at_least, widget.minimumSizeHint().width()))
+
+
+def data_table(headers=(), *, selectable: bool = False):
+    """앱 공용 표(사용자 12-21 통일성) — 던전 입장 계산기 기준: 줄 번호 숨김·편집 불가·줄 색 번갈아·줄 단위 선택.
+    selectable=False면 고르지 못함(보기 전용). 표는 QTableWidget을 직접 만들지 말고 이걸로(tests/test_overlay_base.py)."""
+    from PySide6.QtWidgets import QAbstractItemView, QTableWidget
+    t = QTableWidget(0, len(headers))
+    t.verticalHeader().hide()
+    t.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+    t.setAlternatingRowColors(True)
+    t.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+    t.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection if selectable
+                       else QAbstractItemView.SelectionMode.NoSelection)
+    if headers:
+        t.setHorizontalHeaderLabels(list(headers))
+    return t

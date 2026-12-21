@@ -23,22 +23,21 @@ from PySide6.QtWidgets import (
     QPushButton,
     QStyle,
     QStyledItemDelegate,
-    QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
 
-from .palette import color
 from .. import config
 from ..party.client import SERVERS
 from ..party.models import Recruit
 from ..party.service import build_board, humanize_age
 from ..party.worker import PartyWorker
 from .notifier import PARTY_ALERT_FILE, SoundNotifier
+from .palette import color
+from .settings_layout import data_table
 from .toast import show_toast
 from .widgets import NEXON_CREDIT, FeatureHeader, credit_label, hint_label
-
 
 _DIM = QColor("#9aa0a6")
 _BAR_WIDTH = 4  # 왼쪽 강조 바 두께(px)
@@ -149,13 +148,8 @@ class PartyTab(QWidget):
         server_row.addStretch(1)
         v.addLayout(server_row)
 
-        self.table = QTableWidget(0, 5)
-        self.table.setHorizontalHeaderLabels(["채널", "파티장", "제목", "인원", "시간"])
-        self.table.verticalHeader().setVisible(False)
-        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.table.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
+        self.table = data_table(["채널", "파티장", "제목", "인원", "시간"])   # 공용 표(settings_layout)
         self.table.setShowGrid(False)
-        self.table.setAlternatingRowColors(True)
         # 매칭 행 왼쪽 세로 바는 셀이 아니라 델리게이트로 직접 그린다(칸 아님 → 오버 강조 없음)
         self._matched_rows: set[int] = set()
         self.table.setItemDelegate(_AccentBarDelegate(lambda r: r in self._matched_rows, self.table))

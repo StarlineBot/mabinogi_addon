@@ -12,10 +12,10 @@ from .. import perf_meter
 
 import logging
 
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPixmap
-from PySide6.QtWidgets import QWidget
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor, QImage, QPainter, QPixmap
 from . import overlay_unlocked
+from .overlay_base import MovableOverlay
 
 _log = logging.getLogger("mabinogi_addon.mirror")
 
@@ -28,16 +28,10 @@ def _clamp_scale(s: float) -> float:
     return max(_SCALE_MIN, min(_SCALE_MAX, round(s, 2)))
 
 
-class MirrorOverlay(QWidget):
-    moved = Signal()  # 드래그로 위치 변경 → 저장
+class MirrorOverlay(MovableOverlay):
 
     def __init__(self, source: dict, thumbnail_mode: bool = False) -> None:
-        super().__init__(
-            None,
-            Qt.WindowType.FramelessWindowHint
-            | Qt.WindowType.WindowStaysOnTopHint
-            | Qt.WindowType.Tool,
-        )
+        super().__init__()   # 공용 오버레이 틀(overlay_base)
         from . import overlay_capture
         overlay_capture.watch(self)  # 0.37.1: 뜰 때마다 판독 캡처에서 빼기(이 창에만 필터)
         # DWM 썸네일 모드: 컴포지터가 창 표면에 소스를 직접 합성하므로 창은 불투명이어야
@@ -52,7 +46,6 @@ class MirrorOverlay(QWidget):
         self.source = dict(source)
         self._pix: QPixmap | None = None
         self._locked = False
-        self._drag_offset = None
         self._thumb = None  # DWM 썸네일 핸들(썸네일 모드)
         self._src_rel: tuple[int, int, int, int] | None = None  # 게임창 상대 소스 영역
 
@@ -72,15 +65,6 @@ class MirrorOverlay(QWidget):
     @property
     def name(self) -> str:
         return str(self.source.get("name", ""))
-
-    @property
-    def locked(self) -> bool:
-        return self._locked
-
-    @property
-    def dragging(self) -> bool:
-        """드래그 이동 중인지. 매니저가 이때 캡처를 쉬어 드래그를 부드럽게 한다."""
-        return self._drag_offset is not None
 
     def set_frame(self, image: QImage) -> None:
         self._pix = QPixmap.fromImage(image)
@@ -151,16 +135,7 @@ class MirrorOverlay(QWidget):
         return self._thumb is not None
 
     def set_locked(self, locked: bool) -> None:
-        if locked:  # 끄던 중 고정되면 격자 안내선도 바로 숨긴다(공용 — grid.owner_locked)
-            from . import grid as _grid
-            _grid.owner_locked(self)
-        self._locked = locked
-        overlay_unlocked.apply_cursor(self, locked)
-        # 다른 오버레이와 동일: Qt 레벨 마우스 투과도 함께 토글(해제=받음, 고정=통과).
-        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, locked)
-        from ..system.clickthrough import set_click_through
-
-        set_click_through(self, locked)  # Windows 클릭 통과
+        self._apply_lock(locked, block_mouse=True)
         self.refresh_thumbnail()  # 고정/해제에 따라 테두리 inset 반영
         self.update()
 
@@ -198,36 +173,6 @@ class MirrorOverlay(QWidget):
             event.accept()
 
     # ---- 드래그 이동(해제 상태에서만) ----
-    def mousePressEvent(self, event) -> None:
-        if not self._locked and event.button() == Qt.MouseButton.LeftButton:
-            self._drag_offset = (
-                event.globalPosition().toPoint() - self.frameGeometry().topLeft()
-            )
-            from . import grid
-
-            self._snap = grid.enabled()
-            self._grid_size = grid.size() if self._snap else None
-            if self._snap:
-                grid.show_guide(self)
-            event.accept()
-
-    def mouseMoveEvent(self, event) -> None:
-        if not self._locked and self._drag_offset is not None:
-            target = event.globalPosition().toPoint() - self._drag_offset
-            if getattr(self, "_snap", False):
-                from . import grid
-
-                target = grid.snap(target, getattr(self, "_grid_size", None))
-            self.move(target)
-            event.accept()
-
-    def mouseReleaseEvent(self, event) -> None:
-        if self._drag_offset is not None:
-            self._drag_offset = None
-            from . import grid
-
-            grid.hide_guide()
-            self.moved.emit()
 
     def closeEvent(self, event) -> None:
         self.detach_thumbnail()

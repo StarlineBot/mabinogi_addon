@@ -19,14 +19,27 @@ import urllib.request
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import (QAbstractItemView, QBoxLayout, QButtonGroup, QGroupBox, QHBoxLayout, QHeaderView, QLabel,
-                               QPushButton, QRadioButton, QSpinBox, QTableWidget, QTableWidgetItem, QVBoxLayout,
-                               QWidget)
+from PySide6.QtWidgets import (
+    QBoxLayout,
+    QButtonGroup,
+    QGroupBox,
+    QHBoxLayout,
+    QHeaderView,
+    QLabel,
+    QPushButton,
+    QRadioButton,
+    QSpinBox,
+    QTableWidget,
+    QTableWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
 
 from .. import config
 from .. import part_time_jobs as jobs
 from ..market import auction
 from .palette import color
+from .settings_layout import data_table
 from .widgets import NEXON_CREDIT, FeatureHeader, credit_label, hint_label
 
 _log = logging.getLogger(__name__)
@@ -89,14 +102,7 @@ def _price_shops(shops, fetch, result, cancelled) -> None:
 
 def _table(columns, *, selectable: bool) -> QTableWidget:
     """던전 입장 계산기와 같은 표 설정(줄 번호 숨김·편집 불가·줄 색 번갈아) + 줄 단위 선택."""
-    t = QTableWidget(0, len(columns))
-    t.verticalHeader().hide()
-    t.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-    t.setAlternatingRowColors(True)
-    t.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-    t.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection if selectable
-                       else QAbstractItemView.SelectionMode.NoSelection)
-    t.setHorizontalHeaderLabels(list(columns))
+    t = data_table(columns, selectable=selectable)   # 공용 표(settings_layout)
     t.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
     t.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
     return t
