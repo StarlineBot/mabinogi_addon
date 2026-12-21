@@ -803,3 +803,38 @@ def test_bundled_party_sound_exists_and_plays_once_on_drop(window, monkeypatch):
     step(a, STEADY_N)
     step(a, 20)
     assert shown(a) == {2: "행진곡 빠짐!"} and plays == [{}]
+
+
+def test_long_boss_absence_clears_memory_no_false_drop_next_fight(window, monkeypatch, tmp_path):
+    """QA 반려 12-21(사용자 '시작할 때 버프 빠짐 알림음이 한 번'): 지난 보스전의 '있었음'이 보스바 없는 긴 시간 뒤
+    다음 보스전 시작에 빠짐·소리가 되던 것 — 보스바가 45초 넘게 계속 안 보이면 기억 비움(쿨다운 추적과 같은 기준)."""
+    boss = [(True, True)]
+    a, feed, calls, area, rows = boss_alert(window, monkeypatch, tmp_path, boss)
+    played = []
+    monkeypatch.setattr(a, '_play', lambda *a_, **k: played.append(1))
+    step(a, 8)  # 1번째 보스전: 다 받은 상태
+    assert a.watch.rows == 5
+    boss[0] = (True, False)
+    for _ in range(24):  # 보스바 없는 120초(그동안 버프 끝남)
+        a._test_clock[0] += 5.0
+        a._tick()
+    feed[0] = erase(area, rows, 2, MARCH)  # 다음 보스전: 2번 줄 행진곡 없이 시작
+    boss[0] = (True, True)
+    step(a, STEADY_N * 3)
+    assert shown(a) == {} and played == []
+
+
+def test_dead_boss_clears_memory_after_five_seconds(window, monkeypatch, tmp_path):
+    boss = [(True, True)]
+    a, feed, calls, area, rows = boss_alert(window, monkeypatch, tmp_path, boss)
+    hp = [2]  # 죽기 직전 확정 HP 2%
+    a._boss_hp_fn = lambda: hp[0]
+    step(a, 4)
+    boss[0] = (True, False)
+    step(a)  # 보스바 사라짐을 처음 본 때부터 셈
+    a._test_clock[0] += 4.0
+    a._tick()
+    assert a.watch._had  # 4초: 아직 기억
+    a._test_clock[0] += 1.5
+    a._tick()
+    assert not a.watch._had  # 죽은 보스 5초 뒤 비움

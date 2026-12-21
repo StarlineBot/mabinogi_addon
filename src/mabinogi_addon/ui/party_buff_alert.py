@@ -49,6 +49,9 @@ class PartyBuffAlert(QObject):
         self._grab_fn = grab  # 테스트: () → BGR 영역 그림
         self._boss_fn = None  # 테스트: () → (보스 영역 등록됨, 보임/None)
         self._boss_open = False
+        self._boss_hp_fn = None  # 테스트: () → 보스 확정 HP(%) 또는 None
+        from ..tracker.boss_gone import BossGone
+        self._boss_gone = BossGone()  # 보스바가 오래 안 보이면 기억 비움(쿨다운 추적과 같은 기준, 12-21)
         self._source = None
         self._source_region = None
         self._shutting_down = False
@@ -352,13 +355,23 @@ class PartyBuffAlert(QObject):
     def _boss_gate(self):
         """보스 체력바가 보일 때만 판독(사용자 12-17). 영역 미등록 → 늘 봄, 판정 불가(게임 비활성) → 직전 상태 유지.
         닫혀도 줄·칸 기억은 그대로(일시정지 — 페이즈 전환으로 잠깐 안 보인 사이 죽은 사람을 다시 보일 때 바로 알림,
-        기획 12-17 고침). 기억을 지우는 때는 줄 수 바뀜·목록 통째로 사라짐·기능 끔뿐."""
+        기획 12-17 고침). 단 보스바가 오래 안 보이면(45초 계속·죽은 보스 5초 — 쿨다운 추적과 공용 tracker/boss_gone) 전투가
+        끝난 것으로 보고 기억을 비운다(QA 반려 12-21 — 지난 전투의 '있었음'이 다음 보스전 시작에 빠짐·소리가 되던 것).
+        그 밖에 기억을 지우는 때는 줄 수 바뀜·목록 통째로 사라짐·기능 끔."""
         registered, present = self._boss()
         if not registered:
             self._boss_open = True
         elif present is not None:
             self._boss_open = bool(present)
+            if self._boss_gone.step(bool(present), self._boss_hp() if present else None, self._now()):
+                self.watch.reset()
         return self._boss_open
+
+    def _boss_hp(self):
+        if self._boss_hp_fn is not None:
+            return self._boss_hp_fn()
+        boss = getattr(self._tab.window(), "boss_tab", None)
+        return boss.stable_hp() if boss is not None and hasattr(boss, "stable_hp") else None
 
     def wants_boss_presence(self):
         """보스 존재 판정이 필요한가 — 제작자이고 영역·켠 칸이 있을 때(main_window가 보스 탭에 알림)."""

@@ -195,12 +195,12 @@ def test_guardian_counts_warns_and_shares_one_window_with_collapse(window, monke
     assert [r[1:] for r in c._list._rows] == [("붕괴의 파동", "160초 전", False), ("수호의 축복", "110초 전", False)]
     now[0] = 1111.0  # 120초 − 10초 전 지남
     c._tick()
-    # 가운데 알림 정리(12-19): 목록 창 켬 → 가운데 글자 없이 그 줄 '곧 가능' 강조, 소리 그대로
-    assert not c._warning.isVisible() and played == [1]
+    # 가운데 알림 정리(12-19): 목록 창 켬 → 가운데 글자 없이 그 줄 '곧 가능' 강조. 소리는 가능해질 때(12-21)
+    assert not c._warning.isVisible() and played == []
     assert ("수호의 축복", "9초", "soon") in [r[1:] for r in c._list._rows]
     now[0] = 1121.0
     c._tick()
-    assert ("수호의 축복", "가능", True) in [r[1:] for r in c._list._rows]
+    assert ("수호의 축복", "가능", True) in [r[1:] for r in c._list._rows] and played == [1]
     buff.values[GUARDIAN] = 1130.0  # 다시 나타남 → 마지막 나타남 기준으로 다시
     now[0] = 1131.0
     c._tick()

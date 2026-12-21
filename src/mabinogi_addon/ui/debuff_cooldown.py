@@ -30,9 +30,9 @@ from .widgets import SuffixSpinBox, checkbox, hint_label
 CONFIG_KEY = "debuffCooldown"
 SOUND_FILE = "쿨다운 알림.mp3"  # 모든 항목 공용(12-17 결정) — 사용자 12-20 고름(universfield level-up, -1.8 dB로 -18.1 LUFS — 다른 알림음에 맞춤), 없으면 조용히
 # 던전이 끝나면 쿨이 안 보이게(사용자 12-18 '끝났는데도 계속 돌아감'). 보스바 '없음'은 이미 ~1.8초 유예 뒤 신호다.
-BOSS_GONE_RESET_SEC = 45.0  # 보스바가 이만큼 계속 없으면 세는 중이어도 비운다(패턴으로 사라지는 건 30초 안쪽 — 사용자 12-18)
-BOSS_DEAD_HP = 3  # 사라지기 직전 확정 HP가 이 % 이하면 보스가 죽은 것으로 본다
-BOSS_DEAD_RESET_SEC = 5.0  # 죽은 보스는 바가 사라진 뒤 이만큼 지나면 비운다
+# 보스바 사라짐 비우기 기준은 파티원 빠짐 알림과 공용(tracker/boss_gone.py, 12-21): 45초 계속 없음 · 죽은 보스(HP ≤3%) 5초
+from ..tracker.boss_gone import BOSS_DEAD_HP, BOSS_DEAD_RESET_SEC, BOSS_GONE_RESET_SEC  # noqa: E402,F401
+from ..tracker.boss_gone import expired as boss_gone_expired  # noqa: E402
 BOSS_RETRY_TICKS = 2  # HP가 낮아졌던 보스가 다시 100%로 이만큼 연속 확정되면 재시도(새 전투)로 보고 비운다(사용자 12-18)
 READY_PILL_SEC = 5.0  # 목록 창 옆 '사용 가능!' 알약 — 가능해진 순간부터(docs/screen-edit-mode-spec.md 1-3)
 
@@ -606,8 +606,7 @@ class DebuffCooldown(QObject):
             if self._boss_gone_since is None:
                 self._boss_gone_since = now
             gone = now - self._boss_gone_since
-            dead = self._last_boss_hp is not None and self._last_boss_hp <= BOSS_DEAD_HP
-            if rows and (gone > BOSS_GONE_RESET_SEC or dead and gone >= BOSS_DEAD_RESET_SEC):
+            if rows and boss_gone_expired(gone, self._last_boss_hp):
                 self.board.reset()
                 self._boss_gone_since = self._last_boss_hp = None
                 self._boss_hp_dropped, self._boss_full_ticks = False, 0
@@ -618,6 +617,7 @@ class DebuffCooldown(QObject):
         for did in list(self._ready_since):
             if did not in ready:
                 del self._ready_since[did]  # 다시 씀(가능 아님) → 다음에 가능해지면 다시 알약
+        became_ready = [r for r in rows if r.ready and r.item.debuff not in self._ready_since]
         for did in ready:
             self._ready_since.setdefault(did, now)
         if not rows or paused or not self._game_active():
@@ -630,14 +630,16 @@ class DebuffCooldown(QObject):
         elif self._list.locked:
             self._list.hide()
         self._show_pills(rows, now, listed)
+        # 소리는 '사용 가능'이 되는 순간 한 번(QA 반려 12-21 — 사용자 '노랗게 됐을 때 소리가 남'; 고른 소리는 사용 가능 알림음).
+        # 투아림 100%로 바로 가능해진 것(make_ready)도 같은 순간. 노란 미리 알림(가능 N초 전)은 소리 없이 표시만.
+        if any(r.item.sound for r in became_ready):
+            self._play()
         item, started = self.board.warning(now)
         if item is not None:
             if started:
-                # 목록 창을 켠 사람은 가운데 글자 없이 목록 줄 강조로(가운데 알림 정리 12-19, screen-edit-mode-spec 1-1) — 소리는 그대로
+                # 목록 창을 켠 사람은 가운데 글자 없이 목록 줄 강조로(가운데 알림 정리 12-19, screen-edit-mode-spec 1-1)
                 if not listed:
                     self._warning.show_message(self.board.text or warning_text(item), 3000)
-                if item.sound:
-                    self._play()
         elif self._warning.locked and now >= self._preview_until:
             self._warning.hide()
 

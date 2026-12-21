@@ -868,7 +868,8 @@ def test_tuarim_no_region_keeps_cooldown(window, monkeypatch):
 # ---- 가운데 알림 정리(12-19, docs/screen-edit-mode-spec.md 1-1) ----
 
 def test_list_off_keeps_center_warning_and_sound_once(window, monkeypatch):
-    """'쿨다운 목록 창 보이기'를 끈 사람만 지금처럼 가운데 경고. 소리는 목록 창과 상관없이 미리 알림 시점에 한 번."""
+    """'쿨다운 목록 창 보이기'를 끈 사람만 지금처럼 가운데 경고. 소리는 목록 창과 상관없이 '사용 가능'이 되는 순간 한 번
+    (QA 반려 12-21 — 노란 미리 알림 땐 소리 없음)."""
     w, app, c, fake, now = controller(window, monkeypatch)
     played = []
     monkeypatch.setattr(c, '_play', lambda *a, **k: played.append(1))
@@ -879,10 +880,14 @@ def test_list_off_keeps_center_warning_and_sound_once(window, monkeypatch):
     fake.values[COLLAPSE] = 1000.0
     now[0] = 1175.0
     c._tick()
-    assert c._warning.isVisible() and c._warning._text == "붕괴의 파동 가능 10초 전" and played == [1]
+    assert c._warning.isVisible() and c._warning._text == "붕괴의 파동 가능 10초 전" and played == []
     assert not c._list.isVisible()
     now[0] = 1176.0
     c._tick()
+    assert played == []
+    for t in (1185.0, 1186.0, 1190.0):
+        now[0] = t
+        c._tick()
     assert played == [1]
 
 
@@ -897,8 +902,12 @@ def test_list_on_sound_once_without_center_text(window, monkeypatch):
     for t in (1175.0, 1176.0, 1179.0):
         now[0] = t
         c._tick()
-    assert played == [1] and not c._warning.isVisible()
+    assert played == [] and not c._warning.isVisible()  # 노란 미리 알림: 소리 없음(12-21)
     assert [r[1:] for r in c._list._rows] == [("붕괴의 파동", "1초", "soon")]
+    for t in (1185.0, 1186.0):
+        now[0] = t
+        c._tick()
+    assert played == [1]
 
 
 def _edge(img, x, y):
@@ -1028,7 +1037,39 @@ def test_bundled_cooldown_sound_exists_and_plays_once(window, monkeypatch):
     c.sound.setChecked(True)
     plays.clear()
     fake.values[COLLAPSE] = 1000.0
-    for t in (1175.0, 1176.0, 1179.0):
+    for t in (1175.0, 1176.0, 1179.0, 1185.0, 1186.0):
         now[0] = t
         c._tick()
     assert plays == [("cooldown", path)]
+
+
+def test_sound_only_when_ready_not_at_lead_warning(window, monkeypatch):
+    """QA 반려 12-21(사용자 '쿨다운 추적은 사용 가능 때가 아니고 노랗게 되었을 때 소리'): 소리는 사용 가능이 되는 순간 한 번,
+    그 뒤 반복 없음, 다시 쓰고 다시 가능해지면 또 한 번. 소리 끈 항목은 조용."""
+    w, app, c, fake, now = controller(window, monkeypatch)
+    played = []
+    monkeypatch.setattr(c, '_play', lambda *a, **k: played.append(now[0]))
+    select(w, COLLAPSE)
+    c.sound.setChecked(True)
+    played.clear()
+    fake.values[COLLAPSE] = 1000.0
+    for t in (1165.0, 1170.0, 1175.0, 1179.0):
+        now[0] = t
+        c._tick()
+    assert played == []  # 노란 미리 알림(가능 10초 전)까지 조용
+    for t in (1180.0, 1181.0, 1200.0, 1300.0):
+        now[0] = t
+        c._tick()
+    assert played == [1180.0]
+    fake.values[COLLAPSE] = 1400.0  # 다시 씀
+    for t in (1400.0, 1500.0, 1580.0, 1590.0):
+        now[0] = t
+        c._tick()
+    assert played == [1180.0, 1580.0]
+    c.sound.setChecked(False)
+    played.clear()
+    fake.values[COLLAPSE] = 1600.0
+    for t in (1600.0, 1780.0, 1790.0):
+        now[0] = t
+        c._tick()
+    assert played == []
