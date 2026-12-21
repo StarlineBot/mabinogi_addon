@@ -56,9 +56,14 @@ def event_modifiers(event):
 
 
 class HotkeyDialog(QDialog):
-    def __init__(self, current, parent=None):
+    """단축키 변경 창 — 블랙박스 저장 단축키·오버레이 정지 단축키(12-21) 공용.
+    taken: [((수식, 키), 문구)] — 다른 기능이 쓰는 조합은 그 문구로 막는다."""
+
+    def __init__(self, current, parent=None, *, title='저장 단축키 변경', default=DEFAULT, taken=()):
         super().__init__(parent)
-        self.setWindowTitle('저장 단축키 변경')
+        self.setWindowTitle(title)
+        self._default = tuple(default)
+        self._taken = [(tuple(hotkey), message) for hotkey, message in taken]
         self.setMinimumWidth(420)
         self.result_hotkey = None
         self._current = tuple(current)
@@ -87,7 +92,7 @@ class HotkeyDialog(QDialog):
         help_text.setForegroundRole(QPalette.ColorRole.PlaceholderText)
         body.addWidget(help_text)
         row = QHBoxLayout()
-        self.default = QPushButton(f'기본값({hotkey_text(*DEFAULT)})')
+        self.default = QPushButton(f'기본값({hotkey_text(*self._default)})')
         self.cancel = QPushButton('취소')
         self.save = QPushButton('저장')
         for button in (self.default, self.cancel, self.save):
@@ -98,7 +103,7 @@ class HotkeyDialog(QDialog):
         row.addWidget(self.cancel)
         row.addWidget(self.save)
         body.addLayout(row)
-        self.default.clicked.connect(lambda: self.feed(True, DEFAULT[1], DEFAULT[0]))
+        self.default.clicked.connect(lambda: self.feed(True, self._default[1], self._default[0]))
         self.cancel.clicked.connect(self.reject)
         self.save.clicked.connect(self._save)
         self._show(self._current, initial=True)
@@ -129,6 +134,10 @@ class HotkeyDialog(QDialog):
         names = [name for mask, name in ((CTRL, 'Ctrl'), (ALT, 'Alt'), (SHIFT, 'Shift'), (WIN, 'Win')) if modifiers & mask]
         self.field.setText(hotkey_text(modifiers, vk) if vk is not None else '+'.join(names + ['…']) if names else '')
         state, message = check(modifiers, vk)
+        if state == 'ok':
+            for hotkey, taken in self._taken:
+                if tuple(value) == hotkey:
+                    state, message = 'invalid', taken
         if initial:
             state, message = 'current', '지금 쓰는 단축키예요.'
         color = {'ok': palette.color('ok'), 'invalid': palette.color('danger')}.get(state)

@@ -518,6 +518,11 @@ class MainWindow(QMainWindow):
         cv.addWidget(self._build_status_bar())  # 탭 위 최상단: 재생/일시정지 + 상태
         self.settings_tab.login_changed.connect(self._refresh_screen_edit_access)  # 화면 편집: 로그인 바뀌면 버튼·메뉴·목록 다시(지금은 모두 공개)
         self._refresh_screen_edit_access()
+        # 오버레이 정지 단축키(사용자 결정 12-21): 게임 화면에서 앱 안 Space와 같은 정지/다시 시작
+        from .pause_hotkey_control import PauseHotkeyControl
+        self.pause_hotkey = PauseHotkeyControl(config.load_pause_hotkey(), self._on_pause_hotkey, parent=self)
+        self._pause_notice = None
+        self.settings_tab.pause_hotkey_changed.connect(self.pause_hotkey.set_hotkey)
         # 첫 사용 안내 v3(docs/first-use-v3-spec.md 2절): 1 시작 · 2 쓸 기능 켜기 · 3 준비 끝 — 영역 지정 단계 없음
         from .first_use import FirstUseGuide
         from ..system.window_watcher import list_windows
@@ -2852,6 +2857,32 @@ class MainWindow(QMainWindow):
         else:
             show_toast("전투 보조 재개", "전투 보조를 재개했어요. 기존 설정에 따라 표시와 알림이 동작해요.", 2000)
 
+    def _on_pause_hotkey(self) -> None:
+        """오버레이 정지 단축키 눌림 — 게임 창이나 이 앱이 앞일 때만 Space와 같은 토글 + 화면 위 가운데 알약(2초).
+        단축키 변경 창이 떠 있으면(그 창에서 누른 조합) 반응하지 않는다. 화면 편집 중에도 반응하지 않는다(편집이 정지를 쓰므로)."""
+        from PySide6.QtWidgets import QApplication
+
+        from .. import pause_hotkey
+        from . import screen_edit
+        from .blackbox_hotkey_dialog import HotkeyDialog
+        if self._closing or screen_edit.active() or isinstance(QApplication.activeModalWidget(), HotkeyDialog):
+            return
+        if not pause_hotkey.should_toggle(self._watcher.is_game_active(), self._watcher.is_self_active()):
+            return
+        paused = not self._paused
+        self._set_paused(paused, quiet=True)  # 토스트 대신 게임 위 알약(게임 화면을 보고 있으니)
+        self._show_pause_notice(paused)
+
+    def _show_pause_notice(self, paused: bool) -> None:
+        from .. import pause_hotkey
+        from .alarm_tab import _find_game_hwnd
+        from .game_notice import GameNotice, screen_rect_for_hwnd
+        if self._pause_notice is None:
+            self._pause_notice = GameNotice(size="normal", show_ms=pause_hotkey.NOTICE_MS)
+        hwnd = _find_game_hwnd()
+        rect = screen_rect_for_hwnd(hwnd) if hwnd else None
+        self._pause_notice.show_message(pause_hotkey.notice_text(paused, self.pause_hotkey.hotkey), screen_rect=rect)
+
     def _on_voice_pack_changed(self) -> None:
         """설정에서 알림 목소리 팩이 바뀌면 실행 중 재생기들을 새 팩으로 갱신(바로 적용)."""
         from .notifier import default_sound_map, second_sound_map
@@ -3196,6 +3227,7 @@ class MainWindow(QMainWindow):
         self.music_buff_tab.shutdown()
         self.cooking_tab.shutdown()
         self.cursor_fx.shutdown()
+        self.pause_hotkey.shutdown()
         self.harp_tab.shutdown()
         self.alarm_tab.shutdown()
         self.part_time_tab.shutdown()

@@ -197,6 +197,7 @@ class SettingsTab(QWidget):
     restart_requested = Signal(str, str)
     # 알림 목소리 팩 변경 → 메인이 실행 중 재생기들을 새 팩으로 갱신(바로 적용).
     voice_pack_changed = Signal()
+    pause_hotkey_changed = Signal(tuple)  # 오버레이 정지 단축키(수식, 키) — 메인이 관찰 조합을 바로 바꿈
     # '앱 둘러보기 다시 열기' → 메인이 온보딩 투어를 다시 실행.
     replay_tour = Signal()
     reopen_setup = Signal()
@@ -950,6 +951,26 @@ class SettingsTab(QWidget):
         self.custom_panel.refresh()
         self.theme_changed.emit()  # 메인이 탭·틀·홈 등 테마색 재적용
 
+    def _change_pause_hotkey(self) -> None:
+        """오버레이 정지 단축키 변경 — 블랙박스 저장 단축키 변경 창을 같이 씀(같은 규칙, 블랙박스 조합과 겹치면 막음)."""
+        from .. import pause_hotkey
+        from .blackbox_hotkey_dialog import HotkeyDialog
+        blackbox = pause_hotkey.blackbox_hotkey(config.load_blackbox_preferences())
+        dialog = HotkeyDialog(config.load_pause_hotkey(), self, title="오버레이 정지 단축키 변경",
+                              default=pause_hotkey.DEFAULT, taken=[(blackbox, pause_hotkey.TAKEN_BY_BLACKBOX)])
+        accepted = dialog.exec()
+        chosen = dialog.result_hotkey if accepted else None
+        dialog.deleteLater()
+        if chosen is None:
+            return
+        self._set_pause_hotkey(chosen)
+
+    def _set_pause_hotkey(self, chosen) -> None:
+        from ..blackbox_shortcut import hotkey_text
+        config.save_pause_hotkey(chosen)
+        self.pause_hotkey_label.setText(hotkey_text(*chosen))
+        self.pause_hotkey_changed.emit(tuple(chosen))
+
     def attach_autofind_v2(self, section) -> None:
         """제작자에게만: 맨 아래 접힌 '진단 · 자동 찾기' 구역."""
         self._autofind_v2_slot.addWidget(section)
@@ -1019,6 +1040,22 @@ class SettingsTab(QWidget):
         v.addWidget(
             hint_label("격자가 작을수록 촘촘하게, 클수록 큰 간격으로 이동해요. 기본 크기는 32px이에요.")
         )
+        # 오버레이 정지 단축키(사용자 결정 12-21) — 블랙박스 저장 단축키 줄과 같은 모양(이름 · 굵은 조합 · 변경)
+        from ..blackbox_shortcut import hotkey_text
+        hotkey_row = QHBoxLayout()
+        hotkey_row.addWidget(QLabel("오버레이 정지 단축키"))
+        self.pause_hotkey_label = QLabel(hotkey_text(*config.load_pause_hotkey()))
+        bold = self.pause_hotkey_label.font()
+        bold.setBold(True)
+        self.pause_hotkey_label.setFont(bold)
+        hotkey_row.addWidget(self.pause_hotkey_label)
+        self.pause_hotkey_button = QPushButton("변경")
+        self.pause_hotkey_button.clicked.connect(self._change_pause_hotkey)
+        hotkey_row.addWidget(self.pause_hotkey_button)
+        hotkey_row.addStretch(1)
+        v.addLayout(hotkey_row)
+        v.addWidget(hint_label("게임 화면에서 누르면 오버레이와 소리 알림을 잠깐 멈추고, 한 번 더 누르면 다시 켜요. "
+                               "키 입력은 게임에도 그대로 전달돼요."))
 
         v.addSpacing(8)
         v.addWidget(section_label("알림"))

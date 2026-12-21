@@ -622,7 +622,9 @@ class BlackboxController(QObject):
         if not self._allowed() or self._hotkey is None:
             return
         from .blackbox_hotkey_dialog import HotkeyDialog
-        dialog = HotkeyDialog(self._hotkey, self.window)
+        from .. import config as _cfg
+        from ..pause_hotkey import TAKEN_BY_PAUSE
+        dialog = HotkeyDialog(self._hotkey, self.window, taken=[(_cfg.load_pause_hotkey(), TAKEN_BY_PAUSE)])
         self._capturing_hotkey = True  # 변경 창에서 누른 기존 조합이 '게임 창이 앞에 없어 저장 실패' 알림을 띄우지 않게
         try:
             accepted = dialog.exec()

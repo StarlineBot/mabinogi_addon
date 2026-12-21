@@ -999,6 +999,27 @@ def save_general_flag(key: str, value: bool, path: Path = LOCAL_CONFIG_PATH) -> 
     _write_local_config(data, path)
 
 
+def load_pause_hotkey(path: Path = LOCAL_CONFIG_PATH) -> tuple[int, int]:
+    """오버레이 정지 단축키(수식, 키) — 없거나 잘못된 값이면 기본 Ctrl+Alt+P(사용자 결정 12-21)."""
+    from .pause_hotkey import SETTING, parse
+    return parse((_read_local_config(path).get("general") or {}).get(SETTING))
+
+
+def save_pause_hotkey(hotkey, path: Path = LOCAL_CONFIG_PATH) -> None:
+    from .blackbox_shortcut import valid
+    from .pause_hotkey import SETTING
+    modifiers, vk = int(hotkey[0]), int(hotkey[1])
+    if not valid(modifiers, vk):
+        raise ValueError("pause hotkey must be Ctrl/Alt/Shift + one key")
+    data = _read_local_config(path)
+    g = data.get("general")
+    if not isinstance(g, dict):
+        g = {}
+    g[SETTING] = [modifiers, vk]
+    data["general"] = g
+    _write_local_config(data, path)
+
+
 def save_general_value(key: str, value, path: Path = LOCAL_CONFIG_PATH) -> None:
     """general 섹션의 값 하나(문자열 등)."""
     data = _read_local_config(path)

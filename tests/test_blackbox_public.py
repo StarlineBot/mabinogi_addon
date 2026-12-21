@@ -180,7 +180,7 @@ def test_old_hotkey_pressed_inside_change_dialog_does_not_react(monkeypatch, tmp
     c.events.consume_hotkey = lambda: pending.pop() if pending else None
 
     class Dialog:
-        def __init__(self, current, parent=None):
+        def __init__(self, current, parent=None, **_kw):  # taken 등(오버레이 정지 단축키 겹침, 12-21)
             self.result_hotkey = None
         def exec(self):
             c._tick_hotkey_only()
