@@ -137,15 +137,6 @@ class CookingAutoFind:
             return left, top, width, height, self._frame_grab(frame, left, top), f"{where}·라이브"
         return left, top, width, height, self._mss_grab(left, top), f"{where}·mss"
 
-    def measure_frame(self, fn):
-        """작업 스레드: fn(grab, width, height) — 게임 창 여러 곳을 같은 캡처 경로로 읽을 때(대화·컷신 숨기기 위·아래 띠).
-        대상이 없으면 None."""
-        source = self._source()
-        if source is None:
-            return None
-        _left, _top, width, height, grab, _where = source
-        return fn(grab, width, height)
-
     def _job(self):
         source = self._source()
         if source is None:

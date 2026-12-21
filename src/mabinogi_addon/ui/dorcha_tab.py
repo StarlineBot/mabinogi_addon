@@ -142,9 +142,7 @@ class DorchaTab(QWidget):
         return feature_access.is_logged_in()
 
     def _active(self):
-        from . import letterbox_hide  # 대화·컷신 중엔 게임이 뒤일 때와 같게(docs/letterbox-hide-spec.md)
-        return ((self._watcher.is_game_active() and not letterbox_hide.hidden())
-                or (self._watcher.is_self_active() and self._view.isVisible()))
+        return self._watcher.is_game_active() or (self._watcher.is_self_active() and self._view.isVisible())
 
     def bind_tuarim(self, source, control):
         self._tuarim_source = source

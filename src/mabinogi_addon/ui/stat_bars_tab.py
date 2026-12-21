@@ -533,8 +533,7 @@ class StatBarsTab(QWidget):
 
     def _active(self) -> bool:
         """게임이 포그라운드거나, 우리 앱이 포그라운드이면서 이 탭을 보는 중(배치)."""
-        from . import letterbox_hide  # 대화·컷신 중엔 게임이 뒤일 때와 같게(docs/letterbox-hide-spec.md)
-        return (self._watcher.is_game_active() and not letterbox_hide.hidden()) or (
+        return self._watcher.is_game_active() or (
             self._watcher.is_self_active() and self.isVisible()
         )
 

@@ -766,8 +766,6 @@ class SettingsTab(QWidget):
         allowed = feature_access.is_creator()
         if hasattr(self, "_diag_btn"):
             self._diag_btn.setVisible(allowed)
-        if hasattr(self, "letterbox_hide"):  # 대화·컷신 숨기기 체크도 제작자 전용 먼저(같은 로그인 갱신 경로)
-            self.letterbox_hide.setVisible(allowed)
         toggle = getattr(self, "diagnostics_toggle", None)
         if toggle is not None:
             toggle.setVisible(allowed)
@@ -1021,13 +1019,6 @@ class SettingsTab(QWidget):
         v.addWidget(
             hint_label("격자가 작을수록 촘촘하게, 클수록 큰 간격으로 이동해요. 기본 크기는 32px이에요.")
         )
-        # 대화·컷신 중 숨기기(docs/letterbox-hide-spec.md, 사용자 12-20 — 제작자 전용 먼저, 기본 켬)
-        from .letterbox_hide import SETTING as _LETTERBOX
-        self.letterbox_hide = _checked("대화·컷신 중에는 단축바·체력바·도르카 숨기기",
-                                       config.load_general_flag(_LETTERBOX, True))
-        self.letterbox_hide.setToolTip("화면 아래가 검게 가려지는 동안(대화·요리·컷신)에는 전투 중이 아니라서 숨겨요.")
-        self.letterbox_hide.toggled.connect(lambda on: config.save_general_flag(_LETTERBOX, on))
-        v.addWidget(self.letterbox_hide)
 
         v.addSpacing(8)
         v.addWidget(section_label("알림"))
