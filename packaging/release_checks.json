@@ -744,9 +744,10 @@
     "src/mabinogi_addon/tracker/debuff_engine.py": {
       "tests": [
         "tests/test_debuff_cooldown.py",
-        "tests/test_debuff_engine.py"
+        "tests/test_debuff_engine.py",
+        "tests/test_buff_cooldown.py"
       ],
-      "reason": "붕괴의 파동 쿨다운 알림(제작자 전용, 12-16) — 새로 걸린 순간부터 셈·보정·미리 알림·소리 파일 없으면 조용히·비제작자 탭·탐지 없음"
+      "reason": "붕괴의 파동 쿨다운 알림(제작자 전용, 12-16) — 새로 걸린 순간부터 셈·보정·미리 알림·소리 파일 없으면 조용히·비제작자 탭·탐지 없음 · QA 반려(12-21): 켜질 때 이미 떠 있던 것은 새로 나타남 아님(공용 tracker/onset.py)"
     },
     "src/mabinogi_addon/ui/boss_tab.py": {
       "tests": [
@@ -873,9 +874,10 @@
     "src/mabinogi_addon/tracker/engine.py": {
       "tests": [
         "tests/test_buff_cooldown.py",
-        "tests/test_engine.py"
+        "tests/test_engine.py",
+        "tests/test_debuff_cooldown.py"
       ],
-      "reason": "버프 '새로 나타남'(onset) — 쿨다운 알림 수호의 축복(디버프 엔진과 같은 3초·2초 기준, 판정 불가 프레임은 빈틈 아님, 12-19)"
+      "reason": "버프 '새로 나타남'(onset) — 쿨다운 알림 수호의 축복(디버프 엔진과 같은 3초·2초 기준, 판정 불가 프레임은 빈틈 아님, 12-19) · QA 반려(12-21): 켜질 때 이미 떠 있던 것은 새로 나타남 아님(공용 tracker/onset.py)"
     },
     "src/mabinogi_addon/catalog.py": {
       "tests": [
@@ -1244,6 +1246,13 @@
         "tests/test_buff_cooldown.py"
       ],
       "reason": "보스 사라짐 공용 규칙(12-21) — 바 없음 45초·죽은 보스(HP 3% 이하) 5초면 던전 끝: 쿨다운 추적·파티원 빠짐 알림이 같이 씀"
+    },
+    "src/mabinogi_addon/tracker/onset.py": {
+      "tests": [
+        "tests/test_debuff_cooldown.py",
+        "tests/test_buff_cooldown.py"
+      ],
+      "reason": "새로 나타남(쿨다운 시작) 공용 규칙(12-21) — 엔진이 켜진 뒤 판정 가능한 화면에서 '없음'을 본 적 있어야 새로 나타남: 앱 재시작 때 이미 떠 있던 수호의 축복·붕괴로 쿨다운을 세지 않음(버프·디버프 엔진 공용)"
     }
   }
 }

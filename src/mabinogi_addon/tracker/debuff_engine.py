@@ -101,10 +101,11 @@ _COUNT_STALE_SEC = 2.5  # 이 시간 넘게 그대로면 카운트다운이 아�
 _TIME_FORGET_SEC = 2.0  # 시간을 이만큼 못 읽으면 기록을 버린다
 # 새로 걸림(쿨다운 알림, docs/collapse-cooldown-spec.md): 이만큼(초) 넘게 안 보이다가 다시 걸려야 '새 시작'.
 # 한두 프레임 놓침·갱신은 같은 걸림으로 본다(보스 없음 판정 중엔 기록을 건드리지 않음 — 잠깐 가려져도 새 시작 아님).
-ONSET_GAP_SEC = 3.0
 # 빈틈은 '디버프 줄이 보이는' 틱의 시간만 센다(QA 반려 12-17 — 보스 패턴으로 체력바·디버프 줄이 통째로 안 보인 동안은
-# 빈틈이 아님). 틱 사이가 이보다 길면(멈춤·캡처 끊김) 이만큼만 센다.
-ONSET_TICK_MAX_SEC = 2.0
+# 빈틈이 아님). 틱 사이가 길면(멈춤·캡처 끊김) ONSET_TICK_MAX_SEC만 센다. 규칙은 버프 엔진과 공용(tracker/onset.py,
+# QA 반려 12-21 — 엔진이 켜질 때 이미 걸려 있던 건 새로 걸림 아님).
+from . import onset as _onset  # noqa: E402
+from .onset import ONSET_GAP_SEC, ONSET_TICK_MAX_SEC  # noqa: E402,F401
 # 보스 존재 신호는 바가 사라져도 ~2초(보스 탭 유예 6×300ms + 판독 지연) 늦게 꺼진다 → 안 보이게 바뀌는 순간
 # 그만큼만 '사라지는 중'으로 보고 빈틈에서 뺀다(QA 반려 ⑦·⑧ — 전부 지우면 보이는 화면의 진짜 빈틈까지 사라짐).
 ONSET_HIDE_GRACE_SEC = 3.0
@@ -382,11 +383,9 @@ class DebuffEngine:
         return self._onsets.get(bid)
 
     def _note_presence(self, bid: str, now: float) -> None:
-        missing = self._missing_visible.get(bid)
-        if missing is None or missing >= ONSET_GAP_SEC:
+        if _onset.present(self._missing_visible, bid):
             since = self._detect_since.get(bid)
             self._onsets[bid] = now if since is None else since
-        self._missing_visible[bid] = 0.0
 
     def _onset_dt(self, now: float) -> float:
         prev, self._onset_prev_tick = self._onset_prev_tick, now
@@ -674,8 +673,8 @@ class DebuffEngine:
             detected = self._confirm_detect(bid, raw, now)
             if detected:
                 self._note_presence(bid, now)
-            elif row_visible and bid in self._missing_visible:
-                self._missing_visible[bid] += onset_dt
+            elif row_visible and not raw:  # 확정 대기(디바운스) 중인 매칭은 '없음'이 아님 — 켜질 때 떠 있던 것을 새로 걸림으로 세지 않게
+                _onset.absent(self._missing_visible, bid, onset_dt)
             # 재매칭 대기는 연속 미감지가 아니다. 이미 숨긴 항목의 재표시 대기를 취소한다.
             if detected or (raw and not self._shown[bid]):
                 self._shown[bid] = False  # 걸림 → 즉시 숨김

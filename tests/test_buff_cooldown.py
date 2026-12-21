@@ -73,6 +73,7 @@ def test_onset_is_first_detection_and_needs_two_frames():
 
 def test_short_miss_same_onset_long_gap_restarts():
     e = engine()
+    e.tick(without_guardian(), -0.05)  # 시작 뒤 판정 가능한 화면에서 없음을 한 번 봄(12-21)
     run(e, region(), 0.0, 1.0)
     run(e, without_guardian(), 1.0, 3.0)  # 2초 놓침(깜빡임 등) — 같은 것
     run(e, region(), 3.0, 4.0)
@@ -85,10 +86,51 @@ def test_short_miss_same_onset_long_gap_restarts():
 def test_status_box_hidden_is_not_a_gap():
     """버프 쪽 차이: 보스바 대신 기준 버프(앵커)가 안 보이는 프레임(상태창 가림)은 빈틈으로 세지 않는다."""
     e = engine()
+    e.tick(without_guardian(), -0.05)  # 시작 뒤 판정 가능한 화면에서 없음을 한 번 봄(12-21)
     run(e, region(), 0.0, 1.0)
     run(e, np.zeros_like(region()), 1.0, 30.0)  # 상태창이 통째로 안 보임(판정 불가)
     run(e, region(), 30.0, 31.0)
     assert e.onset(GUARDIAN) == 0.0
+
+
+# ---- 앱을 켤 때 이미 떠 있던 것(QA 반려 12-21) ----
+
+def test_present_from_start_is_not_an_onset():
+    e = engine()
+    run(e, region(), 0.0, 20.0)
+    assert e.onset(GUARDIAN) is None
+
+
+def test_absent_then_present_after_start_is_an_onset():
+    e = engine()
+    run(e, without_guardian(), 0.0, 1.0)
+    run(e, region(), 1.0, 2.0)
+    assert e.onset(GUARDIAN) == pytest.approx(1.0)
+
+
+def test_present_from_start_then_long_gap_then_back_is_an_onset():
+    e = engine()
+    run(e, region(), 0.0, 5.0)
+    assert e.onset(GUARDIAN) is None
+    run(e, without_guardian(), 5.0, 9.0)
+    run(e, region(), 9.0, 10.0)
+    assert e.onset(GUARDIAN) == pytest.approx(9.0)
+
+
+def test_only_hidden_status_box_before_present_is_not_an_onset():
+    """상태창이 통째로 안 보이는 프레임(판정 불가)만 지나고 떠 있으면 '없음'을 본 게 아님."""
+    e = engine()
+    run(e, np.zeros_like(region()), 0.0, 10.0)
+    run(e, region(), 10.0, 12.0)
+    assert e.onset(GUARDIAN) is None
+
+
+def test_restart_repro_note_onset_without_seen_absent():
+    from types import SimpleNamespace as S
+    o = S(_onset_streak={}, _missing_visible={}, _onsets={})
+    for t in (5.0, 5.25, 5.5):
+        BuffEngine._note_onset(o, GUARDIAN, True, True, 0.25, t)
+    assert o._onsets == {}
 
 
 # ---- 카탈로그(제작자 전용) ----

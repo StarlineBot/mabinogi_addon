@@ -22,6 +22,11 @@ def row(name):
     return image_io.imread(DATA / name)[1200:1240, 1000:1330]
 
 
+def seen_absent(e, t=-1.0):
+    """엔진 시작 뒤 디버프 줄이 보이는 화면에서 '없음'을 한 번 봄 — 이것 없이 처음부터 걸려 있으면 새로 걸림이 아님(12-21)."""
+    e.tick(row(WITHOUT), t)
+
+
 def engine():
     cat = [b for b in catalog.load_debuff_catalog(icon_dirs=(catalog.DEFAULT_DEBUFF_ICON_DIR,)) if b.id == COLLAPSE]
     # 표시 목록(order)은 비워 둠 — 디버프 추적을 꺼 둬도 매칭만으로 센다
@@ -47,6 +52,7 @@ def test_onset_from_real_boss_debuff_row(name):
 
 def test_short_miss_is_same_onset_but_real_reappearance_restarts():
     e = engine()
+    seen_absent(e)
     absent, present = row(WITHOUT), row(WITH)
     for t in (0.0, 0.15, 0.3, 0.45):
         e.tick(present, t)
@@ -66,6 +72,7 @@ def test_short_miss_is_same_onset_but_real_reappearance_restarts():
 def test_boss_ui_hidden_time_is_not_a_gap():
     """QA 반려 12-17: 보스 패턴으로 체력바·디버프 줄이 통째로 안 보였다가 다시 보여도 같은 걸림."""
     e = engine()
+    seen_absent(e)
     present = row(WITH)
     hidden = np.zeros_like(present)
     t = 0.0
@@ -101,6 +108,7 @@ def test_boss_ui_hidden_time_is_not_a_gap():
 def test_late_boss_signal_is_still_same_onset(lag, step):
     """QA 반려 ⑦: 보스 존재 신호가 늦게 False가 돼도(유예 ~2초+판독 지연) 같은 걸림."""
     e = engine()
+    seen_absent(e)
     present = row(WITH)
     hidden = np.zeros_like(present)
     t = 0.0
@@ -122,6 +130,7 @@ def test_late_boss_signal_is_still_same_onset(lag, step):
 def test_real_visible_gap_survives_later_pattern(gap):
     """QA 반려 ⑧: 보이는 화면에서 진짜로 빠졌다가 그 뒤 패턴으로 숨은 다음 다시 걸리면 새 시작."""
     e = engine()
+    seen_absent(e)
     present = row(WITH)
     hidden = np.zeros_like(present)
     t = 0.0
@@ -156,6 +165,56 @@ def test_unknown_visibility_keeps_old_gap_rule():
     for t in (5.0, 5.15, 5.3, 5.45):
         e.tick(present, t)
     assert e.onset(COLLAPSE) == 5.0
+
+# ---- 앱을 켤 때 이미 걸려 있던 것(QA 반려 12-21 — 재시작하면 쿨다운이 처음부터 돌던 것) ----
+
+def ticks(e, frame, start, end, step=0.15):
+    t = start
+    while t < end - 1e-9:
+        e.tick(frame, t)
+        t += step
+    return t
+
+
+def test_present_from_start_is_not_an_onset():
+    e = engine()
+    ticks(e, row(WITH), 0.0, 20.0)
+    assert e.onset(COLLAPSE) is None  # 켜질 때 이미 걸려 있던 것 — 쿨다운을 세지 않음
+
+
+def test_absent_then_present_after_start_is_an_onset():
+    e = engine()
+    ticks(e, row(WITHOUT), 0.0, 1.0)
+    ticks(e, row(WITH), 2.0, 3.0)
+    assert e.onset(COLLAPSE) == 2.0
+
+
+def test_present_from_start_then_long_gap_then_back_is_an_onset():
+    e = engine()
+    ticks(e, row(WITH), 0.0, 5.0)
+    assert e.onset(COLLAPSE) is None
+    ticks(e, row(WITHOUT), 5.0, 9.0)  # ONSET_GAP_SEC 넘게 사라졌다가
+    ticks(e, row(WITH), 10.0, 11.0)
+    assert e.onset(COLLAPSE) == 10.0
+
+
+def test_only_hidden_frames_before_present_is_not_an_onset():
+    """줄이 안 보이는 화면(보스바 없음 신호)만 지나고 걸려 있으면 '없음'을 본 게 아님."""
+    e = engine()
+    e.row_visible = False
+    ticks(e, np.zeros_like(row(WITH)), 0.0, 10.0)
+    e.row_visible = True
+    ticks(e, row(WITH), 10.0, 12.0)
+    assert e.onset(COLLAPSE) is None
+
+
+def test_restart_repro_note_presence_without_seen_absent():
+    """QA 재현 그대로: 엔진 시작 뒤 없음을 본 적 없이 확정되면 기록 없음."""
+    from types import SimpleNamespace as S
+    o = S(_missing_visible={}, _onsets={}, _detect_since={COLLAPSE: 7.0})
+    DebuffEngine._note_presence(o, COLLAPSE, 7.5)
+    assert o._onsets == {}
+
 
 # ---- 시계·목록·경고 ----
 
