@@ -37,6 +37,7 @@ from .skillbar_mirror import (
     group_defs,
     slice_group_np,
 )
+PENDING_MAX = 0.5  # 비운 조각이 새 캡처를 기다리는 최대(초) — 캡처가 안 오면 그냥 띄움
 MIRROR_INTERVAL = 0.12  # 기존 120ms 그대로(표시용) — 캡처는 공유 작업 스레드
 from .widgets import checkbox, hint_label
 
@@ -74,6 +75,9 @@ class SkillbarTab(QWidget):
         self._shutting_down = False
         self._autofind_highlight = None
         self._overlays: dict[str, ChunkOverlay] = {}
+        self._pending: set[str] = set()  # 보여야 하는데 첫 새 캡처를 기다리는 조각(빈 투명 조각을 먼저 띄우지 않음 — QA 반려 12-21)
+        self._cleared: set[str] = set()  # 숨길 때 그림을 비운 조각 — 다시 보일 땐 새 캡처 뒤에(처음 켤 때·캡처 실패는 기다리지 않음)
+        self._pending_since: float | None = None
         self._defs = {g.key: g for g in group_defs()}
 
         v = QVBoxLayout(self)
@@ -223,26 +227,53 @@ class SkillbarTab(QWidget):
             self._watcher.is_self_active() and self.isVisible()
         )
 
+    def _revealing(self) -> bool:
+        """대화·컷신 보임 준비 중 — 조각은 숨긴 채 첫 새 캡처만 받는다(받으면 letterbox_hide.frame_ready로 세 탭 같이 보임)."""
+        from . import letterbox_hide
+        return letterbox_hide.revealing() and self._watcher.is_game_active()
+
+    def wants_reveal_frame(self) -> bool:
+        """대화·컷신 다시 보임 때 첫 새 캡처를 기다릴지 — 보일 조각이 있을 때만(main_window → LetterboxHide hold_fn)."""
+        return (self._anchor is not None and not self._paused and not self._shutting_down
+                and any(self._chunks_cfg.get(k, {}).get("show", True) for k in self._overlays))
+
     def _apply_visibility(self) -> None:
         from . import screen_edit
         if screen_edit.active() and self._anchor is not None and not self._shutting_down:
+            self._pending.clear()
             self._ensure_overlays()  # 화면 편집: 잠금 푼 조각만 견본(일시정지·게임 앞 여부와 상관없이)
             for key, ov in self._overlays.items():
                 ov.setVisible(not ov.locked and self._chunks_cfg.get(key, {}).get("show", True))
             return
         if self._anchor is None or self._paused or self._shutting_down:
+            self._pending.clear()
             for ov in self._overlays.values():
                 ov.hide()
             return
         self._ensure_overlays()
+        import time
         show = self._active() and self._anchor is not None
+        prep = not show and self._revealing()
+        now = time.monotonic()
+        if not self._pending:
+            self._pending_since = now
+        waited = now - (self._pending_since or now) >= PENDING_MAX
         for key, ov in self._overlays.items():
-            if show and self._chunks_cfg.get(key, {}).get("show", True):
+            wanted = self._chunks_cfg.get(key, {}).get("show", True)
+            if show and wanted:
                 if not ov.isVisible():
-                    ov.show()
+                    if key in self._cleared and not waited:
+                        self._pending.add(key)  # 비운 조각 — 첫 새 캡처 뒤 다른 조각과 같이 띄움
+                    else:
+                        ov.show()
+                        self._pending.discard(key)
+            elif prep and wanted:
+                self._pending.add(key)  # 대화·컷신 보임 준비: 숨긴 채 캡처만
             else:
-                if ov.isVisible():
+                if ov.isVisible() or key in self._pending:
                     ov.set_cells([None] * len(ov._cells))  # 다시 뜰 때 숨기기 전(대화 시작 등) 그림을 잠깐 보이지 않게 — 다음 캡처로 채움
+                    self._cleared.add(key)
+                self._pending.discard(key)
                 ov.hide()
 
     # ---- 읽기 루프 ----
@@ -252,7 +283,7 @@ class SkillbarTab(QWidget):
         self._apply_visibility()
         if (
             self._paused or self._shutting_down
-            or self._anchor is None or not self._active()
+            or self._anchor is None or not (self._active() or self._revealing())
         ):
             if getattr(self, "_capture_connected", False):
                 self._capture().clear("mirror")  # 안 보일 땐 찍지 않는다
@@ -263,7 +294,7 @@ class SkillbarTab(QWidget):
         rect = to_physical(dict(zip(("x", "y", "w", "h"), source_box_of(self._anchor))))
         self._log_read_rect(rect)
         # 쿨타임 명세 9.1: 캡처·크기 조정·자르기는 공유 캡처의 작업 스레드에서(화면 스레드는 칸 그림만 바꾼다).
-        keys = [key for key, ov in self._overlays.items() if ov.isVisible()]
+        keys = [key for key, ov in self._overlays.items() if ov.isVisible() or key in self._pending]
         if self.groups.isVisible():  # 묶음 목록이 보이면 꺼 둔 묶음의 아이콘도(목록 칸 그림)
             keys = list(self._defs)
         if not keys:
@@ -307,14 +338,21 @@ class SkillbarTab(QWidget):
         for key, crops in data.items():
             ov = self._overlays.get(key)
             pms = None
-            if ov is not None and ov.isVisible():
+            if ov is not None and (ov.isVisible() or key in self._pending):
                 pms = [None if c is None else _np_to_pixmap(c) for c in crops]
                 ov.set_cells(pms)
+                self._cleared.discard(key)
             if thumbs_due:
                 self._thumbs[key] = pms or [None if c is None else _np_to_pixmap(c) for c in crops]
         if thumbs_due:
             self._thumbs_at = time.monotonic()
             self.groups.refresh(self._chunks_cfg, self._thumbs)
+        if self._pending and any(k in data for k in self._pending):
+            from . import letterbox_hide
+            if letterbox_hide.revealing():
+                letterbox_hide.frame_ready()  # 세 탭 같이 보임(on_change → 여기 _apply_visibility도 부름)
+            else:
+                self._apply_visibility()  # 채워진 조각들을 한 번에 띄움
 
     # ---- 앵커 지정 ----
     def _on_anchor(self) -> None:

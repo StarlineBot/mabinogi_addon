@@ -116,9 +116,23 @@ def test_top_and_bottom_segmax_margin_on_other_screens():
     assert top >= lh.SEG_RATIO > 0.5 > bottom
 
 
-def test_shows_right_away_when_signal_goes_and_capture_failure_counts_as_no_signal():
+S = (0.95, 1.0, 1.0, 1.0)   # 신호(QA 반려 12-21 재현 값)
+N = (0.30, 0.40, 0.5, 0.0)   # 신호 없음
+
+
+@pytest.mark.parametrize("seq, want", [
+    ([S, S, S, N, S, S, N, N], [False, True, True, True, True, True, True, False]),  # 대화 끝나는 동안 한 번 빠짐
+    ([S, S, None, S, S, N, N], [False, True, True, True, True, True, False]),        # 캡처 실패 한 번
+    ([S, None, S, N, None, N], [False, False, True, True, True, False]),              # None은 연속 횟수도 그대로
+])
+def test_gate_needs_two_misses_to_show_and_ignores_capture_failure(seq, want):
+    """QA 반려 12-21(사용자 0.76.1 후보 '컷신 끝나고 돌아올 때 깜빡거림'): 보임도 신호 없는 읽기 두 번 연속일 때만,
+    캡처 실패(None)는 판정에 안 셈 — 숨김 중 보임이 끼지 않는다."""
     gate = lh.Gate()
-    assert [gate.step(r) for r in (0.9, 0.9, 0.1, 0.9, None, 0.95, 0.95)] == [False, True, False, False, False, False, True]
+    got = [gate.step(r) for r in seq]
+    assert got == want
+    first = got.index(True)
+    assert all(got[first:-1])  # 숨김 뒤 마지막(두 번째 없음) 전까지 보임 없음
 
 
 class _Probe:
@@ -149,15 +163,61 @@ def _controller(ratios, run=lambda: True):
     return lh.LetterboxHide(run, probe=_Probe(ratios), start=False)
 
 
-def test_controller_hides_after_two_signals_and_shows_on_first_miss(tmp_path, monkeypatch):
+def test_controller_hides_after_two_signals_and_shows_after_two_misses(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "LOCAL_CONFIG_PATH", tmp_path / "c.json")
-    c = _controller([0.9, 0.9, 0.9, 0.2])
-    seen = []
+    c = _controller([0.9, 0.9, 0.9, 0.2, 0.2])
+    seen, fast = [], []
     for _ in range(5):
         c.tick()
         seen.append(lh.hidden())
-    # 읽기가 끝나자마자 반영(QA 반려 12-20): 0.9(첫 신호) → 0.9 숨김 → 0.9 유지 → 0.2 바로 보임
-    assert seen == [False, True, True, False, False]
+        fast.append(c.fast.isActive())
+        c.fast.stop()
+    # 읽기가 끝나자마자 반영(QA 반려 12-20): 0.9(첫 신호) → 0.9 숨김 → 0.9 유지 → 0.2 첫 없음(유지) → 0.2 보임
+    assert seen == [False, True, True, True, False]
+    # 첫 신호·첫 없음 뒤엔 FAST_MS 뒤 한 번 더(들어갈 때와 나올 때 같은 방식, QA 반려 12-21)
+    assert fast == [True, False, False, True, False]
+
+
+def test_capture_failure_keeps_state_and_fast_recheck(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "LOCAL_CONFIG_PATH", tmp_path / "c.json")
+    c = _controller([0.9, 0.9, None, 0.1, None, 0.1])
+    seen = []
+    for _ in range(6):
+        c.tick()
+        seen.append(lh.hidden())
+    assert seen == [False, True, True, True, True, False]
+
+
+def test_reveal_waits_for_skillbar_frame_then_all_at_once(tmp_path, monkeypatch):
+    """다시 보일 때 단축바가 켜져 있으면 보임 준비 — hidden()은 참 그대로(체력바·도르카도 아직 숨김), 단축바 첫 새 캡처가
+    오면(frame_ready) 한 번에 보임. 캡처가 안 오면 REVEAL_MAX_MS 뒤 보임. 준비 중 신호가 다시 오면 숨김 그대로."""
+    monkeypatch.setattr(config, "LOCAL_CONFIG_PATH", tmp_path / "c.json")
+    c = _controller([0.9, 0.9, 0.1, 0.1, 0.9, 0.9])
+    c._hold_fn = lambda: True
+    changes = []
+    c._on_change = lambda: changes.append((lh.hidden(), lh.revealing()))
+    for _ in range(4):
+        c.tick()
+    assert lh.hidden() and lh.revealing() and c.reveal.isActive()
+    assert changes == [(True, False), (True, True)]
+    assert c.reveal.interval() == lh.REVEAL_MAX_MS
+    lh.frame_ready()
+    assert not lh.hidden() and not lh.revealing() and not c.reveal.isActive()
+    assert changes[-1] == (False, False)
+    # 준비 중 다시 신호 두 번 → 준비 취소, 숨김 그대로
+    c2 = _controller([0.9, 0.9, 0.1, 0.1, 0.9, 0.9])
+    c2._hold_fn = lambda: True
+    for _ in range(6):
+        c2.tick()
+    assert lh.hidden() and not lh.revealing()
+    lh.frame_ready()
+    assert lh.hidden()  # 준비 중이 아니면 아무 일 없음
+    # 캡처가 안 오면 최대 시간 뒤 그냥 보임
+    c2._apply(False, None)
+    assert lh.revealing()
+    c2.reveal.timeout.emit()
+    assert not lh.hidden()
+
 
 
 class _TimedProbe(_Probe):
@@ -203,7 +263,8 @@ def test_enter_and_exit_delays_are_short(tmp_path, monkeypatch):
         enter.append(t_hide - on_at)
         leave.append(t_show - off_at)
         lh._set_hidden(False)
-    assert max(enter) <= 0.8 and max(leave) <= 0.6, (max(enter), max(leave))
+    # 나올 때도 두 번 확인(QA 반려 12-21): 첫 없음 뒤 FAST_MS — 들어갈 때와 같은 상한
+    assert max(enter) <= 0.8 and max(leave) <= 0.8, (max(enter), max(leave))
 
 
 def test_main_window_redraws_three_tabs_on_change(window, monkeypatch):
@@ -213,6 +274,7 @@ def test_main_window_redraws_three_tabs_on_change(window, monkeypatch):
     monkeypatch.setattr(w.stat_bars_tab, "_apply_visibility", lambda: calls.append("stat"))
     monkeypatch.setattr(w.dorcha_tab, "_sync_overlay", lambda: calls.append("dorcha"))
     assert w.letterbox._on_change == w._letterbox_changed
+    assert w.letterbox._hold_fn == w.skillbar_tab.wants_reveal_frame
     w._letterbox_changed()
     assert calls == ["skill", "stat", "dorcha"]
 
@@ -313,7 +375,39 @@ def test_skillbar_hide_and_show_keeps_place_and_drops_stale_cells(window, monkey
     assert all(c is None for k in shown for c in s._overlays[k]._cells)  # 숨기기 전 그림 버림
     lh._set_hidden(False)
     w._letterbox_changed()
+    assert not any(ov.isVisible() for ov in s._overlays.values())  # 빈 투명 조각을 먼저 띄우지 않음(QA 반려 12-21)
     s._tick()
     assert {k: ov.pos().toTuple() for k, ov in s._overlays.items() if ov.isVisible()} == shown
     assert s._anchor == {"x": 2, "y": 12}
     assert all(any(c is not None for c in s._overlays[k]._cells) for k in shown)  # 새 캡처로 채움
+
+
+def test_reveal_shows_skillbar_chunks_and_other_tabs_together(window, monkeypatch):
+    """QA 반려 12-21: 숨김 → 보임 때 단축바 조각은 첫 새 캡처 전엔 안 보이고(체력바·도르카도 아직 숨김 경로),
+    캡처가 오면 모든 조각이 함께 보이고 그 순간 hidden()이 풀려 세 탭이 같이 돌아온다."""
+    w, app = window
+    monkeypatch.setattr(w._watcher, 'is_game_active', lambda: True)
+    monkeypatch.setattr(w._watcher, 'is_self_active', lambda: False)
+    monkeypatch.setattr(lh, "_controller", w.letterbox)
+    s = w.skillbar_tab
+    frame = imread(DATA / "스크린샷 2026-12-17 224200.png")
+    monkeypatch.setattr(s, "_grab_rect", lambda x, y, ww, hh: frame[y:y + hh, x:x + ww].copy())
+    s._anchor = {"x": 2, "y": 12}
+    s._tick()
+    s._tick()
+    shown = {k for k, ov in s._overlays.items() if ov.isVisible()}
+    assert len(shown) >= 2
+    w.letterbox._apply(True, None)  # 숨김
+    assert lh.hidden() and not any(ov.isVisible() for ov in s._overlays.values())
+    w.letterbox._apply(False, None)  # 다시 보임 → 단축바 켜짐이라 보임 준비
+    assert lh.hidden() and lh.revealing()
+    assert not w.stat_bars_tab._active() and not w.dorcha_tab._active()  # 체력바·도르카도 아직
+    s._apply_visibility()
+    w.stat_bars_tab._apply_visibility()
+    assert not any(ov.isVisible() for ov in s._overlays.values())  # 첫 캡처 전엔 조각 안 보임
+    assert all(c is None for k in shown for c in s._overlays[k]._cells)
+    s._tick()  # 첫 새 캡처 → frame_ready → 세 탭 같이
+    assert not lh.hidden() and not lh.revealing()
+    assert {k for k, ov in s._overlays.items() if ov.isVisible()} == shown  # 모든 조각이 함께
+    assert all(any(c is not None for c in s._overlays[k]._cells) for k in shown)
+    assert w.stat_bars_tab._active() and w.dorcha_tab._active()

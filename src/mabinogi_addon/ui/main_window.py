@@ -520,7 +520,8 @@ class MainWindow(QMainWindow):
         self._refresh_screen_edit_access()
         # 대화·컷신 중 단축바·체력바·도르카 숨기기(docs/letterbox-hide-spec.md, 제작자 전용 먼저)
         from .letterbox_hide import LetterboxHide
-        self.letterbox = LetterboxHide(self._letterbox_should_run, parent=self, on_change=self._letterbox_changed)
+        self.letterbox = LetterboxHide(self._letterbox_should_run, parent=self, on_change=self._letterbox_changed,
+                                       hold_fn=self.skillbar_tab.wants_reveal_frame)  # 다시 보일 때 단축바 첫 캡처와 같이
         # 첫 사용 안내 v3(docs/first-use-v3-spec.md 2절): 1 시작 · 2 쓸 기능 켜기 · 3 준비 끝 — 영역 지정 단계 없음
         from .first_use import FirstUseGuide
         from ..system.window_watcher import list_windows
