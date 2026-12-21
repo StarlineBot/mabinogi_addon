@@ -13,6 +13,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import pytest
 
 from mabinogi_addon.character import brain as br
+from test_navigation import window  # noqa: F401 — 공용 메인 창 fixture
 
 
 def _brain(seed=1, x=500.0):
@@ -144,6 +145,29 @@ def test_boss_source_wiring_in_main_window_source():
     text = (Path(__file__).resolve().parents[1] / "src/mabinogi_addon/ui/main_window.py").read_text(encoding="utf-8")
     assert "self.boss_tab.is_boss_present() if self.boss_tab.presence_known() else None" in text
     assert "wants_boss_presence" in text
+
+
+def test_paused_app_lets_companion_roam_even_with_boss(window, monkeypatch):  # noqa: F811
+    """0.77.0 후보 반려(사용자 12-21): 정지하고 게임에 들어가면 보스전처럼 구석으로 가던 것 — 정지 중엔 False(돌아다님),
+    다시 켜면 판독값, 보스 영역이 없으면 None(예전처럼 구석) 그대로."""
+    w, app = window
+    source = w.character_tools._boss_source
+    boss = w.boss_tab
+    present = [True]
+    monkeypatch.setattr(boss, "is_boss_present", lambda: present[0])
+    boss._region = {"x": 0, "y": 0, "w": 100, "h": 10}
+    assert source() is True  # 보스 보임
+    w._set_paused(True, quiet=True)
+    assert source() is False  # 보스가 보이던 상태에서 정지해도 돌아다님
+    w._set_paused(False, quiet=True)
+    assert source() is True
+    present[0] = False
+    assert source() is False
+    boss._region = None
+    assert source() is None
+    w._set_paused(True, quiet=True)
+    assert source() is None  # 영역 없음은 정지와 상관없이 예전 구석
+    w._set_paused(False, quiet=True)
 
 
 def _window(state, full_floor=((0.0, 1600.0),)):

@@ -375,9 +375,11 @@ class MainWindow(QMainWindow):
         from .character_tab import CharacterTab
         self.character_tab = CharacterTab()
         self.character_tools = CharacterController(self._watcher, self)
-        # 게임 중 보스가 없으면 돌아다니기(기획 12-02): 보스 탭 존재 신호 — 영역 없음·멈춤이면 None(예전처럼 구석)
+        # 게임 중 보스가 없으면 돌아다니기(기획 12-02): 보스 탭 존재 신호 — 영역 없음이면 None(예전처럼 구석).
+        # 전투 보조 정지(Space·단축키·화면 편집) 중엔 False = 보스 없을 때처럼 돌아다님(사용자 결정 12-21 — 정지하면 구석으로 가던 버그)
         self.character_tools.set_boss_source(
-            lambda: self.boss_tab.is_boss_present() if self.boss_tab.presence_known() else None)
+            lambda: None if not self.boss_tab.has_region() else False if self._paused
+            else self.boss_tab.is_boss_present() if self.boss_tab.presence_known() else None)
         self.character_tab.voice_pack_changed.connect(self._on_voice_pack_changed)
         self.character_tab.alert_voice_changed.connect(self._on_voice_pack_changed)   # 알림 소리만 다시(12-20)
         self.character_tab.voice_pack_changed.connect(self.character_tools.voice_changed)
