@@ -1,4 +1,4 @@
-const CH=[['Starline','#3A0729'],['다래','#B48CE6'],['레나','#5B6BC9'],['이안','#3B5B9A'],['아리아','#F5A25D'],['시엘','#8FB8DE'],['베르타','#6B7A2E'],['비요른','#5B6B7F']];
+const CH=[['Starline','#3A0729'],['다래','#B48CE6'],['레나','#5B6BC9'],['이안','#8A5A3C'],['아리아','#F5A25D'],['시엘','#8FB8DE'],['베르타','#6B7A2E'],['비요른','#5B6B7F']];
 const bat=s=>{const c=s.charCodeAt(s.length-1);return c>=0xAC00&&c<=0xD7A3?(c-0xAC00)%28>0:/([013678]|ne?)$/.test(s)};
 const jo=(s,a,b)=>s+(bat(String(s))?a:b), rng=n=>[...Array(n).keys()];
 // 숫자 채우기
