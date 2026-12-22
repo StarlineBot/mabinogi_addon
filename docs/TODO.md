@@ -89,7 +89,8 @@
   과거 아이디어였던 커스텀 오버레이 전부 적용·여러 칸 드래그 확장은 이번 범위에 포함하지 않으며 미결정으로 유지.
 
 - [ ] **불투명도 칸 통일 (12-22 문서 검토에서 찾음)** — 보스 체력바·스킬 쿨다운이 칸을 직접 만들어 30~100%·5%씩(규칙은 20~100%·10%씩).
-  `settings_layout.opacity_spin`으로 바꾸고, 칸을 직접 만들면 실패하는 테스트를 `tests/test_overlay_base.py`에 더함. 5% 단위로 저장된 값 처리도 함께. [오버레이 공용 부품](overlay-host-spec.md) 2단계 때 같이 제안.
+  `settings_layout.opacity_spin`으로 바꾸고, 칸을 직접 만들면 실패하는 테스트를 `tests/test_overlay_base.py`에 더함. 5% 단위로 저장된 값 처리도 함께.
+  알람 목록은 칸에서 20%를 골라도 창이 30%로 보이고 다시 켜면 30%로 읽힘(12-22 재현 — `alarm_overlay.set_opacity`의 하한 0.3, `config.load_alarms`의 하한 30) → 20%로 맞춤. [오버레이 공용 부품](overlay-host-spec.md) 2단계 때 같이 제안.
 - [ ] **나머지 오버레이 불투명도 (2026-10-30 사용자: 버프·디버프 먼저, 0.31.0)** — 체력바·도르카·단축바·FPS는 `표시 배율` 옆 짧은 `불투명도` 칸,
   커스텀 오버레이는 목록 `불투명도` 칸 + 잠금 푼 미러 위 Ctrl+휠(DWM 썸네일 `opacity` 지원). 값 규칙은 [명세 15절](app-copy-help-combat-controls-spec.md)과 같게.
   목업: `docs/qa/assets/buff_opacity_reorder_20261030/later_other_overlays_opacity.png`(당시 '투명도' 표기 → '불투명도'로 바꿔 적용).
