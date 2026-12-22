@@ -126,12 +126,12 @@ def test_custom_lock_cell_toggles_one_overlay_and_all_lock_button_follows(window
     tab._mgr.set_locked_all(False)
     first = tab.overlay_list.topLevelItem(0)
     tab.overlay_list.itemClicked.emit(first, 3)
-    assert [o.locked for o in tab._mgr.overlays()] == [True, False]
+    assert [o["locked"] for o in tab._mgr.to_dicts()] == [True, False]
     assert tab.overlay_list.topLevelItem(0).text(3) == "잠금됨" and tab.lock_all_btn.text() == "전체 위치 잠금"
     tab.overlay_list.itemClicked.emit(tab.overlay_list.topLevelItem(0), 0)  # 다른 칸은 잠금을 바꾸지 않음
-    assert [o.locked for o in tab._mgr.overlays()] == [True, False]
+    assert [o["locked"] for o in tab._mgr.to_dicts()] == [True, False]
     tab.lock_all_btn.click()
-    assert all(o.locked for o in tab._mgr.overlays()) and tab.lock_all_btn.text() == "전체 위치 잠금됨"
+    assert all(o["locked"] for o in tab._mgr.to_dicts()) and tab.lock_all_btn.text() == "전체 위치 잠금됨"
     tab._mgr.clear()
 
 
