@@ -107,7 +107,8 @@ def test_cooldown_list_ready_row_blinks_soon_row_does_not(app, clock):
     from mabinogi_addon.ui.cooldown_list_overlay import CooldownListOverlay
     w = CooldownListOverlay()
     w.set_locked(True)
-    w.show_rows([(None, '붕괴의 파동', '가능', True), (None, '약점 노출', '8초 전', 'soon')])
+    w.set_rows([(None, '붕괴의 파동', '가능', True), (None, '약점 노출', '8초 전', 'soon')])
+    w.show()  # 창은 내용만 받음 — 보이기는 공용 부품(overlay_host)이 하므로 여기선 직접
     assert set(w.ready_since) == {'붕괴의 파동'} and w.blinker.timer.isActive()
 
     def green():
@@ -124,7 +125,7 @@ def test_cooldown_list_ready_row_blinks_soon_row_does_not(app, clock):
     assert w.isVisible() and green() < bright * 0.3
     clock[0] += blink.BLINK_SEC
     assert green() == bright
-    w.show_rows([(None, '붕괴의 파동', '3초 전', False)])  # 다시 씀 → 다음에 가능해지면 다시 깜빡임
+    w.set_rows([(None, '붕괴의 파동', '3초 전', False)])  # 다시 씀 → 다음에 가능해지면 다시 깜빡임
     assert w.ready_since == {} and not w.blinker.timer.isActive()
     w.close()
 

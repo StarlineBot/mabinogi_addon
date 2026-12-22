@@ -83,6 +83,8 @@ def _isolated_runtime(request, tmp_path):
     native = request.node.get_closest_marker("windows_integration") is not None
     from mabinogi_addon import autofind_regions
     autofind_regions.reset_for_tests()  # 모듈 전역(자동 찾기 켜짐·고정·사용 값)이 테스트 사이에 새지 않게
+    from mabinogi_addon.ui import overlay_host
+    overlay_host.reset_for_tests()  # 공용 오버레이 부품 등록이 테스트 사이에 새지 않게
     # 0.45.0부터 앱은 자동 찾기를 늘 켠다. 저장 영역(v1) 동작을 보는 예전 창 테스트는 숨은 비상 값(autofind.disabled = 예전 동작)으로 돈다.
     # 기본 켜짐 경로를 창 단위로 보는 테스트는 @pytest.mark.autofind_default.
     autofind_default = request.node.get_closest_marker("autofind_default") is not None
@@ -125,6 +127,7 @@ def _isolated_runtime(request, tmp_path):
             QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
             app.processEvents()
         autofind_regions.reset_for_tests()
+        overlay_host.reset_for_tests()
         assert not boundary.violations, f"unisolated external operations: {boundary.violations}"
 
 

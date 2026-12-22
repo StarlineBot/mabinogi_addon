@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import time
 
-from PySide6.QtCore import QObject, QSignalBlocker, QTimer, Qt, Signal
+from PySide6.QtCore import QObject, QPoint, QSignalBlocker, QTimer, Qt, Signal
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import QGroupBox, QHBoxLayout, QVBoxLayout
 
@@ -31,9 +31,9 @@ CONFIG_KEY = "debuffCooldown"
 SOUND_FILE = "쿨다운 알림.mp3"  # 모든 항목 공용(12-17 결정) — 사용자 12-20 고름(universfield level-up, -1.8 dB로 -18.1 LUFS — 다른 알림음에 맞춤), 없으면 조용히
 # 던전이 끝나면 쿨이 안 보이게(사용자 12-18 '끝났는데도 계속 돌아감'). 보스바 '없음'은 이미 ~1.8초 유예 뒤 신호다.
 # 보스바 사라짐 비우기 기준은 파티원 빠짐 알림과 공용(tracker/boss_gone.py, 12-21): 45초 계속 없음 · 죽은 보스(HP ≤3%) 5초
-from ..tracker.boss_gone import BOSS_DEAD_HP, BOSS_DEAD_RESET_SEC, BOSS_GONE_RESET_SEC  # noqa: E402,F401
-from ..tracker.boss_gone import expired as boss_gone_expired  # noqa: E402
+from ..tracker.boss_gone import BOSS_DEAD_HP, BOSS_DEAD_RESET_SEC, BOSS_GONE_RESET_SEC, BossGone  # noqa: E402,F401
 BOSS_RETRY_TICKS = 2  # HP가 낮아졌던 보스가 다시 100%로 이만큼 연속 확정되면 재시도(새 전투)로 보고 비운다(사용자 12-18)
+LIST_KEY, WARN_KEY, EDIT_KEY = "cooldown_list", "cooldown_warn", "cooldown"  # 공용 부품(overlay_host) 창 키·화면 편집 한 줄
 READY_PILL_SEC = 5.0  # 목록 창 옆 '사용 가능!' 알약 — 가능해진 순간부터(docs/screen-edit-mode-spec.md 1-3)
 
 
@@ -74,7 +74,6 @@ class DebuffCooldown(QObject):
         self._buff_tab = None  # attach_buff_tab — 버프 트래커(수호의 축복)
         self._boss_present_fn = None
         self._boss_hp_fn = None
-        self._last_boss_hp = None  # 보스바가 보일 때 마지막으로 읽힌 확정 HP(%)
         self._boss_hp_dropped = False  # 이번 전투에서 확정 HP ≤99를 봄(재시도 판단용)
         self._boss_full_ticks = 0  # 그 뒤 확정 HP 100 연속 틱 수
         self._boss_zero_ticks = 0  # 확정 HP 0 연속 틱 수(보스 죽음 — 바로 비움)
@@ -82,13 +81,12 @@ class DebuffCooldown(QObject):
         self._shutting_down = False
         self._notifier = None
         self._requested = None
-        self._boss_gone_since = None
+        self._boss_gone = BossGone()  # 보스바 사라짐 비우기(파티원 빠짐과 공용 tracker/boss_gone)
         # 보이기는 디버프 오버레이 '보스바가 보일 때만'과 같은 게이트(사용자 12-21 '보스 체력바 오버레이랑 같은 방식'):
         # 보스 영역이 있으면 보스바가 보일 때만 목록·경고, 안 보여도 세기는 계속. 영역 없으면 늘 보임.
         from ..debuff_gate import DebuffOverlayGate
         self._gate = DebuffOverlayGate()
         self._held_sound: set[str] = set()  # 숨은 동안 가능해진 항목(소리 켬) — 다시 보일 때 한 번
-        self._preview_until = float('-inf')
         self._current = None
         self._icons: dict[str, QPixmap] = {}
         self._last_access = None
@@ -102,17 +100,9 @@ class DebuffCooldown(QObject):
         from .inplace_marks import ReadyPillOverlay
         self._pills = ReadyPillOverlay()  # 목록 창 옆 '사용 가능!'(1-3, 12-19)
         self._ready_since: dict[str, float] = {}  # 가능해진 순간(줄이 가능인 동안만)
-        self._area_fn = None  # () → 기본 자리 기준 화면 영역(게임 모니터 availableGeometry) — main_window가 연결
         self._warning = PatternWarningOverlay(sample='붕괴의 파동 가능 10초 전', font_scale=.85,
-                                              bold=False, text_color='#F2E8CB')
-        self._positioned = {}
-        for overlay, key in ((self._list, 'listPos'), (self._warning, 'warnPos')):
-            overlay.moved.connect(lambda o=overlay, k=key: self._save_position(o, k))
-            pos = section.get(key)
-            ok = isinstance(pos, dict) and all(type(pos.get(k)) is int for k in ('x', 'y'))
-            self._positioned[key] = ok
-            if ok:
-                overlay.move(pos['x'], pos['y'])
+                                              bold=False, text_color='#F2E8CB',
+                                              on_change=lambda: self._refresh(WARN_KEY))
 
         # 항목 설정 '쿨다운 알림' 상자('표시' 상자 아래) — 디버프 탭용. 버프 탭 상자는 attach_buff_tab에서 같은 모양으로.
         self._boxes = {'debuff': self._make_box('debuff', section)}
@@ -122,8 +112,8 @@ class DebuffCooldown(QObject):
         self.sound, self.list_check = debuff_box.sound, debuff_box.list_check
         self.buff_box = None
         self._tab_locked = tab.lock_btn.isChecked()
-        self._edit_unlocked = False  # 화면 편집에서 이 창만 풀기(탭 잠금과 따로)
         tab.lock_toggled.connect(self.set_tab_locked)
+        self._register()
 
         self.refresh_items()
         self._timer = QTimer(self)
@@ -317,19 +307,52 @@ class DebuffCooldown(QObject):
             self.items_changed.emit()
 
     def _save_list_visible(self, on):
-        if not on and self._list.locked:
-            self._list._timer.stop()
-            self._list.hide()
         ok = self._write(lambda section: section.__setitem__('listVisible', bool(on)))
         for b in self._boxes.values():  # 창이 하나라 두 상자가 같은 값(실패면 되돌림)
             with QSignalBlocker(b.list_check):
                 b.list_check.setChecked(bool(on) if ok else not on)
         self._apply_window_lock()  # 풀린 채 바꾸면 쓰는 창 견본도 바뀜
 
-    def _save_position(self, overlay, key):
-        point = dict(x=overlay.x(), y=overlay.y())
-        if self._write(lambda section: section.__setitem__(key, point)):
-            self._positioned[key] = True
+    # ---- 공용 부품 등록(docs/overlay-host-spec.md 1단계) — 창 보이기·잠금·자리·화면 편집은 부품이 ----
+    def _register(self):
+        from .overlay_host import COMBAT, LockFollows, PosStore, Slot, host
+
+        def pos_store(key):
+            def load():
+                pos = read_section().get(key)
+                ok = isinstance(pos, dict) and all(type(pos.get(k)) is int for k in ('x', 'y'))
+                return QPoint(pos['x'], pos['y']) if ok else None
+
+            def save(point):
+                return self._write(lambda section: section.__setitem__(key, dict(x=point.x(), y=point.y())))
+            return PosStore(load, save)
+
+        # 잠금은 디버프 탭 '위치 잠금'을 따름(사용자 12-18), 쓰는 창만(12-21): 목록 창 켬 → 목록만, 끔 → 가운데 경고만
+        common = dict(lock=LockFollows(lambda: self._tab_locked), allowed=self._allowed,
+                      active=lambda: bool(self._last_access) and bool(self.board.ids), front=self._front,
+                      boss_gate=lambda: self._gate.visible, edit_key=EDIT_KEY)
+        host().register(Slot(LIST_KEY, "쿨다운 추적", COMBAT, overlay=self._list, pos=pos_store('listPos'),
+                             default_pos=self._list_default, used=self._listed, content=self._list.has_rows,
+                             **common))
+        host().register(Slot(WARN_KEY, "쿨다운 추적", COMBAT, overlay=self._warning, pos=pos_store('warnPos'),
+                             default_pos=self._warning_default, used=lambda: not self._listed(),
+                             content=self._warning.has_message, **common))
+
+    def _refresh(self, *keys):
+        from .overlay_host import host
+        host().refresh(*(keys or (LIST_KEY, WARN_KEY)))
+
+    def _listed(self):
+        return self._boxes['debuff'].list_check.isChecked()
+
+    def _front(self):
+        window = self._tab.window()
+        watcher = getattr(window, '_watcher', None)
+        try:
+            own = bool(watcher is not None and watcher.is_self_active())
+        except Exception:  # noqa: BLE001
+            own = False
+        return self._game_active(), own
 
     # ---- 권한 ----
     def _creator(self):
@@ -379,32 +402,25 @@ class DebuffCooldown(QObject):
         ids = self.board.ids or [COLLAPSE]
         return [(self._icon(did), self._label(did), '가능' if i else '120초 전', bool(i)) for i, did in enumerate(ids)]
 
-    def _place(self):
-        """처음 자리(사용자 12-17): 쿨다운 목록 = 화면 오른쪽, 경고 = 화면 가운데.
-        기준 모니터 = 게임 모니터(_area_fn, main_window가 연결) — 모르면 기본 모니터. 숨은 창의 screen()은 쓰지 않는다
-        (다중 모니터에서 견본이 다른 모니터로 건너간 QA 반려 12-19)."""
-        area = self._area()
+    @staticmethod
+    def _list_default(overlay):
+        """처음 자리(사용자 12-17): 쿨다운 목록 = 게임 모니터 오른쪽(다중 모니터, QA 반려 12-19 — 기준은 부품의 game_area)."""
+        from .overlay_host import host
+        area = host().game_area()
         if area is None:
-            return
-        if not self._positioned['listPos']:
-            self._list._relayout()
-            self._list.move(area.right() - self._list.width() - 60, area.y() + area.height() * 3 // 10)
-        if not self._positioned['warnPos']:
-            self._warning._relayout()
-            self._warning.move(area.x() + (area.width() - self._warning.width()) // 2,
-                               area.y() + area.height() * 2 // 5)
+            return None
+        overlay._relayout()
+        return QPoint(area.right() - overlay.width() - 60, area.y() + area.height() * 3 // 10)
 
-    def _area(self):
-        if self._area_fn is not None:
-            try:
-                area = self._area_fn()
-            except Exception:  # noqa: BLE001 — 게임 창 조회 실패는 기본 모니터로
-                area = None
-            if area is not None:
-                return area
-        from PySide6.QtGui import QGuiApplication
-        screen = QGuiApplication.primaryScreen()
-        return screen.availableGeometry() if screen is not None else None
+    @staticmethod
+    def _warning_default(overlay):
+        """처음 자리: 쿨다운 경고 = 게임 모니터 가운데."""
+        from .overlay_host import host
+        area = host().game_area()
+        if area is None:
+            return None
+        overlay._relayout()
+        return QPoint(area.x() + (area.width() - overlay.width()) // 2, area.y() + area.height() * 2 // 5)
 
     def set_tab_locked(self, locked):
         """디버프 탭 '위치 잠금' 하나로 쿨다운 목록·경고 창도(사용자 12-18): 풀면 견본이 나와 끌어 옮김, 잠그면 같이 고정."""
@@ -412,29 +428,19 @@ class DebuffCooldown(QObject):
         self._apply_window_lock()
 
     def set_edit_unlocked(self, on):
-        """화면 편집(docs/screen-edit-mode-spec.md 2부): 탭 잠금과 따로 이 창만 풀기 — 목록 창을 켠 사람은 목록만,
-        끈 사람은 가운데 경고만(쓰는 창만). 끄면 탭 잠금 상태로 돌아감. 위치 저장은 탭과 같이 끌 때(moved)."""
-        self._edit_unlocked = bool(on)
-        self._apply_window_lock()
+        """화면 편집(docs/screen-edit-mode-spec.md 2부): 탭 잠금과 따로 이 창만 풀기(쓰는 창만) — 부품의 편집 풀기."""
+        from .overlay_host import host
+        host().set_edit_unlocked(EDIT_KEY, bool(on))
 
     def edit_unlocked(self):
-        return not (self._list.locked and self._warning.locked)
+        from .overlay_host import host
+        return host().edit_unlocked(EDIT_KEY)
 
     def _apply_window_lock(self):
-        from . import screen_edit
-        tab_locked = self._tab_locked or screen_edit.active()  # 화면 편집 중엔 이 창 칸으로만(디버프 목록 칸과 따로)
-        locked = (tab_locked and not self._edit_unlocked) or not (self._last_access and (self.board.ids or self._edit_unlocked))
-        # 탭 풀기·화면 편집 모두 '쓰는 창만'(QA 반려 12-21 — 목록 켠 사람은 가운데 경고를 안 쓰는데 탭 풀기에서 그 견본이 나옴):
-        # 목록 창 켬 → 목록만, 끔 → 가운데 경고만.
-        listed = self.list_check.isChecked()
-        list_locked = locked or not listed
-        warn_locked = locked or listed
-        if list_locked != self._list.locked or warn_locked != self._warning.locked:
-            self._list.set_sample_rows(self._sample_rows())
-            self._list.set_locked(list_locked)
-            self._warning.set_locked(warn_locked)
-            if not locked:
-                self._place()  # 풀린 견본 크기로 정한 뒤 자리(예전엔 잠긴 작은 폭으로 놓여 오른쪽 끝을 넘음)
+        """잠금·쓰는 창·권한이 바뀜 → 견본 줄을 지금 항목으로, 보이기·잠금은 부품이."""
+        self._list.set_sample_rows(self._sample_rows())
+        self._refresh()
+        if not self._list.locked:
             self._pills.set_pills(None, [])
 
     def _on_sound_toggled(self, on, b=None):
@@ -443,13 +449,12 @@ class DebuffCooldown(QObject):
             self._play(preview=True)
 
     def _hide_live(self):
-        previewing = self._now() < self._preview_until
-        if not previewing:
-            self._stop_audio()
-        for overlay in (self._list, self._warning):
-            if overlay.locked and not (overlay is self._warning and previewing):
-                overlay._timer.stop()
-                overlay.hide()
+        """실제 내용 비움(목록 줄·경고 글자) — 숨김은 부품이(잠금 풀린 견본은 그대로)."""
+        self._stop_audio()
+        if self._list.has_rows():
+            self._list.set_rows([])
+        self._warning.clear_message()
+        self._refresh()
         self._pills.set_pills(None, [])
 
     # ---- 소리 ----
@@ -530,16 +535,11 @@ class DebuffCooldown(QObject):
         if engine is not None and hasattr(engine, "row_visible"):
             engine.row_visible = None
         self.board.reset()
-        self._boss_gone_since = self._last_boss_hp = None
+        self._boss_gone = BossGone()
         self._boss_hp_dropped, self._boss_full_ticks = False, 0
-        self._preview_until = float('-inf')
-        self._stop_audio()
         self._ready_since.clear()
         self._held_sound.clear()
-        self._pills.set_pills(None, [])
-        for overlay in (self._list, self._warning):
-            overlay._timer.stop()
-            overlay.hide()
+        self._hide_live()
 
     def _tick(self):
         try:
@@ -552,9 +552,6 @@ class DebuffCooldown(QObject):
             self._stop()
             return
         paused = getattr(self._tab.window(), '_paused', False)
-        for overlay in (self._list, self._warning):
-            if overlay._paused != paused:
-                overlay.set_paused(paused)
         ids = self.board.ids
         debuff_ids = [did for did in ids if not self._is_buff(did)]
         buff_ids = [did for did in ids if self._is_buff(did)]
@@ -587,13 +584,13 @@ class DebuffCooldown(QObject):
         # 수호의 축복(버프)도 같은 규칙(12-19).
         rows, _fresh = self.board.observe(onset, now)
         present = self._boss_present()
+        hp = self._boss_hp() if present else None
+        if self._boss_gone.step(present, hp, now) and rows:
+            self.board.reset()
+            self._boss_gone = BossGone()  # 비운 뒤엔 다시 처음부터 잼(예전 동작 그대로)
+            self._boss_hp_dropped, self._boss_full_ticks = False, 0
+            rows = []
         if present:
-            if self._boss_gone_since is not None:
-                self._last_boss_hp = None  # 다시 보임 → 지금 보스 HP로 새로 판단(지난 보스 값 안 씀)
-            hp = self._boss_hp()
-            if hp is not None:
-                self._last_boss_hp = hp
-            self._boss_gone_since = None
             # 던전 재시도: 낮아졌던 보스 HP가 다시 100%(연속 확정) → 새 전투 시작과 같게 비움(알림 없음).
             # 처음부터 100%인 채 붕괴가 걸리는 건 그대로 센다(낮아진 적이 없으므로).
             # 보스 HP 0%(연속 확정) → 바가 사라지길 기다리지 않고 바로 비움(사용자 12-18 '0%가 되면 안 보이게').
@@ -610,17 +607,6 @@ class DebuffCooldown(QObject):
                     self.board.reset()
                     self._boss_hp_dropped, self._boss_full_ticks = False, 0
                     rows = []
-        elif present is False:
-            if self._boss_gone_since is None:
-                self._boss_gone_since = now
-            gone = now - self._boss_gone_since
-            if rows and boss_gone_expired(gone, self._last_boss_hp):
-                self.board.reset()
-                self._boss_gone_since = self._last_boss_hp = None
-                self._boss_hp_dropped, self._boss_full_ticks = False, 0
-                rows = []
-        else:
-            self._boss_gone_since = None
         ready = {r.item.debuff for r in rows if r.ready}
         for did in list(self._ready_since):
             if did not in ready:
@@ -647,12 +633,12 @@ class DebuffCooldown(QObject):
         self._held_sound.clear()
         for r in held:
             self._ready_since[r.item.debuff] = now  # '사용 가능!' 알약도 다시 보인 때부터
-        self._place()
-        listed = self._boxes['debuff'].list_check.isChecked()
+        listed = self._listed()
         if listed:
-            self._list.show_rows([(self._icon(r.item.debuff), r.item.label, r.text, r.mark) for r in rows], 1000)
-        elif self._list.locked:
-            self._list.hide()
+            self._list.set_rows([(self._icon(r.item.debuff), r.item.label, r.text, r.mark) for r in rows])
+        elif self._list.has_rows():
+            self._list.set_rows([])
+        self._refresh(LIST_KEY)
         self._show_pills(rows, now, listed)
         # 소리는 '사용 가능'이 되는 순간 한 번(QA 반려 12-21 — 사용자 '노랗게 됐을 때 소리가 남'; 고른 소리는 사용 가능 알림음).
         # 투아림 100%로 바로 가능해진 것(make_ready)도 같은 순간. 노란 미리 알림(가능 N초 전)은 소리 없이 표시만.
@@ -664,8 +650,8 @@ class DebuffCooldown(QObject):
                 # 목록 창을 켠 사람은 가운데 글자 없이 목록 줄 강조로(가운데 알림 정리 12-19, screen-edit-mode-spec 1-1)
                 if not listed:
                     self._warning.show_message(self.board.text or warning_text(item), 3000)
-        elif self._warning.locked and now >= self._preview_until:
-            self._warning.hide()
+        else:
+            self._warning.clear_message()
 
     def _show_pills(self, rows, now, listed):
         """가능해진 순간부터 READY_PILL_SEC 동안 그 줄 높이에 '사용 가능!'(1-3) — 목록 창이 떠 있을 때만(끈 사람은 1-1 가운데 경고)."""
@@ -679,18 +665,18 @@ class DebuffCooldown(QObject):
         self._pills.set_pills(self._list.geometry(), ys, screen_center_x=center)
 
     def set_paused(self, paused):
-        for overlay in (self._list, self._warning):
-            overlay.set_paused(paused)
-            if not paused and not overlay.locked and self._allowed():
-                overlay.set_locked(False)
         if paused:
-            self._preview_until = float('-inf')
             self._stop_audio()
+            self._hide_live()
+        self._refresh()
 
     def shutdown(self):
         self._stop()
         self._shutting_down = True
         self._timer.stop()
-        self._list.close()
-        self._warning.close()
+        from .overlay_host import host
+        for key, overlay in ((LIST_KEY, self._list), (WARN_KEY, self._warning)):
+            slot = host().slot(key)
+            if slot is not None and slot.widget is overlay:
+                host().release(key)  # 창 닫기는 부품이
         self._pills.close()

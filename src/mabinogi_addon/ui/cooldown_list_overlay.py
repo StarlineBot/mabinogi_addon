@@ -4,7 +4,8 @@
 창 테두리 3px도 그 색(가능이 하나라도 있으면 초록, 아니면 곧 가능이 있으면 주황).
 가능 줄(띠·'가능' 글자)과 초록 테두리는 가능해진 뒤 blink.BLINK_SEC 동안 그림 투명도로 깜빡인다(0.75.1 — 창 hide/show 아님).
 
-보스 경고 창(PatternWarningOverlay)과 같은 규칙: 고정이면 클릭 통과·필요할 때만 뜸, 해제면 샘플을 띄워 끌어 옮김.
+보스 체력바 창과 같은 방식(docs/overlay-host-spec.md 1단계, 12-22): 창은 그리기만 — `set_rows`로 내용만 받고,
+보일지·잠금·자리는 공용 부품(overlay_host)이 정한다(타이머로 스스로 숨지 않음). 잠금 풀림이면 견본 줄을 그린다.
 """
 
 from __future__ import annotations
@@ -13,9 +14,9 @@ from PySide6.QtCore import QRect, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen, QPixmap
 
 from .. import perf_meter
-from . import overlay_capture
+from . import blink, overlay_capture, overlay_unlocked
+from .overlay_base import MovableOverlay
 from .pattern_overlay import _HEADER_H, _HINT, PatternWarningOverlay
-from . import blink, overlay_unlocked
 
 _PAD_X, _PAD_Y, _GAP, _ROW_GAP = 10, 6, 8, 4
 TITLE = '쿨다운 추적'
@@ -24,12 +25,18 @@ SOON_COLOR = '#FFB340'
 BIG_SCALE = 1.35  # 강조 줄 남은 시간 글자 배율
 BAND_ALPHA = 64
 TEXT_COLOR = '#F2E8CB'
+FONT_SCALE = .5  # 보스 경고 글자(화면 높이/28)의 반, 최소 15px
 
 
-class CooldownListOverlay(PatternWarningOverlay):
+class CooldownListOverlay(MovableOverlay):
     def __init__(self) -> None:
-        super().__init__(sample='쿨다운 목록', font_scale=.5, bold=False, text_color=TEXT_COLOR)
-        self._font_px = max(15, self._font_px)
+        super().__init__()   # 공용 오버레이 틀(overlay_base)
+        overlay_capture.watch(self)  # 뜰 때마다 판독 캡처에서 빼기
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self._locked = True
+        self._font_px = max(15, max(1, round(PatternWarningOverlay._default_font_px() * FONT_SCALE)))
         self._rows: list[tuple[QPixmap | None, str, str, bool]] = []
         self._sample_rows: list[tuple[QPixmap | None, str, str, bool]] = [(None, '쿨다운 항목', '120초 전', False)]
         self.ready_since: dict[str, float] = {}  # 이름 → 가능해진 시각(깜빡임 시작)
@@ -41,46 +48,30 @@ class CooldownListOverlay(PatternWarningOverlay):
             self._relayout()
             self.update()
 
-    def show_rows(self, rows, duration_ms: int = 1000) -> None:
+    def set_rows(self, rows) -> None:
         """rows = [(아이콘, 이름, '120초 전' 또는 '가능', 표시)] — 표시: True 가능 · 'soon' 곧 가능(미리 알림 구간) · False 보통.
-        고정 상태에서만(위치 조정 중엔 샘플 유지)."""
-        if self._paused or not self._locked:
-            return
+        내용만 바꾼다(보일지는 공용 부품). 잠금 풀림이면 견본을 그린다."""
         self._rows = list(rows)
         t = blink.now()
         self.ready_since = {r[1]: self.ready_since.get(r[1], t) for r in self._rows if r[3] is True}
         self.blinker.sync(lambda: any(blink.blinking(v) for v in self.ready_since.values()))
-        if not self._rows:
-            self._timer.stop()
-            self.hide()
-            return
         self._relayout()
-        self.show()
-        overlay_capture.raise_overlay(self)
-        from ..system.clickthrough import set_click_through
-        set_click_through(self, True)
-        self._timer.start(duration_ms)
         self.update()
+
+    def has_rows(self) -> bool:
+        return bool(self._rows)
 
     def hideEvent(self, event) -> None:
         self.blinker.stop()
         super().hideEvent(event)
 
-    def _on_timeout(self) -> None:
-        self._rows = []
-        super()._on_timeout()
-
     def set_locked(self, locked: bool) -> None:
-        if locked:
-            self._rows = []
-        super().set_locked(locked)
-
-    def set_paused(self, paused):
-        self._rows = []
-        super().set_paused(paused)
+        self._apply_lock(locked)
+        self._relayout()
+        self.update()
 
     def _current_rows(self):
-        return self._rows or (self._sample_rows if not self._locked else [])
+        return self._rows if self._locked else self._sample_rows
 
     def _font(self) -> QFont:
         font = QFont()

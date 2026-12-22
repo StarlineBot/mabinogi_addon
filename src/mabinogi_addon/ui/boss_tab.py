@@ -406,12 +406,13 @@ class BossTab(QWidget):
     # ---- 경고 위치 ----
     def _place_warn_default(self) -> None:
         """기본 위치: 보스 체력 바 기본 자리 아래 +12px, 가운데(가운데 알림 정리 12-19 — 예전 14%는 체력 바와 겹침).
-        체력 바 크기는 배율 따라 달라 계산으로. 헤일로 카운트다운·경고는 이 아래로 이어 붙는다."""
-        screen = QGuiApplication.primaryScreen()
-        if screen is None:
+        체력 바 크기는 배율 따라 달라 계산으로. 헤일로 카운트다운·경고는 이 아래로 이어 붙는다.
+        기준 = 게임 모니터(보조 모니터 게임 — 공용 부품 game_area, docs/overlay-host-spec.md 고칠 것 1)."""
+        from .overlay_host import host
+        g = host().game_area(full=True)
+        if g is None:
             return
         from .boss_bar_overlay import default_rect
-        g = screen.geometry()
         section = getattr(self, 'bar_section', None)  # 처음(섹션 만들기 전)엔 설정에서
         bar = default_rect(g, section._cfg["scale"] if section is not None else config.load_boss_bar_overlay()["scale"])
         self._overlay._relayout()  # 샘플 크기로 폭 확정 후 중앙 정렬

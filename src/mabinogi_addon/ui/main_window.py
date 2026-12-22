@@ -297,6 +297,10 @@ class MainWindow(QMainWindow):
 
         # 포그라운드 감지(맥=항상 활성). 저장된 게임 실행파일로 판정(없으면 제목 폴백).
         self._watcher = create_window_watcher(game_exe=config.load_game_exe())
+        # 게임 위 오버레이 공용 관리 부품(docs/overlay-host-spec.md) — 앞 창·일시정지·게임 모니터를 한곳에서 읽는다
+        from .overlay_host import host as overlay_host
+        overlay_host().configure(front=lambda: (self._watcher.is_game_active(), self._watcher.is_self_active()),
+                                 paused=lambda: getattr(self, "_paused", False), screen=self._game_screen)
         # 게임 종료·재시작(프로세스 기준) 감지 → 내부 시계 추적기 전부 초기화(2026-10-25 사용자 결정 A)
         from ..tracker.game_session import GameSession
         self._game_session = GameSession()
@@ -546,7 +550,6 @@ class MainWindow(QMainWindow):
         # 버프 트래커 '수호의 축복'도 같은 쿨다운 알림(12-19) — 같은 목록·경고 창 하나. 로그인 바뀌면 버프 목록부터 다시 읽음
         self.settings_tab.login_changed.connect(self.buff_tab.login_refresh)
         cooldown.attach_buff_tab(self.buff_tab)
-        cooldown._area_fn = self._game_screen_area  # 기본 자리는 게임 모니터 기준(다중 모니터, QA 반려 12-19)
         self.settings_tab.login_changed.connect(cooldown.login_refresh)
         self.settings_tab.login_changed.connect(self.buff_tab.party_alert.login_refresh)
         cooldown.tracking_needed.connect(self._start_debuff_tracking)
@@ -2790,10 +2793,10 @@ class MainWindow(QMainWindow):
         screen = self._game_screen()
         return screen.geometry() if screen is not None else QRect(0, 0, 1920, 1080)
 
-    def _game_screen_area(self):
-        """기본 자리 기준 영역 = 게임 모니터의 작업 영역(모르면 기본 모니터) — 쿨다운 목록 등(QA 반려 12-19 다중 모니터)."""
-        screen = self._game_screen()
-        return screen.availableGeometry() if screen is not None else None
+    @staticmethod
+    def _shutdown_overlay_host():
+        from .overlay_host import host as overlay_host
+        overlay_host().shutdown()
 
     def _game_screen(self):
         from PySide6.QtCore import QRect
@@ -2831,6 +2834,8 @@ class MainWindow(QMainWindow):
         self.skillbar_tab.set_paused(paused)
         self.boss_tab.set_paused(paused)
         self.debuff_tab.cooldown.set_paused(paused)
+        from .overlay_host import host as overlay_host
+        overlay_host().set_paused(paused)  # 등록한 창은 부품이 한 번에
         self.buff_tab.party_alert.set_paused(paused)
         self.tuarim_tab.set_paused(paused)
         self.cursor_fx.set_paused(paused)
@@ -3291,6 +3296,7 @@ class MainWindow(QMainWindow):
             self.tuarim_tab.shutdown(),
             self.boss_tab.shutdown(),
             self.debuff_tab.cooldown.shutdown(),
+            self._shutdown_overlay_host(),
             self.buff_tab.party_alert.shutdown(),
             self.stat_bars_tab.shutdown(),
             self.dorcha_tab.shutdown(),

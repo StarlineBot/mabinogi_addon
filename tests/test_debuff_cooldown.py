@@ -705,8 +705,9 @@ def test_boss_pattern_tab_has_no_collapse_tab(window):
 
 def test_default_places_list_right_and_warning_center(window, monkeypatch):
     w, app, c, fake, now = controller(window, monkeypatch)
-    c._positioned = {'listPos': False, 'warnPos': False}
-    c._place()
+    from mabinogi_addon.ui.overlay_host import host
+    for key in ('cooldown_list', 'cooldown_warn'):
+        host().reset_position(key)  # 기본 자리(공용 부품)
     area = c._list.screen().availableGeometry()
     assert c._list.x() + c._list.width() > area.x() + area.width() * 3 // 4  # 오른쪽 목록
     middle = c._warning.x() + c._warning.width() // 2
@@ -1069,8 +1070,8 @@ def test_ready_pill_beside_list_for_5s(window, monkeypatch):
 def test_ready_pill_right_side_when_list_on_left(window, monkeypatch):
     w, app, c, fake, now = controller(window, monkeypatch)
     select(w, COLLAPSE)
-    c._positioned['listPos'] = True
     c._list.move(40, 200)
+    c._list.moved.emit()  # 끌어 놓음 → 공용 부품이 자리 저장
     fake.values[COLLAPSE] = 1000.0
     now[0] = 1200.0
     c._tick()

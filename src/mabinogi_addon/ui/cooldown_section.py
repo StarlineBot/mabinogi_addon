@@ -497,7 +497,7 @@ class CooldownSection(QGroupBox):
         return self._overlays.get(1)
 
     def _dragging(self) -> bool:
-        return any(getattr(ov, "_drag", None) is not None for ov in self._overlays.values())
+        return any(ov.dragging for ov in self._overlays.values())
 
     def _set_of(self) -> dict[str, int]:
         return {s["id"]: s.get("set", 1) for s in self.slots}

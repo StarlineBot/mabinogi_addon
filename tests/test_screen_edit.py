@@ -117,7 +117,9 @@ def test_check_unlocks_like_tab_button_and_finish_locks_and_saves(window, monkey
     assert config.load_boss_pattern().get('warnLocked') is False
     assert not w.buff_tab.lock_btn.isChecked() and not w.buff_overlay.locked
     assert config.load_overlay_state('buffTracker')['locked'] is False
-    assert not w.boss_tab.bar_section._cfg['locked']
+    # 보스 체력 바는 공용 부품(overlay_host) 창 — 편집 풀기는 탭 잠금 값·버튼을 안 건드림(docs/overlay-host-spec.md 2-3)
+    assert w.boss_tab.bar_section._cfg['locked'] and w.boss_tab.bar_section.lock_btn.isChecked()
+    assert not w.boss_tab.bar_section._overlay.locked
     # 일시정지 중이어도 견본은 보임
     assert w.boss_tab._overlay.isVisible() and w.buff_overlay.isVisible()
     assert w.boss_tab.halo_capture._countdown.isVisible() and w.boss_tab.halo_capture._warning.isVisible()
@@ -323,8 +325,10 @@ def test_cooldown_default_place_stays_on_game_monitor(window, monkeypatch):
     lock_all(w)
     cd = w.debuff_tab.cooldown
     left = QRect(-1920, 0, 1920, 1040)
-    monkeypatch.setattr(cd, '_area_fn', lambda: left)
-    cd._positioned = {key: False for key in cd._positioned}
+    from mabinogi_addon.ui.overlay_host import host
+    monkeypatch.setattr(host(), 'game_area', lambda full=False: left)
+    for key in ('cooldown_list', 'cooldown_warn'):
+        host().forget_position(key)
     cd._list.move(3000, 100)  # 숨은 창이 다른 모니터 쪽에 있어도
     cd.list_check.setChecked(True)
     ed = start(w, app)
