@@ -1,0 +1,80 @@
+import sys,random,json,itertools,multiprocessing as mp
+S=sys.argv[1]; sys.path.insert(0,S)
+import queens as Q
+from gen import sudoku_units,sud_count,Slither
+COL={'Starline':'#3A0729','다래':'#B48CE6','레나':'#5B6BC9','이안':'#8A5A3C','아리아':'#F5A25D','시엘':'#8FB8DE','베르타':'#6B7A2E','비요른':'#5B6B7F'}; N=list(COL)
+def lab(h):
+    c=[int(h[i:i+2],16)/255 for i in (1,3,5)]; c=[x/12.92 if x<=.04045 else ((x+.055)/1.055)**2.4 for x in c]
+    X=(.4124*c[0]+.3576*c[1]+.1805*c[2])/.9505; Y=.2126*c[0]+.7152*c[1]+.0722*c[2]; Z=(.0193*c[0]+.1192*c[1]+.9505*c[2])/1.089
+    f=[x**(1/3) if x>.008856 else 7.787*x+16/116 for x in (X,Y,Z)]; return 116*f[1]-16,500*(f[0]-f[1]),200*(f[1]-f[2])
+LB=[lab(COL[n]) for n in N]; D=[[sum((a-b)**2 for a,b in zip(x,y))**.5 for y in LB] for x in LB]
+def units(n,bh,bw): return [[r*n+c for c in range(n)] for r in range(n)]+[[r*n+c for r in range(n)] for c in range(n)]+[[r*n+c for r in range(R,R+bh) for c in range(C,C+bw)] for R in range(0,n,bh) for C in range(0,n,bw)]
+def singles(g,n,P,U):
+    g=g[:]
+    while True:
+        cand={i:{v for v in range(1,n+1) if all(g[p]!=v for p in P[i])} for i in range(n*n) if not g[i]}
+        if not cand: return True
+        hit=next(((i,next(iter(c))) for i,c in cand.items() if len(c)==1),None)
+        if not hit: hit=next(((w[0],v) for u in U for v in range(1,n+1) for w in [[i for i in u if v in cand.get(i,())]] if len(w)==1),None)
+        if not hit: return False
+        g[hit[0]]=hit[1]
+def num(a):
+    n,bh,bw,target,cnt,easy,seed=a; rng=random.Random(seed); P=sudoku_units(n,bh,bw); U=units(n,bh,bw); out=[]
+    while len(out)<cnt:
+        g=[0]*(n*n); sud_count(g,n,P,1,rng); sol=g[:]; o=list(range(n*n)); rng.shuffle(o); left=n*n
+        for i in o:
+            if left<=target: break
+            v=g[i]; g[i]=0
+            if sud_count(g[:],n,P)!=1: g[i]=v
+            else: left-=1
+        if left>target+2 or (easy and not singles(g,n,P,U)): continue
+        out.append(dict(n=n,bh=bh,bw=bw,g=''.join(map(str,g)),s=''.join(map(str,sol))))
+    return out
+def fence(a):
+    n,target,cnt,easy,seed=a; rng=random.Random(seed); s=Slither(n); out=[]
+    while len(out)<cnt:
+        g=s.loop(rng); clue={i:sum(g[j]!=g[i] for j in s.nb[i]) for i in s.inner}
+        if s.count(s.blank(),clue)!=1: continue
+        o=s.inner[:]; rng.shuffle(o)
+        for i in o:
+            if len(clue)<=target: break
+            v=clue.pop(i)
+            if s.count(s.blank(),clue)!=1: clue[i]=v
+        if easy:
+            b=s.blank(); s.prop(b,clue)
+            if any(b[i]<0 for i in s.inner): continue
+        out.append(dict(n=n,c=''.join(str(clue.get(i,'.')) for i in s.inner),s=''.join(str(g[i]) for i in s.inner)))
+    return out
+def logic(n,R):
+    """찍지 않고: 구역·줄에 한 칸 남음 / 구역이 한 줄에 몰림 / 줄이 한 구역에 몰림 / 그 칸에 앉으면 어떤 구역·줄이 막힘"""
+    A=[(r,c) for r in range(n) for c in range(n)]; reg=lambda x:R[x[0]][x[1]]
+    G=[[x for x in A if reg(x)==k] for k in range(n)]+[[(r,c) for c in range(n)] for r in range(n)]+[[(r,c) for r in range(n)] for c in range(n)]
+    sees=lambda a,b:a!=b and (a[0]==b[0] or a[1]==b[1] or reg(a)==reg(b) or max(abs(a[0]-b[0]),abs(a[1]-b[1]))<=1)
+    C=set(A); put=set()
+    while len(put)<n:
+        hit=False
+        for g in G:
+            w=[x for x in g if x in C and x not in put]
+            if any(x in put for x in g): continue
+            if not w: return False
+            if len(w)==1: put.add(w[0]); C-={y for y in C if sees(w[0],y)}; hit=True; break
+            out={y for y in C if y not in put and all(sees(y,x) for x in w)}
+            if out: C-=out; hit=True; break
+        if not hit: return False
+    return True
+def seat(a):
+    n,cnt,easy,seed=a; Q.rng.seed(seed); rng=random.Random(seed); out=[]; tried=0
+    while len(out)<cnt:
+        p,R,_=Q.make(n); tried+=1
+        if easy is not None and logic(n,R)!=easy: continue
+        adj={(min(R[r][q],R[x][y]),max(R[r][q],R[x][y])) for r in range(n) for q in range(n) for x,y in ((r+1,q),(r,q+1)) if x<n and y<n and R[r][q]!=R[x][y]}
+        who=max((rng.sample(range(8),n) for _ in range(3000)),key=lambda w:min(D[w[i]][w[j]] for i,j in adj))
+        out.append(dict(n=n,R=''.join(str(v) for row in R for v in row),p=''.join(map(str,p)),w=''.join(map(str,who)),d=round(min(D[who[i]][who[j]] for i,j in adj)),t=tried)); 
+    return out
+if __name__=='__main__':
+    J=dict(num0=(num,(6,2,3,16,16,1,1)),num1=(num,(9,3,3,40,16,1,2)),num2=(num,(9,3,3,32,12,0,3)),fen0=(fence,(5,14,16,1,4)),fen1=(fence,(7,30,16,1,5)),fen2=(fence,(7,22,12,0,6)),sea0=(seat,(6,16,True,7)),sea1=(seat,(8,16,True,8)),sea2=(seat,(8,12,False,9)))
+    with mp.Pool(4) as pool:
+        r={k:pool.apply_async(f,(a,)) for k,(f,a) in J.items()}; B={k:v.get(90) for k,v in r.items()}
+    for k in ('sea0','sea1','sea2'): print(k,'만든 판',B[k][-1]['t'],'고른 판',len(B[k]),'이웃 최소 색 차이',min(x['d'] for x in B[k]))
+    for k in ('sea0','sea1','sea2'): [ (x.pop('t'),x.pop('d')) for x in B[k]]
+    json.dump(B,open(S+'/web/boards.json','w'),separators=(',',':')); print({k:len(v) for k,v in B.items()})

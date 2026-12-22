@@ -1,0 +1,78 @@
+const CH=[['Starline','#3A0729'],['다래','#B48CE6'],['레나','#5B6BC9'],['이안','#8A5A3C'],['아리아','#F5A25D'],['시엘','#8FB8DE'],['베르타','#6B7A2E'],['비요른','#5B6B7F']];
+const bat=s=>{const c=s.charCodeAt(s.length-1);return c>=0xAC00&&c<=0xD7A3?(c-0xAC00)%28>0:/([013678]|ne?)$/.test(s)};
+const jo=(s,a,b)=>s+(bat(String(s))?a:b), rng=n=>[...Array(n).keys()];
+// 숫자 채우기
+const numU=b=>b.U||(Object.defineProperty(b,'U',{value:[...rng(b.n).map(r=>['가로줄',rng(b.n).map(c=>r*b.n+c)]),...rng(b.n).map(c=>['세로줄',rng(b.n).map(r=>r*b.n+c)]),...rng(b.n).map(k=>{const w=b.n/b.bw,R=(k/w|0)*b.bh,C=k%w*b.bw;return['굵은 상자',rng(b.n).map(j=>(R+(j/b.bw|0))*b.n+C+j%b.bw)]})]}),b.U);
+const numP=(b,i)=>new Set(numU(b).filter(u=>u[1].includes(i)).flatMap(u=>u[1]).filter(j=>j!==i));
+const num={
+ init:b=>({v:[...b.g].map(Number),m:Array(b.n*b.n).fill(0)}),
+ done:(b,s)=>s.v.join('')===b.s,
+ bad:(b,s)=>new Set(s.v.flatMap((v,i)=>v&&[...numP(b,i)].some(j=>s.v[j]===v)?[i]:[])),
+ hint(b,s){
+  const w=s.v.findIndex((v,i)=>v&&v!=b.s[i]); if(w>=0)return{t:'이 칸의 숫자는 다시 보세요.',c:[w],a:'num',v:0,z:[]};
+  const cand=s.v.map((v,i)=>v?null:rng(b.n).map(x=>x+1).filter(x=>![...numP(b,i)].some(j=>s.v[j]===x)));
+  for(const[k,u]of numU(b)){const e=u.filter(i=>!s.v[i]);if(e.length===1){const v=+b.s[e[0]];return{t:`이 ${k}에는 ${v}만 없어요. 빈칸에 들어갈 숫자는 하나뿐이에요.`,c:e,a:'num',v,z:u}}}
+  for(const[k,u]of numU(b).slice().reverse())for(let v=1;v<=b.n;v++){const e=u.filter(i=>cand[i]&&cand[i].includes(v));if(e.length===1)return{t:`이 ${k}에서 ${jo(v,'이','가')} 들어갈 수 있는 칸은 여기뿐이에요.`,c:e,a:'num',v,z:u}}
+  let i=cand.findIndex(c=>c&&c.length===1); if(i>=0)return{t:`이 칸의 가로줄·세로줄·상자에 없는 숫자는 ${cand[i][0]}뿐이에요.`,c:[i],a:'num',v:cand[i][0],z:[...numP(b,i)]};
+  i=cand.map((c,i)=>[c?c.length:99,i]).sort((a,b)=>a[0]-b[0])[0][1];
+  return{t:`여러 수를 내다봐야 하는 칸이에요. 답은 ${jo(b.s[i],'이에요','예요')}.`,c:[i],a:'num',v:+b.s[i],z:[]}}
+};
+// 울타리 잇기: 가로선 r*n+c (r 0..n), 세로선 H+r*(n+1)+c
+const fg=b=>{if(b.F)return b.F;const n=b.n,H=n*(n+1),E=[],at=(r,c)=>r<0||c<0||r>=n||c>=n?0:+b.s[r*n+c];
+ rng(n+1).forEach(r=>rng(n).forEach(c=>E.push({a:[r,c],b:[r,c+1],s:at(r-1,c)!==at(r,c)?1:2})));
+ rng(n).forEach(r=>rng(n+1).forEach(c=>E.push({a:[r,c],b:[r+1,c],s:at(r,c-1)!==at(r,c)?1:2})));
+ const cell=rng(n*n).map(i=>{const r=i/n|0,c=i%n;return[r*n+c,(r+1)*n+c,H+r*(n+1)+c,H+r*(n+1)+c+1]});
+ const dot=rng((n+1)**2).map(i=>{const r=i/(n+1)|0,c=i%(n+1);return E.flatMap((e,k)=>(e.a[0]===r&&e.a[1]===c)||(e.b[0]===r&&e.b[1]===c)?[k]:[])});
+ const F={E,cell,dot,id:([r,c])=>r*(n+1)+c};Object.defineProperty(b,'F',{value:F});return F};
+const fence={
+ init:b=>({e:fg(b).E.map(()=>0)}),
+ done:(b,s)=>fg(b).E.every((e,i)=>(e.s===1)===(s.e[i]===1)),
+ hint(b,s){const{E,cell,dot,id}=fg(b),x=s.e,has=(l,v)=>l.filter(i=>x[i]===v),R=(t,c,a,z=[],d=[])=>({t,c,a,z,d});
+  const w=E.findIndex((e,i)=>x[i]&&x[i]!==e.s); if(w>=0)return R(x[w]===1?'이 선은 다시 보세요.':'이 ×는 다시 보세요.',[w],'clear');
+  const cl=[...b.c].flatMap((k,i)=>k==='.'?[]:[[+k,i]]);
+  for(const[k,i]of cl){const u=has(cell[i],0),l=has(cell[i],1);if(k===0&&u.length)return R('0 둘레에는 선이 없어요. 네 곳에 ×를 적어 두세요.',u,'x',[i]);
+   }
+  for(const[k,i]of cl){const u=has(cell[i],0),l=has(cell[i],1);if(u.length&&l.length<k&&l.length+u.length===k)return R(`남은 곳이 모두 선이어야 ${jo(k,'이','가')} 돼요. 점선을 눌러 이어 주세요.`,u,'line',[i])}
+  for(let i=0;i<dot.length;i++){const u=has(dot[i],0),l=has(dot[i],1);if(l.length===1&&u.length===1)return R('울타리는 끊기지 않아요. 이 점에서 이어질 곳은 하나뿐이에요.',u,'line',[],[i])}
+  for(const[k,i]of cl){const u=has(cell[i],0),l=has(cell[i],1);if(u.length&&l.length===k)return R(`숫자 ${k}만큼 선을 다 그었어요. 남은 곳은 ×예요.`,u,'x',[i])}
+  for(let i=0;i<dot.length;i++){const u=has(dot[i],0),l=has(dot[i],1);if(l.length===2&&u.length)return R('선 두 개가 만난 점에는 더 이을 수 없어요. 남은 곳은 ×예요.',u,'x',[],[i])}
+  for(let i=0;i<dot.length;i++){const u=has(dot[i],0),l=has(dot[i],1);if(!l.length&&u.length===1)return R('이쪽으로 가면 막다른 길이에요. 울타리가 끊기니 ×예요.',u,'x',[],[i])}
+  const n=b.n,K=(r,c)=>r<0||c<0||r>=n||c>=n?'':b.c[r*n+c];
+  for(const[k,i]of cl){const r=i/n|0,c=i%n;if((r===0||r===n-1)&&(c===0||c===n-1)){const co=[cell[i][r?1:0],cell[i][c?3:2]],u=has(co,0);
+    if(k===3&&u.length)return R('구석의 3이에요. 모서리 두 선은 함께 있거나 함께 없는데, 없으면 3을 채울 수 없어요. 그래서 둘 다 선이에요.',u,'line',[i]);
+    if(k===1&&u.length)return R('구석의 1이에요. 모서리 두 선은 함께 있거나 함께 없는데, 1이면 둘 다 있을 수 없어요. 그래서 둘 다 ×예요.',u,'x',[i])}}
+  for(const[k,i]of cl)if(k===3){const r=i/n|0,c=i%n;
+    if(K(r,c+1)==='3'){const u=has([cell[i][2],cell[i][3],cell[i+1][3]],0);if(u.length)return R('3 두 개가 나란히 붙어 있으면, 사이와 양쪽 바깥은 늘 선이에요.',u,'line',[i,i+1])}
+    if(K(r+1,c)==='3'){const u=has([cell[i][0],cell[i][1],cell[i+n][1]],0);if(u.length)return R('3 두 개가 위아래로 붙어 있으면, 사이와 위아래 바깥은 늘 선이에요.',u,'line',[i,i+n])}
+    if(K(r+1,c+1)==='3'){const u=has([cell[i][0],cell[i][2],cell[i+n+1][1],cell[i+n+1][3]],0);if(u.length)return R('3 두 개가 대각선으로 붙어 있으면, 바깥쪽 모서리는 늘 선이에요.',u,'line',[i,i+n+1])}
+    if(K(r+1,c-1)==='3'){const u=has([cell[i][0],cell[i][3],cell[i+n-1][1],cell[i+n-1][2]],0);if(u.length)return R('3 두 개가 대각선으로 붙어 있으면, 바깥쪽 모서리는 늘 선이에요.',u,'line',[i,i+n-1])}}
+  const O=n*n,sd=E.map(()=>[]);cell.forEach((l,i)=>l.forEach(j=>sd[j].push(i)));sd.forEach(l=>l.length<2&&l.push(O));
+  const io=Array(O+1).fill(-1),far=[O];io[O]=0;while(far.length){const y=far.pop();sd.forEach((l,j)=>{if(x[j]&&l.includes(y)){const q=l[0]===y?l[1]:l[0];if(io[q]<0){io[q]=x[j]===1?1-io[y]:io[y];far.push(q)}}})}
+  for(let j=0;j<E.length;j++)if(!x[j]){const[y,q]=sd[j];if(io[y]>=0&&io[q]>=0){const d=io[y]!==io[q];return R(d?'한쪽은 울타리 안, 다른 쪽은 밖이에요. 안과 밖 사이에는 선이 있어야 해요.':`양쪽이 모두 울타리 ${io[y]?'안':'밖'}이에요. 그 사이에는 선이 없어요.`,[j],d?'line':'x',[y,q].filter(v=>v<O))}}
+  const p=dot.map((_,i)=>i),f=i=>p[i]===i?i:p[i]=f(p[i]);E.forEach((e,i)=>x[i]===1&&(p[f(id(e.a))]=f(id(e.b))));
+  const q=E.findIndex((e,i)=>!x[i]&&e.s===2&&f(id(e.a))===f(id(e.b))); if(q>=0)return R('여기를 이으면 작은 울타리가 먼저 닫혀 버려요. 그래서 ×예요.',[q],'x');
+  const o=E.map((e,i)=>[!x[i]&&e.s===1?(has(dot[id(e.a)],1).length+has(dot[id(e.b)],1).length):-1,i]).sort((a,b)=>b[0]-a[0])[0];
+  return R('여러 수를 내다봐야 하는 곳이에요. 답은 선이에요.',[o[1]],'line')}
+};
+// 동행 자리 찾기: 0 빈칸, 1 ×, 2 동행
+const sees=(b,i,j)=>{const n=b.n,r=i/n|0,c=i%n,R=j/n|0,C=j%n;return i!==j&&(r===R||c===C||b.R[i]===b.R[j]||Math.max(Math.abs(r-R),Math.abs(c-C))<=1)};
+const seat={
+ init:b=>({x:Array(b.n*b.n).fill(0)}),
+ put:s=>s.x.flatMap((v,i)=>v===2?[i]:[]),
+ auto:(b,s)=>new Set(rng(b.n*b.n).filter(i=>s.x[i]!==2&&seat.put(s).some(p=>sees(b,p,i)))),
+ bad:(b,s)=>{const p=seat.put(s);return new Set(p.filter(i=>p.some(j=>sees(b,i,j))))},
+ done:(b,s)=>seat.put(s).length===b.n&&!seat.bad(b,s).size,
+ who:(b,i)=>CH[+b.w[+b.R[i]]][0],
+ hint(b,s,auto=true){const n=b.n,A=rng(n*n),ok=i=>+b.p[i/n|0]===i%n,put=seat.put(s),R=(t,c,a,z=[])=>({t,c,a,z});
+  let w=put.find(i=>!ok(i)); if(w!==undefined)return R(`${jo(seat.who(b,w),'은','는')} 여기가 아니에요. 다시 찾아보세요.`,[w],'clear');
+  w=A.find(i=>s.x[i]===1&&ok(i)); if(w!==undefined)return R('이 칸의 ×는 다시 보세요.',[w],'clear');
+  const ex=seat.auto(b,s); if(!auto){const m=[...ex].filter(i=>!s.x[i]);if(m.length)return R('앉은 동행과 같은 줄, 같은 색, 바로 옆 칸에는 앉을 수 없어요.',m,'x',put)}
+  const C=A.filter(i=>!ex.has(i)&&s.x[i]===0),G=[...rng(n).map(k=>['r',k,A.filter(i=>+b.R[i]===k)]),...rng(n).map(r=>['가로줄',r,A.filter(i=>(i/n|0)===r)]),...rng(n).map(c=>['세로줄',c,A.filter(i=>i%n===c)])].filter(g=>!g[2].some(i=>s.x[i]===2)).map(g=>[...g,g[2].filter(i=>C.includes(i))]);
+  for(const[k,j,all,w]of G)if(w.length===1){const N=seat.who(b,w[0]);return R(k==='r'?`${N} 구역에 남은 칸은 하나뿐이에요. 두 번 눌러 앉혀 주세요.`:`이 ${k}에 남은 칸은 하나뿐이에요. ${jo(N,'이','가')} 앉을 자리예요. 두 번 눌러 주세요.`,w,'seat',all)}
+  const el=G.map(([k,j,all,w])=>({k,j,w,o:C.filter(i=>w.every(x=>sees(b,x,i)))})).filter(e=>e.o.length).sort((a,b)=>(a.k!=='r')-(b.k!=='r')||a.w.length-b.w.length)[0];
+  if(el){const N=CH[+b.w[el.j]][0],row=new Set(el.w.map(i=>i/n|0)).size===1,col=new Set(el.w.map(i=>i%n)).size===1;
+   return R(el.k!=='r'?`이 ${el.k}의 누군가는 밝은 칸 중 하나에 앉아요. 어디에 앉아도 점선 칸은 막히니 ×예요.`:row||col?`${jo(N,'은','는')} 밝은 칸 중 하나에 앉아요. 모두 같은 줄이라 그 줄의 다른 구역은 비어 있어요. 점선 칸에 ×를 적어 주세요.`:`${jo(N,'은','는')} 밝은 칸 중 하나에 앉아요. 어디에 앉아도 점선 칸은 막히니 ×예요.`,el.o,'x',el.w)}
+  w=C.filter(ok)[0]; return R(`여러 수를 내다봐야 하는 곳이에요. ${jo(seat.who(b,w),'이','가')} 앉을 자리예요.`,[w],'seat')}
+};
+const GM={num,fen:fence,sea:seat};
+const apply=(k,b,s,h)=>h.c.forEach(i=>{if(k==='num'){s.v[i]=h.v;s.m[i]=0}else if(k==='fen')s.e[i]=h.a==='line'?1:h.a==='x'?2:0;else s.x[i]=h.a==='seat'?2:h.a==='x'?1:0});
