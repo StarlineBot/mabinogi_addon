@@ -6851,4 +6851,6 @@
   - `screen_edit_targets.py` 손 줄 0개(순서 목록만), 옮긴 파일의 `screen_edit.sample(`/`active(` 0개. 기준 그림 11장 추가(옮기기 전 코드로 그림). 새 테스트 `tests/test_overlay_group_d.py` 35개.
   - 바꾼 기존 테스트와 이유: 없앤 타이머·`tick` 호출 줄(`test_settings_grouping`·`test_part_time_jobs`·`test_screen_edit`) / `test_screen_edit` 탭 버튼 모양 — 편집이 메모·알람·알바 버튼도 안 건드리게 돼 '버튼이 풀림' 대신 '창이 풀림'을 봄 / `test_cooking_autofind`·`test_interaction_polish` — 숨은 창의 모양은 늘 잠금이라 창 대신 설정값의 잠금을 봄.
   - 검사: 배포 검사 0.77.1 목록(제한 시간만 늘린 래퍼, 미니게임까지 합친 상태) 2757 통과·3 건너뜀·2 실패 — ① `test_interaction_polish`는 위처럼 고치고 그 파일 다시 돌려 통과(제품 코드 변경 없음) ② `test_party_buff_alert::test_split_find_speed`(5ms 기준에 6.5ms, 건드리지 않은 코드, QA 환경에선 통과). 목록 밖 관련 테스트 108개 파일 1753 통과·1 건너뜀. Windows 실행은 하지 않음. QA 대기, 후보 만들지 않음.
+
+- 12-22 QA: 오버레이 2단계 묶음 D(03df309bf, 제품 9c1b4b86f) 통과 — 배포 검사 0.77.1 정상 제한 2759 passed·3 skipped, 전체 테스트 6975 passed·469 skipped·1 error(splash tkinter, 무관). 표 변경은 6-4의 3(알람·FPS 풀림)과 FPS 측정 방식뿐, 바꾼 기존 시험 5파일 약화 없음, 사용자 오버레이 프리셋 40번 전환 뒤 창 2개(임시 시험, 지움). DEV에 전달. 2단계 A~D 모두 QA 통과. 후보 없음.
 - 12-22 사용자 결정 'QA 끝나면 3단계 시작할 수 있게' → 명세 `docs/overlay-host-spec.md` 7절(3단계 상세). main 03df309b에서 돌려 찾은 남은 구멍: 새 키를 등록해도 `screen_edit_targets.ORDER`에 없으면 편집 목록에서 빠짐, 등록 없이 `show()`해도 안 막힘(경계 테스트가 파일·변수 이름 목록), `Slot(overlay=클래스)`면 오류. 설정 키 통합은 하지 않기로(사용자 이득 없음·자리 잃을 위험).
