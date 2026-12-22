@@ -240,7 +240,7 @@ def test_character_tab_open_to_everyone_and_affinity_controls_creator_only(windo
     assert all(c.details_visible() and c.menu_button('test') is None for c in tab.cards)   # 조절 칸은 카드 메뉴 시험 칸(8-2절)
     monkeypatch.setattr(feature_access, 'is_creator', lambda: True)
     w.settings_tab.login_changed.emit()
-    assert [w._tabs.tabText(i) for i in range(w._tabs.count())] == tabs
+    assert [w._tabs.tabText(i) for i in range(w._tabs.count())] == tabs[:-1] + ['미니게임', tabs[-1]]   # 미니게임 탭은 제작자만(12-22)
     assert all(c.details_visible() and (c.menu_button('test') is not None) == c.has_menu() for c in tab.cards)
     monkeypatch.setattr(feature_access, 'is_creator', lambda: False)
     w.settings_tab.login_changed.emit()

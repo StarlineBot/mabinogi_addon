@@ -118,18 +118,21 @@ def _scrolled(widget: QWidget) -> QScrollArea:
     return area
 
 
-def _tab_qss(dark: bool) -> str:
+TAB_WIDTH, TAB_WIDTH_NARROW = 96, 86   # 1단 탭 최소 폭 — 8개(미니게임이 있을 때, 제작자)면 좁혀 기본 창 790px에 화살표 없이 다 보이게
+
+
+def _tab_qss(dark: bool, width: int = TAB_WIDTH) -> str:
     """상위 탭 스타일. 선택=민트(양쪽 공통), 호버는 테마별."""
     custom = palette_custom()
     if custom is not None:
-        return _custom_tab_qss(custom)
+        return _custom_tab_qss(custom, width)
     pane = "#2a2f3a" if dark else "#d5d7dd"
     hover = "#cfd3da" if dark else "#1f2124"
     return (
         f"QTabWidget::pane {{ border: none; border-top: 1px solid {pane}; }}"
         "QTabBar { qproperty-drawBase: 0; }"
         f"QTabBar::tab {{ background: transparent; color: {color('muted', dark)}; padding: 9px 4px;"
-        " min-width: 96px; border: none; border-bottom: 2px solid transparent;"
+        f" min-width: {width}px; border: none; border-bottom: 2px solid transparent;"
         " font-size: 13px; }"
         f"QTabBar::tab:hover {{ color: {hover}; }}"
         f"QTabBar::tab:selected {{ color: {color('accent', dark)}; font-weight: 800;"
@@ -137,7 +140,7 @@ def _tab_qss(dark: bool) -> str:
     )
 
 
-def _custom_tab_qss(custom: dict) -> str:
+def _custom_tab_qss(custom: dict, width: int = TAB_WIDTH) -> str:
     """테마 개인화의 1단 탭(테마 개인화 명세 5절): 탭 줄은 틀(고른 색 그대로) 위, 아래 페이지(pane)는 내용 칸."""
     # 1단 탭(#mainTabs)과 그 바로 아래 탭 줄에만 걸리게 좁힌다 — 틀 칠하기와 함께 중앙 위젯 한 곳에 두어
     # 미리보기 1회에 화면 전체 다시 꾸미기(polish)가 한 번만 일어나게(QA: 두 번이면 약 400ms).
@@ -148,7 +151,7 @@ def _custom_tab_qss(custom: dict) -> str:
         f" background: {custom['roles']['window']}; }}"
         f"{bar} {{ qproperty-drawBase: 0; background: transparent; }}"
         f"{bar}::tab {{ background: transparent; color: {frame['muted']}; padding: 9px 4px;"
-        " min-width: 96px; border: none; border-bottom: 2px solid transparent;"
+        f" min-width: {width}px; border: none; border-bottom: 2px solid transparent;"
         " font-size: 13px; }"
         f"{bar}::tab:hover {{ color: {custom['frame_text']}; }}"
         f"{bar}::tab:selected {{ color: {frame['accent']}; font-weight: 800;"
@@ -203,7 +206,7 @@ def _level_qss(dark: bool, sel: str, underline: str, scope: str = "") -> str:
 
 
 # 2단 탭(개인화 색을 따라 바뀌는 것). 개인화 중에는 이 규칙을 중앙 위젯 스타일로 옮긴다.
-_SUBTABS = ("trackerTabs", "convenienceTabs", "optimizationTabs")
+_SUBTABS = ("trackerTabs", "convenienceTabs", "optimizationTabs", "minigameTabs")
 
 
 def _custom_subtab_qss(dark: bool) -> str:
@@ -508,6 +511,7 @@ class MainWindow(QMainWindow):
         self.blackbox_tools = BlackboxController(self)
         self.settings_tab.login_changed.connect(self.blackbox_tools.refresh_access)
         self.settings_tab.login_changed.connect(self._refresh_character_access)
+        self.minigame_tab = self.minigame = None   # 제작자만(_refresh_minigame_access)
         self._refresh_character_access()
         self._apply_tab_styles()  # 테마에 맞는 탭 색 적용(테마 변경 시 재적용)
 
@@ -1379,6 +1383,9 @@ class MainWindow(QMainWindow):
     _STATUS_STOP = property(lambda self: color("danger"))  # 정지중 빨간 ●
     _STATUS_MUTED = property(lambda self: color("muted"))
 
+    def _tab_width(self) -> int:
+        return TAB_WIDTH if self.minigame_tab is None else TAB_WIDTH_NARROW
+
     def _apply_tab_styles(self) -> None:
         """현재 테마(다크/라이트)에 맞춰 상·하위 탭 색을 적용. 테마 변경 시 재호출."""
         from .theme import is_dark
@@ -1392,7 +1399,9 @@ class MainWindow(QMainWindow):
         _set_qss(self.boss_tab.pattern_tabs, _tertiary_qss(dark))  # 3단: 2단 색을 물려받지 않게
         _set_qss(self._calculator_tabs, _tertiary_qss(dark))
         _set_qss(self.optimization_tools.panel.tabs, sub)
-        _set_qss(self._tabs, "" if custom else _tab_qss(dark))
+        _set_qss(self._tabs, "" if custom else _tab_qss(dark, self._tab_width()))
+        if self.minigame_tab is not None:
+            _set_qss(self.minigame_tab, sub)
         self._apply_frame_colors()
         # 파티 현황판은 매칭 행 배경색이 셀에 박혀 있어, 테마가 바뀌면 다시 그려야
         # 새 테마 색으로 갱신된다(안 그러면 호버 전까지 옛 색으로 보임).
@@ -1409,7 +1418,7 @@ class MainWindow(QMainWindow):
         central.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         # 개인화: 틀 색 + 1단 탭을 한 스타일로. 앱 팔레트가 바뀌어도 스타일 아래 위젯은 다시 꾸며야 새 색을 받아서,
         # 화면 전체 다시 꾸미기는 여기 한 번으로 모은다.
-        _set_qss(central, f"#appCentral {{ background:{custom['frame']}; }}" + _custom_tab_qss(custom)
+        _set_qss(central, f"#appCentral {{ background:{custom['frame']}; }}" + _custom_tab_qss(custom, self._tab_width())
                  + _custom_subtab_qss(custom["tone"] == "dark") if custom else "")
         text = custom["frame_text"] if custom else None
         border = f"{text}66" if text else "rgba(128,128,128,0.45)"
@@ -2164,6 +2173,29 @@ class MainWindow(QMainWindow):
         self.settings_tab.set_voice_visible(False)
         self.character_tab.set_creator(creator)
         self.character_tools.set_enabled(True)
+        self._refresh_minigame_access(creator)
+
+    def _refresh_minigame_access(self, creator: bool) -> None:
+        """미니게임 탭(제작자 전용, docs/minigame-spec.md) — 동행과 설정 사이. 제작자가 아니면 탭도 창도 만들지 않는다."""
+        if creator == (self.minigame_tab is not None):
+            return
+        if creator:
+            from .minigame_play import MinigamePlay
+            from .minigame_tab import TITLE, MinigameTab
+            self.minigame = MinigamePlay(
+                front=lambda: (self._watcher.is_game_active(), self._watcher.is_self_active()),
+                game_area=lambda: self._game_window()[1],
+                home_area=lambda: self.screen().availableGeometry(), parent=self)
+            self.minigame_tab = MinigameTab(self.minigame)
+            self._tabs.insertTab(self._tabs.indexOf(self._settings_scroll), self.minigame_tab, TITLE)
+        else:
+            tab, play = self.minigame_tab, self.minigame
+            self.minigame_tab = self.minigame = None
+            self._tabs.removeTab(self._tabs.indexOf(tab))
+            play.shutdown()
+            tab.deleteLater()
+            play.deleteLater()
+        self._apply_tab_styles()
 
     def _tail_anchor(self):
         """최적화·블랙박스 탭을 끼울 자리(그 앞에) — 캐릭터 탭(없으면 설정)."""
@@ -3342,6 +3374,7 @@ class MainWindow(QMainWindow):
             self.boss_tab.shutdown(),
             self.debuff_tab.cooldown.shutdown(),
             self._shutdown_overlay_host(),
+            self.minigame.shutdown() if self.minigame is not None else None,
             self.buff_tab.party_alert.shutdown(),
             self.stat_bars_tab.shutdown(),
             self.dorcha_tab.shutdown(),

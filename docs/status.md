@@ -6832,3 +6832,10 @@
   - `screen_edit_targets.py` 손 줄 4개 삭제, 순서 그대로. 기준 그림 13장 추가(옮기기 전 코드로 그림). 새 테스트 `tests/test_overlay_group_c.py` 23개.
   - 옛 QA 스크립트 5개(`qa_stat_preview_transition`·`qa_dorcha_moved_ui`·`qa_dorcha_stale_game_roi`·`qa_dorcha_visible_seven`·`qa_autofind_mvp`)의 11건 실패는 옮기기 전 코드에서도 같은 11건(이번 변경과 무관).
   - 검사: 배포 검사 0.77.1 목록을 제한 시간만 늘려(이 컨테이너가 느림) 돌려 2529 통과·3 건너뜀·2 실패 — ① `test_interaction_polish`는 위처럼 고치고 그 파일 다시 돌려 통과 ② `test_party_buff_alert::test_split_find_speed`(5ms 속도 기준, 여기서 9.3ms, 안 바꾼 코드). 목록 밖 관련 테스트도 통과. Windows 실행은 하지 않음. 정상 제한 시간의 배포 검사는 QA에서.
+- **미니게임 개발(제작자 전용, 12-22 DEV, 0.77.1)** — 명세 `docs/minigame-spec.md` 12절 1단계(제작자 탭에서 열어 게임 위에 띄우기까지). 사용자가 렌더 확인: '미니게임 화면 좋아 main에 올리고 QA 넘겨'.
+  - 숫자 채우기·울타리 잇기·동행 자리 찾기: 규칙 카드 → 연습 → 쉬움, 보통은 쉬움을 한 판 풀면 열림. 판 만들기는 작업 스레드(`minigame/`), 창 `ui/play_window.PlayWindow`(공용 틀)·`ui/minigame_play`·`ui/minigame_boards`, 탭 `ui/minigame_tab`(동행과 설정 사이), 완료 때 기쁨 모션 `ui/companion_joy`(없으면 서 있기).
+  - 기준 화면: 퀘스트 완료 그림(`quest_picture`). 같게 할 것: 포커스 안 뺏음·뒤를 어둡게·판독 캡처 제외. 다르게 할 것과 이유: 저절로 안 사라지고 덮은 곳 클릭·휠을 받아 버림(게임을 가리고 하는 창이라 — 명세 3·5절), 전투 경고보다 아래.
+  - 명세에 여지가 있던 것 하나: 동행 자리 찾기 보통은 쉬움과 크기가 같아(8×8) '여러 수 내다보기'가 필요한 판만 내보냄(체험판과 같음).
+  - 제작자가 아니면 탭도 창도 만들지 않음. 탭이 8개가 되면 탭 최소 폭을 줄여 기본 창에서 다 보이게. 노트 없음(제작자 전용).
+  - 바꾼 기존 테스트: `test_navigation` 탭 순서 — 제작자일 때만 설정 앞에 '미니게임'(로그아웃하면 다시 없음).
+  - 검사(main 묶음 C까지 합친 상태, 느린 컨테이너라 시간 제한만 늘린 래퍼): 배포 검사 2569 통과·3 건너뜀·1 실패 — `test_party_buff_alert::test_split_find_speed`(5ms 기준에 6.4ms, 이 작업이 건드리지 않은 코드, 기계가 한가할 때 따로 돌려도 6.2ms). Windows 실행은 하지 않음. QA 대기, 후보 만들지 않음.
