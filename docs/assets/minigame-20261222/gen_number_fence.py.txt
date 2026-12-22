@@ -1,0 +1,155 @@
+import random, time, sys, itertools, statistics as st
+import numpy as np
+# ---------- 숫자 채우기 ----------
+def sudoku_units(n,bh,bw):
+    peers=[set() for _ in range(n*n)]
+    for a in range(n*n):
+        for b in range(n*n):
+            if a!=b:
+                r,c,R,C=a//n,a%n,b//n,b%n
+                if r==R or c==C or (r//bh==R//bh and c//bw==C//bw): peers[a].add(b)
+    return peers
+def sud_count(g,n,peers,limit=2,rng=None):
+    best=None
+    for i in range(n*n):
+        if g[i]==0:
+            cand=[v for v in range(1,n+1) if all(g[p]!=v for p in peers[i])]
+            if not cand: return 0
+            if best is None or len(cand)<len(best[1]): best=(i,cand)
+            if len(cand)==1: break
+    if best is None: return 1
+    i,cand=best; tot=0
+    if rng: rng.shuffle(cand)
+    for v in cand:
+        g[i]=v; tot+=sud_count(g,n,peers,limit-tot,rng)
+        if tot>=limit:
+            if rng: return tot      # 채우기용: 그대로 둠
+            break
+    g[i]=0; return tot
+def sud_make(n,bh,bw,rng,peers):
+    g=[0]*(n*n); sud_count(g,n,peers,1,rng); sol=g[:]
+    o=list(range(n*n)); rng.shuffle(o)
+    for i in o:
+        v=g[i]; g[i]=0
+        if sud_count(g[:],n,peers)!=1: g[i]=v
+    return g,sol
+def sud_naive(g,n,peers):  # 따로 짠 검산(앞 칸부터 그대로)
+    try: i=g.index(0)
+    except ValueError: return 1
+    t=0
+    for v in range(1,n+1):
+        if all(g[p]!=v for p in peers[i]): g[i]=v; t+=sud_naive(g,n,peers); g[i]=0
+    return t
+# ---------- 울타리 잇기 : 칸을 안(1)/밖(0)으로 칠하면 경계가 울타리 ----------
+class Slither:
+    def __init__(s,n):
+        s.n=n; m=n+2; s.m=m; s.N=m*m
+        s.nb=[[j for j in ((i-m) if i>=m else None,(i+m) if i<m*(m-1) else None,(i-1) if i%m else None,(i+1) if i%m<m-1 else None) if j is not None] for i in range(s.N)]
+        s.inner=[r*m+c for r in range(1,n+1) for c in range(1,n+1)]
+        s.sq=[(r*m+c,r*m+c+1,(r+1)*m+c,(r+1)*m+c+1) for r in range(m-1) for c in range(m-1)]
+    def conn(s,g,v):
+        """v색(또는 빈칸)만 밟아 확정된 v칸이 모두 이어지는가"""
+        a=next((i for i in range(s.N) if g[i]==v),None)
+        if a is None: return True
+        seen={a}; q=[a]
+        while q:
+            x=q.pop()
+            for y in s.nb[x]:
+                if y not in seen and g[y] in (v,-1): seen.add(y); q.append(y)
+        return all(g[i]!=v or i in seen for i in range(s.N))
+    def prop(s,g,clue):
+        ch=True
+        while ch:
+            ch=False
+            for i,k in clue.items():
+                nb=s.nb[i]; ok=[]
+                for me in ((0,1) if g[i]<0 else (g[i],)):
+                    d=sum(g[j]==1-me for j in nb); u=sum(g[j]<0 for j in nb)
+                    if d<=k<=d+u: ok.append((me,d,u))
+                if not ok: return False
+                if len(ok)==1:
+                    me,d,u=ok[0]
+                    if g[i]<0: g[i]=me; ch=True
+                    if u and (d==k or d+u==k):
+                        for j in nb:
+                            if g[j]<0: g[j]=me if d==k else 1-me; ch=True
+            for a,b,c,d in s.sq:
+                w=(g[a],g[b],g[c],g[d]); u=w.count(-1)
+                if u==0:
+                    if w[0]==w[3]!=w[1]==w[2]: return False
+                elif u==1:
+                    p=(a,b,c,d); k=w.index(-1); opp=w[3-k]; o=[w[x] for x in range(4) if x not in(k,3-k)]
+                    if o[0]==o[1]!=opp: g[p[k]]=o[0]; ch=True
+        return s.conn(g,0) and s.conn(g,1)
+    def count(s,g,clue,limit=2):
+        if not s.prop(g,clue): return 0
+        un=[i for i in s.inner if g[i]<0]
+        if not un: return 1 if any(g[i]==1 for i in s.inner) else 0
+        i=max(un,key=lambda i:sum(g[j]>=0 for j in s.nb[i])+2*(i in clue)); t=0
+        for v in (0,1):
+            h=g[:]; h[i]=v; t+=s.count(h,clue,limit-t)
+            if t>=limit: break
+        return t
+    def blank(s): 
+        g=[0]*s.N
+        for i in s.inner: g[i]=-1
+        return g
+    def loop(s,rng):
+        while True:
+            g=[0]*s.N; g[rng.choice(s.inner)]=1; want=int(len(s.inner)*rng.uniform(.45,.62)); size=1; fail=0
+            while size<want and fail<300:
+                i=rng.choice(s.inner); k=sum(g[j] for j in s.nb[i])
+                if g[i] or not k or (k>1 and rng.random()<.6): fail+=1; continue
+                g[i]=1
+                if s.conn(g,0) and all(not(g[a]==g[d]!=g[b]==g[c]) for a,b,c,d in s.sq): size+=1; fail=0
+                else: g[i]=0; fail+=1
+            if size>=want: return g
+    def make(s,rng):
+        tries=0
+        while True:
+            tries+=1; g=s.loop(rng); clue={i:sum(g[j]!=g[i] for j in s.nb[i]) for i in s.inner}
+            if s.count(s.blank(),clue)!=1: continue
+            o=s.inner[:]; rng.shuffle(o)
+            for i in o:
+                v=clue.pop(i)
+                if s.count(s.blank(),clue)!=1: clue[i]=v
+            return clue,g,tries
+def brute5(s,clue):  # 따로 짠 검산: 5x5 칠하기 2^25가지를 전부 봄
+    n=5; tot=0; ix={c:k for k,c in enumerate(s.inner)}
+    for base in range(0,1<<25,1<<22):
+        x=np.arange(base,base+(1<<22),dtype=np.uint32)
+        for i,k in clue.items():
+            me=(x>>ix[i])&1; d=np.zeros(len(x),np.uint8)
+            for j in s.nb[i]: d+=((me^((x>>ix[j])&1)) if j in ix else me).astype(np.uint8)
+            x=x[d==k]
+        for v in x:
+            g=[0]*s.N
+            for c,k in ix.items(): g[c]=int(v>>k)&1
+            if any(g) and s.conn(g,0) and s.conn(g,1) and all(not(g[a]==g[d]!=g[b]==g[c]) for a,b,c,d in s.sq): tot+=1
+    return tot
+def show(s,clue,g=None):
+    m=s.m; out=[]
+    for r in range(1,m):
+        out.append("+"+"+".join(("--" if g and g[(r-1)*m+c]!=g[r*m+c] else "  ") for c in range(1,m-1))+"+")
+        if r<m-1: out.append("".join(("|" if g and g[r*m+c-1]!=g[r*m+c] else " ")+(f"{clue.get(r*m+c,' ')} " if c<m-1 else "") for c in range(1,m)))
+    return "\n".join(out)
+if __name__=="__main__":
+    rng=random.Random(int(sys.argv[1]))
+    def rep(name,ts,cl,uniq): print(f"{name}: {len(ts)}판 서로다름 {uniq} | 시간 중앙 {st.median(ts)*1000:.0f}ms 최대 {max(ts)*1000:.0f}ms | 힌트 {min(cl)}~{max(cl)}",flush=True)
+    for n,bh,bw,cnt in ((6,2,3,200),(9,3,3,30)):
+        P=sudoku_units(n,bh,bw); ts=[];cl=[];seen=set();bad=0
+        for k in range(cnt):
+            t=time.perf_counter(); g,sol=sud_make(n,bh,bw,rng,P); ts.append(time.perf_counter()-t); cl.append(sum(v>0 for v in g)); seen.add(tuple(g))
+            assert all(sol[i]!=sol[p] for i in range(n*n) for p in P[i])
+            if n==6 and k<100: bad+=sud_naive(g[:],n,P)!=1
+        rep(f"숫자 {n}x{n}",ts,cl,len(seen)); 
+        if n==6: print("  검산(다른 풀이 100판) 답이 하나가 아닌 판:",bad); ex=g
+    print("\n".join(" ".join(str(v or '.') for v in ex[r*6:r*6+6]) for r in range(0)) )
+    for n,cnt in ((5,100),(6,60),(7,30)):
+        s=Slither(n); ts=[];cl=[];seen=set();tr=[];bad=0
+        for k in range(cnt):
+            t=time.perf_counter(); clue,g,tries=s.make(rng); ts.append(time.perf_counter()-t); cl.append(len(clue)); seen.add(tuple(sorted(clue.items()))); tr.append(tries)
+            if n==5 and k<20: bad+=brute5(s,clue)!=1
+        rep(f"울타리 {n}x{n}",ts,cl,len(seen)); print("  모양 다시 뽑은 횟수 최대",max(tr))
+        if n==5: print("  검산(33,554,432가지 전수, 20판) 답이 하나가 아닌 판:",bad)
+        if n==6: print(show(s,clue)); print(show(s,clue,g))

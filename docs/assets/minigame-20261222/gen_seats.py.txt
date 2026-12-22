@@ -1,0 +1,57 @@
+import random,time,statistics as st,itertools
+rng=random.Random(4)
+def place(n):
+    while True:
+        p=list(range(n)); rng.shuffle(p)
+        if all(abs(p[i]-p[i+1])>1 for i in range(n-1)): return p
+def regions(n,p):
+    R=[[-1]*n for _ in range(n)]; 
+    for r,c in enumerate(p): R[r][c]=r
+    w=[rng.random()**2+.05 for _ in range(n)]; left=n*n-n
+    while left:
+        F=[(r,c,R[a][b]) for r in range(n) for c in range(n) if R[r][c]<0 for a,b in ((r+1,c),(r-1,c),(r,c+1),(r,c-1)) if 0<=a<n and 0<=b<n and R[a][b]>=0]
+        r,c,k=rng.choices(F,[w[f[2]] for f in F])[0]; R[r][c]=k; left-=1
+    return R
+def sols(n,R,lim=2):
+    out=[]
+    def go(r,cols,regs,cur):
+        if len(out)>=lim: return
+        if r==n: out.append(tuple(cur)); return
+        for c in range(n):
+            if not cols>>c&1 and not regs>>R[r][c]&1 and (not cur or abs(cur[-1]-c)>1): go(r+1,cols|1<<c,regs|1<<R[r][c],cur+[c])
+    go(0,0,0,[]); return out
+def connected(n,R,k):
+    S={(r,c) for r in range(n) for c in range(n) if R[r][c]==k}
+    if not S: return False
+    a=next(iter(S)); seen={a}; q=[a]
+    while q:
+        r,c=q.pop()
+        for x in ((r+1,c),(r-1,c),(r,c+1),(r,c-1)):
+            if x in S and x not in seen: seen.add(x); q.append(x)
+    return len(seen)==len(S)
+def make(n,low=2):
+    tries=0
+    while True:
+        tries+=1; p=place(n); R=regions(n,p)
+        for _ in range(60):   # 다른 답이 있으면 그 답의 칸을 옆 구역에 넘겨 없앤다
+            o=[s for s in sols(n,R) if s!=tuple(p)]
+            if not o:
+                if min(sum(x.count(k) for x in R) for k in range(n))<low: break
+                return p,R,tries
+            cand=[(r,c,R[a][b]) for r,c in enumerate(o[0]) if c!=p[r] for a,b in ((r+1,c),(r-1,c),(r,c+1),(r,c-1)) if 0<=a<n and 0<=b<n and R[a][b]!=R[r][c]]
+            rng.shuffle(cand); done=False
+            for r,c,k in cand:
+                old=R[r][c]; R[r][c]=k
+                if connected(n,R,old): done=True; break
+                R[r][c]=old
+            if not done: break
+def brute(n,R):  # 따로 짠 검산: 줄 배치 순열 전수
+    return sum(1 for p in itertools.permutations(range(n)) if all(abs(p[i]-p[i+1])>1 for i in range(n-1)) and len({R[r][p[r]] for r in range(n)})==n)
+if __name__=="__main__":
+    for n,c in ((6,200),(7,200),(8,200),(9,60)):
+        ts=[];seen=set();bad=0;tr=[]
+        for i in range(c):
+            t=time.perf_counter(); p,R,k=make(n); ts.append(time.perf_counter()-t); seen.add(str(R)); tr.append(k)
+            if n<=7 and i<60: bad+=brute(n,R)!=1
+            assert all(connected(n,R,j) for j in range(n))
+        print(f"{n}x{n} {c}판 서로다름 {len(seen)} 중앙 {st.median(ts)*1000:.0f}ms 최대 {max(ts)*1000:.0f}ms 다시뽑기최대 {max(tr)}",f"검산 어긋남 {bad}/60" if n<=7 else "",flush=True)
