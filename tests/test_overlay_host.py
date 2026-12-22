@@ -14,7 +14,8 @@ from mabinogi_addon.ui import overlay_host
 from mabinogi_addon.ui.overlay_host import LockFollows, LockStore, PosStore, Slot, View, decide, host
 
 UI = Path(__file__).resolve().parents[1] / "src" / "mabinogi_addon" / "ui"
-PX = Path(__file__).resolve().parent / "data" / "overlay_host_px"
+# 렌더 기준 그림은 늘 tests/render_px/<이름>/ — tests/data는 게임 스크린샷만(여러 테스트가 통째로 훑어 판독해 본다, QA 12-22)
+PX = Path(__file__).resolve().parent / "render_px" / "overlay_host"
 
 
 @pytest.fixture(autouse=True)
@@ -368,3 +369,9 @@ def test_registered_windows_shown_only_by_host(name):
             label = target.attr if isinstance(target, ast.Attribute) else getattr(target, "id", "")
             assert label not in REGISTERED and not (label == "self" and name == "cooldown_list_overlay.py"), \
                 f"{name}:{node.lineno} 등록한 창의 {node.func.attr}()는 부품만 부른다"
+
+
+def test_render_references_stay_out_of_screenshot_folder():
+    data = Path(__file__).resolve().parent / "data"
+    assert len(list(PX.glob("*.png"))) == 8
+    assert not [p for p in data.rglob("*_px") if p.is_dir()]
