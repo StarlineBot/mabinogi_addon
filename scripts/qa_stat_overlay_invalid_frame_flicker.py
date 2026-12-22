@@ -49,7 +49,6 @@ def runtime(monkeypatch, tmp_path):
     monkeypatch.setattr(tab, "_grab_rect", capture)
     monkeypatch.setattr(tab, "_show_preview", lambda *a: None)
     monkeypatch.setattr(tab, "_play_alert_sound", lambda: pytest.fail("unexpected sound"))
-    tab._ensure_overlays()
     trace = VisibilityTrace()
     for overlay in tab._overlays.values():
         overlay.installEventFilter(trace)

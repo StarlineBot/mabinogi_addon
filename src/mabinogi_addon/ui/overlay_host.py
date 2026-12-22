@@ -40,6 +40,7 @@ class View:
     own_front_shows: bool = False  # 슬롯 옵션: 우리 앱이 앞일 때도 잠긴 내용 표시(보스 체력바 — 구역이 보이는 동안)
     dragging: bool = False
     gate_open: bool = True      # 보스바 게이트(없으면 늘 열림)
+    unlocked_sample: bool = True  # 탭에서 풀면 내용이 없어도 견본(False = 풀려 있어도 잠김과 같은 규칙, 끄는 중만 유지)
     preview: bool = False       # 사용자가 누른 '알림 미리보기'가 아직 떠 있을 시간
 
 
@@ -57,10 +58,12 @@ def decide(v: View) -> bool:
         return False
     if v.preview:                                                # 알림 미리보기 — 게임이 뒤거나 기능이 꺼져 있어도
         return True
-    if not v.locked:                                             # 5 탭에서 풀림 = 견본
-        return v.dragging or (v.active and (v.game_front or v.own_front))
+    if not v.locked and v.dragging:                              # 끄는 중엔 유지
+        return True
+    if not v.locked and v.unlocked_sample:                       # 5 탭에서 풀림 = 견본
+        return v.active and (v.game_front or v.own_front)
     return (v.active and v.content and v.gate_open               # 6 잠김 = 실제 내용
-            and (v.game_front or v.own_front and v.own_front_shows))
+            and (v.game_front or v.own_front and v.own_front_shows))   #   (견본 없는 창은 풀려 있어도 여기로)
 
 
 def shows_unlocked(v: View) -> bool:
@@ -110,6 +113,8 @@ class Slot:
     preview: Callable[[], bool] | None = None      # 알림 미리보기가 떠 있을 시간인가(버튼이 있는 창만)
     own_front: Callable[[], bool] | None = None    # 우리 앱이 앞일 때도 잠긴 내용 표시
     front: Callable[[], tuple] | None = None       # () → (게임 앞, 우리 앱 앞) — 없으면 부품 기본(main_window watcher)
+    unlocked_sample: bool = True                   # False: 잠금 기본값이 풀림인 창(생명바 등) — 풀려 있어도 자기 화면·게임에서 내용이 있을 때만
+    on_show: Callable[[Any], None] | None = None   # 뜬 직후 한 번(창 핸들이 있어야 하는 일)
     fill: Callable[[Any], None] | None = None      # 띄우기 직전 내용 넣기(창이 처음 만들어질 때도)
     edit_key: str | None = None                    # 화면 편집 한 줄로 묶음(쿨다운 목록·경고 = 'cooldown')
     resettable: bool = True                        # '체크한 창 기본 자리로' 대상인가(default_pos가 있을 때)
@@ -262,6 +267,7 @@ class OverlayHost:
             own_front=own,
             own_front_shows=bool(slot.own_front is not None and _safe(slot.own_front)),
             dragging=bool(widget is not None and widget.dragging),
+            unlocked_sample=slot.unlocked_sample,
             gate_open=True if slot.boss_gate is None else bool(_safe(slot.boss_gate, True)),
             preview=bool(slot.preview is not None and _safe(slot.preview)),
         )
@@ -298,6 +304,8 @@ class OverlayHost:
             if widget.locked:
                 from ..system.clickthrough import set_click_through
                 set_click_through(widget, True)  # 게임 조작 막지 않게(처음 뜰 때 창 핸들이 생김)
+            if slot.on_show is not None:
+                _safe(lambda: slot.on_show(widget))
 
     # ---- 자리 ----
     def _place_default(self, slot: Slot) -> None:
@@ -318,6 +326,18 @@ class OverlayHost:
         slot = self._slots.get(key)
         if slot is not None and not slot._saved and slot._widget is not None and not slot._widget.dragging:
             self._place_default(slot)
+
+    def reload_position(self, *keys: str) -> None:
+        """설정의 저장 자리를 다시 읽어 옮김(기본 배치 단추처럼 기능이 자리를 직접 저장한 뒤). 저장 자리가 없으면 다시 기본 자리를 따라감."""
+        for slot in [self._slots[k] for k in keys if k in self._slots]:
+            point = _safe(slot.pos.load, None) if slot.pos is not None else None
+            slot._saved = point is not None
+            if slot._widget is None:
+                continue
+            if point is not None:
+                slot._widget.move(point)
+            else:
+                self._place_default(slot)
 
     def forget_position(self, key: str) -> None:
         """저장 자리 없음으로(다음 반영 때 기본 자리) — '기본 자리로'와 테스트."""

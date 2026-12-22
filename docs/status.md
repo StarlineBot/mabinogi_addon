@@ -6821,3 +6821,11 @@
   - 바꾼 기존 테스트와 이유: 없앤 컨트롤러 함수 대신 메인 창 경로(`test_pause`·`test_debuff_boss_gate`·`test_overlay_window_visible`·`test_debuff_identity`·`test_game_restart_reset`) / `test_screen_edit` — 편집 체크가 버프 탭 버튼·저장 잠금을 안 건드림(A와 같은 규칙), 버튼 모양 유지 검사는 아직 안 옮긴 메모·알람·알바로. 경계 검사에 `buff_controller.py`·`main_window.py` 추가(메인 창은 편집기를 여는 곳이라 `screen_edit` 참조만 예외).
   - `screen_edit_targets.py` 손 줄 2개 삭제, 순서 그대로. 기준 그림 6장 추가(옮기기 전 코드로 그림). 새 테스트 `tests/test_overlay_group_b.py`.
   - 검사: 배포 검사 0.77.1 목록을 제한 시간만 늘려(이 컨테이너가 느림) 돌려 2483 통과·3 건너뜀·2 실패 — 둘 다 `test_party_buff_alert`의 5ms 속도 기준(`test_detect_once_is_fast` 5.06ms, `test_split_find_speed` 7.5ms), 이번에 안 바꾼 코드. 단독으로 다시 돌리면 앞의 것은 통과, 뒤의 것은 5.5ms로 실패. `scripts/qa_debuff_flicker.py` 14 통과. Windows 실행은 하지 않음. 정상 제한 시간의 배포 검사는 QA에서.
+- **오버레이 공용 관리 부품 2단계 C 개발(12-22 DEV, 0.77.1)** — 도르카·생명바 3개·단축바 조각 12개·스킬 쿨다운(세트별)의 보이기·잠금·자리·화면 편집을 `ui/overlay_host`로(명세 6절).
+  - 기준 화면: 2단계 A `boss_tab._register`(스킬 쿨다운의 표시 규칙은 보스 체력 바). 같게 할 것: 창은 그림만, 보이기·잠금·자리는 부품, 잠금은 설정값. 다르게 할 것과 이유: ① 도르카·생명바·단축바 조각은 `unlocked_sample=False` — 잠금 기본값이 풀림이라 풀려 있어도 게임·자기 화면에서 내용이 있을 때만(6-3의 1) ② 스킬 쿨다운은 `on_show`로 뜬 직후 한 번 게임 창 썸네일 연결(6-3의 5) ③ 개수가 바뀌는 창은 창마다 슬롯·편집은 한 줄, 스킬 쿨다운은 칸이 생기면 등록·없어지면 지움(6-3의 7) ④ '기본 자리로' 대상은 아님.
+  - 부품에 더한 것: `Slot.unlocked_sample`·`Slot.on_show`·`reload_position`(단축바 '기본 배치' 단추가 자리를 직접 저장한 뒤 다시 읽기). 진리표에 새 옵션 추가.
+  - 표(6-2)는 네 창 모두 옮기기 전과 같음. 바뀐 동작은 6-4의 4(저장 자리 없으면 게임 모니터, 한 모니터 좌표는 그대로)와 6-3에 적힌 두 가지: 끄는 중에는 앞 창이 바뀌어도 유지, 등록한 스킬이 없으면 화면 편집에 '스킬 쿨다운' 줄 없음.
+  - 저장: 잠금은 창의 `locked`가 아니라 설정값(6-5). 저장 자리가 없는 창은 숨은 동안 설정을 바꿔도 자리를 저장하지 않음(예전엔 그때 기본 모니터 자리가 굳었음) — 떠 있을 때 바꾸거나 끌어 놓으면 예전처럼 저장. 설정 형식 그대로.
+  - 바꾼 기존 테스트와 이유: 없앤 `_ensure_overlays` 호출 줄 삭제(창은 탭과 함께 만들어짐: `test_skillbar_groups`·`test_stat_shake`·`test_stat_visibility`·`qa_stat_overlay_invalid_frame_flicker`) / `test_screen_edit` 생명바 견본 — 탭 잠금 값 대신 편집 목록 체크 경로 / `test_dorcha_tracking` 종료 — 탭이 창을 놓으므로 종료 전에 잡아 둔 창으로 같은 단언 / 표 도우미 `overlay_rig` — 없앤 `_needs_refresh` 대신 `_show_row`. 그 밖의 단언은 그대로. 경계 검사에 네 파일 추가.
+  - `screen_edit_targets.py` 손 줄 4개 삭제, 순서 그대로. 기준 그림 13장 추가(옮기기 전 코드로 그림). 새 테스트 `tests/test_overlay_group_c.py` 23개.
+  - 옛 QA 스크립트 5개(`qa_stat_preview_transition`·`qa_dorcha_moved_ui`·`qa_dorcha_stale_game_roi`·`qa_dorcha_visible_seven`·`qa_autofind_mvp`)의 11건 실패는 옮기기 전 코드에서도 같은 11건(이번 변경과 무관).

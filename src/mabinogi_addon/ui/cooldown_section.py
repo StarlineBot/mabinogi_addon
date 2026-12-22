@@ -12,7 +12,7 @@ import logging
 import time
 import uuid
 
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QPoint, QTimer
 from PySide6.QtWidgets import (QComboBox, QGroupBox, QHBoxLayout, QLabel, QPushButton, QSpinBox, QVBoxLayout, QWidget)
 
 from .. import config
@@ -252,6 +252,7 @@ class CooldownSection(QGroupBox):
         self.status = hint_label("")
         v.addWidget(self.status)
         self._render_list()
+        self._sync_slots()
 
         self._timer = QTimer(self)
         self._timer.setInterval(200)  # 보이기·강조 끝(가벼움) — 캡처·판정은 공유 캡처 작업 스레드
@@ -393,6 +394,7 @@ class CooldownSection(QGroupBox):
         if cell is not None and cell.shape[:2] == (h, w):  # 등록 스냅샷에서 칸을 잘라 목록 아이콘으로(처음 '사용 가능'일 때 한 번 더)
             save_icon(slot["id"], cell.copy())
         self._save(slots=self.slots + [slot])
+        self._sync_slots()
         self._last.clear()
         self._render_list()
         keyless = page is None and kb is not None and kb != block  # 선택기는 읽었는데 칸이 키 없는 단축바
@@ -468,12 +470,13 @@ class CooldownSection(QGroupBox):
             ov.set_opacity(value)
 
     def _on_lock(self) -> None:
-        locked = not self._cfg["locked"]
-        self._save(locked=locked)
+        self._set_locked(not self._cfg["locked"])
+
+    def _set_locked(self, locked: bool) -> None:
+        self._save(locked=bool(locked))
         from .settings_layout import set_lock_text
+        self.lock_btn.setChecked(bool(locked))
         set_lock_text(self.lock_btn, locked)
-        for ov in self._overlays.values():
-            ov.set_locked(locked)
         self._show_row()
 
     # ---- 관측·표시 ------------------------------------------------------------------------------
@@ -496,9 +499,6 @@ class CooldownSection(QGroupBox):
         """1세트 오버레이(예전 한 개짜리와 같은 자리 — 테스트·호환)."""
         return self._overlays.get(1)
 
-    def _dragging(self) -> bool:
-        return any(ov.dragging for ov in self._overlays.values())
-
     def _set_of(self) -> dict[str, int]:
         return {s["id"]: s.get("set", 1) for s in self.slots}
 
@@ -506,16 +506,56 @@ class CooldownSection(QGroupBox):
         """칸이 있는 세트(칸 없는 세트는 오버레이를 띄우지 않는다)."""
         return sorted({s.get("set", 1) for s in self.slots})
 
-    def _display_active(self) -> bool:
-        """표시는 다른 오버레이 탭과 같은 규칙: 게임이 앞이거나, 우리 앱이 앞이고(구역이 보이거나·고정 해제 중이거나·끄는 중).
-        오버레이를 누르면 같은 프로세스인 우리 창이 앞이 된다 — 그때 숨기면 끌기가 끊기고 다음 클릭은 게임으로 통과했다."""
-        if self._game_active():
-            return True
+    # ---- 공용 부품(docs/overlay-host-spec.md 2단계 C) — 표시 규칙은 보스 체력 바와 같음:
+    # 게임이 앞이거나, 우리 앱이 앞이고(구역이 보이거나·고정 해제 중이거나·끄는 중). 오버레이를 누르면 같은 프로세스인 우리 창이 앞이 된다.
+    @staticmethod
+    def _slot_key(set_no: int) -> str:
+        return f"skill_cooldown_{set_no}"
+
+    def _front(self) -> tuple:
         try:
-            self_active = bool(self._watcher.is_self_active())
+            own = bool(self._watcher.is_self_active())
         except Exception:  # noqa: BLE001
-            self_active = False
-        return self_active and (self.isVisible() or not self._cfg["locked"] or self._dragging())
+            own = False
+        return self._game_active(), own
+
+    def _display_active(self) -> bool:
+        """표시가 이어지는 중인가 — 끝나면 줄을 비운다."""
+        game, own = self._front()
+        return game or own and (self.isVisible() or not self._cfg["locked"] or any(o.dragging for o in self._overlays.values()))
+
+    def _sync_slots(self) -> None:
+        """칸이 있는 세트마다 창 하나 — 칸이 생기면 등록, 없어지면 지움(자리 설정은 남음)."""
+        from .overlay_host import host
+        sets = [] if self._shutting_down else self._sets()
+        for n in [n for n in self._overlays if n not in sets]:
+            ov = self._overlays.pop(n)
+            slot = host().slot(self._slot_key(n))
+            if slot is not None and slot.widget is ov:
+                host().release(slot.key)
+        for n in sets:
+            if n not in self._overlays:
+                self._register_set(n)
+
+    def _register_set(self, n: int) -> None:
+        from .cooldown_overlay import CooldownOverlay
+        from .overlay_host import COMBAT, LockStore, PosStore, Slot, host
+        ov = self._overlays[n] = CooldownOverlay(self._cfg["scale"], n)
+        ov.set_opacity(self._cfg["opacity"])
+
+        def load():
+            pos = (self._cfg.get("positions") or {}).get(n)
+            return QPoint(pos["x"], pos["y"]) if pos else None
+
+        host().register(Slot(
+            self._slot_key(n), "스킬 쿨다운", COMBAT, overlay=ov, edit_key="skill_cooldown",
+            lock=LockStore(lambda: self._cfg["locked"], self._set_locked),
+            pos=PosStore(load, lambda _point: self._save_position(n, ov)),
+            default_pos=lambda _ov: self._default_position(n), resettable=False,
+            allowed=lambda: not self._shutting_down, used=lambda: self._cfg["enabled"],
+            active=lambda: not self._paused, content=lambda: bool(ov.items()),
+            own_front=self.isVisible, front=self._front, on_show=self._attach_game,
+            edit_enabled=lambda: self._cfg["enabled"] and bool(self.slots)))
 
     def _tick(self) -> None:
         from .skillbar_capture import shared
@@ -528,8 +568,7 @@ class CooldownSection(QGroupBox):
             if (self.row.row or self._last) and not (self._enabled() and self._display_active()):
                 self.row.reset()  # 표시도 끝날 때만 줄을 비운다(우리 창이 잠깐 앞이면 그대로 둠)
                 self._last.clear()
-            if self._needs_refresh():
-                self._show_row()
+            self._show_row()
             return
         slots = [dict(s) for s in self.slots]
         selectors = ([s["page_rect"] for s in slots if s.get("page_rect")]
@@ -543,10 +582,8 @@ class CooldownSection(QGroupBox):
         need_icon = frozenset(s["id"] for s in slots if not s.get("icon_ok"))
         capture.set_request("cooldown", (x0, y0, x1 - x0, y1 - y0), OBSERVE_INTERVAL,
                             lambda frame: observe(frame, (x0, y0), slots, last, crops, need_icon))
-        if self.row.expire(time.monotonic()):
-            self._show_row()
-        elif self._needs_refresh():
-            self._show_row()
+        self.row.expire(time.monotonic())
+        self._show_row()
         since = self.__dict__.get("_page_since", {})
         flagged = self.__dict__.setdefault("_page_flagged", set())
         due = {sid for sid, t0 in since.items() if time.monotonic() - t0 >= PAGE_WARN_SECONDS}
@@ -579,44 +616,6 @@ class CooldownSection(QGroupBox):
         if sound and self._cfg["sound"]:
             self._play()
 
-    def _should_show(self, set_no: int | None = None) -> bool:
-        """그 세트(없으면 아무 세트나)를 띄울지 — 표시 조건은 세트마다 같다. 칸 없는 세트는 띄우지 않는다."""
-        from . import screen_edit
-        if screen_edit.sample(self._cfg["locked"]) and self._cfg["enabled"] and self.slots and not self._shutting_down:
-            return (set_no is None or set_no in self._sets())  # 화면 편집 견본(일시정지·게임 앞 여부와 상관없이)
-        if not (self._enabled() and self._display_active()):
-            return False
-        sets = self._sets() if set_no is None else [set_no]
-        of = self._set_of()
-        for n in sets:
-            if n in self._sets() and (not self._cfg["locked"] or any(of.get(sid) == n for sid in self.row.row)):
-                return True
-        return False
-
-    def _needs_refresh(self) -> bool:
-        for n in range(1, MAX_SETS + 1):
-            ov = self._overlays.get(n)
-            want = self._should_show(n)
-            if (ov is None and want) or (ov is not None and ov.isVisible() != want):
-                return True
-        return False
-
-    def _ensure_overlay(self, set_no: int = 1):
-        ov = self._overlays.get(set_no)
-        if ov is None:
-            from .cooldown_overlay import CooldownOverlay
-            ov = CooldownOverlay(self._cfg["scale"], set_no)
-            ov.set_opacity(self._cfg["opacity"])
-            ov.set_locked(self._cfg["locked"])
-            pos = self._cfg.get("positions", {}).get(set_no)
-            if pos:
-                ov.move(pos["x"], pos["y"])
-            else:
-                self._default_position(ov, set_no)
-            ov.moved.connect(lambda n=set_no, o=ov: self._save_position(n, o))
-            self._overlays[set_no] = ov
-        return ov
-
     def _save_position(self, set_no: int, ov) -> None:
         positions = dict(self._cfg.get("positions") or {})
         positions[set_no] = {"x": ov.x(), "y": ov.y()}
@@ -624,29 +623,22 @@ class CooldownSection(QGroupBox):
         config.save_cooldown({"setPos": {str(n): p for n, p in positions.items() if p}})
 
     @staticmethod
-    def _default_position(ov, set_no: int = 1) -> None:
-        """처음 위치: 화면 가운데 아래쪽, 세트마다 조금씩 아래로 — 화면 좌표로 저장(10.1)."""
-        from PySide6.QtGui import QGuiApplication
-        screen = QGuiApplication.primaryScreen()
-        if screen is not None:
-            g = screen.geometry()
-            ov.move(g.x() + g.width() // 2 - 60, g.y() + int(g.height() * 0.62) + (set_no - 1) * 70)
+    def _default_position(set_no: int = 1) -> QPoint | None:
+        """처음 위치: 게임 화면 가운데 아래쪽, 세트마다 조금씩 아래로 — 화면 좌표로 저장(10.1)."""
+        from .overlay_host import host
+        g = host().game_area(full=True)
+        return None if g is None else QPoint(g.x() + g.width() // 2 - 60, g.y() + int(g.height() * 0.62) + (set_no - 1) * 70)
 
     def _show_row(self, pixmaps=None) -> None:
+        """세트마다 줄 내용을 넣고 공용 부품에 다시 판단시킨다."""
+        from .overlay_host import host
+        self._sync_slots()
         of = self._set_of()
         sources = {s["id"]: s["rect"] for s in self.slots}
-        for n in range(1, MAX_SETS + 1):
-            if not self._should_show(n):
-                ov = self._overlays.get(n)
-                if ov is not None:
-                    ov.hide()
-                continue
-            ov = self._ensure_overlay(n)
+        for n, ov in self._overlays.items():
             ov.set_sources({sid: r for sid, r in sources.items() if of.get(sid) == n})
             ov.set_items([(sid, sid in self.row.until) for sid in self.row.row if of.get(sid) == n], pixmaps)
-            if not ov.isVisible():
-                ov.show()
-                self._attach_game(ov)
+        host().refresh(*map(self._slot_key, self._overlays))
 
     def _attach_game(self, ov) -> None:
         try:
@@ -677,5 +669,4 @@ class CooldownSection(QGroupBox):
         self._timer.stop()
         from .skillbar_capture import shared
         shared().clear("cooldown")
-        for ov in self._overlays.values():
-            ov.close()
+        self._sync_slots()

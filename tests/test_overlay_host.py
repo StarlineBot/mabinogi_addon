@@ -56,6 +56,13 @@ ROWS = [
     ("권한 없음", dict(content=True, game_front=True, allowed=False), False),
     ("편집에서 풂·권한 없음", dict(editing=True, edit_unlocked=True, allowed=False), False),
     ("종료 중", dict(content=True, game_front=True, shutting_down=True), False),
+    # 견본 없는 창(생명바·단축바 조각·도르카): 풀려 있어도 게임·자기 화면에서 내용이 있을 때만
+    ("견본 없는 창·풀림·내용 없음", dict(locked=False, unlocked_sample=False, game_front=True), False),
+    ("견본 없는 창·풀림·내용 있음", dict(locked=False, unlocked_sample=False, content=True, game_front=True), True),
+    ("견본 없는 창·풀림·딴 탭", dict(locked=False, unlocked_sample=False, content=True, own_front=True), False),
+    ("견본 없는 창·풀림·자기 탭", dict(locked=False, unlocked_sample=False, content=True, own_front=True, own_front_shows=True), True),
+    ("견본 없는 창·끄는 중", dict(locked=False, unlocked_sample=False, dragging=True, own_front=True), True),
+    ("견본 없는 창·편집에서 풂", dict(unlocked_sample=False, editing=True, edit_unlocked=True), True),
 ]
 
 
@@ -78,10 +85,12 @@ def test_decide_rules_hold_for_every_combination():
             assert not got
         elif v.preview:
             assert got
-        elif v.locked:
+        elif not v.locked and v.dragging:
+            assert got
+        elif v.locked or not v.unlocked_sample:
             assert got == (v.active and v.content and v.gate_open and (v.game_front or v.own_front and v.own_front_shows))
         else:
-            assert got == (v.dragging or v.active and (v.game_front or v.own_front))
+            assert got == (v.active and (v.game_front or v.own_front))
 
 
 # ---- 부품 ----------------------------------------------------------------------------------------
@@ -391,6 +400,47 @@ def test_group_b_list_render_same_as_before(name, label, scale, content, locked)
     ov.close()
 
 
+def _group_c_window(name):
+    from PySide6.QtGui import QColor, QPixmap
+
+    def pix(*rgb):
+        pm = QPixmap(40, 40)
+        pm.fill(QColor(*rgb))
+        return pm
+    if name == "dorcha":
+        from mabinogi_addon.ui.dorcha_overlay import DorchaOverlay
+        ov = DorchaOverlay(1.5)
+        ov.set_elements(True, True)
+        ov.set_value(7)
+        ov.set_percent(42)
+    elif name.startswith("stat_"):
+        from mabinogi_addon.ui.stat_overlay import StatBarOverlay
+        ov = StatBarOverlay(name[5:], scale=1.0)
+        ov.set_align("center")
+        ov.set_value(.47)
+    elif name == "chunk":
+        from mabinogi_addon.ui.skillbar_mirror import ChunkOverlay, group_defs
+        ov = ChunkOverlay(group_defs()[0], scale=1.0)
+        ov.set_cells([pix(200, 80, 40), None, pix(40, 80, 200), pix(40, 160, 80)])
+        ov.set_hidden([True, True, False, True])
+    else:
+        from mabinogi_addon.ui.cooldown_overlay import CooldownOverlay
+        ov = CooldownOverlay(100, 2 if name == "skillcd" else 1)
+        if name == "skillcd":
+            ov.set_items([("a", False), ("b", True)], {"a": pix(200, 80, 40), "b": pix(40, 80, 200)})
+    return ov
+
+
+@pytest.mark.parametrize("name,locked", [(n, k) for n in ("dorcha", "stat_hp", "stat_mp", "stat_sta", "chunk", "skillcd")
+                                         for k in (True, False)] + [("skillcd_empty", False)])
+def test_group_c_render_same_as_before(name, locked):
+    """2단계 C: 도르카·생명바 3개·단축바 조각·스킬 쿨다운(빈 견본 포함)."""
+    ov = _group_c_window(name)
+    ov.set_locked(locked)
+    _same(ov, f"{name}_{locked}")
+    ov.close()
+
+
 @pytest.mark.parametrize("locked", [True, False])
 def test_upcoming_list_render_same_as_before(locked):
     from mabinogi_addon.ui.upcoming_overlay import UpcomingPatternsOverlay
@@ -403,7 +453,8 @@ def test_upcoming_list_render_same_as_before(locked):
 
 # ---- 경계 강제(AST, 옮긴 창) --------------------------------------------------------------------
 BOUNDARY = ("boss_bar_section.py", "debuff_cooldown.py", "cooldown_list_overlay.py",
-            "boss_tab.py", "halo_capture_section.py", "buff_controller.py", "main_window.py")
+            "boss_tab.py", "halo_capture_section.py", "buff_controller.py", "main_window.py",
+            "dorcha_tab.py", "stat_bars_tab.py", "skillbar_tab.py", "cooldown_section.py")
 REGISTERED = {"buff_overlay", "debuff_overlay", "_overlay", "_list", "_warning", "_countdown", "_upcoming", "ov", "overlay"}
 
 
@@ -427,5 +478,5 @@ def test_registered_windows_shown_only_by_host(name):
 
 def test_render_references_stay_out_of_screenshot_folder():
     data = Path(__file__).resolve().parent / "data"
-    assert len(list(PX.glob("*.png"))) == 22
+    assert len(list(PX.glob("*.png"))) == 35
     assert not [p for p in data.rglob("*_px") if p.is_dir()]

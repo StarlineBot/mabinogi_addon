@@ -2,7 +2,7 @@
 
 잠금 버튼은 모두 checked == 잠김. 풀기/잠그기는 그 버튼을 눌러(click) 탭 처리기를 그대로 탄다(저장 경로도 같음).
 공용 부품(overlay_host)에 등록한 창(보스 체력 바·패턴 경고·다음 패턴·헤일로·쿨다운 추적)은 손 줄 없이 등록부에서 가져온다 — 편집 풀기는 부품의
-별도 상태(탭 잠금 값·버튼을 건드리지 않음). 나머지 창은 2단계 묶음 C~D에서 옮긴다(docs/overlay-host-spec.md).
+별도 상태(탭 잠금 값·버튼을 건드리지 않음). 나머지 창은 2단계 묶음 D에서 옮긴다(docs/overlay-host-spec.md).
 기본 자리로는 1부(가운데 알림 정리) 기본 자리가 있는 창만 — 보스 체력 바 → 패턴 경고 → 헤일로 → 파티원 빠짐 → 쿨다운 추적.
 """
 
@@ -62,18 +62,10 @@ def build(mw) -> list[Target]:
     # 파티원 빠짐은 1-3(12-19)부터 게임 파티창 그 줄에 붙어 다님 — 목록에 없음(명세 1-3)
     add_hosted("cooldown")
 
-    dorcha = mw.dorcha_tab
-    add("dorcha", "도르카", COMBAT, lambda: dorcha.enable.isChecked(),
-        _button(dorcha.lock_chk, after=lambda _on: dorcha._sync_overlay()))
-    stat = mw.stat_bars_tab
-    add("stat_bars", "생명·마나·스태미나 바", COMBAT, stat.any_shown,
-        _button(stat.lock_btn, after=lambda _on: stat._apply_visibility()))
-    skillbar = mw.skillbar_tab
-    add("skillbar", "단축바 조각", COMBAT, lambda: setup_state.enabled("skillbar"),
-        _button(skillbar.lock_all_btn, after=lambda _on: skillbar._apply_visibility()))
-    skill_cd = skillbar.cooldown
-    add("skill_cooldown", "스킬 쿨다운", COMBAT, lambda: skill_cd._cfg["enabled"] and bool(skill_cd.slots),
-        _button(skill_cd.lock_btn, after=lambda _on: skill_cd._show_row()))
+    add_hosted("dorcha")
+    add_hosted("stat_bars")
+    add_hosted("skillbar")
+    add_hosted("skill_cooldown")   # 등록한 스킬이 없으면 창도 줄도 없음
 
     # ---- 편의 기능 ----
     add("memo", "메모", CONVENIENCE, lambda: setup_state.enabled("memo"),
