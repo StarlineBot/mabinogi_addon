@@ -44,7 +44,7 @@ def test_stat_display_preview_removed_and_settings_never_start_output(window):
     assert not hasattr(tab, "_preview_bars") and not hasattr(tab, "display_preview")
     tab.scale_spin.setValue(100)
     tab.align_combo.setCurrentIndex(2)
-    assert tab._overlays == {}  # Inspecting settings never starts capture/output windows.
+    assert not any(ov.isVisible() for ov in tab._overlays.values())  # 창은 탭과 함께 만들어져 숨어 있음
 
 
 def test_shared_boss_registration_status_updates_without_polling(window, monkeypatch):
