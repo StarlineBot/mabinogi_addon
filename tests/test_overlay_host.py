@@ -201,13 +201,48 @@ def test_shutdown_saves_edit_lock_for_boss_bar(window, monkeypatch):
     assert bar._overlay.locked and bar.lock_btn.isChecked() and config.load_boss_bar_overlay()["locked"]
 
 
+class _Screen:
+    """QScreen 대신: 논리 자리·크기와 배율(Qt6 Windows처럼 시작점은 물리 그대로, 크기만 나눔)."""
+
+    def __init__(self, x, y, w, h, dpr=1.0):
+        self._g, self._dpr = QRect(x, y, w, h), dpr
+
+    def geometry(self):
+        return QRect(self._g)
+
+    availableGeometry = geometry
+
+    def devicePixelRatio(self):
+        return self._dpr
+
+
+def game_on(monkeypatch, w, rect, screens):
+    """게임 창이 rect(물리)에 있고 모니터가 screens인 것으로."""
+    from mabinogi_addon.ui import dpi
+    real = dpi.window_logical
+    monkeypatch.setattr(w._watcher, "game_window_rect", lambda: rect, raising=False)
+    monkeypatch.setattr(dpi, "window_logical", lambda r, _=None: real(r, screens))
+
+
+def test_game_window_maps_to_its_monitor_with_mixed_scaling():
+    """주 150%(2560×1440) + 오른쪽 보조 100% + 왼쪽 보조 125%: 시작점에는 배율을 곱하지 않는다."""
+    from mabinogi_addon.ui.dpi import window_logical
+    main, right, left = _Screen(0, 0, 1707, 960, 1.5), _Screen(2560, 0, 1920, 1080), _Screen(-2560, 0, 2048, 1152, 1.25)
+    screens = [main, right, left]
+    assert window_logical((0, 0, 2560, 1440), screens) == (main, QRect(0, 0, 1707, 960))
+    assert window_logical((2660, 90, 3860, 990), screens) == (right, QRect(2660, 90, 1200, 900))
+    assert window_logical((-2435, 125, -935, 1125), screens) == (left, QRect(-2460, 100, 1200, 800))
+    assert window_logical((9000, 0, 9100, 100), screens) == (None, None)
+
+
 def test_reset_on_secondary_game_monitor_keeps_all_six_windows_there(window, monkeypatch):
     """고칠 것 1: 게임이 보조 모니터(왼쪽 -1920)면 '체크한 창 기본 자리로' 뒤 여섯 창 모두 그 모니터 안(예전엔 넷이 기본 모니터로)."""
     w, app = window
     set_creator(monkeypatch, w)
     lock_all(w)
     left = QRect(-1920, 0, 1920, 1080)
-    monkeypatch.setattr(host(), "game_area", lambda full=False: left)
+    game_on(monkeypatch, w, (-1800, 100, -200, 1000), [_Screen(0, 0, 1707, 960, 1.5), _Screen(-1920, 0, 1920, 1080)])
+    assert host().game_area() == left   # game_area를 바꿔치기하지 않고 실제 길로(게임 창 물리 좌표 → 모니터)
     boss, halo, cd = w.boss_tab, w.boss_tab.halo_capture, w.debuff_tab.cooldown
     ed = start(w, app)
     try:

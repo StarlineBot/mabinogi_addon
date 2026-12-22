@@ -2798,22 +2798,19 @@ class MainWindow(QMainWindow):
         from .overlay_host import host as overlay_host
         overlay_host().shutdown()
 
-    def _game_screen(self):
-        from PySide6.QtCore import QRect
-        from PySide6.QtGui import QGuiApplication
+    def _game_window(self):
+        """(게임이 있는 QScreen, 게임 창 논리 QRect). 게임이 없으면 (None, None)."""
+        from .dpi import window_logical
         try:
-            rects = self._watcher.visible_game_rects() or []  # 물리 px (l, t, r, b)
+            rect = self._watcher.game_window_rect()   # 물리 px, 어느 모니터든(가려졌어도)
         except Exception:  # noqa: BLE001
-            rects = []
-        if rects:
-            l, t, r, b = rects[0][:4]
-            cx, cy = (l + r) // 2, (t + b) // 2
-            for screen in QGuiApplication.screens():
-                g, dpr = screen.geometry(), screen.devicePixelRatio()
-                if QRect(round(g.x() * dpr), round(g.y() * dpr), round(g.width() * dpr),
-                         round(g.height() * dpr)).contains(cx, cy):
-                    return screen
-        return QGuiApplication.primaryScreen()
+            rect = None
+        return window_logical(rect) if rect else (None, None)
+
+    def _game_screen(self):
+        """게임 창이 있는 모니터(모르면 기본 모니터)."""
+        from PySide6.QtGui import QGuiApplication
+        return self._game_window()[0] or QGuiApplication.primaryScreen()
 
     def _set_paused(self, paused: bool, *, quiet: bool = False) -> None:
         """사냥용 오버레이(버프·디버프·커스텀)를 끄거나(True) 다시 켠다(False).

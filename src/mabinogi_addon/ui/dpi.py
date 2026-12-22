@@ -39,3 +39,27 @@ def to_physical(region: dict) -> tuple[int, int, int, int]:
         round(region["w"] * s),
         round(region["h"] * s),
     )
+
+
+# ---- 어느 모니터든(보조 모니터 포함) ----
+# Qt6(Windows)의 모니터 논리좌표는 **시작점은 물리 그대로, 크기만 배율로 나눈 값**이다
+# (2560 폭 주 모니터 150% → (0,0,1707,…), 그 오른쪽 보조 → 시작점 2560). 시작점에까지 배율을 곱하면 틀린다.
+def screen_at_physical(x: int, y: int, screens=None):
+    """그 물리 점이 있는 QScreen(없으면 None)."""
+    for screen in QGuiApplication.screens() if screens is None else screens:
+        g, s = screen.geometry(), screen.devicePixelRatio() or 1.0
+        if 0 <= x - g.x() < round(g.width() * s) and 0 <= y - g.y() < round(g.height() * s):
+            return screen
+    return None
+
+
+def window_logical(rect, screens=None):
+    """물리 창 영역 (l, t, r, b) → (그 창 가운데가 있는 QScreen, 논리 QRect). 모니터 밖이면 (None, None)."""
+    from PySide6.QtCore import QRect
+    left, top, right, bottom = rect[:4]
+    screen = screen_at_physical((left + right) // 2, (top + bottom) // 2, screens)
+    if screen is None:
+        return None, None
+    g, s = screen.geometry(), screen.devicePixelRatio() or 1.0
+    return screen, QRect(g.x() + round((left - g.x()) / s), g.y() + round((top - g.y()) / s),
+                         round((right - left) / s), round((bottom - top) / s))

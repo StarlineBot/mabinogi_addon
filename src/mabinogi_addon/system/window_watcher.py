@@ -128,6 +128,10 @@ class WindowWatcher(ABC):
         """게임 창 중 다른 창에 안 가려진 부분(주 화면 물리 px (l, t, r, b)). 모르면 None — 펫 '게임 화면 피하기'용."""
         return None
 
+    def game_window_rect(self) -> tuple | None:
+        """게임 창 전체 영역(물리 px (l, t, r, b), 어느 모니터든). 없으면 None — '게임이 있는 모니터'·게임 위 덮기용."""
+        return None
+
 
 class AlwaysActiveWatcher(WindowWatcher):
     """맥/리눅스 개발용 — 게임이 항상 활성인 것으로 취급."""
@@ -269,6 +273,10 @@ class WindowsWatcher(WindowWatcher):
     def visible_game_rects(self) -> list[tuple] | None:
         from .game_visibility import visible_game_rects
         return visible_game_rects(self._game_exe, self._titles, self._own_pid)
+
+    def game_window_rect(self) -> tuple | None:
+        from .game_visibility import game_window_rect
+        return game_window_rect(self._game_exe, self._titles, self._own_pid)
 
 
 def create_window_watcher(
