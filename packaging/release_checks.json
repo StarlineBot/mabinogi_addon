@@ -411,7 +411,7 @@
         "tests/test_overlay_capture.py",
         "tests/test_screen_edit.py"
       ],
-      "reason": "QuestPicture(완료 그림 3초 항상 위 창)를 판독 캡처 제외 목록에 + FollowerWindow(베르타 부화 뒤 바닥에서 기다리는 그림) · 화면 편집 모드 2부(제작자 전용, 12-19) — 홈 옆 '화면 편집'·트레이 메뉴, 막·격자·패널로 오버레이 견본 한곳에서 옮기기, 편집 중 판독·알림 멈춤"
+      "reason": "QuestPicture(완료 그림 3초 항상 위 창)를 판독 캡처 제외 목록에 + FollowerWindow(베르타 부화 뒤 바닥에서 기다리는 그림) · 화면 편집 모드 2부(제작자 전용, 12-19) — 홈 옆 '화면 편집'·트레이 메뉴, 막·격자·패널로 오버레이 견본 한곳에서 옮기기, 편집 중 판독·알림 멈춤 · 오버레이 공용 관리 부품 1단계(docs/overlay-host-spec.md, 12-22) — 쿨다운 목록이 경고 창 상속을 끊어 캡처 제외 목록에 이름으로"
     },
     "tests/test_drag_steady.py": {
       "tests": [

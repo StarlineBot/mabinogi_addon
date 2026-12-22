@@ -23,6 +23,7 @@ OVERLAYS = frozenset({
     "CookingBarOverlay", "PetWindow",  # PetWindow: 화면을 돌아다니는 캐릭터 펫(캐릭터 명세 2절). 요리 게임 위 비율 바 — 요리창 자동 찾기가 자기 바를 게이지 위에서 다시 찍지 않게(QA 반려 11-20)
     "FollowerWindow",  # 펫 창 밖 바닥에 남은 따라다니는 그림(베르타 부화 뒤 끌기 — 클릭 통과)
     "QuestPicture",  # 퀘스트 완료 그림 3초(펫 명세 8-1절) — 게임 위 가운데에 떠도 판독이 그림을 읽지 않게
+    "CooldownListOverlay",  # 쿨다운 목록(12-22부터 경고 창 상속 없이 MovableOverlay 직접 — 이름으로 따로)
     "PartyMarkOverlay", "ReadyPillOverlay",  # 제자리 표시(1-3) — 파티창 빠짐 테두리·쿨다운 사용 가능 알약(판독이 읽지 않게)
     "GameNotice", "AlarmListOverlay",  # ② 게임 위 알림(BlackboxToast도 이 부모로 — is_overlay는 상속을 봄)·게임 위 알람 목록(알람 명세 0.48.0)
 })
