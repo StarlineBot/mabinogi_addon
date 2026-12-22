@@ -6854,3 +6854,4 @@
 
 - 12-22 QA: 오버레이 2단계 묶음 D(03df309bf, 제품 9c1b4b86f) 통과 — 배포 검사 0.77.1 정상 제한 2759 passed·3 skipped, 전체 테스트 6975 passed·469 skipped·1 error(splash tkinter, 무관). 표 변경은 6-4의 3(알람·FPS 풀림)과 FPS 측정 방식뿐, 바꾼 기존 시험 5파일 약화 없음, 사용자 오버레이 프리셋 40번 전환 뒤 창 2개(임시 시험, 지움). DEV에 전달. 2단계 A~D 모두 QA 통과. 후보 없음.
 - 12-22 사용자 결정 'QA 끝나면 3단계 시작할 수 있게' → 명세 `docs/overlay-host-spec.md` 7절(3단계 상세). main 03df309b에서 돌려 찾은 남은 구멍: 새 키를 등록해도 `screen_edit_targets.ORDER`에 없으면 편집 목록에서 빠짐, 등록 없이 `show()`해도 안 막힘(경계 테스트가 파일·변수 이름 목록), `Slot(overlay=클래스)`면 오류. 설정 키 통합은 하지 않기로(사용자 이득 없음·자리 잃을 위험).
+- 12-22 기획→DEV: 오버레이 공용 관리 부품 3단계 전송(DEV session_01SbFuD9LBQUw7gFTz2Mmv9g, 08:45 UTC) — 2단계 A~D QA 통과(main b0fde58f) 확인 뒤 바로 시작 요청. 명세 7절(브랜치 claude/bold-lovelace-2wazh6 1c674405). 후보 제외.
