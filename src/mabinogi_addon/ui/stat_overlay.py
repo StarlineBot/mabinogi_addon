@@ -52,8 +52,6 @@ class StatBarOverlay(MovableOverlay):
 
     def __init__(self, stat_id: str, scale: float = 1.5, parent: QWidget | None = None) -> None:
         super().__init__(parent)   # 공용 오버레이 틀(overlay_base) — 부모가 있으면(묶음 안) 일반 위젯
-        from . import overlay_capture
-        overlay_capture.watch(self)  # 0.37.1: 뜰 때마다 판독 캡처에서 빼기(이 창에만 필터)
         self._embedded = parent is not None
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)

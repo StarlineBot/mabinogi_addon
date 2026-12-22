@@ -18,6 +18,8 @@ from typing import Any, Callable
 
 from PySide6.QtCore import QPoint, QRect
 
+from .overlay_base import by_host
+
 COMBAT, CONVENIENCE = "전투 보조", "편의 기능"  # screen_edit 묶음 이름과 같음
 TICK_MS = 250
 
@@ -102,7 +104,7 @@ class Slot:
     key: str
     label: str
     group: str
-    overlay: Any                                   # 창 또는 창을 만드는 함수(처음 필요할 때 만듦)
+    overlay: Any                                   # 창, 또는 창 클래스·창을 만드는 함수(처음 필요할 때 만듦)
     lock: LockStore | LockFollows
     pos: PosStore | None = None
     default_pos: Callable[[Any], QPoint | None] | None = None   # (창) → 기본 자리(game_area 기준), 없으면 None
@@ -179,7 +181,7 @@ class OverlayHost:
         old = self._slots.pop(slot.key, None)
         if old is not None and old._widget is not None and old._widget is not slot.overlay:
             self._close(old)
-        if not callable(slot.overlay) or hasattr(slot.overlay, "show"):
+        if not callable(slot.overlay):     # 이미 만든 창. 함수·창 클래스면 처음 필요할 때 만듦
             self._adopt(slot, slot.overlay)
         self._slots[slot.key] = slot
         return slot
@@ -195,6 +197,10 @@ class OverlayHost:
 
     def slots(self) -> list[Slot]:
         return list(self._slots.values())
+
+    def visible_windows(self) -> list:
+        """지금 보이는 등록 창(화면 편집이 막 위로 올릴 견본)."""
+        return [s._widget for s in self._slots.values() if s._widget is not None and s._widget.isVisible()]
 
     def overlay(self, key: str, *, create: bool = True):
         """창(필요하면 만듦) — 기능이 내용을 넣거나 크기를 읽을 때."""
@@ -295,14 +301,16 @@ class OverlayHost:
             widget.set_locked(not unlocked)
         if not visible:
             if widget.isVisible():
-                widget.hide()
+                with by_host():
+                    widget.hide()
             return
         if slot.fill is not None:
             slot.fill(widget)
         if not slot._saved and not widget.dragging:
             self._place_default(slot)  # 저장 자리 없으면 지금 크기·게임 모니터 기준 기본 자리(따라감)
         if not widget.isVisible():
-            widget.show()
+            with by_host():
+                widget.show()
             from . import overlay_capture
             overlay_capture.raise_overlay(widget)
             if widget.locked:
@@ -433,7 +441,8 @@ class OverlayHost:
         widget, slot._widget = slot._widget, None
         if widget is not None:
             try:
-                widget.close()
+                with by_host():
+                    widget.close()
             except RuntimeError:
                 pass
 

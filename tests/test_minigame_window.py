@@ -122,18 +122,22 @@ def test_captured_out_and_under_combat_warnings(play, monkeypatch):
     assert "PlayWindow" in overlay_capture.OVERLAYS
     order = []
     monkeypatch.setattr(zorder, "bring_to_front", lambda w: order.append(w))
-    warning, notice, other = PatternWarningOverlay(), GameNotice(), PatternWarningOverlay()
+    warning, notice, other = PatternWarningOverlay(on_change=lambda: None), GameNotice(), PatternWarningOverlay(on_change=lambda: None)
     try:
         start(play, "num")
         QApplication.processEvents()
         order.clear()
+        warning.hide()
         warning.show_message("곧 패턴!")
+        warning.show()   # 앱에서는 공용 부품이 띄움
         QApplication.processEvents()
         assert order.index(play.window) < order.index(warning) and other not in order   # 숨은 창은 건드리지 않음
         play.close()
         QApplication.processEvents()
         order.clear()
+        warning.hide()
         warning.show_message("곧 패턴!")
+        warning.show()   # 앱에서는 공용 부품이 띄움
         QApplication.processEvents()
         assert play.window not in order and warning not in order   # 놀이 창이 없으면 예전과 같음
     finally:

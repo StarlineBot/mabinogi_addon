@@ -1,6 +1,5 @@
 """게임 위 오버레이 공용 관리 부품(docs/overlay-host-spec.md 1단계 — 4절 테스트)."""
 
-import ast
 import itertools
 import os
 from pathlib import Path
@@ -497,33 +496,7 @@ def test_upcoming_list_render_same_as_before(locked):
     ov.close()
 
 
-# ---- 경계 강제(AST, 옮긴 창) --------------------------------------------------------------------
-BOUNDARY = ("boss_bar_section.py", "debuff_cooldown.py", "cooldown_list_overlay.py",
-            "boss_tab.py", "halo_capture_section.py", "buff_controller.py", "main_window.py",
-            "dorcha_tab.py", "stat_bars_tab.py", "skillbar_tab.py", "cooldown_section.py",
-            "alarm_tab.py", "part_time_tab.py", "cooking_tab.py", "mirror_manager.py", "custom_overlay_tab.py",
-            "optimization_controller.py")
-REGISTERED = {"buff_overlay", "debuff_overlay", "memo_overlay", "o", "_overlay", "_list", "_warning", "_countdown", "_upcoming", "ov", "overlay"}
-
-
-@pytest.mark.parametrize("name", BOUNDARY)
-def test_registered_windows_shown_only_by_host(name):
-    tree = ast.parse((UI / name).read_text(encoding="utf-8"))
-    editor_home = name == "main_window.py"  # 편집기를 여는 곳 — 참조는 허용, 보이기·잠금 규칙은 같음
-    for node in ast.walk(tree):
-        if not editor_home and isinstance(node, (ast.Import, ast.ImportFrom)):
-            names = [a.name for a in node.names] + [getattr(node, "module", "") or ""]
-            assert not any("screen_edit" in n for n in names), f"{name}: screen_edit 참조는 부품(overlay_host)만"
-        if not editor_home and isinstance(node, ast.Attribute):
-            assert node.attr != "screen_edit", f"{name}: screen_edit 참조는 부품만"
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) \
-                and node.func.attr in ("show", "hide", "set_locked", "setVisible"):
-            target = node.func.value
-            label = target.attr if isinstance(target, ast.Attribute) else getattr(target, "id", "")
-            assert label not in REGISTERED and not (label == "self" and name == "cooldown_list_overlay.py"), \
-                f"{name}:{node.lineno} 등록한 창의 {node.func.attr}()는 부품만 부른다"
-
-
+# 경계 강제(부품 밖 show·hide·set_locked, screen_edit 참조)는 ui/ 전체를 보는 test_overlay_rules.py로 옮김(3단계)
 def test_render_references_stay_out_of_screenshot_folder():
     data = Path(__file__).resolve().parent / "data"
     assert len(list(PX.glob("*.png"))) == 46

@@ -1,10 +1,10 @@
 """화면 편집 모드(docs/screen-edit-mode-spec.md 2부, 12-19 — 0.75.0부터 모두에게 공개).
 
 켜면: 게임 모니터 전체에 반투명 막·격자·가운데 십자선(클릭은 막이 받음 — 게임으로 안 넘어감) + 떠 있는 패널.
-패널에서 체크한 오버레이는 '위치 잠금'을 풀어 견본을 띄우고(각 탭 버튼과 같은 경로), 끝내기(Esc)에서 다시 잠근다.
+패널에서 체크한 오버레이는 잠금을 풀어 견본을 띄우고(공용 부품의 편집용 풀기 — 탭 버튼은 그대로), 끝내기(Esc)에서 다시 잠근다.
 편집 중에는 끌기가 격자에 붙고(설정과 상관없이), 판독·알림은 멈춘다(전투 보조 일시정지와 같은 경로, 견본은 보임).
 
-오버레이마다 다른 잠금·저장 방식은 Target의 함수 넷으로 감싼다 — 목록은 screen_edit_targets.py.
+목록은 공용 부품(overlay_host)에 등록된 창에서 나온다 — 차례만 screen_edit_targets.py.
 """
 
 from __future__ import annotations
@@ -22,10 +22,10 @@ GROUPS = (COMBAT, CONVENIENCE)
 DIM_ALPHA = 70  # 막 어둡기(검정 알파)
 GRID_COLOR = QColor(255, 255, 255, 38)
 CROSS_COLOR = QColor(0, 209, 167, 120)  # 민트
-HOLD_MS = 700
+HOLD_MS = 700  # 새로 뜬 견본을 막 위로 올리는 주기
 RESET_TEXT = "체크한 창 기본 자리로"
 RESET_MARK = "↺"
-NOTICE_MS = 3000  # 편집 중 버튼 모양 유지·견본 다시 올리기 주기
+NOTICE_MS = 3000  # 패널 안내 글이 떠 있는 시간
 
 _active = False
 
@@ -33,11 +33,6 @@ _active = False
 def active() -> bool:
     """편집 중인가 — 격자 맞춤(grid.enabled)·일시정지 중 견본 보이기가 이걸 본다."""
     return _active
-
-
-def sample(locked: bool) -> bool:
-    """편집 중 잠금이 풀린 견본 창은 일시정지·게임 앞 여부와 상관없이 보인다(잠긴 실제 알림은 그대로 멈춤)."""
-    return _active and not locked
 
 
 @dataclass
@@ -51,49 +46,6 @@ class Target:
     set_unlocked: Callable[[bool], None]  # 탭 '위치 잠금'과 같은 경로로 풀기/잠그기(잠글 때 저장)
     allowed: Callable[[], bool] = lambda: True  # 제작자 전용 기능은 제작자만
     reset: Callable[[], None] | None = None  # 기본 자리로(없으면 그 줄은 건너뜀)
-    buttons: tuple = ()  # 이 줄이 쓰는 탭 '위치 잠금' 버튼 — 편집 중엔 보이는 모양을 편집 전 그대로 둔다(QA 반려 12-19)
-
-
-class ButtonFreeze:
-    """편집 중 탭 '위치 잠금' 버튼 모양 고정 — 체크·모두 보기가 안에서 버튼을 눌러도 앱 화면은 '위치 잠금됨' 그대로
-    (사용자 12-19 '선택할 때마다 풀리나? 불안'). 실제 상태(isChecked)는 바뀌므로 다른 코드가 읽는 값은 그대로 맞다.
-    편집 중엔 버튼을 마우스로 누를 수 없게(모양과 실제가 어긋난 채 눌리지 않게) — 끝내기에서 원래대로."""
-
-    def __init__(self, button) -> None:
-        self.button = button
-        self.text = button.text()
-        self.checked = button.isChecked()
-        self.style = button.styleSheet()
-        self.transparent = button.testAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        from .settings_layout import lock_style
-        from .palette import color
-        if self.checked:
-            look = (f"QPushButton, QPushButton:checked:enabled {{ background:{color('accent')}; "
-                    f"color:{color('on-accent')}; border-color:{color('accent')}; }}")
-        else:
-            look = ("QPushButton:checked:enabled { background:palette(button); color:palette(button-text);"
-                    " border-color:palette(mid); }")
-        self._style = (self.style or lock_style()) + look
-        button.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-        self.hold()
-
-    def hold(self) -> None:
-        """탭 처리기가 글자·모양을 바꿨어도 편집 전 모양으로(편집 중 주기적으로)."""
-        button = self.button
-        if button.text() != self.text:
-            button.setText(self.text)
-        if button.styleSheet() != self._style:
-            button.setStyleSheet(self._style)
-
-    def release(self) -> None:
-        button = self.button
-        button.setStyleSheet(self.style)
-        button.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, self.transparent)
-        if button.isChecked() == self.checked:
-            button.setText(self.text)
-        else:  # 끝내기 뒤 상태가 편집 전과 다르면 그 상태 글자로(보통은 다시 잠겨 같음)
-            from .settings_layout import set_lock_text
-            set_lock_text(button, button.isChecked())
 
 
 def grid_icon(color: str, size: int = 14) -> QPixmap:
@@ -401,7 +353,6 @@ class ScreenEdit:
         self.checked: set[str] = set()
         self._was_paused = False
         self._targets: dict[str, Target] = {}
-        self._frozen: list[ButtonFreeze] = []
         self._hold_timer = None
 
     @property
@@ -422,12 +373,6 @@ class ScreenEdit:
         if not self._was_paused:
             self._pause(True)
         self._targets = self.targets()
-        seen = set()
-        for target in self._targets.values():  # 탭 잠금 버튼 모양은 편집 전 그대로(QA 반려 12-19)
-            for button in target.buttons:
-                if button is not None and id(button) not in seen:
-                    seen.add(id(button))
-                    self._frozen.append(ButtonFreeze(button))
         # 처음 체크 = 이미 풀어 둔 것 + 켠 기능(사용자 12-19 '사용하는 건 기본이 노출되는 게 나을 듯')
         self.checked = {k for k, t in self._targets.items() if t.unlocked() or t.enabled()}
         geo = self._screen_fn()
@@ -499,8 +444,6 @@ class ScreenEdit:
         else:
             self.checked.discard(key)
         target.set_unlocked(on)  # 같은 값이면 아무것도 안 함
-        for freeze in self._frozen:
-            freeze.hold()
         self._sync_reset()
         if on:
             self._raise_samples()
@@ -534,15 +477,24 @@ class ScreenEdit:
             self.panel.show_notice(f"{names}{_object_particle(names)} 기본 자리로 옮겼어요.")
 
     def _sample_windows(self) -> list:
-        """보이는 항상-위 창(막·패널 빼고) — 견본들."""
+        """견본 = 공용 부품에 등록해 지금 보이는 창."""
+        from .overlay_host import host
+        return host().visible_windows()
+
+    def _other_windows(self, samples) -> list:
+        """등록 대상이 아닌 항상-위 창(캐릭터·커서·알림 등) — 편집 중에도 막에 가려지지 않게 같이 올린다."""
         from PySide6.QtWidgets import QApplication
+        skip = {id(w) for w in (*samples, self.backdrop, self.panel)}
         return [w for w in QApplication.topLevelWidgets()
-                if w is not self.backdrop and w is not self.panel and w.isVisible()
-                and w.windowFlags() & Qt.WindowType.WindowStaysOnTopHint]
+                if id(w) not in skip and w.isVisible() and w.windowFlags() & Qt.WindowType.WindowStaysOnTopHint]
+
+    def _above_backdrop(self) -> list:
+        samples = self._sample_windows()
+        return samples + self._other_windows(samples)
 
     def _raise_samples(self) -> None:
         """막 위로: 견본 창들 → 패널(막 누름·체크·모두 보기·기본 자리 때)."""
-        shown = self._sample_windows()
+        shown = self._above_backdrop()
         for w in shown:
             w.raise_()
         self._raised = {id(w) for w in shown}
@@ -550,13 +502,11 @@ class ScreenEdit:
             self.panel.raise_()
 
     def _hold(self) -> None:
-        """편집 중 주기(HOLD_MS): 탭 잠금 버튼 모양 유지 + **새로 뜬** 견본만 막 위로.
+        """편집 중 주기(HOLD_MS): **새로 뜬** 창만 막 위로.
         이미 올린 견본을 주기마다 다시 올리면 Windows에서 항상-위 창을 다시 놓느라 깜빡임(QA 반려 12-19)."""
         if not self.running:
             return
-        for freeze in self._frozen:
-            freeze.hold()
-        shown = self._sample_windows()
+        shown = self._above_backdrop()
         fresh = [w for w in shown if id(w) not in self._raised]
         for w in fresh:
             w.raise_()
@@ -577,9 +527,6 @@ class ScreenEdit:
         if self._hold_timer is not None:
             self._hold_timer.stop()
             self._hold_timer = None
-        for freeze in self._frozen:
-            freeze.release()
-        self._frozen = []
         from . import grid
         try:
             grid.size_notifier().changed.disconnect(self._grid_size_changed)

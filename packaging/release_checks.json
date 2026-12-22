@@ -93,6 +93,7 @@
     "tests/test_pause_hotkey.py",
     "tests/test_pet_roam_in_game.py",
     "tests/test_overlay_host.py",
+    "tests/test_overlay_rules.py",
     "tests/test_overlay_group_a.py",
     "tests/test_overlay_group_b.py",
     "tests/test_overlay_group_c.py",
@@ -113,7 +114,9 @@
     "tests/test_settings_grouping.py",
     "tests/test_memo_lock_persist.py",
     "tests/test_minigame_boards.py",
-    "tests/test_minigame_window.py"
+    "tests/test_minigame_window.py",
+    "tests/test_pattern_overlay.py",
+    "tests/test_cursor_front.py"
   ],
   "coverage": {
     "src/mabinogi_addon/character/affinity.py": {
@@ -439,9 +442,11 @@
       "tests": [
         "tests/test_overlay_capture.py",
         "tests/test_screen_edit.py",
-        "tests/test_minigame_window.py"
+        "tests/test_minigame_window.py",
+        "tests/test_overlay_rules.py",
+        "tests/test_cursor_front.py"
       ],
-      "reason": "QuestPicture(완료 그림 3초 항상 위 창)를 판독 캡처 제외 목록에 + FollowerWindow(베르타 부화 뒤 바닥에서 기다리는 그림) · 화면 편집 모드 2부(제작자 전용, 12-19) — 홈 옆 '화면 편집'·트레이 메뉴, 막·격자·패널로 오버레이 견본 한곳에서 옮기기, 편집 중 판독·알림 멈춤 · 오버레이 공용 관리 부품 1단계(docs/overlay-host-spec.md, 12-22) — 쿨다운 목록이 경고 창 상속을 끊어 캡처 제외 목록에 이름으로 · 미니게임 창은 전투 경고 아래(놀이 창이 떠 있을 때만 순서 맞춤)·탭 추가/제거(12-22)"
+      "reason": "QuestPicture(완료 그림 3초 항상 위 창)를 판독 캡처 제외 목록에 + FollowerWindow(베르타 부화 뒤 바닥에서 기다리는 그림) · 화면 편집 모드 2부(제작자 전용, 12-19) — 홈 옆 '화면 편집'·트레이 메뉴, 막·격자·패널로 오버레이 견본 한곳에서 옮기기, 편집 중 판독·알림 멈춤 · 오버레이 공용 관리 부품 1단계(docs/overlay-host-spec.md, 12-22) — 쿨다운 목록이 경고 창 상속을 끊어 캡처 제외 목록에 이름으로 · 미니게임 창은 전투 경고 아래(놀이 창이 떠 있을 때만 순서 맞춤)·탭 추가/제거(12-22) / 오버레이 3단계(등록 강제·직접 띄우기 막기)"
     },
     "tests/test_drag_steady.py": {
       "tests": [
@@ -830,9 +835,10 @@
         "tests/test_buff_cooldown.py",
         "tests/test_overlay_unlocked.py",
         "tests/test_blink.py",
-        "tests/test_overlay_host.py"
+        "tests/test_overlay_host.py",
+        "tests/test_overlay_rules.py"
       ],
-      "reason": "쿨다운 알림 12-17 개편 — 디버프 트래커 안(제작자 전용): 항목별 쿨다운 추적·공용 목록/경고 창·0.74.0 설정 옮기기·공용 소리 '쿨다운 알림.mp3'·보스 패턴 알림 탭 없앰 · 제목 '쿨다운 추적'(12-19 사용자) · 잠금 풀림 모양 통일(QA 반려 12-20 보강, 사용자 '통일된 느낌') — 공용 overlay_unlocked: 창 전체 옅은 바탕·민트 점선·SizeAll · 알림 깜빡임(0.75.1 QA 요청, 제작자 전용) — 파티원 빠짐 표시·쿨다운 사용 가능(알약·목록 가능 줄·초록 테두리)이 처음 5초 0.8초 주기로 그림 투명도만 바뀜(창 hide/show 아님) · 오버레이 공용 관리 부품 1단계(docs/overlay-host-spec.md, 12-22) — 보스 체력 바·쿨다운 목록/경고의 보이기·잠금·자리·화면 편집을 ui/overlay_host 한곳으로, 게임이 보조 모니터일 때 기본 자리"
+      "reason": "쿨다운 알림 12-17 개편 — 디버프 트래커 안(제작자 전용): 항목별 쿨다운 추적·공용 목록/경고 창·0.74.0 설정 옮기기·공용 소리 '쿨다운 알림.mp3'·보스 패턴 알림 탭 없앰 · 제목 '쿨다운 추적'(12-19 사용자) · 잠금 풀림 모양 통일(QA 반려 12-20 보강, 사용자 '통일된 느낌') — 공용 overlay_unlocked: 창 전체 옅은 바탕·민트 점선·SizeAll · 알림 깜빡임(0.75.1 QA 요청, 제작자 전용) — 파티원 빠짐 표시·쿨다운 사용 가능(알약·목록 가능 줄·초록 테두리)이 처음 5초 0.8초 주기로 그림 투명도만 바뀜(창 hide/show 아님) · 오버레이 공용 관리 부품 1단계(docs/overlay-host-spec.md, 12-22) — 보스 체력 바·쿨다운 목록/경고의 보이기·잠금·자리·화면 편집을 ui/overlay_host 한곳으로, 게임이 보조 모니터일 때 기본 자리 / 오버레이 3단계(등록 강제·직접 띄우기 막기)"
     },
     "src/mabinogi_addon/detect/party_buffs.py": {
       "tests": [
@@ -881,9 +887,10 @@
     },
     "src/mabinogi_addon/ui/screen_grab.py": {
       "tests": [
-        "tests/test_party_buff_alert.py"
+        "tests/test_party_buff_alert.py",
+        "tests/test_overlay_rules.py"
       ],
-      "reason": "게임 창 왼쪽 위 일부만 캡처(grab_game_part — 파티 목록 스스로 찾기, 기획 12-18)"
+      "reason": "게임 창 왼쪽 위 일부만 캡처(grab_game_part — 파티 목록 스스로 찾기, 기획 12-18) / 오버레이 3단계(등록 강제·직접 띄우기 막기)"
     },
     "src/mabinogi_addon/part_time_jobs.py": {
       "tests": [
@@ -1046,16 +1053,19 @@
         "tests/test_overlay_host.py",
         "tests/test_overlay_group_a.py",
         "tests/test_overlay_table.py",
-        "tests/test_minigame_window.py"
+        "tests/test_minigame_window.py",
+        "tests/test_overlay_rules.py",
+        "tests/test_pattern_overlay.py"
       ],
-      "reason": "화면 편집 모드 2부(제작자 전용, 12-19) — 홈 옆 '화면 편집'·트레이 메뉴, 막·격자·패널로 오버레이 견본 한곳에서 옮기기, 편집 중 판독·알림 멈춤 · 잠금 풀림 모양 통일(QA 반려 12-20 보강, 사용자 '통일된 느낌') — 공용 overlay_unlocked: 창 전체 옅은 바탕·민트 점선·SizeAll · 화면 통일성(사용자 12-21): 끌어 옮기는 오버레이 공용 틀 overlay_base.MovableOverlay(창 모양·잠금·격자 끌기), 표 settings_layout.data_table, 요리 위치 잠금 lock_button · 오버레이 공용 관리 부품 1단계(docs/overlay-host-spec.md, 12-22) — 보스 체력 바·쿨다운 목록/경고의 보이기·잠금·자리·화면 편집을 ui/overlay_host 한곳으로, 게임이 보조 모니터일 때 기본 자리 · 오버레이 공용 관리 부품 2단계 A(12-22) — 보스 패턴 경고·다음 패턴 목록·헤일로 2개를 부품으로, 꺼진 기능 견본 안 뜸, 쿨다운 미리듣기 끊김 · 미니게임 창은 전투 경고 아래(놀이 창이 떠 있을 때만 순서 맞춤)·탭 추가/제거(12-22)"
+      "reason": "화면 편집 모드 2부(제작자 전용, 12-19) — 홈 옆 '화면 편집'·트레이 메뉴, 막·격자·패널로 오버레이 견본 한곳에서 옮기기, 편집 중 판독·알림 멈춤 · 잠금 풀림 모양 통일(QA 반려 12-20 보강, 사용자 '통일된 느낌') — 공용 overlay_unlocked: 창 전체 옅은 바탕·민트 점선·SizeAll · 화면 통일성(사용자 12-21): 끌어 옮기는 오버레이 공용 틀 overlay_base.MovableOverlay(창 모양·잠금·격자 끌기), 표 settings_layout.data_table, 요리 위치 잠금 lock_button · 오버레이 공용 관리 부품 1단계(docs/overlay-host-spec.md, 12-22) — 보스 체력 바·쿨다운 목록/경고의 보이기·잠금·자리·화면 편집을 ui/overlay_host 한곳으로, 게임이 보조 모니터일 때 기본 자리 · 오버레이 공용 관리 부품 2단계 A(12-22) — 보스 패턴 경고·다음 패턴 목록·헤일로 2개를 부품으로, 꺼진 기능 견본 안 뜸, 쿨다운 미리듣기 끊김 · 미니게임 창은 전투 경고 아래(놀이 창이 떠 있을 때만 순서 맞춤)·탭 추가/제거(12-22) / 오버레이 3단계(등록 강제·직접 띄우기 막기)"
     },
     "src/mabinogi_addon/ui/screen_edit.py": {
       "tests": [
         "tests/test_screen_edit.py",
-        "tests/test_overlay_host.py"
+        "tests/test_overlay_host.py",
+        "tests/test_overlay_rules.py"
       ],
-      "reason": "화면 편집 모드 2부(제작자 전용, 12-19) — 홈 옆 '화면 편집'·트레이 메뉴, 막·격자·패널로 오버레이 견본 한곳에서 옮기기, 편집 중 판독·알림 멈춤 · 화면 편집 QA 반려(12-19) — 게임 창 없이도 켠 기능 견본 보이기·탭 잠금 버튼 모양 유지·게임 모니터 기본 자리·막 클릭 뒤 견본 앞으로 · 화면 편집 패널 격자 크기·'체크한 창 기본 자리로'(QA 반려 12-19) — 설정 격자 크기와 서로 맞춤 · 화면 편집 QA 반려(12-19 2차) — 견본이 틱에 숨지 않게(도르카·다음 패턴), 띄우기 끈 알바·알람도 견본, 주기 raise 없앰 · 오버레이 공용 관리 부품 1단계(docs/overlay-host-spec.md, 12-22) — 보스 체력 바·쿨다운 목록/경고의 보이기·잠금·자리·화면 편집을 ui/overlay_host 한곳으로, 게임이 보조 모니터일 때 기본 자리"
+      "reason": "화면 편집 모드 2부(제작자 전용, 12-19) — 홈 옆 '화면 편집'·트레이 메뉴, 막·격자·패널로 오버레이 견본 한곳에서 옮기기, 편집 중 판독·알림 멈춤 · 화면 편집 QA 반려(12-19) — 게임 창 없이도 켠 기능 견본 보이기·탭 잠금 버튼 모양 유지·게임 모니터 기본 자리·막 클릭 뒤 견본 앞으로 · 화면 편집 패널 격자 크기·'체크한 창 기본 자리로'(QA 반려 12-19) — 설정 격자 크기와 서로 맞춤 · 화면 편집 QA 반려(12-19 2차) — 견본이 틱에 숨지 않게(도르카·다음 패턴), 띄우기 끈 알바·알람도 견본, 주기 raise 없앰 · 오버레이 공용 관리 부품 1단계(docs/overlay-host-spec.md, 12-22) — 보스 체력 바·쿨다운 목록/경고의 보이기·잠금·자리·화면 편집을 ui/overlay_host 한곳으로, 게임이 보조 모니터일 때 기본 자리 / 오버레이 3단계(등록 강제·직접 띄우기 막기)"
     },
     "src/mabinogi_addon/ui/screen_edit_targets.py": {
       "tests": [
@@ -1065,9 +1075,10 @@
         "tests/test_overlay_table.py",
         "tests/test_overlay_group_b.py",
         "tests/test_overlay_group_c.py",
-        "tests/test_overlay_group_d.py"
+        "tests/test_overlay_group_d.py",
+        "tests/test_overlay_rules.py"
       ],
-      "reason": "화면 편집 모드 2부(제작자 전용, 12-19) — 홈 옆 '화면 편집'·트레이 메뉴, 막·격자·패널로 오버레이 견본 한곳에서 옮기기, 편집 중 판독·알림 멈춤 · 화면 편집 QA 반려(12-19) — 게임 창 없이도 켠 기능 견본 보이기·탭 잠금 버튼 모양 유지·게임 모니터 기본 자리·막 클릭 뒤 견본 앞으로 · 화면 편집 QA 반려(12-19 2차) — 견본이 틱에 숨지 않게(도르카·다음 패턴), 띄우기 끈 알바·알람도 견본, 주기 raise 없앰 · 화면 편집 QA 반려(12-20 3차) — 도르카·요리 게이지 잠금 풀면 창 어디를 잡아도 끌림(SizeAll·옅은 바탕), FPS 견본은 켠 항목·꽉 찬 값 · 오버레이 공용 관리 부품 1단계(docs/overlay-host-spec.md, 12-22) — 보스 체력 바·쿨다운 목록/경고의 보이기·잠금·자리·화면 편집을 ui/overlay_host 한곳으로, 게임이 보조 모니터일 때 기본 자리 · 오버레이 공용 관리 부품 2단계 A(12-22) — 보스 패턴 경고·다음 패턴 목록·헤일로 2개를 부품으로, 꺼진 기능 견본 안 뜸, 쿨다운 미리듣기 끊김 · 오버레이 공용 관리 부품 2단계 B(12-22) — 버프·디버프 목록의 보이기·잠금·자리·화면 편집을 부품으로(디버프 보스바 게이트 포함), 꺼진 기능 견본 안 뜸 · 오버레이 공용 관리 부품 2단계 C(12-22) — 도르카·생명바 3개·단축바 조각·스킬 쿨다운의 보이기·잠금·자리·화면 편집을 부품으로, 기본 자리는 게임 모니터, 끄는 중 유지 · 오버레이 공용 부품 2단계 D(docs/overlay-host-spec.md 6절, 12-22) — 메모·알람 목록·알바 메모·요리 게이지·사용자 오버레이·FPS 보이기·잠금·자리를 공용 부품으로, 요리 바 저장 자리 버그"
+      "reason": "화면 편집 모드 2부(제작자 전용, 12-19) — 홈 옆 '화면 편집'·트레이 메뉴, 막·격자·패널로 오버레이 견본 한곳에서 옮기기, 편집 중 판독·알림 멈춤 · 화면 편집 QA 반려(12-19) — 게임 창 없이도 켠 기능 견본 보이기·탭 잠금 버튼 모양 유지·게임 모니터 기본 자리·막 클릭 뒤 견본 앞으로 · 화면 편집 QA 반려(12-19 2차) — 견본이 틱에 숨지 않게(도르카·다음 패턴), 띄우기 끈 알바·알람도 견본, 주기 raise 없앰 · 화면 편집 QA 반려(12-20 3차) — 도르카·요리 게이지 잠금 풀면 창 어디를 잡아도 끌림(SizeAll·옅은 바탕), FPS 견본은 켠 항목·꽉 찬 값 · 오버레이 공용 관리 부품 1단계(docs/overlay-host-spec.md, 12-22) — 보스 체력 바·쿨다운 목록/경고의 보이기·잠금·자리·화면 편집을 ui/overlay_host 한곳으로, 게임이 보조 모니터일 때 기본 자리 · 오버레이 공용 관리 부품 2단계 A(12-22) — 보스 패턴 경고·다음 패턴 목록·헤일로 2개를 부품으로, 꺼진 기능 견본 안 뜸, 쿨다운 미리듣기 끊김 · 오버레이 공용 관리 부품 2단계 B(12-22) — 버프·디버프 목록의 보이기·잠금·자리·화면 편집을 부품으로(디버프 보스바 게이트 포함), 꺼진 기능 견본 안 뜸 · 오버레이 공용 관리 부품 2단계 C(12-22) — 도르카·생명바 3개·단축바 조각·스킬 쿨다운의 보이기·잠금·자리·화면 편집을 부품으로, 기본 자리는 게임 모니터, 끄는 중 유지 · 오버레이 공용 부품 2단계 D(docs/overlay-host-spec.md 6절, 12-22) — 메모·알람 목록·알바 메모·요리 게이지·사용자 오버레이·FPS 보이기·잠금·자리를 공용 부품으로, 요리 바 저장 자리 버그 / 오버레이 3단계(등록 강제·직접 띄우기 막기)"
     },
     "src/mabinogi_addon/ui/skillbar_tab.py": {
       "tests": [
@@ -1127,9 +1138,10 @@
         "tests/test_overlay_unlocked.py",
         "tests/test_overlay_base.py",
         "tests/test_grid_all_overlays.py",
-        "tests/test_grid_guide_cleanup.py"
+        "tests/test_grid_guide_cleanup.py",
+        "tests/test_overlay_rules.py"
       ],
-      "reason": "화면 편집 QA 반려(12-20 3차) — 도르카·요리 게이지 잠금 풀면 창 어디를 잡아도 끌림(SizeAll·옅은 바탕), FPS 견본은 켠 항목·꽉 찬 값 · 잠금 풀림 모양 통일(QA 반려 12-20 보강, 사용자 '통일된 느낌') — 공용 overlay_unlocked: 창 전체 옅은 바탕·민트 점선·SizeAll · 화면 통일성(사용자 12-21): 끌어 옮기는 오버레이 공용 틀 overlay_base.MovableOverlay(창 모양·잠금·격자 끌기), 표 settings_layout.data_table, 요리 위치 잠금 lock_button"
+      "reason": "화면 편집 QA 반려(12-20 3차) — 도르카·요리 게이지 잠금 풀면 창 어디를 잡아도 끌림(SizeAll·옅은 바탕), FPS 견본은 켠 항목·꽉 찬 값 · 잠금 풀림 모양 통일(QA 반려 12-20 보강, 사용자 '통일된 느낌') — 공용 overlay_unlocked: 창 전체 옅은 바탕·민트 점선·SizeAll · 화면 통일성(사용자 12-21): 끌어 옮기는 오버레이 공용 틀 overlay_base.MovableOverlay(창 모양·잠금·격자 끌기), 표 settings_layout.data_table, 요리 위치 잠금 lock_button / 오버레이 3단계(등록 강제·직접 띄우기 막기)"
     },
     "src/mabinogi_addon/ui/cooking_gauge.py": {
       "tests": [
@@ -1138,9 +1150,10 @@
         "tests/test_overlay_unlocked.py",
         "tests/test_overlay_base.py",
         "tests/test_grid_all_overlays.py",
-        "tests/test_grid_guide_cleanup.py"
+        "tests/test_grid_guide_cleanup.py",
+        "tests/test_overlay_rules.py"
       ],
-      "reason": "화면 편집 QA 반려(12-20 3차) — 도르카·요리 게이지 잠금 풀면 창 어디를 잡아도 끌림(SizeAll·옅은 바탕), FPS 견본은 켠 항목·꽉 찬 값 · 잠금 풀림 모양 통일(QA 반려 12-20 보강, 사용자 '통일된 느낌') — 공용 overlay_unlocked: 창 전체 옅은 바탕·민트 점선·SizeAll · 화면 통일성(사용자 12-21): 끌어 옮기는 오버레이 공용 틀 overlay_base.MovableOverlay(창 모양·잠금·격자 끌기), 표 settings_layout.data_table, 요리 위치 잠금 lock_button"
+      "reason": "화면 편집 QA 반려(12-20 3차) — 도르카·요리 게이지 잠금 풀면 창 어디를 잡아도 끌림(SizeAll·옅은 바탕), FPS 견본은 켠 항목·꽉 찬 값 · 잠금 풀림 모양 통일(QA 반려 12-20 보강, 사용자 '통일된 느낌') — 공용 overlay_unlocked: 창 전체 옅은 바탕·민트 점선·SizeAll · 화면 통일성(사용자 12-21): 끌어 옮기는 오버레이 공용 틀 overlay_base.MovableOverlay(창 모양·잠금·격자 끌기), 표 settings_layout.data_table, 요리 위치 잠금 lock_button / 오버레이 3단계(등록 강제·직접 띄우기 막기)"
     },
     "src/mabinogi_addon/ui/overlay_unlocked.py": {
       "tests": [
@@ -1154,9 +1167,10 @@
         "tests/test_overlay_base.py",
         "tests/test_grid_all_overlays.py",
         "tests/test_grid_guide_cleanup.py",
-        "tests/test_screen_edit.py"
+        "tests/test_screen_edit.py",
+        "tests/test_overlay_rules.py"
       ],
-      "reason": "잠금 풀림 모양 통일(QA 반려 12-20 보강, 사용자 '통일된 느낌') — 공용 overlay_unlocked: 창 전체 옅은 바탕·민트 점선·SizeAll · 화면 통일성(사용자 12-21): 끌어 옮기는 오버레이 공용 틀 overlay_base.MovableOverlay(창 모양·잠금·격자 끌기), 표 settings_layout.data_table, 요리 위치 잠금 lock_button"
+      "reason": "잠금 풀림 모양 통일(QA 반려 12-20 보강, 사용자 '통일된 느낌') — 공용 overlay_unlocked: 창 전체 옅은 바탕·민트 점선·SizeAll · 화면 통일성(사용자 12-21): 끌어 옮기는 오버레이 공용 틀 overlay_base.MovableOverlay(창 모양·잠금·격자 끌기), 표 settings_layout.data_table, 요리 위치 잠금 lock_button / 오버레이 3단계(등록 강제·직접 띄우기 막기)"
     },
     "src/mabinogi_addon/ui/boss_bar_overlay.py": {
       "tests": [
@@ -1164,9 +1178,10 @@
         "tests/test_overlay_base.py",
         "tests/test_grid_all_overlays.py",
         "tests/test_grid_guide_cleanup.py",
-        "tests/test_screen_edit.py"
+        "tests/test_screen_edit.py",
+        "tests/test_overlay_rules.py"
       ],
-      "reason": "잠금 풀림 모양 통일(QA 반려 12-20 보강, 사용자 '통일된 느낌') — 공용 overlay_unlocked: 창 전체 옅은 바탕·민트 점선·SizeAll · 화면 통일성(사용자 12-21): 끌어 옮기는 오버레이 공용 틀 overlay_base.MovableOverlay(창 모양·잠금·격자 끌기), 표 settings_layout.data_table, 요리 위치 잠금 lock_button"
+      "reason": "잠금 풀림 모양 통일(QA 반려 12-20 보강, 사용자 '통일된 느낌') — 공용 overlay_unlocked: 창 전체 옅은 바탕·민트 점선·SizeAll · 화면 통일성(사용자 12-21): 끌어 옮기는 오버레이 공용 틀 overlay_base.MovableOverlay(창 모양·잠금·격자 끌기), 표 settings_layout.data_table, 요리 위치 잠금 lock_button / 오버레이 3단계(등록 강제·직접 띄우기 막기)"
     },
     "src/mabinogi_addon/ui/cooldown_overlay.py": {
       "tests": [
@@ -1174,9 +1189,10 @@
         "tests/test_overlay_base.py",
         "tests/test_grid_all_overlays.py",
         "tests/test_grid_guide_cleanup.py",
-        "tests/test_screen_edit.py"
+        "tests/test_screen_edit.py",
+        "tests/test_overlay_rules.py"
       ],
-      "reason": "잠금 풀림 모양 통일(QA 반려 12-20 보강, 사용자 '통일된 느낌') — 공용 overlay_unlocked: 창 전체 옅은 바탕·민트 점선·SizeAll · 화면 통일성(사용자 12-21): 끌어 옮기는 오버레이 공용 틀 overlay_base.MovableOverlay(창 모양·잠금·격자 끌기), 표 settings_layout.data_table, 요리 위치 잠금 lock_button"
+      "reason": "잠금 풀림 모양 통일(QA 반려 12-20 보강, 사용자 '통일된 느낌') — 공용 overlay_unlocked: 창 전체 옅은 바탕·민트 점선·SizeAll · 화면 통일성(사용자 12-21): 끌어 옮기는 오버레이 공용 틀 overlay_base.MovableOverlay(창 모양·잠금·격자 끌기), 표 settings_layout.data_table, 요리 위치 잠금 lock_button / 오버레이 3단계(등록 강제·직접 띄우기 막기)"
     },
     "src/mabinogi_addon/ui/frame_overlay.py": {
       "tests": [
@@ -1184,9 +1200,10 @@
         "tests/test_overlay_base.py",
         "tests/test_grid_all_overlays.py",
         "tests/test_grid_guide_cleanup.py",
-        "tests/test_screen_edit.py"
+        "tests/test_screen_edit.py",
+        "tests/test_overlay_rules.py"
       ],
-      "reason": "잠금 풀림 모양 통일(QA 반려 12-20 보강, 사용자 '통일된 느낌') — 공용 overlay_unlocked: 창 전체 옅은 바탕·민트 점선·SizeAll · 화면 통일성(사용자 12-21): 끌어 옮기는 오버레이 공용 틀 overlay_base.MovableOverlay(창 모양·잠금·격자 끌기), 표 settings_layout.data_table, 요리 위치 잠금 lock_button"
+      "reason": "잠금 풀림 모양 통일(QA 반려 12-20 보강, 사용자 '통일된 느낌') — 공용 overlay_unlocked: 창 전체 옅은 바탕·민트 점선·SizeAll · 화면 통일성(사용자 12-21): 끌어 옮기는 오버레이 공용 틀 overlay_base.MovableOverlay(창 모양·잠금·격자 끌기), 표 settings_layout.data_table, 요리 위치 잠금 lock_button / 오버레이 3단계(등록 강제·직접 띄우기 막기)"
     },
     "src/mabinogi_addon/ui/memo_overlay.py": {
       "tests": [
@@ -1194,9 +1211,10 @@
         "tests/test_overlay_base.py",
         "tests/test_grid_all_overlays.py",
         "tests/test_grid_guide_cleanup.py",
-        "tests/test_screen_edit.py"
+        "tests/test_screen_edit.py",
+        "tests/test_overlay_rules.py"
       ],
-      "reason": "잠금 풀림 모양 통일(QA 반려 12-20 보강, 사용자 '통일된 느낌') — 공용 overlay_unlocked: 창 전체 옅은 바탕·민트 점선·SizeAll · 화면 통일성(사용자 12-21): 끌어 옮기는 오버레이 공용 틀 overlay_base.MovableOverlay(창 모양·잠금·격자 끌기), 표 settings_layout.data_table, 요리 위치 잠금 lock_button"
+      "reason": "잠금 풀림 모양 통일(QA 반려 12-20 보강, 사용자 '통일된 느낌') — 공용 overlay_unlocked: 창 전체 옅은 바탕·민트 점선·SizeAll · 화면 통일성(사용자 12-21): 끌어 옮기는 오버레이 공용 틀 overlay_base.MovableOverlay(창 모양·잠금·격자 끌기), 표 settings_layout.data_table, 요리 위치 잠금 lock_button / 오버레이 3단계(등록 강제·직접 띄우기 막기)"
     },
     "src/mabinogi_addon/ui/mirror_overlay.py": {
       "tests": [
@@ -1208,9 +1226,10 @@
         "tests/test_overlay_group_d.py",
         "tests/test_overlay_table.py",
         "tests/test_overlay_host.py",
-        "tests/test_mirror.py"
+        "tests/test_mirror.py",
+        "tests/test_overlay_rules.py"
       ],
-      "reason": "잠금 풀림 모양 통일(QA 반려 12-20 보강, 사용자 '통일된 느낌') — 공용 overlay_unlocked: 창 전체 옅은 바탕·민트 점선·SizeAll · 화면 통일성(사용자 12-21): 끌어 옮기는 오버레이 공용 틀 overlay_base.MovableOverlay(창 모양·잠금·격자 끌기), 표 settings_layout.data_table, 요리 위치 잠금 lock_button · 오버레이 공용 부품 2단계 D(docs/overlay-host-spec.md 6절, 12-22) — 메모·알람 목록·알바 메모·요리 게이지·사용자 오버레이·FPS 보이기·잠금·자리를 공용 부품으로, 요리 바 저장 자리 버그"
+      "reason": "잠금 풀림 모양 통일(QA 반려 12-20 보강, 사용자 '통일된 느낌') — 공용 overlay_unlocked: 창 전체 옅은 바탕·민트 점선·SizeAll · 화면 통일성(사용자 12-21): 끌어 옮기는 오버레이 공용 틀 overlay_base.MovableOverlay(창 모양·잠금·격자 끌기), 표 settings_layout.data_table, 요리 위치 잠금 lock_button · 오버레이 공용 부품 2단계 D(docs/overlay-host-spec.md 6절, 12-22) — 메모·알람 목록·알바 메모·요리 게이지·사용자 오버레이·FPS 보이기·잠금·자리를 공용 부품으로, 요리 바 저장 자리 버그 / 오버레이 3단계(등록 강제·직접 띄우기 막기)"
     },
     "src/mabinogi_addon/ui/overlay.py": {
       "tests": [
@@ -1218,9 +1237,10 @@
         "tests/test_overlay_base.py",
         "tests/test_grid_all_overlays.py",
         "tests/test_grid_guide_cleanup.py",
-        "tests/test_screen_edit.py"
+        "tests/test_screen_edit.py",
+        "tests/test_overlay_rules.py"
       ],
-      "reason": "잠금 풀림 모양 통일(QA 반려 12-20 보강, 사용자 '통일된 느낌') — 공용 overlay_unlocked: 창 전체 옅은 바탕·민트 점선·SizeAll · 화면 통일성(사용자 12-21): 끌어 옮기는 오버레이 공용 틀 overlay_base.MovableOverlay(창 모양·잠금·격자 끌기), 표 settings_layout.data_table, 요리 위치 잠금 lock_button"
+      "reason": "잠금 풀림 모양 통일(QA 반려 12-20 보강, 사용자 '통일된 느낌') — 공용 overlay_unlocked: 창 전체 옅은 바탕·민트 점선·SizeAll · 화면 통일성(사용자 12-21): 끌어 옮기는 오버레이 공용 틀 overlay_base.MovableOverlay(창 모양·잠금·격자 끌기), 표 settings_layout.data_table, 요리 위치 잠금 lock_button / 오버레이 3단계(등록 강제·직접 띄우기 막기)"
     },
     "src/mabinogi_addon/ui/skillbar_mirror.py": {
       "tests": [
@@ -1229,9 +1249,10 @@
         "tests/test_grid_all_overlays.py",
         "tests/test_grid_guide_cleanup.py",
         "tests/test_screen_edit.py",
-        "tests/test_skillbar_chunk_snap.py"
+        "tests/test_skillbar_chunk_snap.py",
+        "tests/test_overlay_rules.py"
       ],
-      "reason": "잠금 풀림 모양 통일(QA 반려 12-20 보강, 사용자 '통일된 느낌') — 공용 overlay_unlocked: 창 전체 옅은 바탕·민트 점선·SizeAll · 화면 통일성(사용자 12-21): 끌어 옮기는 오버레이 공용 틀 overlay_base.MovableOverlay(창 모양·잠금·격자 끌기), 표 settings_layout.data_table, 요리 위치 잠금 lock_button"
+      "reason": "잠금 풀림 모양 통일(QA 반려 12-20 보강, 사용자 '통일된 느낌') — 공용 overlay_unlocked: 창 전체 옅은 바탕·민트 점선·SizeAll · 화면 통일성(사용자 12-21): 끌어 옮기는 오버레이 공용 틀 overlay_base.MovableOverlay(창 모양·잠금·격자 끌기), 표 settings_layout.data_table, 요리 위치 잠금 lock_button / 오버레이 3단계(등록 강제·직접 띄우기 막기)"
     },
     "src/mabinogi_addon/ui/stat_overlay.py": {
       "tests": [
@@ -1239,9 +1260,10 @@
         "tests/test_overlay_base.py",
         "tests/test_grid_all_overlays.py",
         "tests/test_grid_guide_cleanup.py",
-        "tests/test_screen_edit.py"
+        "tests/test_screen_edit.py",
+        "tests/test_overlay_rules.py"
       ],
-      "reason": "잠금 풀림 모양 통일(QA 반려 12-20 보강, 사용자 '통일된 느낌') — 공용 overlay_unlocked: 창 전체 옅은 바탕·민트 점선·SizeAll · 화면 통일성(사용자 12-21): 끌어 옮기는 오버레이 공용 틀 overlay_base.MovableOverlay(창 모양·잠금·격자 끌기), 표 settings_layout.data_table, 요리 위치 잠금 lock_button"
+      "reason": "잠금 풀림 모양 통일(QA 반려 12-20 보강, 사용자 '통일된 느낌') — 공용 overlay_unlocked: 창 전체 옅은 바탕·민트 점선·SizeAll · 화면 통일성(사용자 12-21): 끌어 옮기는 오버레이 공용 틀 overlay_base.MovableOverlay(창 모양·잠금·격자 끌기), 표 settings_layout.data_table, 요리 위치 잠금 lock_button / 오버레이 3단계(등록 강제·직접 띄우기 막기)"
     },
     "src/mabinogi_addon/ui/upcoming_overlay.py": {
       "tests": [
@@ -1249,9 +1271,10 @@
         "tests/test_overlay_base.py",
         "tests/test_grid_all_overlays.py",
         "tests/test_grid_guide_cleanup.py",
-        "tests/test_screen_edit.py"
+        "tests/test_screen_edit.py",
+        "tests/test_overlay_rules.py"
       ],
-      "reason": "잠금 풀림 모양 통일(QA 반려 12-20 보강, 사용자 '통일된 느낌') — 공용 overlay_unlocked: 창 전체 옅은 바탕·민트 점선·SizeAll · 화면 통일성(사용자 12-21): 끌어 옮기는 오버레이 공용 틀 overlay_base.MovableOverlay(창 모양·잠금·격자 끌기), 표 settings_layout.data_table, 요리 위치 잠금 lock_button"
+      "reason": "잠금 풀림 모양 통일(QA 반려 12-20 보강, 사용자 '통일된 느낌') — 공용 overlay_unlocked: 창 전체 옅은 바탕·민트 점선·SizeAll · 화면 통일성(사용자 12-21): 끌어 옮기는 오버레이 공용 틀 overlay_base.MovableOverlay(창 모양·잠금·격자 끌기), 표 settings_layout.data_table, 요리 위치 잠금 lock_button / 오버레이 3단계(등록 강제·직접 띄우기 막기)"
     },
     "src/mabinogi_addon/ui/cooking_autofind.py": {
       "tests": [
@@ -1279,9 +1302,10 @@
         "tests/test_overlay_unlocked.py",
         "tests/test_grid_all_overlays.py",
         "tests/test_grid_guide_cleanup.py",
-        "tests/test_screen_edit.py"
+        "tests/test_screen_edit.py",
+        "tests/test_overlay_rules.py"
       ],
-      "reason": "화면 통일성(사용자 12-21): 끌어 옮기는 오버레이 공용 틀 overlay_base.MovableOverlay(창 모양·잠금·격자 끌기), 표 settings_layout.data_table, 요리 위치 잠금 lock_button"
+      "reason": "화면 통일성(사용자 12-21): 끌어 옮기는 오버레이 공용 틀 overlay_base.MovableOverlay(창 모양·잠금·격자 끌기), 표 settings_layout.data_table, 요리 위치 잠금 lock_button / 오버레이 3단계(등록 강제·직접 띄우기 막기)"
     },
     "src/mabinogi_addon/ui/settings_layout.py": {
       "tests": [
@@ -1359,9 +1383,10 @@
         "tests/test_overlay_group_a.py",
         "tests/test_overlay_table.py",
         "tests/test_overlay_group_c.py",
-        "tests/test_overlay_group_d.py"
+        "tests/test_overlay_group_d.py",
+        "tests/test_overlay_rules.py"
       ],
-      "reason": "오버레이 공용 관리 부품 1단계(docs/overlay-host-spec.md, 12-22) — 보스 체력 바·쿨다운 목록/경고의 보이기·잠금·자리·화면 편집을 ui/overlay_host 한곳으로, 게임이 보조 모니터일 때 기본 자리 · 오버레이 공용 관리 부품 2단계 A(12-22) — 보스 패턴 경고·다음 패턴 목록·헤일로 2개를 부품으로, 꺼진 기능 견본 안 뜸, 쿨다운 미리듣기 끊김 · 오버레이 공용 관리 부품 2단계 C(12-22) — 도르카·생명바 3개·단축바 조각·스킬 쿨다운의 보이기·잠금·자리·화면 편집을 부품으로, 기본 자리는 게임 모니터, 끄는 중 유지 · 오버레이 공용 부품 2단계 D(docs/overlay-host-spec.md 6절, 12-22) — 메모·알람 목록·알바 메모·요리 게이지·사용자 오버레이·FPS 보이기·잠금·자리를 공용 부품으로, 요리 바 저장 자리 버그"
+      "reason": "오버레이 공용 관리 부품 1단계(docs/overlay-host-spec.md, 12-22) — 보스 체력 바·쿨다운 목록/경고의 보이기·잠금·자리·화면 편집을 ui/overlay_host 한곳으로, 게임이 보조 모니터일 때 기본 자리 · 오버레이 공용 관리 부품 2단계 A(12-22) — 보스 패턴 경고·다음 패턴 목록·헤일로 2개를 부품으로, 꺼진 기능 견본 안 뜸, 쿨다운 미리듣기 끊김 · 오버레이 공용 관리 부품 2단계 C(12-22) — 도르카·생명바 3개·단축바 조각·스킬 쿨다운의 보이기·잠금·자리·화면 편집을 부품으로, 기본 자리는 게임 모니터, 끄는 중 유지 · 오버레이 공용 부품 2단계 D(docs/overlay-host-spec.md 6절, 12-22) — 메모·알람 목록·알바 메모·요리 게이지·사용자 오버레이·FPS 보이기·잠금·자리를 공용 부품으로, 요리 바 저장 자리 버그 / 오버레이 3단계(등록 강제·직접 띄우기 막기)"
     },
     "src/mabinogi_addon/setup_state.py": {
       "tests": [

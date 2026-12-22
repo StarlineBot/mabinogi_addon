@@ -149,6 +149,24 @@ def _running_qthreads() -> list[str]:
 
 
 @pytest.fixture(autouse=True)
+def overlay_violations(_isolated_runtime):
+    """앱 코드가 공용 오버레이 창을 부품(overlay_host) 밖에서 띄우거나 숨기면 실패(docs/ui-rules.md 9절).
+    테스트 파일이 그림을 보려고 직접 띄우는 것은 앱 동작이 아니라서 세지 않는다(부른 곳 파일로 가름)."""
+    from mabinogi_addon.ui import overlay_base
+    package = Path(overlay_base.__file__).resolve().parents[1]
+    found, original = [], overlay_base.on_violation
+
+    def record(widget, action, caller):
+        if caller is not None and package in Path(caller.f_code.co_filename).resolve().parents:
+            found.append(f"{Path(caller.f_code.co_filename).name}:{caller.f_lineno} {type(widget).__name__}.{action}()")
+    overlay_base.on_violation = record
+    yield found
+    overlay_base.on_violation = original
+    assert not found, (f"공용 부품 밖에서 띄우거나 숨긴 오버레이: {sorted(set(found))} — overlay_host에 등록하세요"
+                       "(docs/ui-rules.md 0절·9절 '새 오버레이 만드는 법')")
+
+
+@pytest.fixture(autouse=True)
 def _no_leaked_qthreads(_isolated_runtime):
     """테스트 종료 시 실행 중인 QThread가 남아 있으면 실패(이름 표시)."""
     yield

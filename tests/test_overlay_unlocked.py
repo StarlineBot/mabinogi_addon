@@ -124,7 +124,7 @@ def _alarm():
 
 def _pattern():
     from mabinogi_addon.ui.pattern_overlay import PatternWarningOverlay
-    return PatternWarningOverlay()
+    return PatternWarningOverlay(on_change=lambda: None)
 
 
 def _upcoming():
