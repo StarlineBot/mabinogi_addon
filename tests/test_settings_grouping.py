@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QGroupBox,QPushButton,QMessageBox
 
 from test_navigation import window
 from mabinogi_addon import config
+from mabinogi_addon.ui.overlay_host import host
 from mabinogi_addon.ui import region_registration as reg
 
 
@@ -44,7 +45,6 @@ def test_memo_legacy_off_is_not_a_hidden_gate_and_clear_keeps_content(window,mon
     w.memo_overlay.set_markdown("## 남길 내용")
     config.save_capture_region(100,120,300,90,"memoTracker")
     w._restore_memo()
-    w._memo_timer.stop()
     assert w.memo_overlay.isVisible() and w.memo_overlay.locked
     before = deepcopy(config._read_local_config())
     monkeypatch.setattr(reg,"confirm_clear",lambda *args:QMessageBox.StandardButton.Yes)
@@ -54,7 +54,6 @@ def test_memo_legacy_off_is_not_a_hidden_gate_and_clear_keeps_content(window,mon
     assert config._read_local_config()["memo"] == before["memo"]
     w._on_memo_moved()
     w._restore_memo()
-    w._memo_timer.stop()
     assert config.load_capture_region("memoTracker") is None
     assert not w.memo_overlay.isVisible()
     assert w.memo_overlay.locked
@@ -68,7 +67,7 @@ def test_memo_registration_does_not_resume_global_pause(window,monkeypatch):
     w._apply_memo_region()
     assert not w.memo_overlay.isVisible()
     w._paused = False
-    w._tick_memo_visibility()
+    host().refresh("memo")
     assert w.memo_overlay.isVisible()
 
 

@@ -501,7 +501,6 @@ class MainWindow(QMainWindow):
         self.optimization_tools.refresh_access()
         self.optimization_tools.apply_theme()
         self.optimization_tools.tick_hooks.append(self.alarm_tab.tick)
-        self.optimization_tools.tick_hooks.append(self.part_time_tab.tick)
         self._failing_since: dict[str, float] = {}  # 잡담 콕 집어 묻기(17.7): 켜 둔 기능이 못 찾음·못 읽음이 된 시각
         self._failing_sampled = 0.0
         self.optimization_tools.tick_hooks.append(self._sample_failing)
@@ -604,10 +603,9 @@ class MainWindow(QMainWindow):
         self.memo_tab.region_changed.connect(self._apply_memo_region)
         self.memo_tab.font_changed.connect(self._on_memo_font)
         self.memo_tab.text_changed.connect(self._on_memo_text)
-        self.memo_overlay.moved.connect(self._on_memo_moved)
-        self._memo_timer = QTimer(self)
-        self._memo_timer.setInterval(300)
-        self._memo_timer.timeout.connect(self._tick_memo_visibility)
+        self._memo_locked = bool(memo.get("locked", False))
+        self._memo_region = config.load_capture_region("memoTracker")  # 표시 판단용(0.25초 판단이 설정 파일을 읽지 않게)
+        self._register_memo_overlay()
 
         # 오버레이 배율(각 탭): 저장값 적용 + 변경 시 즉시 반영.
         buff_pct, debuff_pct = config.load_overlay_scales()
@@ -2595,28 +2593,35 @@ class MainWindow(QMainWindow):
     def _apply_memo_region(self) -> None:
         """저장된 메모 영역에서 위치·너비를 적용. 높이는 내용에 맞춰 자동."""
         region = config.load_capture_region("memoTracker")
+        self._memo_region = region
+        from .overlay_host import host
         if region:
-            self.memo_overlay.setGeometry(
-                region["x"], region["y"], region["w"], region["h"]
-            )
+            self.memo_overlay.resize(region["w"], region["h"])
+        host().reload_position("memo")
+        if region:
             self.memo_overlay.autosize()  # 높이는 내용에 맞춰(드래그 높이 무시)
         self.memo_tab._update_region_hint()
-        self._tick_memo_visibility()
+        host().refresh("memo")
 
-    def _on_memo_moved(self) -> None:
-        """드래그로 옮긴 메모 위치를 저장(크기는 유지)."""
+    def _on_memo_moved(self, _point=None) -> bool:
+        """드래그로 옮긴 메모 위치를 저장(크기는 유지). 저장하지 않았으면 False."""
         if (self._restoring or self._booting or self._closing or self._config_pending_restart
                 or config.load_capture_region("memoTracker") is None):
-            return
+            return False
         pos = self.memo_overlay.pos()
         config.save_capture_region(
             pos.x(), pos.y(),
             self.memo_overlay.width(), self.memo_overlay.height(),
             "memoTracker",
         )
+        self._memo_region = {"x": pos.x(), "y": pos.y(),
+                             "w": self.memo_overlay.width(), "h": self.memo_overlay.height()}
+        return True
 
     def _on_memo_lock(self, locked: bool) -> None:
-        self.memo_overlay.set_locked(locked)
+        from .overlay_host import host
+        self._memo_locked = bool(locked)
+        host().refresh("memo")
         self._save_memo()
 
     def _on_memo_font(self, px: int) -> None:
@@ -2632,25 +2637,29 @@ class MainWindow(QMainWindow):
             return
         config.save_memo(
             self.memo_overlay.text(),
-            self.memo_overlay.locked,
+            self._memo_locked,
             self.memo_tab.font_spin.value(),
             bool(config.load_memo().get("enabled",True)),
         )
 
-    def _tick_memo_visibility(self) -> None:
+    def _register_memo_overlay(self) -> None:
         """메모 표시 규칙: 영역 등록 + 전체 재개 + 게임 포그라운드면 표시. 해제(편집) 상태면
-        우리 앱에서도 표시(위치/입력). 고정인데 게임이 포그라운드 아니면 숨김."""
-        if self._paused or self._closing or self._config_pending_restart or config.load_capture_region("memoTracker") is None:
-            from . import screen_edit
-            if screen_edit.sample(self.memo_overlay.locked) and not self._closing:  # 화면 편집 견본
-                self.memo_overlay.show()
-                return
-            self.memo_overlay.hide()
-            return
-        if self._watcher.is_game_active() or self._watcher.is_self_active() and not self.memo_overlay.locked:
-            self.memo_overlay.show()
-        else:
-            self.memo_overlay.hide()
+        우리 앱에서도 표시(위치/입력). 보이기·잠금·자리는 공용 부품(overlay_host)이 맡는다."""
+        from .. import setup_state
+        from .overlay_host import CONVENIENCE, LockStore, PosStore, Slot, host
+
+        def load():
+            region = self._memo_region
+            return QPoint(region["x"], region["y"]) if region else None
+
+        host().register(Slot(
+            "memo", "메모", CONVENIENCE, overlay=self.memo_overlay,
+            lock=LockStore(lambda: self._memo_locked, self.memo_tab.set_lock_state),
+            pos=PosStore(load, self._on_memo_moved),
+            allowed=lambda: not self._closing and not self._config_pending_restart,
+            active=lambda: self._memo_region is not None, content=lambda: True,
+            front=lambda: (self._watcher.is_game_active(), self._watcher.is_self_active()),
+            edit_enabled=lambda: setup_state.enabled("memo")))
 
     def _restore_memo(self) -> None:
         self._restoring = True
@@ -2658,10 +2667,9 @@ class MainWindow(QMainWindow):
             self._apply_memo_region()
             memo = config.load_memo()
             locked = bool(memo.get("locked", False))
-            self.memo_tab.set_lock_state(locked)  # 버튼 동기화 + set_locked 적용
+            self.memo_tab.set_lock_state(locked)  # 버튼 동기화 + 잠금 값
         finally:
             self._restoring = False
-        self._memo_timer.start()
 
     # ---- 시스템 트레이 ----
     def _build_tray(self) -> QSystemTrayIcon | None:
@@ -2889,7 +2897,6 @@ class MainWindow(QMainWindow):
             stop_warn_gone_sound()
         tip = ("기존 설정에 따라 전투 보조의 표시와 알림을 다시 켜요." if paused else
                "전투 보조의 오버레이와 소리 알림을 잠시 멈춰요. 파티 모집 알림은 계속 받을 수 있어요.")
-        self._tick_memo_visibility()
         # 트레이 라벨·툴팁 + 상단 상태 버튼 동기화(어느 쪽에서 눌러도 둘 다 반영).
         if getattr(self,'_pause_act',None) is not None:
             self._pause_act.setToolTip(tip)
@@ -2972,7 +2979,8 @@ class MainWindow(QMainWindow):
         이어서 _restart_app이 정상 종료 경로로 정리하고 자기 자신을 다시 실행한다."""
         self._config_pending_restart = True
         self.custom_overlay_tab.suspend_for_config_replacement()
-        self._memo_timer.stop()
+        from .overlay_host import host
+        host().refresh("memo")  # 다시 시작할 때까지 숨김
         self.first_use.setEnabled(False)
 
     def _restart_app(self, title: str, msg: str) -> None:
@@ -3299,7 +3307,6 @@ class MainWindow(QMainWindow):
 
         total = time.perf_counter()
         self.first_use.stop()
-        self._memo_timer.stop()
         _step("공통 자원 설정 정지",self.resource_tab.shutdown)
         _step("메모 설정 정지",self.memo_tab.shutdown)
         _step("상태 저장", lambda: (
@@ -3330,7 +3337,6 @@ class MainWindow(QMainWindow):
                     lambda c=c, ms=int(remaining * 1000): c.stop(timeout_ms=ms),
                 )
         _step("오버레이 닫기", lambda: (
-            self.memo_overlay.close(),
             self.custom_overlay_tab.shutdown(),
             self.tuarim_tab.shutdown(),
             self.boss_tab.shutdown(),

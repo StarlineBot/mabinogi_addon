@@ -249,7 +249,7 @@ def test_overlay_toggle_saved_and_only_over_game(monkeypatch):
         assert config.load_part_time_job()["overlay"]["show"] is True
         assert t._overlay is None or not t._overlay.isVisible()  # 게임이 앞이 아니면 안 보임
         w.game = True
-        t.tick()
+        t._refresh_overlay()
         assert t._overlay.isVisible() and t._overlay.text() == jobs.overlay_markdown(t.course)
         t.radios["5회 · 던바튼 아침"].setChecked(True)
         assert t._overlay.text().startswith("### 알바도우미 · 5회 · 던바튼 아침")  # 코스 바꾸면 바로
@@ -258,13 +258,13 @@ def test_overlay_toggle_saved_and_only_over_game(monkeypatch):
         saved = config.load_part_time_job()["overlay"]
         assert (saved["fontSize"], saved["locked"]) == (20, True) and t._overlay.locked
         w.game, w.own = False, True
-        t.tick()
+        t._refresh_overlay()
         assert not t._overlay.isVisible()  # 잠금이면 앱이 앞일 때 숨김
         t.lock_btn.setChecked(False)
         assert t._overlay.isVisible()      # 풀면 옮기려고 보임
         t.show_btn.setChecked(False)
         w.game = True
-        t.tick()
+        t._refresh_overlay()
         assert not t._overlay.isVisible()
     finally:
         t.shutdown()
@@ -294,7 +294,7 @@ def test_tab_for_everyone_alarm_last(monkeypatch):
         # 게임 위 표시도 누구나(비제작자)
         win.part_time_tab.show_btn.setChecked(True)
         monkeypatch.setattr(win._watcher, "is_game_active", lambda: True)
-        win.part_time_tab.tick()
+        win.part_time_tab._refresh_overlay()
         assert win.part_time_tab._overlay is not None and win.part_time_tab._overlay.isVisible()
         win.part_time_tab.show_btn.setChecked(False)
         # 제작자 전용은 그대로: 파티원 빠짐 알림·쿨다운 알림 상자는 비제작자에게 안 보임

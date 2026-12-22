@@ -148,7 +148,7 @@ class MirrorOverlay(MovableOverlay):
             "h": int(self.source["h"]),
             "posX": int(self.x()),
             "posY": int(self.y()),
-            "locked": bool(self._locked),
+            "locked": bool(self.source.get("locked", False)),
             "scale": round(self._scale, 2),
             "name": self.name,
         }

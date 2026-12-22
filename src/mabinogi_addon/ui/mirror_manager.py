@@ -12,13 +12,16 @@ from __future__ import annotations
 from .. import perf_meter
 import logging
 
+from itertools import count
+
 import numpy as np
-from PySide6.QtCore import QObject, QTimer, Signal
+from PySide6.QtCore import QObject, QPoint, QTimer, Signal
 from PySide6.QtGui import QImage
 
 from .mirror_overlay import MirrorOverlay
 
 _log = logging.getLogger("mabinogi_addon.mirror")
+_KEYS = count(1)   # 창마다 하나인 등록 이름(overlay_host)
 
 
 def crop_region(frame: np.ndarray, left: int, top: int, region: dict) -> np.ndarray | None:
@@ -56,6 +59,7 @@ class MirrorManager(QObject):
         is_active=None,
         source_hwnd=None,
         force_capture: bool = False,
+        edit_enabled=None,
         parent: QObject | None = None,
     ) -> None:
         super().__init__(parent)
@@ -80,7 +84,8 @@ class MirrorManager(QObject):
         self._dwm = self._dwm_cap
         self._mode_pending = 0  # 모드 전환 히스테리시스(원하는 모드가 몇 틱 지속됐나)
         self._attached_hwnd = 0  # 현재 썸네일이 물린 게임 창(바뀌면 재연결)
-        self._shown = True
+        self._edit_enabled = edit_enabled   # 화면 편집 목록의 '켠 기능' 판단
+        self._wanted: bool | None = None   # 지난 틱의 표시 조건(바뀔 때만 부품에 바로 알림)
         self._paused = False  # 사용자 일시정지 → 미러 숨김·캡처 쉼
         self._sct = None
         self._timer = QTimer(self)
@@ -140,10 +145,7 @@ class MirrorManager(QObject):
     def _rebuild_overlays(self, dwm: bool) -> None:
         """현재 미러들을 새 모드(DWM/mss)로 다시 만든다(위치·고정·배율 유지)."""
         dicts = self.to_dicts()
-        for o in self._overlays:
-            o.detach_thumbnail()
-            o.close()
-        self._overlays = []
+        self._close_all()
         self._dwm = dwm
         self._apply_interval()
         for d in dicts:
@@ -161,18 +163,53 @@ class MirrorManager(QObject):
 
     # ---- 추가/삭제 ----
     def _make_overlay(self, region: dict) -> MirrorOverlay:
+        """창을 만들어 공용 부품(overlay_host)에 등록 — 보이기·잠금은 부품이 맡고 여기는 그림(캡처·썸네일)만.
+        잠금 설정값은 source["locked"](창의 모양은 숨은 동안 늘 잠금이라 설정으로 읽지 않는다)."""
+        from .overlay_host import CONVENIENCE, LockStore, PosStore, Slot, host
         overlay = MirrorOverlay(region, thumbnail_mode=self._dwm)
-        overlay.moved.connect(self.overlay_moved)
-        overlay.set_locked(bool(region.get("locked", False)))
-        shown = not self._paused and self._is_active()
-        if shown != self._shown:
-            for existing in self._overlays:
-                existing.setVisible(shown)
-            self._shown = shown
-        overlay.setVisible(shown)
-        if self._dwm and shown:
-            self._attach(overlay)  # 창이 떠서 winId 유효 → 바로 썸네일 연결 시도
+        overlay.host_key = f"custom:{next(_KEYS)}"
+
+        def lock(locked):
+            overlay.source["locked"] = bool(locked)
+            self.changed.emit()
+
+        host().register(Slot(
+            overlay.host_key, "사용자 오버레이", CONVENIENCE, overlay=overlay, edit_key="custom",
+            lock=LockStore(lambda: bool(overlay.source.get("locked", False)), lock),
+            pos=PosStore(lambda: QPoint(overlay.pos()), lambda _point: self.overlay_moved.emit()),
+            unlocked_sample=False,   # 잠금 기본값이 풀림 — 풀려 있어도 게임·이 탭에서만
+            active=lambda: not self._paused, content=lambda: True,
+            front=lambda: (self._is_active(), False),   # is_active = 게임이 앞, 또는 이 탭을 보고 있을 때
+            on_show=lambda o: self._attach(o) if self._dwm else None,   # 창이 떠야 winId가 유효 → 바로 썸네일 연결
+            edit_enabled=self._edit_enabled))
+        self._refresh()
+        host().refresh(overlay.host_key)
         return overlay
+
+    def _refresh(self) -> None:
+        if self._overlays:
+            from .overlay_host import host
+            host().refresh(*[o.host_key for o in self._overlays])
+
+    @property
+    def _shown(self) -> bool:
+        return any(o.isVisible() for o in self._overlays)
+
+    @staticmethod
+    def _close(overlay: MirrorOverlay) -> None:
+        from .overlay_host import host
+        overlay.detach_thumbnail()
+        slot = host().slot(overlay.host_key)
+        if slot is not None and slot.widget is overlay:
+            host().release(overlay.host_key)
+        else:   # 부품이 먼저 끝남(앱 종료)
+            overlay.close()
+        overlay.deleteLater()   # 등록 함수들이 창을 서로 물고 있어, 닫기만 하면 프리셋을 바꿀 때마다 창이 쌓인다
+
+    def _close_all(self) -> None:
+        for overlay in self._overlays:
+            self._close(overlay)
+        self._overlays = []
 
     def add(self, region: dict) -> MirrorOverlay:
         overlay = self._make_overlay(region)
@@ -193,14 +230,12 @@ class MirrorManager(QObject):
     def remove_indices(self, indices) -> None:
         for i in sorted(set(indices), reverse=True):
             if 0 <= i < len(self._overlays):
-                self._overlays.pop(i).close()
+                self._close(self._overlays.pop(i))
         self._sync_timer()
         self.changed.emit()
 
     def clear(self) -> None:
-        for o in self._overlays:
-            o.close()
-        self._overlays.clear()
+        self._close_all()
         self._sync_timer()
         self.changed.emit()
 
@@ -214,12 +249,14 @@ class MirrorManager(QObject):
     def set_locked(self, indices, locked: bool) -> None:
         for i in indices:
             if 0 <= i < len(self._overlays):
-                self._overlays[i].set_locked(locked)
+                self._overlays[i].source["locked"] = bool(locked)
+        self._refresh()
         self.changed.emit()
 
     def set_locked_all(self, locked: bool) -> None:
         for o in self._overlays:
-            o.set_locked(locked)
+            o.source["locked"] = bool(locked)
+        self._refresh()
         self.changed.emit()
 
     # ---- 캡처 루프 ----
@@ -232,30 +269,18 @@ class MirrorManager(QObject):
     def set_paused(self, paused: bool) -> None:
         """사용자 일시정지: 미러 오버레이를 숨기고 캡처를 쉰다(다시 켜면 _tick이 복원)."""
         self._paused = paused
-        if paused and self._shown:
-            for o in self._overlays:
-                o.hide()
-            self._shown = False
+        self._refresh()
 
     @perf_meter.timed("커스텀 미러")  # 앱 CPU 절감 1단계: 기능별 처리 시간(측정만)
     def _tick(self) -> None:
-        from . import screen_edit
-        if screen_edit.active():  # 화면 편집: 잠금 푼 것만 견본(캡처는 쉼), 끝나면 아래 규칙으로 다시 맞춤
-            for o in self._overlays:
-                o.setVisible(not o.locked)
-            self._shown = False
+        from .overlay_host import host
+        wanted = not self._paused and bool(self._is_active())
+        if wanted != self._wanted:   # 게임이 앞·뒤로 바뀐 순간 바로(그 밖에는 부품의 0.25초 주기)
+            self._wanted = wanted
+            self._refresh()
+        # 일시정지·게임 비활성/최소화·화면 편집 견본: 캡처를 쉰다(가장 큰 비용).
+        if not wanted or host().editing() or self._overlays and not self._shown:
             return
-        # 일시정지 또는 게임 비활성/최소화: 캡처를 쉬고(가장 큰 비용) 오버레이를 숨긴다.
-        if self._paused or not self._is_active():
-            if self._shown:
-                for o in self._overlays:
-                    o.hide()
-                self._shown = False
-            return
-        if not self._shown:
-            for o in self._overlays:
-                o.show()
-            self._shown = True
 
         # 게임 창 상태(창↔전체창, 찾음↔못찾음)에 맞춰 DWM↔mss 전환(히스테리시스).
         self._maybe_switch_mode()
@@ -269,7 +294,7 @@ class MirrorManager(QObject):
                 for o in self._overlays:
                     o.detach_thumbnail()
             for o in self._overlays:
-                if hwnd and not o.thumbnail_active:
+                if hwnd and not o.thumbnail_active and o.isVisible():
                     o.attach_thumbnail(hwnd)
             return
 
@@ -311,6 +336,4 @@ class MirrorManager(QObject):
 
     def shutdown(self) -> None:
         self._timer.stop()
-        for o in self._overlays:
-            o.close()
-        self._overlays.clear()
+        self._close_all()

@@ -17,7 +17,7 @@ import time
 import urllib.error
 import urllib.request
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QPoint, Qt, QTimer
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QBoxLayout,
@@ -133,7 +133,6 @@ class PartTimeTab(QWidget):
         self._fetch_factory = fetch_factory or _api_fetch   # (key, deadline) → fetch(name) — 테스트는 가짜
         self._now = now
         self._closed = False
-        self._overlay = None
         self._prices: dict[str, list[jobs.Price]] = {}
         self._stamp: str | None = None
         self._hint = HINT_IDLE
@@ -213,6 +212,7 @@ class PartTimeTab(QWidget):
                                  "풀면 테두리를 끌어 옮길 수 있어요.")
         self.lock_btn.toggled.connect(lambda on: (set_lock_text(self.lock_btn, on), self._on_lock(on)))
         orow.addWidget(self.lock_btn)
+        self._register_overlay()
         self.overlay_row.setVisible(self.show_btn.isChecked())
         right.addWidget(self.overlay_row)
 
@@ -257,8 +257,7 @@ class PartTimeTab(QWidget):
             _log.warning("알바 코스 저장 실패", exc_info=True)
         self.title.setText(course.name)
         self._render_course()
-        if self._overlay is not None:
-            self._overlay.set_markdown(jobs.overlay_markdown(course))
+        self._refresh_overlay()
 
     def _top(self, shop: str):
         prices = self._prices.get(shop)
@@ -361,7 +360,7 @@ class PartTimeTab(QWidget):
     def _on_show(self, on: bool) -> None:
         self.overlay_row.setVisible(on)
         self._save_overlay(show=bool(on))
-        self.tick()
+        self._refresh_overlay()
 
     def _on_font(self, px: int) -> None:
         self._save_overlay(fontSize=int(px))
@@ -370,31 +369,54 @@ class PartTimeTab(QWidget):
 
     def _on_lock(self, locked: bool) -> None:
         self._save_overlay(locked=bool(locked))
-        if self._overlay is not None:
-            self._overlay.set_locked(locked)
-        self.tick()
+        self._refresh_overlay()
 
-    def _ensure_overlay(self):
-        if self._overlay is None:
+    # 창 보이기·잠금·자리는 공용 부품(overlay_host)이 맡고, 여기는 내용만(docs/overlay-host-spec.md)
+    OVERLAY_KEY = "part_time"
+
+    def _register_overlay(self) -> None:
+        """게임이 앞이면 보임, 위치 잠금을 풀었으면 앱이 앞일 때도(옮기기). '띄우기' 켬일 때만, 일시정지와 무관."""
+        from .overlay_host import CONVENIENCE, LockStore, PosStore, Slot, host
+
+        def make():
             from .memo_overlay import MemoOverlay
             ov = self._cfg["overlay"]
             overlay = MemoOverlay(font_size=ov["fontSize"])
-            pos = ov["pos"]
-            if pos:
-                overlay.setGeometry(pos["x"], pos["y"], pos["w"], 200)
-            else:
-                overlay.resize(OVERLAY_WIDTH, 200)
-                from PySide6.QtGui import QGuiApplication
-                screen = QGuiApplication.primaryScreen()
-                if screen is not None:
-                    g = screen.availableGeometry()
-                    overlay.move(g.x() + 40, g.y() + int(g.height() * 0.2))
-            overlay.set_markdown(jobs.overlay_markdown(self._course))
-            overlay.set_locked(ov["locked"])
-            overlay.moved.connect(lambda: self._save_overlay(
-                pos={"x": overlay.x(), "y": overlay.y(), "w": overlay.width()}))
-            self._overlay = overlay
-        return self._overlay
+            overlay.resize(ov["pos"]["w"] if ov["pos"] else OVERLAY_WIDTH, 200)  # 높이는 내용에 맞춰 스스로(아래 fill)
+            return overlay
+
+        def load():
+            pos = self._cfg["overlay"]["pos"]
+            return QPoint(pos["x"], pos["y"]) if pos else None
+
+        def save(point):
+            self._save_overlay(pos={"x": point.x(), "y": point.y(), "w": self._overlay.width()})
+
+        def default(_overlay):
+            area = host().game_area()
+            return None if area is None else QPoint(area.x() + 40, area.y() + int(area.height() * 0.2))
+
+        def fill(overlay):
+            text = jobs.overlay_markdown(self._course)
+            if overlay.text() != text:   # 마크다운 다시 그리기는 코스가 바뀐 때만(0.25초마다 불림)
+                overlay.set_markdown(text)
+
+        self._slot = host().register(Slot(
+            self.OVERLAY_KEY, "알바 메모", CONVENIENCE, overlay=make,
+            lock=LockStore(lambda: self._cfg["overlay"]["locked"], self.lock_btn.setChecked),
+            pos=PosStore(load, save), default_pos=default, resettable=False, pauses=False,
+            active=lambda: self._cfg["overlay"]["show"], content=lambda: True,
+            front=lambda: (self._watcher is not None and self._safe(self._watcher.is_game_active),
+                           self._watcher is not None and self._safe(self._watcher.is_self_active)),
+            fill=fill))
+
+    @property
+    def _overlay(self):
+        return self._slot.widget
+
+    def _refresh_overlay(self) -> None:
+        from .overlay_host import host
+        host().refresh(self.OVERLAY_KEY)
 
     @staticmethod
     def _safe(fn) -> bool:
@@ -403,26 +425,10 @@ class PartTimeTab(QWidget):
         except Exception:  # noqa: BLE001
             return False
 
-    def tick(self) -> None:
-        """게임이 앞이면 보임, 위치 잠금을 풀었으면 앱이 앞일 때도(옮기기). '띄우기' 켬일 때만."""
-        ov = self._cfg["overlay"]
-        game = self._watcher is not None and self._safe(self._watcher.is_game_active)
-        own = self._watcher is not None and self._safe(self._watcher.is_self_active)
-        from . import screen_edit
-        visible = not self._closed and (
-            (ov["show"] and (game or (own and not ov["locked"])))
-            or screen_edit.sample(ov["locked"]))  # 화면 편집 견본 — '띄우기'를 꺼 둬도 자리 미리 잡기(QA 반려 12-19)
-        if not visible:
-            if self._overlay is not None and self._overlay.isVisible():
-                self._overlay.hide()
-            return
-        overlay = self._ensure_overlay()
-        if not overlay.isVisible():
-            overlay.show()
-
     def shutdown(self) -> None:
         self._closed = True
         self._cancelled.set()
         self._poll.stop()
-        if self._overlay is not None:
-            self._overlay.close()
+        from .overlay_host import host
+        if host().slot(self.OVERLAY_KEY) is self._slot:
+            host().release(self.OVERLAY_KEY)

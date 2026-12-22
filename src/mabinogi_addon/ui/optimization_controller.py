@@ -132,7 +132,7 @@ class OptimizationController(QObject):
         self._restore_wait = self._network_left()  # 원복 대기는 네트워크만(그래픽 효율만 남으면 '적용 중', 0.23.0 QA)
         self._restore_requested = False
         self._reported_source = None
-        self._overlay = None
+        self._register_overlay()
         self.collector = presentmon.Collector(self)
         self.collector.line.connect(self._line)
         self.collector.failed.connect(self._failed)
@@ -193,21 +193,67 @@ class OptimizationController(QObject):
                 and not getattr(self.window,'_closing',False)
                 and not getattr(self.window,'_config_pending_restart',False))
 
+    # 창 보이기·잠금·자리는 공용 부품(overlay_host)이 맡고, 여기는 내용만(docs/overlay-host-spec.md)
+    OVERLAY_KEY = 'fps'
+
+    def _register_overlay(self):
+        from PySide6.QtCore import QPoint
+        from .overlay_host import CONVENIENCE, LockStore, PosStore, Slot, host
+        state = config.load_overlay_state('frameMeter') or {}
+        self._overlay_state = {'locked': bool(state.get('locked', True))}
+        if type(state.get('x')) is int and type(state.get('y')) is int:
+            self._overlay_state.update(x=state['x'], y=state['y'])
+        self._overlay_items = []   # 지금 보여 줄 항목(비면 숨김)
+
+        def load():
+            from PySide6.QtGui import QGuiApplication
+            if 'x' not in self._overlay_state: return None
+            point = QPoint(self._overlay_state['x'], self._overlay_state['y'])
+            return point if any(s.availableGeometry().contains(point) for s in QGuiApplication.screens()) else None
+
+        def save(point):
+            self._overlay_state.update(x=point.x(), y=point.y())
+            self._save_overlay(overlay=dict(self._overlay_state))
+
+        def default(_overlay):
+            area = host().game_area(full=True)
+            return None if area is None else area.topLeft() + QPoint(30, 90)
+
+        def front():
+            watcher = getattr(self.window, '_watcher', None)
+            # 게임이 앞인지는 프레임 측정과 같은 판단(측정 중인 그 게임 창)
+            return (bool(self.context is not None and self.context[0]),
+                    watcher is not None and watcher.is_self_active())
+
+        self._slot = host().register(Slot(
+            self.OVERLAY_KEY, 'FPS 표시', CONVENIENCE, overlay=lambda: FrameOverlay(self._scale),
+            lock=LockStore(lambda: self._overlay_state['locked'], lambda locked: self.panel.lock.setChecked(locked)),
+            pos=PosStore(load, save), default_pos=default, resettable=False,
+            active=lambda: self.frames and not self._collect_only, content=lambda: bool(self._overlay_items),
+            front=front, fill=self._fill_overlay,
+            edit_enabled=lambda: self.panel is not None and self.panel.frames_toggle.isChecked()))
+
+    @property
+    def _overlay(self):
+        return self._slot.widget
+
     @property
     def overlay(self):
-        if self._overlay is None:
-            overlay = self._overlay = FrameOverlay(self._scale)
-            overlay.move(30,90)
-            state = config.load_overlay_state('frameMeter') or {}
-            if type(state.get('x')) is int and type(state.get('y')) is int:
-                from PySide6.QtGui import QGuiApplication
-                from PySide6.QtCore import QPoint
-                point = QPoint(state['x'],state['y'])
-                if any(screen.availableGeometry().contains(point) for screen in QGuiApplication.screens()):
-                    overlay.move(point)
-            overlay.set_locked(bool(state.get('locked',True)))
-            overlay.moved.connect(self._save_overlay)
-        return self._overlay
+        from .overlay_host import host
+        return host().overlay(self.OVERLAY_KEY)
+
+    def _fill_overlay(self, overlay):
+        """실제 값이 있으면 그것, 화면 편집·값 없이 풀어 둔 창은 자릿수 꽉 찬 견본('—' 없음 — QA 반려 3)."""
+        from .overlay_host import host
+        if self._overlay_items and not host().editing():
+            overlay.set_items(self._overlay_items)
+        elif not overlay.locked:
+            overlay.set_items(self.edit_sample_items(self._last_fps, self.sampler.latest))
+
+    def _show_items(self, items):
+        from .overlay_host import host
+        self._overlay_items = items
+        host().refresh('fps')
 
     def _display_fps(self, fps, now):
         """(보일 FPS, 오버레이를 띄울지). 잠깐 비면 마지막 값을 FPS_HOLD초 유지, 계속 없으면 None('—').
@@ -220,10 +266,10 @@ class OptimizationController(QObject):
         return (self._last_fps if now - self._fps_seen_at < FPS_HOLD else None), True
 
     def _hide_overlay(self):
+        from .overlay_host import host
         self._last_fps = None  # 다시 보일 때는 새 값부터(비활성·일시정지·대상 경계 뒤 옛 값을 유지하지 않음)
-        from . import screen_edit
-        if self._overlay is not None and not screen_edit.sample(self._overlay._locked):  # 화면 편집 견본은 게임 없어도 보임
-            self._overlay.hide()
+        self._overlay_items = []
+        host().refresh('fps')
 
     def refresh_access(self, recheck=True):
         if recheck:  # 로그인 변경 등 외부 요청: 설정을 바로 다시 읽는다
@@ -581,15 +627,13 @@ class OptimizationController(QObject):
         section=section if isinstance(section,dict) else {}
         section.update(scale=self._scale,metrics=dict(self._metrics),
                        clock=dict(format=self._clock_format,seconds=self._clock_seconds),**extra)
-        if self._overlay is not None:  # 오버레이를 아직 만들지 않았어도 배율·표시 항목·표시 켜짐은 저장한다
-            section.update(overlay=dict(x=self.overlay.x(),y=self.overlay.y(),locked=self.overlay.locked))
         raw['frameMeter']=section
         config._write_local_config(raw)
 
     def _set_scale(self, percent):
         if not self._can_start(): return
         self._scale=max(50,min(300,int(percent)))
-        self.overlay.set_scale(self._scale)
+        if self._overlay is not None: self._overlay.set_scale(self._scale)
         self._save_overlay()
 
     def _set_metric(self, key, on):
@@ -644,8 +688,10 @@ class OptimizationController(QObject):
 
     def _lock(self, locked):
         if not self._can_start(): return
-        self.overlay.set_locked(locked)
-        self._save_overlay()
+        from .overlay_host import host
+        self._overlay_state['locked'] = bool(locked)
+        self._save_overlay(overlay=dict(self._overlay_state))
+        host().refresh(self.OVERLAY_KEY)
 
     def _game_running(self):
         try:
@@ -1099,15 +1145,9 @@ class OptimizationController(QObject):
         # 깜빡임 방지(2026-11-03 app.log: PresentMon 출력이 1~2.7초 묶여 와 fps가 순간 None → 숨김↔표시 반복).
         # 잠깐 비면 마지막 값을 FPS_HOLD초 유지하고, 계속 없으면 '—'. 숨기는 건 비활성·일시정지·측정 중지일 때만.
         fps, shown = self._display_fps(result['fps'], time.monotonic())
-        from . import screen_edit
-        if screen_edit.sample(self.overlay._locked):  # 편집 견본은 '—'·일시정지·표시 끔과 상관없이 꽉 찬 견본(QA 반려 3)
-            self.overlay.set_items(self.edit_sample_items(fps, self.sampler.latest))
-            self.overlay.show()
-            return
         items = self.overlay_items(fps, self.sampler.latest) if shown and not self._collect_only else []
         if items and not self.paused:
-            self.overlay.set_items(items)
-            self.overlay.show()
+            self._show_items(items)
         else: self._hide_overlay()
 
     @perf_meter.timed("알람")  # 같은 0.25초 주기의 가벼운 일(알람 시각 비교)도 기능별 처리 시간에
@@ -1510,5 +1550,6 @@ class OptimizationController(QObject):
         if not self.summary_store.close_ready(): return False
         self.timer.stop()
         if self.panel is not None: self.panel.close()
-        if self._overlay is not None: self._overlay.close()
+        from .overlay_host import host
+        if host().slot(self.OVERLAY_KEY) is self._slot: host().release(self.OVERLAY_KEY)
         return True

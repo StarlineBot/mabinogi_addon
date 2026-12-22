@@ -41,6 +41,7 @@ class View:
     dragging: bool = False
     gate_open: bool = True      # 보스바 게이트(없으면 늘 열림)
     unlocked_sample: bool = True  # 탭에서 풀면 내용이 없어도 견본(False = 풀려 있어도 잠김과 같은 규칙, 끄는 중만 유지)
+    pinned: bool = False        # 기능이 정한 자리에 붙어 있음(요리 바의 자동 찾은 자리) — 설정·편집과 상관없이 잠금 모양
     preview: bool = False       # 사용자가 누른 '알림 미리보기'가 아직 떠 있을 시간
 
 
@@ -68,7 +69,7 @@ def decide(v: View) -> bool:
 
 def shows_unlocked(v: View) -> bool:
     """창을 잠금 풀림 모양(견본·끌기)으로 둘지 — 보이는 견본일 때만. 그 밖에는 잠금(클릭 통과)."""
-    if v.shutting_down or not v.allowed or not v.used:
+    if v.shutting_down or not v.allowed or not v.used or v.pinned:
         return False
     if v.edit_unlocked:
         return True
@@ -114,6 +115,8 @@ class Slot:
     own_front: Callable[[], bool] | None = None    # 우리 앱이 앞일 때도 잠긴 내용 표시
     front: Callable[[], tuple] | None = None       # () → (게임 앞, 우리 앱 앞) — 없으면 부품 기본(main_window watcher)
     unlocked_sample: bool = True                   # False: 잠금 기본값이 풀림인 창(생명바 등) — 풀려 있어도 자기 화면·게임에서 내용이 있을 때만
+    pauses: bool = True                            # False: 전투 보조 일시정지와 무관(편의 기능 — 요리·알람 목록·알바 메모)
+    pinned: Callable[[], bool] | None = None       # 자동 자리에 붙어 있는 동안 늘 잠금(클릭 통과)
     on_show: Callable[[Any], None] | None = None   # 뜬 직후 한 번(창 핸들이 있어야 하는 일)
     fill: Callable[[Any], None] | None = None      # 띄우기 직전 내용 넣기(창이 처음 만들어질 때도)
     edit_key: str | None = None                    # 화면 편집 한 줄로 묶음(쿨다운 목록·경고 = 'cooldown')
@@ -259,7 +262,7 @@ class OverlayHost:
             used=bool(_safe(slot.used)),
             editing=self.editing(),
             edit_unlocked=slot.edit_group in self._edit_unlocked,
-            paused=self.paused(),
+            paused=slot.pauses and self.paused(),
             locked=self.locked(slot.key),
             active=bool(_safe(slot.active)),
             content=bool(_safe(slot.content)),
@@ -269,6 +272,7 @@ class OverlayHost:
             dragging=bool(widget is not None and widget.dragging),
             unlocked_sample=slot.unlocked_sample,
             gate_open=True if slot.boss_gate is None else bool(_safe(slot.boss_gate, True)),
+            pinned=bool(slot.pinned is not None and _safe(slot.pinned)),
             preview=bool(slot.preview is not None and _safe(slot.preview)),
         )
 

@@ -156,18 +156,13 @@ class Rig:
         self.fps_tick = lambda: self._fps_tick(fps)
 
     def _fps_tick(self, fps):
-        from mabinogi_addon.ui import screen_edit
-        if self.front != GAME:
+        """_frame_tick의 표시 부분: 게임이 앞이고 측정값이 있으면 항목을 넘기고, 아니면 비운다."""
+        fps.frames = True   # 'FPS 표시' 켬
+        fps.context = (self.front == GAME, None)
+        if self.front != GAME or fps.paused or not self.content:
             fps._hide_overlay()
             return
-        shown = fps._display_fps(60, 0.0)
-        if screen_edit.sample(fps.overlay._locked):
-            fps.overlay.show()
-        elif not fps.paused:
-            fps.overlay.set_items(fps.overlay_items(shown[0], fps.sampler.latest))
-            fps.overlay.show()
-        else:
-            fps._hide_overlay()
+        fps._show_items(fps.overlay_items(fps._display_fps(60, 0.0)[0], fps.sampler.latest))
 
     # ---- 상태 바꾸기 ----
     def lock_all(self, locked):
@@ -204,15 +199,13 @@ class Rig:
                 controller._on_foreground_changed(game, own)
         w._update_debuff_gate()
         timers = [t for t in w.findChildren(QTimer) if t.interval() >= 50 and not t.isSingleShot()]
-        cooking = [w.cooking_tab._timer]
         for now in range(step, ms + step, step):
-            for t in timers + [t for t in cooking if t not in timers]:
+            for t in timers:
                 if now % max(step, t.interval() // step * step) == 0:
                     t.timeout.emit()
             if now % 200 == 0:
                 w.dorcha_tab._sync_overlay()
                 w.alarm_tab._update_overlay(w.alarm_tab._now())
-                w.part_time_tab.tick()
                 w.custom_overlay_tab._mgr._tick()
                 if hasattr(self, "fps_tick"):
                     self.fps_tick()

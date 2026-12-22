@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from mabinogi_addon.ui.overlay_host import host
 from mabinogi_addon import config
 from mabinogi_addon.detect import cooking_window as cw
 from mabinogi_addon.image_io import imread
@@ -248,7 +249,8 @@ def test_tab_places_bar_on_found_spot_and_hides_when_closed(monkeypatch):
     assert tab.auto_state == "found" and o.isVisible()
     # 바를 끄면 손으로 맞춘 자리·배율·잠금으로 돌아가 있음
     tab.set_overlay(False)
-    assert tab.auto_state == "manual" and (o.x(), o.y()) == (10, 20) and o.scale == 1.3 and not o.locked
+    assert tab.auto_state == "manual" and (o.x(), o.y()) == (10, 20) and o.scale == 1.3
+    assert not host().locked("cooking") and not config.load_cooking_overlay()["locked"]   # 잠금 설정은 풀림 그대로(숨은 창 모양은 늘 잠금)
     tab.shutdown()
 
 

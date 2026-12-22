@@ -363,8 +363,8 @@ def test_tab_lock_buttons_keep_look_while_editing(window, monkeypatch):
     w, app = window
     set_creator(monkeypatch, w)
     lock_all(w)
-    buttons = (w.memo_tab.lock_btn, w.alarm_tab.lock_btn, w.part_time_tab.lock_btn)
-    hosted = (w.boss_tab.warn_lock_btn, w.buff_tab.lock_btn, w.debuff_tab.lock_btn)  # 공용 부품 창 — 편집이 탭 버튼을 아예 안 건드리니 얼릴 것도 없음
+    buttons = (w.memo_tab.lock_btn, w.alarm_tab.lock_btn, w.part_time_tab.lock_btn,
+               w.boss_tab.warn_lock_btn, w.buff_tab.lock_btn, w.debuff_tab.lock_btn)  # 공용 부품 창 — 편집이 탭 버튼을 아예 안 건드리니 얼릴 것도 없음
     before = [b.text() for b in buttons]
     assert all(b.isChecked() for b in buttons) and before[0] == '위치 잠금됨'
     ed = start(w, app)
@@ -372,10 +372,9 @@ def test_tab_lock_buttons_keep_look_while_editing(window, monkeypatch):
         ed.panel.show_off.setChecked(True)
         ed.panel.all_btn.click()
         app.processEvents()
-        assert not w.memo_tab.lock_btn.isChecked()  # 실제로는 풀림(견본)
+        assert not w.memo_overlay.locked and not w.alarm_tab._overlay.locked and not w.part_time_tab._overlay.locked  # 창은 풀림(견본)
         assert [b.text() for b in buttons] == before  # 보이는 글자는 그대로
-        assert all(b.testAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents) for b in buttons)
-        assert all(b.isChecked() and b.text() == '위치 잠금됨' for b in hosted)
+        assert all(b.isChecked() and b.text() == '위치 잠금됨' for b in buttons)
         assert not w.boss_tab._overlay.locked and not w.buff_overlay.locked and not w.debuff_overlay.locked
         ed._hold()
         assert [b.text() for b in buttons] == before
@@ -546,7 +545,7 @@ def test_part_time_and_alarm_samples_show_with_float_off(window, monkeypatch):
     assert w.part_time_tab._overlay is not None and w.part_time_tab._overlay.isVisible()
     assert w.alarm_tab._overlay is not None and w.alarm_tab._overlay.isVisible()
     ed.finish()
-    w.part_time_tab.tick()
+    w.part_time_tab._refresh_overlay()
     w.alarm_tab._update_overlay(w.alarm_tab._now())
     assert not w.part_time_tab._overlay.isVisible() and not w.alarm_tab._overlay.isVisible()
 

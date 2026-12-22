@@ -11,7 +11,7 @@ from PySide6.QtCore import QPoint, QRect
 
 from mabinogi_addon import config
 from mabinogi_addon.ui import overlay_host
-from mabinogi_addon.ui.overlay_host import LockFollows, LockStore, PosStore, Slot, View, decide, host
+from mabinogi_addon.ui.overlay_host import LockFollows, LockStore, PosStore, Slot, View, decide, host, shows_unlocked
 
 UI = Path(__file__).resolve().parents[1] / "src" / "mabinogi_addon" / "ui"
 # 렌더 기준 그림은 늘 tests/render_px/<이름>/ — tests/data는 게임 스크린샷만(여러 테스트가 통째로 훑어 판독해 본다, QA 12-22)
@@ -69,6 +69,13 @@ ROWS = [
 @pytest.mark.parametrize("name,values,visible", ROWS, ids=[r[0] for r in ROWS])
 def test_decide_truth_table(name, values, visible):
     assert decide(View(**values)) is visible
+
+
+def test_pinned_window_is_never_unlocked_shape():
+    """자동 자리에 붙은 창(요리 바): 설정·화면 편집과 상관없이 잠금 모양, 보이기 규칙은 그대로."""
+    for values in (dict(locked=False, game_front=True, content=True, unlocked_sample=False), dict(edit_unlocked=True, editing=True)):
+        assert shows_unlocked(View(**values)) and not shows_unlocked(View(pinned=True, **values))
+        assert decide(View(pinned=True, **values)) is decide(View(**values)) is True
 
 
 def test_decide_rules_hold_for_every_combination():
@@ -441,6 +448,45 @@ def test_group_c_render_same_as_before(name, locked):
     ov.close()
 
 
+def _group_d_window(name):
+    from PySide6.QtGui import QColor, QImage
+    if name == "memo":
+        from mabinogi_addon.ui.memo_overlay import MemoOverlay
+        ov = MemoOverlay(font_size=16)
+        ov.resize(300, 200)
+        ov.set_markdown("# 할 일\n\n- 검은 구멍\n- **소환의 결계**")
+    elif name.startswith("alarm"):
+        from mabinogi_addon.ui.alarm_overlay import AlarmListOverlay
+        ov = AlarmListOverlay(100, 100)
+        ov.set_lines([("12:00", "점심", ""), ("18:30", "필드 보스", "")] if name == "alarm" else [])
+    elif name == "cooking":
+        from mabinogi_addon import cooking
+        from mabinogi_addon.ui.cooking_gauge import CookingBarOverlay
+        ov = CookingBarOverlay(1.0)
+        ov.set_dish(cooking.load()[0])
+    elif name == "mirror":
+        from mabinogi_addon.ui.mirror_overlay import MirrorOverlay
+        ov = MirrorOverlay({"x": 0, "y": 0, "w": 80, "h": 40, "name": "화면"})
+        image = QImage(80, 40, QImage.Format.Format_RGB32)
+        image.fill(QColor(200, 80, 40))
+        ov.set_frame(image)
+    else:
+        from mabinogi_addon.ui.frame_overlay import FrameOverlay
+        ov = FrameOverlay(100)
+        ov.set_items([("FPS", "144", "", "", ("888", "", "")), ("GPU", "97", "%", "", ("100", "%", ""))])
+    return ov
+
+
+@pytest.mark.parametrize("name,locked", [(n, k) for n in ("memo", "alarm", "cooking", "mirror", "fps") for k in (True, False)]
+                         + [("alarm_empty", False)])
+def test_group_d_render_same_as_before(name, locked):
+    """2단계 D: 메모(알바 메모와 같은 창)·알람 목록(빈 견본 포함)·요리 게이지·사용자 오버레이·FPS."""
+    ov = _group_d_window(name)
+    ov.set_locked(locked)
+    _same(ov, f"{name}_{locked}")
+    ov.close()
+
+
 @pytest.mark.parametrize("locked", [True, False])
 def test_upcoming_list_render_same_as_before(locked):
     from mabinogi_addon.ui.upcoming_overlay import UpcomingPatternsOverlay
@@ -454,8 +500,10 @@ def test_upcoming_list_render_same_as_before(locked):
 # ---- 경계 강제(AST, 옮긴 창) --------------------------------------------------------------------
 BOUNDARY = ("boss_bar_section.py", "debuff_cooldown.py", "cooldown_list_overlay.py",
             "boss_tab.py", "halo_capture_section.py", "buff_controller.py", "main_window.py",
-            "dorcha_tab.py", "stat_bars_tab.py", "skillbar_tab.py", "cooldown_section.py")
-REGISTERED = {"buff_overlay", "debuff_overlay", "_overlay", "_list", "_warning", "_countdown", "_upcoming", "ov", "overlay"}
+            "dorcha_tab.py", "stat_bars_tab.py", "skillbar_tab.py", "cooldown_section.py",
+            "alarm_tab.py", "part_time_tab.py", "cooking_tab.py", "mirror_manager.py", "custom_overlay_tab.py",
+            "optimization_controller.py")
+REGISTERED = {"buff_overlay", "debuff_overlay", "memo_overlay", "o", "_overlay", "_list", "_warning", "_countdown", "_upcoming", "ov", "overlay"}
 
 
 @pytest.mark.parametrize("name", BOUNDARY)
@@ -478,5 +526,5 @@ def test_registered_windows_shown_only_by_host(name):
 
 def test_render_references_stay_out_of_screenshot_folder():
     data = Path(__file__).resolve().parent / "data"
-    assert len(list(PX.glob("*.png"))) == 35
+    assert len(list(PX.glob("*.png"))) == 46
     assert not [p for p in data.rglob("*_px") if p.is_dir()]

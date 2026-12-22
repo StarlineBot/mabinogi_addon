@@ -112,6 +112,7 @@ class CustomOverlayTab(QWidget):
             # 호환 캡처 모드: 전체창+특정 GPU(MPO)에서 DWM 미러가 검정/멈춤일 때 켜면
             # 항상 캡처(mss)로 그린다.
             force_capture=config.load_mirror_force_capture(),
+            edit_enabled=lambda: self.enable.isChecked(),
             parent=self,
         )
         self._active_preset: str | None = None
