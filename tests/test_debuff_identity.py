@@ -131,17 +131,14 @@ def startup(library, monkeypatch):
             self.stopped += 1
         def set_paused(self, value):
             pass
-        def set_window_visible(self, value):  # 0.32.0 '오버레이 창 보이기'(실제 컨트롤러와 같은 메서드)
-            pass
-        def set_gate_visible(self, value):  # 디버프 '보스바가 보일 때만 표시'
-            pass
         def start(self, source, engine, **kwargs):
             self.engine = engine
             self.bar_source = kwargs.get("bar_source")
     monkeypatch.setattr(module, "BuffController", Controller)
     w = SimpleNamespace(_closing=False, _config_pending_restart=False, debuff_controller=None,
                         _debuff_engine=None, _paused=False, _watcher=None,
-                        debuff_overlay=object(), debuff_tab=SimpleNamespace(effective_gate_mode=lambda: "off"),
+                        debuff_overlay=object(), _refresh_buff_overlay=lambda *keys: None,
+                        _reload_buff_region=lambda key: None, debuff_tab=SimpleNamespace(effective_gate_mode=lambda: "off"),
                         _debuff_warn_gone_ids=lambda: set(), _on_debuff_gone=lambda *a: None)
     w._debuff_order = lambda entries: module.MainWindow._debuff_order(w, entries)
     w._start_debuff_tracking = lambda: module.MainWindow._start_debuff_tracking(w)

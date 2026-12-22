@@ -3,7 +3,7 @@
 from .. import perf_meter
 import math
 import time
-from PySide6.QtCore import QSignalBlocker, QTimer, QUrl, Qt, Signal
+from PySide6.QtCore import QPoint, QSignalBlocker, QTimer, QUrl, Qt, Signal
 from PySide6.QtGui import QDesktopServices, QImage, QPixmap
 from PySide6.QtWidgets import QFrame, QGroupBox, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 import numpy as np
@@ -12,7 +12,7 @@ from .settings_layout import set_lock_text
 from .. import config, feature_access, paths
 from ..feature_access import Recheck, is_creator
 from ..halo_capture import CaptureSession, MAX_PIXELS, MAX_SHOTS, MAX_BYTES
-from ..setup_state import valid_box
+from ..setup_state import enabled_now, valid_box
 from ..version import __version__
 from ..detect.halo_timer import read_seconds
 from ..tracker.halo import HaloTracker
@@ -20,6 +20,9 @@ from .dpi import to_physical
 from .region_registration import connect_selection
 from .settings_layout import disclosure
 from .widgets import FeatureHeader, CapturePathLabel, checkbox, wrapping_row, hint_label
+
+COUNTDOWN_KEY, WARNING_KEY, EDIT_KEY = "halo_countdown", "halo_warning", "halo"  # 공용 부품(overlay_host) 창 키·화면 편집 한 줄
+STACK_GAP = 8  # 기본 자리: 보스 패턴 경고 → 카운트다운 → 경고로 이어 붙는 간격
 
 
 class HaloCaptureSection(QWidget):
@@ -49,22 +52,15 @@ class HaloCaptureSection(QWidget):
         self._boss_seen = float('-inf')
         from .pattern_overlay import PatternWarningOverlay
         self._warning = PatternWarningOverlay(sample='헤일로 5초 전', font_scale=.85,
-                                              bold=False, text_color='#F2E8CB')
-        self._warning.moved.connect(self._save_warning_position)
+                                              bold=False, text_color='#F2E8CB',
+                                              on_change=lambda: self._refresh_overlay(WARNING_KEY))
         self._countdown = PatternWarningOverlay(sample='다음 헤일로 00:51', font_scale=.85,
-                                                bold=False, text_color='#F2E8CB')
-        self._countdown.moved.connect(self._save_countdown_position)
+                                                bold=False, text_color='#F2E8CB',
+                                                on_change=lambda: self._refresh_overlay(COUNTDOWN_KEY))
+        self._locks = {WARNING_KEY: True, COUNTDOWN_KEY: True}  # 저장하지 않음 — 앱을 켜면 늘 잠김
         self._root = paths.user_data_dir() / "halo_timer_shots"
         raw = config._read_local_config().get("haloTimer", {})
         self._region = raw.get("box") if isinstance(raw, dict) and valid_box(raw.get("box")) else None
-        pos = raw.get('warnPos') if isinstance(raw, dict) else None
-        self._warning_positioned = isinstance(pos, dict) and all(type(pos.get(k)) is int for k in ('x', 'y'))
-        if self._warning_positioned:
-            self._warning.move(pos['x'], pos['y'])
-        pos = raw.get('countdownPos') if isinstance(raw, dict) else None
-        self._countdown_positioned = isinstance(pos, dict) and all(type(pos.get(k)) is int for k in ('x', 'y'))
-        if self._countdown_positioned:
-            self._countdown.move(pos['x'], pos['y'])
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 0, 0, 0)
         from .feature_copy import HELP
@@ -81,7 +77,7 @@ class HaloCaptureSection(QWidget):
         names = ('다음 헤일로', '헤일로 경고')
         options.addWidget(name_label('헤일로 경고', names))  # 두 줄 잠금 버튼이 같은 세로선(명세 13.2)
         self.warn_lock = lock_button(True)
-        self.warn_lock.clicked.connect(self._toggle_warning_lock)
+        self.warn_lock.clicked.connect(lambda: self._toggle_lock(WARNING_KEY))
         options.addWidget(self.warn_lock)
         self.preview_alert = QPushButton('알림 미리보기')
         self.preview_alert.clicked.connect(self._preview_warning)
@@ -94,7 +90,7 @@ class HaloCaptureSection(QWidget):
         countdown_options = QHBoxLayout()
         countdown_options.addWidget(name_label('다음 헤일로', names))
         self.countdown_lock = lock_button(True)
-        self.countdown_lock.clicked.connect(self._toggle_countdown_lock)
+        self.countdown_lock.clicked.connect(lambda: self._toggle_lock(COUNTDOWN_KEY))
         countdown_options.addWidget(self.countdown_lock)
         countdown_options.addStretch()
         display_layout.addLayout(countdown_options)
@@ -170,11 +166,74 @@ class HaloCaptureSection(QWidget):
         hint.setWordWrap(True)
         box.addWidget(hint)
         self.disclosure = disclosure("진단 · 시간 자료 수집", tools, v)
+        self._register()
         self._timer = QTimer(self)
         self._timer.setInterval(500)
         self._timer.timeout.connect(self._tick)
         self._timer.start()
         self._refresh()
+
+    # ---- 공용 부품 등록(docs/overlay-host-spec.md 2단계 A) — 창 보이기·잠금·자리·화면 편집은 부품이 ----
+    def _register(self):
+        from .overlay_host import COMBAT, LockStore, PosStore, Slot, host
+
+        def pos_store(name):
+            def load():
+                raw = config._read_local_config().get('haloTimer')
+                pos = raw.get(name) if isinstance(raw, dict) else None
+                ok = isinstance(pos, dict) and all(type(pos.get(k)) is int for k in ('x', 'y'))
+                return QPoint(pos['x'], pos['y']) if ok else None
+            return PosStore(load, lambda point: self._save_overlay_position(name, point))
+
+        def lock(key):
+            return LockStore(lambda: self._locks[key], lambda locked: self._set_lock(key, locked))
+
+        common = dict(active=lambda: self._feature_on() and not self._busy(), allowed=lambda: self._allowed(),
+                      front=lambda: (bool(self._watcher.is_game_active()), bool(self._watcher.is_self_active())),
+                      edit_key=EDIT_KEY, edit_enabled=self._feature_on)
+        host().register(Slot(COUNTDOWN_KEY, '헤일로', COMBAT, overlay=self._countdown, lock=lock(COUNTDOWN_KEY),
+                             pos=pos_store('countdownPos'), default_pos=self._countdown_default,
+                             content=self._countdown.has_message, **common))
+        host().register(Slot(WARNING_KEY, '헤일로', COMBAT, overlay=self._warning, lock=lock(WARNING_KEY),
+                             pos=pos_store('warnPos'), default_pos=self._warning_default,
+                             content=self._warning.has_message, preview=self._warning.previewing, **common))
+
+    def _feature_on(self):
+        """1분 헤일로를 켰나 — 화면 편집 목록 '켠 기능'과 같은 값(setup_state.enabled("halo_timer"))."""
+        return enabled_now('halo_timer', self._afr.saved_of(self))
+
+    def _busy(self):
+        """자동 찾기·설정 안내가 화면을 읽는 동안은 견본도 비킨다."""
+        return self._autofind_busy or getattr(self.window(), '_setup_busy', lambda: False)()
+
+    @staticmethod
+    def _refresh_overlay(*keys):
+        from .overlay_host import host
+        host().refresh(*(keys or (COUNTDOWN_KEY, WARNING_KEY)))
+
+    def _countdown_default(self, _ov):
+        """기본 자리: 보스 패턴 경고 바로 아래(왼쪽 끝 맞춤)."""
+        from .boss_tab import WARN_KEY
+        return self._below(WARN_KEY, self._pattern_warning)
+
+    def _warning_default(self, _ov):
+        """기본 자리: 카운트다운 바로 아래."""
+        return self._below(COUNTDOWN_KEY, self._countdown)
+
+    @staticmethod
+    def _below(key, reference):
+        if reference is None:
+            return None
+        from .overlay_host import host
+        host().follow_default(key)  # 위 창이 숨어 있어 옛 기본 자리에 남아 있지 않게
+        reference._relayout()
+        return QPoint(reference.x(), reference.y() + reference.height() + STACK_GAP)
+
+    def follow_default(self):
+        """저장 자리 없는 창을 위에서부터 다시 이어 붙임(보스 체력 바 배율이 바뀜)."""
+        from .overlay_host import host
+        host().follow_default(WARNING_KEY)
+        host().follow_default(COUNTDOWN_KEY)
 
     def set_boss_context(self, boss_id):
         """Only the existing name matcher supplies this context, never the timer OCR."""
@@ -190,10 +249,9 @@ class HaloCaptureSection(QWidget):
                       and not getattr(self.window(), '_paused', False))
         if not previewing:
             self._stop_audio()
-        for overlay in (self._warning, self._countdown):
-            if overlay.locked and not (overlay is self._warning and previewing):
-                overlay._timer.stop()
-                overlay.hide()
+        if not previewing:
+            self._warning.clear_message()
+        self._countdown.clear_message()
 
     def _target_boss_active(self):
         return (self._boss_id == 'lenen_miir_hoehan'
@@ -204,63 +262,42 @@ class HaloCaptureSection(QWidget):
         self._battle_target = None
         self._preview_until = float('-inf')
         self._stop_audio()
-        for overlay in (self._warning, self._countdown):
-            overlay._timer.stop()
-            overlay.hide()
+        self._clear_messages()
         self.reading.setText('판독 시간: —')
 
-    def _place_warning(self):
-        self._place_countdown()
-        if not self._warning_positioned:
-            self._countdown._relayout()
-            self._warning.move(self._countdown.x(), self._countdown.y() + self._countdown.height() + 8)
+    def _clear_messages(self):
+        self._warning.clear_message()
+        self._countdown.clear_message()
+        self._refresh_overlay()  # 권한·지정이 바뀌었으면 풀어 둔 견본도
 
-    def _place_countdown(self):
-        if self._countdown_positioned:
-            return
-        reference = self._pattern_warning
-        if reference is not None:
-            reference._relayout()
-            self._countdown.move(reference.x(), reference.y() + reference.height() + 8)
+    def _set_lock(self, key, locked):
+        """잠금 값 + 탭 버튼 모양(화면 편집 끝내기도 이 길)."""
+        self._locks[key] = bool(locked)
+        button = self.warn_lock if key == WARNING_KEY else self.countdown_lock
+        button.setChecked(bool(locked))
+        set_lock_text(button, bool(locked))
 
-    def _toggle_warning_lock(self):
+    def _toggle_lock(self, key):
         if not self._allowed():
             return
-        self._place_warning()
-        self._warning.set_locked(not self._warning.locked)
-        self.warn_lock.setChecked(self._warning.locked)
-        set_lock_text(self.warn_lock, self._warning.locked)
+        self._set_lock(key, not self._locks[key])
+        self._refresh_overlay(key)
 
-    def _toggle_countdown_lock(self):
+    def _save_overlay_position(self, key, point):
+        """부품이 부른다 — False면 저장 안 됨(기본 자리 그대로 따라감)."""
         if not self._allowed():
-            return
-        self._place_countdown()
-        self._countdown.set_locked(not self._countdown.locked)
-        self.countdown_lock.setChecked(self._countdown.locked)
-        set_lock_text(self.countdown_lock, self._countdown.locked)
-
-    def _save_countdown_position(self):
-        self._save_overlay_position(self._countdown, 'countdownPos')
-
-    def _save_warning_position(self):
-        self._save_overlay_position(self._warning, 'warnPos')
-
-    def _save_overlay_position(self, overlay, key):
-        if not self._allowed():
-            return
+            return False
         raw = config._read_local_config()
         section = raw.get('haloTimer')
         section = dict(section) if isinstance(section, dict) else {}
-        section[key] = dict(x=overlay.x(), y=overlay.y())
+        section[key] = dict(x=point.x(), y=point.y())
         raw['haloTimer'] = section
         try:
             config._write_local_config(raw)
-            if key == 'warnPos':
-                self._warning_positioned = True
-            else:
-                self._countdown_positioned = True
         except OSError:
             self.state.setText('경고 위치를 저장하지 못했어요.')
+            return False
+        return True
 
     def _save_sound(self, checked):
         if not checked:
@@ -289,13 +326,12 @@ class HaloCaptureSection(QWidget):
     def _preview_warning(self):
         if not self._allowed() or getattr(self.window(), '_paused', False):
             return
-        self._place_warning()
         self._preview_until = time.monotonic() + 2.5
-        self._warning.show_message('헤일로 5초 전', 2500)
+        self._warning.show_message('헤일로 5초 전', 2500, preview=True)
         self._play_warning(preview=True)
 
     def _play_warning(self, *, preview=False):
-        if (not self._allowed() or not self.sound.isChecked() or not preview and not self._warning.locked
+        if (not self._allowed() or not self.sound.isChecked() or not preview and not self._locks[WARNING_KEY]
                 or not preview and not self._watcher.is_game_active()
                 or getattr(self.window(), '_paused', False)):
             return
@@ -347,12 +383,10 @@ class HaloCaptureSection(QWidget):
             following = ('다음 헤일로 없음' if result.until_halo is None else
                          f'다음 헤일로까지 {self._time_text(result.until_halo)}')
             self.state.setText(f'감시 중 · {following}')
-            self._place_warning()
             if result.until_halo is not None:
-                self._place_countdown()
                 self._countdown.show_message('다음 헤일로 ' + self._time_text(result.until_halo), 1500)
-            elif self._countdown.locked:
-                self._countdown.hide()
+            else:
+                self._countdown.clear_message()
             if result.warning is not None:
                 self._warning.show_message('헤일로 5초 전', 5000)
                 self._play_warning()
@@ -367,8 +401,6 @@ class HaloCaptureSection(QWidget):
     def set_paused(self, paused):
         for overlay in (self._warning, self._countdown):
             overlay.set_paused(paused)
-            if not paused and not overlay.locked and self._allowed():
-                overlay.set_locked(False)
         if paused:
             self._preview_until = float('-inf')
             self._stop_audio()
@@ -497,6 +529,7 @@ class HaloCaptureSection(QWidget):
         self._stop()
         self._stop_monitoring()
         self._region = box
+        self._refresh_overlay()  # 지정 해제 = 기능 꺼짐 → 견본도 내림
         self._region_generation += 1
         self.preview.clear()
         self._refresh()
@@ -603,11 +636,9 @@ class HaloCaptureSection(QWidget):
                 self._close_marks()
                 self.preview.clear()
                 return
-            if self._autofind_busy or getattr(self.window(), '_setup_busy', lambda:False)():
+            if self._busy():
                 self._stop_audio()
-                for overlay in (self._warning,self._countdown):
-                    overlay._timer.stop()
-                    overlay.hide()
+                self._clear_messages()
                 return
             if not self._collect_allowed():
                 self._stop()
@@ -676,8 +707,11 @@ class HaloCaptureSection(QWidget):
 
     def shutdown(self):
         self._stop_monitoring()
-        self._warning.close()
-        self._countdown.close()
+        from .overlay_host import host
+        for key, overlay in ((WARNING_KEY, self._warning), (COUNTDOWN_KEY, self._countdown)):
+            slot = host().slot(key)
+            if slot is not None and slot.widget is overlay:  # 새 탭이 다시 등록했으면 그대로
+                host().release(key)  # 창 닫기는 부품이
         self._shutting_down = True
         self._timer.stop()
         self._stop()

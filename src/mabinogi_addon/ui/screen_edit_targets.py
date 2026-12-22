@@ -1,8 +1,8 @@
 """화면 편집 목록(docs/screen-edit-mode-spec.md 2부) — 오버레이마다 '탭의 위치 잠금 버튼과 같은 경로'로 풀고 잠근다.
 
 잠금 버튼은 모두 checked == 잠김. 풀기/잠그기는 그 버튼을 눌러(click) 탭 처리기를 그대로 탄다(저장 경로도 같음).
-공용 부품(overlay_host)에 등록한 창(보스 체력 바·쿨다운 추적)은 손 줄 없이 등록부에서 가져온다 — 편집 풀기는 부품의
-별도 상태(탭 잠금 값·버튼을 건드리지 않음). 나머지 창은 2·3단계에서 옮긴다(docs/overlay-host-spec.md).
+공용 부품(overlay_host)에 등록한 창(보스 체력 바·패턴 경고·다음 패턴·헤일로·쿨다운 추적)은 손 줄 없이 등록부에서 가져온다 — 편집 풀기는 부품의
+별도 상태(탭 잠금 값·버튼을 건드리지 않음). 나머지 창은 2단계 묶음 C~D에서 옮긴다(docs/overlay-host-spec.md).
 기본 자리로는 1부(가운데 알림 정리) 기본 자리가 있는 창만 — 보스 체력 바 → 패턴 경고 → 헤일로 → 파티원 빠짐 → 쿨다운 추적.
 """
 
@@ -42,45 +42,22 @@ def build(mw) -> list[Target]:
                               allowed=_safe(allowed, False) if allowed else (lambda: True), reset=reset,
                               buttons=buttons))
 
-    boss, halo = mw.boss_tab, mw.boss_tab.halo_capture
     from .overlay_host import host
-    hosted = {t.key: t for t in host().edit_targets()}  # 공용 부품에 등록한 창(보스 체력 바·쿨다운 추적) — docs/overlay-host-spec.md
+    hosted = {t.key: t for t in host().edit_targets()}  # 공용 부품에 등록한 창(보스 화면·쿨다운 추적) — docs/overlay-host-spec.md
 
     def add_hosted(key):
         if key in hosted:
             targets.append(hosted[key])
 
     # ---- 전투 보조 ----
-    add("buff", "버프 목록", COMBAT, lambda: setup_state.enabled("buff"), _button(mw.buff_tab.lock_btn))
-    add("debuff", "디버프 목록", COMBAT, lambda: setup_state.enabled("debuff"), _button(mw.debuff_tab.lock_btn))
+    add_hosted("buff")
+    add_hosted("debuff")
 
     add_hosted("boss_bar")
 
-    def reset_warn():
-        boss._place_warn_default()
-        boss._on_warn_moved()
-    add("boss_warn", "보스 패턴 경고", COMBAT, lambda: setup_state.enabled("boss"), _button(boss.warn_lock_btn),
-        reset=reset_warn)
-    add("boss_upcoming", "다음 패턴 목록", COMBAT,
-        lambda: setup_state.enabled("boss") and boss.show_upcoming.isChecked(),
-        _button(boss.upcoming_lock_btn, after=lambda _on: boss._update_upcoming(None)))
-
-    def halo_unlocked():
-        return not (halo._countdown.locked and halo._warning.locked)
-
-    def halo_set(on):
-        for btn, overlay in ((halo.countdown_lock, halo._countdown), (halo.warn_lock, halo._warning)):
-            if overlay.locked == on:
-                btn.click()
-
-    def reset_halo():
-        halo._countdown_positioned = halo._warning_positioned = False
-        halo._place_warning()
-        halo._save_countdown_position()
-        halo._save_warning_position()
-    add("halo", "헤일로", COMBAT, lambda: setup_state.enabled("halo_timer"),
-        (_safe(halo_unlocked), halo_set, (halo.countdown_lock, halo.warn_lock)),
-        reset=reset_halo)
+    add_hosted("boss_warn")
+    add_hosted("boss_upcoming")
+    add_hosted("halo")
 
     # 파티원 빠짐은 1-3(12-19)부터 게임 파티창 그 줄에 붙어 다님 — 목록에 없음(명세 1-3)
     add_hosted("cooldown")

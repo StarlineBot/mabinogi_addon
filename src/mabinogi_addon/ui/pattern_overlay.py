@@ -41,9 +41,9 @@ class PatternWarningOverlay(MovableOverlay):
 
     def __init__(self, *, sample: str = _SAMPLE, font_scale: float = 1.0,
                  bold: bool = True, text_color: str = '#FFD54A', on_change=None) -> None:
-        """on_change를 주면 '공용 부품이 보이기를 맡는 방식'(docs/overlay-host-spec.md 1단계 — 쿨다운 경고):
-        창은 스스로 뜨거나 숨지 않고 글자만 바꾼 뒤 on_change()를 부른다(3초 뒤 글자가 비면 부품이 숨김).
-        없으면 예전 방식(보스 패턴 경고·헤일로 — 2단계까지)."""
+        """on_change를 주면 '공용 부품이 보이기를 맡는 방식'(docs/overlay-host-spec.md — 앱의 경고 창은 모두 이 방식):
+        창은 스스로 뜨거나 숨지 않고 글자만 바꾼 뒤 on_change()를 부른다(시간이 지나 글자가 비면 부품이 숨김).
+        없으면 창이 스스로 뜨는 예전 방식(3단계에서 없앰)."""
         super().__init__()   # 공용 오버레이 틀(overlay_base)
         from . import overlay_capture
         overlay_capture.watch(self)  # 0.37.1: 뜰 때마다 판독 캡처에서 빼기(이 창에만 필터)
@@ -59,6 +59,7 @@ class PatternWarningOverlay(MovableOverlay):
         self._text_color = text_color
         self._paused = False
         self._on_change = on_change
+        self._preview = False  # 지금 글자가 '알림 미리보기'인가
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)
         self._timer.timeout.connect(self._on_timeout)
@@ -70,10 +71,11 @@ class PatternWarningOverlay(MovableOverlay):
         return max(_FONT_MIN, h // _FONT_DIV)
 
     # ---- 경고 표시(고정 상태에서만) ----
-    def show_message(self, text: str, duration_ms: int = 3000) -> None:
+    def show_message(self, text: str, duration_ms: int = 3000, *, preview: bool = False) -> None:
         if self._paused or not self._locked:
             return  # 위치 조정 중엔 샘플 유지
         self._text = text
+        self._preview = preview
         self._relayout()
         if self._on_change is not None:
             self._timer.start(duration_ms)
@@ -106,6 +108,9 @@ class PatternWarningOverlay(MovableOverlay):
     def has_message(self) -> bool:
         return bool(self._text) and self._locked
 
+    def previewing(self) -> bool:
+        return self._preview and self.has_message()
+
     # ---- 고정/해제 ----
     def set_locked(self, locked: bool) -> None:
         self._apply_lock(locked)
@@ -132,6 +137,10 @@ class PatternWarningOverlay(MovableOverlay):
 
     def set_paused(self, paused):
         self._paused = paused
+        if self._on_change is not None:  # 공용 부품 방식: 알림 글자만 비움(견본은 그대로), 보이기는 부품이
+            if self._locked:
+                self.clear_message()
+            return
         self._timer.stop()
         self._text = ""
         self.hide()
