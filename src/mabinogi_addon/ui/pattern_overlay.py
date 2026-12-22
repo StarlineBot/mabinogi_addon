@@ -40,7 +40,10 @@ _SAMPLE = "고목의 페타크 85% 패턴 준비"
 class PatternWarningOverlay(MovableOverlay):
 
     def __init__(self, *, sample: str = _SAMPLE, font_scale: float = 1.0,
-                 bold: bool = True, text_color: str = '#FFD54A') -> None:
+                 bold: bool = True, text_color: str = '#FFD54A', on_change=None) -> None:
+        """on_change를 주면 '공용 부품이 보이기를 맡는 방식'(docs/overlay-host-spec.md 1단계 — 쿨다운 경고):
+        창은 스스로 뜨거나 숨지 않고 글자만 바꾼 뒤 on_change()를 부른다(3초 뒤 글자가 비면 부품이 숨김).
+        없으면 예전 방식(보스 패턴 경고·헤일로 — 2단계까지)."""
         super().__init__()   # 공용 오버레이 틀(overlay_base)
         from . import overlay_capture
         overlay_capture.watch(self)  # 0.37.1: 뜰 때마다 판독 캡처에서 빼기(이 창에만 필터)
@@ -54,6 +57,7 @@ class PatternWarningOverlay(MovableOverlay):
         self._bold = bold
         self._text_color = text_color
         self._paused = False
+        self._on_change = on_change
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)
         self._timer.timeout.connect(self._on_timeout)
@@ -70,6 +74,11 @@ class PatternWarningOverlay(MovableOverlay):
             return  # 위치 조정 중엔 샘플 유지
         self._text = text
         self._relayout()
+        if self._on_change is not None:
+            self._timer.start(duration_ms)
+            self.update()
+            self._on_change()
+            return
         self.show()
         overlay_capture.raise_overlay(self)  # 커서 창은 다시 그 위로(0.38.1)
         from ..system.clickthrough import set_click_through
@@ -80,11 +89,31 @@ class PatternWarningOverlay(MovableOverlay):
 
     def _on_timeout(self) -> None:
         self._text = ""
+        if self._on_change is not None:
+            self._on_change()
+            return
         self.hide()
+
+    def clear_message(self) -> None:
+        """잠긴 경고 글자 비우기(공용 부품 방식 — 숨김은 부품이)."""
+        if self._locked:
+            self._timer.stop()
+            self._text = ""
+            if self._on_change is not None:
+                self._on_change()
+
+    def has_message(self) -> bool:
+        return bool(self._text) and self._locked
 
     # ---- 고정/해제 ----
     def set_locked(self, locked: bool) -> None:
         self._apply_lock(locked)
+        if self._on_change is not None:  # 공용 부품 방식: 글자만(견본/비움), 보이기는 부품이
+            self._timer.stop()
+            self._text = "" if locked else self._sample
+            self._relayout()
+            self.update()
+            return
         if locked:
             self._timer.stop()
             self._text = ""

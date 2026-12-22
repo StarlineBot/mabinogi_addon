@@ -1,7 +1,8 @@
 """화면 편집 목록(docs/screen-edit-mode-spec.md 2부) — 오버레이마다 '탭의 위치 잠금 버튼과 같은 경로'로 풀고 잠근다.
 
 잠금 버튼은 모두 checked == 잠김. 풀기/잠그기는 그 버튼을 눌러(click) 탭 처리기를 그대로 탄다(저장 경로도 같음).
-탭 잠금 하나가 여러 창을 함께 묶는 쿨다운 추적만 창별 set_edit_unlocked를 쓴다.
+공용 부품(overlay_host)에 등록한 창(보스 체력 바·쿨다운 추적)은 손 줄 없이 등록부에서 가져온다 — 편집 풀기는 부품의
+별도 상태(탭 잠금 값·버튼을 건드리지 않음). 나머지 창은 2·3단계에서 옮긴다(docs/overlay-host-spec.md).
 기본 자리로는 1부(가운데 알림 정리) 기본 자리가 있는 창만 — 보스 체력 바 → 패턴 경고 → 헤일로 → 파티원 빠짐 → 쿨다운 추적.
 """
 
@@ -30,7 +31,7 @@ def _button(btn, after=None):
 
 
 def build(mw) -> list[Target]:
-    from .. import feature_access, setup_state
+    from .. import setup_state
 
     targets: list[Target] = []
 
@@ -41,20 +42,19 @@ def build(mw) -> list[Target]:
                               allowed=_safe(allowed, False) if allowed else (lambda: True), reset=reset,
                               buttons=buttons))
 
-    creator = feature_access.is_creator
     boss, halo = mw.boss_tab, mw.boss_tab.halo_capture
-    bar = boss.bar_section
-    cooldown = mw.debuff_tab.cooldown
+    from .overlay_host import host
+    hosted = {t.key: t for t in host().edit_targets()}  # 공용 부품에 등록한 창(보스 체력 바·쿨다운 추적) — docs/overlay-host-spec.md
+
+    def add_hosted(key):
+        if key in hosted:
+            targets.append(hosted[key])
 
     # ---- 전투 보조 ----
     add("buff", "버프 목록", COMBAT, lambda: setup_state.enabled("buff"), _button(mw.buff_tab.lock_btn))
     add("debuff", "디버프 목록", COMBAT, lambda: setup_state.enabled("debuff"), _button(mw.debuff_tab.lock_btn))
 
-    def reset_bar():
-        ov = bar._ensure_overlay()
-        bar._default_position(ov)
-        bar._save(pos={"x": ov.x(), "y": ov.y() + ov._scale_h()})
-    add("boss_bar", "보스 체력 바", COMBAT, lambda: bar._cfg["enabled"], _button(bar.lock_btn), reset=reset_bar)
+    add_hosted("boss_bar")
 
     def reset_warn():
         boss._place_warn_default()
@@ -83,13 +83,7 @@ def build(mw) -> list[Target]:
         reset=reset_halo)
 
     # 파티원 빠짐은 1-3(12-19)부터 게임 파티창 그 줄에 붙어 다님 — 목록에 없음(명세 1-3)
-    def reset_cooldown():
-        cooldown._positioned = {key: False for key in cooldown._positioned}
-        cooldown._place()
-        cooldown._save_position(cooldown._list, "listPos")
-        cooldown._save_position(cooldown._warning, "warnPos")
-    add("cooldown", "쿨다운 추적", COMBAT, lambda: bool(cooldown.board.ids),
-        (_safe(cooldown.edit_unlocked), cooldown.set_edit_unlocked), allowed=creator, reset=reset_cooldown)
+    add_hosted("cooldown")
 
     dorcha = mw.dorcha_tab
     add("dorcha", "도르카", COMBAT, lambda: dorcha.enable.isChecked(),

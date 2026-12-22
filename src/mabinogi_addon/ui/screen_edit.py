@@ -446,9 +446,9 @@ class ScreenEdit:
         grid.size_notifier().changed.connect(self._grid_size_changed)
         self.panel.finish.connect(self.finish)
         for key in self.checked:
-            target = self._targets[key]
-            if not target.unlocked():
-                target.set_unlocked(True)
+            self._targets[key].set_unlocked(True)  # 같은 값이면 아무것도 안 함(탭에서 풀어 둔 창도 편집 풀기로)
+        from .overlay_host import host
+        host().refresh()  # 편집 중 규칙(편집에서 푼 창만)으로
         self._fill()
         self.panel.move(geo.x() + 270 * geo.width() // 1920, geo.y() + 330 * geo.height() // 1080)
         self.panel.show()
@@ -498,8 +498,7 @@ class ScreenEdit:
             self.checked.add(key)
         else:
             self.checked.discard(key)
-        if target.unlocked() != on:
-            target.set_unlocked(on)
+        target.set_unlocked(on)  # 같은 값이면 아무것도 안 함
         for freeze in self._frozen:
             freeze.hold()
         self._sync_reset()
@@ -593,6 +592,8 @@ class ScreenEdit:
                 w.hide()
                 w.deleteLater()
         _active = False
+        from .overlay_host import host
+        host().refresh()  # 편집 끝 → 평소 규칙으로
         if not self._was_paused:
             self._pause(False)
         if self._on_change:

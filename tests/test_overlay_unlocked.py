@@ -48,9 +48,9 @@ def test_every_draggable_overlay_listed_here():
 def test_overlay_uses_shared_unlocked_look(name):
     path, cls, text = OVERLAYS[name]
     src = ast.get_source_segment(text, cls)
-    if name == "CooldownListOverlay":  # set_locked는 부모(PatternWarningOverlay)가 커서를 맞춤
-        assert "super().set_locked(locked)" in src
-    else:   # 공용 틀의 잠금(_apply_lock → apply_cursor)을 쓰거나 apply_cursor를 직접
+    # 공용 틀의 잠금(_apply_lock → apply_cursor)을 쓰거나 apply_cursor를 직접
+    # (쿨다운 목록도 12-22부터 MovableOverlay 직접 — 예전 PatternWarningOverlay 상속 예외 없음, docs/overlay-host-spec.md)
+    if True:
         assert "self._apply_lock(" in src or "overlay_unlocked.apply_cursor(" in src, f"{name}: 커서는 공용 apply_cursor로"
     assert "overlay_unlocked.paint_back(" in src and "overlay_unlocked.paint_border(" in src, \
         f"{name}: 잠금 풀림 바탕·테두리는 공용 paint_back/paint_border로"

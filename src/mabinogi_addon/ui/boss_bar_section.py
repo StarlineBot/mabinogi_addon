@@ -13,12 +13,14 @@ from __future__ import annotations
 
 import time
 
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QPoint, QTimer
 from PySide6.QtWidgets import QGroupBox, QHBoxLayout, QLabel, QSpinBox, QVBoxLayout
 
 from .. import config
 from ..tracker.boss_bar_value import BossBarValue
 from .widgets import hint_label, switch
+
+KEY = "boss_bar"
 
 
 class BossBarSection(QGroupBox):
@@ -27,7 +29,6 @@ class BossBarSection(QGroupBox):
         self._tab = boss_tab
         self._cfg = config.load_boss_bar_overlay()
         self.value = BossBarValue()
-        self._overlay = None
         self._paused = False
         self._shutting_down = False
         self._allowed = None
@@ -63,10 +64,76 @@ class BossBarSection(QGroupBox):
         v.addLayout(opts)
 
         boss_tab.set_bar_overlay(self.wanted, self.feed)
+        self._frac = None
+        self._register()
         self._timer = QTimer(self)
         self._timer.setInterval(250)  # 보이기·숨김 시각만(가벼움) — 판독은 보스 탭 작업 스레드
         self._timer.timeout.connect(self._tick)
         self._timer.start()
+
+    # ---- 공용 부품 등록(docs/overlay-host-spec.md 1단계) — 창 보이기·잠금·자리는 부품이 맡는다 ----
+    def _register(self) -> None:
+        from .overlay_host import COMBAT, LockStore, PosStore, Slot, host
+
+        def load_pos():
+            pos = self._cfg.get("pos")
+            if not pos:
+                return None
+            ov = host().overlay(KEY, create=False)
+            # 저장 위치 = 바 위쪽(눈금 글자 줄 추가 전과 같은 자리)
+            return QPoint(pos["x"], pos["y"] - (ov._scale_h() if ov is not None else self._scale_h()))
+
+        def save_pos(point):
+            self._save(pos={"x": point.x(), "y": point.y() + self._overlay._scale_h()})
+
+        host().register(Slot(
+            KEY, "보스 체력 바", COMBAT, overlay=self._make_overlay,
+            lock=LockStore(lambda: self._cfg["locked"], self._save_locked),
+            pos=PosStore(load_pos, save_pos), default_pos=self._default_point,
+            active=self.wanted,
+            content=lambda: self.value.shown().value is not None,
+            # 우리 앱이 앞이어도 이 구역이 보이는 동안은 표시(보스 탭에서 값을 보며 맞출 때) — 지금 동작 그대로
+            own_front=self.isVisible,
+            front=self._front, fill=self._fill,
+            edit_enabled=lambda: self._cfg["enabled"],
+        ))
+
+    @property
+    def _overlay(self):
+        from .overlay_host import host
+        return host().overlay(KEY, create=False)
+
+    def _make_overlay(self):
+        from .boss_bar_overlay import BossBarOverlay
+        ov = BossBarOverlay(self._cfg["scale"])
+        ov.set_opacity(self._cfg["opacity"])
+        return ov
+
+    def _ensure_overlay(self):
+        from .overlay_host import host
+        return host().overlay(KEY)
+
+    def _scale_h(self) -> int:
+        from .boss_bar_overlay import SCALE_H, UNIT
+        return round(SCALE_H * UNIT * max(50, min(300, int(self._cfg["scale"]))) / 100)
+
+    def _default_point(self, ov):
+        """처음 위치: 게임 모니터 위쪽 가운데(게임 보스바는 아래쪽) — 화면 좌표로 저장."""
+        from .overlay_host import host
+        area = host().game_area(full=True)
+        if area is None:
+            return None
+        from .boss_bar_overlay import default_rect
+        return default_rect(area, round(ov._scale * 100)).topLeft()
+
+    def _front(self):
+        return self._game_active(), self._self_active()
+
+    def _fill(self, ov) -> None:
+        shown = self.value.shown()
+        boss = self._tab._bosses.get(shown.boss) if shown.boss else None
+        frac = self._frac if not shown.stale else None
+        ov.set_state(boss.name if boss else "보스", shown.value, shown.stale, boss.thresholds if boss else (), frac)
 
     # ---- 상태 ----
     def allowed(self) -> bool:
@@ -83,17 +150,15 @@ class BossBarSection(QGroupBox):
         except Exception:  # noqa: BLE001
             return False
 
-    def _display_active(self) -> bool:
-        """표시는 다른 오버레이 탭과 같은 규칙: 게임이 앞이거나, 우리 앱이 앞이고(구역이 보이거나·고정 해제 중이거나·끄는 중).
-        오버레이를 누르면 같은 프로세스인 우리 창이 앞이 된다 — 그때 숨기면 끌기가 끊긴다."""
-        if self._game_active():
-            return True
+    def _self_active(self) -> bool:
         try:
-            self_active = bool(self._tab._watcher.is_self_active())
+            return bool(self._tab._watcher.is_self_active())
         except Exception:  # noqa: BLE001
-            self_active = False
-        dragging = self._overlay is not None and getattr(self._overlay, "_drag", None) is not None
-        return self_active and (self.isVisible() or not self._cfg["locked"] or dragging)
+            return False
+
+    def _display_active(self) -> bool:
+        """판독 값을 이어 갈지: 게임이 앞이거나 우리 앱이 앞(보스 탭에서 맞추는 중 — 오버레이를 누르면 같은 프로세스인 우리 창이 앞)."""
+        return self._game_active() or self._self_active()
 
     # ---- 판독 반영(화면 스레드) ----
     def feed(self, reading: dict):
@@ -104,24 +169,13 @@ class BossBarSection(QGroupBox):
         shown = self.value.update(value, reading.get("boss"), time.monotonic())
         # 소수는 표시용: 이번 판독 정수가 그린 값과 같고 흐림이 아닐 때만(값 규칙은 정수 기준, 틀린 소수 금지)
         self._frac = reading.get("frac") if (value is not None and shown.value == value and not shown.stale) else None
-        self._show(shown)
+        self._show()
         return shown
 
-    def _show(self, shown=None) -> None:
-        shown = shown or self.value.shown()
-        from . import screen_edit
-        visible = (self.wanted() and self._display_active() and (shown.value is not None or not self._cfg["locked"])
-                   or screen_edit.sample(self._cfg["locked"]) and self.allowed())  # 화면 편집 견본
-        if not visible:
-            if self._overlay is not None and self._overlay.isVisible():
-                self._overlay.hide()
-            return
-        ov = self._ensure_overlay()
-        boss = self._tab._bosses.get(shown.boss) if shown.boss else None
-        frac = getattr(self, "_frac", None) if not shown.stale else None
-        ov.set_state(boss.name if boss else "보스", shown.value, shown.stale, boss.thresholds if boss else (), frac)
-        if not ov.isVisible():
-            ov.show()
+    def _show(self, _shown=None) -> None:
+        """그릴 내용이 바뀜 → 부품이 보일지 정하고 내용을 넣는다."""
+        from .overlay_host import host
+        host().refresh(KEY)
 
     def _tick(self) -> None:
         allowed = self.allowed()
@@ -133,35 +187,18 @@ class BossBarSection(QGroupBox):
             self.value.tick(time.monotonic())  # 판독이 멈춰도(영역 없음 등) 1.8초 뒤 숨김
         self._show()
 
-    # ---- 오버레이 ----
-    def _ensure_overlay(self):
-        if self._overlay is None:
-            from .boss_bar_overlay import BossBarOverlay
-            ov = BossBarOverlay(self._cfg["scale"])
-            ov.set_opacity(self._cfg["opacity"])
-            ov.set_locked(self._cfg["locked"])
-            pos = self._cfg.get("pos")
-            if pos:
-                ov.move(pos["x"], pos["y"] - ov._scale_h())  # 저장 위치 = 바 위쪽(눈금 글자 줄 추가 전과 같은 자리)
-            else:
-                self._default_position(ov)
-            ov.moved.connect(lambda: self._save(pos={"x": ov.x(), "y": ov.y() + ov._scale_h()}))
-            self._overlay = ov
-        return self._overlay
-
-    @staticmethod
-    def _default_position(ov) -> None:
-        """처음 위치: 화면 위쪽 가운데(게임 보스바는 아래쪽) — 화면 좌표로 저장."""
-        from PySide6.QtGui import QGuiApplication
-        screen = QGuiApplication.primaryScreen()
-        if screen is not None:
-            from .boss_bar_overlay import default_rect
-            ov.move(default_rect(screen.geometry(), round(ov._scale * 100)).topLeft())
-
     # ---- 옵션 ----
     def _save(self, **data) -> None:
         self._cfg.update(data)
         config.save_boss_bar_overlay(data)
+
+    def _save_locked(self, locked: bool) -> None:
+        """잠금 저장 + 탭 버튼 모양(화면 편집 끝내기도 이 길)."""
+        self._save(locked=bool(locked))
+        from .settings_layout import set_lock_text
+        if self.lock_btn.isChecked() != bool(locked):
+            self.lock_btn.setChecked(bool(locked))
+        set_lock_text(self.lock_btn, bool(locked))
 
     def _on_enable(self, on: bool) -> None:
         self._save(enabled=bool(on))
@@ -170,8 +207,8 @@ class BossBarSection(QGroupBox):
 
     def _on_scale(self, value: int) -> None:
         self._save(scale=int(value))
-        if self._overlay is not None:
-            ov = self._overlay
+        ov = self._overlay
+        if ov is not None:
             bar_top = ov.y() + ov._scale_h()
             ov.set_scale(value)
             ov.move(ov.x(), bar_top - ov._scale_h())  # 배율이 바뀌어도 바 위쪽 자리는 그대로(눈금 글자 줄 높이만 바뀜)
@@ -185,12 +222,7 @@ class BossBarSection(QGroupBox):
             self._overlay.set_opacity(value)
 
     def _on_lock(self) -> None:
-        locked = not self._cfg["locked"]
-        self._save(locked=locked)
-        from .settings_layout import set_lock_text
-        set_lock_text(self.lock_btn, locked)
-        if self._overlay is not None:
-            self._overlay.set_locked(locked)
+        self._save_locked(not self._cfg["locked"])
         self._show()
 
     # ---- 메인 연동 ----
@@ -203,5 +235,7 @@ class BossBarSection(QGroupBox):
     def shutdown(self) -> None:
         self._shutting_down = True
         self._timer.stop()
-        if self._overlay is not None:
-            self._overlay.close()
+        from .overlay_host import host
+        slot = host().slot(KEY)
+        if slot is not None and slot.active == self.wanted:  # 내가 등록한 창일 때만(새 탭이 다시 등록했으면 그대로)
+            host().release(KEY)
