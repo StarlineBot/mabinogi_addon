@@ -248,8 +248,14 @@ def test_visible_game_rects_with_fake_windows(monkeypatch):
     assert covered == 1000 * 880 - 100 * 280            # 게임(주 화면 안) − 디스코드가 가린 부분
     assert fs.blocked_spans(rects, FLOOR, 190) == [(600, 1500)]           # 바닥 띠 오른쪽 끝은 디스코드가 덮음
     assert gv.visible_game_rects(None, ("마비노기",), 50) == rects   # 미등록이면 제목 폴백(같은 창)
+    assert gv.game_window_rect("client.exe", ("마비노기",), 50) == (600, 200, 1600, 1100)   # 자르지도 가린 곳을 빼지도 않은 창 전체
+    # 게임이 보조 모니터(왼쪽)로 가면: 펫용은 주 화면 밖이라 빈 목록, 창 전체는 그대로(12-22 — 기본 자리가 주 모니터로 떨어지던 것)
+    wins[5] = (*wins[5][:4], (-1800, 100, -200, 1000), *wins[5][5:])
+    assert gv.visible_game_rects("client.exe", ("마비노기",), 50) == []
+    assert gv.game_window_rect("client.exe", ("마비노기",), 50) == (-1800, 100, -200, 1000)
     monkeypatch.setattr(gv, "_bounds", lambda *a: 1 / 0)
     assert gv.visible_game_rects("client.exe", ("마비노기",), 50) is None   # 실패 → 모름
+    assert gv.game_window_rect("client.exe", ("마비노기",), 50) is None
 
 
 def test_own_main_window_covers_but_own_tool_window_does_not(monkeypatch):

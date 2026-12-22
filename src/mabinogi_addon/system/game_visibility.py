@@ -38,6 +38,60 @@ def _clip(rect, area):
     return (l, t, r, b) if l < r and t < b else None
 
 
+def _find_game(game_exe, titles, own_pid):
+    """(위쪽 창부터의 hwnd 순서, 게임 창 순번, 게임 창 영역, 보임 판정) — 가장 큰 게임 창. 없으면 순번·영역이 None."""
+    import ctypes
+    from ctypes import wintypes
+
+    import win32gui
+    import win32process
+
+    from .window_watcher import _exe_basename_of_pid, is_game_title
+
+    order: list[int] = []
+    win32gui.EnumWindows(lambda h, _: order.append(h) or True, None)   # 위(앞) 창부터
+    exes: dict[int, str] = {}
+
+    def exe_of(pid):
+        if pid not in exes:
+            exes[pid] = _exe_basename_of_pid(pid)
+        return exes[pid]
+
+    def shown(h):
+        return win32gui.IsWindowVisible(h) and not win32gui.IsIconic(h) and not _cloaked(ctypes, wintypes, h)
+
+    game, found, best = None, None, 0
+    for index, h in enumerate(order):
+        if not shown(h):
+            continue
+        pid = win32process.GetWindowThreadProcessId(h)[1]
+        if not pid or pid == own_pid:
+            continue
+        if game_exe:
+            hit = exe_of(pid) == game_exe
+        else:
+            title = win32gui.GetWindowText(h) or ""
+            hit = any(t in title.lower() for t in titles) and is_game_title(title, exe_of(pid), titles)
+        if not hit:
+            continue
+        rect = _bounds(win32gui, ctypes, wintypes, h)
+        area = max(0, rect[2] - rect[0]) * max(0, rect[3] - rect[1])
+        if area > best:
+            game, found, best = index, rect, area
+    return order, game, found, shown
+
+
+def game_window_rect(game_exe: str | None, titles: tuple[str, ...], own_pid: int) -> tuple | None:
+    """게임 창 **전체** 영역(물리 px, 어느 모니터든 · 가려졌어도). 없거나 최소화·실패면 None.
+    visible_game_rects는 주 화면으로 자르고 가린 부분을 빼므로(펫용) '게임이 있는 모니터'를 정하는 데 쓰면 안 된다."""
+    if sys.platform != "win32":
+        return None
+    try:
+        return _find_game(game_exe, titles, own_pid)[2]
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def visible_game_rects(game_exe: str | None, titles: tuple[str, ...], own_pid: int) -> list[tuple] | None:
     if sys.platform != "win32":
         return None
@@ -49,41 +103,9 @@ def visible_game_rects(game_exe: str | None, titles: tuple[str, ...], own_pid: i
         import win32gui
         import win32process
 
-        from .window_watcher import _exe_basename_of_pid, is_game_title
-
-        order: list[int] = []
-        win32gui.EnumWindows(lambda h, _: order.append(h) or True, None)   # 위(앞) 창부터
-        exes: dict[int, str] = {}
-
-        def exe_of(pid):
-            if pid not in exes:
-                exes[pid] = _exe_basename_of_pid(pid)
-            return exes[pid]
-
-        def shown(h):
-            return win32gui.IsWindowVisible(h) and not win32gui.IsIconic(h) and not _cloaked(ctypes, wintypes, h)
-
-        game, best = None, 0
-        for index, h in enumerate(order):
-            if not shown(h):
-                continue
-            pid = win32process.GetWindowThreadProcessId(h)[1]
-            if not pid or pid == own_pid:
-                continue
-            if game_exe:
-                hit = exe_of(pid) == game_exe
-            else:
-                title = win32gui.GetWindowText(h) or ""
-                hit = any(t in title.lower() for t in titles) and is_game_title(title, exe_of(pid), titles)
-            if not hit:
-                continue
-            rect = _bounds(win32gui, ctypes, wintypes, h)
-            area = max(0, rect[2] - rect[0]) * max(0, rect[3] - rect[1])
-            if area > best:
-                game, best = (index, rect), area
-        if game is None:
+        order, index, rect, shown = _find_game(game_exe, titles, own_pid)
+        if index is None:
             return []
-        index, rect = game
         monitor = win32api.GetMonitorInfo(win32api.MonitorFromPoint((0, 0), 1))["Monitor"]   # 주 화면(펫 바닥과 같은 화면)
         start = _clip(rect, monitor)
         pieces = [start] if start else []
