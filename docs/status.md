@@ -6854,3 +6854,13 @@
 
 - 12-22 QA: 오버레이 2단계 묶음 D(03df309bf, 제품 9c1b4b86f) 통과 — 배포 검사 0.77.1 정상 제한 2759 passed·3 skipped, 전체 테스트 6975 passed·469 skipped·1 error(splash tkinter, 무관). 표 변경은 6-4의 3(알람·FPS 풀림)과 FPS 측정 방식뿐, 바꾼 기존 시험 5파일 약화 없음, 사용자 오버레이 프리셋 40번 전환 뒤 창 2개(임시 시험, 지움). DEV에 전달. 2단계 A~D 모두 QA 통과. 후보 없음.
 - 12-22 사용자 결정 'QA 끝나면 3단계 시작할 수 있게' → 명세 `docs/overlay-host-spec.md` 7절(3단계 상세). main 03df309b에서 돌려 찾은 남은 구멍: 새 키를 등록해도 `screen_edit_targets.ORDER`에 없으면 편집 목록에서 빠짐, 등록 없이 `show()`해도 안 막힘(경계 테스트가 파일·변수 이름 목록), `Slot(overlay=클래스)`면 오류. 설정 키 통합은 하지 않기로(사용자 이득 없음·자리 잃을 위험).
+- **오버레이 공용 관리 부품 3단계 개발(12-22 DEV, 0.77.1)** — 명세 `docs/overlay-host-spec.md` 7절. 사용자가 보는 동작 변화 없음(노트에 쓰지 않음), 새 화면 없음.
+  - 기준 화면: 보스 체력바(`boss_bar_section._register`). 같게 할 것: 동작 표·픽셀·편집 목록 차례·설정 형식. 다르게 할 것: 없음.
+  - 구멍 4개: ① 편집 목록은 등록부 기준, `ORDER`는 차례만(없는 키는 자기 묶음 끝) ② `MovableOverlay.setVisible`이 부품 밖에서 독립 창으로 뜨는 것을 잡음 — 사용자 앱은 창 종류마다 기록 한 번, 테스트는 실패(`tests/conftest.py`가 모든 테스트에서 봄). 부모가 있는 미리보기는 제외 ③ 항상 위 창은 `MovableOverlay` 하위이거나 이유를 적은 예외 목록(17개)에 있어야 함 ④ `Slot(overlay=창클래스)` 동작.
+  - 부품 밖 허용은 하나: 자동 찾기 캡처(`screen_grab.capture_for_autofind`) — 모든 창을 0.25초 숨겼다 그대로 되돌리는 기존 동작이라 `by_host()`로 감쌈.
+  - 테스트 파일이 그림을 보려고 창을 직접 `show()`하는 것은 세지 않음(부른 파일이 `src/`일 때만 위반).
+  - 명세 밖에서 더한 것: 판독 캡처 제외 목록(`overlay_capture.OVERLAYS`)도 창마다 이름을 적어야 했음 → `MovableOverlay` 상속이면 저절로 빠지고 등록도 틀이 함(새 오버레이에 고칠 공용 파일 0개를 맞추려고).
+  - 삭제: `ButtonFreeze`·`Target.buttons`·`screen_edit.sample`·`PatternWarningOverlay`의 스스로 뜨는 방식(`on_change` 필수). 견본 올리기는 `host().visible_windows()`, 캐릭터·커서 등 등록 대상이 아닌 항상 위 창은 지금처럼 막 위로 같이 올림, 새로 뜬 것만 올리는 규칙 유지.
+  - 바꾼 기존 테스트와 이유: `test_pattern_overlay`·`test_minigame_window`·`test_overlay_unlocked` — 경고 창이 스스로 뜨지 않아 부품에 등록하거나 `on_change`를 줌 / `test_overlay_host`의 파일·변수 이름 목록 검사(`BOUNDARY`·`REGISTERED`) — `ui/` 전체를 보는 `tests/test_overlay_rules.py`(23개)로 옮김 / `test_cooking`·`test_cursor_front` — 캡처 제외를 이름 대신 상속으로 판단.
+  - 문서: `ui-rules.md` 0절 표·9절 '새 오버레이 만드는 법', `CLAUDE.md` 공용 부품 안내.
+  - 검사: 배포 검사 0.77.1 목록(제한 시간만 늘린 래퍼) 2774 통과·3 건너뜀·2 실패 — ① `test_release_checks`(새로 넣은 `test_cursor_front`가 어느 코드용인지 안 적음)는 검사 목록에 적고 그 파일 다시 통과(제품 코드 변경 없음) ② `test_party_buff_alert::test_split_find_speed`(5ms 기준에 9.1ms, 건드리지 않은 코드, 이 컨테이너 속도). 목록 밖 관련 테스트 93개 파일 1449 통과·1 건너뜀. Windows 실행은 하지 않음. QA 대기.
