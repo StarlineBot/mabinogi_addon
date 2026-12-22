@@ -412,6 +412,8 @@ def test_stat_bar_sample_shows_without_region(window, monkeypatch):
         cfg["show"] = True
         cfg["locked"] = False
     monkeypatch.setattr(screen_edit, "_active", True)
+    from mabinogi_addon.ui.overlay_host import host
+    host().set_edit_unlocked("stat_bars", True)  # 편집 목록 체크
     tab._apply_visibility()
     try:
         assert tab._overlays and all(ov.isVisible() for ov in tab._overlays.values())

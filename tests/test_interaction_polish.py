@@ -70,7 +70,8 @@ def test_stat_individual_and_all_locks_preserve_show_alert_pause(window):
     button.click()
     expected = {**initial, "mp": not initial["mp"]}
     assert {k: v["locked"] for k, v in tab._bars_cfg.items()} == expected
-    assert {k: v.locked for k, v in tab._overlays.items()} == expected
+    from mabinogi_addon.ui.overlay_host import host
+    assert {k: host().locked("stat_" + k) for k in tab._overlays} == expected  # 숨은 창 모양은 늘 잠금 — 설정값으로 본다
     reopened = type(tab)(tab._watcher)
     reopened._timer.stop()
     try:
@@ -81,7 +82,7 @@ def test_stat_individual_and_all_locks_preserve_show_alert_pause(window):
     for locked in (True, False):
         tab._set_locked_all(locked)
         assert all(b.isChecked() is locked for b in tab.bar_lock_buttons.values())
-        assert all(v.locked is locked for v in tab._overlays.values())
+        assert all(b["locked"] is locked for b in config.load_stat_bars()["bars"].values())
     saved = config.load_stat_bars()
     assert tab._paused
     for key in original:

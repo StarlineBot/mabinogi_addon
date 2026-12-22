@@ -130,7 +130,8 @@ class Rig:
         cd = skill.cooldown
         cd._cfg["enabled"] = True
         cd._cfg["slots"] = [{"id": "s1", "label": "1", "rect": [10, 10, 40, 40], "set": 1}]
-        mp.setattr(cd, "_tick", lambda: cd._show_row() if cd._needs_refresh() else None)
+        mp.setattr(cd, "_tick", lambda: cd._show_row())
+        cd._sync_slots()  # 칸을 직접 넣었으니 등록도(앱에서는 register()가)
         w.custom_overlay_tab.enable.setChecked(True)
         w.custom_overlay_tab._mgr.add({"x": 10, "y": 10, "w": 40, "h": 40})
         mp.setattr(w.custom_overlay_tab._mgr, "_grab_full", lambda: None)

@@ -25,7 +25,6 @@ def tab():
     config.save_skillbar({"anchor": {"x": 100, "y": 50}})
     from mabinogi_addon.ui.skillbar_tab import SkillbarTab
     t = SkillbarTab(W())
-    t._ensure_overlays()
     yield t
     t.shutdown()
 
