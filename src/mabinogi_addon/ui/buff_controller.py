@@ -173,8 +173,10 @@ class BuffController(QObject):
         watcher: WindowWatcher | None = None,
         on_alert2=None,
         name: str = "버프",
+        on_change=None,
     ) -> None:
         super().__init__()
+        self._on_change = on_change  # 보일지 다시 판단해 달라는 알림(창은 여기서 띄우거나 숨기지 않는다)
         self._meter_name = name  # 기능별 처리 시간 로그 이름
         self._overlay = overlay
         self._catalog = catalog  # id -> BuffDef
@@ -189,8 +191,6 @@ class BuffController(QObject):
         self._game_active = True  # 게임 포그라운드
         self._self_active = False  # 우리 앱 포그라운드
         self._paused = False  # 사용자 일시정지(사냥 안 할 때) → 숨김·알림 억제
-        self._window_visible = True  # '오버레이 창 보이기'(0.32.0) — 끄면 창만 숨김, 탐지·알림은 계속
-        self._gate_visible = True  # 디버프: 보스바가 보일 때만 표시(고정 상태에서만 숨김)
         self._generation = 0
         self._last_remaining: dict[str, float] = {}  # 표시 평활용 직전 표시값
         # 사라짐 경고용 상태
@@ -314,19 +314,7 @@ class BuffController(QObject):
         보인다(재시작 비용 없음).
         """
         self._paused = paused
-        self._apply_visibility()
-
-    def set_gate_visible(self, visible: bool) -> None:
-        """디버프 '보스바가 보일 때만 표시'(2026-11-06): 고정 상태에서 창만 숨긴다(탐지·알림 계속, 위치 조정 중엔 보임)."""
-        if self._gate_visible != bool(visible):
-            self._gate_visible = bool(visible)
-            self._apply_visibility()
-
-    def set_window_visible(self, visible: bool) -> None:
-        """'오버레이 창 보이기'(0.32.0): 끄면 포그라운드·잠금과 무관하게 창만 숨긴다.
-        일시정지와 달리 탐지·알림·소리는 그대로(아이콘 없이 소리 알림만)."""
-        self._window_visible = bool(visible)
-        self._apply_visibility()
+        self._changed()
 
     def set_show_duration(self, show_duration: dict[str, bool]) -> None:
         """지속시간 표시 설정 갱신(실행 중 폼 변경 반영)."""
@@ -424,7 +412,7 @@ class BuffController(QObject):
                     _diag_log.debug("사라짐 말풍선 실패", exc_info=True)
         self._items = self.build_items(entries, now)
         self._overlay.set_items(self._items)
-        self._apply_visibility()
+        self._changed()
 
     def _since_back(self, now: float) -> str:
         back = self._gone.back_at
@@ -498,30 +486,17 @@ class BuffController(QObject):
                                ", ".join(sorted(self._gone.away_present)) or "없음")
         self._game_active = game
         self._self_active = selfa
-        self._apply_visibility()
+        self._changed()
 
-    def _apply_visibility(self) -> None:
-        from . import screen_edit
-        if screen_edit.sample(self._overlay.locked):  # 화면 편집 견본: 일시정지·게임 앞 여부와 상관없이
-            self._overlay.show()
-            return
-        if self._paused or not self._window_visible:  # 일시정지·창 보이기 끔: 포그라운드·고정 상태와 무관하게 숨김
-            self._overlay.hide()
-            return
-        locked = self._overlay.locked
-        if locked and not self._gate_visible:
-            self._overlay.hide()
-            return
-        if self._game_active:
-            # 게임이 포그라운드: 버프가 있거나, 해제(편집) 상태면 플레이스홀더 유지.
-            show = bool(self._items) or not locked
-        elif self._self_active and not locked:
-            # 게임이 아니어도 '편집(해제)' 중엔 우리 앱 위에서 위치 조정 가능하게.
-            show = True
-        else:
-            # 고정 상태인데 게임이 포그라운드 아님(앱·다른 창) → 숨김.
-            show = False
-        self._overlay.show() if show else self._overlay.hide()
+    @property
+    def front(self) -> tuple[bool, bool]:
+        """(게임 앞, 우리 앱 앞) — 작업 스레드가 마지막으로 본 값(공용 부품이 틱마다 앞 창을 다시 묻지 않게)."""
+        return self._game_active, self._self_active
+
+    def _changed(self) -> None:
+        """내용·앞 창·일시정지가 바뀜 → 보일지는 공용 부품(overlay_host)이 판단."""
+        if self._on_change is not None:
+            self._on_change()
 
     def _on_alerted(self, buff_ids) -> None:
         if self._paused:  # 일시정지 중엔 종료 알림(소리)도 울리지 않음

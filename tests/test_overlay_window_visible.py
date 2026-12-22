@@ -64,9 +64,8 @@ def test_overlay_window_off_hides_but_keeps_tracking_and_alerts(live):
     w.debuff_tab.window_check.setChecked(False)
     assert config.load_overlay_windows() == (False, False)
     for controller, overlay in ((w.buff_controller, w.buff_overlay), (w.debuff_controller, w.debuff_overlay)):
-        controller._game_active = True
         controller._items = [object()]
-        controller._apply_visibility()  # 게임 포그라운드 + 보일 항목이 있어도
+        controller._on_foreground_changed(True, False)  # 게임 포그라운드 + 보일 항목이 있어도
         assert not overlay.isVisible()
     w.buff_controller._on_alerted(["buff_x"])  # 일시정지와 달리 알림은 계속
     assert alerts == [["buff_x"]]
@@ -74,11 +73,11 @@ def test_overlay_window_off_hides_but_keeps_tracking_and_alerts(live):
     # 다시 만들어도(재시작 뒤) 창 끔 유지
     w._start_buff_tracking()
     w._start_debuff_tracking()
-    assert not w.buff_controller._window_visible and not w.debuff_controller._window_visible
+    for controller, overlay in ((w.buff_controller, w.buff_overlay), (w.debuff_controller, w.debuff_overlay)):
+        controller._items = [object()]
+        controller._on_foreground_changed(True, False)
+        assert not overlay.isVisible()
     w.buff_tab.window_check.setChecked(True)
-    w.buff_controller._game_active = True
-    w.buff_controller._items = [object()]
-    w.buff_controller._apply_visibility()
     assert w.buff_overlay.isVisible()
     w.buff_overlay.hide()
 

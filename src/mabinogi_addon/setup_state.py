@@ -72,7 +72,7 @@ def enabled(key, raw=None):
 
 def enabled_now(key, saved_region):
     """enabled()와 같은 값을 설정 파일 없이 — 화면이 메모리에 든 저장 영역(autofind_regions.saved_of)으로 답한다.
-    0.25초마다 도는 오버레이 판단(ui/overlay_host)용. 저장 영역 하나로 켜지는 기능(보스 패턴·1분 헤일로)만."""
+    0.25초마다 도는 오버레이 판단(ui/overlay_host)용. 저장 영역 하나로 켜지는 기능(버프·디버프·보스 패턴·1분 헤일로)만."""
     from . import autofind_regions
     if autofind_regions.active() and key in autofind_regions.USE_KEYS:
         return autofind_regions.use_on(key)

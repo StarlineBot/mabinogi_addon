@@ -100,7 +100,9 @@ class Rig:
         w = self.w
         for name, overlay, section in (("buff", w.buff_overlay, "buffTracker"), ("debuff", w.debuff_overlay, "debuffTracker")):
             config.save_capture_region(10, 20, 300, 80, section)
-            controller = BuffController(overlay, {}, {}, watcher=w._watcher, name="버프" if name == "buff" else "디버프")
+            w._reload_buff_region(name)
+            controller = BuffController(overlay, {}, {}, watcher=w._watcher, name="버프" if name == "buff" else "디버프",
+                                        on_change=lambda name=name: w._refresh_buff_overlay(name))
             overlay.paintEvent = lambda _e: None   # 내용 그림은 이 표와 무관
             setattr(w, name + "_controller", controller)
         w._debuff_boss_only = True

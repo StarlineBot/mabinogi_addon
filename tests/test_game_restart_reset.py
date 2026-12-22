@@ -1,4 +1,6 @@
 """게임 종료·재시작(프로세스 기준) 때 추적 상태 초기화(2026-10-25 사용자 결정 A: 내부 시계 추적기 전부)."""
+from types import SimpleNamespace
+
 from PySide6.QtGui import QPixmap
 
 from mabinogi_addon.tracker.game_session import GONE_GRACE_S, GameSession
@@ -26,8 +28,14 @@ def test_session_resets_only_on_process_change_or_exit():
 
 def _seed(w):
     """ACTIVE 버프가 떠 있고 보스·투아림·도르카 값이 남은 상태."""
-    w.buff_overlay.set_items([OverlayItem(QPixmap(8, 8), '4:30')])
-    w.buff_overlay.show()
+    items = [OverlayItem(QPixmap(8, 8), '4:30')]
+    w.buff_overlay.set_items(items)
+    w.buff_tab.set_lock_state(True)
+    w._buff_regions['buff'] = {'x': 1, 'y': 2, 'w': 300, 'h': 80}  # 켜진 기능 — 보이기는 공용 부품이 컨트롤러 값으로
+    w.buff_controller = SimpleNamespace(item_count=1, front=(True, False), set_paused=lambda on: None,
+                                        request_stop=lambda: None, stop=lambda **k: None)
+    w._refresh_buff_overlay('buff')
+    assert w.buff_overlay.isVisible()
     w.boss_tab._tracker = object()
     w.boss_tab._cur_boss = 'boss'
     w.boss_tab._stable_hp = 70
@@ -37,7 +45,7 @@ def _seed(w):
 
 def _run(w, monkeypatch, sequence):
     restarts = []
-    monkeypatch.setattr(w, '_start_buff_tracking', lambda: restarts.append('buff'))
+    monkeypatch.setattr(w, '_start_buff_tracking', lambda: (restarts.append('buff'), setattr(w, 'buff_controller', None)))
     monkeypatch.setattr(w, '_start_debuff_tracking', lambda: restarts.append('debuff'))
     for now, identity in sequence:
         monkeypatch.setattr(w, '_game_identity', lambda identity=identity: identity)

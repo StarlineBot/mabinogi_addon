@@ -8,7 +8,7 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, Qt, QTimer, Signal
+from PySide6.QtCore import QPoint, QEvent, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QIcon, QPainter, QPen
 from PySide6.QtWidgets import (
     QApplication,
@@ -583,7 +583,6 @@ class MainWindow(QMainWindow):
         self.buff_tab.lock_toggled.connect(self._on_overlay_lock)
         self.buff_tab.tracking_changed.connect(self._on_tracking_changed)
         self.buff_tab.catalog_changed.connect(self._on_catalog_changed)
-        self.buff_overlay.moved.connect(self._save_overlay_state)
 
         # 디버프 오버레이
         self.debuff_overlay = BuffOverlay(placeholder_name="디버프")
@@ -596,7 +595,6 @@ class MainWindow(QMainWindow):
         self.debuff_tab.display_mode_changed.connect(self._on_debuff_display_mode)
         # 디버프 탭에서 보스 HP바 영역을 바꾸면 보스패턴알림(메모리)도 즉시 반영(양방향 공유).
         self.debuff_tab.bar_region_changed.connect(self.boss_tab.reload_region)
-        self.debuff_overlay.moved.connect(self._save_debuff_overlay_state)
 
         # 메모 오버레이: 위치·크기는 영역 지정, 고정=클릭통과. 게임 활성 시만 표시.
         memo = config.load_memo()
@@ -627,11 +625,10 @@ class MainWindow(QMainWindow):
         self.debuff_overlay.set_opacity(debuff_opacity)
         self.buff_tab.opacity_changed.connect(self.buff_overlay.set_opacity)
         self.debuff_tab.opacity_changed.connect(self.debuff_overlay.set_opacity)
-        # 오버레이 창 보이기(0.32.0): 끄면 창만 숨김(추적·알림 계속). 컨트롤러가 다시 만들어질 때도 저장값으로.
-        self.buff_tab.window_visible_changed.connect(
-            lambda on: self.buff_controller is not None and self.buff_controller.set_window_visible(on))
-        self.debuff_tab.window_visible_changed.connect(
-            lambda on: self.debuff_controller is not None and self.debuff_controller.set_window_visible(on))
+        self._register_buff_overlays()
+        # 오버레이 창 보이기(0.32.0): 끄면 창만 숨김(추적·알림 계속).
+        self.buff_tab.window_visible_changed.connect(lambda _on: self._refresh_buff_overlay("buff"))
+        self.debuff_tab.window_visible_changed.connect(lambda _on: self._refresh_buff_overlay("debuff"))
         self._debuff_boss_only = config.load_debuff_boss_only()
         self.debuff_tab.boss_only_changed.connect(self._on_debuff_boss_only)
 
@@ -1505,7 +1502,7 @@ class MainWindow(QMainWindow):
         self._start_debuff_tracking()
         for overlay in (self.buff_overlay, self.debuff_overlay):
             overlay.set_items([])
-            overlay.hide()
+        self._refresh_buff_overlay("buff", "debuff")
         for tab in (self.boss_tab, self.tuarim_tab, self.dorcha_tab):
             try:
                 tab.reset_for_new_game()
@@ -2068,44 +2065,92 @@ class MainWindow(QMainWindow):
             f"업데이트에 실패했습니다.\n{msg}\n\n나중에 다시 시도해 주세요.",
         )
 
-    # ---- 오버레이 고정/저장/복원(버프·디버프 공용 로직) ----
-    def _apply_lock(self, overlay: BuffOverlay, locked: bool, section: str) -> None:
-        overlay.set_locked(locked)
-        if locked and not overlay._items:
-            overlay.hide()  # 고정+비어있음 → 숨김
-        else:
-            overlay.show()
-        self._save_overlay(overlay, section)
+    # ---- 버프·디버프 오버레이(공용 부품 등록 — docs/overlay-host-spec.md 2단계 B) ----
+    _BUFF_SECTIONS = {"buff": "buffTracker", "debuff": "debuffTracker"}
 
-    def _save_overlay(self, overlay: BuffOverlay, section: str) -> None:
+    def _register_buff_overlays(self) -> None:
+        """창마다 한 번만 등록. 추적을 다시 시작하면 컨트롤러가 새로 만들어지므로 내용·앞 창은 '지금 컨트롤러'에서 읽는다."""
+        from .. import setup_state
+        from .overlay_host import COMBAT, LockStore, PosStore, Slot, host
+
+        self._buff_locks = {"buff": False, "debuff": False}  # start()에서 저장값으로
+        # 켜짐 판단용 저장 영역 — 추적을 (다시) 시작할 때마다 다시 읽음(0.25초 판단이 설정 파일을 읽지 않게)
+        self._buff_regions = {key: config.load_capture_region(s) for key, s in self._BUFF_SECTIONS.items()}
+
+        def slot(key, label, overlay, tab, **kw):
+            section = self._BUFF_SECTIONS[key]
+
+            def controller():
+                return getattr(self, key + "_controller")
+
+            def load():
+                state = config.load_overlay_state(section)
+                return QPoint(int(state["x"]), int(state["y"])) if state and "x" in state and "y" in state else None
+
+            def front():
+                c = controller()
+                return c.front if c is not None else (self._watcher.is_game_active(), self._watcher.is_self_active())
+
+            host().register(Slot(
+                key, label, COMBAT, overlay=overlay,
+                lock=LockStore(lambda: self._buff_locks[key], lambda locked: self._save_buff_lock(key, tab, locked)),
+                pos=PosStore(load, lambda _point: self._save_overlay(key)),
+                active=lambda: setup_state.enabled_now(key, self._buff_regions[key]) and tab.window_check.isChecked(),
+                content=lambda: controller() is not None and controller().item_count > 0,
+                edit_enabled=lambda: setup_state.enabled(key), front=front, **kw))
+
+        slot("buff", "버프 목록", self.buff_overlay, self.buff_tab)
+        slot("debuff", "디버프 목록", self.debuff_overlay, self.debuff_tab,
+             boss_gate=lambda: getattr(self.__dict__.get("_debuff_gate"), "visible", True))
+
+    def _reload_buff_region(self, key: str) -> None:
+        self._buff_regions[key] = config.load_capture_region(self._BUFF_SECTIONS[key])
+        self._refresh_buff_overlay(key)
+
+    @staticmethod
+    def _refresh_buff_overlay(*keys) -> None:
+        from .overlay_host import host
+        host().refresh(*keys)
+
+    def _save_buff_lock(self, key: str, tab, locked: bool) -> None:
+        """화면 편집 끝내기 — 탭 버튼과 같은 길로(버튼 모양·저장)."""
+        tab.set_lock_state(bool(locked))
+
+    def _apply_lock(self, key: str, locked: bool) -> None:
+        self._buff_locks[key] = bool(locked)
+        self._refresh_buff_overlay(key)
+        self._save_overlay(key)
+
+    def _save_overlay(self, key: str) -> None:
+        """자리 + 잠금 설정값. 창의 locked는 읽지 않는다(숨은 동안 부품이 잠금 모양으로 둠)."""
         if self._restoring or self._booting or self._config_pending_restart:
             return
-        pos = overlay.pos()
-        config.save_overlay_state(pos.x(), pos.y(), overlay.locked, section)
+        pos = getattr(self, key + "_overlay").pos()
+        config.save_overlay_state(pos.x(), pos.y(), self._buff_locks[key], self._BUFF_SECTIONS[key])
 
-    def _restore_overlay(self, overlay: BuffOverlay, tab, section: str) -> None:
+    def _restore_overlay(self, key: str, tab) -> None:
         self._restoring = True
         try:
+            overlay = getattr(self, key + "_overlay")
             overlay.set_items([])  # 플레이스홀더 크기 확정
-            state = config.load_overlay_state(section)
+            state = config.load_overlay_state(self._BUFF_SECTIONS[key])
             if state and "x" in state and "y" in state:
                 overlay.move(int(state["x"]), int(state["y"]))
-            locked = bool(state.get("locked")) if state else False
-            tab.set_lock_state(locked)  # 버튼 동기화 + lock_toggled(→ 가시성 적용)
+            tab.set_lock_state(bool(state.get("locked")) if state else False)  # 버튼 동기화 + lock_toggled(→ 잠금 값)
         finally:
             self._restoring = False
 
     def _on_overlay_lock(self, locked: bool) -> None:
-        self._apply_lock(self.buff_overlay, locked, "buffTracker")
+        self._apply_lock("buff", locked)
 
     def _save_overlay_state(self) -> None:
-        self._save_overlay(self.buff_overlay, "buffTracker")
+        self._save_overlay("buff")
 
     def _on_debuff_lock(self, locked: bool) -> None:
-        self._apply_lock(self.debuff_overlay, locked, "debuffTracker")
+        self._apply_lock("debuff", locked)
 
     def _save_debuff_overlay_state(self) -> None:
-        self._save_overlay(self.debuff_overlay, "debuffTracker")
+        self._save_overlay("debuff")
 
     def _refresh_character_access(self) -> None:
         """캐릭터 베타(11-24): 모든 사용자에게 캐릭터 탭(설정 바로 앞)·펫·인사, 알림 목소리는 캐릭터 탭에서만 고름(설정 줄 숨김).
@@ -2153,8 +2198,8 @@ class MainWindow(QMainWindow):
                 8000,
             )
         self.party_tab.start_polling()
-        self._restore_overlay(self.buff_overlay, self.buff_tab, "buffTracker")
-        self._restore_overlay(self.debuff_overlay, self.debuff_tab, "debuffTracker")
+        self._restore_overlay("buff", self.buff_tab)
+        self._restore_overlay("debuff", self.debuff_tab)
         self._restore_memo()
         self._start_buff_tracking()
         self._start_debuff_tracking()
@@ -2255,8 +2300,8 @@ class MainWindow(QMainWindow):
             self._engine = None
 
         from ..setup_state import enabled
+        self._reload_buff_region("buff")
         if not enabled("buff"):
-            self.buff_overlay.hide()
             return
 
         region = _feature_region("buff")
@@ -2304,6 +2349,7 @@ class MainWindow(QMainWindow):
             on_alert=self._on_buff_alert,
             watcher=self._watcher,
             on_alert2=self._on_buff_alert2,
+            on_change=lambda: self._refresh_buff_overlay("buff"),
         )
         self.buff_controller.set_order(order)
         self.buff_controller.set_warn_gone_ids(self._warn_gone_ids())
@@ -2311,7 +2357,6 @@ class MainWindow(QMainWindow):
         self.buff_controller.on_gone = lambda ids: self.character_tools.buff_gone(
             [self.buff_tab.bubble_name(bid) for bid in ids])
         self.buff_controller.set_paused(self._paused)  # 재생성 시 일시정지 상태 유지
-        self.buff_controller.set_window_visible(config.load_overlay_windows()[0])
         # 아이콘 생성/소멸을 빠르게 캐치(50ms=20fps). 시간 판독은 엔진이 throttle하고,
         # 매칭 대상도 표시된 버프만이라 비용이 낮아 이 주기가 감당된다.
         self.buff_controller.start(source, self._engine, interval_ms=50)
@@ -2400,8 +2445,8 @@ class MainWindow(QMainWindow):
             self._debuff_engine = None
 
         from ..setup_state import enabled
+        self._reload_buff_region("debuff")
         if not enabled("debuff"):
-            self.debuff_overlay.hide()
             return
 
         region = _feature_region("debuff")
@@ -2460,11 +2505,9 @@ class MainWindow(QMainWindow):
             on_alert=self._on_debuff_gone,  # 디버프 떨어짐 확정 → 사라짐 경고음
             watcher=self._watcher,
             name="디버프",
+            on_change=lambda: self._refresh_buff_overlay("debuff"),
         )
         self.debuff_controller.set_paused(self._paused)  # 재생성 시 일시정지 상태 유지
-        self.debuff_controller.set_window_visible(config.load_overlay_windows()[1])
-        gate = self.__dict__.get("_debuff_gate")
-        self.debuff_controller.set_gate_visible(True if gate is None else gate.visible)
         # 보스에서 떨어진 디버프(재적용 필요)를 빨리 캐치하도록 150ms 주기.
         # 표시한 것만 매칭이라 비용은 낮다(시간 판독도 없음).
         self.debuff_controller.start(
@@ -2490,10 +2533,11 @@ class MainWindow(QMainWindow):
         if gate is None:
             gate = self._debuff_gate = DebuffOverlayGate()
         present = bool(self.boss_tab.is_boss_present()) if self._watcher.is_game_active() else None
+        before = gate.visible
         visible = gate.update(time.monotonic(), enabled=bool(getattr(self, "_debuff_boss_only", False)),
                               registered=self.boss_tab.has_region(), present=present)
-        if self.debuff_controller is not None:
-            self.debuff_controller.set_gate_visible(visible)
+        if visible != before:
+            self._refresh_buff_overlay("debuff")
 
     def _debuff_cooldown_ids(self) -> list[str]:
         return _debuff_cooldown_ids()
@@ -3286,8 +3330,6 @@ class MainWindow(QMainWindow):
                     lambda c=c, ms=int(remaining * 1000): c.stop(timeout_ms=ms),
                 )
         _step("오버레이 닫기", lambda: (
-            self.buff_overlay.close(),
-            self.debuff_overlay.close(),
             self.memo_overlay.close(),
             self.custom_overlay_tab.shutdown(),
             self.tuarim_tab.shutdown(),

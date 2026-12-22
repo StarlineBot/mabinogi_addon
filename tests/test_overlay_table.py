@@ -52,7 +52,7 @@ NO_CONTENT = {
 }
 # 기능이 꺼진 채 탭 '위치 잠금'만 풂
 TURNED_OFF = {name: "----" for name in WITH_CONTENT}   # 6-4의 1: 보스 패턴 경고·헤일로 2개 OOOO → ----
-TURNED_OFF |= {"버프 목록": "OOOO", "디버프 목록": "OOOO"}   # 한 번 잠갔다 풀면 뜨고 계속 남음(12-22 묶음 B에서 찾음)
+# 버프·디버프도 OOOO → ----(6-4의 1과 같은 규칙, 묶음 B — 예전엔 꺼진 채 잠갔다 풀면 뜨고 계속 남음)
 
 
 def _measure(rig):

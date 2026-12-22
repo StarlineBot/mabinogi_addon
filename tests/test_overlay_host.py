@@ -375,6 +375,22 @@ def test_group_a_alert_render_same_as_before(name, locked):
     ov.close()
 
 
+@pytest.mark.parametrize("name,label,scale", [("buff", "버프", 1.5), ("debuff", "디버프", 1.0)])
+@pytest.mark.parametrize("content,locked", [("items", True), ("items", False), ("empty", False)])
+def test_group_b_list_render_same_as_before(name, label, scale, content, locked):
+    """2단계 B: 버프·디버프 목록(아이콘·1분 미만·사라짐 칸)과 빈 견본."""
+    from PySide6.QtGui import QColor, QPixmap
+    from mabinogi_addon.ui.overlay import BuffOverlay, OverlayItem
+    pm = QPixmap(48, 48)
+    pm.fill(QColor(200, 80, 40))
+    ov = BuffOverlay(scale=scale, placeholder_name=label)
+    ov.set_items([OverlayItem(pm, "4:30"), OverlayItem(pm, "12", warn=True), OverlayItem(pm, "", gone=True)]
+                 if content == "items" else [])
+    ov.set_locked(locked)
+    _same(ov, f"{name}_{content}_{locked}")
+    ov.close()
+
+
 @pytest.mark.parametrize("locked", [True, False])
 def test_upcoming_list_render_same_as_before(locked):
     from mabinogi_addon.ui.upcoming_overlay import UpcomingPatternsOverlay
@@ -387,18 +403,19 @@ def test_upcoming_list_render_same_as_before(locked):
 
 # ---- 경계 강제(AST, 옮긴 창) --------------------------------------------------------------------
 BOUNDARY = ("boss_bar_section.py", "debuff_cooldown.py", "cooldown_list_overlay.py",
-            "boss_tab.py", "halo_capture_section.py")
-REGISTERED = {"_overlay", "_list", "_warning", "_countdown", "_upcoming", "ov", "overlay"}
+            "boss_tab.py", "halo_capture_section.py", "buff_controller.py", "main_window.py")
+REGISTERED = {"buff_overlay", "debuff_overlay", "_overlay", "_list", "_warning", "_countdown", "_upcoming", "ov", "overlay"}
 
 
 @pytest.mark.parametrize("name", BOUNDARY)
 def test_registered_windows_shown_only_by_host(name):
     tree = ast.parse((UI / name).read_text(encoding="utf-8"))
+    editor_home = name == "main_window.py"  # 편집기를 여는 곳 — 참조는 허용, 보이기·잠금 규칙은 같음
     for node in ast.walk(tree):
-        if isinstance(node, (ast.Import, ast.ImportFrom)):
+        if not editor_home and isinstance(node, (ast.Import, ast.ImportFrom)):
             names = [a.name for a in node.names] + [getattr(node, "module", "") or ""]
             assert not any("screen_edit" in n for n in names), f"{name}: screen_edit 참조는 부품(overlay_host)만"
-        if isinstance(node, ast.Attribute):
+        if not editor_home and isinstance(node, ast.Attribute):
             assert node.attr != "screen_edit", f"{name}: screen_edit 참조는 부품만"
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) \
                 and node.func.attr in ("show", "hide", "set_locked", "setVisible"):
@@ -410,5 +427,5 @@ def test_registered_windows_shown_only_by_host(name):
 
 def test_render_references_stay_out_of_screenshot_folder():
     data = Path(__file__).resolve().parent / "data"
-    assert len(list(PX.glob("*.png"))) == 16
+    assert len(list(PX.glob("*.png"))) == 22
     assert not [p for p in data.rglob("*_px") if p.is_dir()]
