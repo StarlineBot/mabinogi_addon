@@ -25,6 +25,7 @@ OVERLAYS = frozenset({
     "QuestPicture",  # 퀘스트 완료 그림 3초(펫 명세 8-1절) — 게임 위 가운데에 떠도 판독이 그림을 읽지 않게
     "CooldownListOverlay",  # 쿨다운 목록(12-22부터 경고 창 상속 없이 MovableOverlay 직접 — 이름으로 따로)
     "PartyMarkOverlay", "ReadyPillOverlay",  # 제자리 표시(1-3) — 파티창 빠짐 테두리·쿨다운 사용 가능 알약(판독이 읽지 않게)
+    "PlayWindow",  # 게임을 덮고 하는 놀이 창(미니게임 — 버프·디버프 판독이 판을 읽지 않게)
     "GameNotice", "AlarmListOverlay",  # ② 게임 위 알림(BlackboxToast도 이 부모로 — is_overlay는 상속을 봄)·게임 위 알람 목록(알람 명세 0.48.0)
 })
 # 항상 위에 뜨지만 오버레이가 아닌 창 — 영역 지정·안내·시작 화면(사용자가 캡처해 보낼 수 있어야 함)
@@ -89,7 +90,21 @@ _front: "weakref.WeakSet" = weakref.WeakSet()
 # 0.55.9(사용자 11-24 Windows '펫이 미러링 창 뒤에 떠서 가려짐'): 캐릭터 펫도 미러·오버레이보다 앞 — 순서는 펫 → 커서
 # (커서가 펫보다 위). 같은 경로(오버레이 Show·raise_overlay)에서 함께 올림. 포커스는 안 가져감(NOACTIVATE).
 _pets: "weakref.WeakSet" = weakref.WeakSet()
+# 게임을 덮는 놀이 창(미니게임, 12-22)은 우리 창 중 가장 아래, 그 위에 전투 경고(보스 패턴·헤일로·쿨다운·디버프)와 게임 위 소식.
+# 놀이 창이 떠 있을 때만 순서를 맞춘다 — 평소에는 예전과 같음.
+_play: "weakref.WeakSet" = weakref.WeakSet()
+_warnings: "weakref.WeakSet" = weakref.WeakSet()
 _pending = False
+
+
+def keep_play_back(widget) -> None:
+    """놀이 창 등록(생성자에서) — 다른 오버레이가 뜨거나 올라와도 전투 경고 말고는 이 창이 위."""
+    _play.add(widget)
+
+
+def keep_warning_front(widget) -> None:
+    """전투 경고·소식 창 등록(생성자에서) — 놀이 창이 떠 있어도 그 위에."""
+    _warnings.add(widget)
 
 
 def keep_in_front(widget) -> None:
@@ -111,7 +126,7 @@ def raise_overlay(widget) -> None:
 def keep_cursor_front() -> None:
     """한 이벤트 루프 차례 뒤 한 번(여러 창이 한꺼번에 떠도 한 번만) 보이는 펫 → 커서 창들을 맨 앞으로."""
     global _pending
-    if _pending or not (len(_front) or len(_pets)):
+    if _pending or not (len(_front) or len(_pets) or len(_play)):
         return
     _pending = True
     from PySide6.QtCore import QTimer
@@ -124,7 +139,8 @@ def _bring_front() -> None:
     from shiboken6 import isValid
 
     from ..system.zorder import bring_to_front
-    for widget in list(_pets) + list(_front):   # 나중에 올린 창이 위 → 커서가 펫보다 앞
+    playing = [w for w in _play if isValid(w) and w.isVisible()]
+    for widget in (playing + list(_warnings) if playing else []) + list(_pets) + list(_front):   # 나중에 올린 창이 위 → 커서가 펫보다 앞
         try:
             if isValid(widget) and widget.isVisible():
                 bring_to_front(widget)
