@@ -32,6 +32,8 @@ def test_identified_hoehan_arms_automatically_and_other_boss_resets(window, monk
     section = window[0].boss_tab.halo_capture
     monkeypatch.setattr(config, 'load_discord_user', lambda: {'id': feature_access.CREATOR_DISCORD_ID, 'tier': 'creator'})
     now = [100.0]
+    monkeypatch.setattr(section._watcher, 'is_game_active', lambda: True)  # 판독은 게임이 앞일 때만 — 카운트다운도 그때 보임
+    section._persist({'x': 1229, 'y': 134, 'w': 119, 'h': 42})  # 켜진 기능(영역 있음)
     monkeypatch.setattr(module.time, 'monotonic', lambda: now[0])
     section._target = (11,22,0,0,1920,1080)
     for seconds, raw in [(0,900), (.5,900), (1,899)]:

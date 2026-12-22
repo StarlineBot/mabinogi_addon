@@ -98,18 +98,17 @@ def test_countdown_position_is_independent_and_preserves_settings(window, monkey
     _, _, s = creator_section(window, monkeypatch)
     before = config._read_local_config()
     s._warning.move(30,40)
-    s._save_warning_position()
+    s._warning.moved.emit()  # 끌어 놓음 = 부품이 저장
     s._countdown.move(130,140)
-    s._save_countdown_position()
+    s._countdown.moved.emit()
     after = config._read_local_config()
     assert after['haloTimer']['warnPos'] == dict(x=30,y=40)
     assert after['haloTimer']['countdownPos'] == dict(x=130,y=140)
     assert {k:v for k,v in after.items() if k != 'haloTimer'} == {k:v for k,v in before.items() if k != 'haloTimer'}
-    s._place_warning()
-    s._place_countdown()
+    from mabinogi_addon.ui.overlay_host import host
+    s.follow_default()
+    host().refresh()
     assert (s._warning.x(),s._warning.y()) == (30,40)
     assert (s._countdown.x(),s._countdown.y()) == (130,140)
-    assert s._warning_positioned
-    assert s._countdown_positioned
     s.countdown_lock.click()
     assert not s._countdown.locked and s._warning.locked

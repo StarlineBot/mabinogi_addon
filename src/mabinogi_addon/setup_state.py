@@ -70,6 +70,15 @@ def enabled(key, raw=None):
     return region_enabled(key, raw)
 
 
+def enabled_now(key, saved_region):
+    """enabled()와 같은 값을 설정 파일 없이 — 화면이 메모리에 든 저장 영역(autofind_regions.saved_of)으로 답한다.
+    0.25초마다 도는 오버레이 판단(ui/overlay_host)용. 저장 영역 하나로 켜지는 기능(보스 패턴·1분 헤일로)만."""
+    from . import autofind_regions
+    if autofind_regions.active() and key in autofind_regions.USE_KEYS:
+        return autofind_regions.use_on(key)
+    return valid_box(saved_region)
+
+
 def region_enabled(key, raw):
     """지금(v2 꺼짐) 규칙: 버프·디버프·보스 패턴·1분 헤일로·단축바는 영역이 있으면 켜짐."""
     feature = BY_KEY[key]

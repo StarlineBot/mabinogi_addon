@@ -78,17 +78,19 @@ def test_common_pause_stops_combat_sound_and_unlocked_warnings(window,monkeypatc
     for tab,name in ((w.boss_tab,'boss'),(w.tuarim_tab,'tuarim')):
         tab._notifier=SimpleNamespace(stop=lambda name=name:calls.append(name))
     overlay=w.boss_tab._overlay
-    overlay.set_locked(False)
+    from mabinogi_addon.ui.overlay_host import host
+    monkeypatch.setattr(w._watcher,'is_game_active',lambda:True)
+    w.boss_tab._region=dict(x=0,y=0,w=150,h=36)  # 켜진 기능 — 보이기는 공용 부품이 판단
+    w.boss_tab._save_warn_locked(False);host().refresh()
     assert overlay.isVisible()
     w._set_paused(True)
     assert {'boss','tuarim'} <= set(calls)
     assert not overlay.isVisible()
-    overlay.set_locked(True);overlay.set_locked(False)
-    overlay.show_message('must not show')
+    overlay.show_message('must not show');host().refresh()
     assert not overlay.isVisible()
     w._set_paused(False)
     assert overlay.isVisible() and overlay._text==overlay._sample
-    overlay.set_locked(True)
+    w.boss_tab._save_warn_locked(True);host().refresh()
     overlay.show_message('old warning')
     w._set_paused(True);w._set_paused(False)
     assert not overlay.isVisible() and not overlay._text  # Placement resumes; old alerts never replay.

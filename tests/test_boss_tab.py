@@ -133,7 +133,7 @@ def test_upcoming_hides_quickly_after_boss_gone(monkeypatch):
     t = BossTab(_Watcher())
     t._region = {"x": 0, "y": 0, "w": 150, "h": 36}
     t.show_upcoming.setChecked(True)
-    t._upcoming.set_locked(True)  # 고정(게임 위 표시) — 이 상태에서 게이트가 적용됨
+    t._save_upcoming_locked(True)  # 고정(게임 위 표시) — 이 상태에서 게이트가 적용됨
     monkeypatch.setattr(t, "_grab_rect", lambda *a: np.zeros((36, 150, 3), np.uint8))
     monkeypatch.setattr(t, "_show_preview", lambda *a: None)
 
@@ -167,8 +167,8 @@ def test_warn_lock_toggle_updates_overlay_and_button(monkeypatch):
     monkeypatch.setattr(config, "load_discord_user", lambda *a, **k: {"name": "x"})
     t = BossTab(_Watcher())
     # 알려진 상태에서 시작해 양방향 전환과 checked 상태를 모두 검사한다.
-    t._overlay.set_locked(True)
-    t._sync_warn_btn()
+    t._region = {"x": 0, "y": 0, "w": 150, "h": 36}  # 켜진 기능(꺼져 있으면 견본이 안 뜸)
+    t._save_warn_locked(True)
     assert t.warn_lock_btn.text() == "위치 잠금됨"  # 0.28.1(명세 13.1): 무엇의 위치인지는 줄 앞 '패턴 경고'가 알려 줌
     assert t.warn_lock_btn.isChecked()
     t.warn_lock_btn.click()

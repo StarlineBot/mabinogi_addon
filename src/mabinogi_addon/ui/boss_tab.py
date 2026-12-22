@@ -15,8 +15,8 @@ from time import monotonic, perf_counter
 
 from .. import perf_meter
 import numpy as np
-from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtGui import QGuiApplication, QImage, QPixmap
+from PySide6.QtCore import QPoint, Qt, QTimer, Signal
+from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import (
     QGroupBox,
     QTabWidget,
@@ -31,7 +31,7 @@ from PySide6.QtWidgets import (
 )
 
 from .settings_layout import set_lock_text
-from .. import config, image_io, paths
+from .. import config, image_io, paths, setup_state
 from ..detect.boss_bar import (
     normalize_box_height,
 )
@@ -40,7 +40,6 @@ from .dpi import to_logical
 from .screen_grab import capture_for_autofind
 from ..detect.boss_name_matcher import identify, load_name_templates, load_name_variants
 from ..tracker.boss_catalog import load_bosses, make_tracker
-from . import overlay_capture
 from .pattern_overlay import PatternWarningOverlay
 from .upcoming_overlay import UpcomingPatternsOverlay
 from .widgets import FeatureHeader, CapturePathLabel, checkbox, hint_label, wrapping_row
@@ -56,6 +55,7 @@ HIGHLIGHT_SUB = "보스 이름 ~ HP% 가 다 들어오게"
 # 다른 해상도면 '영역 수정'으로 바에 맞춘다(판독기가 박스 높이로 스케일 보정).
 DEFAULT_BOX = {"x": 1017, "y": 1248, "w": 523, "h": 36}
 
+WARN_KEY, UPCOMING_KEY = "boss_warn", "boss_upcoming"  # 공용 부품(overlay_host) 창 키 = 화면 편집 줄
 WARN_BELOW_BAR = 12  # 보스 패턴 경고 기본 자리 = 보스 체력 바 기본 자리 아래 +12px(docs/screen-edit-mode-spec.md 1-2)
 
 
@@ -106,26 +106,13 @@ class BossTab(QWidget):
         # 보스바 오버레이(제작자 전용, 보스바 오버레이 명세): 켜져 있으면 판독을 유지하고 그릴 값을 넘긴다.
         self._bar_overlay_wanted = None  # () -> bool
         self._bar_overlay_sink = None    # (dict) -> None, 화면 스레드
-        self._overlay = PatternWarningOverlay()
-        self._overlay.moved.connect(self._on_warn_moved)
+        # 경고·다음 패턴 목록 창 — 보이기·잠금·자리는 공용 부품(_register), 여기서는 글자·목록만 넣는다
+        self._overlay = PatternWarningOverlay(on_change=lambda: self._refresh_overlay(WARN_KEY))
+        self._warn_locked, self._upcoming_locked = cfg["warnLocked"], cfg["upcomingLocked"]
         self._notifier = None
         self._paused = False
         # 다음 패턴 목록 오버레이(왼쪽에 남은 패턴 % 나열). 위치/고정은 설정에 저장.
         self._upcoming = UpcomingPatternsOverlay()
-        self._upcoming.moved.connect(self._on_upcoming_moved)
-        self._upcoming.set_locked(cfg["upcomingLocked"])
-        if cfg["upcomingPos"]:
-            self._upcoming.move(
-                int(cfg["upcomingPos"]["x"]), int(cfg["upcomingPos"]["y"])
-            )
-        else:
-            self._place_upcoming_default()
-        # 경고 오버레이 위치/고정 복원(목록과 동일 구조). 저장 위치 없으면 기본(상단 중앙).
-        if cfg["warnPos"]:
-            self._overlay.move(int(cfg["warnPos"]["x"]), int(cfg["warnPos"]["y"]))
-        else:
-            self._place_warn_default()
-        self._overlay.set_locked(cfg["warnLocked"])
 
         hp_page = QWidget()
         v = QVBoxLayout(hp_page)
@@ -230,6 +217,7 @@ class BossTab(QWidget):
         controls.addWidget(display)
         self._sync_upcoming_btn()
         v.addWidget(self._controls)
+        self._register()  # 체력 바 구역·헤일로보다 먼저(헤일로 기본 자리가 이 경고 아래)
         from .boss_bar_section import BossBarSection
         self.bar_section = BossBarSection(self)  # 보스바 오버레이(명세) — 0.45.0부터 모든 사용자, 기본 꺼짐
         v.addWidget(self.bar_section)
@@ -302,9 +290,9 @@ class BossTab(QWidget):
     def _preview_warning(self) -> None:
         if self._paused:
             return
-        # 실제 경고처럼 소리까지 같이 내 어떻게 보이고 들리는지 보여준다. 위치 조정(해제)
-        # 중이면 샘플이 이미 떠 있으므로 소리만 난다(show_message는 고정 상태에서만).
-        self._overlay.show_message("고목의 페타크 85% 패턴 준비  (미리보기)", 2500)
+        # 실제 경고처럼 소리까지 같이 내 어떻게 보이고 들리는지 보여준다(기능이 꺼져 있거나 게임이 뒤여도).
+        # 위치 조정(해제) 중이면 샘플이 이미 떠 있으므로 소리만 난다(show_message는 고정 상태에서만).
+        self._overlay.show_message("고목의 페타크 85% 패턴 준비  (미리보기)", 2500, preview=True)
         self._play("pre")
 
     # ---- 영역 지정 ----
@@ -380,9 +368,7 @@ class BossTab(QWidget):
         self._unidentified = 0
         self._bar_absent = self._UPCOMING_GONE_FRAMES + 1
         self._boss_present = False
-        self._upcoming.set_items([])
-        self._upcoming.hide()
-        self._overlay.hide()
+        self._clear_overlays()
         self.preview.clear()
         self.status_label.setText("영역 지정 필요")
         self._update_region_label()
@@ -398,118 +384,138 @@ class BossTab(QWidget):
         config.save_boss_pattern(
             {
                 "showUpcoming": self.show_upcoming.isChecked(),
-                "upcomingLocked": self._upcoming.locked,
-                "warnLocked": self._overlay.locked,
+                "upcomingLocked": self._upcoming_locked,
+                "warnLocked": self._warn_locked,
             }
         )
 
+    # ---- 공용 부품 등록(docs/overlay-host-spec.md 2단계 A) — 창 보이기·잠금·자리·화면 편집은 부품이 ----
+    def _register(self) -> None:
+        from .overlay_host import COMBAT, LockStore, PosStore, Slot, host
+
+        def pos_store(key):
+            def load():
+                pos = config.load_boss_pattern()[key]
+                return QPoint(int(pos["x"]), int(pos["y"])) if pos else None
+            return PosStore(load, lambda point: config.save_boss_pattern({key: {"x": point.x(), "y": point.y()}}))
+
+        # 우리 앱이 앞일 때도 판독·경고가 이어지므로(보스 탭에서 맞추는 중) 잠긴 내용도 보인다 — own_front
+        common = dict(front=self._front, own_front=lambda: True)
+        host().register(Slot(
+            WARN_KEY, "보스 패턴 경고", COMBAT, overlay=self._overlay,
+            lock=LockStore(lambda: self._warn_locked, self._save_warn_locked), pos=pos_store("warnPos"),
+            default_pos=self._warn_default, active=self._feature_on, content=self._overlay.has_message,
+            preview=self._overlay.previewing, **common))
+        host().register(Slot(
+            UPCOMING_KEY, "다음 패턴 목록", COMBAT, overlay=self._upcoming,
+            lock=LockStore(lambda: self._upcoming_locked, self._save_upcoming_locked), pos=pos_store("upcomingPos"),
+            default_pos=self._upcoming_default, resettable=False,
+            active=lambda: self._feature_on() and self._region is not None and self.show_upcoming.isChecked(),
+            content=lambda: bool(self._upcoming.items),
+            edit_enabled=lambda: self._feature_on() and self.show_upcoming.isChecked(), **common))
+
+    def _feature_on(self) -> bool:
+        """보스 패턴 알림을 켰나 — 화면 편집 목록 '켠 기능'과 같은 값(setup_state.enabled("boss"))."""
+        return setup_state.enabled_now("boss", self._afr.saved_of(self))
+
+    def _front(self) -> tuple:
+        return bool(self._watcher.is_game_active()), bool(self._watcher.is_self_active())
+
+    def _refresh_overlay(self, *keys) -> None:
+        from .overlay_host import host
+        host().refresh(*(keys or (WARN_KEY, UPCOMING_KEY)))
+
+    def _clear_overlays(self) -> None:
+        """실제 내용 비움(경고 글자·남은 패턴) — 숨김은 부품이."""
+        self._overlay.clear_message()
+        self._upcoming.set_items([])
+        self._refresh_overlay()
+
     # ---- 경고 위치 ----
-    def _place_warn_default(self) -> None:
+    def _warn_default(self, ov):
         """기본 위치: 보스 체력 바 기본 자리 아래 +12px, 가운데(가운데 알림 정리 12-19 — 예전 14%는 체력 바와 겹침).
         체력 바 크기는 배율 따라 달라 계산으로. 헤일로 카운트다운·경고는 이 아래로 이어 붙는다.
         기준 = 게임 모니터(보조 모니터 게임 — 공용 부품 game_area, docs/overlay-host-spec.md 고칠 것 1)."""
         from .overlay_host import host
         g = host().game_area(full=True)
         if g is None:
-            return
+            return None
         from .boss_bar_overlay import default_rect
         section = getattr(self, 'bar_section', None)  # 처음(섹션 만들기 전)엔 설정에서
         bar = default_rect(g, section._cfg["scale"] if section is not None else config.load_boss_bar_overlay()["scale"])
-        self._overlay._relayout()  # 샘플 크기로 폭 확정 후 중앙 정렬
-        x = g.x() + (g.width() - self._overlay.width()) // 2
-        self._overlay.move(max(g.x(), x), bar.bottom() + WARN_BELOW_BAR)  # 명세 1920×1080: 바 129~186 → 경고 197
+        ov._relayout()  # 샘플 크기로 폭 확정 후 중앙 정렬
+        x = g.x() + (g.width() - ov.width()) // 2
+        return QPoint(max(g.x(), x), bar.bottom() + WARN_BELOW_BAR)  # 명세 1920×1080: 바 129~186 → 경고 197
 
     def _follow_bar_default(self) -> None:
         """보스바 배율이 바뀌면 — 저장 자리 없는 경고만 다시 체력 바 아래로(헤일로도 따라감)."""
-        if config.load_boss_pattern().get("warnPos"):
-            return
-        self._place_warn_default()
+        from .overlay_host import host
+        host().follow_default(WARN_KEY)
         halo = getattr(self, 'halo_capture', None)
         if halo is not None:
-            halo._place_warning()
+            halo.follow_default()
 
     def _sync_warn_btn(self) -> None:
-        self.warn_lock_btn.setChecked(self._overlay.locked)
-        set_lock_text(self.warn_lock_btn, self._overlay.locked)
+        self.warn_lock_btn.setChecked(self._warn_locked)
+        set_lock_text(self.warn_lock_btn, self._warn_locked)
 
-    def _toggle_warn_lock(self) -> None:
-        self._overlay.set_locked(not self._overlay.locked)
+    def _save_warn_locked(self, locked: bool) -> None:
+        """잠금 저장 + 탭 버튼 모양(화면 편집 끝내기도 이 길)."""
+        self._warn_locked = bool(locked)
         self._sync_warn_btn()
         self._save()
 
-    def _on_warn_moved(self) -> None:
-        pos = self._overlay.pos()
-        config.save_boss_pattern({"warnPos": {"x": pos.x(), "y": pos.y()}})
+    def _toggle_warn_lock(self) -> None:
+        self._save_warn_locked(not self._warn_locked)
+        self._refresh_overlay(WARN_KEY)
 
     # ---- 다음 패턴 목록 ----
-    def _place_upcoming_default(self) -> None:
-        """기본 위치: 화면 정중앙에서 왼쪽 1/4 지점, 세로 중간 위쪽."""
-        screen = QGuiApplication.primaryScreen()
-        if screen is None:
-            return
-        g = screen.geometry()
-        self._upcoming.move(int(g.width() * 0.25), int(g.height() * 0.40))
+    @staticmethod
+    def _upcoming_default(_ov):
+        """기본 위치: 게임 모니터 왼쪽 1/4 지점, 세로 중간 위쪽."""
+        from .overlay_host import host
+        g = host().game_area(full=True)
+        return None if g is None else QPoint(g.x() + int(g.width() * 0.25), g.y() + int(g.height() * 0.40))
 
     def _sync_upcoming_btn(self) -> None:
-        self.upcoming_lock_btn.setChecked(self._upcoming.locked)
-        set_lock_text(self.upcoming_lock_btn, self._upcoming.locked)
+        self.upcoming_lock_btn.setChecked(self._upcoming_locked)
+        set_lock_text(self.upcoming_lock_btn, self._upcoming_locked)
 
-    def _on_show_upcoming(self, checked: bool) -> None:
-        self._save()
-        if not checked:
-            self._upcoming.hide()
-
-    def _toggle_upcoming_lock(self) -> None:
-        self._upcoming.set_locked(not self._upcoming.locked)
+    def _save_upcoming_locked(self, locked: bool) -> None:
+        self._upcoming_locked = bool(locked)
         self._sync_upcoming_btn()
         self._save()
 
-    def _on_upcoming_moved(self) -> None:
-        pos = self._upcoming.pos()
-        config.save_boss_pattern({"upcomingPos": {"x": pos.x(), "y": pos.y()}})
+    def _toggle_upcoming_lock(self) -> None:
+        self._save_upcoming_locked(not self._upcoming_locked)
+        self._refresh_overlay(UPCOMING_KEY)
+
+    def _on_show_upcoming(self, _checked: bool) -> None:
+        self._save()
+        self._refresh_overlay(UPCOMING_KEY)
 
     def _update_upcoming(self, hp: int | None) -> None:
-        """남은 패턴 목록을 오버레이에 반영.
-        - 해제(이동) 상태: 위치 지정용으로 항상 보인다(비면 샘플).
+        """남은 패턴 목록을 오버레이에 반영(보일지는 부품이).
+        - 해제(이동) 상태: 위치 지정용 — 비면 샘플.
         - 고정 상태: 보스가 **최근에** 식별됐고 남은 패턴이 있을 때만 보인다.
           트래커·HP는 긴 패턴을 버티려 _GONE_FRAMES(~18초)까지 유지되지만, 목록까지
           그만큼 남으면 보스가 떠난 뒤에도 '다가오는 %'가 한참 떠 있다(#4). 그래서
           목록은 보스가 화면에서 사라지면(_UPCOMING_GONE_FRAMES) 금방 감춘다."""
-        from . import screen_edit
-        sample = screen_edit.sample(self._upcoming.locked)   # 화면 편집 견본: 일시정지·'표시' 꺼짐과 상관없이(QA 반려 12-19)
-        if not sample and (self._paused or not self.show_upcoming.isChecked()):
-            self._upcoming.hide()
-            return
-        if not self._upcoming.locked:
-            # 위치 조정 중 — 항상 보여준다(비면 샘플).
-            items = self._tracker.upcoming(hp) if self._tracker is not None else []
-            self._upcoming.set_items(items)
-            if not self._upcoming.isVisible():   # 이미 보이면 다시 올리지 않음(틱마다 올리면 Windows에서 깜빡임)
-                self._upcoming.show()
-                overlay_capture.raise_overlay(self._upcoming)  # 커서 창은 다시 그 위로(0.38.1)
-            return
-        # 고정: 보스가 최근 식별됐을 때만(짧은 유예로 전투 중 1~2프레임 미식별은 버팀).
-        recent = self._unidentified <= self._UPCOMING_GONE_FRAMES
+        recent = self._unidentified <= self._UPCOMING_GONE_FRAMES  # 짧은 유예로 전투 중 1~2프레임 미식별은 버팀
         items = (
             self._tracker.upcoming(hp)
-            if (self._tracker is not None and recent)
+            if (self._tracker is not None and (recent or not self._upcoming.locked))
             else []
         )
         self._upcoming.set_items(items)
-        if items:
-            self._upcoming.show()
-            overlay_capture.raise_overlay(self._upcoming)  # 커서 창은 다시 그 위로(0.38.1)
-        else:
-            self._upcoming.hide()
+        self._refresh_overlay(UPCOMING_KEY)
 
     # ---- 읽기 루프 ----
     def _hide_upcoming(self) -> None:
-        """다음 패턴 목록 숨김 — 화면 편집 견본이면 숨기지 않고 견본 유지(QA 반려 12-19 깜빡임)."""
-        from . import screen_edit
-        if screen_edit.sample(self._upcoming.locked):
-            self._update_upcoming(None)
-        else:
-            self._upcoming.hide()
+        """읽지 않는 동안: 고정된 목록은 비움(부품이 숨김). 해제된 견본은 지금 목록 그대로."""
+        if self._upcoming.locked:
+            self._upcoming.set_items([])
+        self._refresh_overlay(UPCOMING_KEY)
 
     def _tick(self) -> None:
         active = self._watcher.is_game_active() or self._watcher.is_self_active()
@@ -1232,9 +1238,7 @@ class BossTab(QWidget):
         self._unidentified = 0
         self._bar_absent = self._UPCOMING_GONE_FRAMES + 1
         self._boss_present = False
-        self._upcoming.set_items([])
-        self._upcoming.hide()
-        self._overlay.hide()
+        self._clear_overlays()
         self.bar_section.value.reset()
 
     def _reset_hp(self) -> None:
@@ -1337,8 +1341,6 @@ class BossTab(QWidget):
         self.bar_section.set_paused(paused)
         self._overlay.set_paused(paused)
         self.halo_capture.set_paused(paused)
-        if not paused and not self._overlay.locked and not getattr(self.window(),'_closing',False):
-            self._overlay.set_locked(False)  # Restore placement sample, never a queued warning.
         if paused:
             self._hide_upcoming()
             if self._notifier is not None:
@@ -1360,5 +1362,8 @@ class BossTab(QWidget):
         self.halo_capture.shutdown()
         self.bar_section.shutdown()
         self._timer.stop()
-        self._upcoming.close()
-        self._overlay.close()
+        from .overlay_host import host
+        for key, overlay in ((WARN_KEY, self._overlay), (UPCOMING_KEY, self._upcoming)):
+            slot = host().slot(key)
+            if slot is not None and slot.widget is overlay:  # 새 탭이 다시 등록했으면 그대로
+                host().release(key)  # 창 닫기는 부품이

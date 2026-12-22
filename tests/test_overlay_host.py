@@ -47,6 +47,12 @@ ROWS = [
     ("편집·안 풂·잠김·내용·게임 앞", dict(editing=True, content=True, game_front=True), False),
     ("편집에서 풂·안 쓰는 창", dict(editing=True, edit_unlocked=True, used=False), False),
     ("안 쓰는 창·풀림", dict(locked=False, game_front=True, used=False), False),
+    ("미리보기·게임도 우리 앱도 뒤·기능 끔·내용 없음", dict(preview=True, active=False), True),
+    ("미리보기·게이트 닫힘(보스바 없음)", dict(preview=True, content=True, game_front=True, gate_open=False), True),
+    ("미리보기·일시정지", dict(preview=True, game_front=True, paused=True), False),
+    ("미리보기·편집 중·안 풂", dict(preview=True, editing=True, game_front=True), False),
+    ("미리보기·권한 없음", dict(preview=True, game_front=True, allowed=False), False),
+    ("미리보기·종료 중", dict(preview=True, game_front=True, shutting_down=True), False),
     ("권한 없음", dict(content=True, game_front=True, allowed=False), False),
     ("편집에서 풂·권한 없음", dict(editing=True, edit_unlocked=True, allowed=False), False),
     ("종료 중", dict(content=True, game_front=True, shutting_down=True), False),
@@ -70,6 +76,8 @@ def test_decide_rules_hold_for_every_combination():
             assert got
         elif v.editing or v.paused:
             assert not got
+        elif v.preview:
+            assert got
         elif v.locked:
             assert got == (v.active and v.content and v.gate_open and (v.game_front or v.own_front and v.own_front_shows))
         else:
@@ -270,7 +278,7 @@ def test_single_monitor_default_spots_unchanged(window, monkeypatch):
     host().reset_position("boss_bar")
     bar = boss.bar_section._overlay
     assert (bar.x(), bar.y(), bar.y() + bar.height()) == ((1920 - bar.width()) // 2, 129, 186)
-    boss._place_warn_default()
+    host().reset_position("boss_warn")
     assert boss._overlay.y() == 197
 
 
@@ -349,9 +357,38 @@ def test_cooldown_warning_render_same_as_before(locked):
     ov.close()
 
 
-# ---- 경계 강제(AST, 1단계 범위) --------------------------------------------------------------------
-BOUNDARY = ("boss_bar_section.py", "debuff_cooldown.py", "cooldown_list_overlay.py")
-REGISTERED = {"_overlay", "_list", "_warning", "ov", "overlay"}
+@pytest.mark.parametrize("locked", [True, False])
+@pytest.mark.parametrize("name", ["boss_warn", "halo_warning", "halo_countdown"])
+def test_group_a_alert_render_same_as_before(name, locked):
+    """2단계 A: 공용 부품 방식으로 바꾼 보스 패턴 경고·헤일로 2개도 옮기기 전과 같은 그림."""
+    from mabinogi_addon.ui.pattern_overlay import PatternWarningOverlay
+    halo = dict(font_scale=.85, bold=False, text_color="#F2E8CB")
+    kw, text = {"boss_warn": ({}, "고목의 페타크 85% 패턴 준비"),
+                "halo_warning": (dict(sample="헤일로 5초 전", **halo), "헤일로 5초 전"),
+                "halo_countdown": (dict(sample="다음 헤일로 00:51", **halo), "다음 헤일로 00:37")}[name]
+    ov = PatternWarningOverlay(on_change=lambda: None, **kw)
+    ov.set_locked(locked)
+    if locked:
+        ov.show_message(text)
+    assert not ov.isVisible()
+    _same(ov, f"{name}_{locked}")
+    ov.close()
+
+
+@pytest.mark.parametrize("locked", [True, False])
+def test_upcoming_list_render_same_as_before(locked):
+    from mabinogi_addon.ui.upcoming_overlay import UpcomingPatternsOverlay
+    ov = UpcomingPatternsOverlay()
+    ov.set_items([85, 60, 30] if locked else [])
+    ov.set_locked(locked)
+    _same(ov, f"upcoming_{locked}")
+    ov.close()
+
+
+# ---- 경계 강제(AST, 옮긴 창) --------------------------------------------------------------------
+BOUNDARY = ("boss_bar_section.py", "debuff_cooldown.py", "cooldown_list_overlay.py",
+            "boss_tab.py", "halo_capture_section.py")
+REGISTERED = {"_overlay", "_list", "_warning", "_countdown", "_upcoming", "ov", "overlay"}
 
 
 @pytest.mark.parametrize("name", BOUNDARY)
@@ -373,5 +410,5 @@ def test_registered_windows_shown_only_by_host(name):
 
 def test_render_references_stay_out_of_screenshot_folder():
     data = Path(__file__).resolve().parent / "data"
-    assert len(list(PX.glob("*.png"))) == 8
+    assert len(list(PX.glob("*.png"))) == 16
     assert not [p for p in data.rglob("*_px") if p.is_dir()]
