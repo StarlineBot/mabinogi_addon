@@ -52,6 +52,7 @@ NO_CONTENT = {
 }
 # 기능이 꺼진 채 탭 '위치 잠금'만 풂
 TURNED_OFF = {name: "----" for name in WITH_CONTENT}   # 6-4의 1: 보스 패턴 경고·헤일로 2개 OOOO → ----
+TURNED_OFF |= {"버프 목록": "OOOO", "디버프 목록": "OOOO"}   # 한 번 잠갔다 풀면 뜨고 계속 남음(12-22 묶음 B에서 찾음)
 
 
 def _measure(rig):
@@ -77,6 +78,7 @@ def test_enabled_features_without_content(window, monkeypatch):
 
 def test_turned_off_features_unlocked_in_tab(window, monkeypatch):
     rig = Rig(*window, monkeypatch, enabled=False)
+    rig.lock_all(True)    # 잠금 기본값이 풀림인 창도 버튼을 실제로 눌러 풀게(안 누르면 재지 못함)
     rig.lock_all(False)
     assert rig.table() == TURNED_OFF
 
