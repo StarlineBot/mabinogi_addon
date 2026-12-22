@@ -154,13 +154,16 @@ def capture_for_autofind(*, require_game=False, strict_game=False, restore_allow
 
     from PySide6.QtWidgets import QApplication
 
+    from .overlay_base import by_host
+
     tops = [w for w in QApplication.topLevelWidgets() if w.isVisible()]
     img = None
     left = top = 0
     used_game = False
     try:
-        for w in tops:
-            w.hide()
+        with by_host():   # 잠깐 숨겼다 그대로 되돌림 — 보일지는 여전히 공용 부품이 정함
+            for w in tops:
+                w.hide()
         QApplication.processEvents()
         time.sleep(0.25)  # 컴포지터가 실제로 지우도록 잠깐 대기
         QApplication.processEvents()
@@ -196,7 +199,8 @@ def capture_for_autofind(*, require_game=False, strict_game=False, restore_allow
             if restore_widget_allowed is not None and not restore_widget_allowed(w):
                 continue
             try:
-                w.show()
+                with by_host():
+                    w.show()
                 w.raise_()
             except RuntimeError:  # processEvents 중 이미 닫힌 Qt 객체
                 continue

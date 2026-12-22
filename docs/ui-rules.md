@@ -13,8 +13,8 @@
 
 | 만들 것 | 기준 화면 | 공용 부품 |
 |---|---|---|
-| 조건이 맞는 동안 **늘 떠 있는** 상태·목록 창 | 보스 체력바(`boss_bar_section` + `boss_bar_overlay`) | `overlay_base.MovableOverlay` — 창은 그리기만, 보일지는 한 곳에서 정함 |
-| **몇 초 떴다 사라지는** 전투 경고 | 보스 패턴 경고 | `pattern_overlay.PatternWarningOverlay` |
+| 조건이 맞는 동안 **늘 떠 있는** 상태·목록 창 | 보스 체력바(`boss_bar_section` + `boss_bar_overlay`) | `overlay_base.MovableOverlay`(그리기만) + `overlay_host`에 등록(보이기·잠금·자리·화면 편집) — [9절 '새 오버레이 만드는 법'](#새-오버레이-만드는-법) |
+| **몇 초 떴다 사라지는** 전투 경고 | 보스 패턴 경고 | `pattern_overlay.PatternWarningOverlay` + `overlay_host`에 등록 |
 | 게임 위 짧은 소식 | 블랙박스 저장 알림 | `game_notice.GameNotice` |
 | 게임 화면의 **그 자리**에 붙는 표시 | 파티원 빠짐 표시 | `inplace_marks` |
 | **클릭을 막고 게임 위에서 하는 놀이 창**(✕로 닫을 때까지) | 미니게임(`minigame_play`) — 바탕은 퀘스트 완료 그림 | `play_window.PlayWindow` — 게임 창 전체를 어둡게 덮고 클릭·휠은 받아 버림, 포커스 안 뺏음, 게임·앱이 뒤면 숨김, 전투 경고보다 아래 |
@@ -166,17 +166,50 @@
   - 잠근 상태라도 **우리 앱이 앞이고 그 기능의 화면이 열려 있으면** 보이는 창이 있다(보스 체력바·도르카·생명/마나 바·단축바·스킬 쿨다운·요리·커스텀 — 설정을 바꾸며 바로 보게). 버프·디버프·메모·알람은 아니다. 새 오버레이는 기준 화면을 따른다.
     단, 도르카·생명/마나 바·단축바 조각·요리·커스텀은 **풀려 있어도 그 화면이 열려 있을 때만** 보인다(지금 동작. 잠금 기본값이 풀림인 창이 많아 앱을 열 때마다 뜨는 것을 막음 — [명세 6-3](overlay-host-spec.md)).
   - **꺼진 기능은 탭의 위치 잠금을 풀어도 견본이 뜨지 않는다**(사용자 결정 12-22). 자리는 화면 편집 `끈 기능도 목록에 보이기`로 잡는다.
-    보스 패턴 경고·헤일로는 아직 뜬다 — 명세 2단계에서 맞춘다.
   - 그 밖(잠금 상태 + 게임이 뒤)에는 숨긴다.
   - **미리보기**(`알림 미리보기` 등)는 사용자가 누른 동작이라 게임이 뒤에 있어도 잠깐 보인다.
   - **'보스바가 보일 때만'**은 `debuff_gate.DebuffOverlayGate`로 정한다. 숨어 있는 동안에도 판독·세기는 계속한다. 전투가 끝나 기억을 비우는 것은 `tracker/boss_gone.BossGone`이 따로 맡는다(12-21).
   - **한 기능에 창이 둘이고 설정에 따라 하나만 쓰면, 견본도 쓰는 창만** 띄운다(12-21 — 쿨다운 추적: 목록 창을 켜면 목록만, 끄면 가운데 경고만). 탭 잠금을 풀 때도 화면 편집에서도 같다.
     꺼 둔 기능과는 다른 이야기다. 꺼 둔 기능은 화면 편집에서 `끈 기능도 목록에 보이기`로 견본을 띄워 자리를 미리 잡을 수 있다(12-19).
   - 새 오버레이도 이 규칙을 따른다.
-- **기본 자리는 게임이 있는 모니터 기준**이다(12-19, `main_window._game_screen_area`). 기본 모니터 기준으로 잡지 않는다.
-  - **어긋난 곳**: 보스 체력바·보스 패턴 경고·다음 패턴 목록·헤일로·쿨다운 추적은 이렇게 한다(1단계·2단계 A). 나머지는 아직 기본 모니터 기준이고 [공용 부품 명세](overlay-host-spec.md) 2단계에서 고친다. 새 오버레이는 처음부터 게임 모니터로 만든다.
-- **끌어 옮기는 오버레이는 화면 편집 목록에도 넣는다**(`screen_edit_targets.py`, [화면 편집 명세 2부](screen-edit-mode-spec.md)). 제작자 전용이면 제작자에게만 보이게 한다.
-- 위 일(보이기·자리·잠금·화면 편집)은 공용 관리 부품 하나로 모으는 중이다([명세](overlay-host-spec.md), 12-22 결정). 부품이 `main`에 들어오면 새 오버레이는 거기에 등록하고, 이 절도 그 기준으로 고친다.
+- **기본 자리는 게임이 있는 모니터 기준**이다(12-19). 등록할 때 `default_pos`에서 `host().game_area()`를 쓴다. 기본 모니터 기준으로 잡지 않는다.
+- **화면 편집 목록에는 등록만 하면 나온다**([화면 편집 명세 2부](screen-edit-mode-spec.md)). `screen_edit_targets.ORDER`는 줄 차례를 바꾸고 싶을 때만 고친다(없으면 자기 묶음 끝). 제작자 전용이면 등록할 때 `allowed`를 준다.
+
+### 새 오버레이 만드는 법
+
+보이기·숨기기·잠금·자리·화면 편집·일시정지·캡처 제외는 공용 관리 부품 `ui/overlay_host`가 맡는다([명세](overlay-host-spec.md)). 기능은 **무엇을 그릴지**만 만든다.
+
+1. 창은 `MovableOverlay`를 상속해 그리기만 한다. 스스로 `show()`·`hide()`하지 않는다.
+2. 기능이 한 번 등록하고, 내용이나 설정이 바뀔 때마다 `host().refresh(KEY)`를 부른다. 예(기준: `boss_bar_section._register`):
+
+```python
+from .overlay_host import COMBAT, LockStore, PosStore, Slot, host
+
+host().register(Slot(
+    KEY, "화면 편집에 나올 이름", COMBAT,          # 묶음: COMBAT(전투 보조)·CONVENIENCE(편의 기능)
+    overlay=MyOverlay,                             # 창 클래스나 만드는 함수 — 처음 필요할 때 만든다
+    lock=LockStore(lambda: cfg["locked"], save_locked),
+    pos=PosStore(load_pos, save_pos),              # load는 저장한 적이 없으면 None
+    default_pos=lambda ov: host().game_area().topLeft() + QPoint(40, 40),   # 게임 모니터 기준
+    active=lambda: cfg["enabled"],                 # 기능을 켰나
+    content=lambda: bool(rows),                    # 지금 보여 줄 것이 있나
+    fill=lambda ov: ov.set_rows(rows),             # 띄우기 직전에 내용 넣기
+))
+```
+
+3. 다르게 할 것이 있을 때만 옵션을 준다(기본값이 이 절의 규칙이다).
+
+| 이런 창이면 | 옵션 |
+|---|---|
+| 전투 보조 일시정지와 무관(요리·알람 같은 편의 기능) | `pauses=False` |
+| 보스바가 보일 때만 | `boss_gate`(공용 `DebuffOverlayGate`의 지금 값) |
+| 잠근 채 우리 앱에서 그 화면을 볼 때도 보임 | `own_front` |
+| 잠금 기본값이 풀림이라 견본이 늘 뜨면 곤란 | `unlocked_sample=False` |
+| 설정에 따라 두 창 중 하나만 씀 / 편집 목록 한 줄로 묶음 | `used` / 같은 `edit_key` |
+| `알림 미리보기` 버튼이 있음 | `preview` |
+| '체크한 창 기본 자리로' 대상이 아님 | `resettable=False` |
+
+4. 안 지키면 `tests/test_overlay_rules.py`가 실패한다: 등록 안 한 창 종류, 부품 밖 `show()`·`hide()`·`set_locked()`, 이유를 적지 않은 항상 위 창(끌지 않는 창은 그 파일의 `TOPMOST_EXCEPTIONS`에 이유와 함께). 다른 테스트에서도 앱 코드가 부품 밖에서 띄우면 그 테스트가 실패한다. 사용자 앱에서는 기록만 남고 창은 그대로 뜬다.
 
 ## 10. 목록
 

@@ -73,8 +73,6 @@ class CookingBarOverlay(MovableOverlay):
     def __init__(self, scale: float = 1.0, parent: QWidget | None = None) -> None:
         from .overlay_base import TOP_FLAGS
         super().__init__(parent, TOP_FLAGS)   # 부모가 있어도 따로 뜨는 창(공용 오버레이 틀 — overlay_base)
-        from . import overlay_capture
-        overlay_capture.watch(self)  # 판독 캡처에서 빼기(다른 오버레이와 같음)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self._dish: cooking.Dish | None = None

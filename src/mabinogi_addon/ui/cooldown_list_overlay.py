@@ -14,7 +14,7 @@ from PySide6.QtCore import QRect, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen, QPixmap
 
 from .. import perf_meter
-from . import blink, overlay_capture, overlay_unlocked
+from . import blink, overlay_unlocked
 from .overlay_base import MovableOverlay
 from .pattern_overlay import _HEADER_H, _HINT, PatternWarningOverlay
 
@@ -31,7 +31,6 @@ FONT_SCALE = .5  # 보스 경고 글자(화면 높이/28)의 반, 최소 15px
 class CooldownListOverlay(MovableOverlay):
     def __init__(self) -> None:
         super().__init__()   # 공용 오버레이 틀(overlay_base)
-        overlay_capture.watch(self)  # 뜰 때마다 판독 캡처에서 빼기
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
