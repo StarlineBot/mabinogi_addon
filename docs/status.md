@@ -6812,3 +6812,10 @@
   - `screen_edit_targets.py` 손 줄 3개(패턴 경고·다음 패턴·헤일로) 삭제, 순서 그대로. 기준 그림 8장 추가(`tests/render_px/overlay_host`, 옮기기 전 코드로 그림).
   - 검사: 배포 검사 0.77.1 목록을 제한 시간만 늘려(이 컨테이너가 느림) 돌려 2440 통과·3 건너뜀·1 실패 — 실패는 `test_party_buff_alert::test_split_find_speed`(5ms 속도 기준, 이 컨테이너에서 9ms, 이번 변경과 무관한 코드). 목록 밖 관련 38개 파일 + 묶음 A 테스트 609 통과. 정상 제한 시간의 배포 검사는 QA에서.
 - 12-22 기획: 2단계 A(main dab2b903) 동작 표 대조 — 바뀐 칸은 명세 6-4의 1·2뿐. DEV가 알린 차이(잠긴 경고가 떠 있는 중 다른 프로그램이 앞이면 바로 숨음)는 화면 규칙 9절대로라 허용, 명세 6-4의 2에 추가하고 QA에 알림.
+- **오버레이 공용 관리 부품 2단계 B 개발(12-22 DEV, 0.77.1)** — 버프 목록·디버프 목록의 보이기·잠금·자리·화면 편집을 `ui/overlay_host`로(명세 6절).
+  - 기준 화면: 2단계 A `boss_tab._register`. 같게 할 것: 창은 그림만, 보이기·잠금·자리는 부품, 잠금은 설정값(창의 `locked`를 저장하지 않음). 다르게 할 것과 이유: ① 등록은 `main_window`에서 창마다 한 번 — 추적을 다시 시작할 때마다 `BuffController`가 새로 생기므로 내용·앞 창은 지금 컨트롤러에서 읽음 ② 디버프만 `boss_gate` = `_debuff_gate.visible`(6-6 '디버프 게이트') ③ 기본 자리 없음·'기본 자리로' 대상 아님(예전 그대로).
+  - `BuffController`에서 보이기 판단(`_apply_visibility`·`set_gate_visible`·`set_window_visible`)을 없애고 `on_change` 알림만. 판독·알림·소리는 창이 숨어도 그대로.
+  - 옮기기 전 커밋에서 표를 보강: 꺼진 버프·디버프는 탭 잠금을 한 번 잠갔다 풀면 견본이 뜨고 앞 창과 상관없이 계속 남았음(OOOO). 예전 표는 잠금 기본값이 풀림이라 버튼을 누르지 않아 못 잰 칸. 옮긴 뒤 OOOO → −−−−, 6-4의 1. 그 밖의 칸은 그대로.
+  - 바꾼 기존 테스트와 이유: 없앤 컨트롤러 함수 대신 메인 창 경로(`test_pause`·`test_debuff_boss_gate`·`test_overlay_window_visible`·`test_debuff_identity`·`test_game_restart_reset`) / `test_screen_edit` — 편집 체크가 버프 탭 버튼·저장 잠금을 안 건드림(A와 같은 규칙), 버튼 모양 유지 검사는 아직 안 옮긴 메모·알람·알바로. 경계 검사에 `buff_controller.py`·`main_window.py` 추가(메인 창은 편집기를 여는 곳이라 `screen_edit` 참조만 예외).
+  - `screen_edit_targets.py` 손 줄 2개 삭제, 순서 그대로. 기준 그림 6장 추가(옮기기 전 코드로 그림). 새 테스트 `tests/test_overlay_group_b.py`.
+  - 검사: 배포 검사 0.77.1 목록을 제한 시간만 늘려(이 컨테이너가 느림) 돌려 2483 통과·3 건너뜀·2 실패 — 둘 다 `test_party_buff_alert`의 5ms 속도 기준(`test_detect_once_is_fast` 5.06ms, `test_split_find_speed` 7.5ms), 이번에 안 바꾼 코드. 단독으로 다시 돌리면 앞의 것은 통과, 뒤의 것은 5.5ms로 실패. `scripts/qa_debuff_flicker.py` 14 통과. Windows 실행은 하지 않음. 정상 제한 시간의 배포 검사는 QA에서.
