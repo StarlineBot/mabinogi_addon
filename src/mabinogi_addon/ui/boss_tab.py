@@ -40,6 +40,7 @@ from .dpi import to_logical
 from .screen_grab import capture_for_autofind
 from ..detect.boss_name_matcher import identify, load_name_templates, load_name_variants
 from ..tracker.boss_catalog import load_bosses, make_tracker
+from ..tracker.debuff_engine import PresenceSignal
 from .pattern_overlay import PatternWarningOverlay
 from .upcoming_overlay import UpcomingPatternsOverlay
 from .widgets import FeatureHeader, CapturePathLabel, checkbox, hint_label, wrapping_row
@@ -103,6 +104,7 @@ class BossTab(QWidget):
         # 보스바 존재 신호(체력바 저체력 알림 게이트용) — 등록/미등록 무관, ~2초 유예.
         self._boss_present = False
         self._bar_absent = self._UPCOMING_GONE_FRAMES + 1  # 시작은 '없음'
+        self._presence_signal = PresenceSignal()  # 디버프 엔진(다른 스레드)이 읽는 값 — 통째로 바꿔 끼운다
         self._bar_validate = None  # make_validator 캐시(이름 글자 + % 판독)
         # 존재 판정이 필요한가(= 저체력 경고가 하나라도 켜져 있나). main_window가 연결한다.
         # 아무도 안 쓰면 매 틱 비싼 검증을 돌릴 이유가 없어 통째로 건너뛴다.
@@ -272,6 +274,7 @@ class BossTab(QWidget):
             self._apply_collect_gate()
             if not self._region:
                 self._boss_present = False
+                self._presence_signal = PresenceSignal()
                 self._hide_upcoming()
                 return
             self._tick()
@@ -372,6 +375,7 @@ class BossTab(QWidget):
         self._unidentified = 0
         self._bar_absent = self._UPCOMING_GONE_FRAMES + 1
         self._boss_present = False
+        self._presence_signal = PresenceSignal(False if self._region else None)
         self._clear_overlays()
         self.preview.clear()
         self.status_label.setText("영역 지정 필요")
@@ -526,6 +530,7 @@ class BossTab(QWidget):
         if not self._region or not active:
             self.halo_capture.set_boss_context(None)
             self._boss_present = False  # 게임 비활성 → '보스전 아님'(저체력 알림 게이트)
+            self._presence_signal = PresenceSignal(False if self._region else None)
             self._hide_upcoming()
             return
         if getattr(self, "_tick_job", None) is not None:
@@ -576,6 +581,7 @@ class BossTab(QWidget):
         out = dict(frame=None, boss_id=None, raw_hp=None, bar=None, steps=steps,
                    thread="화면" if threading.current_thread() is threading.main_thread() else "작업")
         self._raw_ms = None
+        shot_at = monotonic()  # 찍기 직전 — 이 화면이 언제 것인지(늦은 판독 가려내기)
         frame = timed("캡처", grab, *area)
         raw = self._raw_ms
         if raw is not None and grab == self._grab_rect:  # 화면 스레드 캡처: 우리 창 빼기(CaptureGuard)와 실제 캡처를 나눠 본다
@@ -590,7 +596,7 @@ class BossTab(QWidget):
             frame = full[up:full.shape[0] - down]
             if frame.shape[0] == 0:
                 return out
-        out["frame"] = frame
+        out["frame"], out["at"] = frame, shot_at
         if ext is not None:
             out["full"], out["area"] = full, tuple(int(v) for v in area)  # 수집: 오버레이가 실제로 읽은 늘린 사각형
         w = frame.shape[1]
@@ -753,8 +759,13 @@ class BossTab(QWidget):
             else:
                 self._bar_absent += 1
             self._boss_present = self._bar_absent <= self._UPCOMING_GONE_FRAMES
+            confirmed = self._bar_absent == 0
+            self._presence_signal = PresenceSignal(
+                self._boss_present if self._region else None, confirmed,
+                out.get("at") if confirmed else self._presence_signal.at)
         else:
             self._boss_present = False
+            self._presence_signal = PresenceSignal()  # 판정을 쉬는 중 = 모름
 
         # 수집 모드: 로그인 사용자가 켠 동안, 보스가 식별된 상태에서 바가 눈에 띄게
         # 바뀌면 자동 저장(오독 프레임 제보). 보스 없는 프레임은 길바닥이라 제외.
@@ -1003,6 +1014,10 @@ class BossTab(QWidget):
     def stable_hp(self) -> int | None:
         """확정 HP(%) — 등록 보스를 식별해 읽은 값, 없으면 None(쿨다운 알림의 '보스 죽음' 판단용)."""
         return self._stable_hp
+
+    def presence_signal(self) -> PresenceSignal:
+        """디버프 엔진용 존재 신호(보임/모름 + 마지막 확인 시각). 다른 스레드에서 불러도 된다 — 값 하나를 돌려줄 뿐."""
+        return self._presence_signal
 
     def bar_hp(self) -> int | None:
         """지금 보이는 보스바의 확정 HP(%) — 이름 없는 보스 포함, 바가 안 보이면 None(쿨다운·파티원 빠짐의 '전투 끝' 판단용).
@@ -1265,6 +1280,7 @@ class BossTab(QWidget):
         self._unidentified = 0
         self._bar_absent = self._UPCOMING_GONE_FRAMES + 1
         self._boss_present = False
+        self._presence_signal = PresenceSignal(False if self._region else None)
         self._clear_overlays()
         self.bar_section.value.reset()
 
