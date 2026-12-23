@@ -1,0 +1,41 @@
+# (기획 12-23) 기쁨 모션(미니게임 성공·보스 처치) 기본 옷 원본크기 — Starline S61·다래 D64·레나 L50·이안 I53·시엘 C59.
+# 베르타 R31·비요른 B69는 앱 빌드가 요청 폴더 결과.mp4를 바로 읽으므로 여기 없음.
+# 실행: 스크래치 폴더에 영상검증.py.txt를 vcheck.py로 둔 뒤
+#   uv run --no-project --with pillow --with numpy --with opencv-python-headless python -I 이파일.py <스크래치 폴더> [S61 D64 …]
+# 규칙은 호감도모션100-150_원본크기와 같음: 24fps 96장 → 10fps 40장(i×2.4), Starline만 30장(i×3.2). 배율 = 서 있기 키 ÷ 첫 장 키, 줄인 뒤 투명 8px.
+import sys, os, json, shutil, numpy as np, cv2
+SP=sys.argv[1]; ONLY=sys.argv[2:]; sys.path.insert(0,SP); import vcheck as V
+A="/home/user/mabinogi_addon/docs/characters/assets/"; PAD=8
+ITEMS=[("Starline","S61_기쁨_오잘했네","S61_기쁨",30),("다래","D64_기쁨_박수","D64_기쁨",40),("레나","L50_기쁨_당연하지","L50_기쁨",40),
+       ("이안","I53_기쁨_엄지척","I53_기쁨",40),("시엘","C59_기쁨_박수","C59_기쁨",40)]
+def clean(a):
+    m=(a[...,3]>40).astype(np.uint8); n,l,st,_=cv2.connectedComponentsWithStats(m)
+    if n<=1: return a
+    bi=1+int(np.argmax(st[1:,4])); a=a.copy()
+    for k in range(1,n):
+        if k!=bi: a[...,3][l==k]=0   # 기쁨 모션에는 효과·소품이 없음 → 몸 말고는 다 지움(Flow 표시)
+    return a
+def hgt(a): ys=np.where((a[...,3]>128).any(1))[0]; return ys.max()-ys.min()+1
+rd=lambda p: cv2.imdecode(np.fromfile(p,np.uint8),cv2.IMREAD_UNCHANGED)
+BANDS=[(0,90),(90,190),(190,256)]
+def bands(a):
+    px=cv2.cvtColor(np.ascontiguousarray(a[...,:3]),cv2.COLOR_BGR2LAB).astype(float)[a[...,3]>200]; L=px[:,0]
+    return np.array([px[(L>=lo)&(L<hi)].mean(0) if ((L>=lo)&(L<hi)).sum()>30 else np.full(3,np.nan) for lo,hi in BANDS])
+def de(a,r): return [round(float(x),1) for x in np.nan_to_num(np.linalg.norm(bands(a)-bands(r),axis=1))]
+def iou(a,b):   # 발·가운데 맞춰 겹침
+    def put(m):
+        ys,xs=np.where(m); o=np.zeros((900,900),bool); y=ys-ys.max()+850; x=xs-int(np.median(xs))+450; o[y,x]=True; return o
+    p,q=put(a[...,3]>128),put(b[...,3]>128); return round(float((p&q).sum()/(p|q).sum()),3)
+for c,req,name,n in ITEMS:
+    if ONLY and req[:3] not in ONLY: continue
+    BO=A+c+"/영상/원본크기/"; B=V.load(A+c+"/요청/"+req+"/결과.mp4"); idx=[min(len(B)-1,round(i*96/n)) for i in range(n)]
+    F=[clean(B[i]) for i in idx]; st=rd(BO+"stand_00.png"); k=hgt(st)/hgt(F[0])
+    U=np.any([a[...,3]>20 for a in F],axis=0); yy,xx=np.where(U); b=(yy.min(),yy.max()+1,xx.min(),xx.max()+1)
+    G=[np.pad(cv2.resize(a[b[0]:b[1],b[2]:b[3]],None,fx=k,fy=k,interpolation=cv2.INTER_AREA),((PAD,PAD),(PAD,PAD),(0,0))) for a in F]
+    d=BO+name+"/"; shutil.rmtree(d,ignore_errors=True); os.makedirs(d)
+    for i,g in enumerate(G): cv2.imencode(".png",g)[1].tofile(d+f"{i:02d}.png")
+    info=dict(원본=f"요청/{req}/결과.mp4",배율=round(float(k),4),틀=[G[0].shape[0]-2*PAD,G[0].shape[1]-2*PAD],장수=n,
+              메모=f"12-23 기쁨 모션(미니게임 성공·보스 처치). 24fps→10fps(i×{96/n:g}), 첫·끝 장 = 서기. 착장판은 받은 뒤 같은 상자·배율로 의상/<옷>/원본크기/{name}")
+    f=BO+("S61_원본크기.json" if c=="Starline" else "배율.json"); j={} if c=="Starline" else json.load(open(f,encoding="utf-8")); j[name]=info
+    json.dump(j,open(f,"w",encoding="utf-8"),ensure_ascii=False,indent=1)
+    print(name,info["배율"],"틀",G[0].shape[:2],"키비 첫·끝",round(hgt(G[0])/hgt(st),3),round(hgt(G[-1])/hgt(st),3),"서기와 겹침",iou(G[0],st),iou(G[-1],st),"색ΔE",de(G[0],st),flush=True)
