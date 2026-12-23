@@ -1,0 +1,95 @@
+# 무한의 탑 규칙 시험(기획 12-23) — 듀얼처럼 턴값(작을수록 빠름)으로 먼저 찬 쪽이 움직임. 스킬마다 걸리는 시간이 다름.
+# 두는 방법: 공격만 / 센 것부터(적 예고 무시) / 생각하며(적의 다음 행동과 때를 보고 내 행동 3번 앞까지 견줌)
+# python3 tower.py <판 수>
+import random,sys,itertools,os
+P=[float(x) for x in os.environ.get('P','.55,.05,1.05,1').split(',')]
+from multiprocessing import Pool
+CH={'레나':dict(hp=60,atk=.85,mag=1.25,df=.95,turn=10),'Starline':dict(hp=62,atk=1.0,mag=1.0,df=1.0,turn=8.6)}
+# (걸리는 시간 배수, 대기(내 차례 수), 피해, 막기, 특수)
+SK={'공격':(1,0,8,0,''),'방어':(.8,0,0,11,''),
+'영창':(.7,0,0,0,'ch'),'마법탄':(1.1,1,8,0,'burst7'),'얼음창':(1,3,7,0,'slow'),'마력방벽':(1,3,0,24,''),'운석':(2,4,20,0,'burst11'),
+'장난':(.5,2,0,0,'trick'),'불꽃튕기기':(.7,1,8,0,''),'딴청':(.5,3,0,12,''),'균열':(1.6,4,23,0,'push'),'폭주':(1,3,16,0,'self')}
+KIT={'레나':['영창','마법탄','얼음창'],'Starline':['장난','불꽃튕기기','딴청']}; POOL={'레나':['마력방벽','운석'],'Starline':['균열','폭주']}
+# 적: 체력, 턴값, 행동(종류, 값, 준비 시간 배수)
+EN={'기본':(40,10,[('a',9,1),('a',12,1),('b',9,1)]),'느린강타':(48,11,[('a',25,1.9),('a',7,1)]),'날쌘':(30,6,[('a',5,1),('a',6,1)]),'방패':(34,10,[('b',16,.8),('a',14,1.1)]),'자라남':(42,10,[('a',6,1),('g',3,1)])}
+EL=(60,10,[('a',11,1),('b',12,.8),('a',24,1.8)]); BO=(84,10,[('a',11,1),('g',2,1),('b',12,.8),('a',26,1.8)])
+class S:
+    __slots__='hp bl ch cd eh ebl gr i it tp te fool n'.split()
+    def copy(s):
+        n=S.__new__(S)
+        for k in S.__slots__:setattr(n,k,getattr(s,k))
+        n.cd=dict(s.cd); return n
+def nxt(s,E): s.i+=1; s.it=E[2][s.i%len(E[2])]; s.te+=E[1]*s.it[2]
+def step_enemy(s,E,A):
+    k,v,_=s.it; s.ebl=0
+    if k=='b': s.ebl=v*A
+    else:
+        if k=='g': s.gr+=v; v=6
+        h=max(0,(v+s.gr)*A-s.bl); s.bl=max(0,s.bl-(v+s.gr)*A); s.hp-=h
+        if h>0 and s.ch: s.ch-=1
+    s.fool=0; nxt(s,E)
+def act(s,k,C,up,E,r):
+    w,cd,d,b,sp=SK[k]; u=1+.3*up.get(k,0); s.bl=0; s.n+=1
+    for x in s.cd: s.cd[x]-=1
+    if cd: s.cd[k]=cd
+    if b: s.bl=b*C['df']*u
+    if sp=='ch': s.ch=min(3,s.ch+1)
+    if sp=='trick':
+        o=[x for x in E[2] if x!=s.it]; s.it=r.choice(o) if o else s.it; s.te+=E[1]*.1; s.fool=1
+    if sp=='slow': s.te+=E[1]*.45
+    if sp=='push': s.te+=E[1]*.35
+    if sp=='self': s.hp-=3
+    if d:
+        if sp[:5]=='burst': d+=int(sp[5:])*s.ch; s.ch=0
+        d*=(C['atk'] if k=='공격' else C['mag'])*u*(1.3 if s.fool else 1); s.fool=0; q=min(s.ebl,d); s.ebl-=q; s.eh-=d-q
+    s.tp+=C['turn']*w
+def ok(s,kit): return [k for k in kit if s.cd.get(k,0)<=0]
+def val(s,A,who):
+    if s.hp<=0: return -1e4-s.eh
+    if s.eh<=0: return 1e3+s.hp*4-s.tp*.2
+    return s.hp*1.0-s.eh*.55-s.gr*A*2+s.ch*6-(s.tp-s.te)*.12
+def think(s,kit,C,up,E,A,who,r):
+    def go(q,dep):
+        while q.hp>0 and q.eh>0 and q.te<q.tp: step_enemy(q,E,A)
+        if dep==0 or q.hp<=0 or q.eh<=0: return val(q,A,who)
+        b=-1e9
+        for k in ok(q,kit): n=q.copy(); act(n,k,C,up,E,r); b=max(b,go(n,dep-1))
+        return b
+    best=(-1e9,None)
+    for k in ok(s,kit):
+        v=0;m=3 if SK[k][4]=='trick' else 1
+        for _ in range(m): n=s.copy(); act(n,k,C,up,E,r); v+=go(n,2)
+        if v/m>best[0]: best=(v/m,k)
+    return best[1]
+def run(a):
+    who,how,g,seed=a; r=random.Random(seed); c=CH[who]; m=1+g; C=dict(c); 
+    for k in('atk','mag','df','hp'): C[k]=c[k]*m
+    mh=hp=C['hp']; kit=['공격','방어']+KIT[who]; pool=list(POOL[who]); up={}; U={}; N=0
+    for f in range(1,200):
+        E=EN['기본'] if f==1 else BO if f%10==0 else EL if f%5==0 else EN[r.choice(list(EN))]
+        z=(P[0]+P[1]*f)*(P[2]**f); H=E[0]*z; A=z**.85*1.12*P[3]
+        s=S(); s.hp=hp;s.bl=0;s.ch=0;s.cd={};s.eh=H;s.ebl=0;s.gr=0;s.i=-1;s.tp=0;s.te=0;s.fool=0;s.n=0; nxt(s,E)
+        while s.hp>0 and s.eh>0 and s.n<60:
+            if s.te<s.tp: step_enemy(s,E,A); continue
+            if how=='공격만': k='공격'
+            elif how=='센것': k=max([x for x in ok(s,kit) if x not in('방어','영창','장난','딴청','마력방벽')],key=lambda x:SK[x][2]/SK[x][0])
+            else: k=think(s,kit,C,up,E,A,who,r)
+            U[k]=U.get(k,0)+1; act(s,k,C,up,E,r)
+        N+=s.n
+        if s.hp<=0 or s.eh>0: return who,how,g,f-1,N,U
+        hp=min(mh,s.hp+mh*(.45 if f%5==0 else .1))
+        # 이기면 셋 중 하나: 새 스킬 / 스킬 강화 / 이번 판만 능력치
+        if pool and r.random()<.5: p=r.choice(pool);pool.remove(p);kit.append(p)
+        elif r.random()<.5: k=r.choice([x for x in kit if U.get(x,0)] or kit); up[k]=up.get(k,0)+1
+        else:
+            for k in('atk','mag','df'): C[k]*=1.05
+            mh*=1.05;hp*=1.05
+    return who,how,g,199,N,U
+if __name__=='__main__':
+    n=int(sys.argv[1]); J=[(w,h,g,i) for w in CH for h,g in(('공격만',0),('센것',0),('생각',0),('생각',.25),('생각',.5),('생각',1),('센것',.5)) for i in range(n)]
+    with Pool() as p: R=p.map(run,J,chunksize=4)
+    for key,g in itertools.groupby(R,key=lambda x:x[:3]):
+        g=list(g); f=sorted(x[3] for x in g); U={}
+        for x in g:
+            for k,v in x[5].items(): U[k]=U.get(k,0)+v
+        t=sum(U.values()); print(f'{key[0]:8} {key[1]} 공통+{key[2]*100:.0f}%  오른 층 가운데 {f[len(f)//2]} (하위10% {f[len(f)//10]} 상위10% {f[-len(f)//10]})  한 판 행동 {sum(x[4] for x in g)/len(g):.0f} 한 층 {sum(x[4] for x in g)/sum(x[3]+1 for x in g):.1f}  ',' '.join(f'{k}{100*v//t}' for k,v in sorted(U.items(),key=lambda x:-x[1])))
