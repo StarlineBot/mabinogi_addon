@@ -482,7 +482,7 @@ class PartyBuffAlert(QObject):
         if self._boss_hp_fn is not None:
             return self._boss_hp_fn()
         boss = getattr(self._tab.window(), "boss_tab", None)
-        return boss.stable_hp() if boss is not None and hasattr(boss, "stable_hp") else None
+        return boss.bar_hp() if boss is not None and hasattr(boss, "bar_hp") else None
 
     def wants_boss_presence(self):
         """보스 존재 판정이 필요한가 — 제작자이고 영역·켠 칸이 있을 때(main_window가 보스 탭에 알림)."""

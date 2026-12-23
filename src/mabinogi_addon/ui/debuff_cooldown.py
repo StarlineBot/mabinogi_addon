@@ -32,6 +32,7 @@ SOUND_FILE = "쿨다운 알림.mp3"  # 모든 항목 공용(12-17 결정) — �
 # 던전이 끝나면 쿨이 안 보이게(사용자 12-18 '끝났는데도 계속 돌아감'). 보스바 '없음'은 이미 ~1.8초 유예 뒤 신호다.
 # 보스바 사라짐 비우기 기준은 파티원 빠짐 알림과 공용(tracker/boss_gone.py, 12-21): 45초 계속 없음 · 죽은 보스(HP ≤3%) 5초
 from ..tracker.boss_gone import BOSS_DEAD_HP, BOSS_DEAD_RESET_SEC, BOSS_GONE_RESET_SEC, BossGone  # noqa: E402,F401
+BOSS_NEW_RISE = 20  # 바가 사라졌다 다시 나타났을 때 첫 확정 HP가 이만큼(%p) 넘게 높으면 새 보스(12-23) — 99.99%도 99로 읽혀 100%를 못 볼 수 있음
 BOSS_RETRY_TICKS = 2  # HP가 낮아졌던 보스가 다시 100%로 이만큼 연속 확정되면 재시도(새 전투)로 보고 비운다(사용자 12-18)
 LIST_KEY, WARN_KEY, EDIT_KEY = "cooldown_list", "cooldown_warn", "cooldown"  # 공용 부품(overlay_host) 창 키·화면 편집 한 줄
 READY_PILL_SEC = 5.0  # 목록 창 옆 '사용 가능!' 알약 — 가능해진 순간부터(docs/screen-edit-mode-spec.md 1-3)
@@ -75,6 +76,8 @@ class DebuffCooldown(QObject):
         self._boss_present_fn = None
         self._boss_hp_fn = None
         self._boss_hp_dropped = False  # 이번 전투에서 확정 HP ≤99를 봄(재시도 판단용)
+        self._boss_left = False  # 낮아진 HP를 본 뒤 바가 사라졌었나(이름 없는 보스의 재시도·새 보스 판단용)
+        self._boss_last_hp = None  # 마지막 확정 HP(바가 사라지기 전 값과 비교)
         self._boss_full_ticks = 0  # 그 뒤 확정 HP 100 연속 틱 수
         self._boss_zero_ticks = 0  # 확정 HP 0 연속 틱 수(보스 죽음 — 바로 비움)
         self._watcher_fn = None
@@ -511,11 +514,18 @@ class DebuffCooldown(QObject):
         return bool(boss.is_boss_present())
 
     def _boss_hp(self):
-        """보스 확정 HP(%) — 등록 보스만, 못 읽으면 None."""
+        """지금 보이는 보스바의 확정 HP(%) — 이름 없는 보스 포함(12-23), 못 읽으면 None."""
         if self._boss_hp_fn is not None:
             return self._boss_hp_fn()
         boss = getattr(self._tab.window(), 'boss_tab', None)
-        return None if boss is None else boss.stable_hp()
+        return None if boss is None else boss.bar_hp()
+
+    def _boss_registered(self):
+        """지금 바가 등록 보스인가 — 이름 없는 보스는 HP 오독에 더 조심한다."""
+        if self._boss_hp_fn is not None:
+            return True
+        boss = getattr(self._tab.window(), 'boss_tab', None)
+        return boss is not None and boss.bar_registered()
 
     def _game_active(self):
         if self._watcher_fn is not None:
@@ -538,12 +548,9 @@ class DebuffCooldown(QObject):
         return self.board.make_ready(self._now())
 
     def _stop(self):
-        engine = self._engine()
-        if engine is not None and hasattr(engine, "row_visible"):
-            engine.row_visible = None
         self.board.reset()
         self._boss_gone = BossGone()
-        self._boss_hp_dropped, self._boss_full_ticks = False, 0
+        self._boss_hp_dropped, self._boss_left, self._boss_full_ticks = False, False, 0
         self._ready_since.clear()
         self._held_sound.clear()
         self._stop_audio()
@@ -566,8 +573,7 @@ class DebuffCooldown(QObject):
         engine = self._engine() if debuff_ids else None
         buff_engine = self._buff_engine() if buff_ids else None
         if engine is not None:
-            # 보스 체력바가 안 보이는 동안(패턴 등)은 디버프 줄도 안 보임 → 엔진이 그 시간을 '빈틈'으로 세지 않게(QA 반려 12-17).
-            engine.row_visible = self._boss_present()
+            # 보스 체력바가 안 보이는 동안은 엔진이 '빈틈'으로 세지 않음(QA 반려 12-17) — 신호는 엔진이 보스 탭에서 직접 받음(presence_fn)
             missing = tuple(did for did in debuff_ids if not engine.tracks(did))
             if missing:
                 key = (id(engine), missing)
@@ -588,7 +594,7 @@ class DebuffCooldown(QObject):
             return None if source is None else source.onset(did)
         # 보스 체력바가 패턴으로 사라져도 세기는 그대로(사용자 12-17), 보이기는 보스바와 같이(사용자 12-21 — 아래 _gate).
         # 던전이 끝나면 비운다(사용자 12-18): 죽은 보스(마지막 HP ≤BOSS_DEAD_HP)는 사라진 뒤 BOSS_DEAD_RESET_SEC,
-        # 그 밖(HP 못 읽는 미등록 보스·살아 있음)은 BOSS_GONE_RESET_SEC 넘게 계속 없으면 — 세는 중이어도.
+        # 그 밖(HP를 못 읽음·살아 있음)은 BOSS_GONE_RESET_SEC 넘게 계속 없으면 — 세는 중이어도.
         # 수호의 축복(버프)도 같은 규칙(12-19).
         rows, _fresh = self.board.observe(onset, now)
         present = self._boss_present()
@@ -596,10 +602,14 @@ class DebuffCooldown(QObject):
         if self._boss_gone.step(present, hp, now) and rows:
             self.board.reset()
             self._boss_gone = BossGone()  # 비운 뒤엔 다시 처음부터 잼(예전 동작 그대로)
-            self._boss_hp_dropped, self._boss_full_ticks = False, 0
+            self._boss_hp_dropped, self._boss_left, self._boss_full_ticks = False, False, 0
             rows = []
+        if present is False and self._boss_hp_dropped:
+            self._boss_left = True
         if present:
             # 던전 재시도: 낮아졌던 보스 HP가 다시 100%(연속 확정) → 새 전투 시작과 같게 비움(알림 없음).
+            # 이름 없는 보스는 그 사이 바가 사라졌던 때만(12-23): 100을 10으로 읽는 화면이 있어, 바가 계속 보이는데
+            # 100으로 '돌아온' 것은 오독으로 본다. 앞 던전 보스 → 새 던전 보스는 늘 바가 사라졌다 나타난다.
             # 처음부터 100%인 채 붕괴가 걸리는 건 그대로 센다(낮아진 적이 없으므로).
             # 보스 HP 0%(연속 확정) → 바가 사라지길 기다리지 않고 바로 비움(사용자 12-18 '0%가 되면 안 보이게').
             self._boss_zero_ticks = self._boss_zero_ticks + 1 if hp == 0 else 0
@@ -607,13 +617,20 @@ class DebuffCooldown(QObject):
                 self.board.reset()
                 self._boss_zero_ticks = 0
                 rows = []
+            if hp is not None and self._boss_left and hp > self._boss_last_hp + BOSS_NEW_RISE:
+                # 다시 나타난 바의 첫 확정 HP가 훨씬 높음 → 새 보스(등록·미등록 같게, 알림 없음)
+                self.board.reset()
+                self._boss_hp_dropped, self._boss_left, self._boss_full_ticks = False, False, 0
+                rows = []
+            if hp is not None:
+                self._boss_last_hp = hp
             if hp is not None and hp < 100:
-                self._boss_hp_dropped, self._boss_full_ticks = True, 0
-            elif hp == 100 and self._boss_hp_dropped:
+                self._boss_hp_dropped, self._boss_left, self._boss_full_ticks = True, False, 0
+            elif hp == 100 and self._boss_hp_dropped and (self._boss_left or self._boss_registered()):
                 self._boss_full_ticks += 1
                 if self._boss_full_ticks >= BOSS_RETRY_TICKS:
                     self.board.reset()
-                    self._boss_hp_dropped, self._boss_full_ticks = False, 0
+                    self._boss_hp_dropped, self._boss_left, self._boss_full_ticks = False, False, 0
                     rows = []
         ready = {r.item.debuff for r in rows if r.ready}
         for did in list(self._ready_since):

@@ -40,6 +40,7 @@ from .dpi import to_logical
 from .screen_grab import capture_for_autofind
 from ..detect.boss_name_matcher import identify, load_name_templates, load_name_variants
 from ..tracker.boss_catalog import load_bosses, make_tracker
+from ..tracker.debuff_engine import PresenceSignal
 from .pattern_overlay import PatternWarningOverlay
 from .upcoming_overlay import UpcomingPatternsOverlay
 from .widgets import FeatureHeader, CapturePathLabel, checkbox, hint_label, wrapping_row
@@ -96,9 +97,14 @@ class BossTab(QWidget):
         self._hp_cand: int | None = None  # 확정 대기 후보값
         self._hp_cand_n = 0  # 후보 연속 횟수
         self._unidentified = 0  # 이름이 연속으로 안 읽힌 프레임 수(보스 사라짐 판정)
+        # 지금 보이는 보스바의 확정 HP(이름 없는 보스 포함, 12-23) — (확정값, 후보, 후보 연속 횟수). 패턴 알림은 쓰지 않는다(_stable_hp).
+        self._bar_hp: tuple[int | None, int | None, int] = (None, None, 0)
+        self._bar_registered = False  # 지금 보이는 바가 등록 보스로 식별됐나
+        self._bar_hp_wanted_fn = None  # 이름 없는 보스의 값이 필요한가(쿨다운·파티원 빠짐) — main_window가 연결
         # 보스바 존재 신호(체력바 저체력 알림 게이트용) — 등록/미등록 무관, ~2초 유예.
         self._boss_present = False
         self._bar_absent = self._UPCOMING_GONE_FRAMES + 1  # 시작은 '없음'
+        self._presence_signal = PresenceSignal()  # 디버프 엔진(다른 스레드)이 읽는 값 — 통째로 바꿔 끼운다
         self._bar_validate = None  # make_validator 캐시(이름 글자 + % 판독)
         # 존재 판정이 필요한가(= 저체력 경고가 하나라도 켜져 있나). main_window가 연결한다.
         # 아무도 안 쓰면 매 틱 비싼 검증을 돌릴 이유가 없어 통째로 건너뛴다.
@@ -268,6 +274,7 @@ class BossTab(QWidget):
             self._apply_collect_gate()
             if not self._region:
                 self._boss_present = False
+                self._presence_signal = PresenceSignal()
                 self._hide_upcoming()
                 return
             self._tick()
@@ -368,6 +375,7 @@ class BossTab(QWidget):
         self._unidentified = 0
         self._bar_absent = self._UPCOMING_GONE_FRAMES + 1
         self._boss_present = False
+        self._presence_signal = PresenceSignal(False if self._region else None)
         self._clear_overlays()
         self.preview.clear()
         self.status_label.setText("영역 지정 필요")
@@ -522,6 +530,7 @@ class BossTab(QWidget):
         if not self._region or not active:
             self.halo_capture.set_boss_context(None)
             self._boss_present = False  # 게임 비활성 → '보스전 아님'(저체력 알림 게이트)
+            self._presence_signal = PresenceSignal(False if self._region else None)
             self._hide_upcoming()
             return
         if getattr(self, "_tick_job", None) is not None:
@@ -554,10 +563,11 @@ class BossTab(QWidget):
         # 이때만 예전처럼 화면 스레드에서(오버레이는 상시 캡처 제외라 해당 없음). 도르카와 같은 기준.
         guarded = own_window_over(area)
         grab = self._grab_rect if (guarded or self.INLINE_JOBS) else self._grab_worker
-        self._run_job(lambda: self._compute_tick(area, grab, presence, ext, pad), self._apply_tick, inline=guarded)
+        percent = self._bar_hp_wanted_fn is not None and bool(self._bar_hp_wanted_fn())  # 화면 스레드에서 물어봄
+        self._run_job(lambda: self._compute_tick(area, grab, presence, ext, pad, percent), self._apply_tick, inline=guarded)
 
     @perf_meter.timed("보스")  # 기능별 처리 시간 — 계산(작업 스레드)과 반영(화면)을 따로 센다
-    def _compute_tick(self, area, grab, presence, ext=None, pad=None) -> dict:
+    def _compute_tick(self, area, grab, presence, ext=None, pad=None, percent=False) -> dict:
         """작업 스레드: 캡처 → 이름 식별 → (식별되면) HP 판독 → (필요하면) 보스바 확인. 위젯·상태는 건드리지 않는다."""
         steps: dict[str, float] = {}
 
@@ -571,6 +581,7 @@ class BossTab(QWidget):
         out = dict(frame=None, boss_id=None, raw_hp=None, bar=None, steps=steps,
                    thread="화면" if threading.current_thread() is threading.main_thread() else "작업")
         self._raw_ms = None
+        shot_at = monotonic()  # 찍기 직전 — 이 화면이 언제 것인지(늦은 판독 가려내기)
         frame = timed("캡처", grab, *area)
         raw = self._raw_ms
         if raw is not None and grab == self._grab_rect:  # 화면 스레드 캡처: 우리 창 빼기(CaptureGuard)와 실제 캡처를 나눠 본다
@@ -585,7 +596,7 @@ class BossTab(QWidget):
             frame = full[up:full.shape[0] - down]
             if frame.shape[0] == 0:
                 return out
-        out["frame"] = frame
+        out["frame"], out["at"] = frame, shot_at
         if ext is not None:
             out["full"], out["area"] = full, tuple(int(v) for v in area)  # 수집: 오버레이가 실제로 읽은 늘린 사각형
         w = frame.shape[1]
@@ -605,6 +616,12 @@ class BossTab(QWidget):
             reading = timed("보스바 확인", self._boss_bar_reading, frame)
             out["bar_pct"], out["bar_frac"] = reading if reading is not None else (None, None)
             out["bar"] = out["bar_pct"] is not None
+        elif presence and percent:  # 같은 확인에서 읽은 %도 받는다(추가 판독 없음 — 이름 없는 보스의 HP, 12-23)
+            value = timed("보스바 확인", self._boss_bar_percent, frame)
+            out["bar"] = value is not None
+            if pad is not None and value is not None and value <= 20:  # 등록 보스와 같은 저HP 다시 읽기
+                value, _ = timed("HP 세로 다시", self._recheck_low_hp, full, pad[0], frame.shape[0], value, None)
+            out["bar_pct"] = value
         elif presence:  # 미등록 보스 존재 확인(이름 글자 + % 판독 — 바가 보일 때만 ~36ms)
             out["bar"] = timed("보스바 확인", self._boss_bar_visible, frame)
         if ext is not None:  # 보스바 오버레이(제작자)만 — 늘린 캡처에 위아래 여유가 있다. 오버레이를 안 쓰면 캡처·판독 예전 그대로
@@ -730,6 +747,7 @@ class BossTab(QWidget):
                 self._tracker = None
                 self._reset_hp()
         hp = self._stable_hp
+        self._note_bar_hp(out)
 
         # 보스바 존재 신호(체력바 저체력 알림 게이트용). 등록 보스는 식별로 당연히 존재,
         # 미등록 보스는 영역이 '보스바'로 검증(이름 글자+% 판독)되면 존재로 본다. 깜빡임·
@@ -741,8 +759,13 @@ class BossTab(QWidget):
             else:
                 self._bar_absent += 1
             self._boss_present = self._bar_absent <= self._UPCOMING_GONE_FRAMES
+            confirmed = self._bar_absent == 0
+            self._presence_signal = PresenceSignal(
+                self._boss_present if self._region else None, confirmed,
+                out.get("at") if confirmed else self._presence_signal.at)
         else:
             self._boss_present = False
+            self._presence_signal = PresenceSignal()  # 판정을 쉬는 중 = 모름
 
         # 수집 모드: 로그인 사용자가 켠 동안, 보스가 식별된 상태에서 바가 눈에 띄게
         # 바뀌면 자동 저장(오독 프레임 제보). 보스 없는 프레임은 길바닥이라 제외.
@@ -992,6 +1015,19 @@ class BossTab(QWidget):
         """확정 HP(%) — 등록 보스를 식별해 읽은 값, 없으면 None(쿨다운 알림의 '보스 죽음' 판단용)."""
         return self._stable_hp
 
+    def presence_signal(self) -> PresenceSignal:
+        """디버프 엔진용 존재 신호(보임/모름 + 마지막 확인 시각). 다른 스레드에서 불러도 된다 — 값 하나를 돌려줄 뿐."""
+        return self._presence_signal
+
+    def bar_hp(self) -> int | None:
+        """지금 보이는 보스바의 확정 HP(%) — 이름 없는 보스 포함, 바가 안 보이면 None(쿨다운·파티원 빠짐의 '전투 끝' 판단용).
+        확정 규칙은 stable_hp와 같고, 바가 사라지면 비운다 — stable_hp는 ~18초 남아 새로 나타난 바의 값으로 오해된다."""
+        return self._bar_hp[0] if self._boss_present else None
+
+    def bar_registered(self) -> bool:
+        """지금 보이는 보스바가 등록 보스인가(이름을 식별했나)."""
+        return self._boss_present and self._bar_registered
+
     def presence_known(self) -> bool:
         """존재 신호를 믿을 수 있는지 — 영역이 있고 멈춤이 아닐 때(동행 캐릭터: 모르면 게임 중 늘 구석, 12-02)."""
         return bool(self._region) and not self._paused
@@ -1014,6 +1050,10 @@ class BossTab(QWidget):
         """'존재 신호가 지금 필요한가'를 알려줄 콜백을 연결한다(저체력 경고가 하나라도
         켜져 있을 때 True). 아무도 안 쓰면 매 틱 비싼 검증을 건너뛴다."""
         self._presence_wanted_fn = wanted_fn
+
+    def set_bar_hp_consumer(self, wanted_fn) -> None:
+        """이름 없는 보스의 HP가 지금 필요한가 — True인 동안 존재 확인에서 읽은 %도 받는다."""
+        self._bar_hp_wanted_fn = wanted_fn
 
     # 큰 점프(진입 애니메이션·오판독)와 완만한 감소를 구분해 확정.
     _SMALL_STEP = 12  # 이 이하 변화면 '완만' (2연속으로 확정)
@@ -1238,6 +1278,7 @@ class BossTab(QWidget):
         self._unidentified = 0
         self._bar_absent = self._UPCOMING_GONE_FRAMES + 1
         self._boss_present = False
+        self._presence_signal = PresenceSignal(False if self._region else None)
         self._clear_overlays()
         self.bar_section.value.reset()
 
@@ -1249,19 +1290,30 @@ class BossTab(QWidget):
     def _accept_hp(self, raw: int | None) -> None:
         """판독값을 확정 HP(self._stable_hp)로 반영할지 결정. 못 읽은 프레임(None)은
         후보를 리셋하고 직전 확정값을 유지한다."""
+        self._stable_hp, self._hp_cand, self._hp_cand_n = self._confirm_hp(
+            self._stable_hp, self._hp_cand, self._hp_cand_n, raw)
+
+    def _confirm_hp(self, stable, cand, count, raw):
+        """(확정값, 후보, 연속 횟수) + 이번 판독 → 새 상태. 완만한 변화는 2연속, 큰 점프·첫 확정은 3연속."""
         if raw is None:
-            self._hp_cand = None
-            self._hp_cand_n = 0
-            return
-        self._hp_cand_n = self._hp_cand_n + 1 if raw == self._hp_cand else 1
-        self._hp_cand = raw
-        gradual = (
-            self._stable_hp is not None
-            and abs(raw - self._stable_hp) <= self._SMALL_STEP
-        )
+            return stable, None, 0
+        count = count + 1 if raw == cand else 1
+        gradual = stable is not None and abs(raw - stable) <= self._SMALL_STEP
         need = self._CONFIRM_SMALL if gradual else self._CONFIRM_JUMP
-        if self._hp_cand_n >= need:
-            self._stable_hp = raw
+        return (raw if count >= need else stable), raw, count
+
+    def _note_bar_hp(self, out) -> None:
+        """이번 프레임의 보스바 값을 _bar_hp에 반영 — 존재 신호를 새로 정하기 전에 부른다."""
+        if not self._boss_present:  # 바가 없다가 나타남 → 지난 바의 값을 쓰지 않음
+            self._bar_hp, self._bar_registered = (None, None, 0), False
+        if out["boss_id"] is not None:
+            self._bar_registered, raw = True, out["raw_hp"]
+        else:
+            if out["bar"]:
+                self._bar_registered = False
+            overlay = out.get("overlay")  # 오버레이는 얇은 일반 체력바·밀려 올라간 보스바까지 가려낸 값
+            raw = overlay["value"] if overlay is not None and out["bar"] else out.get("bar_pct")
+        self._bar_hp = self._confirm_hp(*self._bar_hp, raw)
 
     def _grab_region(self) -> dict:
         """판독용 영역 — 저장된 박스의 세로 중심은 두고 높이만 바 높이로 정규화한다.
