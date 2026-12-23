@@ -1,0 +1,21 @@
+t=open('page2_before.html').read()
+def r(a,b,n=1):
+    global t; assert t.count(a)==n,(a[:60],t.count(a)); t=t.replace(a,b)
+r('자리 퍼즐도 부탁에서 이어집니다.','자리 퍼즐도 부탁에서 이어집니다. 다 도와주면 동행이 저마다 기뻐하는 동작을 합니다.')
+r('<p id="tip"></p>','<div id="foot"><p id="tip"></p><button id="jb">기뻐하는 모습 보기</button></div>')
+r('#top button{pointer-events','#foot{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}#tip{flex:1 1 240px}#jb{min-height:44px;padding:0 16px;font:inherit;font-size:15px;color:inherit;background:none;border:1px solid var(--mut);border-radius:8px;cursor:pointer}#top button{pointer-events')
+r('const SYM=','/* 기쁨 모션: w·h 한 장, n 장 수, c 가로 장 수, x·y 발 자리 — 그림은 joy/ 폴더 */\nconst JOY=/*JOY*/,JI={};\nconst SYM=')
+r('function stand(x,hop=0){','''let joyT=0; /* 0 안 함, -1 그림을 기다리는 중, 그 밖 시작 시각 */
+const joyIm=()=>JI[c]??=im(JOY[c].f);
+function joyDraw(x){if(!joyT)return false;const j=JOY[c],p=joyIm(),t=performance.now();if(!p.complete||!p.naturalWidth)return false;if(joyT<0)joyT=t;const i=Math.floor((t-joyT)/1000*j.fps);if(i>=j.n){joyT=0;return false}
+shadow(x,D[c].sw*Z*.42);g.drawImage(p,i%j.c*j.w,Math.floor(i/j.c)*j.h,j.w,j.h,x-j.x*Z,GY-j.y*Z,j.w*Z,j.h*Z);return true}
+function stand(x){if(joyDraw(x))return;const hop=0;''')
+r("hopT=performance.now();const n=s.n;","joyT=calm?0:-1;const n=s.n;")
+r("const q=(t-hopT)/1000,h=mode==='end'&&!calm&&q<1.6?Math.abs(Math.sin(q*Math.PI*2.5))*16:0,x=","const x=")
+r("stand(x,h);","stand(x);")
+r(",last=0,hopT=0;",",last=0;")
+r("function ask(){mode='ask';","function ask(){mode='ask';joyT=0;joyIm();")
+r("function start(){","$('jb').onclick=()=>{joyT=-1};\nfunction start(){joyT=0;")
+r("requestAnimationFrame(loop)}","$('jb').hidden=mode==='play'||mode==='puz';requestAnimationFrame(loop)}")
+r("window.__t=()=>({c,gm,mode,s,W});","window.__t=()=>({c,gm,mode,s,W,joyT});")
+open('page2.html','w').write(t)
