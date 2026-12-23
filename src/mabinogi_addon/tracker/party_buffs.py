@@ -174,9 +174,10 @@ def warning_text(drops: list[Drop]) -> str:
     return " / ".join(parts)
 
 
-def mark_text(slots: list[Slot]) -> str:
-    """파티창 그 줄 알약 글자 — '행진곡 빠짐!', 칸 여럿이면 '행진곡/전장/비바체 빠짐!'(1-3)."""
-    return "/".join(slot.label for slot in slots) + " 빠짐!"
+def mark_text(slots: list[Slot], place: str = "") -> str:
+    """파티창 그 줄 알약 글자 — '행진곡 빠짐!', 칸 여럿이면 '행진곡/전장/비바체 빠짐!'(1-3).
+    두 열이면 자리(detect.mark_place)를 앞에 — '왼쪽 1번 행진곡 빠짐!'."""
+    return (f"{place} " if place else "") + "/".join(slot.label for slot in slots) + " 빠짐!"
 
 
 def wants_sound(drops: list[Drop]) -> bool:

@@ -1,6 +1,7 @@
 """제자리 표시(docs/screen-edit-mode-spec.md 1-3, 12-19) — 가운데 경고 대신 그 자리에.
 
 - PartyMarkOverlay: 게임 파티창 그 줄 버프 아이콘 줄에 빨간 테두리 + '행진곡 빠짐!' 알약(파티창 오른쪽 바깥).
+  두 열 파티창은 '왼쪽 1번 행진곡 빠짐!'처럼 자리를 적고, 같은 높이의 두 줄이 함께 빠지면 알약을 아래로 비켜 놓는다(12-23).
   다시 받을 때까지 남고(PartyWatch.marks), 파티창을 옮기면 다음 찾기에서 영역이 바뀌어 따라간다.
 - ReadyPillOverlay: 쿨다운 추적 창 옆, 가능해진 줄 높이에 초록 '사용 가능!' 알약 + 창 가장자리까지 선(5초).
 
@@ -20,6 +21,7 @@ BORDER = QColor("#FF4D4D")
 PILL_BG = QColor("#D93838")
 PILL_TEXT = QColor("#FFFFFF")
 PILL_PX = 18      # 빠짐 알약 글자(논리 px)
+PILL_GAP = 2      # 비켜 놓은 알약 사이(논리 px)
 EXTRA_W = 420     # 파티 영역 오른쪽으로 더 덮는 폭(물리 px) — 알약 자리
 
 READY_BG = QColor("#7CE0A0")
@@ -83,11 +85,12 @@ class PartyMarkOverlay(_ClickThroughOverlay):
         overlay_capture.watch(self)  # 판독 캡처 제외(OVERLAYS — 테스트가 이 줄로 찾음)
         self._scale = 1.0
         self.marks: list[tuple[tuple[int, int, int, int], int, str]] = []  # (테두리, 알약 x, 글자) — 영역 안 물리 px
+        self.split = False  # 두 열 파티창 — 알약이 한 줄로 서므로 겹치지 않게 비켜 놓음
         self.since: dict[str, float] = {}  # 글자 → 처음 나타난 시각(깜빡임 시작)
 
-    def set_marks(self, region, marks) -> None:
+    def set_marks(self, region, marks, *, split=False) -> None:
         """region = 파티 목록 영역(물리 x, y, w, h), marks = [(테두리, 알약 x, 글자)]. 비면 숨김."""
-        self.marks = list(marks)
+        self.marks, self.split = list(marks), split
         if not self.marks or region is None:
             self.since.clear()
             self.hide()
@@ -99,6 +102,10 @@ class PartyMarkOverlay(_ClickThroughOverlay):
         x, y, w, h = region
         lx, ly, lw, lh = to_logical(x, y, w + EXTRA_W, h + 8)
         self._scale = lw / float(w + EXTRA_W) if w + EXTRA_W else 1.0
+        if split:  # 자리까지 적어 글자가 길고, 비켜 놓은 알약이 영역 아래로 내려갈 수 있음
+            pills = self.pill_rects()
+            lw = max(lw, round(max(r.right() for r in pills)) + 2)
+            lh = max(lh, round(max(r.bottom() for r in pills)) + 2)
         self._show_at(QRect(lx, ly, lw, lh))
         self.blinker.sync(lambda: any(blink.blinking(v) for v in self.since.values()))
 
@@ -107,20 +114,33 @@ class PartyMarkOverlay(_ClickThroughOverlay):
         cy = (box[1] + box[3] / 2) * self._scale
         return QRectF(pill_x * self._scale, cy - h / 2, w, h)
 
+    def pill_rects(self) -> list[QRectF]:
+        """marks 순서대로 알약 자리 — 두 열이면 위 줄부터(같은 높이는 왼쪽 먼저) 겹치는 만큼 아래로 비킴."""
+        rects = [self.pill_rect(*mark) for mark in self.marks]
+        if self.split:
+            bottom = 0.0
+            for i in sorted(range(len(rects)), key=lambda i: (self.marks[i][0][1], self.marks[i][0][0])):
+                rects[i].moveTop(max(rects[i].top(), bottom))
+                bottom = rects[i].bottom() + PILL_GAP
+        return rects
+
     def paintEvent(self, _event) -> None:
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         s = self._scale
-        for box, pill_x, text in self.marks:
+        for (box, pill_x, text), pill in zip(self.marks, self.pill_rects()):
             p.setOpacity(blink.alpha(self.since.get(text)))
             bx, by, bw, bh = (v * s for v in box)
             rect = QRectF(bx, by, bw, bh).adjusted(1, 1, -1, -1)
             p.setPen(QPen(BORDER, 2))
             p.setBrush(Qt.BrushStyle.NoBrush)
             p.drawRoundedRect(rect, 4, 4)
-            pill = self.pill_rect(box, pill_x, text)
             if pill.left() > rect.right() + 2:  # 두 열: 테두리에서 알약까지 가는 선
-                p.drawLine(QPointF(rect.right(), pill.center().y()), QPointF(pill.left(), pill.center().y()))
+                y = rect.center().y()
+                if pill_x * s - rect.right() > rect.width():  # 왼쪽 열 — 오른쪽 열 아이콘을 가로지르지 않게 위로 돌아감
+                    y = rect.top() - 2
+                p.drawPolyline([QPointF(rect.right() - 4, y) if y < rect.top() else QPointF(rect.right(), y),
+                                QPointF(pill.left() - 6, y), QPointF(pill.left(), pill.center().y())])
             _draw_pill(p, pill, text, PILL_TEXT, PILL_BG, PILL_PX)
         p.end()
 

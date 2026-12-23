@@ -755,12 +755,67 @@ def test_split_layout_drop_alerts_only_for_shown_column():
     assert [(d.row, d.slot.label) for d in drops] == [(8, "행진곡")]
 
 
+@pytest.fixture
+def mark_overlay(window):
+    from mabinogi_addon.ui.inplace_marks import PartyMarkOverlay
+    o = PartyMarkOverlay()
+    yield o
+    o.close()
+
+
+def put_marks(o, name, dropped):
+    """dropped = {줄: 칸 이름들} → [(글자, 알약 자리)]."""
+    from mabinogi_addon.tracker.party_buffs import Slot, mark_text
+    shot = image_io.imread(DATA / name)[:720, :853]
+    region, rows = pb.find_party_list(shot)
+    marks = []
+    for row, labels in dropped.items():
+        box = pb.mark_box(rows, row)
+        marks.append((box, pb.mark_pill_x(rows, box),
+                      mark_text([Slot(t, t, frozenset(), True) for t in labels], pb.mark_place(rows, row))))
+    o.set_marks(region, marks, split=rows.split_xs is not None)
+    o.grab()
+    return [(text, rect) for (_b, _x, text), rect in zip(o.marks, o.pill_rects())]
+
+
+def test_split_mark_says_which_side(mark_overlay):
+    """왼쪽(상대) 줄이 빠져도 알약은 오른쪽(내) 줄 옆에 뜬다 — 글자로 어느 쪽인지 가름(사용자 12-23 '양쪽 구분을 못 하는 것 같고')."""
+    shot = "스크린샷 2026-12-23 211531.png"
+    (left, a), = put_marks(mark_overlay, shot, {1: ["행진곡"]})
+    (right, b), = put_marks(mark_overlay, shot, {2: ["행진곡"]})
+    assert (left, right) == ("왼쪽 1번 행진곡 빠짐!", "오른쪽 1번 행진곡 빠짐!") and a.topLeft() == b.topLeft()
+    both = put_marks(mark_overlay, shot, {1: ["전장/비바체", "행진곡"], 2: ["행진곡"]})
+    assert [t for t, _ in both] == ["왼쪽 1번 전장/비바체/행진곡 빠짐!", right]
+    assert not both[0][1].intersects(both[1][1]) and both[0][1].top() == a.top() and both[1][1].top() > both[0][1].bottom()
+
+
+def test_split_marks_never_overlap_or_get_cut(mark_overlay):
+    every = put_marks(mark_overlay, SPLIT8, {row: ["전장/비바체", "행진곡", "상태지원"] for row in range(1, 9)})
+    assert [t.split(" 전장")[0] for t, _ in every] == [f"{side} {n}번" for side in ("왼쪽", "오른쪽") for n in range(1, 5)]
+    rects = [r for _t, r in every]
+    assert not any(a.intersects(b) for i, a in enumerate(rects) for b in rects[i + 1:])
+    assert all(mark_overlay.rect().contains(r.toAlignedRect()) for r in rects)
+
+
+def test_plain_party_marks_keep_text_and_place(mark_overlay):
+    marks = put_marks(mark_overlay, "image.png", {2: ["행진곡"], 3: ["행진곡"]})
+    assert [t for t, _ in marks] == ["행진곡 빠짐!"] * 2
+    assert [r for _t, r in marks] == [mark_overlay.pill_rect(*m) for m in mark_overlay.marks]   # 비켜 놓지 않음
+
+
 def test_split_layout_live_scan(window, monkeypatch):
     shot = image_io.imread(DATA / SPLIT8)
     now = [100.0]
     w, app, a, frame, scans, calls = screen_alert(window, monkeypatch, shot, now)
     a._tick()
     assert a.watch.rows == 8 and a.status_label.text().startswith("● 파티 목록 8명 보는 중")
+    area, rows, (x, y) = split_area(SPLIT8)
+    frame[0] = shot.copy()
+    frame[0][y:y + area.shape[0], x:x + area.shape[1]] = erase_split(area, rows, 8, MARCH)
+    for _ in range(STEADY_N + 1):
+        now[0] += READ_SEC
+        a._tick()
+    assert shown(a) == {8: "오른쪽 4번 행진곡 빠짐!"} and a._marks.split
 
 
 def test_split_find_speed():
