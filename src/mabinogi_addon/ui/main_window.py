@@ -387,6 +387,7 @@ class MainWindow(QMainWindow):
         self.character_tools.set_boss_source(
             lambda: None if not self.boss_tab.has_region() else False if self._paused
             else self.boss_tab.is_boss_present() if self.boss_tab.presence_known() else None)
+        self.character_tools.set_boss_life_source(self._boss_life)
         self.character_tab.voice_pack_changed.connect(self._on_voice_pack_changed)
         self.character_tab.alert_voice_changed.connect(self._on_voice_pack_changed)   # 알림 소리만 다시(12-20)
         self.character_tab.voice_pack_changed.connect(self.character_tools.voice_changed)
@@ -2553,6 +2554,14 @@ class MainWindow(QMainWindow):
         """보스 존재 판정이 필요한가 — 디버프 오버레이가 켜져 있고 '보스바가 보일 때만'이 켜졌을 때."""
         return (bool(getattr(self, "_debuff_boss_only", False)) and getattr(self, "debuff_controller", None) is not None
                 and self.debuff_tab.window_check.isChecked())
+
+    def _boss_life(self) -> tuple:
+        """동행의 보스 처치 판단(기획 12-23): (보스바 보임, 확정 HP). 영역 없음·정지·게임이 앞이 아니면(보스 탭이 판정을 쉼) 모름."""
+        boss = self.boss_tab
+        if not boss.presence_known() or self._paused or not self._watcher.is_game_active():
+            return None, None
+        present = bool(boss.is_boss_present())
+        return present, boss.stable_hp() if present else None
 
     def _on_debuff_boss_only(self, on: bool) -> None:
         self._debuff_boss_only = bool(on)

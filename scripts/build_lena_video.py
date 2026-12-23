@@ -41,8 +41,9 @@ FOLDERS = {
     "motion_circle_check": ("L47_마법진점검", range(40), 0),   # ♥100
     "motion_first_magic": ("L48_첫마법", range(40), 0),        # ♥125(이벤트)
     "motion_toast": ("L49_건배", range(40), 0),                # ♥150
+    "joy": ("L50_기쁨", range(40), 0),   # 기쁨(기획 12-23 — 미니게임 완료·보스 처치 때 한 번, 00·끝 = 서기, 대기 무작위 아님)
 }
-OPTIONAL = {"motion_circle_check", "motion_first_magic", "motion_toast"}   # 원본 폴더가 없는 옷은 건너뜀
+OPTIONAL = {"motion_circle_check", "motion_first_magic", "motion_toast", "joy"}   # 원본 폴더가 없는 옷은 건너뜀
 
 
 def _folders(src) -> dict:
@@ -178,7 +179,7 @@ def grimoire_scale(made: dict[str, np.ndarray]) -> dict[str, float]:
 # 세로 0.99~1.01, 키는 서기와 같음) — frames.json drawScaleX(가로만 배율, 앱 _frame_rect가 폭·가로 기준점만 곱함 — 키·발 높이 그대로)로
 # 서기 머리 폭에 맞춤. 그림 파일은 그대로. 말하기(0.987)·착지(1.007)·마법서(장별 이음 drawScale)는 그대로(차가 HEAD_KEEP 안이면 안 넣음).
 HEAD_MATCH = ("walk", "pet", "drag", "land", "crouch", "sit", "rise", "magic", "tidy", "spell",
-              "motion_circle_check", "motion_first_magic", "motion_toast")
+              "motion_circle_check", "motion_first_magic", "motion_toast", "joy")
 # 구석 앉기 → 공중 앉기 → 내려오기는 이어진 한 영상 줄기 — 한 배율(이음 자리·sit 앵커(_overlap_anchor)가 그대로 맞게)
 HEAD_GROUP = {"crouch": "corner", "sit": "corner", "rise": "corner"}
 HEAD_STEP = 2          # 잴 장 간격(+ 끝 장)

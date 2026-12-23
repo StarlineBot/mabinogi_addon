@@ -22,7 +22,7 @@ NAMES = {
     "whisper": "알에게 속삭이기", "lullaby": "자장가", "knit": "뜨개질", "babywave": "새끼 용에게 손 흔들기",
     "handwarm": "손난로 몰래", "holdsneeze": "재채기 참기", "breath": "입김 움츠리기", "eggpet": "앉아서 알 쓰다듬기",
     "walk": "걷기", "surprise": "깜짝 놀람", "pet": "쓰다듬기", "talk": "말하기", "talk_happy": "기쁘게 말하기", "talk_think": "생각하며 말하기",
-    "alert": "알림 말하기", "drag": "끌기", "fall": "떨어지기 착지",
+    "alert": "알림 말하기", "joy": "기뻐하기", "drag": "끌기", "fall": "떨어지기 착지",
     "crouch": "구석에 앉기", "sit_notice": "앉아서 알아챔", "rise": "일어나기", "sit_doze": "앉아서 졸기", "wake": "앉아 졸다 깨기",
     "sleep": "엎드려 자기·깨기", "getup": "일어나기(시트)",
     "teleport": "순간이동", "babydash": "새끼 용 빠르게 날기", "fly": "용 변신", "egg_spin": "알 팽이",
@@ -36,7 +36,7 @@ MOTION_NAMES = {   # 호감도 모션 key → 이름
 }
 # 한 항목 = 이 동작들 그림이 다 있어야(첫 상태가 있으면 넣음 — 나머지는 있으면 같이 재생)
 REACT = (("surprise", ("surprise",)), ("pet", ("pet_in", "pet_loop", "pet_out")), ("talk", ("talk", "talk_end")),
-         ("talk_happy", ("talk_happy",)), ("talk_think", ("talk_think",)), ("alert", ("alert",)),
+         ("talk_happy", ("talk_happy",)), ("talk_think", ("talk_think",)), ("alert", ("alert",)), ("joy", ("joy",)),
          ("drag", ("drag_in", "drag")), ("fall", ("fall", "land")))
 CORNER = (("crouch", ("crouch", "sit_loop")), ("sit_notice", ("sit_notice",)), ("rise", ("rise",)),
           ("sit_doze", ("sit_drowsy", "sit_doze")), ("wake", ("wake",)), ("sleep", ("sleep_down", "sleep_loop", "sleep_up")),

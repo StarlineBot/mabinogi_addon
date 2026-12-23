@@ -1,5 +1,5 @@
 {
-  "version": "0.77.1",
+  "version": "0.78.0",
   "tests": [
     "tests/test_home_page.py",
     "tests/test_craft_calculator.py",
@@ -117,7 +117,8 @@
     "tests/test_minigame_window.py",
     "tests/test_pattern_overlay.py",
     "tests/test_cursor_front.py",
-    "tests/test_minigame_request.py"
+    "tests/test_minigame_request.py",
+    "tests/test_joy_1223.py"
   ],
   "coverage": {
     "src/mabinogi_addon/character/affinity.py": {
@@ -219,9 +220,10 @@
         "tests/test_starline_video.py",
         "tests/test_affinity_deep.py",
         "tests/test_starline_deep_1215.py",
-        "tests/test_quest_show_1215.py"
+        "tests/test_quest_show_1215.py",
+        "tests/test_joy_1223.py"
       ],
-      "reason": "quest_click(펫·머리 위 ! ? 누름)·졸 때 쓰다듬기 doze_pet·쓰다듬는 중 대사는 앞 말풍선이 사라진 뒤(12-06) + 베르타 변신: 그때 장 그대로 + 연기(Brain.smoke) → 12장 섬광(≈0.17초)에 바로 날갯짓·서기, 바닥에 닿자마자 연기(12-06 기획) + 쓰다듬기 앞으로 한 번·72장 멈춤 + 바꾼 뒤 연기 2배속(SMOKE_AFTER_SPEED, 끝 ≈1.5초) + 용 발이 바닥에 닿으면 펑(wing_feet), 펑 뒤 서기는 바닥에·연기는 착지 자리(smoke_offset) + 베르타 쓰다듬기 R10-3: 0→94 앞으로만 반복, 손 떼면 그 회차 94까지 → 서기(pet_finish, 12-06) + 베르타 앉아서 알 쓰다듬기 대기(R18·R18-2, 12-06): eggpet_go(알이 영상 알 자리로) → eggpet(반복 구간 합 6초 이상, egg_pet_loop) → eggrise → 서기 + ♥300 알 없이 앉아 쉬기(R18-0·R18-0-2, 12-07): 알 기다림 없이 바로 eggpet, 새끼 용 그대로 + ♥100 금감 쓰다듬기 반복을 홀수 장까지 한 바퀴 1.75초(eggPetLoop [49,72,1,1.75] — egg_pet_times, QA 12-07) + 베르타 재채기 R19 드문 동작(rare_extra sneeze, ♥300도, 말풍선 없음 — 12-07) + 호감도 문턱 프로필(warm_anims·warm_idle·warmed, Brain.set_warm — 쓰다듬기·대기 중이면 끝난 뒤 바꿈) · 비요른 쓰다듬기 표 B9/B9-2(12-07, 노출 전) · 비요른 영상판 프로필 BJORN(12-07): 팔짱 24~40 두 번·기지개 대기, 끌기 0~62 빠르게 → 64~82, 앉기 48~68 왕복, ♥200 쓰다듬기 B9-2(warm_anims) · 비요른 걷기 반복 18~46(팔 한 주기 — 0~94는 이음에서 팔 두 번, QA 12-07) · Starline 옷매무새 대기 둘(tidy·tidy2, 12-08) · 비요른 대기 경계 살피기·생각 잠기기(watch·think, 기지개와 무작위 — 12-08) · 다래 서 있기 대기 넷(nod·fidget·stretch·candy — 기본·프릴 잠옷, 시트 착장 없음, 12-08) · 레나 tidy·spell·이안 memo·papers·yawn·시엘 behind·wave·아리아 hum 대기(기본·영상판 착장, 시트 착장 없음, 12-08) · 순간이동 뿅(tp_out·tp_in·tp_float, 5~10분, 공중 Starline 둥실·레나 떨어짐 dropped 없음 teleport_air, 12-08 P2) · 제작자 '모션 보기' 고른 동작 바로 재생(Brain.preview — 반복 3번·걷기·떨어짐·순간이동·날기·알 동작, 바쁠 땐 안 함, 12-10) · 대기 동작·모션 중 말풍선은 끝난 뒤(talk_waits·hurry — 반복 모션 이번 바퀴에서 마무리, 알림 알아챔도 안 끊음, 사용자 12-10) · 엎드려 자는 중 클릭은 엎드려 깨기(sleep_up, 엎드리는 중 앞 절반은 깨기, 12-10) · 구간 뒤 대기 동작(Profile.stage_idle·Brain.stage·_idle_ok — 베르타 R20 ♥50·R21 ♥100·R22 ♥200·R23 ♥300, 속삭이기는 알·발치 왼쪽 자리, 손 흔들기는 새끼 용), 비요른 ♥200 대기 B14~B16(BJORN_WARM_IDLE, 12-11) · 베르타 idle_say 속삭이기 28장·자장가 12장(12-11) · Starline rift 대기·idle_say rift·BIG_STATES(12-11) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선)"
+      "reason": "quest_click(펫·머리 위 ! ? 누름)·졸 때 쓰다듬기 doze_pet·쓰다듬는 중 대사는 앞 말풍선이 사라진 뒤(12-06) + 베르타 변신: 그때 장 그대로 + 연기(Brain.smoke) → 12장 섬광(≈0.17초)에 바로 날갯짓·서기, 바닥에 닿자마자 연기(12-06 기획) + 쓰다듬기 앞으로 한 번·72장 멈춤 + 바꾼 뒤 연기 2배속(SMOKE_AFTER_SPEED, 끝 ≈1.5초) + 용 발이 바닥에 닿으면 펑(wing_feet), 펑 뒤 서기는 바닥에·연기는 착지 자리(smoke_offset) + 베르타 쓰다듬기 R10-3: 0→94 앞으로만 반복, 손 떼면 그 회차 94까지 → 서기(pet_finish, 12-06) + 베르타 앉아서 알 쓰다듬기 대기(R18·R18-2, 12-06): eggpet_go(알이 영상 알 자리로) → eggpet(반복 구간 합 6초 이상, egg_pet_loop) → eggrise → 서기 + ♥300 알 없이 앉아 쉬기(R18-0·R18-0-2, 12-07): 알 기다림 없이 바로 eggpet, 새끼 용 그대로 + ♥100 금감 쓰다듬기 반복을 홀수 장까지 한 바퀴 1.75초(eggPetLoop [49,72,1,1.75] — egg_pet_times, QA 12-07) + 베르타 재채기 R19 드문 동작(rare_extra sneeze, ♥300도, 말풍선 없음 — 12-07) + 호감도 문턱 프로필(warm_anims·warm_idle·warmed, Brain.set_warm — 쓰다듬기·대기 중이면 끝난 뒤 바꿈) · 비요른 쓰다듬기 표 B9/B9-2(12-07, 노출 전) · 비요른 영상판 프로필 BJORN(12-07): 팔짱 24~40 두 번·기지개 대기, 끌기 0~62 빠르게 → 64~82, 앉기 48~68 왕복, ♥200 쓰다듬기 B9-2(warm_anims) · 비요른 걷기 반복 18~46(팔 한 주기 — 0~94는 이음에서 팔 두 번, QA 12-07) · Starline 옷매무새 대기 둘(tidy·tidy2, 12-08) · 비요른 대기 경계 살피기·생각 잠기기(watch·think, 기지개와 무작위 — 12-08) · 다래 서 있기 대기 넷(nod·fidget·stretch·candy — 기본·프릴 잠옷, 시트 착장 없음, 12-08) · 레나 tidy·spell·이안 memo·papers·yawn·시엘 behind·wave·아리아 hum 대기(기본·영상판 착장, 시트 착장 없음, 12-08) · 순간이동 뿅(tp_out·tp_in·tp_float, 5~10분, 공중 Starline 둥실·레나 떨어짐 dropped 없음 teleport_air, 12-08 P2) · 제작자 '모션 보기' 고른 동작 바로 재생(Brain.preview — 반복 3번·걷기·떨어짐·순간이동·날기·알 동작, 바쁠 땐 안 함, 12-10) · 대기 동작·모션 중 말풍선은 끝난 뒤(talk_waits·hurry — 반복 모션 이번 바퀴에서 마무리, 알림 알아챔도 안 끊음, 사용자 12-10) · 엎드려 자는 중 클릭은 엎드려 깨기(sleep_up, 엎드리는 중 앞 절반은 깨기, 12-10) · 구간 뒤 대기 동작(Profile.stage_idle·Brain.stage·_idle_ok — 베르타 R20 ♥50·R21 ♥100·R22 ♥200·R23 ♥300, 속삭이기는 알·발치 왼쪽 자리, 손 흔들기는 새끼 용), 비요른 ♥200 대기 B14~B16(BJORN_WARM_IDLE, 12-11) · 베르타 idle_say 속삭이기 28장·자장가 12장(12-11) · Starline rift 대기·idle_say rift·BIG_STATES(12-11) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선) · 기쁨 모션(joy) 일곱 명 + 보스 처치·미니게임 완료 때 한 번(12-23)"
     },
     "src/mabinogi_addon/config.py": {
       "tests": [
@@ -295,9 +297,10 @@
         "tests/test_affinity_deep.py",
         "tests/test_quest_show_1215.py",
         "tests/test_alert_voice_split.py",
-        "tests/test_minigame_request.py"
+        "tests/test_minigame_request.py",
+        "tests/test_joy_1223.py"
       ],
-      "reason": "퀘스트 셈 연결 — 에린 밤·밤 10시·졸 때 쓰다듬기·구석 30분(시엘)·앱 켠 날(이안)·쓰다듬기(아리아)·목소리 알림(레나) + 대사 고르기에 호감도 값·♥200 문턱을 펫에(값이 바뀔 때마다, 12-07) · 비요른 ♥200 반응 = 200 구간(값 아님, 12-07) · 퀘스트 하루 제한 퀘스트 값 먼저·egg_pet 칸 셈(12-08) · 대기 동작 클릭 대사(idle_extra_click) 없으면 서서 클릭 대사(다래·레나, 12-08) · _egg_stage_changed도 staged 조건(12-09) · 제작자 '모션 보기' 고른 동작 바로 재생(Brain.preview — 반복 3번·걷기·떨어짐·순간이동·날기·알 동작, 바쁠 땐 안 함, 12-10) · 대사 목소리를 말풍선이 실제로 뜰 때(on_show — 동작 중이면 끝난 뒤, 12-10) · brain.stage = 구간(창 만들 때·구간 바뀔 때, 12-11) · 에린 기본 보정 0초·밤 19~7·저장 보정 한 번 0(12-12) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선) · 동행 캐릭터는 그대로·알림만 기본 목소리 — '캐릭터 목소리로 알림' 스위치(alertCharacterVoice, 끄면 sound_path flat·호감도 그대로·voice_alert 안 셈, 12-20) · 미니게임 동행 부탁으로 해 보기(제작자 시험, minigame-spec 15-2절, 12-23)"
+      "reason": "퀘스트 셈 연결 — 에린 밤·밤 10시·졸 때 쓰다듬기·구석 30분(시엘)·앱 켠 날(이안)·쓰다듬기(아리아)·목소리 알림(레나) + 대사 고르기에 호감도 값·♥200 문턱을 펫에(값이 바뀔 때마다, 12-07) · 비요른 ♥200 반응 = 200 구간(값 아님, 12-07) · 퀘스트 하루 제한 퀘스트 값 먼저·egg_pet 칸 셈(12-08) · 대기 동작 클릭 대사(idle_extra_click) 없으면 서서 클릭 대사(다래·레나, 12-08) · _egg_stage_changed도 staged 조건(12-09) · 제작자 '모션 보기' 고른 동작 바로 재생(Brain.preview — 반복 3번·걷기·떨어짐·순간이동·날기·알 동작, 바쁠 땐 안 함, 12-10) · 대사 목소리를 말풍선이 실제로 뜰 때(on_show — 동작 중이면 끝난 뒤, 12-10) · brain.stage = 구간(창 만들 때·구간 바뀔 때, 12-11) · 에린 기본 보정 0초·밤 19~7·저장 보정 한 번 0(12-12) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선) · 동행 캐릭터는 그대로·알림만 기본 목소리 — '캐릭터 목소리로 알림' 스위치(alertCharacterVoice, 끄면 sound_path flat·호감도 그대로·voice_alert 안 셈, 12-20) · 미니게임 동행 부탁으로 해 보기(제작자 시험, minigame-spec 15-2절, 12-23) · 기쁨 모션(joy) 일곱 명 + 보스 처치·미니게임 완료 때 한 번(12-23)"
     },
     "src/mabinogi_addon/ui/card_menu.py": {
       "tests": [
@@ -354,9 +357,10 @@
         "tests/test_overlay_group_d.py",
         "tests/test_settings_grouping.py",
         "tests/test_memo_lock_persist.py",
-        "tests/test_minigame_request.py"
+        "tests/test_minigame_request.py",
+        "tests/test_joy_1223.py"
       ],
-      "reason": "탭 → 펫 연결(quest_handler·memory_handler·companion_check) · 제작자 전용 에린 알람·에린 시각 표시·보정(alarm-spec 6절, 12-12) · 에린 알람 모두 공개(12-12) · 붕괴의 파동 쿨다운 알림(제작자 전용, 12-16) — 새로 걸린 순간부터 셈·보정·미리 알림·소리 파일 없으면 조용히·비제작자 탭·탐지 없음 · 쿨다운 알림 12-17 개편 — 디버프 트래커 안(제작자 전용): 항목별 쿨다운 추적·공용 목록/경고 창·0.74.0 설정 옮기기·공용 소리 '쿨다운 알림.mp3'·보스 패턴 알림 탭 없앰 · 파티원 빠짐 알림 12-17(제작자 전용) — 버프 트래커 안: 파티 목록 체크 표시로 줄 찾기·줄마다 버프 아이콘(전장/비바체 한 칸·행진곡)·있던 버프 2회 연속 없으면 가운데 경고·소리 '파티 버프 알림.mp3'(없으면 조용히) · 편의기능 '알바' 탭(알람 뒤, 제작자 전용, 12-18) · 투아림 100%(한 바퀴 한 번)면 도는 쿨다운을 바로 가능으로(12-18) · 편의기능 알람 늘 마지막·이름 알바도우미(12-19) · 알바도우미 모두 공개(12-19) · 수호의 축복(버프) 쿨다운 — 붕괴와 같은 목록·경고 창·초기화(제작자 전용, 12-19) · 트래커 오른쪽 설정 칸만 스크롤('＋ 추가' 늘 보임)·숫자 칸은 클릭한 뒤에만 휠(앱 전체, 12-19 0.75.0 후보 반려) · 화면 편집 모드 2부(제작자 전용, 12-19) — 홈 옆 '화면 편집'·트레이 메뉴, 막·격자·패널로 오버레이 견본 한곳에서 옮기기, 편집 중 판독·알림 멈춤 · 화면 편집 QA 반려(12-19) — 게임 창 없이도 켠 기능 견본 보이기·탭 잠금 버튼 모양 유지·게임 모니터 기본 자리·막 클릭 뒤 견본 앞으로 · 대화·컷신 중 단축바·체력바·도르카 숨기기(letterbox-hide-spec, 12-20 제작자 전용 먼저) · 동행 캐릭터는 그대로·알림만 기본 목소리 — '캐릭터 목소리로 알림' 스위치(alertCharacterVoice, 끄면 sound_path flat·호감도 그대로·voice_alert 안 셈, 12-20) · 대화·컷신 숨기기 폐기(사용자 12-21, 어두운 던전 오판) — 세 탭은 게임 앞 판정만 · 오버레이 정지 단축키(사용자 결정 12-21) — 기본 Ctrl+Alt+P·블랙박스 규칙·변경 창 공용·블랙박스 조합 겹침 거부·게임/앱 앞일 때만 Space와 같은 정지·화면 위 가운데 알약 · 정지 중 동행 캐릭터 보스 값 False(돌아다님, 0.77.0 후보 반려 12-21) · 오버레이 공용 관리 부품 1단계(docs/overlay-host-spec.md, 12-22) — 보스 체력 바·쿨다운 목록/경고의 보이기·잠금·자리·화면 편집을 ui/overlay_host 한곳으로, 게임이 보조 모니터일 때 기본 자리 · 오버레이 공용 관리 부품 2단계 B(12-22) — 버프·디버프 목록의 보이기·잠금·자리·화면 편집을 부품으로(디버프 보스바 게이트 포함), 꺼진 기능 견본 안 뜸 · 미니게임 창은 전투 경고 아래(놀이 창이 떠 있을 때만 순서 맞춤)·탭 추가/제거(12-22) · 오버레이 공용 부품 2단계 D(docs/overlay-host-spec.md 6절, 12-22) — 메모·알람 목록·알바 메모·요리 게이지·사용자 오버레이·FPS 보이기·잠금·자리를 공용 부품으로, 요리 바 저장 자리 버그 · 미니게임 동행 부탁으로 해 보기(제작자 시험, minigame-spec 15-2절, 12-23)"
+      "reason": "탭 → 펫 연결(quest_handler·memory_handler·companion_check) · 제작자 전용 에린 알람·에린 시각 표시·보정(alarm-spec 6절, 12-12) · 에린 알람 모두 공개(12-12) · 붕괴의 파동 쿨다운 알림(제작자 전용, 12-16) — 새로 걸린 순간부터 셈·보정·미리 알림·소리 파일 없으면 조용히·비제작자 탭·탐지 없음 · 쿨다운 알림 12-17 개편 — 디버프 트래커 안(제작자 전용): 항목별 쿨다운 추적·공용 목록/경고 창·0.74.0 설정 옮기기·공용 소리 '쿨다운 알림.mp3'·보스 패턴 알림 탭 없앰 · 파티원 빠짐 알림 12-17(제작자 전용) — 버프 트래커 안: 파티 목록 체크 표시로 줄 찾기·줄마다 버프 아이콘(전장/비바체 한 칸·행진곡)·있던 버프 2회 연속 없으면 가운데 경고·소리 '파티 버프 알림.mp3'(없으면 조용히) · 편의기능 '알바' 탭(알람 뒤, 제작자 전용, 12-18) · 투아림 100%(한 바퀴 한 번)면 도는 쿨다운을 바로 가능으로(12-18) · 편의기능 알람 늘 마지막·이름 알바도우미(12-19) · 알바도우미 모두 공개(12-19) · 수호의 축복(버프) 쿨다운 — 붕괴와 같은 목록·경고 창·초기화(제작자 전용, 12-19) · 트래커 오른쪽 설정 칸만 스크롤('＋ 추가' 늘 보임)·숫자 칸은 클릭한 뒤에만 휠(앱 전체, 12-19 0.75.0 후보 반려) · 화면 편집 모드 2부(제작자 전용, 12-19) — 홈 옆 '화면 편집'·트레이 메뉴, 막·격자·패널로 오버레이 견본 한곳에서 옮기기, 편집 중 판독·알림 멈춤 · 화면 편집 QA 반려(12-19) — 게임 창 없이도 켠 기능 견본 보이기·탭 잠금 버튼 모양 유지·게임 모니터 기본 자리·막 클릭 뒤 견본 앞으로 · 대화·컷신 중 단축바·체력바·도르카 숨기기(letterbox-hide-spec, 12-20 제작자 전용 먼저) · 동행 캐릭터는 그대로·알림만 기본 목소리 — '캐릭터 목소리로 알림' 스위치(alertCharacterVoice, 끄면 sound_path flat·호감도 그대로·voice_alert 안 셈, 12-20) · 대화·컷신 숨기기 폐기(사용자 12-21, 어두운 던전 오판) — 세 탭은 게임 앞 판정만 · 오버레이 정지 단축키(사용자 결정 12-21) — 기본 Ctrl+Alt+P·블랙박스 규칙·변경 창 공용·블랙박스 조합 겹침 거부·게임/앱 앞일 때만 Space와 같은 정지·화면 위 가운데 알약 · 정지 중 동행 캐릭터 보스 값 False(돌아다님, 0.77.0 후보 반려 12-21) · 오버레이 공용 관리 부품 1단계(docs/overlay-host-spec.md, 12-22) — 보스 체력 바·쿨다운 목록/경고의 보이기·잠금·자리·화면 편집을 ui/overlay_host 한곳으로, 게임이 보조 모니터일 때 기본 자리 · 오버레이 공용 관리 부품 2단계 B(12-22) — 버프·디버프 목록의 보이기·잠금·자리·화면 편집을 부품으로(디버프 보스바 게이트 포함), 꺼진 기능 견본 안 뜸 · 미니게임 창은 전투 경고 아래(놀이 창이 떠 있을 때만 순서 맞춤)·탭 추가/제거(12-22) · 오버레이 공용 부품 2단계 D(docs/overlay-host-spec.md 6절, 12-22) — 메모·알람 목록·알바 메모·요리 게이지·사용자 오버레이·FPS 보이기·잠금·자리를 공용 부품으로, 요리 바 저장 자리 버그 · 미니게임 동행 부탁으로 해 보기(제작자 시험, minigame-spec 15-2절, 12-23) · 기쁨 모션(joy) 일곱 명 + 보스 처치·미니게임 완료 때 한 번(12-23)"
     },
     "src/mabinogi_addon/assets/characters/다래/lines.json": {
       "tests": [
@@ -502,17 +506,19 @@
         "tests/test_quests_more.py",
         "tests/test_card_menu.py",
         "tests/test_frame_below.py",
-        "tests/test_affinity_deep.py"
+        "tests/test_affinity_deep.py",
+        "tests/test_joy_1223.py"
       ],
-      "reason": "다래 영상판 장 만들기 — 프릴 잠옷 8개 동작 꼬리 없는 판으로 다시 빌드, 서기→서기 대기 발 띠 잼이 첫·끝 장 2 저장 px 넘게 어긋나면 윗몸 기준 한 오프셋(body_fix — 프릴 기지개 −3, 12-09 QA 반려 수정) · 다래 하얀 오프숄더 영상판(WS_SRC, 깨기 배율 0.987·wake_slide·talk_fix — 12-10) · 오프숄더는 서기에서 나가는 동작 전부 윗몸 기준 오프셋(body_all·BODY_CHECK — 쓰다듬기·비눗방울·양 인형·놀람 첫 장, 12-10 QA 반려 수정) · 쓰다듬기 끝·깨기 끝 머리·윗몸을 서기에(end_scale·end_lift), 엎드려 깨기 첫 장을 자는 장에 겹침(sleepup_slide), 착지 연기 좌우 끝 옅게(smoke_fade), frames.json below(QA 12-10) · 프릴 잠옷 9동작 신발 리본 슬리퍼로 다시 빌드(12-14) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선)"
+      "reason": "다래 영상판 장 만들기 — 프릴 잠옷 8개 동작 꼬리 없는 판으로 다시 빌드, 서기→서기 대기 발 띠 잼이 첫·끝 장 2 저장 px 넘게 어긋나면 윗몸 기준 한 오프셋(body_fix — 프릴 기지개 −3, 12-09 QA 반려 수정) · 다래 하얀 오프숄더 영상판(WS_SRC, 깨기 배율 0.987·wake_slide·talk_fix — 12-10) · 오프숄더는 서기에서 나가는 동작 전부 윗몸 기준 오프셋(body_all·BODY_CHECK — 쓰다듬기·비눗방울·양 인형·놀람 첫 장, 12-10 QA 반려 수정) · 쓰다듬기 끝·깨기 끝 머리·윗몸을 서기에(end_scale·end_lift), 엎드려 깨기 첫 장을 자는 장에 겹침(sleepup_slide), 착지 연기 좌우 끝 옅게(smoke_fade), frames.json below(QA 12-10) · 프릴 잠옷 9동작 신발 리본 슬리퍼로 다시 빌드(12-14) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선) · 기쁨 모션(joy) 일곱 명 + 보스 처치·미니게임 완료 때 한 번(12-23)"
     },
     "scripts/build_berta_video.py": {
       "tests": [
         "tests/test_baby_dash.py",
         "tests/test_berta_video.py",
-        "tests/test_berta_stage_idle.py"
+        "tests/test_berta_stage_idle.py",
+        "tests/test_joy_1223.py"
       ],
-      "reason": "베르타 영상 장 만들기 — 장 범위·용 1.5배·앉기 내림·R13/R17 이음·놓는 규칙 + ♥300 알 없는 판(hdrag·hfly·hpoof)·새끼 용(baby) 세트 + ♥100·♥150 알 단계 세트(build_stage, E5·E6·E12) + 다리 꼬기 cross = R4-가2(12-06) + 변신 P1 연기(키잉·워터마크·가장자리 흐림)·단계별 F2 날갯짓(wing, 같은 크기) — 옛 fly·poof·hfly·hpoof 뺌(12-06) + 연기 = 24장 구름 몸통 키 standH·가운데 발 위 440, 장마다 그림 있는 데만, 장 전체를 창에 담음(below) — 덮기 검사·wingCompact·아래 자름 뺌(12-06 기획) + 앉기·일어나기 장마다 앉은 몸(치마·발) 맨 아래를 바닥으로(sit_floor — 꼬리는 바닥 아래, 사용자 12-06), below = 발 밑으로 나간 모든 장(꼬리·날개) + 용 놓는 자리 = 발(wing_feet·wingFeet, 꼬리·날개 끝은 바닥 아래) + 연기 몸통 standH×0.6·가운데를 네 그림 몸 가운데로 계산(smoke_place), 세트별 below + 쓰다듬기 pet = R10-3 살랑 0~94 짝수(12-06 '원본으로') + 앉아서 알 쓰다듬기 eggpet·eggrise(R18·R18-2, 세 알 판 — 결과·금감·빛샘), 반복 이음 1.5배 넘으면 멈춤, frames.json eggPetLoop(12-06) + 재채기 sneeze = R19_재채기_불꽃 0~94 짝수(손 양옆 불꽃 조각 남음, 12-07) + ♥300 알 없이 앉기 eggpet(R18-0 2판 — 고개 거의 가만히, 반복 66~94, 12-07)·일어나기 eggrise(R18-0-2 2판) — 48~66장 발 뜸을 장마다 바닥으로(rise_floor·alpha_bottom, 12-07) + ♥100 금감 eggpet 반복 49~71 홀수 장 포함(loop_join step 1 — 이음 71→49, 12-07) · 빛샘 세트 키 150 → 200(stages/200, 12-07) + 새끼 용 빠르게 날기 babydash(N4 — 눈 넓이로 N3 배율에 맞춤, 12-08) · R20~R23 대기 클립(whisper·lullaby·knit·babywave, 12-11)"
+      "reason": "베르타 영상 장 만들기 — 장 범위·용 1.5배·앉기 내림·R13/R17 이음·놓는 규칙 + ♥300 알 없는 판(hdrag·hfly·hpoof)·새끼 용(baby) 세트 + ♥100·♥150 알 단계 세트(build_stage, E5·E6·E12) + 다리 꼬기 cross = R4-가2(12-06) + 변신 P1 연기(키잉·워터마크·가장자리 흐림)·단계별 F2 날갯짓(wing, 같은 크기) — 옛 fly·poof·hfly·hpoof 뺌(12-06) + 연기 = 24장 구름 몸통 키 standH·가운데 발 위 440, 장마다 그림 있는 데만, 장 전체를 창에 담음(below) — 덮기 검사·wingCompact·아래 자름 뺌(12-06 기획) + 앉기·일어나기 장마다 앉은 몸(치마·발) 맨 아래를 바닥으로(sit_floor — 꼬리는 바닥 아래, 사용자 12-06), below = 발 밑으로 나간 모든 장(꼬리·날개) + 용 놓는 자리 = 발(wing_feet·wingFeet, 꼬리·날개 끝은 바닥 아래) + 연기 몸통 standH×0.6·가운데를 네 그림 몸 가운데로 계산(smoke_place), 세트별 below + 쓰다듬기 pet = R10-3 살랑 0~94 짝수(12-06 '원본으로') + 앉아서 알 쓰다듬기 eggpet·eggrise(R18·R18-2, 세 알 판 — 결과·금감·빛샘), 반복 이음 1.5배 넘으면 멈춤, frames.json eggPetLoop(12-06) + 재채기 sneeze = R19_재채기_불꽃 0~94 짝수(손 양옆 불꽃 조각 남음, 12-07) + ♥300 알 없이 앉기 eggpet(R18-0 2판 — 고개 거의 가만히, 반복 66~94, 12-07)·일어나기 eggrise(R18-0-2 2판) — 48~66장 발 뜸을 장마다 바닥으로(rise_floor·alpha_bottom, 12-07) + ♥100 금감 eggpet 반복 49~71 홀수 장 포함(loop_join step 1 — 이음 71→49, 12-07) · 빛샘 세트 키 150 → 200(stages/200, 12-07) + 새끼 용 빠르게 날기 babydash(N4 — 눈 넓이로 N3 배율에 맞춤, 12-08) · R20~R23 대기 클립(whisper·lullaby·knit·babywave, 12-11) · 기쁨 모션(joy) 일곱 명 + 보스 처치·미니게임 완료 때 한 번(12-23)"
     },
     "src/mabinogi_addon/character/egg_stages.py": {
       "tests": [
@@ -613,9 +619,10 @@
       "tests": [
         "tests/test_bjorn_video.py",
         "tests/test_bjorn_affinity.py",
-        "tests/test_starline_deep_1215.py"
+        "tests/test_starline_deep_1215.py",
+        "tests/test_joy_1223.py"
       ],
-      "reason": "비요른 영상판 빌드 — 걷기 SUB_LOOPS 18~48·frames.json walkLoop(팔 한 주기, QA 12-07) · B17 경계 살피기·B18 생각 잠기기 대기 클립(watch·think, 12-08) · B14~B16 ♥200 대기 클립(handwarm·holdsneeze·breath, 발 맞춤 없이 한 자리, 12-11)"
+      "reason": "비요른 영상판 빌드 — 걷기 SUB_LOOPS 18~48·frames.json walkLoop(팔 한 주기, QA 12-07) · B17 경계 살피기·B18 생각 잠기기 대기 클립(watch·think, 12-08) · B14~B16 ♥200 대기 클립(handwarm·holdsneeze·breath, 발 맞춤 없이 한 자리, 12-11) · 기쁨 모션(joy) 일곱 명 + 보스 처치·미니게임 완료 때 한 번(12-23)"
     },
     "src/mabinogi_addon/assets/characters/비요른/frames.json": {
       "tests": [
@@ -650,18 +657,20 @@
         "tests/test_affinity_motions.py",
         "tests/test_motion_preview.py",
         "tests/test_starline_video.py",
-        "tests/test_starline_deep_1215.py"
+        "tests/test_starline_deep_1215.py",
+        "tests/test_joy_1223.py"
       ],
-      "reason": "제작자 '모션 보기' 목록(무리·이름·알 동작, 12-10) · 새 대기 동작 이름 7개(12-11) · rift 이름(12-11)"
+      "reason": "제작자 '모션 보기' 목록(무리·이름·알 동작, 12-10) · 새 대기 동작 이름 7개(12-11) · rift 이름(12-11) · 기쁨 모션(joy) 일곱 명 + 보스 처치·미니게임 완료 때 한 번(12-23)"
     },
     "scripts/build_ciel_video.py": {
       "tests": [
         "tests/test_ciel_video.py",
         "tests/test_quests_more.py",
         "tests/test_card_menu.py",
-        "tests/test_frame_below.py"
+        "tests/test_frame_below.py",
+        "tests/test_joy_1223.py"
       ],
-      "reason": "시엘 니트 머플러 영상판(KNIT_SRC, 기획 12-10 C37~C51) — 흰 후드 코트와 같은 틀·장 쓰임, 말하기 기본 규칙 그대로(0번 몸·12·5번 입), ♥150 퀘스트 열림 · frames.json below(add_below — 끌기·착지 발 창 아래 잘림, QA 12-10)"
+      "reason": "시엘 니트 머플러 영상판(KNIT_SRC, 기획 12-10 C37~C51) — 흰 후드 코트와 같은 틀·장 쓰임, 말하기 기본 규칙 그대로(0번 몸·12·5번 입), ♥150 퀘스트 열림 · frames.json below(add_below — 끌기·착지 발 창 아래 잘림, QA 12-10) · 기쁨 모션(joy) 일곱 명 + 보스 처치·미니게임 완료 때 한 번(12-23)"
     },
     "scripts/build_aria_video.py": {
       "tests": [
@@ -677,18 +686,20 @@
         "tests/test_ian_video.py",
         "tests/test_quests_more.py",
         "tests/test_frame_below.py",
-        "tests/test_affinity_deep.py"
+        "tests/test_affinity_deep.py",
+        "tests/test_joy_1223.py"
       ],
-      "reason": "이안 길드 고위 정복 영상판(GUILD_SRC, 말하기 m1 16·m2 18·말 끝 24·25 — TALK_OVERRIDE가 TALK_PICK도, 12-10) · 길드 착지 끝 6장을 서기 첫 장으로 바꿈·착지 오프셋 윗몸 기준(LAND_STAND·land_fix — 섞지 않고 서기 첫 장 그대로, 12-10 QA 반려 수정) · frames.json below(add_below — 끌기·착지 발 창 아래 잘림, QA 12-10) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선)"
+      "reason": "이안 길드 고위 정복 영상판(GUILD_SRC, 말하기 m1 16·m2 18·말 끝 24·25 — TALK_OVERRIDE가 TALK_PICK도, 12-10) · 길드 착지 끝 6장을 서기 첫 장으로 바꿈·착지 오프셋 윗몸 기준(LAND_STAND·land_fix — 섞지 않고 서기 첫 장 그대로, 12-10 QA 반려 수정) · frames.json below(add_below — 끌기·착지 발 창 아래 잘림, QA 12-10) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선) · 기쁨 모션(joy) 일곱 명 + 보스 처치·미니게임 완료 때 한 번(12-23)"
     },
     "scripts/build_lena_video.py": {
       "tests": [
         "tests/test_lena_video.py",
         "tests/test_quests_more.py",
         "tests/test_frame_below.py",
-        "tests/test_affinity_deep.py"
+        "tests/test_affinity_deep.py",
+        "tests/test_joy_1223.py"
       ],
-      "reason": "레나 빨간 원피스 영상판(RED_SRC, 말하기 몸 6번 — TALK_OVERRIDE body, 굽 밑창 틀 +4 그대로, 12-10) · 마법서 펼치기 끝 → 덮기 처음 이음 머리 크기 맞춤 — 덮기 처음 10장 장별 drawScale(머리 폭·위 30% 실루엣 기하 평균, 1초에 걸쳐 1로, 세 옷, QA 12-10) · frames.json below(add_below — 끌기·착지 발 창 아래 잘림, QA 12-10) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선)"
+      "reason": "레나 빨간 원피스 영상판(RED_SRC, 말하기 몸 6번 — TALK_OVERRIDE body, 굽 밑창 틀 +4 그대로, 12-10) · 마법서 펼치기 끝 → 덮기 처음 이음 머리 크기 맞춤 — 덮기 처음 10장 장별 drawScale(머리 폭·위 30% 실루엣 기하 평균, 1초에 걸쳐 1로, 세 옷, QA 12-10) · frames.json below(add_below — 끌기·착지 발 창 아래 잘림, QA 12-10) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선) · 기쁨 모션(joy) 일곱 명 + 보스 처치·미니게임 완료 때 한 번(12-23)"
     },
     "scripts/frame_below.py": {
       "tests": [
@@ -708,9 +719,10 @@
       "tests": [
         "tests/test_frame_below.py",
         "tests/test_starline_video.py",
-        "tests/test_starline_deep_1215.py"
+        "tests/test_starline_deep_1215.py",
+        "tests/test_joy_1223.py"
       ],
-      "reason": "frames.json below(add_below — 착지 발 창 아래 잘림, QA 12-10) · 차원 균열 장난 rift(S4, 12-11) 30장·anchors"
+      "reason": "frames.json below(add_below — 착지 발 창 아래 잘림, QA 12-10) · 차원 균열 장난 rift(S4, 12-11) 30장·anchors · 기쁨 모션(joy) 일곱 명 + 보스 처치·미니게임 완료 때 한 번(12-23)"
     },
     "src/mabinogi_addon/alarm.py": {
       "tests": [
@@ -1367,9 +1379,10 @@
       "tests": [
         "tests/test_party_buff_alert.py",
         "tests/test_debuff_cooldown.py",
-        "tests/test_buff_cooldown.py"
+        "tests/test_buff_cooldown.py",
+        "tests/test_joy_1223.py"
       ],
-      "reason": "보스 사라짐 공용 규칙(12-21) — 바 없음 45초·죽은 보스(HP 3% 이하) 5초면 던전 끝: 쿨다운 추적·파티원 빠짐 알림이 같이 씀"
+      "reason": "보스 사라짐 공용 규칙(12-21) — 바 없음 45초·죽은 보스(HP 3% 이하) 5초면 던전 끝: 쿨다운 추적·파티원 빠짐 알림이 같이 씀 · 기쁨 모션(joy) 일곱 명 + 보스 처치·미니게임 완료 때 한 번(12-23)"
     },
     "src/mabinogi_addon/tracker/onset.py": {
       "tests": [
@@ -1481,9 +1494,11 @@
     },
     "src/mabinogi_addon/ui/companion_joy.py": {
       "tests": [
-        "tests/test_minigame_window.py"
+        "tests/test_minigame_window.py",
+        "tests/test_joy_1223.py",
+        "tests/test_minigame_request.py"
       ],
-      "reason": "미니게임(제작자 전용, 12-22) — 게임 위 창·판 그리기·탭·완료 동행"
+      "reason": "미니게임(제작자 전용, 12-22) — 게임 위 창·판 그리기·탭·완료 동행 · 기쁨 모션(joy) 일곱 명 + 보스 처치·미니게임 완료 때 한 번(12-23)"
     },
     "src/mabinogi_addon/ui/game_notice.py": {
       "tests": [

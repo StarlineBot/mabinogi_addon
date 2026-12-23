@@ -27,7 +27,7 @@ def _image(path):
 EXPECTED = {   # 동작 → 원본 장 번호(기획 12-07 — B8 90장·B12 91장 판, B13 떨어지기 한 장 + 착지 16~68; 12-08 대기 B17·B18)
     **{p: range(0, 96, 2) for p in ("stand", "walk", "cross", "drag", "crouch", "rise", "pet", "petwarm", "alert",
                                     "watch", "think", "handwarm", "holdsneeze", "breath", "neck", "ahem")},   # 12-15 B61·B62
-    "surprise": range(0, 90, 2), "stretch": range(0, 91, 2), "fall": (8,), "land": range(16, 69, 2),
+    "joy": range(0, 72, 2), "surprise": range(0, 90, 2), "stretch": range(0, 91, 2), "fall": (8,), "land": range(16, 69, 2),
 }
 TALK = {"base", "blink", "m1", "m2", "mid", "emph", "emph2", "end1", "end2"}
 

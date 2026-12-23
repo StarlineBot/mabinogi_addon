@@ -56,7 +56,7 @@ jobs:
     needs: request
     if: github.ref == 'refs/heads/main' && inputs.mode != 'publish-existing'
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 32
     env:
       APP_VERSION: ${{ needs.request.outputs.version }}
       OPENCV_FOR_THREADS_NUM: '1'
@@ -120,7 +120,7 @@ jobs:
           uv run --frozen python -m scripts.release_candidate preflight --sha "$GITHUB_SHA" --version "$APP_VERSION"
       - name: Release feature checks
         id: unit
-        timeout-minutes: 14
+        timeout-minutes: 20
         run: |
           set -Eeuo pipefail
           setsid .venv/bin/python -u -m scripts.ci_resources &

@@ -22,12 +22,14 @@ from ..character import motions, quests, roster
 from ..character.affinity import Affinity, Rules
 from ..character.brain import STANDING, Brain, Floor, profile_for
 from ..character.lines import BUFF_SLOT, MAX_CHARS, Line, Lines, Picker, read
+from ..tracker.boss_gone import BossKill
 
 _log = logging.getLogger(__name__)
 LONG_AWAY_DAYS = 3
 # 게임 상황 대사(기획 12-02 — docs/pet-game-awareness-spec.md 5절)
 ERINN_GAP = 2 * 3600          # 에린 낮밤 대사: 같은 상황은 현실 2시간에 한 번까지(에린 하루 = 현실 36분이라 자주 옴)
 ERINN_CHECK_MS = 1000         # 에린 시각 확인 주기
+BOSS_CHECK_MS = 500           # 보스 처치(기쁨 모션) 확인 주기
 COOKING_GAP = 10 * 60         # 요리 대사: 요리창이 연달아 열려도 현실 10분에 한 번까지(기획 12-03 7절)
 LOW_SITUATIONS = ("low_hp", "low_mp", "low_sta")   # 체력바 경고 알림 id = 말풍선 상황
 DOZE_PET_GAP = 60.0           # 졸 때 쓰다듬기(다래 50 퀘스트 칸)는 1분에 한 번만 셈
@@ -104,6 +106,11 @@ class CharacterController(QObject):
         self._erinn_timer = QTimer(self)
         self._erinn_timer.setInterval(ERINN_CHECK_MS)
         self._erinn_timer.timeout.connect(self.check_erinn)
+        self._boss_life = lambda: (None, None)   # (보스바 보임, 확정 HP) — 메인 창이 연결(set_boss_life_source)
+        self._boss_kill = BossKill()
+        self._boss_timer = QTimer(self)
+        self._boss_timer.setInterval(BOSS_CHECK_MS)
+        self._boss_timer.timeout.connect(self.check_boss_kill)
         from .notifier import on_play
         on_play(self._on_sound)
 
@@ -123,6 +130,7 @@ class CharacterController(QObject):
     def start(self, now: datetime.datetime | None = None) -> None:
         self._started = True
         self._erinn_timer.start()
+        self._boss_timer.start()
         if not self.enabled:
             return
         now = now or datetime.datetime.now()
@@ -218,6 +226,7 @@ class CharacterController(QObject):
         if self.enabled and self._started:
             self._save_affinity()  # 구석 분 누적(10분마다 저장) 나머지
         self._erinn_timer.stop()
+        self._boss_timer.stop()
         from .notifier import off_play
         off_play(self._on_sound)
         self.voice.stop()
@@ -343,7 +352,10 @@ class CharacterController(QObject):
 
         def show() -> None:
             self.voice.stop()
-            if joy and joy_state(self.window.brain.profile) != "stand":
+            state = joy_state(self.window.brain.profile, self.window.frames) if joy else "stand"
+            if state == "joy":
+                self.window.brain.play_joy(state, self._clock(), cut_talk=True)
+            elif state != "stand":
                 self.window.hold_talk(joy)
 
         self.window.say(line, buttons=buttons, on_show=show)
@@ -449,6 +461,26 @@ class CharacterController(QObject):
         """보스 체력바 신호(기획 12-02 — docs/pet-game-awareness-spec.md 2절): fn() → True 보임·False 없음·None 모름(영역 없음·감지 꺼짐).
         게임 중 보스가 없으면 펫이 돌아다니고, 보이면 구석, 모르면 예전처럼 늘 구석."""
         self._boss_source = fn
+
+    def set_boss_life_source(self, fn) -> None:
+        """보스 처치 판단용(기획 12-23): fn() → (보임 True·없음 False·모름 None, 확정 HP%)."""
+        self._boss_life = fn
+
+    def check_boss_kill(self) -> None:
+        """보스를 잡으면 동행이 기쁨 모션 한 번(말풍선·소리·호감도 없음) — 판정은 공용 tracker/boss_gone, 때는 Brain.celebrate."""
+        if self.window is None or not self.enabled:
+            self._boss_kill = BossKill()   # 동행을 꺼 둔 동안의 전투는 세지 않음
+            return
+        present, hp = self._boss_life()
+        now, brain = self._clock(), self.window.brain
+        killed = self._boss_kill.step(present, hp, now)
+        if present:
+            brain.celebrate(None, now)   # 기다리는 사이 보스가 다시 나타남
+        elif killed:
+            from .companion_joy import joy_state
+            state = joy_state(brain.profile, self.window.frames)
+            if state != "stand":
+                brain.celebrate(state, now)
 
     def wants_boss_presence(self) -> bool:
         """펫이 떠 있는 동안 보스 탭이 존재 판정을 돌려야 함(게임 중 돌아다닐지 정하려고)."""

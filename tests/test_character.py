@@ -2288,7 +2288,8 @@ def test_wearing_vest_tie_swaps_pet_frames(app):
 
     vest = pet_window.load_frames("이안", outfit="vest_tie")
     base = pet_window.load_frames("이안")
-    assert set(vest) == set(base) and vest["stand_0"].size() == base["stand_0"].size()
+    from outfit_frames import expected
+    assert set(vest) == expected(base, VEST) and vest["stand_0"].size() == base["stand_0"].size()
     assert vest._paths["stand_0"] == VEST / "stand_0.webp"
 
 

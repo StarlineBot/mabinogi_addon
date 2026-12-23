@@ -174,10 +174,11 @@ def test_video_outfit_has_every_base_frame(outfit):
     lab = root / "outfits" / outfit
     assert pw.video_outfit("레나", outfit) and not pw.dressed("레나", outfit)
     # ♥100·125·150 모션(12-14 기본·연구실, 12-17 빨간 원피스)도 두 옷 모두 기본과 같은 장
-    assert {p.stem for p in lab.glob("*.webp")} == {p.stem for p in root.glob("*.webp")}
+    from outfit_frames import expected
+    assert {p.stem for p in lab.glob("*.webp")} == expected((p.stem for p in root.glob("*.webp")), lab)
     assert sorted(p.name for p in lab.glob("*.png")) == ["card.png"]
     frames = pw.load_frames("레나", outfit=outfit)
-    assert isinstance(frames, pw.LazyFrames) and set(frames) == _used()
+    assert isinstance(frames, pw.LazyFrames) and set(frames) == expected(_used(), lab)
     assert all(frames._paths[n].parent == lab for n in frames._paths)
     assert br.profile_for("레나", pw.dressed("레나", outfit)) is LB
 
@@ -194,7 +195,7 @@ def test_lab_talk_picks_and_hair_color():
     assert e._talk_table(e.SRC) == (e.TALK_MOUTH, e.TALK_PICK)   # 기본 옷은 그대로
     read = lambda n: cv2.imdecode(np.fromfile(str(e.LAB_OUT / f"{n}.webp"), np.uint8), cv2.IMREAD_UNCHANGED)   # noqa: E731
     stand = read("stand_0")
-    for name in [f"{k}_{v[1][0]}" for k, v in e.FOLDERS.items()] + ["talk_base_0", "motion_grimoire_0"]:
+    for name in [f"{k}_{v[1][0]}" for k, v in e.FOLDERS.items() if (e.LAB_SRC / v[0]).is_dir()] + ["talk_base_0", "motion_grimoire_0"]:
         hair = report({name: read(name)}, stand, PARTS["레나"])[name][0]
         assert hair is None or hair < 3, (name, hair)
 

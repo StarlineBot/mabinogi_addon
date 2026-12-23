@@ -50,6 +50,8 @@ ANCHORS["rift"] = (-2, 55)
 # → 저장 px (2, 0)·(27, 0)(첫·끝 장 같음, 알파 겹침도 같은 자리)
 ANCHORS["motion_hand_magic"] = (2, 0)
 ANCHORS["motion_carrot"] = (27, 0)
+# 기쁨(기획 12-23 S61 — 미니게임 완료·보스 처치 때 한 번, 30장, 대기 무작위 아님·laugh와 따로): 틀 335×535, 발이 틀 바닥 8px 위 → (1, 8)
+ANCHORS["joy"] = (1, 8)
 # 앱 이름 앞부분 → (소스 폴더, 쓸 장 번호)
 FOLDERS = {
     "flame": ("1_대기불꽃", range(30)),
@@ -70,6 +72,7 @@ FOLDERS = {
     "tidy2": ("7_소매팔찌", range(30)),   # 옷매무새 — 소매·팔찌 정리(대기, 기획 12-08)
     "motion_hand_magic": ("S59_한손마법", range(30)),   # ♥100 한 손 마법(효과 셋은 따로 — scripts/build_magic_effect, 캐릭터 뒤)
     "motion_carrot": ("S60_당근", range(30)),           # ♥125 당근(이벤트로 열림)
+    "joy": ("S61_기쁨", range(30)),
 }
 TALK = "12_말하기"
 TALK_PICK = {"mid": 4, "emph": 15, "emph2": 16, "end1": 25, "end2": 27}

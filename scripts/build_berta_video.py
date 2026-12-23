@@ -67,6 +67,7 @@ CLIPS = {
     "knit": ("R22_뜨개질", EVEN),               # ♥200 뒤
     "babywave": ("R23_새끼용_손내밀기", EVEN),   # ♥300 뒤(부화) — 오른쪽 위 올려다보며 손 흔듦(24~60장), 앱 새끼 용이 그 자리로.
     #                                              결과.mp4 = Flow가 넣은 날벌레를 지운 판(결과_원본.mp4 아님)
+    "joy": ("R31_기쁨_박수", EVEN),        # 기쁨(기획 12-23 — 미니게임 완료·보스 처치 때 한 번, 00·끝 = 서기, 대기 무작위 아님). 결과.mp4 = 인물 크기 맞춘 판(결과_원본.mp4 아님)
     "pet": ("R10-3_쓰다듬기_살랑", EVEN),  # 고개 살랑·눈 감음, 빛방울 없음(사용자 12-06 '쓰다듬기는 원본으로' — 시작·끝 = 서 있기)
     "drag": ("R12_끌기_3판", EVEN),        # 0~44 알이 떠서 품으로·몸이 떠오름 → 46~94 왕복
     "crouch": ("R14_구석앉기_2판", EVEN),  # 0~46 앉기, 48~94 앉아 있기 왕복
@@ -409,10 +410,8 @@ def build(out=None) -> dict:
     made: dict[str, np.ndarray] = {}
     anchors: dict[str, tuple[int, int]] = {}
     boxes: dict[str, tuple] = {}
-    keyed: dict[str, list[np.ndarray]] = {}
     for prefix, (folder, indices) in CLIPS.items():
         frames = [key(f) for f in read_video(folder)]
-        keyed[prefix] = frames
         box = union([frames[i] for i in indices])
         boxes[prefix] = box
         for i in indices:
@@ -533,10 +532,8 @@ def build_hatched(base=None) -> dict:
     made: dict[str, np.ndarray] = {}
     anchors: dict[str, tuple[int, int]] = {}
     boxes: dict[str, tuple] = {}
-    keyed: dict[str, list[np.ndarray]] = {}
     for prefix, (folder, indices) in HATCHED.items():
         frames = [key(f) for f in read_video(folder)]
-        keyed[prefix] = frames
         boxes[prefix] = union([frames[i] for i in indices])
         for i in indices:
             made[f"{prefix}_{i}"] = crop(frames[i], boxes[prefix], K)
