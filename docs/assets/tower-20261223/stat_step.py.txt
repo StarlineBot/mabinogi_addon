@@ -1,0 +1,19 @@
+# 10단위 보정(기획 12-23): 능력치마다 보정값 = 능력치 × (1 + 10단위 × b) — 봇 듀얼 물공·마공 식과 같은 모양(듀얼은 b=10%)
+C={'레나':(10,38,17,20,15),'Starline':(8,34,18,17,23),'아리아':(12,30,15,25,18),'다래':(10,32,10,30,18),'이안':(27,16,20,23,14),'시엘':(30,10,32,16,12),'베르타':(28,25,10,27,10),'비요른':(27,9,16,31,17)}
+N='힘 지능 민첩 체력 행운'.split()
+e=lambda x,b:x*(1+int(x//10)*b)
+def power(s,b):
+    a,i,g,v,l=[e(x,b) for x in s]; hp=100+4*v+2*a; cr=(l+.5*g)/(l+.5*g+60); dg=(g+.5*l)/(g+.5*l+150)
+    take=(100/(100+v+.5*a)+100/(100+i+.5*v))/2*(1-dg); return (10+max(a,i))*(1+cr/2)*hp/take
+for b in(0,.05,.1):
+    P={n:power(s,b) for n,s in C.items()}; m=sum(P.values())/8
+    print(f'보정 {b*100:.0f}%:',' '.join(f'{n}{100*p/m:.0f}' for n,p in P.items()))
+    for n in('레나','비요른'):
+        s=C[n]; r=[]
+        for k in range(5): t=list(s);t[k]+=20; r.append(f'{N[k]}몰아 ×{power(t,b)/P[n]:.2f}')
+        t=[x+4 for x in s]; r.append(f'고르게 ×{power(t,b)/P[n]:.2f}'); mm=(1,3) if n=='레나' else (0,3); t=list(s)
+        for k in mm:t[k]+=10
+        r.append(f'주력+체력 반반 ×{power(t,b)/P[n]:.2f}'); print('   ',n,'20점:',' '.join(r))
+for x in(9,10,19,20,29,30,40,50): print(x,'→',round(e(x,.1),1),end=' | ')
+print(); 
+for n,l in(('레나',15),('Starline',23),('시엘',12)): print(n,'크게 회복',[f'{min(60,e(x,.1)):.0f}%' for x in(l,l+10,l+20)],'10층 평균',[round(9*min(60,e(x,.1))/100,1) for x in(l,l+10,l+20)])
