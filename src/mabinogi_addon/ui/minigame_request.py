@@ -12,7 +12,6 @@ from PySide6.QtGui import QGuiApplication
 from ..character.lines import Line
 from ..minigame.requests import SAYS
 
-BUTTONS = (("help", "도와줄게", True), ("later", "나중에", False), ("skip", "건너뛰기", False))
 JOY_SECONDS = 3.0   # 고마워 — 기쁨 그림이 있는 동행은 이만큼 웃음
 
 
@@ -67,7 +66,9 @@ class MinigameRequest(QObject):
     def click(self) -> None:
         window = self.companion.window
         if self.state == "mark" and window is not None and not window.asking():
-            self.companion.request_say(Line(SAYS[self._who].ask[self.game]), BUTTONS)
+            says = SAYS[self._who]
+            self.companion.request_say(Line(says.ask[self.game]),
+                                       (("help", says.help, True), ("later", "나중에", False), ("skip", "건너뛰기", False)))
 
     def answer(self, key: str) -> None:
         window = self.companion.window

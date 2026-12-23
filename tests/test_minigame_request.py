@@ -74,6 +74,7 @@ def test_every_companion_has_lines():
         if c.has_pet and not c.coming_soon:
             says = SAYS[roster.folder(c)]
             assert set(says.ask) == set(GAMES) and says.later and says.thanks and says.closed
+            assert says.help == ("해 볼게" if c.name == "Starline" else "도와줄게")
 
 
 def test_mark_then_bubble_with_three_buttons(trial):
