@@ -36,10 +36,11 @@ SCAN_SEC = 2.0  # 못 찾았을 때 다시 찾는 간격(1회 ≈10ms, 2560×144
 # 빠짐 확정 진단(QA 12-21 — '빠진 상태가 아닌데 빠짐'을 실측으로 가리려고): app.log 한 줄 + 파티 목록 원본 PNG
 # (확정 순간·그 칸이 마지막으로 보인 판독) logs/party-drop/에 최근 DROP_KEEP번만. 버프 사라짐 진단(buff-gone)과 같은 방식.
 DROP_KEEP = 10
-DROP_HISTORY = 14  # 로그에 남길 직전 판독 수(그 칸 아이콘 최고 점수) — 3.5초: 깜빡임 확정(3초)보다 길어 마지막 '있음'까지 보임
+DROP_HISTORY = 14  # 로그에 남길 직전 판독 수(그 칸 아이콘 최고 점수, 기준 미만이면 /남은 픽셀 비율) — 3.5초: 깜빡임 확정(3초)보다 길어 마지막 '있음'까지 보임
 _diag_log = logging.getLogger("mabinogi_addon.party_drop")
 GUIDE = ("└ 파티 목록에서 있던 버프가 사라지면 그 줄에 빨간 테두리와 '행진곡 빠짐!'을 띄워요(다시 받을 때까지).\n"
-         "   전장의 서곡과 비바체는 둘 중 하나만 있어도 받은 것으로 봐요. 보스 체력바가 보일 때만 알려요.")
+         "   전장의 서곡과 비바체는 둘 중 하나만 있어도 받은 것으로 봐요. 보스 체력바가 보일 때만 알려요.\n"
+         "   파티창이 양쪽으로 나뉘는 던전에서는 알리지 않아요.")
 
 
 def read_section() -> dict:
@@ -73,6 +74,8 @@ class PartyBuffAlert(QObject):
         self._screen_fn = None  # 테스트: (fx, fy) → (게임 창 왼쪽 위 그림, left, top)
         self._region = None  # 찾은 파티 목록 자리(물리 좌표 x, y, w, h) — 저장하지 않음
         self._found_rows = 0
+        self._split = False  # 지금 두 열(양쪽으로 나뉜) 파티창 — 알리지 않음(사용자 12-23)
+        self._split_region = False  # _region이 두 열 파티창 자리(기본 파티창 줄이 다 안 들어감)
         self._rows = None  # 마지막 판독 줄 자리(영역 안) — 빠짐 표시 자리
         self._last_scan = float("-inf")
         self._icons: dict = {}
@@ -80,7 +83,7 @@ class PartyBuffAlert(QObject):
         self._status = None
         self.watch = PartyWatch()
         self.drop_png_dir = None  # 테스트: 진단 PNG 폴더(없으면 logs/party-drop)
-        self._scores = deque(maxlen=DROP_HISTORY)  # 직전 판독의 줄마다 버프별 점수
+        self._scores = deque(maxlen=DROP_HISTORY)  # 직전 판독의 줄마다 버프별 판독(점수·남은 픽셀)
         self._present_frames: dict = {}  # (줄 index, 칸 key) → 그 칸이 마지막으로 보인 판독 그림
         self._gate_note = "보스바 판정 전"
         section = read_section()
@@ -203,6 +206,8 @@ class PartyBuffAlert(QObject):
                       "— 게임 화면 왼쪽 위에서 알아서 찾아요</span>", color("ok"))
         elif self._region is not None and not self._boss_open:
             status = ("○ 보스 체력바 기다림", color("muted"))
+        elif self._split:
+            status = ("○ 양쪽으로 나뉜 파티창에서는 알리지 않아요", color("muted"))
         else:
             status = ("○ 파티 목록 안 보임", color("muted"))
         if status != self._status:
@@ -234,6 +239,7 @@ class PartyBuffAlert(QObject):
         (x, y, w, h), rows = found
         region = (int(x + ox), int(y + oy), int(w), int(h))
         self._found_rows = len(rows.ys)
+        self._split = self._split_region = rows.split_xs is not None
         if region != self._region:
             self._region = region
             self._close_source()
@@ -332,6 +338,7 @@ class PartyBuffAlert(QObject):
         self._forget_frames()
         self._col_x = None
         self._region = None
+        self._split = self._split_region = False
         self._stop_audio()
         self._close_source()
         self._rows = None
@@ -350,15 +357,23 @@ class PartyBuffAlert(QObject):
         if rows is None and now - self._last_full >= FULL_SCAN_SEC:
             self._last_full = now
             rows = detect.find_rows(frame)
+        self._split = rows is not None and rows.split_xs is not None
+        if self._split or (rows is not None and self._split_region):
+            # 두 열이면 버프를 읽지 않고 기억·표시를 비움. 두 열 자리에서 기본 파티창이 보이면 줄이 잘릴 수 있어 자리부터 다시 찾음.
+            self._col_x = rows.x
+            self._rows = None
+            self._forget_frames()
+            self.watch.reset()
+            return []
         if rows is None:  # 체크 열은 기억(목록이 같은 자리에 다시 뜸) — 옮겨졌으면 다음 전체 훑기가 찾음
             self._rows = None
             self._forget_frames()
             return self.watch.observe(None, now)
         self._col_x = rows.x
         self._rows = rows
-        # 점수 한 번으로 판독·진단 둘 다(read_buffs와 같은 계산 — 기준 ICON_THRESHOLD 이상이면 있음)
-        scores = detect.best_scores(frame, rows, self._icons)
-        found = [frozenset(bid for bid, value in row.items() if value >= detect.ICON_THRESHOLD) for row in scores]
+        # 한 번 재서 판독·진단 둘 다(read_buffs와 같은 판정)
+        scores = detect.read_rows(frame, rows, self._icons)
+        found = [frozenset(bid for bid, reading in row.items() if reading.present) for row in scores]
         count = self.watch.rows
         drops = self.watch.observe(found, now)
         if self.watch.rows != count:
@@ -391,15 +406,16 @@ class PartyBuffAlert(QObject):
             for _, scores in self._scores:
                 row = scores[drop.row - 1] if drop.row - 1 < len(scores) else {}
                 values = [row[bid] for bid in drop.slot.buffs if bid in row]
-                history.append(f"{max(values):.2f}" if values else "-")
+                best = max(values, key=lambda r: (r.present, r.kept or 0.0, r.score), default=None)
+                history.append("-" if best is None else f"{best.score:.2f}" + ("" if best.kept is None else f"/{best.kept:.2f}"))
             seen = self.watch._seen.get(key)
             since = "없음" if seen is None else f"{now - seen:.2f}초"
             pngs = self._save_drop_pngs(drop, frame, self._present_frames.pop(key, None))
             _diag_log.info(
-                "[파티 빠짐] %d번 %s(%s): 마지막으로 보인 뒤 %s · 직전 %d판독 최고 점수 [%s] (기준 %.2f) · %s · "
+                "[파티 빠짐] %d번 %s(%s): 마지막으로 보인 뒤 %s · 직전 %d판독 최고 점수 [%s] (기준 %.2f, 점수/남은 픽셀 %.2f) · %s · "
                 "줄 %d개 · 영역 %s · PNG=%s",
                 drop.row, drop.slot.label, "/".join(sorted(drop.slot.buffs)), since, len(history),
-                " ".join(history), detect.ICON_THRESHOLD, self._gate_note, self.watch.rows, self._region,
+                " ".join(history), detect.ICON_THRESHOLD, detect.KEPT_THRESHOLD, self._gate_note, self.watch.rows, self._region,
                 ", ".join(pngs) or "없음")
 
     def _drop_dir(self):
@@ -503,7 +519,7 @@ class PartyBuffAlert(QObject):
         region = self._region
         drops = self.read(frame)
         self._show_marks(region)
-        if self.watch.rows == 0 or self.watch.rows != self._found_rows:
+        if not self._split and (self.watch.rows == 0 or self.watch.rows != self._found_rows):
             self._scan()  # 목록이 사라졌거나 줄 수가 바뀜 → 다시 찾기(찾았을 때만 자리 바꿈, 간격 SCAN_SEC)
         self._show_status()
         if drops and wants_sound(drops):  # 소리는 빠지는 순간 한 번(표시는 다시 받을 때까지 그대로)
@@ -520,8 +536,8 @@ class PartyBuffAlert(QObject):
             if row > len(rows.ys):
                 continue
             box = detect.mark_box(rows, row)
-            marks.append((box, detect.mark_pill_x(rows, box), mark_text(slots, detect.mark_place(rows, row))))
-        self._marks.set_marks(region, marks, split=rows.split_xs is not None)
+            marks.append((box, detect.mark_pill_x(box), mark_text(slots)))
+        self._marks.set_marks(region, marks)
 
     def set_paused(self, paused):
         if paused:

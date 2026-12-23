@@ -91,6 +91,7 @@ class PartyWatch:
         self._seen: dict[tuple[int, str], float] = {}  # 마지막으로 보인 시각
         self._missing: set[tuple[int, str]] = set()  # 지금 없는 중
         self._returned: dict[tuple[int, str], float] = {}  # 마지막 '없음 → 다시 있음' 시각(깜빡임)
+        self._dropped: dict[tuple[int, str], float] = {}  # 빠짐을 확정한 시각(곧바로 다시 보이면 잘못 확정한 것)
         self._marked: dict[tuple[int, str], Slot] = {}  # 빠짐 표시 중(다시 받거나 줄이 바뀔 때까지, 1-3 제자리 표시)
         self._clock = 0.0
         self._last_read: float | None = None
@@ -106,6 +107,7 @@ class PartyWatch:
         self._seen.clear()
         self._missing.clear()
         self._returned.clear()
+        self._dropped.clear()
         self._marked.clear()
 
     def marks(self) -> dict[int, list[Slot]]:
@@ -130,7 +132,7 @@ class PartyWatch:
         gap = 0.0 if self._last_read is None else now - self._last_read - READ_SEC
         self._last_read = now
         if gap > READ_SEC:
-            for table in (self._seen, self._returned):
+            for table in (self._seen, self._returned, self._dropped):
                 for key in table:
                     table[key] += gap
         if not rows:
@@ -146,6 +148,8 @@ class PartyWatch:
                 if present_ids & slot.buffs:
                     if key in self._missing and self._had.get(key):
                         self._returned[key] = now  # 없다가 다시 보임 = 깜빡임
+                    elif now - self._dropped.pop(key, float("-inf")) <= BLINK_WINDOW_SEC:
+                        self._returned[key] = now  # 확정하자마자 다시 보임 = 잘못 확정한 것 → 다음엔 BLINK_MISS_SEC(12-23)
                     self._missing.discard(key)
                     self._marked.pop(key, None)  # 다시 받음 → 표시 지움
                     self._had[key] = True
@@ -160,6 +164,7 @@ class PartyWatch:
                         self._had[key] = False
                         self._missing.discard(key)
                         self._returned.pop(key, None)
+                        self._dropped[key] = now
         return drops
 
 def warning_text(drops: list[Drop]) -> str:
@@ -174,10 +179,9 @@ def warning_text(drops: list[Drop]) -> str:
     return " / ".join(parts)
 
 
-def mark_text(slots: list[Slot], place: str = "") -> str:
-    """파티창 그 줄 알약 글자 — '행진곡 빠짐!', 칸 여럿이면 '행진곡/전장/비바체 빠짐!'(1-3).
-    두 열이면 자리(detect.mark_place)를 앞에 — '왼쪽 1번 행진곡 빠짐!'."""
-    return (f"{place} " if place else "") + "/".join(slot.label for slot in slots) + " 빠짐!"
+def mark_text(slots: list[Slot]) -> str:
+    """파티창 그 줄 알약 글자 — '행진곡 빠짐!', 칸 여럿이면 '행진곡/전장/비바체 빠짐!'(1-3)."""
+    return "/".join(slot.label for slot in slots) + " 빠짐!"
 
 
 def wants_sound(drops: list[Drop]) -> bool:

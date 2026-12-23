@@ -10,7 +10,7 @@ from test_navigation import window
 from mabinogi_addon import catalog, config, feature_access, image_io
 from mabinogi_addon.detect import party_buffs as pb
 from mabinogi_addon.tracker.party_buffs import (
-    BLINK_MISS_SEC, READ_SEC, STEADY_MISS_SEC,
+    BLINK_MISS_SEC, BLINK_WINDOW_SEC, READ_SEC, STEADY_MISS_SEC,
     MARCH,
     OVERTURE,
     PAIR_LABEL,
@@ -165,8 +165,10 @@ def test_reacquire_then_drop_again_alerts_again():
     w = watch()
     w.observe([FULL])
     assert miss(w, [frozenset({OVERTURE})], STEADY_N)
-    w.observe([FULL])
-    assert warning_text(miss(w, [frozenset({OVERTURE})], STEADY_N)) == "1번 · 행진곡 빠짐"  # 빠짐 뒤 다시 받음 = 새로 꾸준히
+    for _ in range(round(BLINK_WINDOW_SEC / READ_SEC) + 1):
+        w.observe([FULL])
+    # 빠짐 뒤 다시 받고 BLINK_WINDOW_SEC 넘게 보임 = 새로 꾸준히(그 안에 또 안 보이면 잘못 확정한 것으로 봄 — 아래 '깜빡임' 테스트)
+    assert warning_text(miss(w, [frozenset({OVERTURE})], STEADY_N)) == "1번 · 행진곡 빠짐"
 
 
 def test_many_rows_same_moment_one_text():
@@ -397,17 +399,12 @@ def test_mark_clears_when_buff_received_again_and_sound_once(window, monkeypatch
 
 
 def test_mark_box_and_pill_positions():
-    """한 열(체크): 테두리 = 판독 띠 앞쪽 6칸, 알약은 바로 옆 / 두 열: 알약은 오른쪽 열 바깥."""
+    """테두리 = 판독 띠 앞쪽 6칸, 알약은 바로 옆."""
     area, rows = party_area()
     assert rows.split_xs is None
     box = pb.mark_box(rows, 2)
     assert box[1] == rows.ys[1] + pb.STRIP_TOP and box[2:] == (pb.MARK_ICONS * pb.MARK_PITCH + 2, pb.STRIP_HEIGHT)
-    assert pb.mark_pill_x(rows, box) == box[0] + box[2] + pb.MARK_GAP
-    split = pb.PartyRows(x=0, ys=(10, 10, 40), split_xs=(100, 250, 100))
-    left, right = pb.mark_box(split, 1), pb.mark_box(split, 2)
-    assert left[0] == 100 + pb.SPLIT_STRIP_LEFT and right[0] == 250 + pb.SPLIT_STRIP_LEFT
-    assert left[1] == 10 + pb.SPLIT_STRIP_TOP
-    assert pb.mark_pill_x(split, left) == pb.mark_pill_x(split, right) == 250 + pb.SPLIT_STRIP_LEFT + pb.SPLIT_STRIP_WIDTH + pb.MARK_GAP
+    assert pb.mark_pill_x(box) == box[0] + box[2] + pb.MARK_GAP
 
 
 def test_sound_on_plays_once(window, monkeypatch, tmp_path):
@@ -694,10 +691,14 @@ def test_find_speed():
     assert min(times) < 0.05
 
 
-# ---- 두 열 배치(필드를 나눠 사냥하는 던전 — 사용자 12-19, 체크 표시·번호 없음) ----
+# ---- 두 열 배치(필드를 나눠 사냥하는 던전, 체크 표시·번호 없음) — 알아보기만 하고 알리지 않음(사용자 12-23) ----
 
 SPLIT8 = "mabinogi_2026_01_16_220220.png"  # 8명: 왼쪽 열 x 100, 오른쪽 열 x 275, 줄 y 231·283·335·387 — 버프는 오른쪽 넷째 줄만
 SPLIT3 = "mabinogi_2026_07_24_230523.png"  # 3명: 왼쪽 1줄, 오른쪽 2줄(둘 다 상태지원 등 버프)
+
+
+SPLITS = {SPLIT8: 8, SPLIT3: 3, "스크린샷 2026-10-31 174933.png": 1, "스크린샷 2026-10-31 174946.png": 1,
+          "스크린샷 2026-12-23 211531.png": 2, "스크린샷 2026-12-23 211900.png": 2}
 
 
 def split_area(name):
@@ -716,13 +717,10 @@ def test_split_layout_finds_rows_in_both_columns(name, expected):
     assert pb.find_rows(area) == rows == pb.find_rows(area, near_x=rows.x)
 
 
-def test_split_layout_reads_buffs_only_where_shown():
-    area, rows, _ = split_area(SPLIT8)
-    found = pb.read_buffs(area, rows, icons(OVERTURE, VIVACE, MARCH, SHARP))
-    assert found == [frozenset()] * 7 + [frozenset({VIVACE, MARCH, SHARP})]  # 내가 속한 쪽 줄만 버프가 보임
-    area, rows, _ = split_area(SPLIT3)
-    assert pb.read_buffs(area, rows, icons(OVERTURE, VIVACE, MARCH, SHARP)) == [frozenset(), frozenset({SHARP}),
-                                                                                frozenset({SHARP})]
+@pytest.mark.parametrize("name", list(SPLITS))
+def test_every_split_screen_is_recognized(name):
+    _, rows, _ = split_area(name)   # 혼자인 던전(1줄)도
+    assert rows.count == SPLITS[name] and len(rows.split_xs) == rows.count
 
 
 def test_check_layout_unchanged_and_not_split():
@@ -733,102 +731,247 @@ def test_check_layout_unchanged_and_not_split():
         assert rows.split_xs is None
 
 
-def erase_split(area, rows, row, bid):
-    out = area.copy()
-    x, y = rows.split_xs[row - 1] + pb.SPLIT_STRIP_LEFT, rows.ys[row - 1] + pb.SPLIT_STRIP_TOP
-    band = out[y:y + pb.STRIP_HEIGHT, x:x + pb.SPLIT_STRIP_WIDTH]
-    _, _, _, (ix, iy) = cv2.minMaxLoc(cv2.matchTemplate(band, icons(bid)[bid], cv2.TM_CCOEFF_NORMED))
-    band[iy:iy + 16, ix:ix + 16] = band[iy:iy + 16, 140:156].copy()  # 띠 오른쪽 빈 바탕
-    return out
-
-
-def test_split_layout_drop_alerts_only_for_shown_column():
-    """반대쪽 열은 버프가 한 번도 안 보이니 '없음'이 이어져도 알림 0, 보이던 줄에서 빠지면 알림(사용자 12-19 '넣기')."""
-    area, rows, _ = split_area(SPLIT8)
-    ic = icons(OVERTURE, VIVACE, MARCH)
-    w = watch()
-    for _ in range(STEADY_N * 3):
-        assert w.observe(pb.read_buffs(area, rows, ic)) == []
-    gone = erase_split(area, rows, 8, MARCH)
-    assert pb.read_buffs(gone, rows, ic)[7] == frozenset({VIVACE})
-    drops = miss(w, pb.read_buffs(gone, rows, ic), STEADY_N)
-    assert [(d.row, d.slot.label) for d in drops] == [(8, "행진곡")]
+def play_ticks(a, now, n):
+    for _ in range(n):
+        now[0] += READ_SEC
+        a._tick()
 
 
 @pytest.fixture
-def mark_overlay(window):
-    from mabinogi_addon.ui.inplace_marks import PartyMarkOverlay
-    o = PartyMarkOverlay()
-    yield o
-    o.close()
+def no_buff_reading(monkeypatch):
+    reads = []
+    monkeypatch.setattr(pb, "read_rows", lambda *a: reads.append(1))
+    return reads
 
 
-def put_marks(o, name, dropped):
-    """dropped = {줄: 칸 이름들} → [(글자, 알약 자리)]."""
-    from mabinogi_addon.tracker.party_buffs import Slot, mark_text
-    shot = image_io.imread(DATA / name)[:720, :853]
-    region, rows = pb.find_party_list(shot)
-    marks = []
-    for row, labels in dropped.items():
-        box = pb.mark_box(rows, row)
-        marks.append((box, pb.mark_pill_x(rows, box),
-                      mark_text([Slot(t, t, frozenset(), True) for t in labels], pb.mark_place(rows, row))))
-    o.set_marks(region, marks, split=rows.split_xs is not None)
-    o.grab()
-    return [(text, rect) for (_b, _x, text), rect in zip(o.marks, o.pill_rects())]
-
-
-def test_split_mark_says_which_side(mark_overlay):
-    """왼쪽(상대) 줄이 빠져도 알약은 오른쪽(내) 줄 옆에 뜬다 — 글자로 어느 쪽인지 가름(사용자 12-23 '양쪽 구분을 못 하는 것 같고')."""
-    shot = "스크린샷 2026-12-23 211531.png"
-    (left, a), = put_marks(mark_overlay, shot, {1: ["행진곡"]})
-    (right, b), = put_marks(mark_overlay, shot, {2: ["행진곡"]})
-    assert (left, right) == ("왼쪽 1번 행진곡 빠짐!", "오른쪽 1번 행진곡 빠짐!") and a.topLeft() == b.topLeft()
-    both = put_marks(mark_overlay, shot, {1: ["전장/비바체", "행진곡"], 2: ["행진곡"]})
-    assert [t for t, _ in both] == ["왼쪽 1번 전장/비바체/행진곡 빠짐!", right]
-    assert not both[0][1].intersects(both[1][1]) and both[0][1].top() == a.top() and both[1][1].top() > both[0][1].bottom()
-
-
-def test_split_marks_never_overlap_or_get_cut(mark_overlay):
-    every = put_marks(mark_overlay, SPLIT8, {row: ["전장/비바체", "행진곡", "상태지원"] for row in range(1, 9)})
-    assert [t.split(" 전장")[0] for t, _ in every] == [f"{side} {n}번" for side in ("왼쪽", "오른쪽") for n in range(1, 5)]
-    rects = [r for _t, r in every]
-    assert not any(a.intersects(b) for i, a in enumerate(rects) for b in rects[i + 1:])
-    assert all(mark_overlay.rect().contains(r.toAlignedRect()) for r in rects)
-
-
-def test_plain_party_marks_keep_text_and_place(mark_overlay):
-    marks = put_marks(mark_overlay, "image.png", {2: ["행진곡"], 3: ["행진곡"]})
-    assert [t for t, _ in marks] == ["행진곡 빠짐!"] * 2
-    assert [r for _t, r in marks] == [mark_overlay.pill_rect(*m) for m in mark_overlay.marks]   # 비켜 놓지 않음
-
-
-def test_split_layout_live_scan(window, monkeypatch):
-    shot = image_io.imread(DATA / SPLIT8)
+@pytest.mark.parametrize("name", list(SPLITS))
+def test_split_layout_never_alerts_reads_or_rescans(window, monkeypatch, no_buff_reading, name):
+    """버프가 통째로 사라져도(아이콘 줄을 지움) 소리·표시 없음. 버프를 읽지 않고, 자리도 한 번만 찾음."""
+    shot = image_io.imread(DATA / name)
     now = [100.0]
     w, app, a, frame, scans, calls = screen_alert(window, monkeypatch, shot, now)
+    plays = []
+    monkeypatch.setattr(a, "_play", lambda **k: plays.append(k))
     a._tick()
-    assert a.watch.rows == 8 and a.status_label.text().startswith("● 파티 목록 8명 보는 중")
-    area, rows, (x, y) = split_area(SPLIT8)
-    frame[0] = shot.copy()
-    frame[0][y:y + area.shape[0], x:x + area.shape[1]] = erase_split(area, rows, 8, MARCH)
-    for _ in range(STEADY_N + 1):
-        now[0] += READ_SEC
-        a._tick()
-    assert shown(a) == {8: "오른쪽 4번 행진곡 빠짐!"} and a._marks.split
+    full = []
+    real = pb.find_rows
+    monkeypatch.setattr(pb, "find_rows", lambda image, near_x=None: full.append(near_x) or real(image, near_x))
+    play_ticks(a, now, 20)
+    blank = shot.copy()
+    for y in (257, 309, 361, 413):
+        blank[y:y + 21, :350] = blank[500:521, :350]
+    frame[0] = blank
+    play_ticks(a, now, 20)
+    assert plays == [] and shown(a) == {} and not a._marks.isVisible() and a.watch.rows == 0
+    assert no_buff_reading == [] and scans == [1] and None not in full   # 영역 전체 훑기도 되풀이하지 않음
+    assert a.status_label.text() == "○ 양쪽으로 나뉜 파티창에서는 알리지 않아요"
 
 
-def test_split_find_speed():
+def test_plain_to_split_clears_mark_and_back_starts_over(window, monkeypatch):
+    plain = image_io.imread(DATA / "스크린샷 2026-12-17 231000.png")
+    split = image_io.imread(DATA / "스크린샷 2026-12-23 211531.png")
+    now = [100.0]
+    w, app, a, frame, scans, calls = screen_alert(window, monkeypatch, plain, now)
+    plays = []
+    monkeypatch.setattr(a, "_play", lambda **k: plays.append(k))
+    a._tick()
+    play_ticks(a, now, 4)
+    (x, y, wd, h), rows = pb.find_party_list(plain[:720, :853])
+    missing = plain.copy()
+    missing[y:y + h, x:x + wd] = erase(plain[y:y + h, x:x + wd], rows, 1, MARCH)
+    frame[0] = missing
+    play_ticks(a, now, STEADY_N + 1)
+    assert shown(a) == {1: "행진곡 빠짐!"} and len(plays) == 1
+    frame[0] = split   # 두 열로 바뀜 → 표시·기억 지움
+    play_ticks(a, now, 12)
+    assert shown(a) == {} and not a.watch._had and a.status_label.text().startswith("○ 양쪽으로 나뉜")
+    frame[0] = missing   # 돌아옴 → 행진곡이 처음부터 없던 줄: 알리지 않음
+    play_ticks(a, now, 24)
+    assert a.watch.rows == 2 and a.status_label.text().startswith("● 파티 목록 2명") and shown(a) == {} and len(plays) == 1
+    frame[0] = plain   # 받은 뒤 빠지면 다시 알림
+    play_ticks(a, now, 4)
+    frame[0] = missing
+    play_ticks(a, now, STEADY_N + 1)
+    assert shown(a) == {1: "행진곡 빠짐!"} and len(plays) == 2
+
+
+def test_split_region_is_not_used_to_number_plain_rows(window, monkeypatch):
+    """두 열로 시작했다 기본 파티창이 되면(두 열 자리는 위쪽 줄이 잘림) 자리부터 다시 찾아 1번부터 셈."""
+    split = image_io.imread(DATA / SPLIT8)
+    plain = image_io.imread(DATA / "스크린샷 2026-11-06 233616.png")   # 4명
+    now = [100.0]
+    w, app, a, frame, scans, calls = screen_alert(window, monkeypatch, split, now)
+    a._tick()
+    play_ticks(a, now, 4)
+    assert a._split and a._split_region
+    frame[0] = plain
+    play_ticks(a, now, 12)
+    region, rows = pb.find_party_list(plain[:720, :853])
+    assert not a._split and not a._split_region and a._region == region and a.watch.rows == rows.count == 4
+
+
+# ---- 게임 안내 문구가 아이콘 줄을 덮음(사용자 12-23 '빠진 사람이 없는데 계속 뜬다', '안 빠져도 소리가 계속 울림') ----
+COVERED = "스크린샷 2026-10-31 174946.png"   # '전투모드로 전환합니다.'가 아이콘 위쪽을 덮은 실제 화면(두 열이라 알리지는 않음)
+PLAIN = ("image.png", "스크린샷 2026-10-18 001801.png")   # 기본 파티창 5명·4명
+TEXT_X = range(-60, 30, 5)   # 18가지 가로 자리
+
+
+def plain_area(name):
+    shot = image_io.imread(DATA / name)[:720, :853]
+    (x, y, w, h), rows = pb.find_party_list(shot)
+    return shot[y:y + h, x:x + w].copy(), rows, (x, y)
+
+
+def first_icon(rows, row):
+    return rows.x + pb.check_template()[0].shape[1] + pb.STRIP_LEFT + 8, rows.ys[row - 1] + pb.STRIP_TOP + 4
+
+
+def notice():
+    """COVERED의 '전투모드로 전환' 글자 — (첫 아이콘 기준 y·x, 흰 글자, 테두리). 아이콘 자체의 흰 픽셀은 뺀다."""
+    shot = image_io.imread(DATA / COVERED)
+    y0, x0 = 248, 18
+    white = shot[y0:275, x0:140, :3].min(axis=2) >= 225
+    for bid, x in ((VIVACE, 6), (MARCH, 24), (OVERTURE, 42)):
+        icon = icons(bid)[bid].min(axis=2) >= 225
+        ys, xs = np.nonzero(icon)
+        inside = (xs + x - x0 >= 0)
+        white[ys[inside] + 259 - y0, xs[inside] + x - x0] = False
+    white[18:] = False        # 글자는 265줄까지(그 아래는 아이콘·바탕)
+    white[:, 74:] = False     # '전투모드로'까지 — 그 오른쪽은 바탕의 흰 줄무늬와 섞임
+    edge = cv2.dilate(white.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool) & ~white
+    return y0 - 259, x0 - 6, white, edge
+
+
+def cover(area, rows, row, dx=0, dy=0):
+    """row 줄 아이콘 위에 문구를 얹음 — dx·dy = 실제 화면 자리에서 옮긴 만큼."""
+    top, left, white, edge = notice()
+    x, y = first_icon(rows, row)
+    x, y = x + left + dx, y + top + dy
+    out = area.copy()
+    for mask, color in ((edge, 70), (white, 255)):
+        ys, xs = np.nonzero(mask)
+        ys, xs = ys + y, xs + x
+        ok = (ys >= 0) & (ys < out.shape[0]) & (xs >= 0) & (xs < out.shape[1])
+        out[ys[ok], xs[ok]] = color
+    return out
+
+
+def dimmed(area, rows, row, height=16):
+    """남은 시간이 줄어 위에서부터 height줄 어두워진 아이콘(비바체·행진곡·상태지원)."""
+    x, y = first_icon(rows, row)
+    out = area.copy()
+    for k, bid in enumerate((VIVACE, MARCH, SHARP)):
+        icon = icons(bid)[bid].copy()
+        icon[:height] = np.rint(icon[:height] * pb.DIM_SCALE + pb.DIM_ADD).astype(np.uint8)
+        out[y:y + 16, x + k * pb.MARK_PITCH:x + k * pb.MARK_PITCH + 16] = icon
+    return out
+
+
+def total(w, rows, n):
+    return [d for _ in range(n) for d in w.observe(rows)]
+
+
+def test_text_layer_matches_the_real_screen():
+    """합성에 쓰는 문구가 실제 화면만큼 가림 — 실제 행진곡 0.82·전장의 서곡 0.81."""
+    shot = image_io.imread(DATA / COVERED)
+    for bid, x, y, low in ((MARCH, 24, 259, 0.82), (OVERTURE, 42, 259, 0.81)):
+        score = cv2.matchTemplate(shot[y:y + 16, x:x + 16], icons(bid)[bid], cv2.TM_CCOEFF_NORMED)[0, 0]
+        assert score == pytest.approx(low, abs=0.01)
+
+
+@pytest.mark.parametrize("name", PLAIN)
+@pytest.mark.parametrize("dim", (0, 8, 16))
+def test_notice_over_icons_keeps_buffs_present(name, dim):
+    area, rows, _ = plain_area(name)
+    ic = icons(OVERTURE, VIVACE, MARCH, SHARP)
+    row = rows.count   # 문구 자리와 겹치는 것은 아래쪽 줄
+    base = dimmed(area, rows, row, dim)
+    weakest = 1.0
+    for dx in TEXT_X:
+        for dy in range(5):
+            image = cover(base, rows, row, dx, dy)
+            reading = pb.read_rows(image, rows, ic)[row - 1]
+            assert {b for b, r in reading.items() if r.present} == {VIVACE, MARCH, SHARP}, (dx, dy, reading)
+            weakest = min(weakest, reading[VIVACE].score, reading[MARCH].score)
+    assert weakest < pb.ICON_THRESHOLD   # 점수만 보면 '없음'이 되는 장면이 들어 있음
+
+
+def hardest(area, rows, row, bid):
+    """그 버프 점수가 가장 낮아지는 문구 자리."""
+    ic = icons(bid)
+    score, dx, dy = min((pb.best_scores(cover(area, rows, row, dx, dy), rows, ic)[row - 1][bid], dx, dy)
+                        for dx in TEXT_X for dy in range(5))
+    assert score < pb.ICON_THRESHOLD
+    return cover(area, rows, row, dx, dy)
+
+
+@pytest.mark.parametrize("name", PLAIN)
+def test_repeated_notice_is_silent_in_the_live_reader(window, monkeypatch, name):
+    """문구 없음 5초 → 문구 3초를 세 번 — 예전엔 매번 '행진곡 빠짐!'과 소리."""
+    shot = image_io.imread(DATA / name)
+    now = [100.0]
+    w, app, a, frame, scans, calls = screen_alert(window, monkeypatch, shot, now)
+    plays = []
+    monkeypatch.setattr(a, "_play", lambda **k: plays.append(k))
+    area, rows, (x, y) = plain_area(name)
+    text = shot.copy()
+    text[y:y + area.shape[0], x:x + area.shape[1]] = hardest(area, rows, rows.count, MARCH)
+    for _ in range(3):
+        for image, reads in ((shot, 20), (text, 12)):
+            frame[0] = image
+            play_ticks(a, now, reads)
+            assert a.watch.rows == rows.count and shown(a) == {} and plays == []
+
+
+@pytest.mark.parametrize("dx", (-20, 0, 10))
+@pytest.mark.parametrize("name", PLAIN)
+def test_real_drop_under_notice_alerts_once(name, dx):
+    """문구가 덮은 채로 행진곡이 정말 사라지거나, 그 칸이 다른 아이콘으로 바뀜."""
+    area, rows, _ = plain_area(name)
+    ic, row = icons(OVERTURE, VIVACE, MARCH), rows.count
+    x, y = first_icon(rows, row)
+    other = area.copy()
+    other[y:y + 16, x + 18:x + 34] = icons(SHARP)[SHARP]
+    for gone in (erase(area, rows, row, MARCH), other):
+        w = watch()
+        assert total(w, pb.read_buffs(cover(area, rows, row, dx, 2), rows, ic), 8) == []
+        drops = total(w, pb.read_buffs(cover(gone, rows, row, dx, 2), rows, ic), 20)
+        assert [(d.row, d.slot.label) for d in drops] == [(row, "행진곡")]
+
+
+def test_absent_buffs_are_never_read_from_leftover_pixels():
+    """점수가 기준 미만인 칸(없는 버프)의 남은 픽셀 비율은 기준에서 멀다 — 문구가 얹혀도."""
+    ic = icons(OVERTURE, VIVACE, MARCH, SHARP)
+    for name in (*PLAIN, "스크린샷 2026-12-17 224200.png", "스크린샷 2026-12-17 231000.png"):
+        area, rows, _ = plain_area(name)
+        truth = [{b for b, v in row.items() if v >= pb.ICON_THRESHOLD} for row in pb.best_scores(area, rows, ic)]
+        for image in (area, *(cover(area, rows, row, dx, 3) for row in range(1, rows.count + 1) for dx in (-40, -10, 20))):
+            for row, there in zip(pb.read_rows(image, rows, ic), truth):
+                assert {b for b, r in row.items() if r.present} == there
+                assert all(r.kept <= 0.3 for b, r in row.items() if b not in there)
+
+
+def test_seen_right_after_a_confirmed_drop_counts_as_blinking():
+    """확정 → 1초 뒤 다시 보임 → 2초 안 보임: 잘못 확정한 것이었으니 두 번째는 BLINK_MISS_SEC까지 기다림."""
+    w = watch()
+    have, none = [frozenset({MARCH})], [frozenset()]
+    miss(w, have, 8)
+    assert len(total(w, none, STEADY_N + 3)) == 1
+    assert total(w, have, 1) == [] and w.marks() == {}
+    assert total(w, none, round(2 / READ_SEC)) == []
+    assert len(total(w, none, round((BLINK_MISS_SEC - 2) / READ_SEC) + 1)) == 1   # 정말 빠졌으면 결국 알림
+
+
+def test_split_recheck_is_fast():
+    """두 열인 동안 0.25초마다 하는 일은 필드 아이콘 다시 보기뿐."""
     import time
     cv2.setNumThreads(1)
     area, rows, _ = split_area(SPLIT8)
-    ic = icons(OVERTURE, VIVACE, MARCH)
     times = []
     for _ in range(20):
         t0 = time.perf_counter()
-        pb.read_buffs(area, pb.find_rows(area, near_x=rows.x), ic)
+        assert pb.find_rows(area, near_x=rows.x).split_xs
         times.append(time.perf_counter() - t0)
-    print(f"split find+read min {min(times) * 1000:.2f}ms")
     assert min(times) < 0.005
 
 
@@ -912,10 +1055,12 @@ def test_drop_logs_one_line_and_saves_two_pngs(window, monkeypatch, tmp_path, ca
     assert len(lines) == 1  # 확정 한 번에 한 줄
     line = lines[0]
     assert line.startswith("[파티 빠짐] 2번 행진곡(march): 마지막으로 보인 뒤 1.50초")
-    assert "(기준 0.80)" in line and "보스 영역 없음(늘 봄)" in line and "줄 5개" in line
+    assert "(기준 0.80, 점수/남은 픽셀 0.45)" in line and "보스 영역 없음(늘 봄)" in line and "줄 5개" in line
     history = line.split("최고 점수 [")[1].split("]")[0].split()
     # 직전 14판독(3.5초): 있던 판독(기준 이상) 뒤 없는 6판독(1.5초)
-    assert len(history) == 14 and [float(v) >= pb.ICON_THRESHOLD for v in history] == [True] * 8 + [False] * 6
+    assert len(history) == 14 and [float(v.split("/")[0]) >= pb.ICON_THRESHOLD for v in history] == [True] * 8 + [False] * 6
+    # 판정에 쓴 남은 픽셀 비율도 함께(기준 미만일 때만) — 로그만 보고 왜 '없음'인지 알 수 있게
+    assert all("/" not in v for v in history[:8]) and all(float(v.split("/")[1]) < pb.KEPT_THRESHOLD for v in history[8:])
     pngs = sorted(p.name for p in (tmp_path / "drop").glob("*.png"))
     assert len(pngs) == 2 and pngs[0].endswith("_2번_march_before.png") and pngs[1].endswith("_2번_march_drop.png")
     assert pngs[0][:-len("before.png")] == pngs[1][:-len("drop.png")]  # 같은 시각·줄·버프
