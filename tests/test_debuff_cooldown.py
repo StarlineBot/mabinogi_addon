@@ -728,21 +728,15 @@ def test_list_window_can_be_turned_off_but_warning_stays(window, monkeypatch):
     assert c._list.isVisible()
 
 
-def test_boss_signal_goes_to_engine_and_presence_wanted(window, monkeypatch):
+def test_cooldown_wants_presence_and_leaves_engine_signal_alone(window, monkeypatch):
+    """엔진의 보스 신호는 엔진이 보스 탭에서 직접 받는다(12-23, tests/test_debuff_gone_presence.py) — 쿨다운은 필요하다고만 알림."""
     w, app, c, fake, now = controller(window, monkeypatch)
-    present = [False]
-    c._boss_present_fn = lambda: present[0]
-    now[0] = 1000.0
+    c._boss_present_fn = lambda: False
+    fake.row_visible = "그대로"
     c._tick()
-    assert fake.row_visible is False and c.wants_boss_presence()
-    present[0] = True
-    c._tick()
-    assert fake.row_visible is True
-    present[0] = None
-    c._tick()
-    assert fake.row_visible is None
+    assert c.wants_boss_presence()
     c._stop()
-    assert fake.row_visible is None
+    assert fake.row_visible == "그대로"
 
 
 def test_non_creator_does_not_want_boss_presence(window, monkeypatch):

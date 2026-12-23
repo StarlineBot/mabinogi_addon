@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from mabinogi_addon import image_io
-from mabinogi_addon.tracker.debuff_engine import DebuffEngine
+from mabinogi_addon.tracker.debuff_engine import DebuffEngine, PresenceSignal
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -138,7 +138,8 @@ def startup(library, monkeypatch):
     w = SimpleNamespace(_closing=False, _config_pending_restart=False, debuff_controller=None,
                         _debuff_engine=None, _paused=False, _watcher=None,
                         debuff_overlay=object(), _refresh_buff_overlay=lambda *keys: None,
-                        _reload_buff_region=lambda key: None, debuff_tab=SimpleNamespace(effective_gate_mode=lambda: "off"),
+                        _reload_buff_region=lambda key: None, boss_tab=SimpleNamespace(presence_signal=PresenceSignal),
+                        debuff_tab=SimpleNamespace(effective_gate_mode=lambda: "off"),
                         _debuff_warn_gone_ids=lambda: set(), _on_debuff_gone=lambda *a: None)
     w._debuff_order = lambda entries: module.MainWindow._debuff_order(w, entries)
     w._start_debuff_tracking = lambda: module.MainWindow._start_debuff_tracking(w)

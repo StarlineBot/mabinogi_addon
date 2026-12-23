@@ -548,9 +548,6 @@ class DebuffCooldown(QObject):
         return self.board.make_ready(self._now())
 
     def _stop(self):
-        engine = self._engine()
-        if engine is not None and hasattr(engine, "row_visible"):
-            engine.row_visible = None
         self.board.reset()
         self._boss_gone = BossGone()
         self._boss_hp_dropped, self._boss_left, self._boss_full_ticks = False, False, 0
@@ -576,8 +573,7 @@ class DebuffCooldown(QObject):
         engine = self._engine() if debuff_ids else None
         buff_engine = self._buff_engine() if buff_ids else None
         if engine is not None:
-            # 보스 체력바가 안 보이는 동안(패턴 등)은 디버프 줄도 안 보임 → 엔진이 그 시간을 '빈틈'으로 세지 않게(QA 반려 12-17).
-            engine.row_visible = self._boss_present()
+            # 보스 체력바가 안 보이는 동안은 엔진이 '빈틈'으로 세지 않음(QA 반려 12-17) — 신호는 엔진이 보스 탭에서 직접 받음(presence_fn)
             missing = tuple(did for did in debuff_ids if not engine.tracks(did))
             if missing:
                 key = (id(engine), missing)
