@@ -1,0 +1,28 @@
+# 방 비율(캠핑 20·전투 40·강한 적 20·만남 20)을 넣었을 때(기획 12-23). 1층 보통 전투, 5·10층 보스 고정, 나머지 7층은 굴림. 스킬은 3·5·8·10층 + 만남의 에픽
+import random
+R=[(0,3),(1,13),(2,12),(4,10)]; ROLL=(2,3,4,6,7,8,9)
+def run(p,epic,r,top=100):
+    have={0:1,1:1}; done=[]; out=[]
+    def pick(f,E):
+        n=len(have)+len(done); used={x for q in done for x in q}
+        pool=[k for k in range(14) if k not in used and ((k in have and have[k]<3) or (k not in have and n<4))]
+        o=[(k,3 if E else 1+(r.random()<p or f%5==0)+(r.random()<p/4)) for k in r.sample(pool,min(3,len(pool)))]
+        left=[q for q in R if q not in done]
+        if not o or not left: return
+        T=max(left,key=lambda q:sum(have.get(k,0) for k in q)); g=[x for x in o if x[0] in T] or [x for x in o if x[0] in have]
+        if not g:
+            if 4-n<=sum(x not in have for x in T): return
+            g=o
+        k,a=max(g,key=lambda x:x[1]); have[k]=min(3,have.get(k,0)+a)
+        for q in left:
+            if all(have.get(x,0)>=3 for x in q):
+                for x in q: del have[x]
+                done.append(q); out.append(f)
+    for f in range(1,top+1):
+        if f%10 in ROLL and r.random()<.2*epic: pick(f,True)
+        if f%10 in(3,5,8,0): pick(f,False)
+    return (out+[top+1]*2)[:2]
+r=random.Random(1)
+for epic,t in((0,'에픽 안 고름'),(.25,'만남 넷 중 하나가 에픽'),(.5,'만남 둘 중 하나가 에픽'),(1,'만남마다 에픽')):
+    v=[run(.16,epic,r) for _ in range(5000)]; a,b=(sorted(x[i] for x in v) for i in(0,1)); print(t,'첫째',a[2500],'층, 10층 안',f'{sum(x<=10 for x in a)/50:.0f}%','둘째',b[2500])
+print('10층마다 평균: 캠핑 1.4 전투 2.8(+1층) 강한 적 1.4 만남 1.4 | 캠핑을 한 번도 못 볼 확률',f'{.8**7*100:.0f}%','연달아 캠핑 없는 3층',f'{.8**3*100:.0f}%')

@@ -1,0 +1,19 @@
+N=['힘','지능','민첩','체력','행운']
+C={'레나':(10,38,17,20,15,'m'),'Starline':(12,27,22,17,22,'m'),'비요른':(30,10,12,35,13,'p')}
+def d(s,hpmain,dodge):
+    a,i,g,v,l=s
+    hp=100+(4*v+2*a if hpmain=='체력' else 4*a+2*v)
+    return dict(HP=hp,MP=30+2*i,물공=10+a,마공=10+i,물방=v+.5*a,마방=i+.5*v,선공=g+.5*l,치명=100*(l+.5*g)/(l+.5*g+60),회피=100*(g+.5*l)/(g+.5*l+150) if dodge else 0,보상=100*l/(l+100))
+def power(s,t,h,dg):
+    x=d(s,h,dg); atk=x['마공'] if t=='m' else x['물공']; dps=atk*(1+x['치명']/100*.5)
+    take=(100/(100+x['물방'])+100/(100+x['마방']))/2*(1-x['회피']/100)
+    return dps*x['HP']/take
+for n,c in C.items(): print(n,{k:round(v,1) for k,v in d(c[:5],'체력',1).items()})
+for h in('힘','체력'):
+  for dg in(0,1):
+    print('HP 주능력',h,'회피',dg)
+    for n,c in C.items():
+        b=power(c[:5],c[5],h,dg); r=[]
+        for k in range(5):
+            s=list(c[:5]); s[k]+=10; r.append(f'{N[k]}+10 → {100*(power(s,c[5],h,dg)/b-1):.0f}%')
+        print('  ',n,' '.join(r))

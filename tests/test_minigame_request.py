@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QApplication
 from mabinogi_addon import config
 from mabinogi_addon.character import roster
 from mabinogi_addon.minigame.games import GAMES
+from mabinogi_addon.minigame.light import LIGHT
 from mabinogi_addon.minigame.requests import SAYS
 from mabinogi_addon.ui.minigame_request import MinigameRequest
 from mabinogi_addon.ui.minigame_tab import MinigameTab
@@ -73,7 +74,7 @@ def test_every_companion_has_lines():
     for c in roster.ROSTER:
         if c.has_pet and not c.coming_soon:
             says = SAYS[roster.folder(c)]
-            assert set(says.ask) == set(GAMES) and says.later and says.thanks and says.closed
+            assert set(says.ask) == {*GAMES, *LIGHT} and says.later and says.thanks and says.closed
             assert says.help == ("해 볼게" if c.name == "Starline" else "도와줄게")
 
 

@@ -1,0 +1,33 @@
+# 해금 스킬로 후보가 늘 때 / 레어부터 나올 때 첫·둘째 상위 스킬이 나오는 층(기획 12-23). 스킬은 3·5·8·10층, 5·10층 레어 확정, 만남 에픽 1/4
+import random
+R4=[(0,3),(1,8),(2,9),(4,7)]   # 짝 4개는 처음 10개 안에(번호만 맞춤)
+def run(N,rare,first,r,pairs,p=.16,top=100):
+    have={0:1,1:1}; done=[]; out=[]; cnt=0
+    def pick(f,E):
+        nonlocal cnt
+        cnt+=1; n=len(have)+len(done); used={x for q in done for x in q}
+        pool=[k for k in range(N) if k not in used and ((k in have and have[k]<3) or (k not in have and n<4))]
+        o=[(k,3 if E else min(3,1+(rare or f%5==0 or (first and cnt==1) or r.random()<p)+(r.random()<p/4))) for k in r.sample(pool,min(3,len(pool)))]
+        left=[q for q in pairs if q not in done]
+        if not o or not left: return
+        T=max(left,key=lambda q:sum(have.get(k,0) for k in q)); g=[x for x in o if x[0] in T] or [x for x in o if x[0] in have]
+        if not g:
+            if 4-n<=sum(x not in have for x in T): return
+            g=o
+        k,a=max(g,key=lambda x:x[1])
+        have[k]=min(3,max(have.get(k,0)+1,a) if k in have else a)   # 가진 것은 한 등급 위 또는 뜬 등급 중 높은 쪽
+        for q in left:
+            if all(have.get(x,0)>=3 for x in q):
+                for x in q: del have[x]
+                done.append(q); out.append(f)
+    for f in range(1,top+1):
+        if f%10 in(2,3,4,6,7,8,9) and r.random()<.05: pick(f,True)
+        if f%10 in(3,5,8,0): pick(f,False)
+    return (out+[top+1]*2)[:2]
+r=random.Random(1)
+def show(t,*a):
+    v=[run(*a[:3],r,a[3]) for _ in range(4000)]; c=[sorted(x[i] for x in v) for i in(0,1)]; print(f'{t:34} 첫째 {c[0][2000]}층 (빠른 10% {c[0][400]}, 느린 10% {c[0][3600]}) · 10층 안 {sum(x<=10 for x in c[0])/40:.0f}% | 둘째 {c[1][2000]}')
+for N in(10,12,15,18,22): show(f'후보 {N}개, 짝 4개 그대로',N,False,False,R4)
+show('후보 15개, 해금에 짝 2개 더',15,False,False,R4+[(5,10),(6,11)])
+show('후보 22개, 해금에 짝 4개 더',22,False,False,R4+[(5,10),(6,11),(12,13),(14,15)])
+show('후보 15개, 첫 번만 레어',15,False,True,R4); show('후보 15개, 늘 레어부터',15,True,False,R4)

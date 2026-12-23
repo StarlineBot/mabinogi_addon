@@ -5,6 +5,7 @@
 
 흐름: open → 처음이면 규칙, 아니면 판 만들기(작업 스레드, Qt를 건드리지 않고 큐로만 넘김) → 풀기 → 완료.
 동행의 부탁(`open_request`, 15-2절)으로 열면 짧은 판 하나만: 풀던 판 저장을 읽지도 덮지도 않고(창 안에만 둠), ✕ 옆에 건너뛰기.
+가벼운 게임 셋(15절, 규칙 카드·난이도 없음)은 같은 길로 열되 창은 `minigame_light.LightPlay`가 맡는다 — 둘이 같이 뜨지 않는다.
 시간은 창이 보이고 푸는 중일 때만 흐른다(PlayWindow.ticked). 누를 때마다·5초마다·숨을 때·닫을 때 저장.
 """
 from __future__ import annotations
@@ -17,14 +18,12 @@ import threading
 import time
 
 from PySide6.QtCore import QObject, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QPalette
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QCheckBox,
     QFrame,
     QGridLayout,
     QHBoxLayout,
-    QLabel,
-    QPushButton,
     QSizePolicy,
     QStackedLayout,
     QVBoxLayout,
@@ -34,63 +33,22 @@ from PySide6.QtWidgets import (
 from ..minigame import fence, number_fill, seats
 from ..minigame.common import EASY, LEVELS, NORMAL, SHORT, Cancelled, clock, josa
 from ..minigame.games import GAMES, practice_total
+from ..minigame.light import LIGHT
 from ..minigame.store import Store
 from .companion_joy import CompanionJoy
 from .minigame_boards import BoardView, Look, draw_face, ring_color
-from .palette import color
+from .minigame_light import LightPlay
+from .minigame_style import dress
+from .minigame_style import button as _button
+from .minigame_style import label as _label
 from .play_window import PlayWindow
 
 _log = logging.getLogger(__name__)
-WIDTH, HEIGHT, SIDE = 820, 580, 270
+SIDE = 270
 UNDO_MAX = 300
 SAVE_EVERY = 5.0
 HOW = {"num": "칸을 누르고 숫자를 눌러요.", "fen": "왼쪽 클릭은 선, 오른쪽 클릭은 ×예요.",
        "sea": "칸을 누를 때마다 × → 동행 → 빈칸으로 바뀌어요."}
-
-
-def _qss() -> str:
-    """게임 위 창은 앱 테마와 관계없이 어둡다(홈과 같은 방식 — palette의 다크 값)."""
-    mint, on_mint, soft, muted = (color(n, True) for n in ("accent", "on-accent", "accent-soft", "muted"))
-    return f"""
-#playPanel {{ background:#1b1e24; border:1px solid #3a414d; border-radius:12px; }}
-#playPanel QLabel {{ color:#e8ebf0; font-size:13px; background:transparent; }}
-#playPanel QLabel[role="title"] {{ font-size:17px; font-weight:700; }}
-#playPanel QLabel[role="head"] {{ font-size:15px; font-weight:700; }}
-#playPanel QLabel[role="muted"] {{ color:{muted}; font-size:12px; }}
-#playPanel QLabel[role="name"] {{ font-size:11px; }}
-#playPanel QLabel[role="say"] {{ background:#232831; border-radius:8px; padding:9px 11px; font-size:13px; }}
-#playPanel QLabel[role="dots"] {{ color:{soft}; letter-spacing:2px; }}
-#playPanel QFrame[role="card"] {{ background:#232831; border-radius:8px; }}
-#playPanel QPushButton {{ color:#e8ebf0; background:#2b313b; border:1px solid #434b58; border-radius:6px;
-    padding:0 10px; min-height:32px; font-size:13px; }}
-#playPanel QPushButton:hover:enabled {{ border-color:#6a7484; }}
-#playPanel QPushButton:disabled {{ color:#6b7482; background:#232831; border-color:#323843; }}
-#playPanel QPushButton[role="go"]:enabled {{ background:{mint}; border-color:{mint}; color:{on_mint}; font-weight:700; }}
-#playPanel QPushButton[on="true"] {{ border-color:{mint}; color:{soft}; }}
-#playPanel QPushButton[role="pad"] {{ font-size:18px; min-height:38px; padding:0; }}
-#playPanel QPushButton[role="slim"] {{ min-height:28px; }}
-#playPanel QPushButton[role="close"] {{ border:none; background:transparent; font-size:17px; min-height:30px; }}
-#playPanel QPushButton[role="close"]:hover {{ background:#2b313b; }}
-#playPanel QCheckBox {{ color:#e8ebf0; font-size:12px; background:transparent; }}
-"""
-
-
-def _label(text="", role="", wrap=False) -> QLabel:
-    w = QLabel(text)
-    w.setTextFormat(Qt.TextFormat.PlainText)
-    if role:
-        w.setProperty("role", role)
-    w.setWordWrap(wrap)
-    return w
-
-
-def _button(text, slot, role="") -> QPushButton:
-    b = QPushButton(text)
-    b.setFocusPolicy(Qt.FocusPolicy.NoFocus)   # 키보드는 게임에 그대로
-    if role:
-        b.setProperty("role", role)
-    b.clicked.connect(lambda _=False: slot())
-    return b
 
 
 def _set_on(button, on: bool) -> None:
@@ -218,15 +176,7 @@ class PlayPanel(QFrame):
 
     def __init__(self, play: "MinigamePlay") -> None:
         super().__init__()
-        self.setObjectName("playPanel")
-        self.setFixedSize(WIDTH, HEIGHT)
-        pal = self.palette()   # 체크 표시 등 스타일이 그리는 부분도 어둡게
-        for role, value in ((QPalette.ColorRole.Window, "#1b1e24"), (QPalette.ColorRole.Base, "#232831"),
-                            (QPalette.ColorRole.Button, "#2b313b"), (QPalette.ColorRole.WindowText, "#e8ebf0"),
-                            (QPalette.ColorRole.Text, "#e8ebf0"), (QPalette.ColorRole.ButtonText, "#e8ebf0")):
-            pal.setColor(role, QColor(value))
-        self.setPalette(pal)
-        self.setStyleSheet(_qss())
+        dress(self)
         root = QVBoxLayout(self)
         root.setContentsMargins(18, 10, 18, 16)
         root.setSpacing(8)
@@ -381,6 +331,9 @@ class MinigamePlay(QObject):
         self._saved_at = 0.0
         self._jobs = queue.Queue()
         self._cancel = threading.Event()
+        self.light = LightPlay(front=self._front, game_area=self._game_area, home_area=self._home_area, parent=self,
+                               clock_fn=clock_fn, seed=seed)
+        self.light.finished.connect(self.finished)
         self._poll = QTimer(self)
         self._poll.setInterval(30)
         self._poll.timeout.connect(self._receive)
@@ -388,6 +341,10 @@ class MinigamePlay(QObject):
     # ---- 여닫기 ------------------------------------------------------------------------------------
     def open(self, key: str, level: int | None = None) -> None:
         """게임 위에 띄운다. level이 None이면 풀던 판(없으면 쉬움). 처음인 게임은 규칙·연습부터."""
+        if key in LIGHT:
+            self.close()
+            self.light.open(key)
+            return
         self._begin(key)
         if not self.store.known(key):
             self._after = level if level is not None else (None if self.store.saved(key) else EASY)
@@ -405,6 +362,10 @@ class MinigamePlay(QObject):
 
     def open_request(self, key: str, cover) -> None:
         """동행의 부탁 — 짧은 판(처음인 게임은 규칙·연습부터). cover = 게임 창이 없을 때 덮을 모니터."""
+        if key in LIGHT:
+            self.close()
+            self.light.open(key, cover)
+            return
         self._begin(key, cover)
         if self.store.known(key):
             self._start(SHORT)
@@ -413,6 +374,7 @@ class MinigamePlay(QObject):
             self.show_rule()
 
     def _begin(self, key: str, cover=None) -> None:
+        self.light.close()
         if self.requested:
             self.close()   # 부탁 판을 두고 다른 판을 엶 — 그 부탁은 거기서 끝
         self._stop_job()
@@ -433,6 +395,7 @@ class MinigamePlay(QObject):
         self.window.open()
 
     def close(self) -> None:
+        self.light.close()
         if not self.view:
             return
         self._stop_job()
@@ -448,6 +411,7 @@ class MinigamePlay(QObject):
     def shutdown(self) -> None:
         """앱 종료 — 풀던 판 저장, 창 없앰."""
         self.close()
+        self.light.shutdown()
         if self.window is not None:
             self.window.close()
             self.window.deleteLater()

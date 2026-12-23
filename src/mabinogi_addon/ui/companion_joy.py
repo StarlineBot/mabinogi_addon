@@ -24,6 +24,38 @@ def joy_state(profile, frames=None) -> str:
     return "stand"
 
 
+def current() -> tuple:
+    """지금 고른 동행 → (캐릭터, 동작 프로필, 지금 옷 그림). 동행이 없으면(기본 녹음) 아리아."""
+    from ..character.brain import profile_for
+    from .pet_window import dressed, load_frames
+    character = roster.by_pack(config.load_voice_pack()) or roster.by_pack("부드러운 여성")
+    folder, outfit = roster.folder(character), config.load_outfit(character.key)
+    profile = profile_for(folder, dressed(folder, outfit))
+    return character, profile, load_frames(folder, profile, outfit)
+
+
+def fit(frames, name: str, height: float, dpr: float) -> tuple | None:
+    """그 장을 서 있는 키 height로 줄인 (그림, 놓을 네모 — 발 가운데가 0, 0). 배율·자리 규칙은 pet_window와 같음. 없는 장은 None."""
+    from .pet_window import FRAME_DIR_H
+    image = frames.get(name)
+    if image is None:
+        return None
+
+    def scale(attr):   # 동작마다의 그리기 배율
+        table = getattr(frames, attr, None) or {}
+        return table.get(name, table.get(name.rsplit("_", 1)[0], 1.0))
+
+    k = height / getattr(frames, "frame_h", FRAME_DIR_H) * scale("draw_scale")
+    kx = k * scale("draw_scale_x")
+    dx = dy = 0.0
+    if image.text("anchor"):
+        ax, ay = (float(v) for v in image.text("anchor").split(","))
+        dx, dy = ax * kx, ay * k
+    w, h = image.width() * kx, image.height() * k
+    small = image.scaled(round(w * dpr), round(h * dpr), Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
+    return small, QRectF(dx - w / 2, dy - h, w, h)
+
+
 class CompanionJoy(QWidget):
     def __init__(self, parent=None, clock=time.monotonic) -> None:
         super().__init__(parent)
@@ -34,14 +66,8 @@ class CompanionJoy(QWidget):
         self._timer.timeout.connect(self.update)
 
     def load(self) -> None:
-        """지금 고른 동행으로. 동행이 없으면(기본 녹음) 아리아."""
-        from ..character.brain import profile_for
-        from .pet_window import dressed, load_frames
-        character = roster.by_pack(config.load_voice_pack()) or roster.by_pack("부드러운 여성")
-        folder, outfit = roster.folder(character), config.load_outfit(character.key)
-        self.character = character
-        profile = profile_for(folder, dressed(folder, outfit))
-        self._frames = load_frames(folder, profile, outfit)
+        """지금 고른 동행으로."""
+        self.character, profile, self._frames = current()
         self.state = joy_state(profile, self._frames)
         self._anim, self._stand = profile.anims[self.state], profile.anims["stand"]
         self._from = self._clock()
@@ -73,25 +99,10 @@ class CompanionJoy(QWidget):
     def paintEvent(self, _event) -> None:  # noqa: N802
         if not self._frames:
             return
-        from .pet_window import FRAME_DIR_H
-        name = self.frame()
-        image = self._frames.get(name)
-        if image is None:
+        got = fit(self._frames, self.frame(), STAND_H, self.devicePixelRatioF())
+        if got is None:
             return
-
-        def scale(attr):   # 동작마다의 그리기 배율(pet_window와 같은 규칙)
-            table = getattr(self._frames, attr, None) or {}
-            return table.get(name, table.get(name.rsplit("_", 1)[0], 1.0))
-
-        k = STAND_H / getattr(self._frames, "frame_h", FRAME_DIR_H) * scale("draw_scale")
-        kx = k * scale("draw_scale_x")
-        dx = dy = 0.0
-        if image.text("anchor"):
-            ax, ay = (float(v) for v in image.text("anchor").split(","))
-            dx, dy = ax * kx, ay * k
-        w, h = image.width() * kx, image.height() * k
+        image, rect = got
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-        dpr = self.devicePixelRatioF()
-        small = image.scaled(round(w * dpr), round(h * dpr), Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
-        p.drawImage(QRectF(self.width() / 2 - w / 2 + dx, self.height() - 4 - h + dy, w, h), small)
+        p.drawImage(rect.translated(self.width() / 2, self.height() - 4), image)

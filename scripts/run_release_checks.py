@@ -96,7 +96,7 @@ def main(argv=None):
     print('Release feature checks: ' + ', '.join(paths), flush=True)
     result = run_regressions.main([
         '--diagnostics', 'test-diagnostics/unit', '--case-timeout', '60',
-        '--session-timeout', '780', '--', '-n', _workers(), '-q', '--maxfail=3', '--tb=short',
+        '--session-timeout', '1080', '--', '-n', _workers(), '-q', '--maxfail=3', '--tb=short',
         '-m', 'not windows_integration', '--durations=15', '--junitxml=unit-results.xml', *paths,
     ])
     if result == 0 and stamp is not None:

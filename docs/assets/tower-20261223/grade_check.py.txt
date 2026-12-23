@@ -1,0 +1,25 @@
+# 스킬 등급과 고르는 박자(기획 12-23). 등급 = 강화 단계(언커먼1·레어2·에픽3). 고르면 +1, 행운이 터지면 +2(레어로), 더 터지면 +3(에픽으로).
+# 둘 다 에픽이면 합쳐짐. 고유 6 + 공용 8, 칸 4, 셋 중 하나, 합칠 짝을 노리고 고름. 레벨업 층(5·10·15…)은 레어 이상 확정 여부를 바꿔 봄
+import random
+R=[(0,3),(1,13),(2,12),(4,10)]
+e=lambda x:x*(1+int(x//10)*.1)
+def run(every,luck,sure,r,top=100):
+    have={0:1,1:1}; p=min(60,e(luck))/100
+    for f in range(1,top+1):
+        lv=f%5==0
+        if not(every or lv): continue
+        pool=[k for k in range(14) if (k in have and have[k]<3) or (k not in have and len(have)<4)]
+        o=[(k,1+(r.random()<p or (sure and lv))+(r.random()<p/4)) for k in r.sample(pool,min(3,len(pool)))]
+        if not o: return top+1
+        T=max(R,key=lambda q:sum(have.get(k,0) for k in q)); g=[x for x in o if x[0] in T] or [x for x in o if x[0] in have]
+        if not g:
+            if len(have)>=3 and not all(x in have for x in T): continue
+            g=o
+        k,n=max(g,key=lambda x:x[1]); have[k]=min(3,have.get(k,0)+n)
+        if any(all(have.get(x,0)>=3 for x in q) for q in R): return f
+    return top+1
+r=random.Random(1)
+for every in(0,1):
+    for sure in(0,1):
+        for n,l in(('시엘',12),('레나',15),('Starline',23),('행운 40',40)):
+            v=sorted(run(every,l,sure,r) for _ in range(4000)); print('층마다' if every else '5층마다만','레벨업 레어 확정' if sure else '확정 없음',n,f'레어 {min(60,e(l)):.0f}%','가운데',v[2000],'층 | 빠른 10%',v[400],'| 느린 10%',v[3600],f'| 10층 안 {sum(x<=10 for x in v)/40:.0f}% 20층 안 {sum(x<=20 for x in v)/40:.0f}%')

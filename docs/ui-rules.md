@@ -17,7 +17,7 @@
 | **몇 초 떴다 사라지는** 전투 경고 | 보스 패턴 경고 | `pattern_overlay.PatternWarningOverlay` + `overlay_host`에 등록 |
 | 게임 위 짧은 소식 | 블랙박스 저장 알림 | `game_notice.GameNotice` |
 | 게임 화면의 **그 자리**에 붙는 표시 | 파티원 빠짐 표시 | `inplace_marks` |
-| **클릭을 막고 게임 위에서 하는 놀이 창**(✕로 닫을 때까지) | 미니게임(`minigame_play`) — 바탕은 퀘스트 완료 그림 | `play_window.PlayWindow` — 게임 창 전체를 어둡게 덮고 클릭·휠은 받아 버림, 포커스 안 뺏음, 게임·앱이 뒤면 숨김, 전투 경고보다 아래 |
+| **클릭을 막고 게임 위에서 하는 놀이 창**(✕로 닫을 때까지) | 미니게임(`minigame_play`, 계속 움직이는 가벼운 게임은 `minigame_light`) — 바탕은 퀘스트 완료 그림 | `play_window.PlayWindow` — 게임 창 전체를 어둡게 덮고 클릭·휠은 받아 버림, 포커스 안 뺏음, 게임·앱이 뒤면 숨김, 전투 경고보다 아래 |
 | 앱 알림(급하지 않음) | 파티 키워드 알림 | `toast.show_toast` |
 | 표 | 던전 입장 계산기 | `settings_layout.data_table` |
 | 오버레이 설정 줄(배율·불투명도·위치 잠금) | 알람 탭 '게임 위 알람 목록'(버프·디버프는 5절의 세 칸 줄) | `settings_layout.opacity_spin`·`lock_button` |

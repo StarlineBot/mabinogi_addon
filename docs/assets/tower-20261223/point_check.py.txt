@@ -1,0 +1,20 @@
+# 포인트와 공통 스탯 값(기획 12-23): 보통 층 10점, 5·10층 50점. 스탯 1을 올리는 값 = 100 + 이미 올린 만큼 × 늘어남
+C={'레나':(10,38,17,20,15),'Starline':(8,34,18,17,23),'시엘':(30,10,32,16,12),'비요른':(27,9,16,31,17)}
+q=lambda x:x*(1+int(x//10)*.1)
+def power(s):
+    a,i,g,v,l=[q(x) for x in s]; hp=100+4*v+2*a; cr=(l+.5*g)/(l+.5*g+60); d=(g+.5*l)/(g+.5*l+150)
+    return (10+max(a,i))*(1+cr/2)*hp/((100/(100+v+.5*a)+100/(100+i+.5*v))/2*(1-d))
+earn=lambda f:sum(50 if x%5==0 else 10 for x in range(1,f+1))
+print('한 판 점수',{f:earn(f) for f in(5,10,15,20,30,50)})
+def buy(p,inc,mode='고르게'):
+    c=[0]*5; n=0
+    while True:
+        k=min(range(5),key=lambda i:c[i]) if mode=='고르게' else mode
+        cost=100+inc*c[k]
+        if p<cost: return c
+        p-=cost; c[k]+=1
+for inc in(0,10,20):
+    print(f'1 올릴 때마다 값 +{inc}')
+    for runs in(1,5,10,30,100):
+        P=runs*earn(15); c=buy(P,inc); o=buy(P,inc,1)
+        print(f'  15층 {runs}판 = {P}점 → 고르게 {c}','세기',' '.join(f'{n} {power([b+x*b/20 for b,x in zip(s,c)])/power(s):.2f}배' for n,s in C.items()),'| 지능에만',o[1])

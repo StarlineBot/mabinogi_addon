@@ -10,7 +10,7 @@ from PySide6.QtCore import QObject, QRect, Signal
 from PySide6.QtGui import QGuiApplication
 
 from ..character.lines import Line
-from ..minigame.requests import SAYS
+from ..minigame.requests import SAYS, say_for
 
 JOY_SECONDS = 3.0   # 고마워 — 기쁨 그림이 있는 동행은 이만큼 웃음
 
@@ -66,8 +66,8 @@ class MinigameRequest(QObject):
     def click(self) -> None:
         window = self.companion.window
         if self.state == "mark" and window is not None and not window.asking():
-            says = SAYS[self._who]
-            self.companion.request_say(Line(says.ask[self.game]),
+            says = say_for(self._who, self.game)
+            self.companion.request_say(Line(SAYS[self._who].ask[self.game]),
                                        (("help", says.help, True), ("later", "나중에", False), ("skip", "건너뛰기", False)))
 
     def answer(self, key: str) -> None:
@@ -80,7 +80,7 @@ class MinigameRequest(QObject):
             self.play.open_request(self.game, self._monitor(window))
         else:
             self.state = "mark" if key == "later" else ""
-            says = SAYS[self._who]
+            says = say_for(self._who, self.game)
             self.companion.request_say(Line(says.later if key == "later" else says.closed))
         self.companion.talk_refresh()
 
@@ -95,6 +95,6 @@ class MinigameRequest(QObject):
         if self.state != "play":
             return   # 탭에서 연 판이거나 이미 거둠
         self.state = ""
-        says = SAYS[self._who]
+        says = say_for(self._who, self.game)
         self.companion.request_say(Line(says.thanks, mood="happy") if solved else Line(says.closed), joy=JOY_SECONDS if solved else 0.0)
         self.companion.talk_refresh()

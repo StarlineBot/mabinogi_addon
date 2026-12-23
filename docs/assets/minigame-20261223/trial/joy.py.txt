@@ -1,0 +1,35 @@
+# 기쁨 모션 → 시험판 그림판(joy/<번호>.webp) + 자리 정보(joy.json). 크기·발 자리는 앱 서 있기(stand_0)에 맞춤.
+# 실행(저장소 루트): uv run --frozen --with pillow python <이파일> <출력폴더>
+import sys,json,pathlib,importlib,numpy as np,cv2
+from PIL import Image
+sys.path.insert(0,'.'); out=pathlib.Path(sys.argv[1]); A=pathlib.Path('docs/characters/assets'); APP=pathlib.Path('src/mabinogi_addon/assets/characters')
+N=['아리아','레나','다래','이안','시엘','베르타','비요른','Starline']; S=.62
+SRC={'레나':'L50_기쁨','다래':'D64_기쁨','이안':'I53_기쁨','시엘':'C59_기쁨','Starline':'S61_기쁨'}
+VID={'베르타':('R31_기쁨_박수','build_berta_video',96),'비요른':('B69_기쁨_끄덕','build_bjorn_video',72)}
+def frames(n):
+    if n=='아리아': return [Image.open(APP/n/f'happy_{i}.webp').convert('RGBA') for i in range(30)],10
+    if n in SRC: return [Image.open(p).convert('RGBA') for p in sorted((A/n/'영상/원본크기'/SRC[n]).glob('*.png'))],10
+    d,m,k=VID[n]; m=importlib.import_module('scripts.'+m); key=getattr(m,'key',None) or importlib.import_module('scripts.build_berta_video').key
+    c=cv2.VideoCapture(str(A/n/'요청'/d/'결과.mp4')); r=[]
+    for i in range(k):
+        ok,f=c.read()
+        if ok and i%2==0:
+            r.append(Image.fromarray(key(f)[...,[2,1,0,3]]))
+    return r,12
+bb=lambda im:im.getchannel('A').point(lambda v:255 if v>60 else 0).getbbox()
+info={}
+for k,n in enumerate(N):
+    fr,fps=frames(n); st=Image.open(APP/n/'stand_0.webp').convert('RGBA'); sb=bb(st); f0=bb(fr[0]); z=(sb[3]-sb[1])/(f0[3]-f0[1])*S
+    B=[bb(f) for f in fr]; b=(min(x[0] for x in B)-3,min(x[1] for x in B)-3,max(x[2] for x in B)+3,max(x[3] for x in B)+3)
+    w,h=round((b[2]-b[0])*z),round((b[3]-b[1])*z); col=8; sh=Image.new('RGBA',(w*col,h*-(-len(fr)//col)))
+    for i,f in enumerate(fr): sh.paste(f.crop(b).resize((w,h),Image.LANCZOS),(i%col*w,i//col*h))
+    # 가로 자리: 서기 몸통과 가장 겹치는 자리
+    sm=st.crop(sb).resize((round((sb[2]-sb[0])*S),round((sb[3]-sb[1])*S))).getchannel('A'); sm=np.asarray(sm)>60; jm=np.asarray(sh.crop((0,0,w,h)).getchannel('A'))>60
+    fy=round((f0[3]-b[1])*z); best=(-1,0)
+    P=60; T=np.zeros((h+P*2,w+P*2+sm.shape[1]),bool); T[P:P+h,P:P+w]=jm
+    y0=P+fy-sm.shape[0]
+    for x in range(0,T.shape[1]-sm.shape[1]):
+        q=T[y0:y0+sm.shape[0],x:x+sm.shape[1]]; iou=(q&sm).sum()/((q|sm).sum()+ (T.sum()-q.sum())); best=max(best,(iou,x))
+    info[n]=dict(w=w,h=h,n=len(fr),c=col,fps=fps,x=best[1]-P+sm.shape[1]/2,y=fy,f=f'joy/{k}.webp'); sh.save(out/f'joy/{k}.webp',quality=82,method=6)
+    print(n,len(fr),w,h,'z%.3f'%z,'서기겹침 %.3f'%best[0],(out/f'joy/{k}.webp').stat().st_size//1024,'KB')
+(out/'joy.json').write_text(json.dumps(info,ensure_ascii=False))
