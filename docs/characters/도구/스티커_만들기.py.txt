@@ -1,0 +1,58 @@
+# (기획 12-23) 스티커 그림(가로 3 × 세로 2, 초록 배경) → 320×320 투명 PNG(흰 테두리) 글자 없음·있음 한 벌 + 채팅창 미리보기. 명세 docs/minigame-spec.md 16절.
+# 실행: uv run --no-project --with pillow --with numpy --with opencv-python-headless python -I 이파일.py <요청 폴더>
+#   요청 폴더의 스티커.json: {"그림","캐릭터","색":[r,g,b],"칸":[[이름, 글자], …6], "표시":[x,y,w,h](없으면 뺌 — 그림 위에 겹친 반투명 생성 표시)}
+#   → 요청 폴더/스티커/<캐릭터>_<이름>.png, <캐릭터>_<이름>_글자.png, 미리보기.png
+import sys, os, json, numpy as np, cv2
+from PIL import Image, ImageDraw, ImageFont
+D=sys.argv[1].rstrip("/")+"/"; J=json.load(open(D+"스티커.json",encoding="utf-8")); OUT=D+"스티커/"; os.makedirs(OUT,exist_ok=True)
+S=320; Z=3; FONT="/usr/share/fonts/opentype/noto/NotoSansCJK-Black.ttc"
+for p in (FONT,"/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"):
+    if os.path.exists(p): FONT=p; break
+im=np.asarray(Image.open(D+J["그림"]).convert("RGB")).copy()
+if J.get("표시"):   # 반투명 별: 별 모양 안 = a·C + (1-a)·원래색. 경계 안팎 같은 색 쌍으로 a·C를 풀어 원래색을 되살림
+    x,y,w,h=J["표시"]; R=im[y:y+h,x:x+w].astype(np.float32)
+    u=(np.arange(w)-(w-1)/2)/((w-1)/2); v=(np.arange(h)-(h-1)/2)/((h-1)/2); q=np.abs(u)[None,:]**J.get("별모양",.62)+np.abs(v)[:,None]**J.get("별모양",.62)
+    a,c=J["별"][0],np.array(J["별"][1],np.float32)
+    m=cv2.GaussianBlur(np.clip((1-q)*14+.5,0,1).astype(np.float32),(0,0),.8)[...,None]*a
+    R=(R-m*c)/(1-m); R=np.clip(R,0,255).astype(np.uint8)
+    e=((m[...,0]>a*.03)&(m[...,0]<a*.97)).astype(np.uint8); im[y:y+h,x:x+w]=R
+    P0=im[y-8:y+h+8,x-8:x+w+8]; im[y-8:y+h+8,x-8:x+w+8]=cv2.inpaint(np.ascontiguousarray(P0),cv2.dilate(np.pad(e,8),np.ones((3,3),np.uint8)),3,cv2.INPAINT_TELEA)
+f=im.astype(np.float32); r,g,b=f[...,0],f[...,1],f[...,2]
+al=np.clip(1-((g-np.maximum(r,b))-25)/90,0,1); g2=np.minimum(g,np.maximum(r,b)+np.where(al>.98,40,4))
+RGBA=np.dstack([r,g2,b,al*255]).clip(0,255).astype(np.uint8)
+H,W=al.shape; ch,cw=H//2,W//3
+def cell(i):
+    a=RGBA[(i//3)*ch:(i//3+1)*ch,(i%3)*cw:(i%3+1)*cw].copy(); m=(a[...,3]>60).astype(np.uint8); n,l,st,_=cv2.connectedComponentsWithStats(m)
+    bi=1+int(np.argmax(st[1:,4])); keep=np.zeros(m.shape,np.uint8)
+    for k in range(1,n):   # 몸 + 소품(별·한숨) — 아주 작은 점과 칸 테두리 조각은 뺌
+        if k==bi or (st[k,4]>st[bi,4]*.0012 and not (st[k,1]+st[k,3]>=m.shape[0]-2 and st[k,3]<12) and st[k,0]>2 and st[k,0]+st[k,2]<m.shape[1]-2): keep[l==k]=1
+    a[...,3]=(a[...,3]*cv2.dilate(keep,np.ones((3,3),np.uint8))).astype(np.uint8); ys,xs=np.where(keep); return Image.fromarray(a[ys.min():ys.max()+1,xs.min():xs.max()+1])
+cells=[cell(i) for i in range(6)]; k=min((S-16)*Z/max(c.size) for c in cells)   # 여섯 장 같은 배율(얼굴 크기 같게)
+def outline(a,px):
+    A=np.asarray(a.split()[3]); o=cv2.dilate(A,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(2*px+1,2*px+1))); o=cv2.GaussianBlur(o,(0,0),1.2)
+    w=Image.new("RGBA",a.size,(255,255,255,0)); w.putalpha(Image.fromarray(o)); w.alpha_composite(a); return w
+def bubble(a,text):
+    a=a.copy(); d=ImageDraw.Draw(a); lines=text.split("\n"); size=32*Z
+    while True:
+        F=ImageFont.truetype(FONT,size,index=1); w=max(d.textlength(t,font=F) for t in lines)
+        if w<=(S-56)*Z: break
+        size-=2
+    lh=int(size*1.2); bw=int(w+34*Z); bh=int(lh*len(lines)+12*Z); x0=(S*Z-bw)//2; y1=S*Z-5*Z; y0=y1-bh; col=tuple(J["색"])+(255,); cx=S*Z//2
+    for grow,fill in ((7*Z,(255,255,255,255)),(3*Z,col),(0,(255,255,255,255))):
+        d.rounded_rectangle((x0-grow+4*Z,y0-grow+4*Z,x0+bw+grow-4*Z,y1+min(grow,3*Z)-4*Z),radius=18*Z+grow,fill=fill)
+        d.polygon([(cx-9*Z-grow*.8,y0+6*Z),(cx+9*Z+grow*.8,y0+6*Z),(cx+3*Z,y0-9*Z-grow*1.1)],fill=fill)
+    for i,t in enumerate(lines): d.text((S*Z/2,y0+6*Z+lh*(i+.5)),t,font=F,fill=col,anchor="mm")
+    return a
+made=[]
+for c,(name,text) in zip(cells,J["칸"]):
+    def put(s,up):   # 글자 있는 것은 인물을 줄여 위로 — 말풍선이 손동작을 덜 가림
+        q=c.resize((round(c.width*k*s),round(c.height*k*s)),Image.LANCZOS); o=Image.new("RGBA",(S*Z,S*Z),(255,255,255,0)); o.alpha_composite(q,((S*Z-q.width)//2,S*Z-q.height-up*Z)); return outline(o,5*Z)
+    base=put(1,7); small=put(.88,30)
+    pair=[]
+    for x,suf in ((base,""),(bubble(small,text),"_글자")):
+        p=x.resize((S,S),Image.LANCZOS); fn=OUT+f"{J['캐릭터']}_{name}{suf}.png"; p.save(fn,optimize=True); pair.append(p); assert os.path.getsize(fn)<512*1024
+    made.append(pair)
+P=Image.new("RGB",(6*200+40,2*2*210+40),(186,206,224)); ImageDraw.Draw(P).rectangle((0,20+420,P.width,P.height),fill=(49,51,56))
+for row in range(4):
+    for i,pair in enumerate(made): t=pair[row%2].resize((192,192),Image.LANCZOS); P.paste(t,(24+i*200,20+row*210),t)
+P.save(OUT+"미리보기.png"); print("배율",round(k/Z,3),[os.path.getsize(OUT+f"{J['캐릭터']}_{n}{s}.png")//1024 for n,_ in J["칸"] for s in ("","_글자")],"KB")

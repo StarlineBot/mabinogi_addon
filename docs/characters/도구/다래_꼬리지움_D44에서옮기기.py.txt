@@ -1,0 +1,30 @@
+# (기획 12-23) 다래 새 영상에서 치마 양옆 흰 천 꼬리를 지운 착장용 입력 만들기 — 아래쪽이 거의 안 움직이는 서서 하는 동작용.
+# 이미 꼬리를 지우고 뒷머리를 메운 D44 판(4_착장_넣을영상_꼬리지움.mp4) 첫 장의 같은 자리를 장마다 따라 옮겨 붙임.
+# 실행: uv run --no-project --with numpy --with opencv-python-headless python -I 이파일.py <폴더>  (폴더에 d44.mp4·d44c.mp4·d64.mp4 → out.mp4·out.png)
+import cv2,numpy as np,subprocess,sys
+T=sys.argv[1]+'/'; E=lambda k:cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(k,k)); g=lambda x:cv2.cvtColor(x,cv2.COLOR_BGR2GRAY)
+def rd(n,k=None):
+    c=cv2.VideoCapture(T+n);o=[]
+    while True:
+        r,f=c.read()
+        if not r or (k and len(o)>=k):break
+        o.append(f)
+    return o
+a,b=rd('d44.mp4',1)[0],rd('d44c.mp4',1)[0]; F=rd('d64.mp4')
+d=(np.abs(a.astype(int)-b).sum(2)>45).astype(np.uint8); d=cv2.morphologyEx(cv2.morphologyEx(d,cv2.MORPH_OPEN,E(5)),cv2.MORPH_CLOSE,E(15))
+W=np.eye(2,3,dtype=np.float32); _,W=cv2.findTransformECC(g(F[0]),g(a),W,cv2.MOTION_AFFINE,(3,200,1e-6),None,5); fl=cv2.INTER_CUBIC|cv2.WARP_INVERSE_MAP
+ref=cv2.warpAffine(d,W,(720,1280),flags=cv2.INTER_NEAREST|cv2.WARP_INVERSE_MAP); src=cv2.warpAffine(b,W,(720,1280),flags=fl,borderMode=cv2.BORDER_REPLICATE); g0=g(F[0]); out=[]; mv=[]
+for f in F:
+    r=f.astype(np.float32)
+    for s in (0,1):
+        m=ref.copy(); m[:,360:]=0 if s==0 else m[:,360:]
+        if s==1: m[:,:360]=0
+        ys,xs=np.where(m); y0,y1,x0,x1=ys.min(),ys.max(),xs.min(),xs.max()
+        _,_,_,p=cv2.minMaxLoc(cv2.matchTemplate(g(f)[y0-14:y1+14,x0-14:x1+14],g0[y0:y1,x0:x1],cv2.TM_CCOEFF_NORMED)); dx,dy=p[0]-14,p[1]-14; mv.append((dx,dy))
+        w=cv2.GaussianBlur(cv2.dilate(m,E(13)).astype(np.float32),(0,0),1.5); w=np.roll(np.roll(w,dy,0),dx,1)[...,None]; r=r*(1-w)+np.roll(np.roll(src,dy,0),dx,1)*w
+    out.append(np.clip(r,0,255).astype(np.uint8))
+print('움직임 범위',np.min(mv,0),np.max(mv,0))
+p=subprocess.Popen(['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pix_fmt','bgr24','-s','720x1280','-r','24','-i','-','-an','-c:v','libx264','-crf','12','-pix_fmt','yuv420p',T+'out.mp4'],stdin=subprocess.PIPE)
+for o in out:p.stdin.write(o.tobytes())
+p.stdin.close();p.wait()
+c=[o[780:1120,100:620] for o in out[::12]]; cv2.imwrite(T+'out.png',np.vstack([np.hstack(c[:4]),np.hstack(c[4:8])]))
