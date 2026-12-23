@@ -1,0 +1,49 @@
+t=open('page.html').read()
+def r(a,b,n=1):
+    global t; assert t.count(a)==n,(a[:50],t.count(a)); t=t.replace(a,b)
+r('비눗방울 터뜨리기가 있고 한 판은 1분 안팎입니다. 어두운 화면에 작은 캐릭터가 걸어 다닙니다.','비눗방울 터뜨리기는 1분 안팎이고, 숫자·울타리·자리 퍼즐도 부탁에서 이어집니다. 어두운 화면에 작은 캐릭터가 걸어 다닙니다.')
+r('nav{display:flex;gap:2px;margin-top:4px}','nav{display:flex;flex-wrap:wrap;gap:0 22px;margin-top:4px}nav div{display:flex;flex-wrap:wrap;align-items:center}nav span{color:var(--mut);font-size:13px;margin-right:4px}')
+r('nav button{padding:8px 9px;font-size:15px}','nav button{padding:8px 7px;font-size:15px}nav{gap:0}')
+r('#top button{pointer-events','#pz{position:fixed;inset:0;width:100%;height:100%;border:0;background:#0009;color-scheme:dark;z-index:5}#top button{pointer-events')
+r('<button id="quit">그만하기</button>','<button id="quit">건너뛰기</button><button id="x" aria-label="창 끄기">✕</button>')
+r("['pop','비눗방울 터뜨리기']];","['pop','비눗방울'],['num','숫자 채우기'],['fen','울타리 잇기'],['sea','동행 자리 찾기']];const PZ={num:'숫자 채우기',fen:'울타리 잇기',sea:'동행 자리 찾기'};")
+r("나뉘어요. 30초.'};","나뉘어요. 30초.',num:'처음이면 규칙과 연습부터, 해 봤으면 바로 짧은 판이 열려요.',fen:'처음이면 규칙과 연습부터, 해 봤으면 바로 짧은 판이 열려요.',sea:'처음이면 규칙과 연습부터, 해 봤으면 바로 짧은 판이 열려요.'};")
+L={'아리아':('숫자를 채우는데 자꾸 막혀… 도와줄래?','울타리가 자꾸 끊겨… 같이 이어 줄래?','다 같이 앉을 자리 정하는 거, 어렵네~ 도와줄래?','괜찮아! 남은 건 내가 할게~'),
+'레나':('막힌 거 아니야. …네가 풀 수 있나 보려는 거지.','울타리가 안 이어져. 문제가 이상한 거야! …봐 봐.','누굴 어디 앉힐지 모르는 건 아니야. …의견만 내 봐.','됐어, 나머진 내가 해.'),
+'다래':('숫자 풀다가… 졸려서 모르겠어… 도와줄래…?','양 울타리… 잇다가 막혔어… 도와줘…','자리 정하는 거… 어려워… 같이 해 줘…','응… 괜찮아… 천천히 할게…'),
+'이안':('숫자가 맞지 않습니다. 검토 부탁드립니다.','울타리 도면이 이어지지 않습니다. 확인 부탁드립니다.','좌석 배치가 풀리지 않습니다. 의견 부탁드립니다.','알겠습니다. 나머지는 제가 처리하겠습니다.'),
+'시엘':('숫자를 채우다가 막혔어요… 같이 봐 주실래요?','울타리가 하나로 안 이어져요… 도와주실래요?','자리를 정하다가 막혔어요… 같이 골라 주실래요?','괜찮아요. 나머지는 제가 해 볼게요.'),
+'베르타':('어머, 숫자가 자꾸 겹치네요. 같이 봐 줄래요?','알 둘레에 울타리를 치는데 잘 안 되네요. 도와줄래요?','자리 정하기가 쉽지 않네요. 도와줄래요?','괜찮아요. 남은 건 제가 할게요.'),
+'비요른':('숫자가 안 맞는다. …네가 한번 봐라.','울타리를 잇다가 막혔다. 손 좀 빌리지.','자리를 못 정하겠다. 네가 골라 봐라.','됐다. 나머지는 내가 하지.'),
+'Starline':('천 년을 살아도 숫자는 귀찮네. 대신 풀어 볼래?','울타리 잇다가 꼬였어. 풀어 볼래? 크크.','누굴 어디 앉힐까? 난 포기. 네가 해 봐, 크크.','그래, 나머진 마법으로 치우지 뭐.')}
+import re
+for n,(a,b,c,k) in L.items():
+    m=re.search(r"\n%s:\{k:.*?(ty:)"%n,t,re.S); i=m.start(1)
+    t=t[:i]+f"num:['{a}'],fen:['{b}'],sea:['{c}'],sk:'{k}',"+t[i:]
+r("say(T[c][gm],'',[['도와줄게',start,1],['나중에',()=>say([T[c].no],'',[['확인',ask]])]])};","say(T[c][gm],'',[['도와줄게',start,1],['나중에',()=>{say([T[c].no],'',[['확인',ask]]);$('tip').textContent='느낌표가 그대로 남아서 나중에 다시 누를 수 있어요.'}],['건너뛰기',quit]])};\nfunction quit(){mode='talk';shut();$('st').className='';$('pairs').hidden=true;say([T[c].sk],'부탁이 끝났어요.',[['확인',ask]]);$('tip').textContent='건너뛰거나 창을 끄면 부탁은 끝나고, 호감도는 그대로예요.'}\nfunction shut(){$('pz')?.remove()}")
+r("function start(){$('say').hidden=true;$('mark').hidden=true;$('tip').textContent=TIP[gm];","function start(){$('say').hidden=true;$('mark').hidden=true;$('tip').textContent=TIP[gm];if(PZ[gm]){mode='puz';shut();const f=document.createElement('iframe');f.id='pz';f.title=PZ[gm];f.src='puzzle.html#'+gm;$('st').after(f);f.focus();return}")
+r("const m=gm==='pairs'","$('tip').textContent='끝까지 도와줬으니 호감도가 올라요. (하루 한 번)';const m=PZ[gm]?'퍼즐을 다 풀었어요.':gm==='pairs'")
+r("$('quit').onclick=ask;","$('quit').onclick=$('x').onclick=quit;addEventListener('message',e=>{const f=$('pz');if(!f||e.source!==f.contentWindow)return;if(e.data==='quit')quit();if(e.data==='done'){shut();end()}});")
+r("$('pairs').hidden=true;$('say').hidden=true;$('mark').hidden=false;","shut();$('pairs').hidden=true;$('say').hidden=true;$('mark').hidden=false;")
+r("$('nav').innerHTML=GAMES.map(([k,n])=>`<button role=\"tab\" data-g=\"${k}\">${n}</button>`).join('');","const tb=a=>a.map(([k,n])=>`<button role=\"tab\" data-g=\"${k}\">${n}</button>`).join('');$('nav').innerHTML=`<div><span>가볍게</span>${tb(GAMES.slice(0,3))}</div><div><span>머리 쓰기</span>${tb(GAMES.slice(3))}</div>`;")
+r("for(const b of $('nav').children)b","for(const b of $('nav').querySelectorAll('button'))b")
+open('page2.html','w').write(t)
+# 퍼즐: 부탁에서 여는 판
+p=open('/home/user/mabinogi_addon/docs/assets/minigame-20261222/minigame-trial.html').read()
+def q(a,b,n=1):
+    global p; assert p.count(a)==n,(a[:60],p.count(a)); p=p.replace(a,b)
+q('<title>미니게임 시험판</title>','<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>동행의 부탁 퍼즐</title>')
+p=re.sub(r'<meta name="claude:search"[^>]*>','<meta name="claude:search" content="동행의 부탁 시험판에서 여는 퍼즐 창입니다. 숫자 채우기, 울타리 잇기, 동행 자리 찾기를 규칙, 연습, 짧은 판 순서로 풉니다.">',p,1)
+q('</style>','html,body{background:transparent!important}header,main{display:none}#dim{background:#0009}</style>')
+q('function home(){','const EM=location.hash.slice(1),tell=m=>parent.postMessage(m,"*");function home(){if(1)return;')
+q('<button data-a="close" aria-label="닫기">✕</button></div>${h}`','${view===\'clear\'?\'\':btn(\'건너뛰기\',\'close\',\'sk\')}<button data-a="close" aria-label="창 끄기">✕</button></div>${h}`')
+q('.top button{margin-left:auto;border:0;background:none;font-size:20px;width:44px;padding:0}','.top button{border:0;background:none;font-size:20px;width:44px;padding:0}.top span{flex:1}.top .sk{width:auto;font-size:15px;padding:0 12px;border:1px solid var(--line)}')
+q("${btn('건너뛰기','skip')}","${btn('연습 건너뛰기','skip')}")
+i=p.index('<img class="joy"'); j=p.index('`;',i); p=p[:i]+"<div class=\"sp\"></div><div class=\"row\">${btn('다 됐어!','fin','go')}</div>"+p[j:]
+q("${P.lv===1&&P.op?'<p class=\"mut\">이제 보통도 풀 수 있어요.</p>':''}",'')
+q(' 닫아도 풀던 판은 남아요.',' 안 풀리면 언제든 꺼도 돼요.')
+q('start(Math.max(1,after))','start(Math.max(0,after))')
+q("${btn('새 판','lv:'+P.lv)}",'')
+q("close:()=>{save();view='';P=null;$('#dim').hidden=true;home()}","fin:()=>tell('done'),close:()=>{const f=view==='clear';view='';P=null;tell(f?'done':'quit')}")
+q("...d};home()};","...d};D.tab=['num','fen','sea'].includes(EM)?EM:'sea';ACT.lv(0)};")
+open('puzzle.html','w').write(p)

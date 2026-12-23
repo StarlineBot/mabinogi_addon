@@ -1,0 +1,9 @@
+import re,json
+t=open('../catch/b.py').read(); m=open('../catch/c.py').read()
+g=lambda s,i:re.search(r'<g id="%s"[^>]*>.*?</g>(?=\n|</defs>)'%i,s,re.S).group(0)
+fl=''.join(f'<ellipse cx="0" cy="-9" rx="6.6" ry="8.5" transform="rotate({a})"/>' for a in range(0,360,72))
+SYM={'fl':f'<g fill="#fffdf6" stroke="#c9b99a" stroke-width="1.2">{fl}</g><circle r="5" fill="#f5b942" stroke="#b9822a"/>',
+'or':'<defs><radialGradient id="o" cx=".38" cy=".32" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".3" stop-color="#9fe6ff"/><stop offset="1" stop-color="#2b62d9"/></radialGradient></defs><circle r="17" fill="#6fc4ff" opacity=".28"/><circle r="13" fill="url(#o)" stroke="#1d3f96" stroke-width="1.5"/><path d="M1-8Q2 0 9 1Q2 2 1 10Q0 2-7 1Q0 0 1-8Z" fill="#fff" opacity=".95"/>'}
+for a,b in (('cd','cd'),('en','en'),('ft','bk'),('gm','gm'),('lg','lg'),('st','st')): SYM[b]=g(m,a)
+h=open('page2.html').read().replace('/*DATA*/',open('assets.json').read()).replace('/*SYM*/',json.dumps(SYM,ensure_ascii=False))
+open('index.html','w').write(h); print(len(h)//1024,'KB')

@@ -1,0 +1,23 @@
+import json,base64,io,re,pathlib
+from PIL import Image
+A=pathlib.Path('/home/user/mabinogi_addon/src/mabinogi_addon/assets'); C=['Starline','다래','레나','아리아','이안','시엘','베르타','비요른']
+b=lambda x:base64.b64encode(x).decode()
+def enc(im,q=82):
+    o=io.BytesIO(); im.save(o,'WEBP',quality=q,method=6); return 'data:image/webp;base64,'+b(o.getvalue())
+S=.62; out={}
+for c in C:
+    fs=sorted((A/'characters'/c).glob('walk_*.webp'),key=lambda p:int(p.stem.split('_')[1])); n=12
+    fr=[Image.open(fs[round(i*len(fs)/n)]).convert('RGBA') for i in range(n)]
+    bx=[f.getchannel('A').point(lambda v:255 if v>8 else 0).getbbox() for f in fr]
+    B=(min(x[0] for x in bx),min(x[1] for x in bx),max(x[2] for x in bx),max(x[3] for x in bx))
+    w,h=round((B[2]-B[0])*S),round((B[3]-B[1])*S); st=Image.new('RGBA',(w*n,h))
+    for i,f in enumerate(fr): st.paste(f.crop(B).resize((w,h),Image.LANCZOS),(i*w,0))
+    s=Image.open(A/'characters'/c/'stand_0.webp').convert('RGBA'); s=s.crop(s.getchannel('A').point(lambda v:255 if v>8 else 0).getbbox()); s=s.resize((round(s.width*S),round(s.height*S)),Image.LANCZOS)
+    # 앞쪽(오른쪽) 몸 가장자리: 허리 높이에서 알파가 끝나는 자리
+    al=fr[0].crop(B).getchannel('A'); y=int(al.height*.68); row=[x for x in range(al.width) if al.getpixel((x,y))>40]
+    out[c]=dict(w=w,h=h,n=n,walk=enc(st),stand=enc(s),sw=s.width,sh=s.height,front=max(row)*S,face='data:image/png;base64,'+b((A/'minigame'/f'{c}.png').read_bytes()))
+    print(c,len(fs),w,h,round(max(row)*S),len(out[c]['walk'])//1024)
+out['mark']=enc(Image.open(A/'quest_marks/offer/00.webp').convert('RGBA'),90)
+t=open('../catch/b.py').read()+open('../catch/c.py').read()
+sym=dict(re.findall(r'(<g id="(?:\w+)".*?</g>)(?=\n)',t,re.S) and [])
+json.dump(out,open('assets.json','w'),ensure_ascii=False); print(sum(len(str(v)) for v in out.values())//1024,'KB')
