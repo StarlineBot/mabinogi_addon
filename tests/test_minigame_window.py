@@ -266,11 +266,11 @@ def test_broken_save_is_ignored(tmp_path):
         assert all(s.saved(k) is None and not s.known(k) for k in GAMES)
 
 
-def test_joy_only_when_companion_has_one():
+def test_every_companion_has_joy():
     from mabinogi_addon.character.brain import profile_for
     from mabinogi_addon.ui.companion_joy import joy_state
     assert joy_state(profile_for("아리아", None)) == "talk_happy"
-    assert {joy_state(profile_for(n, None)) for n in ("다래", "레나", "이안", "Starline", "시엘", "베르타", "비요른")} == {"stand"}
+    assert {joy_state(profile_for(n, None)) for n in ("다래", "레나", "이안", "Starline", "시엘", "베르타", "비요른")} == {"joy"}
 
 
 # ---- 탭 --------------------------------------------------------------------------------------------

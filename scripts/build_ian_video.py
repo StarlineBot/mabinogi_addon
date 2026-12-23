@@ -43,8 +43,9 @@ FOLDERS = {
     "motion_stamp": ("I50_도장", range(40), 0),        # ♥100
     "motion_clock": ("I51_5분시계", range(40), 0),     # ♥125(이벤트)
     "motion_salute": ("I52_거수경례", range(40), 0),   # ♥150
+    "joy": ("I53_기쁨", range(40), 0),   # 기쁨(기획 12-23 — 미니게임 완료·보스 처치 때 한 번, 00·끝 = 서기, 대기 무작위 아님)
 }
-OPTIONAL = {"motion_stamp", "motion_clock", "motion_salute"}   # 원본 폴더가 없는 옷은 건너뜀
+OPTIONAL = {"motion_stamp", "motion_clock", "motion_salute", "joy"}   # 원본 폴더가 없는 옷은 건너뜀
 
 
 def _folders(src) -> dict:

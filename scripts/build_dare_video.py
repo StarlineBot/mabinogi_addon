@@ -45,7 +45,17 @@ FOLDERS = {
     "motion_dream_cloud": ("15_꿈구름", range(40), 0),   # ♥100
     "motion_key_door": ("16_열쇠문", range(40), 0),      # ♥125(이벤트)
     "motion_sunshade": ("17_햇살차양", range(40), 0),    # ♥150
+    "joy": ("D64_기쁨", range(40), 0),   # 기쁨(기획 12-23 — 미니게임 완료·보스 처치 때 한 번, 00·끝 = 서기, 대기 무작위 아님)
 }
+OPTIONAL = {"joy"}   # 원본 폴더가 없는 옷은 건너뜀
+
+
+def _folders(src=None) -> dict:
+    """그 옷 원본에 있는 동작만(OPTIONAL 폴더가 없으면 뺌)."""
+    src = src or SRC
+    return {k: v for k, v in FOLDERS.items() if k not in OPTIONAL or (src / v[0]).is_dir()}
+
+
 # 그리기 배율(그림 파일은 그대로 — Starline 착지와 같은 방식): 원본크기는 서 있는 장 머리로 맞춰 앉은 자세에선 7_깨기가 5_구석졸기보다
 # 약 3.5% 크게 찍힘(뿔·헤일로 폭 223 → 231) → 깨기·일어나기를 0.98로: 졸기 → 깨기 첫 장 0.97~0.98, 깨기 끝 → 서기 머리 0.98·키 0.973
 # (두 끝 다 통과하는 값은 0.98뿐 — 기획 11-28 DEV 질문 답)
@@ -133,7 +143,7 @@ def _overlap_anchor(image: np.ndarray, ref: np.ndarray, ref_anchor: tuple[int, i
 def _sources(src) -> dict[str, list[tuple[int, np.ndarray]]]:
     """동작 앞부분 → [(장 번호, 원본 그림)] — 서 있기·동작·말하기(몸·입·고르기 장)."""
     out = {"stand": [(i, imread(src / f"stand_{i:02d}.png", cv2.IMREAD_UNCHANGED)) for i in range(30)]}
-    for prefix, (folder, indices, _ref) in FOLDERS.items():
+    for prefix, (folder, indices, _ref) in _folders(src).items():
         out[prefix] = [(i, _src(folder, i, src)) for i in indices]
     talk = sorted({TALK_BODY, *TALK_MOUTH.values(), *TALK_PICK.values()})
     out["talk"] = [(i, _src(TALK, i, src)) for i in talk]
@@ -180,7 +190,7 @@ def anchors(made: dict[str, np.ndarray], src=None) -> dict[str, tuple[int, int]]
         fy, fx = foot(image)
         return round(sx - fx), round(fy - sy)
 
-    for prefix, (folder, indices, ref) in FOLDERS.items():
+    for prefix, (folder, indices, ref) in _folders(src).items():
         if isinstance(ref, int):
             out[prefix] = to_stand(_src(folder, ref, src))
         elif ref is None:   # 걷기: 기준 장이 없음 — 14장 발 평균을 서 있기 발 자리에
@@ -215,14 +225,14 @@ def body_dx(image: np.ndarray, anchor: tuple[int, int], stand: np.ndarray) -> fl
 # 서기 → 서기 대기 동작: 발 띠로 잰 오프셋이 첫 장·끝 장에서 DRIFT_MAX 넘게 다르면 발 띠 잼이 옷 모양에 속은 것 —
 # 윗몸 기준(body_dx)으로 첫 장·끝 장을 서기에 맞춘 한 값으로 바꾼다(12-09 QA: 프릴 잠옷 기지개 첫 장 치마 밑단 때문에 −9로 잼,
 # 몸 기준 −2.5/−2.6). 넘지 않는 동작(기본 옷 넷 모두)은 예전 값 그대로.
-DRIFT = ("nod", "fidget", "stretch", "candy", "motion_dream_cloud", "motion_key_door", "motion_sunshade")
+DRIFT = ("nod", "fidget", "stretch", "candy", "motion_dream_cloud", "motion_key_door", "motion_sunshade", "joy")
 DRIFT_MAX = 2.0
 # 서기에서 바로 시작하는 반응·모션을 윗몸으로 놓는 옷(build body_all=True — 12-10 QA 반려: 하얀 오프숄더 쓰다듬기·비눗방울·양 인형·
 # 놀람·기지개·사탕이 발 띠 잼으로는 맞는데 윗몸이 서기보다 −1.7~−3.2 저장 px 옆). 서기로 돌아오는 동작은 첫·끝 장 평균, 놀람은
 # 끝 자세가 서기와 달라 첫 장만. 기본·프릴은 그대로(DRIFT 규칙만).
 BODY_CHECK = {"pet": True, "surprise": False, "motion_bubbles": True, "motion_sheep_doll": True,
               "nod": True, "fidget": True, "stretch": True, "candy": True,
-              "motion_dream_cloud": True, "motion_key_door": True, "motion_sunshade": True}
+              "motion_dream_cloud": True, "motion_key_door": True, "motion_sunshade": True, "joy": True}
 
 
 def body_fix(made: dict[str, np.ndarray], by_prefix: dict[str, tuple[int, int]], body_all: bool = False) -> dict[str, tuple[int, int]]:

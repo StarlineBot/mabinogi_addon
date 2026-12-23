@@ -1,4 +1,5 @@
-"""지금 동행의 기쁨 모션(없으면 서 있기) — 미니게임 완료 화면(docs/minigame-spec.md 6절)."""
+"""지금 동행의 기쁨 모션(없으면 서 있기) — 고르기(joy_state)는 미니게임 완료 화면·부탁 '고마워'·보스 처치가 같이 씀,
+그리기(CompanionJoy)는 미니게임 완료 화면(docs/minigame-spec.md 6절)."""
 from __future__ import annotations
 
 import time
@@ -13,10 +14,14 @@ from ..character import roster
 STAND_H = 190   # 서 있는 키(px)
 
 
-def joy_state(profile) -> str:
-    """'기쁨' 그림(happy_*)으로 된 동작이 있으면 그것, 없으면 서 있기 — 지금은 아리아만 있음(다른 캐릭터의 기쁨 대사는 말하기 그림)."""
-    anim = profile.anims.get("talk_happy")
-    return "talk_happy" if anim and all(name.startswith("happy_") for name in anim[0]) else "stand"
+def joy_state(profile, frames=None) -> str:
+    """기쁨 동작 이름 — joy(기획 12-23 일곱 명), 없으면 '기쁨' 그림(happy_*)으로 된 말하기(아리아), 그것도 없으면 stand.
+    frames(지금 옷 그림)를 주면 그 그림이 다 있을 때만 — 기쁨이 아직 없는 착장은 기본 옷으로 대신하지 않고 서 있기."""
+    for state, mark in (("joy", "joy_"), ("talk_happy", "happy_")):
+        anim = profile.anims.get(state)
+        if anim and all(name.startswith(mark) and (frames is None or name in frames) for name in anim[0]):
+            return state
+    return "stand"
 
 
 class CompanionJoy(QWidget):
@@ -36,9 +41,9 @@ class CompanionJoy(QWidget):
         folder, outfit = roster.folder(character), config.load_outfit(character.key)
         self.character = character
         profile = profile_for(folder, dressed(folder, outfit))
-        self.state = joy_state(profile)
-        self._anim = profile.anims[self.state]
         self._frames = load_frames(folder, profile, outfit)
+        self.state = joy_state(profile, self._frames)
+        self._anim, self._stand = profile.anims[self.state], profile.anims["stand"]
         self._from = self._clock()
 
     def showEvent(self, event) -> None:  # noqa: N802
@@ -54,7 +59,11 @@ class CompanionJoy(QWidget):
 
     def frame(self) -> str:
         names, times = self._anim[0], self._anim[1]
-        t = (self._clock() - self._from) % max(.001, sum(times))
+        t = self._clock() - self._from
+        if self.state == "joy" and t >= sum(times):   # 기쁨은 한 번(끝 장 = 서기) → 서 있기
+            t -= sum(times)
+            names, times = self._stand[0], self._stand[1]
+        t %= max(.001, sum(times))
         for name, seconds in zip(names, times):
             t -= seconds
             if t < 0:

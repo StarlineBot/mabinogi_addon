@@ -125,6 +125,17 @@ def test_help_opens_short_board_and_companion_answers(trial, end):
     assert trial.state == "" and w.mark() is None and snapshot(trial.pet) == before
 
 
+def test_thanks_plays_joy_motion_under_the_bubble(trial):
+    """joy가 있는 동행(12-23): 고마워 말풍선은 그대로 두고 말하기 그림 대신 기쁨 모션."""
+    from mabinogi_addon.character.brain import profile_for
+    pet = trial.pet
+    pet.window.brain.profile = profile_for("다래")
+    pet.window.frames = {n: None for n in pet.window.brain.profile.anims["joy"][0]}
+    pet.request_say(ARIA.thanks, joy=3.0)
+    assert pet.window.bubble() == ARIA.thanks and pet.window.brain.state == "motion"
+    assert pet.window.brain.frame(trial.clock[0]) == "joy_0"
+
+
 def test_first_time_shows_rule_then_short_board(trial):
     p = trial.play
     ask(trial, "fen")

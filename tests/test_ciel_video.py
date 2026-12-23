@@ -179,11 +179,11 @@ def test_outfit_is_video_outfit_and_quest_opens(app, key, stage):
     assert [(o.key, o.level) for o in outfits.of("시엘")] == [("", 0), ("hood_coat", 50), ("knit_muffler", 150)]
     assert pw.video_outfit("시엘", key) and not pw.dressed("시엘", key)
     # ♥100·125·150 모션(12-15)은 두 옷 모두 있음(니트 머플러 원본은 기획 12-19에 추가)
-    deep: set = set()
-    assert {p.stem for p in hood.glob("*.webp")} == {p.stem for p in CA.glob("*.webp")} - deep
+    from outfit_frames import expected
+    assert {p.stem for p in hood.glob("*.webp")} == expected((p.stem for p in CA.glob("*.webp")), hood)
     assert sorted(p.name for p in hood.glob("*.png")) == ["card.png"]
     frames = pw.load_frames("시엘", outfit=key)
-    assert isinstance(frames, pw.LazyFrames) and set(frames) == _used() - deep
+    assert isinstance(frames, pw.LazyFrames) and set(frames) == expected(_used(), hood)
     assert all(frames._paths[n].parent == hood for n in frames._paths)
     assert quests.ready("시엘", quests.QUESTS["시엘"][stage]) and quests.of("시엘", stage) is quests.QUESTS["시엘"][stage]
 
