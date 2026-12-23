@@ -520,8 +520,8 @@ class PartyBuffAlert(QObject):
             if row > len(rows.ys):
                 continue
             box = detect.mark_box(rows, row)
-            marks.append((box, detect.mark_pill_x(rows, box), mark_text(slots)))
-        self._marks.set_marks(region, marks)
+            marks.append((box, detect.mark_pill_x(rows, box), mark_text(slots, detect.mark_place(rows, row))))
+        self._marks.set_marks(region, marks, split=rows.split_xs is not None)
 
     def set_paused(self, paused):
         if paused:

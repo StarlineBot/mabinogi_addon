@@ -266,6 +266,15 @@ def mark_pill_x(rows: PartyRows, box: tuple[int, int, int, int]) -> int:
     return box[0] + box[2] + MARK_GAP
 
 
+def mark_place(rows: PartyRows, row: int) -> str:
+    """두 열이 다 있을 때 어느 쪽 몇 번째 줄인지 — '왼쪽 1번'(알약이 모두 같은 자리에 떠서 글자로 가름, 사용자 12-23). 아니면 ''."""
+    if rows.split_xs is None or len(set(rows.split_xs)) < 2:
+        return ""
+    x = rows.split_xs[row - 1]
+    side = "왼쪽" if x == min(rows.split_xs) else "오른쪽"
+    return f"{side} {rows.split_xs[:row].count(x)}번"
+
+
 def load_icon(path: Path | None) -> np.ndarray | None:
     """앱 버프 아이콘(찾을 아이콘) → BGR. 16px 아니면 16px로."""
     if path is None:
