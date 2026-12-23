@@ -360,7 +360,7 @@ class PartyBuffAlert(QObject):
         scores = detect.best_scores(frame, rows, self._icons)
         found = [frozenset(bid for bid, value in row.items() if value >= detect.ICON_THRESHOLD) for row in scores]
         count = self.watch.rows
-        drops = self.watch.observe(found, now)
+        drops = self.watch.observe(found, now, detect.rows_with_icons(frame, rows))
         if self.watch.rows != count:
             self._forget_frames()  # 줄 수가 바뀜 → 줄 번호가 밀려 예전 그림은 다른 사람
         self._scores.append((now, scores))

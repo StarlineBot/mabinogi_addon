@@ -8,8 +8,9 @@
   닉네임은 읽지 않는다(줄 번호만).
 - 두 열 배치(12-19 사용자 — 필드를 나눠 사냥하는 한 던전, 최대 8명 4줄씩 두 열, 체크 표시·번호 없음): 줄마다 이름 오른쪽의
   필드 아이콘(templates/party/field_left·right.png, 16px)을 기준으로 줄을 찾고, 그 줄 이름 아래 띠에서 버프를 읽는다.
-  두 열을 모두 읽는다 — 내가 없는 쪽 열은 버프가 원래 안 보여 '있던 버프가 사라짐'이 생기지 않으므로 알림도 없다
-  (12-19 사용자 결정: 아이디·번호가 없어 '내 열'을 고르지 않음).
+  두 열을 모두 읽는다(12-19 사용자 결정: 아이디·번호가 없어 '내 열'을 고르지 않음). 멀리 있는 사람은 아이콘 줄이 통째로 안 보이고
+  가까이 오면 보이므로(사용자 12-23 오알림), 줄마다 아이콘이 하나라도 있는지(rows_with_icons)를 함께 읽어
+  '빠짐'과 '안 보임'을 가른다 — 판단은 tracker.party_buffs.PartyWatch.
 """
 
 from __future__ import annotations
@@ -24,6 +25,8 @@ from .. import image_io
 
 CHECK_PATH = Path(__file__).parent / "templates" / "party" / "check.png"
 FIELD_PATHS = tuple(Path(__file__).parent / "templates" / "party" / f"field_{side}.png" for side in ("left", "right"))
+FRAME_PATH = Path(__file__).parent / "templates" / "party" / "icon_frame.png"  # 버프 아이콘 바깥 1px 테두리(모든 아이콘 공통)
+FRAME_MAX_DIFF = 25      # 테두리 평균 색 차 — 실측(네 장 15줄): 아이콘 있는 칸 0.0, 없는 칸 52.8 이상
 FIELD_THRESHOLD = 0.85
 SPLIT_STRIP_LEFT = -94   # 필드 아이콘 왼쪽 → 버프 띠 시작(첫 아이콘이 이름 아래 x−92, 2560 실측 220220·230523)
 SPLIT_STRIP_TOP = 28     # 필드 아이콘 위 → 버프 띠 위(아이콘이 +30, 이름·HP바 아래 줄)
@@ -360,6 +363,40 @@ def read_buffs(image: np.ndarray, rows: PartyRows, icons: dict[str, np.ndarray],
             if value >= threshold:
                 found[index].add(bid)
     return [frozenset(f) for f in found]
+
+
+_frame_cache: tuple[np.ndarray, np.ndarray, np.ndarray] | None = None
+
+
+def _icon_frame() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """(테두리 색 N×3, 그 픽셀의 y, x) — y·x는 [밀림 9가지, 칸, N]: 띠(1px 여유) 안에서 볼 자리."""
+    global _frame_cache
+    if _frame_cache is None:
+        rgba = image_io.imread(FRAME_PATH, cv2.IMREAD_UNCHANGED)
+        ys, xs = (v[::3] for v in np.nonzero(rgba[..., 3]))  # 세 픽셀에 하나면 충분(있음 0.0 / 없음 50 안팎)
+        shift = np.array([(dy, dx) for dy in range(3) for dx in range(3)])
+        slots = np.arange((SPLIT_STRIP_WIDTH - 2) // MARK_PITCH) * MARK_PITCH
+        y = np.broadcast_to(shift[:, None, None, 0] + ys, (len(shift), len(slots), len(ys)))
+        _frame_cache = rgba[ys, xs, :3].astype(np.int16), y, shift[:, None, None, 1] + slots[None, :, None] + xs
+    return _frame_cache
+
+
+def rows_with_icons(image: np.ndarray, rows: PartyRows) -> list[bool] | None:
+    """두 열 배치: 줄마다 버프 아이콘이 하나라도 있는지 — 켠 버프가 아니라 아무 아이콘이든(공통 테두리로 봄).
+    맨 앞 아이콘이 깜빡여 꺼진 순간도 있으니 띠의 모든 칸을 본다. 체크 표시 배치면 None(가르지 않음)."""
+    if rows.split_xs is None:
+        return None
+    colors, ys, xs = _icon_frame()
+    out = []
+    for x, y in zip(rows.split_xs, rows.ys):
+        x0, y0 = x + SPLIT_STRIP_LEFT + 1, y + SPLIT_STRIP_TOP + 1  # 첫 아이콘(+2, +2)에서 1px 여유
+        strip = np.zeros((ICON_SIZE + 2, SPLIT_STRIP_WIDTH, 3), np.int16)
+        part = image[max(0, y0):y0 + strip.shape[0], max(0, x0):x0 + strip.shape[1], :3]
+        top, left = max(0, -y0), max(0, -x0)
+        strip[top:top + part.shape[0], left:left + part.shape[1]] = part[:strip.shape[0] - top, :strip.shape[1] - left]
+        diff = np.abs(strip[ys, xs] - colors).mean(axis=(2, 3))
+        out.append(bool(diff.min() <= FRAME_MAX_DIFF))
+    return out
 
 
 def best_scores(image: np.ndarray, rows: PartyRows, icons: dict[str, np.ndarray]) -> list[dict[str, float]]:

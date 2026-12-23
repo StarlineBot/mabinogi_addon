@@ -755,6 +755,119 @@ def test_split_layout_drop_alerts_only_for_shown_column():
     assert [(d.row, d.slot.label) for d in drops] == [(8, "행진곡")]
 
 
+# ---- 두 열: 만났다 떨어지면 아이콘 줄이 통째로 안 보임(사용자 12-23 '양쪽이 버프가 보일 때 오알림이 계속 뜸') ----
+SPLIT2 = ("스크린샷 2026-12-23 211531.png", "스크린샷 2026-12-23 211900.png")  # 2명: 왼쪽 안 보임, 오른쪽 아이콘 6개
+MISS_N = round(BLINK_MISS_SEC / READ_SEC) + 2
+
+
+def slot_box(rows, row, k):
+    """row 줄 k번째(0부터) 아이콘 자리."""
+    x, y = rows.split_xs[row - 1] + pb.SPLIT_STRIP_LEFT + 2, rows.ys[row - 1] + pb.SPLIT_STRIP_TOP + 2
+    return np.s_[y:y + 16, x + k * pb.MARK_PITCH:x + k * pb.MARK_PITCH + 16]
+
+
+def met(area, rows):
+    """둘 다 보임 — 오른쪽 줄 아이콘 띠를 왼쪽 줄에 그대로 옮긴 장면."""
+    out = area.copy()
+    for k in range(6):
+        out[slot_box(rows, 1, k)] = area[slot_box(rows, 2, k)]
+    return out
+
+
+def keep_only(area, rows, row, *ks):
+    out = area.copy()
+    for k in range(6):
+        if k not in ks:
+            out[slot_box(rows, row, k)] = area[slot_box(rows, row, 7)]   # 아이콘이 없는 바탕
+    return out
+
+
+def split_read(w, image, rows, n=1):
+    drops = []
+    ic = icons(OVERTURE, VIVACE, MARCH)
+    found, seen = pb.read_buffs(image, rows, ic), pb.rows_with_icons(image, rows)
+    for _ in range(n):
+        drops += w.observe(found, None, seen)
+    return drops
+
+
+@pytest.mark.parametrize("name,expected", [
+    (SPLIT2[0], [False, True]), (SPLIT2[1], [False, True]), (SPLIT8, [False] * 7 + [True]), (SPLIT3, [False, True, True])])
+def test_rows_with_icons_on_real_screens(name, expected):
+    area, rows, _ = split_area(name)
+    assert pb.rows_with_icons(area, rows) == expected
+    if name == SPLIT2[0]:   # 켜지 않은 버프 하나만, 그것도 첫 칸이 아닌 자리에 남아도 '있음'
+        for k in range(6):
+            assert pb.rows_with_icons(keep_only(area, rows, 2, k), rows) == [False, True]
+        assert pb.rows_with_icons(keep_only(area, rows, 2), rows) == [False, False]
+
+
+def test_rows_with_icons_is_only_for_two_columns():
+    area, rows = party_area()
+    assert pb.rows_with_icons(area, rows) is None
+
+
+@pytest.mark.parametrize("name", SPLIT2)
+def test_meeting_and_parting_is_not_a_drop(name):
+    apart, rows, _ = split_area(name)
+    together, w = met(apart, rows), watch()
+    assert pb.read_buffs(together, rows, icons(OVERTURE, VIVACE, MARCH)) == [frozenset({VIVACE, MARCH})] * 2
+    for _ in range(3):
+        assert split_read(w, together, rows, 20) == [] == split_read(w, apart, rows, 20) and w.marks() == {}
+    split_read(w, together, rows, 8)   # 다시 만난 뒤 행진곡만 사라지면 진짜 빠짐 — 한 번
+    gone = erase_split(together, rows, 1, MARCH)
+    assert [(d.row, d.slot.label) for d in split_read(w, gone, rows, 20)] == [(1, "행진곡")]
+    assert list(w.marks()) == [1]
+    split_read(w, apart, rows, STEADY_N)   # 표시가 떠 있는데 줄이 통째로 비면 지움
+    assert w.marks() == {}
+
+
+def test_parting_while_an_icon_blinks_is_not_a_drop():
+    """행진곡이 깜빡여 꺼진 순간(1초)에 멀어짐 — 줄이 비어 있는 동안에는 확정하지 않음."""
+    apart, rows, _ = split_area(SPLIT2[0])
+    together, w = met(apart, rows), watch()
+    split_read(w, together, rows, 8)
+    assert split_read(w, erase_split(together, rows, 1, MARCH), rows, 4) == []
+    assert split_read(w, apart, rows, MISS_N) == [] and w.marks() == {}
+
+
+def test_drop_alerts_when_only_unwatched_icons_remain():
+    area, rows, _ = split_area(SPLIT2[0])
+    w = watch()
+    split_read(w, area, rows, 4)
+    drops = split_read(w, keep_only(area, rows, 2, 3), rows, MISS_N)
+    assert sorted((d.row, d.slot.label) for d in drops) == sorted([(2, PAIR_LABEL), (2, "행진곡")])
+
+
+def test_drop_alerts_when_only_a_blinking_icon_remains():
+    """남은 아이콘 하나가 2.4초 주기로 깜빡여도 꺼진 순간에 기억을 잃지 않음."""
+    area, rows, _ = split_area(SPLIT2[0])
+    w = watch(WatchItem(SHARP, "상태지원", on=False))
+    split_read(w, area, rows, 4)
+    on, off = keep_only(area, rows, 2, 5), keep_only(area, rows, 2)
+    drops = []
+    for i in range(40):
+        drops += split_read(w, off if i % 10 < 5 else on, rows)
+    assert sorted(d.slot.label for d in drops) == sorted([PAIR_LABEL, "행진곡"])
+
+
+def test_meeting_and_parting_through_the_live_reader(window, monkeypatch):
+    shot = image_io.imread(DATA / SPLIT2[0])
+    now = [100.0]
+    w, app, a, frame, scans, calls = screen_alert(window, monkeypatch, shot, now)
+    plays = []
+    monkeypatch.setattr(a, "_play", lambda **k: plays.append(k))
+    (x, y, wd, h), rows = pb.find_party_list(shot[:720, :853])
+    together = shot.copy()
+    together[y:y + h, x:x + wd] = met(shot[y:y + h, x:x + wd], rows)
+    for image in (together, shot) * 3:
+        frame[0] = image
+        for _ in range(16):
+            now[0] += READ_SEC
+            a._tick()
+        assert a.watch.rows == 2 and shown(a) == {} and plays == []
+
+
 def test_split_layout_live_scan(window, monkeypatch):
     shot = image_io.imread(DATA / SPLIT8)
     now = [100.0]
@@ -769,9 +882,11 @@ def test_split_find_speed():
     area, rows, _ = split_area(SPLIT8)
     ic = icons(OVERTURE, VIVACE, MARCH)
     times = []
-    for _ in range(20):
+    for _ in range(60):
         t0 = time.perf_counter()
-        pb.read_buffs(area, pb.find_rows(area, near_x=rows.x), ic)
+        found = pb.find_rows(area, near_x=rows.x)
+        pb.read_buffs(area, found, ic)
+        pb.rows_with_icons(area, found)
         times.append(time.perf_counter() - t0)
     print(f"split find+read min {min(times) * 1000:.2f}ms")
     assert min(times) < 0.005

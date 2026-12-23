@@ -4,6 +4,8 @@
 - 칸: 켠 버프마다 한 칸, 전장의 서곡·비바체를 둘 다 켜면 한 칸(둘 중 하나만 있어도 받은 것).
 - 그 줄에서 '있던' 칸이 STEADY_MISS_SEC(깜빡이는 중이면 BLINK_MISS_SEC) 계속 없으면 빠짐 확정 → 한 번 알림. 다시 받으면 또 빠질 때 다시 알림.
 - 처음부터 없던 칸은 안 알림. 줄(체크 표시)이 한꺼번에 다 없어지면(목록 닫힘·가림) 알리지 않고 비움.
+  두 열 배치에서는 멀리 있는 사람의 아이콘 줄이 통째로 안 보인다(사용자 12-23) — 그 줄에 아이콘이 하나라도 보일 때만
+  빠짐을 확정하고, 확정 시간 내내 하나도 없으면 '안 보임'으로 보아 그 줄 기억과 표시를 비운다. 다시 보이면 그때 있는 버프부터 새로 셈.
   줄 수가 바뀌면(들어오고 나감 — 줄 번호가 밀림) 알리지 않고 그 판독부터 다시 셈.
 설정(config partyBuffAlert): items = 버프 id → on·sound, region(파티 목록 영역), warnPos(경고 창 자리).
 """
@@ -92,6 +94,10 @@ class PartyWatch:
         self._missing: set[tuple[int, str]] = set()  # 지금 없는 중
         self._returned: dict[tuple[int, str], float] = {}  # 마지막 '없음 → 다시 있음' 시각(깜빡임)
         self._marked: dict[tuple[int, str], Slot] = {}  # 빠짐 표시 중(다시 받거나 줄이 바뀔 때까지, 1-3 제자리 표시)
+        # 두 열 배치 — 줄마다 아무 아이콘이든 마지막으로 보인 시각 · '없음 → 다시 있음' 시각(깜빡이는 아이콘 하나만 남은 줄)
+        self._row_seen: dict[int, float] = {}
+        self._row_returned: dict[int, float] = {}
+        self._row_blank: set[int] = set()
         self._clock = 0.0
         self._last_read: float | None = None
         self.set_items(items or [])
@@ -107,6 +113,37 @@ class PartyWatch:
         self._missing.clear()
         self._returned.clear()
         self._marked.clear()
+        self._row_seen.clear()
+        self._row_returned.clear()
+        self._row_blank.clear()
+
+    def _forget_row(self, index: int) -> None:
+        for slot in self.slots:
+            key = (index, slot.key)
+            for table in (self._had, self._seen, self._returned, self._marked):
+                table.pop(key, None)
+            self._missing.discard(key)
+        self._row_seen.pop(index, None)
+        self._row_returned.pop(index, None)
+        self._row_blank.discard(index)
+
+    @staticmethod
+    def _need(now: float, returned: float | None) -> float:
+        """빠짐·안 보임으로 볼 때까지 계속 없어야 하는 시간."""
+        return BLINK_MISS_SEC if returned is not None and now - returned <= BLINK_WINDOW_SEC else STEADY_MISS_SEC
+
+    def _watch_row(self, index: int, shown: bool, now: float) -> None:
+        """그 줄에 아이콘이 보이는지 기억 — 확정 시간 동안 하나도 없었으면 '안 보임'으로 줄을 비움."""
+        seen = self._row_seen.get(index)
+        if shown:
+            if index in self._row_blank:
+                self._row_returned[index] = now
+                self._row_blank.discard(index)
+            self._row_seen[index] = now
+        elif seen is not None:
+            self._row_blank.add(index)
+            if now - seen >= self._need(now, self._row_returned.get(index)) - 1e-9:
+                self._forget_row(index)
 
     def marks(self) -> dict[int, list[Slot]]:
         """지금 빠짐 표시할 줄(1부터) → 칸(목록 순). 다시 받으면·줄 수가 바뀌거나 목록이 사라지면 지워진다."""
@@ -122,15 +159,17 @@ class PartyWatch:
         """지금 보고 있는 줄 수(0 = 목록 안 보임)."""
         return self._count
 
-    def observe(self, rows: list[frozenset[str]] | None, now: float | None = None) -> list[Drop]:
-        """판독 한 번 → 이번에 확정된 빠짐(줄·칸 순). now = 판독 시각(초), 없으면 READ_SEC씩 지난 것으로."""
+    def observe(self, rows: list[frozenset[str]] | None, now: float | None = None,
+                icons: list[bool] | None = None) -> list[Drop]:
+        """판독 한 번 → 이번에 확정된 빠짐(줄·칸 순). now = 판독 시각(초), 없으면 READ_SEC씩 지난 것으로.
+        icons = 두 열 배치에서 줄마다 아무 아이콘이든 보이는지(detect.rows_with_icons), 한 열이면 None."""
         self._clock = self._clock + READ_SEC if now is None else now
         now = self._clock
         # 읽지 않은 동안(보스바 안 보임·게임 비활성 등)은 '없는 시간'으로 세지 않는다 — 그만큼 기록을 미룸.
         gap = 0.0 if self._last_read is None else now - self._last_read - READ_SEC
         self._last_read = now
         if gap > READ_SEC:
-            for table in (self._seen, self._returned):
+            for table in (self._seen, self._returned, self._row_seen, self._row_returned):
                 for key in table:
                     table[key] += gap
         if not rows:
@@ -141,6 +180,9 @@ class PartyWatch:
             self._count = len(rows)
         drops = []
         for index, present_ids in enumerate(rows):
+            visible = icons is None or icons[index] or bool(present_ids)
+            if icons is not None:
+                self._watch_row(index, visible, now)
             for slot in self.slots:
                 key = (index, slot.key)
                 if present_ids & slot.buffs:
@@ -152,9 +194,9 @@ class PartyWatch:
                     self._seen[key] = now
                 elif self._had.get(key):
                     self._missing.add(key)
-                    blinking = now - self._returned.get(key, float("-inf")) <= BLINK_WINDOW_SEC
-                    need = BLINK_MISS_SEC if blinking else STEADY_MISS_SEC
-                    if now - self._seen[key] >= need - 1e-9:
+                    if not visible:
+                        continue  # 줄 전체가 비어 있음 — 안 보이는 것일 수 있어 확정을 미룸(다시 보이면 그때, 계속 비면 _watch_row가 비움)
+                    if now - self._seen[key] >= self._need(now, self._returned.get(key)) - 1e-9:
                         drops.append(Drop(index + 1, slot))
                         self._marked[key] = slot
                         self._had[key] = False
