@@ -1,0 +1,33 @@
+# 네 등급(커먼1·언커먼2·레어3·에픽4), 상점에서 시작 등급을 한 단계씩 올릴 때 첫·둘째 상위 스킬 층(기획 12-23)
+# 고르면: 가진 것은 '한 등급 위'와 '뜬 등급' 중 높은 쪽. 행운이 터지면 한 등급 위로 뜸(1/4은 두 등급). 3·5·8·10층 + 만남 에픽
+import random
+R=[(0,3),(1,8),(2,9),(4,7)]
+def run(N,base,boss,r,need=4,p=.16,top=120):
+    have={0:base,1:base}; done=[]; out=[]
+    def pick(f,E):
+        n=len(have)+len(done); used={x for q in done for x in q}
+        pool=[k for k in range(N) if k not in used and ((k in have and have[k]<4) or (k not in have and n<4))]
+        o=[]
+        for k in r.sample(pool,min(3,len(pool))):
+            g=base+(r.random()<p)*(1+(r.random()<.25)); g=max(g,boss) if f%5==0 else g; o.append((k,4 if E else min(4,g)))
+        left=[q for q in R if q not in done]
+        if not o or not left: return
+        T=max(left,key=lambda q:sum(have.get(k,0) for k in q)); g=[x for x in o if x[0] in T] or [x for x in o if x[0] in have]
+        if not g:
+            if 4-n<=sum(x not in have for x in T): return
+            g=o
+        k,a=max(g,key=lambda x:x[1]); have[k]=min(4,max(have.get(k,0)+1,a))
+        for q in left:
+            if all(have.get(x,0)>=need for x in q):
+                for x in q: del have[x]
+                done.append(q); out.append(f)
+    for f in range(1,top+1):
+        if f%10 in(2,3,4,6,7,8,9) and r.random()<.05: pick(f,True)
+        if f%10 in(3,5,8,0): pick(f,False)
+    return (out+[top+1]*2)[:2]
+r=random.Random(1); G=['','커먼','언커먼','레어','에픽']
+for boss in(2,3):
+  for N in(10,15):
+    for base in(1,2,3):
+        v=[run(N,base,boss,r) for _ in range(4000)]; c=[sorted(x[i] for x in v) for i in(0,1)]
+        print(f'보스 {G[boss]} 이상 | 후보 {N}개 | 시작 {G[base]:4} 첫째 {c[0][2000]} (빠른 10% {c[0][400]}, 느린 10% {c[0][3600]}) 10층 안 {sum(x<=10 for x in c[0])/40:.0f}% | 둘째 {c[1][2000]}')
