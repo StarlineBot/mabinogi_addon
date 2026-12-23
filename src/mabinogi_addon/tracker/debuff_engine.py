@@ -14,6 +14,7 @@ from __future__ import annotations
 import cv2
 import numpy as np
 import logging
+from typing import Callable, NamedTuple
 
 from ..detect import match_icon
 from ..detect.boss_hp_reader import read_percent_cached
@@ -76,8 +77,14 @@ _BAR_GRACE_SEC = 1.0  # 바가 잠깐 안 보여도 이 시간까진 유지(보�
 # 사라짐 경고: 걸렸던 디버프가 '보스 바 보이는 동안' 이만큼(초) 연속 미검출되면
 # '떨어짐'으로 확정 → 경고(빨간 테두리+X) 노출 + 소리. 노출은 확정 후 이만큼(초).
 # 바가 사라지면(보스 이탈) 확정 대기·경고를 모두 취소해 오탐을 없앤다.
+# '바가 보이는가'는 보스 탭의 존재 신호(이름 글자 + % 판독)로 본다(QA 반려 12-23 — 띠 모양만 보면 단색 바닥도 체력바로 봐서,
+# 패턴으로 다른 곳에 가면 '빠졌다'고 울림). 보스 영역이 없는 사람만 예전처럼 띠 모양으로.
 _GONE_CONFIRM_SEC = 3.0
 _GONE_SHOW_SEC = 5.0
+# 존재 신호는 바가 사라져도 ~2초 늦게 꺼진다 → 확정하려면 마지막으로 바를 확인한 화면이 확정 시점보다 이만큼 안쪽이어야 한다.
+# 판독이 늦는 PC에서 옛 결과를 믿고 먼저 울리지 않게(보통은 0.3초마다 확인하므로 알림이 늦어지지 않음).
+_GONE_FRESH_SEC = 1.0
+_GONE_NO_BAR_SEC = 1.0  # 보스 영역이 없을 때: 띠가 이만큼 넘게 안 보이면 확정 대기를 비운다(돌아오자마자 울리지 않게)
 
 # 검출 디바운스: '걸림(숨김)'으로 확정하기 전, 검출이 이만큼(초) 연속돼야 한다. 지나가는
 # 스킬 이펙트·섬광이 **한 프레임만** 임계(0.68)를 넘겨 '걸림'으로 래치되던 오탐을 막는다
@@ -109,6 +116,15 @@ from .onset import ONSET_GAP_SEC, ONSET_TICK_MAX_SEC  # noqa: E402,F401
 # 보스 존재 신호는 바가 사라져도 ~2초(보스 탭 유예 6×300ms + 판독 지연) 늦게 꺼진다 → 안 보이게 바뀌는 순간
 # 그만큼만 '사라지는 중'으로 보고 빈틈에서 뺀다(QA 반려 ⑦·⑧ — 전부 지우면 보이는 화면의 진짜 빈틈까지 사라짐).
 ONSET_HIDE_GRACE_SEC = 3.0
+
+class PresenceSignal(NamedTuple):
+    """보스 탭의 보스바 존재 신호. present: 보임/안 보임(~2초 유예)/None=모름(보스 영역 없음 등),
+    confirmed: 가장 최근 판독에서 바로 확인됐나, at: 바를 마지막으로 확인한 화면을 찍은 시각(monotonic)."""
+
+    present: bool | None = None
+    confirmed: bool = False
+    at: float | None = None
+
 
 def _variant(template: np.ndarray, target_h: int) -> np.ndarray:
     h, w = template.shape[:2]
@@ -192,9 +208,12 @@ class DebuffEngine:
         self._onsets: dict[str, float] = {}
         self._onset_prev_tick: float | None = None
         self._onset_row_was_visible = True
-        # 디버프 줄이 화면에 보이는지(바깥 신호 — 쿨다운 알림이 보스 체력바 존재로 넣음). False면 빈틈을 세지 않음,
-        # None = 모름(보스바 영역 없음 등) → 보이는 것으로 봄(예전 동작). 다른 스레드에서 값만 바꾼다.
+        # 디버프 줄이 화면에 보이는지. False면 빈틈을 세지 않음, None = 모름(보스바 영역 없음 등) → 보이는 것으로 봄(예전 동작).
+        # presence_fn(보스 탭의 존재 신호, main_window가 연결)이 있으면 틱마다 거기서 채운다 — 채우는 곳은 여기 하나.
         self.row_visible: bool | None = None
+        self.presence_fn: Callable[[], PresenceSignal] | None = None
+        self._warn_prev_tick: float | None = None
+        self._warn_bar_gone: float | None = None  # 띠가 안 보이기 시작한 시각(보스 영역 없는 사람의 확정 대기 비우기)
 
     @property
     def display_mode(self) -> str:
@@ -284,6 +303,34 @@ class DebuffEngine:
     def set_warn_gone_ids(self, ids: set[str]) -> None:
         """'사라짐 경고' 켠 디버프 집합 갱신."""
         self._warn_gone_ids = set(ids)
+
+    @property
+    def wants_presence(self) -> bool:
+        """보스 존재 신호가 필요한가 — 추적 중인 디버프 하나라도 '사라짐 경고'가 켜져 있음."""
+        return any(bid in self._templates for bid in self._warn_gone_ids)
+
+    def _warn_visible(self, bar: bool, foreground: bool, now: float) -> tuple[bool, PresenceSignal]:
+        """(이번 틱에 사라짐을 따져도 되나, 존재 신호). 안 되는 동안의 확정 대기·경고 정리도 여기서."""
+        signal = self.presence_fn() if self.presence_fn is not None else PresenceSignal()
+        if self.presence_fn is not None:
+            self.row_visible = signal.present
+        prev, self._warn_prev_tick = self._warn_prev_tick, now
+        if signal.present is None:  # 보스 영역 없음 → 띠 모양으로
+            if bar:
+                self._warn_bar_gone = None
+            elif self._warn_bar_gone is None:
+                self._warn_bar_gone = now
+            elif now - self._warn_bar_gone > _GONE_NO_BAR_SEC:
+                self._fell_since.clear()
+            return bar and foreground, signal
+        if not signal.present:
+            self._fell_since.clear()
+            self._warn_until.clear()
+            self._applied_prev = {bid: False for bid in self._templates}
+        elif not signal.confirmed and prev is not None:
+            # 유예 중(방금 판독은 바가 아님): 시간을 세지 않는다 — 곧 꺼지면 취소, 판독이 잠깐 놓친 것이면 이어서 셈
+            self._fell_since = {bid: since + (now - prev) for bid, since in self._fell_since.items()}
+        return bar and foreground and signal.present, signal
 
     def set_bar_gating(self, on: bool) -> None:
         """하위호환: 2차(band) 게이팅 켜기/끄기(= set_gate_mode(band|off))."""
@@ -630,6 +677,7 @@ class DebuffEngine:
         # 사라짐 경고용 바 인식(디버프 영역 내 '평평한 띠')은 방식과 무관하게 계속 쓴다.
         bar = self._bar_present(region)
         self._bar_last = bar
+        warn_ok, signal = self._warn_visible(bar, foreground, now)
         if bar:
             self._bar_ever_seen = True  # 사라짐 경고 안내용(방식 무관, 한 번 보면 유지)
         small = self._scale(region)
@@ -689,7 +737,7 @@ class DebuffEngine:
             # 이미 표시 중(shown)이면 그대로 유지
 
             # --- 사라짐 경고(바가 보이고 + 포그라운드일 때만) ---
-            if bar and foreground and bid in self._warn_gone_ids:
+            if warn_ok and bid in self._warn_gone_ids:
                 if detected:  # 다시 걸림 → 확정 대기·경고 취소
                     self._fell_since.pop(bid, None)
                     self._warn_until.pop(bid, None)
@@ -700,12 +748,17 @@ class DebuffEngine:
                 ):
                     self._fell_since[bid] = now  # 확정 대기 시작
             # 다음 틱 비교용 '걸림' 기록. 바 안 보이거나 비포커스면 비교 의미 없어 False.
-            self._applied_prev[bid] = detected if (bar and foreground) else False
+            self._applied_prev[bid] = detected if warn_ok else False
 
         # 확정: 바 보이고 포그라운드일 때 _GONE_CONFIRM_SEC 연속 미검출 → '떨어짐' 확정.
         alerts: list[str] = []
-        if bar and foreground:
+        if warn_ok:
             for bid, since in list(self._fell_since.items()):
+                if self._detect_since.get(bid) is not None:
+                    continue  # 지금 다시 보임(감지 확정 전) → 떨어진 게 아님
+                if signal.present is not None and (
+                        signal.at is None or signal.at < since + _GONE_CONFIRM_SEC - _GONE_FRESH_SEC):
+                    continue  # 바를 확인한 화면이 오래됨 → 새 판독을 기다림
                 if now - since >= _GONE_CONFIRM_SEC:
                     self._warn_until[bid] = now + _GONE_SHOW_SEC
                     del self._fell_since[bid]
