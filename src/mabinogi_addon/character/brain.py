@@ -81,6 +81,7 @@ SIT_ALT = ("crouch", "sit_loop", "sit_notice", "rise")
 # 서서 하다 바닥에 앉아 쉬는 대기(아리아 옆으로 앉기, 사용자 12-01 '구석 말고 돌아다니다 가끔'): 앉기 → 앉아 있기(반복, Profile.idle_sit 초)
 # → 일어나기 → 서기. 앉아 있는 중 클릭은 그때 장 그대로 말풍선만(sidesit_notice), 게임이 앞으로 오면 바로 일어나 구석으로
 IDLE_SIT = ("sidesit", "sidesit_loop", "sidesit_notice", "sidesit_rise")   # 두 번째 앉는 자세가 있으면 '2' 짝으로 바꿔 그리는 상태
+JOY_WAIT = 30.0             # 보스 처치 기쁨: 이 안에 서 있게 되지 못하면 조용히 넘김(기획 12-23)
 LONG_HUNT = 7200.0         # 오래 사냥 중(앉아서 2시간마다)
 
 # 동작 → (프레임, 한 장 시간(초)). loop=True면 반복
@@ -390,6 +391,7 @@ STARLINE_ANIMS = {
     "rift": (*_v("rift", range(30)), False),         # 차원 균열 장난(대기, 기획 12-11 S4 — 이 동안만 창이 큼, BIG_STATES)
     # 큰 재채기: 22번(두리번 시작)에서 말풍선 '누가 내 욕하나?'
     "sneeze": (*_v("sneeze", range(30)), False),
+    "joy": (*_v("joy", range(30)), False),   # 기쁨 S61(기획 12-23 — 미니게임 완료·보스 처치 때 한 번, 대기 무작위 아님 — 다른 캐릭터도 같음)
 }
 STARLINE_TALK = ({**talk_set(), "end1": "talk_end1_0", "end2": "talk_end2_0"},)
 STARLINE_ANIMS.update(_talk_anims(STARLINE_TALK))
@@ -398,7 +400,7 @@ STARLINE = Profile(STARLINE_ANIMS,
                    {"surprise": "stand", "land": "stand", "pet_in": "pet_loop", "pet_out": "stand", "alert": "stand",
                     "crouch": "sit_loop", "sit_notice": "sit_loop", "rise": "stand", "talk_end": "stand",
                     "sneeze": "stand", "flame": "stand", "laugh": "stand", "chin": "stand",
-                    "rampage": "stand", "tidy": "stand", "tidy2": "stand", "rift": "stand"},
+                    "rampage": "stand", "tidy": "stand", "tidy2": "stand", "rift": "stand", "joy": "stand"},
                    ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="flame",
                    idle_variants=("laugh", "chin", "rampage", "tidy", "tidy2", "rift"),
                    idle_laps=(1, 1),   # 대기 불꽃·웃음(새 영상 11-28)·턱괴기 셋 중 무작위
@@ -446,6 +448,7 @@ DARE_ANIMS = {
     "fidget": (*_v("fidget", range(40)), False),
     "stretch": (*_v("stretch", range(40)), False),
     "candy": (*_v("candy", range(40)), False),
+    "joy": (*_v("joy", range(40)), False),   # 기쁨 D64
 }
 DARE_V_TALK = (talk_set(),)
 DARE_ANIMS.update(_talk_anims(DARE_V_TALK))
@@ -453,7 +456,7 @@ DARE = Profile(DARE_ANIMS,
                {"surprise": "stand", "alert": "stand", "land": "stand", "pet_in": "pet_loop", "pet_out": "stand",
                 "crouch": "sit_loop", "sit_notice": "sit_loop", "sleep_down": "sleep_loop", "sleep_up": "stand",
                 "wake": "stand", "rise": "stand", "talk_end": "stand",
-                "nod": "stand", "fidget": "stand", "stretch": "stand", "candy": "stand"},
+                "nod": "stand", "fidget": "stand", "stretch": "stand", "candy": "stand", "joy": "stand"},
                ("crouch", "sit_loop", "sit_notice") + SLEEPING, "sit_loop", doze_state="sit_loop",
                idle_extra="nod", idle_variants=("fidget", "stretch", "candy"), idle_laps=(1, 1),
                walk_speed=DARE_WALK_V_SPEED, talk_sets=DARE_V_TALK, sleep_gap=SLEEP_GAP, notice_holds=True,
@@ -484,6 +487,7 @@ LENA_V_ANIMS = {
     # 서 있기 대기(기획 12-08 — 40장 4초, 첫·끝 = 서기, 영상판 착장 같은 이름)
     "tidy": (*_v("tidy", range(40)), False),
     "spell": (*_v("spell", range(40)), False),
+    "joy": (*_v("joy", range(40)), False),   # 기쁨 L50
 }
 LENA_V_TALK = ({**talk_set(), "end1": "talk_end1_0", "end2": "talk_end2_0"},)
 LENA_V_ANIMS.update(_talk_anims(LENA_V_TALK))
@@ -491,7 +495,7 @@ LENA_V_ANIMS.update({k: LENA_V_ANIMS["stand"] for k in TELEPORTING})
 LENA = Profile(LENA_V_ANIMS,
                {"surprise": "stand", "land": "stand", "pet_in": "pet_loop", "pet_out": "stand", "alert": "stand",
                 "crouch": "sit_loop", "sit_notice": "sit_loop", "rise": "stand", "talk_end": "stand", "magic": "stand",
-                "tidy": "stand", "spell": "stand"},
+                "tidy": "stand", "spell": "stand", "joy": "stand"},
                ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="tidy", idle_variants=("spell",), idle_laps=(1, 1),
                click_talks=True, walk_speed=LENA_V_WALK_SPEED,
                talk_sets=LENA_V_TALK, scale=LENA_V_SCALE, sit_float=(14.0, 3.0, 2.4, 0.4), rare_extra="magic",
@@ -566,13 +570,14 @@ IAN_V_ANIMS = {
     "memo": (*_v("memo", range(40)), False),
     "papers": (*_v("papers", range(40)), False),
     "yawn": (*_v("yawn", range(40)), False),
+    "joy": (*_v("joy", range(40)), False),   # 기쁨 I53
 }
 IAN_V_TALK = ({**talk_set(), "end1": "talk_end1_0", "end2": "talk_end2_0"},)
 IAN_V_ANIMS.update(_talk_anims(IAN_V_TALK))
 IAN = Profile(IAN_V_ANIMS,
               {"surprise": "stand", "land": "stand", "pet_in": "pet_loop", "pet_out": "stand", "alert": "stand",
                "crouch": "sit_loop", "sit_notice": "sit_loop", "rise": "stand", "talk_end": "stand", "watch": "stand",
-               "memo": "stand", "papers": "stand", "yawn": "stand"},
+               "memo": "stand", "papers": "stand", "yawn": "stand", "joy": "stand"},
               ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="watch", idle_variants=("memo", "papers", "yawn"),
               idle_laps=(1, 1), click_talks=True, walk_speed=IAN_V_WALK_SPEED, talk_sets=IAN_V_TALK, notice_holds=True,
               scale=IAN_V_SCALE)
@@ -605,13 +610,14 @@ CIEL_V_ANIMS = {
     # 서 있기 대기(기획 12-08 — 40장 4초, 첫·끝 = 서기, 영상판 착장 같은 이름)
     "behind": (*_v("behind", range(40)), False),
     "wave": (*_v("wave", range(40)), False),
+    "joy": (*_v("joy", range(40)), False),   # 기쁨 C59
 }
 CIEL_V_TALK = ({**talk_set(), "end1": "talk_end1_0", "end2": "talk_end2_0"},)
 CIEL_V_ANIMS.update(_talk_anims(CIEL_V_TALK))
 CIEL = Profile(CIEL_V_ANIMS,
                {"surprise": "stand", "land": "stand", "pet_in": "pet_loop", "pet_out": "stand", "alert": "stand",
                 "crouch": "sit_loop", "sit_notice": "sit_loop", "rise": "stand", "talk_end": "stand", "lookup": "stand",
-                "bird": "stand", "behind": "stand", "wave": "stand"},
+                "bird": "stand", "behind": "stand", "wave": "stand", "joy": "stand"},
                ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="lookup", idle_variants=("bird", "behind", "wave"),
                idle_laps=(1, 1), walk_speed=CIEL_V_WALK_SPEED, talk_sets=CIEL_V_TALK, notice_holds=True,
                scale=CIEL_V_SCALE)
@@ -722,6 +728,7 @@ BERTA_ANIMS = {
     "eggpet_go": (*_b("stand", _r2(0, 94)), True),
     "eggpet": (*_b("eggpet", egg_pet_indices(*EGG_PET_LOOP)), False),
     "eggrise": (*_b("eggrise", range(0, 96, 2)), False),
+    "joy": (*_b("joy", range(0, 96, 2)), False),   # 기쁨 R31(박수)
     **egg_mod.ANIMS,
 }
 BERTA_TALK = ({**talk_set(), "end1": "talk_end1_0", "end2": "talk_end2_0"},)
@@ -730,7 +737,7 @@ BERTA = Profile(BERTA_ANIMS,
                 {"surprise": "stand", "alert": "stand", "pet_in": "pet_loop", "pet_out": "stand", "crouch": "sit_loop",
                  "sit_notice": "sit_loop", "rise": "stand", "talk_end": "stand", "cross": "stand", "cross2": "stand",
                  "stretch": "stand", "fly": "fly_loop", "poof": "stand", "eggpet": "eggrise", "eggrise": "stand",
-                 "sneeze": "stand", "whisper": "stand", "lullaby": "stand", "knit": "stand", "babywave": "stand"},
+                 "sneeze": "stand", "whisper": "stand", "lullaby": "stand", "knit": "stand", "babywave": "stand", "joy": "stand"},
                 ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="cross",
                 idle_variants=("cross2", "stretch", "whisper", "lullaby", "knit", "babywave"),
                 stage_idle=(("whisper", 50), ("lullaby", 100), ("knit", 200), ("babywave", 300)),
@@ -779,6 +786,7 @@ BJORN_ANIMS = {
     "watch": (*_b("watch", range(0, 96, 2)), False),     # B17 경계 살피기 — 대기(12-08)
     "think": (*_b("think", range(0, 96, 2)), False),     # B18 생각에 잠기기 — 대기(12-08)
     "neck": (*_b("neck", range(0, 96, 2)), False),       # B61 목 풀기 — 대기(기획 12-15, 모든 호감도)
+    "joy": (*_b("joy", range(0, 72, 2)), False),         # 기쁨 B69(끄덕, 72장 3초)
     "ahem": (*_b("ahem", range(0, 96, 2)), False),       # B62 헛기침·자세 — 대기(기획 12-15, 모든 호감도)
     "handwarm": (*_b("handwarm", range(0, 96, 2)), False),       # B14 손난로 몰래(♥200 뒤 — warm_idle)
     "holdsneeze": (*_b("holdsneeze", range(0, 96, 2)), False),   # B15 재채기 참기(♥200 뒤)
@@ -801,7 +809,7 @@ BJORN = Profile(BJORN_ANIMS,
                 {"surprise": "stand", "alert": "stand", "land": "stand", "pet_in": "pet_loop", "pet_out": "stand",
                  "crouch": "sit_loop", "sit_notice": "sit_loop", "rise": "stand", "talk_end": "stand", "cross": "stand",
                  "stretch": "stand", "watch": "stand", "think": "stand", "handwarm": "stand", "holdsneeze": "stand", "breath": "stand",
-                 "neck": "stand", "ahem": "stand"},
+                 "neck": "stand", "ahem": "stand", "joy": "stand"},
                 ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="cross",
                 idle_variants=("stretch", "watch", "think", "neck", "ahem"),
                 idle_say={"neck": (16, "neck"), "ahem": (19, "ahem")},   # 목 풀기 32장·헛기침 38장(짝수 장 16·19번째, 기획 12-15)
@@ -889,6 +897,7 @@ class Brain:
     motion_fx: str = ""   # 이번 재생에 뒤에 그릴 효과(Starline 한 손 마법 — 틀 때마다 셋 중 하나, 기획 12-15)
     preview_key: str | None = None   # 제작자 '모션 보기'로 재생 중인 키(motion 상태로 장만 돌릴 때 — 알 숨김 판단에 씀)
     _queued_motion: str | None = None
+    _joy: tuple[str, float] | None = None   # 보스 처치 뒤 서 있게 되면 할 기쁨 (동작 상태, 이때까지)
     _float_since: float = 0.0                            # 앉아 떠 있기 시작(레나)
     _float_from: float = 0.0                             # 일어나기 시작 때 떠 있던 높이                    # 구간 오름 대사를 말하는 중 → 끝나고 서면 바로
     _next_rare: float = 0.0
@@ -1206,6 +1215,33 @@ class Brain:
         self._next_extra = max(self._next_extra, now + length + 1.0)
         self._go("motion", now)
         return True
+
+    def play_joy(self, state: str, now: float, cut_talk: bool = False) -> bool:
+        """기쁨 모션(joy, 아리아는 talk_happy)을 바로 한 번 — 호감도 모션처럼 motion 상태로 장을 끝까지 돌리고 서기로, 말풍선 없음.
+        서 있을 때만. cut_talk = 말하는 중이면 말하기 그림을 끝내고 바로(미니게임 '고마워' — 말풍선은 그대로)."""
+        if cut_talk and self.state in TALKING and not self._dragging and self._goal == "roam":
+            self._go("stand", now)
+        if state not in self.profile.anims or self.state != "stand" or self._goal != "roam" or self._dragging:
+            return False
+        frames, times, _loop = self.profile.anims[state]
+        self._motion_seq, self._motion_loop = tuple(zip(frames, times)), None
+        self.motion_key, self.preview_key, self.motion_fx = None, None, ""
+        self._joy = None
+        length = sum(times)
+        self._target = None
+        self._next_walk = max(self._next_walk, now + length + 1.0)   # 끝까지 하고 걷기
+        self._next_extra = max(self._next_extra, now + length + 1.0)
+        self._go("motion", now)
+        return True
+
+    def celebrate(self, state: str | None, now: float) -> None:
+        """보스 처치 — JOY_WAIT 안에 서 있게 되면 기쁨 한 번(구석·끌기·말하기·다른 동작은 끊지 않고 끝나길 기다림). None = 취소."""
+        self._joy = (state, now + JOY_WAIT) if state else None
+
+    def _joy_due(self, now: float) -> bool:
+        if self._joy is not None and now >= self._joy[1]:
+            self._joy = None
+        return self._joy is not None
 
     def effect_frame(self, now: float) -> tuple[str, int] | None:
         """지금 그릴 뒤 효과(효과 이름, 동작 장 번호) — 효과가 있는 모션을 하는 동안만."""
@@ -1587,6 +1623,8 @@ class Brain:
                     self._go("crouch", now)
                 else:
                     self._walk_to(self.home(), now)
+            elif self._joy_due(now) and self.play_joy(self._joy[0], now):
+                pass   # 보스 처치 기쁨 — 걷기·대기 동작보다 먼저
             elif self._teleport_due(now):
                 self._start_teleport(now)
             elif now >= self._next_walk:

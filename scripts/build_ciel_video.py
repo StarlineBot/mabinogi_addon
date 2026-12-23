@@ -46,8 +46,9 @@ FOLDERS = {
     "motion_poem": ("C56_시집", range(40), 0),
     "motion_violin": ("C57_바이올린", range(40), 0),
     "motion_mug": ("C58_머그잔", range(40), 0),
+    "joy": ("C59_기쁨", range(40), 0),   # 기쁨(기획 12-23 — 미니게임 완료·보스 처치 때 한 번, 00·끝 = 서기, 대기 무작위 아님)
 }
-OPTIONAL = {"motion_poem", "motion_violin", "motion_mug"}   # 원본 폴더가 없는 옷은 건너뜀
+OPTIONAL = {"motion_poem", "motion_violin", "motion_mug", "joy"}   # 원본 폴더가 없는 옷은 건너뜀
 
 
 def _folders(src=None) -> dict:

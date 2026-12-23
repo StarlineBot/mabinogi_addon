@@ -256,12 +256,13 @@ def test_video_outfit_has_every_base_frame(outfit):
     root = paths.resource_dir() / "characters" / "다래"
     frill = root / "outfits" / outfit
     assert pw.video_outfit("다래", outfit) and not pw.dressed("다래", outfit)
-    base_names = {p.stem for p in root.glob("*.webp")}
+    from outfit_frames import expected
+    base_names = expected((p.stem for p in root.glob("*.webp")), frill)
     assert base_names - {p.stem for p in frill.glob("*.webp")} == set()
     assert {p.stem for p in frill.glob("*.webp")} == base_names
     assert sorted(p.name for p in frill.glob("*.png")) == ["card.png"]
     frames = pw.load_frames("다래", outfit=outfit)
-    assert isinstance(frames, pw.LazyFrames) and frames.frame_h == 412 and set(frames) == _used()
+    assert isinstance(frames, pw.LazyFrames) and frames.frame_h == 412 and set(frames) == expected(_used(), frill)
     assert all(frames._paths[n].parent == frill for n in frames._paths)   # 기본 옷 장과 섞지 않음
     assert br.profile_for("다래", pw.dressed("다래", outfit)) is DB   # 컨트롤러와 같은 규칙 — 영상판 프로필
 
@@ -280,7 +281,7 @@ def test_video_outfit_hair_matches_stand_and_qa_passes(outfit):
     frill = d.OUT / "outfits" / outfit
     read = lambda n: cv2.imdecode(np.fromfile(str(frill / f"{n}.webp"), np.uint8), cv2.IMREAD_UNCHANGED)
     stand = read("stand_0")
-    firsts = [f"{k}_{v[1][0]}" for k, v in d.FOLDERS.items()] + ["talk_base_0"]
+    firsts = [f"{k}_{v[1][0]}" for k, v in d._folders({"frill_pajama": d.FRILL_SRC, "white_offshoulder": d.WS_SRC}[outfit]).items()] + ["talk_base_0"]
     for name in firsts:
         delta = report({name: read(name)}, stand, PARTS["다래"])[name][0]
         assert delta is None or delta < 3, (name, delta)

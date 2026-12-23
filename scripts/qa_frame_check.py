@@ -286,6 +286,8 @@ def check(folder: str, outfit: str = "", source: Path | None = None, base: str |
                 loop = got_loop
         if loop is not None:
             seqs["eggpet"] = [f"eggpet_{i}" for i in br.egg_pet_indices(*loop)]
+    if outfit and "joy" in seqs and not any(frame_path(d, seqs["joy"][0]) for d in look):
+        del seqs["joy"]   # 기쁨이 아직 없는 착장(기획 12-23) — 앱도 서 있기로 둠(companion_joy.joy_state)
     for m in motions.of(folder, sheet_outfit):
         first = m.names()[0]
         if outfit and not any((d / f"{first}.{ext}").is_file() for d in look for ext in ("webp", "png")):

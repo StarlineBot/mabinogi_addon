@@ -37,3 +37,25 @@ class BossGone:
         if self.since is None:
             self.since = now
         return expired(now - self.since, self.last_hp)
+
+    @property
+    def dead(self) -> bool:
+        """사라지기 직전 보스가 죽은 것으로 볼 HP였나."""
+        return self.last_hp is not None and self.last_hp <= BOSS_DEAD_HP
+
+
+class BossKill:
+    """보스 처치 신호(기획 12-23 — 동행 기쁨): 죽은 보스가 BOSS_DEAD_RESET_SEC 계속 없으면 처치 한 번에 한 번만 True.
+    HP가 남은 채 45초로 비워진 것(도망·HP 못 읽는 보스)은 처치가 아님."""
+
+    def __init__(self) -> None:
+        self._gone, self._told = BossGone(), False
+
+    def step(self, present: bool | None, hp, now: float) -> bool:
+        gone = self._gone.step(present, hp, now)
+        if present:
+            self._told = False
+        if not gone or self._told or not self._gone.dead:
+            return False
+        self._told = True
+        return True

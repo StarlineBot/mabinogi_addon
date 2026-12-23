@@ -62,6 +62,7 @@ CLIPS = {
     "think": ("B18_생각잠김", EVEN),     # 대기(기획 12-08) — 한 번
     "neck": ("B61_목풀기", EVEN),        # 대기(기획 12-15 — 모든 호감도) — 한 번
     "ahem": ("B62_헛기침_자세", EVEN),   # 대기(기획 12-15 — 모든 호감도) — 한 번
+    "joy": ("B69_기쁨_끄덕", range(0, 72, 2)),   # 기쁨(기획 12-23 — 미니게임 완료·보스 처치 때 한 번, 00·끝 = 서기, 대기 무작위 아님) — 72장(3초) 영상
     # ♥200 퀘스트 뒤에만 섞이는 대기 동작(기획 12-11 — 각 요청.md '3. 검증', brain BJORN_WARM_IDLE) — 한 번, 시작=끝=서 있기.
     # B16은 10~14장 움찔할 때 두 발이 약 22 영상 px 뜸 — 장마다 발 맞춤 없이 영상 그대로(한 상자·한 자리)
     "handwarm": ("B14_손난로_몰래", EVEN),
@@ -101,6 +102,9 @@ FACE_SEARCH = 140            # 얼굴 찾는 범위(틀 둘레, 영상 px) — 0
 GRAB = (360.0, 470.0)        # 잡는 자리 = 털 깃 뒤쪽(머리 바로 아래 목 뒤, FACE_REF 장 영상 좌표)
 
 
+SHORT = {"B69_기쁨_끄덕": 72}   # 96장보다 짧게 받은 영상(그 밖은 90장 미만이면 잘못 읽은 것)
+
+
 def read_video(folder: str, name: str = "결과.mp4") -> list[np.ndarray]:
     cap = cv2.VideoCapture(str(REQ / folder / name))
     out = []
@@ -109,7 +113,7 @@ def read_video(folder: str, name: str = "결과.mp4") -> list[np.ndarray]:
         if not ok:
             break
         out.append(frame)
-    if len(out) < 90:
+    if len(out) < SHORT.get(folder, 90):
         raise SystemExit(f"{folder}: 장이 모자라요({len(out)})")
     return out
 
