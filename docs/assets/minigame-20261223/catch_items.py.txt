@@ -1,0 +1,16 @@
+import re,random,base64
+src=open('b.py').read().split("T=[(0")[0]; exec(src)
+more='''<svg width="0" height="0" style="position:absolute"><defs>
+<g id="cd" stroke="#8d3f63" stroke-width="1.4" stroke-linejoin="round"><path d="M-9 0L-19-7V7ZM9 0L19-7V7Z" fill="#ffc1da"/><circle r="10.500" fill="#f583ae"/><path d="M-7-7Q2 0-3 10M2-10Q9 0 5 9" fill="none" stroke="#fff" stroke-width="2.500"/></g>
+<g id="en"><rect x="-17" y="-11" width="34" height="22" rx="2" fill="#f7f1e1" stroke="#7d6c4c" stroke-width="1.5"/><path d="M-17-10L0 4L17-10" fill="none" stroke="#7d6c4c" stroke-width="1.5"/><circle cy="3" r="4.200" fill="#b23a3a"/></g>
+<g id="ft" stroke="#2c4a78" stroke-width="1.5" stroke-linejoin="round"><path d="M-14 11V-14Q-14-17-11-17H13V9H-11Q-14 9-14 12Q-14 15-11 15H13V9" fill="#f7f1e1"/><path d="M-14 11V-14Q-14-17-11-17H13V9H-11Q-14 9-14 11Z" fill="#6fa3dc"/><path d="M-9-17V9" /><path d="M-4-10H8M-4-5H8" stroke="#f4d98a" stroke-width="2"/></g>
+<g id="gm" stroke="#17603f" stroke-width="1.5" stroke-linejoin="round"><path d="M-9-11H9L16-3L0 14L-16-3Z" fill="#46c98a"/><path d="M-9-11L-6-3L0-11L6-3L9-11M-16-3H16M-6-3L0 14L6-3" fill="none"/><path d="M-6-3L0-11L6-3Z" fill="#b7f3d4"/></g>
+<g id="lg" stroke="#4b2c14" stroke-width="1.5"><rect x="-19" y="-8" width="33" height="16" rx="3" fill="#7d4f2a"/><path d="M-14-3H4M-10 3H6" stroke="#5b371b"/><ellipse cx="14" rx="6" ry="8.500" fill="#e8c492"/><ellipse cx="14" rx="2.800" ry="4.300" fill="none" stroke="#a87642"/></g>
+<g id="st"><path d="M0-15L4.400-5L15-4.300L7 3L9.500 14L0 8L-9.500 14L-7 3L-15-4.300L-4.400-5Z" fill="#ffd45e" stroke="#a8741b" stroke-width="1.5" stroke-linejoin="round"/></g></defs></svg>'''
+L=[('아리아','fl','흰 꽃송이'),('레나','or','마법 구슬'),('다래','cd','사탕'),('이안','en','편지 봉투'),('시엘','ft','시집'),('베르타','gm','보석'),('비요른','lg','장작'),('Starline','st','금빛 별')]
+A='/home/user/mabinogi_addon/src/mabinogi_addon/assets/minigame/'
+cells=''
+for n,it,t in L:
+    f=base64.b64encode(open(A+n+'.png','rb').read()).decode()
+    cells+=f'<div class=k><div class=h><img src="data:image/png;base64,{f}"><b>{n}</b><span>{t}</span></div><div class=q><svg width="70" height="70" viewBox="-24 -24 48 48"><use href="#{it}"/></svg><svg width="118" height="105" viewBox="-62 -58 124 112">{basket(it,3)}</svg><svg width="118" height="105" viewBox="-62 -58 124 112">{basket(it,13)}</svg></div></div>'
+open('q.html','w').write(f'''<meta charset=utf-8><style>body{{margin:0;background:#171a20;color:#e8ecf3;font:600 18px "Noto Sans CJK KR";padding:24px;width:800px}}.g{{display:grid;grid-template-columns:1fr 1fr;gap:16px}}.k{{background:#222b36;border-radius:14px;padding:14px 16px}}.h{{display:flex;align-items:center;gap:10px}}.h img{{width:44px;height:44px;border-radius:50%;background:#fff}}.h span{{color:#8fdccc}}.q{{display:flex;align-items:flex-end;gap:12px;margin-top:10px}}</style>{defs}{more}<div class=g>{cells}</div>''')
