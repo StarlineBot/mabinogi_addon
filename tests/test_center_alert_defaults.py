@@ -39,7 +39,7 @@ def _stack(w):
     bar = default_rect(geometry, config.load_boss_bar_overlay()["scale"])
     pattern = w.boss_tab._overlay
     halo = w.boss_tab.halo_capture
-    halo._place_warning()
+    halo.follow_default()
     return [("bar", bar)] + [(name, QRect(o.pos(), o.size())) for name, o in (
         ("pattern", pattern), ("halo_countdown", halo._countdown), ("halo_warning", halo._warning))]
 

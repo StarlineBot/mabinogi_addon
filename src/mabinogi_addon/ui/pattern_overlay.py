@@ -7,6 +7,8 @@
 - 고정(평소): 배경 투명 + 클릭 통과. 경고가 올 때만 저장된 위치에 잠깐 떴다 사라진다.
 - 해제(위치 조정): 샘플 경고가 계속 떠서 끌어 옮길 수 있다(미리보기 겸용). 이때는
   실제 경고가 와도 샘플을 유지한다.
+
+창은 스스로 뜨거나 숨지 않는다: 글자만 바꾸고 on_change()를 부르면 공용 부품(overlay_host)이 보일지 정한다.
 """
 
 from __future__ import annotations
@@ -40,13 +42,9 @@ _SAMPLE = "고목의 페타크 85% 패턴 준비"
 class PatternWarningOverlay(MovableOverlay):
 
     def __init__(self, *, sample: str = _SAMPLE, font_scale: float = 1.0,
-                 bold: bool = True, text_color: str = '#FFD54A', on_change=None) -> None:
-        """on_change를 주면 '공용 부품이 보이기를 맡는 방식'(docs/overlay-host-spec.md 1단계 — 쿨다운 경고):
-        창은 스스로 뜨거나 숨지 않고 글자만 바꾼 뒤 on_change()를 부른다(3초 뒤 글자가 비면 부품이 숨김).
-        없으면 예전 방식(보스 패턴 경고·헤일로 — 2단계까지)."""
+                 bold: bool = True, text_color: str = '#FFD54A', on_change) -> None:
+        """on_change(): 글자가 바뀜(경고 시작·시간 지나 비움) — 기능이 공용 부품의 refresh로 잇는다."""
         super().__init__()   # 공용 오버레이 틀(overlay_base)
-        from . import overlay_capture
-        overlay_capture.watch(self)  # 0.37.1: 뜰 때마다 판독 캡처에서 빼기(이 창에만 필터)
         overlay_capture.keep_warning_front(self)  # 게임을 덮는 놀이 창(미니게임)보다 위
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
@@ -59,6 +57,7 @@ class PatternWarningOverlay(MovableOverlay):
         self._text_color = text_color
         self._paused = False
         self._on_change = on_change
+        self._preview = False  # 지금 글자가 '알림 미리보기'인가
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)
         self._timer.timeout.connect(self._on_timeout)
@@ -70,71 +69,45 @@ class PatternWarningOverlay(MovableOverlay):
         return max(_FONT_MIN, h // _FONT_DIV)
 
     # ---- 경고 표시(고정 상태에서만) ----
-    def show_message(self, text: str, duration_ms: int = 3000) -> None:
+    def show_message(self, text: str, duration_ms: int = 3000, *, preview: bool = False) -> None:
         if self._paused or not self._locked:
             return  # 위치 조정 중엔 샘플 유지
         self._text = text
+        self._preview = preview
         self._relayout()
-        if self._on_change is not None:
-            self._timer.start(duration_ms)
-            self.update()
-            self._on_change()
-            return
-        self.show()
-        overlay_capture.raise_overlay(self)  # 커서 창은 다시 그 위로(0.38.1)
-        from ..system.clickthrough import set_click_through
-
-        set_click_through(self, True)  # 게임 조작 막지 않게 클릭 통과
         self._timer.start(duration_ms)
         self.update()
+        self._on_change()
 
     def _on_timeout(self) -> None:
         self._text = ""
-        if self._on_change is not None:
-            self._on_change()
-            return
-        self.hide()
+        self._on_change()
 
     def clear_message(self) -> None:
-        """잠긴 경고 글자 비우기(공용 부품 방식 — 숨김은 부품이)."""
+        """잠긴 경고 글자 비우기(숨김은 부품이)."""
         if self._locked:
             self._timer.stop()
             self._text = ""
-            if self._on_change is not None:
-                self._on_change()
+            self._on_change()
 
     def has_message(self) -> bool:
         return bool(self._text) and self._locked
 
+    def previewing(self) -> bool:
+        return self._preview and self.has_message()
+
     # ---- 고정/해제 ----
     def set_locked(self, locked: bool) -> None:
         self._apply_lock(locked)
-        if self._on_change is not None:  # 공용 부품 방식: 글자만(견본/비움), 보이기는 부품이
-            self._timer.stop()
-            self._text = "" if locked else self._sample
-            self._relayout()
-            self.update()
-            return
-        if locked:
-            self._timer.stop()
-            self._text = ""
-            self.hide()
-        else:
-            # 위치 조정 모드: 샘플을 계속 띄워 끌어 옮기게 한다(미리보기 겸용).
-            self._timer.stop()
-            self._text = self._sample
-            self._relayout()
-            from . import screen_edit
-            if not self._paused or screen_edit.active():  # 화면 편집 중엔 일시정지여도 견본(잠긴 실제 알림은 멈춤)
-                self.show()
-                overlay_capture.raise_overlay(self)  # 커서 창은 다시 그 위로(0.38.1)
+        self._timer.stop()
+        self._text = "" if locked else self._sample   # 견본/비움 — 보이기는 부품이
+        self._relayout()
         self.update()
 
     def set_paused(self, paused):
         self._paused = paused
-        self._timer.stop()
-        self._text = ""
-        self.hide()
+        if self._locked:   # 알림 글자만 비움(견본은 그대로)
+            self.clear_message()
 
     def _display_text(self) -> str:
         return self._text or (self._sample if not self._locked else "")

@@ -7,6 +7,8 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
 
+from test_navigation import window  # noqa: F401
+
 from mabinogi_addon import config
 from mabinogi_addon.debuff_gate import DebuffOverlayGate
 
@@ -61,26 +63,39 @@ def test_option_saved_default_on(tmp_path):
     assert json.loads(path.read_text(encoding="utf-8"))["overlay"]["debuffBossOnly"] is False
 
 
-def test_controller_gate_hides_only_locked_window_and_keeps_detection():
-    pytest.importorskip("PySide6")
-    from PySide6.QtWidgets import QApplication
-
+def test_gate_hides_only_locked_window_and_keeps_detection(window, monkeypatch):
     from mabinogi_addon.ui.buff_controller import BuffController
-    from mabinogi_addon.ui.overlay import BuffOverlay
-    QApplication.instance() or QApplication([])
-    overlay = BuffOverlay()
-    overlay.set_locked(True)
-    ctrl = BuffController(overlay, catalog={}, show_duration={})
-    ctrl._game_active = True
-    ctrl._items = [object()]
-    ctrl._apply_visibility()
-    assert overlay.isVisible()
-    ctrl.set_gate_visible(False)
-    assert not overlay.isVisible()  # 고정 상태: 보스 없으면 숨김
-    ctrl._on_foreground_changed(True, False)
-    assert not overlay.isVisible()
-    ctrl.set_gate_visible(True)
-    assert overlay.isVisible()  # 보스바 나타남 → 바로 표시(탐지는 계속 돌던 상태)
+    w, _app = window
+    w._buff_regions["debuff"] = {"x": 1, "y": 2, "w": 300, "h": 80}
+    monkeypatch.setattr(w._watcher, "is_game_active", lambda: True)
+    monkeypatch.setattr(w.boss_tab, "has_region", lambda: True)
+    present = [True]
+    monkeypatch.setattr(w.boss_tab, "is_boss_present", lambda: present[0])
+    w._debuff_boss_only = True
+    overlay = w.debuff_overlay
+    w.debuff_tab.set_lock_state(True)
+    ctrl = w.debuff_controller = BuffController(overlay, catalog={}, show_duration={},
+                                                on_change=lambda: w._refresh_buff_overlay("debuff"))
+    try:
+        ctrl._items = [object()]
+        ctrl._on_foreground_changed(True, False)
+        w._update_debuff_gate()
+        assert overlay.isVisible()
+        present[0] = False
+        w._update_debuff_gate()
+        assert not overlay.isVisible()  # 고정 상태: 보스 없으면 숨김
+        ctrl._on_updated([])
+        ctrl._items = [object()]  # 숨은 동안에도 판독은 계속 들어옴
+        ctrl._on_foreground_changed(True, False)
+        assert not overlay.isVisible()
+        w.debuff_tab.set_lock_state(False)
+        assert overlay.isVisible()  # 위치 조정 중엔 보스가 없어도 보임
+        w.debuff_tab.set_lock_state(True)
+        present[0] = True
+        w._update_debuff_gate()
+        assert overlay.isVisible()  # 보스바 나타남 → 바로 표시
+    finally:
+        w.debuff_controller = None
 
 
 def test_main_window_wiring_uses_boss_presence_and_feeds_controller():
@@ -88,25 +103,25 @@ def test_main_window_wiring_uses_boss_presence_and_feeds_controller():
 
     from mabinogi_addon.ui.main_window import MainWindow
     state = {"present": True, "active": True}
-    got = []
+    refreshed = []
     me = SimpleNamespace(
         boss_tab=SimpleNamespace(is_boss_present=lambda: state["present"], has_region=lambda: True),
         _watcher=SimpleNamespace(is_game_active=lambda: state["active"]),
-        debuff_controller=SimpleNamespace(set_gate_visible=got.append),
+        debuff_controller=object(), _refresh_buff_overlay=refreshed.append,
         debuff_tab=SimpleNamespace(window_check=SimpleNamespace(isChecked=lambda: True)),
         _debuff_boss_only=True)
     MainWindow._update_debuff_gate(me)
-    assert got[-1] is True
+    assert me._debuff_gate.visible is True and refreshed == []  # 그대로면 다시 반영하지 않음
     me._debuff_gate.update(0.0, enabled=True, registered=True, present=False)  # 오래전에 사라짐
     state["present"] = False
     me._debuff_gate._gate._last_seen = -100.0
     MainWindow._update_debuff_gate(me)
-    assert got[-1] is False
+    assert me._debuff_gate.visible is False
     state["active"] = False
     MainWindow._update_debuff_gate(me)
-    assert got[-1] is False  # 판정 불가 → 유지
+    assert me._debuff_gate.visible is False  # 판정 불가 → 유지
     assert MainWindow._debuff_gate_wants_presence(me)  # 보스 존재 판정 필요
     me._debuff_boss_only = False
     assert not MainWindow._debuff_gate_wants_presence(me)
     MainWindow._update_debuff_gate(me)
-    assert got[-1] is True  # 옵션 끔 → 항상 표시
+    assert me._debuff_gate.visible is True  # 옵션 끔 → 항상 표시

@@ -166,6 +166,7 @@ def test_late_result_never_restores_interrupted_tracking(moving,monkeypatch,chan
     place(state,150,90)
     tab._tick()
     assert tab._search_worker is not None
+    overlay = tab._overlay  # 종료하면 탭은 창을 놓는다 — 그 창에도 늦은 결과가 안 들어가야
     if change == "pause": tab.set_paused(True)
     elif change == "disable": tab.enable.setChecked(False)
     elif change == "logout": state.logged = False
@@ -181,7 +182,7 @@ def test_late_result_never_restores_interrupted_tracking(moving,monkeypatch,chan
         tab._apply_gate()
         assert tab.auto_find_btn.isEnabled()
         return
-    assert tab._live_box is None and tab._overlay.value is None
+    assert tab._live_box is None and overlay.value is None
 
 
 def test_single_worker_no_queue_and_ui_event_loop_stays_responsive(moving,monkeypatch):

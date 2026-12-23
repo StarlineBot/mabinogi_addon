@@ -98,6 +98,7 @@ def test_clear_only_removes_its_region_and_preserves_options(panels, monkeypatch
     monkeypatch.setattr(region_registration, "confirm_clear", lambda *args: QMessageBox.StandardButton.Yes)
     if key == 'halo_timer':
         tab._clock.arm()
+        monkeypatch.setattr(tab._watcher, 'is_game_active', lambda: True)
         tab.warn_lock.click()
         assert tab._warning.isVisible()
     clear_control(tab, key).click()

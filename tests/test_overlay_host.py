@@ -1,6 +1,5 @@
 """게임 위 오버레이 공용 관리 부품(docs/overlay-host-spec.md 1단계 — 4절 테스트)."""
 
-import ast
 import itertools
 import os
 from pathlib import Path
@@ -11,7 +10,7 @@ from PySide6.QtCore import QPoint, QRect
 
 from mabinogi_addon import config
 from mabinogi_addon.ui import overlay_host
-from mabinogi_addon.ui.overlay_host import LockFollows, LockStore, PosStore, Slot, View, decide, host
+from mabinogi_addon.ui.overlay_host import LockFollows, LockStore, PosStore, Slot, View, decide, host, shows_unlocked
 
 UI = Path(__file__).resolve().parents[1] / "src" / "mabinogi_addon" / "ui"
 # 렌더 기준 그림은 늘 tests/render_px/<이름>/ — tests/data는 게임 스크린샷만(여러 테스트가 통째로 훑어 판독해 본다, QA 12-22)
@@ -47,15 +46,35 @@ ROWS = [
     ("편집·안 풂·잠김·내용·게임 앞", dict(editing=True, content=True, game_front=True), False),
     ("편집에서 풂·안 쓰는 창", dict(editing=True, edit_unlocked=True, used=False), False),
     ("안 쓰는 창·풀림", dict(locked=False, game_front=True, used=False), False),
+    ("미리보기·게임도 우리 앱도 뒤·기능 끔·내용 없음", dict(preview=True, active=False), True),
+    ("미리보기·게이트 닫힘(보스바 없음)", dict(preview=True, content=True, game_front=True, gate_open=False), True),
+    ("미리보기·일시정지", dict(preview=True, game_front=True, paused=True), False),
+    ("미리보기·편집 중·안 풂", dict(preview=True, editing=True, game_front=True), False),
+    ("미리보기·권한 없음", dict(preview=True, game_front=True, allowed=False), False),
+    ("미리보기·종료 중", dict(preview=True, game_front=True, shutting_down=True), False),
     ("권한 없음", dict(content=True, game_front=True, allowed=False), False),
     ("편집에서 풂·권한 없음", dict(editing=True, edit_unlocked=True, allowed=False), False),
     ("종료 중", dict(content=True, game_front=True, shutting_down=True), False),
+    # 견본 없는 창(생명바·단축바 조각·도르카): 풀려 있어도 게임·자기 화면에서 내용이 있을 때만
+    ("견본 없는 창·풀림·내용 없음", dict(locked=False, unlocked_sample=False, game_front=True), False),
+    ("견본 없는 창·풀림·내용 있음", dict(locked=False, unlocked_sample=False, content=True, game_front=True), True),
+    ("견본 없는 창·풀림·딴 탭", dict(locked=False, unlocked_sample=False, content=True, own_front=True), False),
+    ("견본 없는 창·풀림·자기 탭", dict(locked=False, unlocked_sample=False, content=True, own_front=True, own_front_shows=True), True),
+    ("견본 없는 창·끄는 중", dict(locked=False, unlocked_sample=False, dragging=True, own_front=True), True),
+    ("견본 없는 창·편집에서 풂", dict(unlocked_sample=False, editing=True, edit_unlocked=True), True),
 ]
 
 
 @pytest.mark.parametrize("name,values,visible", ROWS, ids=[r[0] for r in ROWS])
 def test_decide_truth_table(name, values, visible):
     assert decide(View(**values)) is visible
+
+
+def test_pinned_window_is_never_unlocked_shape():
+    """자동 자리에 붙은 창(요리 바): 설정·화면 편집과 상관없이 잠금 모양, 보이기 규칙은 그대로."""
+    for values in (dict(locked=False, game_front=True, content=True, unlocked_sample=False), dict(edit_unlocked=True, editing=True)):
+        assert shows_unlocked(View(**values)) and not shows_unlocked(View(pinned=True, **values))
+        assert decide(View(pinned=True, **values)) is decide(View(**values)) is True
 
 
 def test_decide_rules_hold_for_every_combination():
@@ -70,10 +89,14 @@ def test_decide_rules_hold_for_every_combination():
             assert got
         elif v.editing or v.paused:
             assert not got
-        elif v.locked:
+        elif v.preview:
+            assert got
+        elif not v.locked and v.dragging:
+            assert got
+        elif v.locked or not v.unlocked_sample:
             assert got == (v.active and v.content and v.gate_open and (v.game_front or v.own_front and v.own_front_shows))
         else:
-            assert got == (v.dragging or v.active and (v.game_front or v.own_front))
+            assert got == (v.active and (v.game_front or v.own_front))
 
 
 # ---- 부품 ----------------------------------------------------------------------------------------
@@ -270,7 +293,7 @@ def test_single_monitor_default_spots_unchanged(window, monkeypatch):
     host().reset_position("boss_bar")
     bar = boss.bar_section._overlay
     assert (bar.x(), bar.y(), bar.y() + bar.height()) == ((1920 - bar.width()) // 2, 129, 186)
-    boss._place_warn_default()
+    host().reset_position("boss_warn")
     assert boss._overlay.y() == 197
 
 
@@ -349,29 +372,132 @@ def test_cooldown_warning_render_same_as_before(locked):
     ov.close()
 
 
-# ---- 경계 강제(AST, 1단계 범위) --------------------------------------------------------------------
-BOUNDARY = ("boss_bar_section.py", "debuff_cooldown.py", "cooldown_list_overlay.py")
-REGISTERED = {"_overlay", "_list", "_warning", "ov", "overlay"}
+@pytest.mark.parametrize("locked", [True, False])
+@pytest.mark.parametrize("name", ["boss_warn", "halo_warning", "halo_countdown"])
+def test_group_a_alert_render_same_as_before(name, locked):
+    """2단계 A: 공용 부품 방식으로 바꾼 보스 패턴 경고·헤일로 2개도 옮기기 전과 같은 그림."""
+    from mabinogi_addon.ui.pattern_overlay import PatternWarningOverlay
+    halo = dict(font_scale=.85, bold=False, text_color="#F2E8CB")
+    kw, text = {"boss_warn": ({}, "고목의 페타크 85% 패턴 준비"),
+                "halo_warning": (dict(sample="헤일로 5초 전", **halo), "헤일로 5초 전"),
+                "halo_countdown": (dict(sample="다음 헤일로 00:51", **halo), "다음 헤일로 00:37")}[name]
+    ov = PatternWarningOverlay(on_change=lambda: None, **kw)
+    ov.set_locked(locked)
+    if locked:
+        ov.show_message(text)
+    assert not ov.isVisible()
+    _same(ov, f"{name}_{locked}")
+    ov.close()
 
 
-@pytest.mark.parametrize("name", BOUNDARY)
-def test_registered_windows_shown_only_by_host(name):
-    tree = ast.parse((UI / name).read_text(encoding="utf-8"))
-    for node in ast.walk(tree):
-        if isinstance(node, (ast.Import, ast.ImportFrom)):
-            names = [a.name for a in node.names] + [getattr(node, "module", "") or ""]
-            assert not any("screen_edit" in n for n in names), f"{name}: screen_edit 참조는 부품(overlay_host)만"
-        if isinstance(node, ast.Attribute):
-            assert node.attr != "screen_edit", f"{name}: screen_edit 참조는 부품만"
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) \
-                and node.func.attr in ("show", "hide", "set_locked", "setVisible"):
-            target = node.func.value
-            label = target.attr if isinstance(target, ast.Attribute) else getattr(target, "id", "")
-            assert label not in REGISTERED and not (label == "self" and name == "cooldown_list_overlay.py"), \
-                f"{name}:{node.lineno} 등록한 창의 {node.func.attr}()는 부품만 부른다"
+@pytest.mark.parametrize("name,label,scale", [("buff", "버프", 1.5), ("debuff", "디버프", 1.0)])
+@pytest.mark.parametrize("content,locked", [("items", True), ("items", False), ("empty", False)])
+def test_group_b_list_render_same_as_before(name, label, scale, content, locked):
+    """2단계 B: 버프·디버프 목록(아이콘·1분 미만·사라짐 칸)과 빈 견본."""
+    from PySide6.QtGui import QColor, QPixmap
+    from mabinogi_addon.ui.overlay import BuffOverlay, OverlayItem
+    pm = QPixmap(48, 48)
+    pm.fill(QColor(200, 80, 40))
+    ov = BuffOverlay(scale=scale, placeholder_name=label)
+    ov.set_items([OverlayItem(pm, "4:30"), OverlayItem(pm, "12", warn=True), OverlayItem(pm, "", gone=True)]
+                 if content == "items" else [])
+    ov.set_locked(locked)
+    _same(ov, f"{name}_{content}_{locked}")
+    ov.close()
 
 
+def _group_c_window(name):
+    from PySide6.QtGui import QColor, QPixmap
+
+    def pix(*rgb):
+        pm = QPixmap(40, 40)
+        pm.fill(QColor(*rgb))
+        return pm
+    if name == "dorcha":
+        from mabinogi_addon.ui.dorcha_overlay import DorchaOverlay
+        ov = DorchaOverlay(1.5)
+        ov.set_elements(True, True)
+        ov.set_value(7)
+        ov.set_percent(42)
+    elif name.startswith("stat_"):
+        from mabinogi_addon.ui.stat_overlay import StatBarOverlay
+        ov = StatBarOverlay(name[5:], scale=1.0)
+        ov.set_align("center")
+        ov.set_value(.47)
+    elif name == "chunk":
+        from mabinogi_addon.ui.skillbar_mirror import ChunkOverlay, group_defs
+        ov = ChunkOverlay(group_defs()[0], scale=1.0)
+        ov.set_cells([pix(200, 80, 40), None, pix(40, 80, 200), pix(40, 160, 80)])
+        ov.set_hidden([True, True, False, True])
+    else:
+        from mabinogi_addon.ui.cooldown_overlay import CooldownOverlay
+        ov = CooldownOverlay(100, 2 if name == "skillcd" else 1)
+        if name == "skillcd":
+            ov.set_items([("a", False), ("b", True)], {"a": pix(200, 80, 40), "b": pix(40, 80, 200)})
+    return ov
+
+
+@pytest.mark.parametrize("name,locked", [(n, k) for n in ("dorcha", "stat_hp", "stat_mp", "stat_sta", "chunk", "skillcd")
+                                         for k in (True, False)] + [("skillcd_empty", False)])
+def test_group_c_render_same_as_before(name, locked):
+    """2단계 C: 도르카·생명바 3개·단축바 조각·스킬 쿨다운(빈 견본 포함)."""
+    ov = _group_c_window(name)
+    ov.set_locked(locked)
+    _same(ov, f"{name}_{locked}")
+    ov.close()
+
+
+def _group_d_window(name):
+    from PySide6.QtGui import QColor, QImage
+    if name == "memo":
+        from mabinogi_addon.ui.memo_overlay import MemoOverlay
+        ov = MemoOverlay(font_size=16)
+        ov.resize(300, 200)
+        ov.set_markdown("# 할 일\n\n- 검은 구멍\n- **소환의 결계**")
+    elif name.startswith("alarm"):
+        from mabinogi_addon.ui.alarm_overlay import AlarmListOverlay
+        ov = AlarmListOverlay(100, 100)
+        ov.set_lines([("12:00", "점심", ""), ("18:30", "필드 보스", "")] if name == "alarm" else [])
+    elif name == "cooking":
+        from mabinogi_addon import cooking
+        from mabinogi_addon.ui.cooking_gauge import CookingBarOverlay
+        ov = CookingBarOverlay(1.0)
+        ov.set_dish(cooking.load()[0])
+    elif name == "mirror":
+        from mabinogi_addon.ui.mirror_overlay import MirrorOverlay
+        ov = MirrorOverlay({"x": 0, "y": 0, "w": 80, "h": 40, "name": "화면"})
+        image = QImage(80, 40, QImage.Format.Format_RGB32)
+        image.fill(QColor(200, 80, 40))
+        ov.set_frame(image)
+    else:
+        from mabinogi_addon.ui.frame_overlay import FrameOverlay
+        ov = FrameOverlay(100)
+        ov.set_items([("FPS", "144", "", "", ("888", "", "")), ("GPU", "97", "%", "", ("100", "%", ""))])
+    return ov
+
+
+@pytest.mark.parametrize("name,locked", [(n, k) for n in ("memo", "alarm", "cooking", "mirror", "fps") for k in (True, False)]
+                         + [("alarm_empty", False)])
+def test_group_d_render_same_as_before(name, locked):
+    """2단계 D: 메모(알바 메모와 같은 창)·알람 목록(빈 견본 포함)·요리 게이지·사용자 오버레이·FPS."""
+    ov = _group_d_window(name)
+    ov.set_locked(locked)
+    _same(ov, f"{name}_{locked}")
+    ov.close()
+
+
+@pytest.mark.parametrize("locked", [True, False])
+def test_upcoming_list_render_same_as_before(locked):
+    from mabinogi_addon.ui.upcoming_overlay import UpcomingPatternsOverlay
+    ov = UpcomingPatternsOverlay()
+    ov.set_items([85, 60, 30] if locked else [])
+    ov.set_locked(locked)
+    _same(ov, f"upcoming_{locked}")
+    ov.close()
+
+
+# 경계 강제(부품 밖 show·hide·set_locked, screen_edit 참조)는 ui/ 전체를 보는 test_overlay_rules.py로 옮김(3단계)
 def test_render_references_stay_out_of_screenshot_folder():
     data = Path(__file__).resolve().parent / "data"
-    assert len(list(PX.glob("*.png"))) == 8
+    assert len(list(PX.glob("*.png"))) == 46
     assert not [p for p in data.rglob("*_px") if p.is_dir()]

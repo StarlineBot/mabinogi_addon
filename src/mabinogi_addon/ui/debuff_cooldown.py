@@ -80,6 +80,7 @@ class DebuffCooldown(QObject):
         self._watcher_fn = None
         self._shutting_down = False
         self._notifier = None
+        self._sound_preview = False  # 지금 나는 소리가 '소리 알림'을 켤 때의 미리듣기인가
         self._requested = None
         self._boss_gone = BossGone()  # 보스바 사라짐 비우기(파티원 빠짐과 공용 tracker/boss_gone)
         # 보이기는 디버프 오버레이 '보스바가 보일 때만'과 같은 게이트(사용자 12-21 '보스 체력바 오버레이랑 같은 방식'):
@@ -447,10 +448,14 @@ class DebuffCooldown(QObject):
         self._save_item(b)
         if on:  # 소리 미리듣기 — 켜는 순간 한 번(파일 있을 때)
             self._play(preview=True)
+        elif self._sound_preview:  # 끄면 미리듣기만 바로 멈춤(다른 항목의 실제 알림 소리는 그대로)
+            self._stop_audio()
 
     def _hide_live(self):
-        """실제 내용 비움(목록 줄·경고 글자) — 숨김은 부품이(잠금 풀린 견본은 그대로)."""
-        self._stop_audio()
+        """실제 내용 비움(목록 줄·경고 글자) — 숨김은 부품이(잠금 풀린 견본은 그대로).
+        세는 줄이 없으면 틱마다 불리므로 미리듣기 소리는 끝까지 둔다(소리 끄기·일시정지·종료는 각자 바로 멈춤)."""
+        if not self._sound_preview:
+            self._stop_audio()
         if self._list.has_rows():
             self._list.set_rows([])
         self._warning.clear_message()
@@ -473,11 +478,13 @@ class DebuffCooldown(QObject):
             from .notifier import SoundNotifier
             if self._notifier is None:
                 self._notifier = SoundNotifier({'cooldown': sound}, parent=self, volume=0.8)
+            self._sound_preview = preview
             self._notifier.play('cooldown', now=preview)
         except Exception:
             self._stop_audio()  # 소리 실패가 시계·화면 경고를 멈추지 않게
 
     def _stop_audio(self):
+        self._sound_preview = False
         notifier, self._notifier = self._notifier, None
         if notifier is not None:
             notifier.stop()
@@ -539,6 +546,7 @@ class DebuffCooldown(QObject):
         self._boss_hp_dropped, self._boss_full_ticks = False, 0
         self._ready_since.clear()
         self._held_sound.clear()
+        self._stop_audio()
         self._hide_live()
 
     def _tick(self):

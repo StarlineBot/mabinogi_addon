@@ -4,6 +4,7 @@
 나중에 동행 캐릭터 퀘스트에서 그대로 부르려고 탭에 묶지 않았다(명세 12절).
 
 흐름: open → 처음이면 규칙, 아니면 판 만들기(작업 스레드, Qt를 건드리지 않고 큐로만 넘김) → 풀기 → 완료.
+동행의 부탁(`open_request`, 15-2절)으로 열면 짧은 판 하나만: 풀던 판 저장을 읽지도 덮지도 않고(창 안에만 둠), ✕ 옆에 건너뛰기.
 시간은 창이 보이고 푸는 중일 때만 흐른다(PlayWindow.ticked). 누를 때마다·5초마다·숨을 때·닫을 때 저장.
 """
 from __future__ import annotations
@@ -67,6 +68,7 @@ def _qss() -> str:
 #playPanel QPushButton[role="go"]:enabled {{ background:{mint}; border-color:{mint}; color:{on_mint}; font-weight:700; }}
 #playPanel QPushButton[on="true"] {{ border-color:{mint}; color:{soft}; }}
 #playPanel QPushButton[role="pad"] {{ font-size:18px; min-height:38px; padding:0; }}
+#playPanel QPushButton[role="slim"] {{ min-height:28px; }}
 #playPanel QPushButton[role="close"] {{ border:none; background:transparent; font-size:17px; min-height:30px; }}
 #playPanel QPushButton[role="close"]:hover {{ background:#2b313b; }}
 #playPanel QCheckBox {{ color:#e8ebf0; font-size:12px; background:transparent; }}
@@ -237,6 +239,9 @@ class PlayPanel(QFrame):
         head.addWidget(self.title)
         head.addWidget(self.sub)
         head.addStretch(1)
+        self.request_skip = _button("건너뛰기", play.close, "slim")   # 동행의 부탁으로 열었을 때만
+        self.request_skip.hide()
+        head.addWidget(self.request_skip)
         head.addWidget(self.close_btn)
         root.addLayout(head)
         body = QWidget()
@@ -338,7 +343,8 @@ class PlayPanel(QFrame):
         self.practice_row = _row(self.back_btn, self.skip_btn, self.next_btn, stretch=True)
         s.addWidget(self.practice_row)
         self.up_btn, self.again_btn = _button("", play.next_level), _button("", play.new_board, "go")
-        self.clear_row = _row(self.up_btn, self.again_btn, stretch=True)
+        self.done_btn = _button("닫기", play.close, "go")   # 부탁은 한 판이면 끝
+        self.clear_row = _row(self.up_btn, self.again_btn, self.done_btn, stretch=True)
         s.addWidget(self.clear_row)
         self.view.pressed.connect(play.press)
         self.view.dragged.connect(play.drag)
@@ -364,6 +370,8 @@ class MinigamePlay(QObject):
         self.level = EASY
         self._after: int | None = EASY   # 규칙·연습이 끝나면 시작할 난이도(None = 풀던 판으로)
         self._solved = False
+        self.requested = False         # 동행의 부탁으로 열었는지
+        self._kept: dict | None = None  # 부탁 판 — 저장하지 않고 여기만(규칙을 보고 돌아올 때)
         self.board = self.state = self.shown = None
         self.time = 0.0
         self._undo: list = []
@@ -395,7 +403,18 @@ class MinigamePlay(QObject):
         self._after = None
         self.show_rule()
 
-    def _begin(self, key: str) -> None:
+    def open_request(self, key: str, cover) -> None:
+        """동행의 부탁 — 짧은 판(처음인 게임은 규칙·연습부터). cover = 게임 창이 없을 때 덮을 모니터."""
+        self._begin(key, cover)
+        if self.store.known(key):
+            self._start(SHORT)
+        else:
+            self._after = SHORT
+            self.show_rule()
+
+    def _begin(self, key: str, cover=None) -> None:
+        if self.requested:
+            self.close()   # 부탁 판을 두고 다른 판을 엶 — 그 부탁은 거기서 끝
         self._stop_job()
         if self.view:
             self.save()
@@ -404,6 +423,9 @@ class MinigamePlay(QObject):
             self.window = PlayWindow(self.panel, front=self._front, game_area=self._game_area, home_area=self._home_area)
             self.window.ticked.connect(self._tick)
         self.game, self._solved, self.view = GAMES[key], False, "rule"
+        self.requested, self._kept, self.window.cover = cover is not None, None, cover
+        self.panel.request_skip.setVisible(self.requested)
+        self.panel.skip_btn.setText("연습 넘기기" if self.requested else "건너뛰기")   # 위의 건너뛰기(부탁)와 헷갈리지 않게
         self._last_tick = None
         self.panel.auto.blockSignals(True)
         self.panel.auto.setChecked(self.store.auto)
@@ -416,7 +438,8 @@ class MinigamePlay(QObject):
         self._stop_job()
         self.save()
         self.view, key, solved = "", self.game.key, self._solved
-        self.board = self.state = self.shown = None
+        self.board = self.state = self.shown = self._kept = None
+        self.requested, self.window.cover = False, None
         self.window.dismiss()
         self.panel.joy.clear()
         self.finished.emit(key, solved)
@@ -449,7 +472,10 @@ class MinigamePlay(QObject):
     def save(self) -> None:
         if self.view == "play" and self.board is not None:
             self._saved_at = self._clock()
-            self.store.save(self.game.key, self.level, self.board, self.state, self.time)
+            if self.requested:
+                self._kept = {"level": self.level, "board": self.board, "state": self.state, "time": self.time}
+            else:
+                self.store.save(self.game.key, self.level, self.board, self.state, self.time)
 
     # ---- 규칙·연습 -------------------------------------------------------------------------------------
     def show_rule(self) -> None:
@@ -504,13 +530,13 @@ class MinigamePlay(QObject):
         if self._after is None:
             self._resume()
         else:
-            self._start(max(EASY, self._after))   # 연습 다음은 쉬움부터(명세 6절)
+            self._start(SHORT if self.requested else max(EASY, self._after))   # 연습 다음은 쉬움부터(명세 6절), 부탁은 짧은 판
 
     # ---- 풀기 -----------------------------------------------------------------------------------------
     def _resume(self) -> None:
-        saved = self.store.saved(self.game.key)
+        saved = self._kept if self.requested else self.store.saved(self.game.key)
         if saved is None:
-            self._start(EASY)
+            self._start(SHORT if self.requested else EASY)
             return
         self._enter(saved["level"], saved["board"], saved["state"], saved["time"])
 
@@ -626,7 +652,7 @@ class MinigamePlay(QObject):
 
     def _clear(self) -> None:
         self._solved = True
-        record, opened = self.store.finish(self.game.key, self.level, self.time)
+        record, opened = self.store.finish(self.game.key, self.level, self.time, keep_save=self.requested)
         self.view, self._selected = "clear", -1
         self.panel.stats.setText(f"{LEVELS[self.level]} · 걸린 시간 {clock(self.time)}" + ("\n가장 빠른 기록이에요." if record else ""))
         self.panel.unlocked.setVisible(opened)
@@ -750,16 +776,19 @@ class MinigamePlay(QObject):
         _set_on(p.hint_btn, h is not None)
         p.auto.setVisible(key == "sea" and playing)
         p.how.setVisible(not clear)
-        p.how.setText(HOW[key] + ("" if practising else (" 누른 채 끌면 ×가 이어져요." if key == "sea" else "") + "\n닫아도 풀던 판은 남아요."))
+        p.how.setText(HOW[key] + ("" if practising else (" 누른 채 끌면 ×가 이어져요." if key == "sea" else "") + ("\n언제든 건너뛰어도 괜찮아요." if self.requested else "\n닫아도 풀던 판은 남아요.")))
         p.play_row.setVisible(playing)
         p.practice_row.setVisible(practising)
         p.next_btn.setText("연습 끝" if self._step == self._total else "다음")
         p.next_btn.setEnabled(done)
         p.clear_row.setVisible(clear)
         up = self.level + 1
-        p.up_btn.setVisible(clear and (up == EASY or up == NORMAL and self.store.opened(key)))
+        p.up_btn.setVisible(clear and not self.requested and (up == EASY or up == NORMAL and self.store.opened(key)))
         if up <= NORMAL:
             p.up_btn.setText(f"{LEVELS[up]} 풀기")
+        p.again_btn.setVisible(not self.requested)
+        p.done_btn.setVisible(self.requested)
+        p.request_skip.setVisible(self.requested and not clear)
         p.again_btn.setText(f"{LEVELS[self.level]} 한 판 더")
         p.pages.setCurrentIndex(1)
 

@@ -100,6 +100,7 @@ def lock_all(w):
     """버튼 경로로 다 잠근 상태에서 시작(기본 설정은 일부가 풀림)."""
     for t in screen_edit_targets.build(w):
         if t.unlocked():
+            t.set_unlocked(True)   # 공용 부품 창은 편집에서 풀었다가 끝내야 잠금 저장(편집 시작 → 끝내기와 같은 순서)
             t.set_unlocked(False)
 
 
@@ -112,12 +113,11 @@ def test_check_unlocks_like_tab_button_and_finish_locks_and_saves(window, monkey
     for key in ('boss_warn', 'buff', 'boss_bar', 'halo'):
         ed.panel.boxes[key].setChecked(True)
     app.processEvents()
-    # 탭 버튼과 같은 상태·저장
-    assert not w.boss_tab.warn_lock_btn.isChecked() and not w.boss_tab._overlay.locked
-    assert config.load_boss_pattern().get('warnLocked') is False
-    assert not w.buff_tab.lock_btn.isChecked() and not w.buff_overlay.locked
-    assert config.load_overlay_state('buffTracker')['locked'] is False
-    # 보스 체력 바는 공용 부품(overlay_host) 창 — 편집 풀기는 탭 잠금 값·버튼을 안 건드림(docs/overlay-host-spec.md 2-3)
+    assert w.buff_tab.lock_btn.isChecked() and not w.buff_overlay.locked
+    assert config.load_overlay_state('buffTracker')['locked'] is True
+    assert w.boss_tab.warn_lock_btn.isChecked() and config.load_boss_pattern().get('warnLocked') is True
+    assert not w.boss_tab._overlay.locked
+    # 버프·보스 체력 바·보스 패턴 경고·헤일로는 공용 부품(overlay_host) 창 — 편집 풀기는 탭 잠금 값·버튼을 안 건드림(docs/overlay-host-spec.md 2-3)
     assert w.boss_tab.bar_section._cfg['locked'] and w.boss_tab.bar_section.lock_btn.isChecked()
     assert not w.boss_tab.bar_section._overlay.locked
     # 일시정지 중이어도 견본은 보임
@@ -363,7 +363,8 @@ def test_tab_lock_buttons_keep_look_while_editing(window, monkeypatch):
     w, app = window
     set_creator(monkeypatch, w)
     lock_all(w)
-    buttons = (w.buff_tab.lock_btn, w.debuff_tab.lock_btn, w.boss_tab.warn_lock_btn, w.memo_tab.lock_btn)
+    buttons = (w.memo_tab.lock_btn, w.alarm_tab.lock_btn, w.part_time_tab.lock_btn,
+               w.boss_tab.warn_lock_btn, w.buff_tab.lock_btn, w.debuff_tab.lock_btn)  # 공용 부품 창 — 편집이 탭 버튼을 아예 안 건드리니 얼릴 것도 없음
     before = [b.text() for b in buttons]
     assert all(b.isChecked() for b in buttons) and before[0] == '위치 잠금됨'
     ed = start(w, app)
@@ -371,9 +372,10 @@ def test_tab_lock_buttons_keep_look_while_editing(window, monkeypatch):
         ed.panel.show_off.setChecked(True)
         ed.panel.all_btn.click()
         app.processEvents()
-        assert not w.buff_tab.lock_btn.isChecked()  # 실제로는 풀림(견본)
+        assert not w.memo_overlay.locked and not w.alarm_tab._overlay.locked and not w.part_time_tab._overlay.locked  # 창은 풀림(견본)
         assert [b.text() for b in buttons] == before  # 보이는 글자는 그대로
-        assert all(b.testAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents) for b in buttons)
+        assert all(b.isChecked() and b.text() == '위치 잠금됨' for b in buttons)
+        assert not w.boss_tab._overlay.locked and not w.buff_overlay.locked and not w.debuff_overlay.locked
         ed._hold()
         assert [b.text() for b in buttons] == before
     finally:
@@ -409,6 +411,8 @@ def test_stat_bar_sample_shows_without_region(window, monkeypatch):
         cfg["show"] = True
         cfg["locked"] = False
     monkeypatch.setattr(screen_edit, "_active", True)
+    from mabinogi_addon.ui.overlay_host import host
+    host().set_edit_unlocked("stat_bars", True)  # 편집 목록 체크
     tab._apply_visibility()
     try:
         assert tab._overlays and all(ov.isVisible() for ov in tab._overlays.values())
@@ -541,7 +545,7 @@ def test_part_time_and_alarm_samples_show_with_float_off(window, monkeypatch):
     assert w.part_time_tab._overlay is not None and w.part_time_tab._overlay.isVisible()
     assert w.alarm_tab._overlay is not None and w.alarm_tab._overlay.isVisible()
     ed.finish()
-    w.part_time_tab.tick()
+    w.part_time_tab._refresh_overlay()
     w.alarm_tab._update_overlay(w.alarm_tab._now())
     assert not w.part_time_tab._overlay.isVisible() and not w.alarm_tab._overlay.isVisible()
 

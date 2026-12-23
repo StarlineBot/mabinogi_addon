@@ -26,7 +26,6 @@ class VisibilityTrace(QObject):
 @pytest.fixture
 def visibility(pipeline):
     tab, state, good = pipeline
-    tab._ensure_overlays()
     trace = VisibilityTrace()
     for ov in tab._overlays.values():
         ov.installEventFilter(trace)

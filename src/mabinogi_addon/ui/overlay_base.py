@@ -9,15 +9,52 @@
 - GRID_SNAP = False — 격자 맞춤 없이 1px 단위(요리 바, 11-19 결정).
 - _can_drag() — 끌 수 있는 때(묶음 안 체력바는 묶음 창이 끌림).
 - _drag_anchor() / _drag_move(target) — 기준 자리·옮기는 방법(체력바 받침 자리, 쿨다운 썸네일 따라오기).
+
+띄우고 숨기는 것은 공용 관리 부품(overlay_host)만 한다. 다른 코드가 독립 창을 직접 show()하면 규칙 위반으로 잡는다
+(`setVisible` → `on_violation`): 사용자 앱에서는 창마다 한 번 기록만 남기고 그대로 뜨고, 테스트에서는 실패한다(tests/conftest.py).
+부모가 있는 창(탭 안 미리보기)은 대상이 아니다.
 """
 from __future__ import annotations
+
+import logging
+import sys
+from contextlib import contextmanager
 
 from PySide6.QtCore import QPoint, Qt, Signal
 from PySide6.QtWidgets import QWidget
 
-from . import overlay_unlocked
+from . import overlay_capture, overlay_unlocked
+
+_log = logging.getLogger(__name__)
 
 TOP_FLAGS = Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.Tool
+
+_hosting = 0                    # 공용 부품이 창을 띄우거나 숨기는 중
+_reported: set[str] = set()     # 이미 기록한 창 종류
+
+
+@contextmanager
+def by_host():
+    """공용 부품이 띄우고 숨기는 동안. 부품 말고는 자동 찾기 캡처(모든 창을 잠깐 숨겼다 그대로 되돌림)만 쓴다."""
+    global _hosting
+    _hosting += 1
+    try:
+        yield
+    finally:
+        _hosting -= 1
+
+
+def _log_violation(widget, action: str, caller) -> None:
+    """사용자 앱: 창은 그대로 두고 종류마다 한 번 기록만(숨기기는 부품이 곧 다시 맞추므로 기록하지 않음)."""
+    name = type(widget).__name__
+    if action != "show" or name in _reported:
+        return
+    _reported.add(name)
+    where = f"{caller.f_code.co_filename}:{caller.f_lineno}" if caller is not None else "?"
+    _log.warning("오버레이 %s를 공용 부품(overlay_host) 밖에서 띄움: %s", name, where)
+
+
+on_violation = _log_violation   # (창, "show"·"hide", 부른 곳 프레임) — 테스트는 실패로 바꿔 끼움
 
 
 class MovableOverlay(QWidget):
@@ -30,10 +67,21 @@ class MovableOverlay(QWidget):
         if flags is None:
             flags = TOP_FLAGS if parent is None else Qt.WindowType.Widget
         super().__init__(parent, flags)
+        overlay_capture.watch(self)     # 뜰 때마다 판독 캡처에서 빼기(이 창에만 필터)
         self._locked = False            # 잠금 = 클릭 통과, 풀림 = 끌어 옮김
         self._drag_offset: QPoint | None = None
         self._snap = False
         self._grid_size = None
+
+    # ---- 보이기(공용 부품만) ----
+    def setVisible(self, visible: bool) -> None:
+        # show()·hide()도 Qt가 이 함수를 부른다
+        if not _hosting and self.isWindow() and (visible or self.isVisible()):
+            try:
+                on_violation(self, "show" if visible else "hide", sys._getframe(1))
+            except Exception:  # noqa: BLE001 — 검사 때문에 창이 안 뜨는 일은 없게
+                pass
+        super().setVisible(visible)
 
     # ---- 잠금 ----
     @property

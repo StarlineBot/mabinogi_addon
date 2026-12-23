@@ -15,7 +15,7 @@ from __future__ import annotations
 import logging
 import time
 
-from PySide6.QtCore import QTime, QTimer
+from PySide6.QtCore import QPoint, QTime, QTimer
 from PySide6.QtGui import QValidator
 from PySide6.QtWidgets import (QComboBox, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QPushButton, QSpinBox,
                                QStackedWidget, QVBoxLayout, QWidget)
@@ -162,7 +162,7 @@ class AlarmTab(QWidget):
         self._toast = toast
         self._sound = sound
         self._notices: list = []
-        self._overlay = None
+        self._lines: list = []   # 지금 보여 줄 알람(최대 3개) — _update_overlay가 0.25초마다 새로
         self._closed = False
         self._status_cache = None
         self._rows: list[tuple] = []
@@ -218,6 +218,7 @@ class AlarmTab(QWidget):
         bv.addWidget(hint_label(RING_HINT))
         v.addWidget(box)
         v.addWidget(self._overlay_box())
+        self._register_overlay()
         v.addStretch(1)
         self._rebuild_list()
         self._refresh_erinn(self._now())
@@ -559,51 +560,55 @@ class AlarmTab(QWidget):
             self._overlay.set_opacity(value)
 
     def _on_lock(self) -> None:
-        locked = not self._cfg["overlay"]["locked"]
+        self._set_locked(not self._cfg["overlay"]["locked"])
+
+    def _set_locked(self, locked: bool) -> None:
         from .settings_layout import set_lock_text
+        self.lock_btn.setChecked(locked)
         set_lock_text(self.lock_btn, locked)
-        if self._overlay is not None:
-            self._overlay.set_locked(locked)
-        self._save_overlay(locked=locked)
+        self._save_overlay(locked=bool(locked))
 
     def overlay_lines(self, now: float):
         return [model.list_line(t, a, now) for t, a in self.clock.upcoming(now, 3)]
 
-    def _ensure_overlay(self):
-        if self._overlay is None:
+    # 창 보이기·잠금·자리는 공용 부품(overlay_host)이 맡고, 여기는 내용만(docs/overlay-host-spec.md)
+    OVERLAY_KEY = "alarm"
+
+    def _register_overlay(self) -> None:
+        from .overlay_host import CONVENIENCE, LockStore, PosStore, Slot, host
+
+        def make():
             from .alarm_overlay import AlarmListOverlay
             ov = self._cfg["overlay"]
-            overlay = AlarmListOverlay(ov["scale"], ov["opacity"])
-            overlay.set_locked(ov["locked"])
-            if ov["pos"]:
-                overlay.move(ov["pos"]["x"], ov["pos"]["y"])
-            else:
-                from PySide6.QtGui import QGuiApplication
-                screen = QGuiApplication.primaryScreen()
-                if screen is not None:
-                    g = screen.geometry()
-                    overlay.move(g.x() + 40, g.y() + int(g.height() * 0.25))
-            overlay.moved.connect(lambda: self._save_overlay(pos={"x": overlay.x(), "y": overlay.y()}))
-            self._overlay = overlay
-        return self._overlay
+            return AlarmListOverlay(ov["scale"], ov["opacity"])
+
+        def load():
+            pos = self._cfg["overlay"]["pos"]
+            return QPoint(pos["x"], pos["y"]) if pos else None
+
+        def default(_overlay):
+            area = host().game_area(full=True)
+            return None if area is None else QPoint(area.x() + 40, area.y() + int(area.height() * 0.25))
+
+        self._slot = host().register(Slot(
+            self.OVERLAY_KEY, "알람 목록", CONVENIENCE, overlay=make,
+            lock=LockStore(lambda: self._cfg["overlay"]["locked"], self._set_locked),
+            pos=PosStore(load, lambda point: self._save_overlay(pos={"x": point.x(), "y": point.y()})),
+            default_pos=default, resettable=False, pauses=False,
+            active=lambda: self.enable.isChecked() and self._cfg["overlay"]["show"],
+            content=lambda: bool(self._lines),
+            front=lambda: (self._watcher is not None and self._safe(self._watcher.is_game_active),
+                           self._watcher is not None and self._safe(self._watcher.is_self_active)),
+            fill=lambda overlay: overlay.set_lines(self._lines)))
+
+    @property
+    def _overlay(self):
+        return self._slot.widget
 
     def _update_overlay(self, now: float) -> None:
-        ov = self._cfg["overlay"]
-        game = self._watcher is not None and self._safe(self._watcher.is_game_active)
-        own = self._watcher is not None and self._safe(self._watcher.is_self_active)
-        lines = self.overlay_lines(now) if self.enable.isChecked() else []
-        from . import screen_edit
-        visible = not self._closed and (
-            (ov["show"] and ((game and bool(lines)) or (own and not ov["locked"])))
-            or screen_edit.sample(ov["locked"]))  # 화면 편집 견본 — '띄우기'를 꺼 둬도 자리 미리 잡기(QA 반려 12-19)
-        if not visible:
-            if self._overlay is not None and self._overlay.isVisible():
-                self._overlay.hide()
-            return
-        overlay = self._ensure_overlay()
-        overlay.set_lines(lines)
-        if not overlay.isVisible():
-            overlay.show()
+        from .overlay_host import host
+        self._lines = self.overlay_lines(now) if self.enable.isChecked() else []
+        host().refresh(self.OVERLAY_KEY)
 
     @staticmethod
     def _safe(fn) -> bool:
@@ -614,7 +619,8 @@ class AlarmTab(QWidget):
 
     def shutdown(self) -> None:
         self._closed = True
-        if self._overlay is not None:
-            self._overlay.close()
+        from .overlay_host import host
+        if host().slot(self.OVERLAY_KEY) is self._slot:
+            host().release(self.OVERLAY_KEY)
         for notice in self._notices:
             notice.hide_message()

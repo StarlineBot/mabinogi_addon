@@ -34,8 +34,6 @@ class CooldownOverlay(MovableOverlay):
 
     def __init__(self, scale_percent: int = 100, set_no: int = 1) -> None:
         super().__init__()   # 공용 오버레이 틀(overlay_base)
-        from . import overlay_capture
-        overlay_capture.watch(self)  # 판독 캡처에서 상시 제외(자기 자신을 원본으로 다시 찍지 않게)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self._items: list[tuple[str, bool]] = []      # (칸 id, 강조)

@@ -3,6 +3,8 @@
 기준 화면은 퀘스트 완료 그림(`quest_picture.QuestPicture`): 포커스를 뺏지 않는 맨 위 창·뒤를 어둡게·판독 캡처 제외.
 다른 점(docs/minigame-spec.md 3·5절): 저절로 사라지지 않고, 덮은 곳의 클릭·휠을 받아 버린다(게임으로 안 감). 키보드는 게임에 그대로.
 - 게임 창이 있으면 그 전체를 덮어 65% 어둡게 하고 가운데에 내용 판, 없으면 앱이 있는 모니터 가운데에 판만.
+- 동행 부탁 시험(cover, minigame-spec 15-2절): 게임 창이 없어도 정한 모니터 전체를 덮고, 그동안은 앞 창을 보지 않는다
+  (바탕화면의 동행을 누르면 게임도 우리 앱도 앞이 아니라 바로 숨어 버림).
 - 게임도 우리 앱도 앞이 아니면 숨긴다(paused — 내용 쪽이 시간을 멈춤). 앞 창은 0.25초마다 본다(열려 있는 동안만).
 - 위아래 순서: 이 창 < 전투 경고 < 펫 < 커서(overlay_capture.keep_play_back).
 """
@@ -34,6 +36,7 @@ class PlayWindow(QWidget):
         self._front, self._game_area, self._home_area = front, game_area, home_area
         self.content = content
         content.setParent(self)
+        self.cover: QRect | None = None   # 게임 창이 없을 때 대신 덮을 모니터(시험일 때만)
         self.dimmed = False
         self.opened = False
         self._timer = QTimer(self)
@@ -59,20 +62,23 @@ class PlayWindow(QWidget):
         if not self.opened:
             return
         game, own = self._front()
-        if not (game or own):
+        area = self._game_area()
+        over_game = area is not None and area.width() > 0 and area.height() > 0
+        if not over_game:
+            area = self.cover
+        if not (game or own) and (over_game or self.cover is None):
             self.hide()
         else:
-            self._place()
+            self._place(area)
             if not self.isVisible():
                 self.show()
                 overlay_capture.raise_overlay(self)   # 뒤이어 경고·펫·커서를 다시 위로
         self.ticked.emit(self.isVisible())
 
-    def _place(self) -> None:
+    def _place(self, area: QRect | None) -> None:
         w, h = self.content.width(), self.content.height()
-        area = self._game_area()
-        over_game = area is not None and area.width() > 0 and area.height() > 0
-        if over_game:
+        full = area is not None
+        if full:
             panel = QRect(0, 0, w, h)
             panel.moveCenter(area.center())
             target = area.united(panel) if not area.contains(panel) else QRect(area)   # 게임 창이 판보다 작으면 판만큼 넓힘
@@ -80,8 +86,8 @@ class PlayWindow(QWidget):
             home = self._home_area() or QGuiApplication.primaryScreen().availableGeometry()
             target = panel = QRect(0, 0, w, h)
             panel.moveCenter(home.center())
-        if over_game != self.dimmed:
-            self.dimmed = over_game
+        if full != self.dimmed:
+            self.dimmed = full
             self.update()
         if self.geometry() != target:
             self.setGeometry(target)

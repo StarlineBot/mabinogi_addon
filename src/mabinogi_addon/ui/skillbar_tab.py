@@ -11,8 +11,7 @@ from __future__ import annotations
 
 from .. import perf_meter
 import numpy as np
-from PySide6.QtCore import QTimer
-from PySide6.QtGui import QGuiApplication
+from PySide6.QtCore import QPoint, QTimer
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
@@ -173,6 +172,7 @@ class SkillbarTab(QWidget):
         self._update_anchor_label()
         self._sync_lock_all()
         self._apply_login_gate()
+        self._register_overlays()
         self._timer = QTimer(self)
         self._timer.setInterval(120)  # 쿨타임 숫자가 빨리 반영되게 약간 빠르게
         self._timer.timeout.connect(self._tick)
@@ -193,26 +193,38 @@ class SkillbarTab(QWidget):
         self.view_region_btn.setEnabled(self._anchor is not None and not self._shutting_down)
 
     # ---- 오버레이 ----
-    def _ensure_overlays(self) -> None:
-        if self._overlays:
-            return
+    def _register_overlays(self) -> None:
+        """조각 12개를 공용 부품에(창마다 슬롯, 화면 편집은 한 줄 — docs/overlay-host-spec.md 2단계 C)."""
+        from .. import setup_state
+        from .overlay_host import COMBAT, LockStore, PosStore, Slot, host
+
+        def load(key):
+            pos = self._chunks_cfg.get(key, {}).get("pos")
+            return QPoint(int(pos["x"]), int(pos["y"])) if pos else None
+
         for key, gd in self._defs.items():
             ov = ChunkOverlay(gd, scale=self._scale / 100.0)
-            ov.moved.connect(self._save)
             ov.cell_toggled.connect(lambda i, k=key: self._toggle_cell(k, i))
-            c = self._chunks_cfg.get(key, {})
-            pos = c.get("pos")
-            if pos:
-                ov.move(int(pos["x"]), int(pos["y"]))
-            ov.set_locked(bool(c.get("locked", False)))
             ov.set_hidden(self._cells_on(key))
             self._overlays[key] = ov
-        if not any(self._chunks_cfg.get(k, {}).get("pos") for k in self._defs):
-            self._initializing_layout = True
-            try:
-                self._preset_default()
-            finally:
-                self._initializing_layout = False
+            host().register(Slot(
+                self._slot_key(key), "단축바 조각", COMBAT, overlay=ov, edit_key="skillbar",
+                lock=LockStore(lambda k=key: bool(self._chunks_cfg.get(k, {}).get("locked", False)),
+                               lambda locked, k=key: self._set_lock(k, locked)),
+                pos=PosStore(lambda k=key: load(k), lambda _point: self._save(moved=True)),
+                default_pos=lambda _ov, k=key: QPoint(*self._default_layout()[0][k]), resettable=False,
+                unlocked_sample=False, allowed=lambda: not self._shutting_down,
+                used=lambda k=key: self._anchor is not None and self._chunks_cfg.get(k, {}).get("show", True),
+                active=lambda: not self._paused, content=lambda: True, own_front=self.isVisible,
+                front=lambda: (self._watcher.is_game_active(), self._watcher.is_self_active()),
+                edit_enabled=lambda: setup_state.enabled("skillbar")))
+
+    @staticmethod
+    def _slot_key(key: str) -> str:
+        return f"skillbar_{key}"
+
+    def _slot_keys(self) -> list[str]:
+        return [self._slot_key(key) for key in self._overlays]
 
     def _cells_on(self, key: str) -> list[bool]:
         return self._chunks_cfg.get(key, {}).get("cells", [True] * 4)
@@ -223,24 +235,8 @@ class SkillbarTab(QWidget):
         )
 
     def _apply_visibility(self) -> None:
-        from . import screen_edit
-        if screen_edit.active() and self._anchor is not None and not self._shutting_down:
-            self._ensure_overlays()  # 화면 편집: 잠금 푼 조각만 견본(일시정지·게임 앞 여부와 상관없이)
-            for key, ov in self._overlays.items():
-                ov.setVisible(not ov.locked and self._chunks_cfg.get(key, {}).get("show", True))
-            return
-        if self._anchor is None or self._paused or self._shutting_down:
-            for ov in self._overlays.values():
-                ov.hide()
-            return
-        self._ensure_overlays()
-        show = self._active() and self._anchor is not None
-        for key, ov in self._overlays.items():
-            if show and self._chunks_cfg.get(key, {}).get("show", True):
-                if not ov.isVisible():
-                    ov.show()
-            else:
-                ov.hide()
+        from .overlay_host import host
+        host().refresh(*self._slot_keys())
 
     # ---- 읽기 루프 ----
     @perf_meter.timed("단축바 미러")  # 앱 CPU 절감 1단계: 기능별 처리 시간(측정만)
@@ -400,11 +396,10 @@ class SkillbarTab(QWidget):
         self._save()
 
     def _set_locked_all(self, locked: bool) -> None:
-        self._ensure_overlays()
-        for key, ov in self._overlays.items():
-            ov.set_locked(locked)
-            self._chunks_cfg.setdefault(key, {})["locked"] = locked
+        for key in self._defs:
+            self._chunks_cfg.setdefault(key, {})["locked"] = bool(locked)
         self._save()
+        self._apply_visibility()
         self.groups.refresh(self._chunks_cfg, self._thumbs)
 
     def _sync_lock_all(self) -> None:
@@ -432,27 +427,22 @@ class SkillbarTab(QWidget):
         self.groups.refresh(self._chunks_cfg, self._thumbs)
 
     def _set_lock(self, key: str, locked: bool) -> None:
-        self._ensure_overlays()
-        ov = self._overlays.get(key)
-        if ov is not None:
-            ov.set_locked(bool(locked))
         self._chunks_cfg.setdefault(key, {})["locked"] = bool(locked)
         self._save()
+        self._apply_visibility()
         self.groups.refresh(self._chunks_cfg, self._thumbs)
 
     # ---- 프리셋(기본 배치) ----
     def _screen_origin(self) -> tuple[int, int, int, int]:
-        s = QGuiApplication.primaryScreen()
-        g = s.geometry() if s else None
+        from .overlay_host import host
+        g = host().game_area(full=True)  # 게임이 있는 모니터(모르면 기본 모니터)
         return (g.x(), g.y(), g.width(), g.height()) if g else (0, 0, 1920, 1080)
 
     def _place(self, positions: dict[str, tuple[int, int]]) -> None:
-        self._ensure_overlays()
         for key, (x, y) in positions.items():
-            ov = self._overlays.get(key)
-            if ov is not None:
-                ov.move(x, y)
-                self._chunks_cfg.setdefault(key, {})["pos"] = {"x": x, "y": y}
+            self._chunks_cfg.setdefault(key, {})["pos"] = {"x": x, "y": y}
+        from .overlay_host import host
+        host().reload_position(*self._slot_keys())
         self._save()
 
     def _center_base_y(self, total_h: int) -> int:
@@ -470,7 +460,11 @@ class SkillbarTab(QWidget):
         return max(oy + 40, top)
 
     def _preset_default(self) -> None:
-        """기본 — 상단 단축바 '그대로'(가로 2줄)를 화면 중앙 하단에.
+        pos, self._center_top_y = self._default_layout()
+        self._place(pos)
+
+    def _default_layout(self) -> tuple[dict[str, tuple[int, int]], int]:
+        """(조각마다 자리, 윗줄 y). 기본 — 상단 단축바 '그대로'(가로 2줄)를 화면 중앙 하단에.
 
         두 블록을 가로로 나란히(블록1 3그룹 + 블록 간격 + 블록2 3그룹 = 6그룹) 2줄로.
         """
@@ -491,8 +485,7 @@ class SkillbarTab(QWidget):
                 x = x0 + col * (gw + gcol) + bi * bcol
                 for ri in range(2):
                     pos[f"b{bi}r{ri}c{ci}"] = (x, base_y + ri * rgap)
-        self._center_top_y = base_y
-        self._place(pos)
+        return pos, base_y
 
     def _preset_two_tier(self) -> None:
         """중앙 2단 — 두 블록을 위아래로 쌓아(각 블록 3그룹×2줄 → 총 4줄) 중앙 하단에."""
@@ -534,15 +527,19 @@ class SkillbarTab(QWidget):
         self._place(pos)
 
     # ---- 저장/캡처 ----
-    def _save(self) -> None:
-        if getattr(self, "_initializing_layout", False):
-            return
-        tops = []
+    def _save(self, *, moved: bool = False) -> None:
+        """moved = 조각 하나를 끌어 놓음. 기본 배치로 떠 있던 조각들도 이때 지금 자리를 함께 저장(하나만 옮겨도 나머지가 따라 움직이지 않게).
+        숨은 채 기본 배치면 저장하지 않는다 — 게임 모니터를 계속 따라감."""
+        cfgs = {key: self._chunks_cfg.setdefault(key, {}) for key in self._defs}
+        free = [key for key, c in cfgs.items() if not c.get("pos")]
+        pin = moved or any(ov.isVisible() for ov in self._overlays.values())
         for key, ov in self._overlays.items():
-            c = self._chunks_cfg.setdefault(key, {})
-            c["locked"] = ov.locked
-            c["pos"] = {"x": ov.x(), "y": ov.y()}
-            tops.append(ov.y())
+            if pin or cfgs[key].get("pos"):
+                cfgs[key]["pos"] = {"x": ov.x(), "y": ov.y()}
+        if pin and free:
+            from .overlay_host import host
+            host().reload_position(*map(self._slot_key, free))
+        tops = [c["pos"]["y"] for c in cfgs.values() if c.get("pos")]
         # 사용자가 드래그로 맞춘 '가장 위 뭉치'의 top을 중앙 2단 하한으로 기억한다
         # (다음에 '중앙 하단' 눌러도 그 높이보다 아래로 안 내려가게).
         if tops:
@@ -589,5 +586,8 @@ class SkillbarTab(QWidget):
         if self._autofind_highlight is not None:
             self._autofind_highlight.close()
         self._timer.stop()
-        for ov in self._overlays.values():
-            ov.close()
+        from .overlay_host import host
+        for key, ov in self._overlays.items():
+            slot = host().slot(self._slot_key(key))
+            if slot is not None and slot.widget is ov:
+                host().release(slot.key)

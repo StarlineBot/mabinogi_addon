@@ -505,7 +505,7 @@ def test_bar_overlay_excluded_from_reading_capture():
     from mabinogi_addon.ui import overlay_capture
     from mabinogi_addon.ui.cooking_gauge import CookingBarOverlay
     o = CookingBarOverlay()
-    assert "CookingBarOverlay" in overlay_capture.OVERLAYS and overlay_capture.is_overlay(o)
+    assert overlay_capture.is_overlay(o)
     o.close()
 
 

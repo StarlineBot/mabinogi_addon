@@ -10,7 +10,7 @@
 """
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, QRect, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QPoint, QRect, Qt, QTimer, Signal
 from PySide6.QtGui import QBrush, QColor, QFont, QFontInfo, QGuiApplication
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -167,9 +167,6 @@ class CookingTab(QWidget):
         body.addWidget(self.detail_scroll, 1)
         v.addLayout(body, 1)
 
-        self._timer = QTimer(self)  # 게임 위 바를 켠 동안만
-        self._timer.setInterval(500)
-        self._timer.timeout.connect(self._sync_overlay)
         # 요리창 자동 찾기(명세 7절, 0.54.0): 바를 켠 동안 + 게임이 앞일 때만 1초마다
         from .cooking_autofind import CookingAutoFind
         self.autofind = CookingAutoFind()
@@ -589,45 +586,86 @@ class CookingTab(QWidget):
         self._overlay_on = bool(on)
         if on:
             if self.overlay is None:
-                saved = config.load_cooking_overlay()
-                self.overlay = CookingBarOverlay(first_scale() if saved["scale"] is None else saved["scale"])
-                self.overlay.moved.connect(self._save_position)
-                self.overlay.scaled.connect(self._save_position)
-                pos = saved["pos"]
-                self.overlay.move(*self._first_position() if pos is None else self._on_screen(pos["x"], pos["y"]))
-                self.overlay.set_locked(saved["locked"])
-                self.overlay.set_opacity(saved["opacity"])
+                self._register_overlay()
             self.overlay.set_dish(self._selected)
-            self._timer.start()
             self._find_timer.start()
             self._sync_overlay()
         else:
-            self._timer.stop()
             self._find_timer.stop()  # 끈 동안 캡처·찾기 0
             self.autofind.release()  # 라이브 카메라·mss 놓기
             self._apply_auto(None, reset=True)
-            if self.overlay is not None:
-                self.overlay.hide()
+            self._sync_overlay()
 
-    def _first_position(self) -> tuple[int, int]:
-        """화면 가운데 아래쪽(요리창이 뜨는 가운데 근처)."""
-        screen = QGuiApplication.primaryScreen().availableGeometry()
-        return (screen.x() + (screen.width() - self.overlay.width()) // 2,
-                screen.y() + int(screen.height() * 0.6))
+    # 창 보이기·잠금·자리는 공용 부품(overlay_host)이 맡고, 여기는 내용과 자동 자리만(docs/overlay-host-spec.md)
+    OVERLAY_KEY = "cooking"
 
-    def _on_screen(self, x: int, y: int) -> tuple[int, int]:
-        screen = QGuiApplication.primaryScreen().availableGeometry()
-        x = max(screen.left(), min(x, screen.right() - self.overlay.width()))
-        y = max(screen.top(), min(y, screen.bottom() - self.overlay.height()))
-        return x, y
+    def _register_overlay(self) -> None:
+        """게임이 앞일 때, 또는 애드온이 앞이면서 요리 탭이 실제로 보일 때(위치 맞추는 중)만 — 잠금과 상관없이 같은 규칙
+        (사용자 결정 11-19). 바를 누르면 애드온이 앞이 되므로 끄는 중·바가 활성 창일 때는 유지. 전투 보조 일시정지와는 무관."""
+        from .overlay_host import CONVENIENCE, LockStore, PosStore, Slot, host
+        saved = config.load_cooking_overlay()
+        self._locked = saved["locked"]
+        self.overlay = CookingBarOverlay(first_scale() if saved["scale"] is None else saved["scale"])
+        self.overlay.set_opacity(saved["opacity"])
+        self.overlay.scaled.connect(self.overlay.moved)   # 휠로 바꾼 크기도 같은 저장 길로
 
-    def _save_position(self) -> None:
+        def load():
+            pos = config.load_cooking_overlay()["pos"]
+            return None if pos is None else self._on_screen(pos["x"], pos["y"])
+
+        def lock(locked):   # 화면 편집 끝내기 — 요리 화면이 열려 있으면 버튼도 같이
+            if self.lock_btn is not None and self.lock_btn.isChecked() != locked:
+                self.lock_btn.setChecked(locked)
+            else:
+                self._set_locked(locked)
+
+        self._slot = host().register(Slot(
+            self.OVERLAY_KEY, "요리 게이지", CONVENIENCE, overlay=self.overlay,
+            lock=LockStore(lambda: self._locked, lock), pos=PosStore(load, self._save_position),
+            default_pos=self._first_position, resettable=False, unlocked_sample=False, pauses=False,
+            active=lambda: self._overlay_on and self._selected is not None,
+            content=lambda: self.auto_state != "closed",   # 요리창이 꺼지면 숨김(자동 찾기)
+            pinned=lambda: self.auto_state == "found",     # 찾은 자리는 클릭 통과(끌어서 저장 위치를 덮지 않게)
+            own_front=lambda: self.isVisible() or self.overlay.isActiveWindow(),
+            front=self._front, edit_enabled=lambda: self._overlay_on))
+
+    def _front(self) -> tuple:
+        if self._watcher is None:
+            return True, True
+        try:
+            return self._watcher.is_game_active(), self._watcher.is_self_active()
+        except Exception:  # noqa: BLE001
+            return True, True
+
+    def _first_position(self, overlay) -> QPoint | None:
+        """게임 화면 가운데 아래쪽(요리창이 뜨는 가운데 근처). 자동 자리에 있는 동안은 건드리지 않는다."""
+        from .overlay_host import host
+        area = host().game_area()
+        if area is None or self.auto_state != "manual":
+            return None
+        return QPoint(area.x() + (area.width() - overlay.width()) // 2, area.y() + int(area.height() * 0.6))
+
+    def _on_screen(self, x: int, y: int) -> QPoint:
+        """저장 자리가 어느 모니터에든 들어가면 그대로, 아무 모니터에도 없을 때만 게임 모니터 안으로 끌어온다."""
+        from .overlay_host import host
+        spot = QRect(QPoint(x, y), self.overlay.size())
+        areas = [screen.availableGeometry() for screen in QGuiApplication.screens()]
+        area = host().game_area()
+        if area is None or any(a.contains(spot) for a in areas):
+            return QPoint(x, y)
+        # 가장자리에 걸친 자리는 그 모니터 안으로(지금까지처럼), 어디에도 없으면 게임 모니터로
+        area = max(areas, key=lambda a: _overlap(a, spot)) if any(a.intersects(spot) for a in areas) else area
+        return QPoint(max(area.left(), min(x, area.right() - spot.width())),
+                      max(area.top(), min(y, area.bottom() - spot.height())))
+
+    def _save_position(self, _point=None) -> bool:
         if self.overlay is None or self.auto_state == "found":  # 자동 자리는 저장 위치를 덮지 않음
-            return
+            return False
         try:
             config.save_cooking_overlay(pos={"x": self.overlay.x(), "y": self.overlay.y()}, scale=self.overlay.scale)
         except OSError:
             pass
+        return True
 
     def _set_opacity(self, percent: int) -> None:
         """바 불투명도 — 바로 반영(자동 찾기 자리도 같은 값), 저장."""
@@ -639,24 +677,12 @@ class CookingTab(QWidget):
             pass
 
     def _set_locked(self, locked: bool) -> None:
-        if self.overlay is not None and self.auto_state != "found":  # 찾은 자리는 늘 클릭 통과
-            self.overlay.set_locked(locked)
+        self._locked = bool(locked)
         try:
             config.save_cooking_overlay(locked=bool(locked))
         except OSError:
             pass
-
-    def _game_visible(self) -> bool:
-        """게임이 앞일 때, 또는 애드온이 앞이면서 요리 탭이 실제로 보일 때(위치 맞추는 중)만 — 커스텀 오버레이와 같은 규칙
-        (사용자 결정 11-19). 바를 누르면 애드온이 앞이 되므로 끄는 중·바가 활성 창일 때는 유지(끄다 사라지지 않게)."""
-        if self._watcher is None:
-            return True
-        if self.overlay is not None and (self.overlay.dragging or self.overlay.isActiveWindow()):
-            return True
-        try:
-            return self._watcher.is_game_active() or (self._watcher.is_self_active() and self.isVisible())
-        except Exception:  # noqa: BLE001
-            return True
+        self._sync_overlay()   # 찾은 자리에서는 부품이 늘 클릭 통과로 둔다(pinned)
 
     # ---- 요리창 자동 찾기 ----
     def _auto_tick(self) -> None:
@@ -689,7 +715,6 @@ class CookingTab(QWidget):
             ox, oy = self.autofind.origin
             bx, by, _bw, bh = state.bar
             self.overlay.set_scale(first_scale())          # 물리 245×10(사용자 배율은 저장값 그대로)
-            self.overlay.set_locked(True)                   # 찾은 자리는 클릭 통과(끌어서 저장 위치를 덮지 않게)
             x = round((ox + bx) / ratio)
             bottom = round((oy + by + bh) / ratio)
             self.overlay.move(x, bottom - self.overlay.height())
@@ -698,33 +723,29 @@ class CookingTab(QWidget):
         self._sync_overlay()
 
     def _restore_manual(self) -> None:
-        """자동 자리에서 벗어나면 손으로 맞춘 저장 위치·배율·잠금으로."""
+        """자동 자리에서 벗어나면 손으로 맞춘 저장 위치·배율로(잠금은 설정값 그대로)."""
+        from .overlay_host import host
         saved = config.load_cooking_overlay()
         self.overlay.set_scale(first_scale() if saved["scale"] is None else saved["scale"])
-        pos = saved["pos"]
-        self.overlay.move(*self._first_position() if pos is None else self._on_screen(pos["x"], pos["y"]))
-        self.overlay.set_locked(self.lock_btn.isChecked() if self.lock_btn is not None else saved["locked"])
+        host().reload_position(self.OVERLAY_KEY)
 
     def _sync_overlay(self) -> None:
-        """게임(또는 이 앱)이 앞에 있을 때만 — 다른 오버레이와 같은 규칙. 전투 보조 일시정지와는 무관(편의기능)."""
-        if self.overlay is None:
-            return
-        from . import screen_edit
-        want = (self._overlay_on and self._selected is not None and self._game_visible()
-                and self.auto_state != "closed"  # 요리창이 꺼지면 숨김(자동 찾기)
-                or screen_edit.sample(self.overlay.locked))  # 화면 편집 견본 — 게임·요리창 없어도(QA 반려 12-19)
-        if want and not self.overlay.isVisible():
-            self.overlay.show()
-        elif not want and self.overlay.isVisible():
-            self.overlay.hide()
+        from .overlay_host import host
+        host().refresh(self.OVERLAY_KEY)
 
     def shutdown(self) -> None:
-        self._timer.stop()
         self._find_timer.stop()
         self.autofind.shutdown()
         if self.overlay is not None:
-            self.overlay.close()
+            from .overlay_host import host
+            if host().slot(self.OVERLAY_KEY) is self._slot:
+                host().release(self.OVERLAY_KEY)
             self.overlay = None
+
+
+def _overlap(area: QRect, spot: QRect) -> int:
+    both = area.intersected(spot)
+    return both.width() * both.height()
 
 
 def first_scale() -> float:

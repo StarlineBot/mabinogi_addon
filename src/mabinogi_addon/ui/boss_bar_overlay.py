@@ -31,8 +31,6 @@ class BossBarOverlay(MovableOverlay):
 
     def __init__(self, scale_percent: int = 100) -> None:
         super().__init__()   # 공용 오버레이 틀(overlay_base)
-        from . import overlay_capture
-        overlay_capture.watch(self)  # 판독 캡처에서 상시 제외(보스 영역 위에 놓아도 자기 그림을 읽지 않게)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self._state: tuple | None = None  # (이름, 값, 흐림, 패턴 구간)

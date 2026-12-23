@@ -16,7 +16,7 @@ import time
 
 import numpy as np
 from PySide6.QtCore import QPoint, Qt, QTimer
-from PySide6.QtGui import QGuiApplication, QImage, QPixmap
+from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import (
     QComboBox,
     QGroupBox,
@@ -253,6 +253,7 @@ class StatBarsTab(QWidget):
         ]
         self._update_region_label()
         self._apply_login_gate()
+        self._register_overlays()
         self._timer = QTimer(self)
         self._timer.setInterval(200)
         self._timer.timeout.connect(self._tick)
@@ -512,24 +513,52 @@ class StatBarsTab(QWidget):
         self.view_region_btn.setEnabled(self._region is not None and not self._shutting_down)
 
     # ---- 오버레이 생성/표시 ----
-    def _ensure_overlays(self) -> None:
-        if self._overlays:
-            return
-        screen = QGuiApplication.primaryScreen()
-        geo = screen.geometry() if screen else None
-        for i, sid in enumerate(("hp", "mp", "sta")):
+    STAT_IDS = ("hp", "mp", "sta")
+
+    def _register_overlays(self) -> None:
+        """바 3개를 공용 부품에(창마다 슬롯, 화면 편집은 한 줄 — docs/overlay-host-spec.md 2단계 C)."""
+        from .overlay_host import COMBAT, LockStore, PosStore, Slot, host
+        for i, sid in enumerate(self.STAT_IDS):
             ov = StatBarOverlay(sid, scale=self._scale / 100.0)
             ov.set_align(self._align)
-            ov.moved.connect(self._save)
             ov.warning_interrupted.connect(lambda sid=sid: self._clear_visual_bar(sid))
-            pos = self._bars_cfg[sid]["pos"]
-            if pos:
-                ov.move_base(QPoint(int(pos["x"]), int(pos["y"])))
-            elif geo is not None:
-                # 기본: 화면 좌측 1/4 지점에 세로로 쌓아 분명히 보이게(사용자가 옮김).
-                ov.move_base(QPoint(geo.x() + geo.width() // 4, geo.y() + geo.height() // 3 + i * 30))
-            ov.set_locked(self._bars_cfg[sid]["locked"])
             self._overlays[sid] = ov
+            host().register(Slot(
+                self._slot_key(sid), "생명·마나·스태미나 바", COMBAT, overlay=ov, edit_key="stat_bars",
+                lock=LockStore(lambda sid=sid: self._bars_cfg[sid]["locked"],
+                               lambda locked, sid=sid: self._set_bar_locked(sid, locked)),
+                pos=PosStore(lambda sid=sid: self._load_spot(sid), lambda _point, sid=sid: self._save(moved=sid)),
+                default_pos=lambda ov, i=i: self._default_spot(ov, i), resettable=False, unlocked_sample=False,
+                allowed=lambda: not self._shutting_down, used=lambda sid=sid: self._bars_cfg[sid]["show"],
+                active=lambda: not self._paused and bool(self._region), content=lambda: self._display_valid,
+                own_front=self.isVisible,
+                front=lambda: (self._watcher.is_game_active(), self._watcher.is_self_active()),
+                edit_enabled=self.any_shown))
+
+    @staticmethod
+    def _slot_key(sid: str) -> str:
+        return f"stat_{sid}"
+
+    @staticmethod
+    def _window_spot(ov, base: QPoint) -> QPoint:
+        """저장·기본 자리(흔들림 여백을 뺀 받침 자리) → 창 왼쪽 위."""
+        return base - (ov.base_position - ov.pos())
+
+    def _load_spot(self, sid: str) -> QPoint | None:
+        pos = self._bars_cfg[sid]["pos"]
+        return self._window_spot(self._overlays[sid], QPoint(int(pos["x"]), int(pos["y"]))) if pos else None
+
+    def _default_spot(self, ov, i: int) -> QPoint | None:
+        """기본: 게임 화면 좌측 1/4 지점에 세로로 쌓아 분명히 보이게(사용자가 옮김)."""
+        from .overlay_host import host
+        geo = host().game_area(full=True)
+        if geo is None:
+            return None
+        return self._window_spot(ov, QPoint(geo.x() + geo.width() // 4, geo.y() + geo.height() // 3 + i * 30))
+
+    def _refresh_overlays(self) -> None:
+        from .overlay_host import host
+        host().refresh(*map(self._slot_key, self._overlays))
 
     def _active(self) -> bool:
         """게임이 포그라운드거나, 우리 앱이 포그라운드이면서 이 탭을 보는 중(배치)."""
@@ -538,30 +567,16 @@ class StatBarsTab(QWidget):
         )
 
     def _apply_visibility(self) -> None:
-        from . import screen_edit
-        if screen_edit.active() and not self._shutting_down:
-            self._ensure_overlays()  # 화면 편집: 잠금 푼 바만 견본(일시정지·게임 앞·판독 영역 여부와 상관없이 — QA 반려 12-19)
-            for sid, ov in self._overlays.items():
-                ov.setVisible(not ov.locked and self._bars_cfg[sid]["show"])
-            return
+        """값이 유효한지·경고를 정리하고 공용 부품에 다시 판단시킨다(보이기 규칙은 overlay_host)."""
         if (self._paused or self._shutting_down
                 or not self._region or not self._active()):
-            self._display_valid = False
+            self._display_valid = False  # 다시 앞으로 오면 새로 읽은 값부터 보임
+        if not self._display_valid:
             self._reset_visual_alerts()
-            for ov in self._overlays.values():
-                ov.hide()
-            return
-        self._ensure_overlays()
-        show = self._display_valid
-        for sid, ov in self._overlays.items():
-            if show and self._bars_cfg[sid]["show"]:
-                if not ov.isVisible():
-                    ov.show()
-            else:
+        for sid in self._overlays:
+            if not self._bars_cfg[sid]["show"]:
                 self._clear_visual_bar(sid)
-                ov.hide()
-        if not show:
-            self._reset_visual_alerts()
+        self._refresh_overlays()
 
     # ---- 읽기 루프 ----
     @perf_meter.timed("체력바")  # 앱 CPU 절감 1단계: 기능별 처리 시간(측정만)
@@ -578,7 +593,6 @@ class StatBarsTab(QWidget):
             self._apply_visibility()
             self._reset_visual_alerts()
             return
-        self._ensure_overlays()
         from .dpi import to_physical
 
         px, py, pw, ph = to_physical(self._region)
@@ -786,19 +800,15 @@ class StatBarsTab(QWidget):
         self._save()
 
     def _set_locked_all(self, locked: bool) -> None:
-        self._ensure_overlays()
-        for sid, ov in self._overlays.items():
-            ov.set_locked(locked)
-            self._bars_cfg[sid]["locked"] = locked
-        self._sync_bar_locks()
+        for cfg in self._bars_cfg.values():
+            cfg["locked"] = locked
         self._save()
+        self._refresh_overlays()
 
     def _set_bar_locked(self, sid, locked):
-        self._ensure_overlays()
-        self._overlays[sid].set_locked(locked)
         self._bars_cfg[sid]["locked"] = locked
-        self._sync_bar_locks()
         self._save()
+        self._refresh_overlays()
 
     def _sync_bar_locks(self):
         for sid, button in self.bar_lock_buttons.items():
@@ -812,11 +822,19 @@ class StatBarsTab(QWidget):
             lock.setChecked(locked)
             set_lock_text(lock, locked)
 
-    def _save(self) -> None:
+    def _save(self, *, moved: str | None = None) -> None:
+        """moved = 방금 끌어 놓은 바. 그 밖에는 저장 자리가 있거나 지금 보이는 바의 자리만(숨은 채 기본 자리면 게임 모니터를 계속 따라감)."""
+        pinned = []
         for sid, ov in self._overlays.items():
-            self._bars_cfg[sid]["locked"] = ov.locked
-            pos = ov.base_position
-            self._bars_cfg[sid]["pos"] = {"x": pos.x(), "y": pos.y()}
+            cfg = self._bars_cfg[sid]
+            if sid == moved or cfg["pos"] or ov.isVisible():
+                if sid != moved and not cfg["pos"]:
+                    pinned.append(self._slot_key(sid))
+                pos = ov.base_position
+                cfg["pos"] = {"x": pos.x(), "y": pos.y()}
+        if pinned:
+            from .overlay_host import host
+            host().reload_position(*pinned)
         self._sync_bar_locks()
         config.save_stat_bars(
             {
@@ -867,5 +885,8 @@ class StatBarsTab(QWidget):
         self._display_valid = False
         self._alert_low_since.clear()
         self._reset_visual_alerts()
-        for ov in self._overlays.values():
-            ov.close()
+        from .overlay_host import host
+        for sid, ov in self._overlays.items():
+            slot = host().slot(self._slot_key(sid))
+            if slot is not None and slot.widget is ov:
+                host().release(slot.key)

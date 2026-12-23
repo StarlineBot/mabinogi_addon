@@ -53,7 +53,7 @@ def test_particles_mix_bold_and_thin(multicolor):
 
 
 # ---- 2) 커서 창이 항상 앞 -------------------------------------------------------------------------
-class MirrorOverlay(QWidget):  # 이름으로 오버레이 판정(overlay_capture.OVERLAYS)
+class MovableOverlay(QWidget):  # 이름으로 오버레이 판정(overlay_capture.OVERLAYS)
     def __init__(self):
         super().__init__()
         overlay_capture.watch(self)
@@ -76,7 +76,7 @@ def test_cursor_returns_to_front_after_overlay_show_and_raise(fx, order, monkeyp
     assert f._ring.isVisible()
     app.processEvents()
     order.clear()
-    mirror = MirrorOverlay()
+    mirror = MovableOverlay()
     monkeypatch.setattr(mirror, "raise_", lambda: order.append("overlay"))
     try:
         mirror.show()  # 게임 창 전환 등으로 다시 뜸
@@ -162,7 +162,7 @@ def test_pet_goes_over_mirror_but_under_cursor(fx, order, monkeypatch):
     f.update_settings(enabled=True)
     _run(f, clock, 0.2)
     pet = pet_window.PetWindow(br.Brain(br.Floor(0, 1000, 700), rng=random.Random(1)), {}, "#B48CE6")
-    mirror = MirrorOverlay()
+    mirror = MovableOverlay()
     try:
         pet.show()
         app.processEvents()

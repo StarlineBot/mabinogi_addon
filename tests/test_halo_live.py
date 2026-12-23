@@ -215,13 +215,16 @@ def test_default_order_size_and_saved_positions_are_stable(window,monkeypatch):
     w, _, s = creator_section(window,monkeypatch)
     assert s._warning._font_px==round(w.boss_tab._overlay._font_px*.85)
     assert not s._warning._bold and w.boss_tab._overlay._bold
+    from mabinogi_addon.ui.halo_capture_section import COUNTDOWN_KEY, WARNING_KEY
+    from mabinogi_addon.ui.overlay_host import host
     for _ in range(20):
-        s._place_warning()
+        host().follow_default(WARNING_KEY)
         assert s._warning.y()==s._countdown.y()+s._countdown.height()+8
     s._countdown.move(-80,100)
-    s._save_countdown_position()
+    s._countdown.moved.emit()  # 끌어 놓음 = 부품이 저장
     s._warning.move(300,-30)
-    s._save_warning_position()
-    s._place_warning()
+    s._warning.moved.emit()
+    host().follow_default(WARNING_KEY)
+    host().refresh(WARNING_KEY, COUNTDOWN_KEY)
     assert (s._countdown.x(),s._countdown.y())==(-80,100)
     assert (s._warning.x(),s._warning.y())==(300,-30)

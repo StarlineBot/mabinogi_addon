@@ -7,7 +7,7 @@
 그 경우를 위해 보스·헤일로·도르카의 캡처 순간 제외(CaptureGuard·excluding_windows)는 남겨 둔다(이미 제외된 창은 건너뜀).
 
 **오버레이 목록은 여기 한 곳에서 관리한다.** 항상 위에 뜨는 창을 새로 만들면 OVERLAYS나 NOT_OVERLAYS 중 하나에
-이름을 넣어야 한다(`tests/test_overlay_capture.py`가 빠진 창을 찾는다).
+이름을 넣어야 한다(`tests/test_overlay_capture.py`가 빠진 창을 찾는다). `MovableOverlay`를 상속한 창은 적지 않아도 된다.
 """
 
 from __future__ import annotations
@@ -16,17 +16,15 @@ from PySide6.QtCore import QEvent, QObject
 
 # 게임 화면 위에 뜨는 우리 창(판독 영역과 겹칠 수 있음) — 상시 제외 대상
 OVERLAYS = frozenset({
-    "BuffOverlay", "MirrorOverlay", "ChunkOverlay", "MemoOverlay", "StatBarOverlay", "PatternWarningOverlay",
-    "UpcomingPatternsOverlay", "DorchaOverlay", "FrameOverlay", "Toast", "_GridGuide", "_FxWindow",
+    "MovableOverlay",  # 끌어 옮기는 오버레이 전부(버프·메모·보스 체력바 … — 공용 틀 상속이면 저절로, 틀이 watch도 함)
+    "Toast", "_GridGuide", "_FxWindow",
     "InquiryChip",  # 문의 자료 모으는 중 진행 표시(문의 일원화 6.2 4항 — 클릭 통과·판독 캡처 제외)
-    "CooldownOverlay", "BossBarOverlay",  # 쿨타임 오버레이 한 줄(쿨타임 명세 10절 — 자기 자신을 원본으로 다시 찍지 않게)
-    "CookingBarOverlay", "PetWindow",  # PetWindow: 화면을 돌아다니는 캐릭터 펫(캐릭터 명세 2절). 요리 게임 위 비율 바 — 요리창 자동 찾기가 자기 바를 게이지 위에서 다시 찍지 않게(QA 반려 11-20)
+    "PetWindow",  # 화면을 돌아다니는 캐릭터 펫(캐릭터 명세 2절)
     "FollowerWindow",  # 펫 창 밖 바닥에 남은 따라다니는 그림(베르타 부화 뒤 끌기 — 클릭 통과)
     "QuestPicture",  # 퀘스트 완료 그림 3초(펫 명세 8-1절) — 게임 위 가운데에 떠도 판독이 그림을 읽지 않게
-    "CooldownListOverlay",  # 쿨다운 목록(12-22부터 경고 창 상속 없이 MovableOverlay 직접 — 이름으로 따로)
     "PartyMarkOverlay", "ReadyPillOverlay",  # 제자리 표시(1-3) — 파티창 빠짐 테두리·쿨다운 사용 가능 알약(판독이 읽지 않게)
     "PlayWindow",  # 게임을 덮고 하는 놀이 창(미니게임 — 버프·디버프 판독이 판을 읽지 않게)
-    "GameNotice", "AlarmListOverlay",  # ② 게임 위 알림(BlackboxToast도 이 부모로 — is_overlay는 상속을 봄)·게임 위 알람 목록(알람 명세 0.48.0)
+    "GameNotice",  # 게임 위 알림(BlackboxToast도 이 부모로 — is_overlay는 상속을 봄)
 })
 # 항상 위에 뜨지만 오버레이가 아닌 창 — 영역 지정·안내·시작 화면(사용자가 캡처해 보낼 수 있어야 함)
 NOT_OVERLAYS = frozenset({"RegionSelector", "TopEdgeSelector", "RegionHighlight", "Splash", "TourOverlay",

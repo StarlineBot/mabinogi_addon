@@ -1,0 +1,25 @@
+import base64,random,math
+im=lambda i:'data:image/webp;base64,'+base64.b64encode(open(f'w{i}.webp','rb').read()).decode()
+defs='''<svg width="0" height="0" style="position:absolute"><defs>
+<radialGradient id="orb" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#b9c6ff"/><stop offset="1" stop-color="#5b6bc9"/></radialGradient>
+<g id="fl"><g fill="#fffdf6" stroke="#c9b99a" stroke-width="1.2">'''+''.join(f'<ellipse cx="0" cy="-9" rx="6.6" ry="8.5" transform="rotate({a})"/>' for a in range(0,360,72))+'''</g><circle r="5" fill="#f5b942" stroke="#b9822a" stroke-width="1"/></g>
+<g id="or"><circle r="13" fill="url(#orb)" stroke="#36407e" stroke-width="1.5"/><path d="M-7-5q3-5 8-5" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></g>
+<g id="ck"><circle r="14" fill="#d99a55" stroke="#8a5528" stroke-width="1.5"/><g fill="#5d3518"><circle cx="-5" cy="-4" r="2.4"/><circle cx="5" cy="-6" r="2"/><circle cx="3" cy="4" r="2.6"/><circle cx="-6" cy="5" r="2"/></g></g>
+</defs></svg>'''
+# 놓이는 자리(아래에서 위로)
+S=[(0,-3),(-24,-1),(23,-2),(-12,-8),(12,-9),(-34,-7),(34,-8),(0,-17),(-22,-17),(22,-18),(-10,-26),(11,-27),(0,-35)]
+def basket(it,n):
+    r=random.Random(3)
+    items=''.join(f'<use href="#{it}" transform="translate({x} {y}) rotate({r.randint(-40,40)})"/>' for x,y in S[:n])
+    weave=''.join(f'<path d="M{-50+k*2.2} {8+k*9}H{50-k*2.2}" />' for k in range(1,5))+''.join(f'<path d="M{x} 4L{x*.78:.0f} 50"/>' for x in range(-40,41,16))
+    return f'''<ellipse cx="0" cy="0" rx="54" ry="11" fill="#6b4220" stroke="#4d2e14" stroke-width="2"/>{items}
+<path d="M-54 0Q0 22 54 0L42 48Q0 60 -42 48Z" fill="#c98f4e" stroke="#5f3a1a" stroke-width="2"/><g stroke="#9a6530" stroke-width="2" fill="none" opacity=".8">{weave}</g><path d="M-55 0Q0 23 55 0" fill="none" stroke="#e2b071" stroke-width="7" stroke-linecap="round"/><path d="M-55 3.500Q0 26 55 3.500" fill="none" stroke="#5f3a1a" stroke-width="1.5"/>'''
+def b(it,n,t): return f'<div><svg width="150" height="130" viewBox="-70 -62 140 124">{basket(it,n)}</svg><small>{t}</small></div>'
+T=[(0,'처음 (빈 바구니)'),(1,'1개'),(3,'3개'),(7,'어느 정도'),(13,'가득')]
+def scene(i,it,n,x,y,w,name):
+    r=random.Random(i+5); f=''.join(f'<use href="#{it}" transform="translate({fx} {fy}) rotate({r.randint(-40,40)}) scale(1.15)"/>' for fx,fy in [(70,60),(330,40),(250,120),(410,150)])
+    return f'<div><svg width="470" height="440" viewBox="0 0 470 440" style="background:#222b36;border-radius:14px">{f}<image href="{im(i)}" x="{x}" y="150" height="280" width="{w}" preserveAspectRatio="xMidYMax meet"/><g transform="translate({y}) scale(.92)">{basket(it,n)}</g></svg><small>{name}</small></div>'
+rows=''.join('<div class=r>'+''.join(b(it,n,t) for n,t in T)+'</div>' for it in ('fl','or','ck'))
+open('p.html','w').write(f'''<meta charset=utf-8><style>body{{margin:0;background:#171a20;color:#e8ecf3;font:600 18px "Noto Sans CJK KR";padding:26px}}.r{{display:flex;gap:22px;margin-bottom:12px}}h3{{margin:0 0 12px;font-size:18px}}small{{display:block;text-align:center;margin-top:6px;font-weight:500;font-size:15px;color:#aab3c1}}</style>{defs}
+<h3>하는 모습 (지금 걷기 그림에 바구니만 겹친 견본 — 팔은 새 모션에서 바구니를 안게 됨)</h3><div class=r>{scene(3,'fl',4,130,'300 322',180,'아리아 — 꽃송이')}{scene(2,'or',9,130,'298 324',180,'레나 — 마법 구슬')}</div>
+<h3 style="margin-top:22px">담기는 단계 (같은 바구니, 받는 것만 바뀜)</h3>{rows}''')

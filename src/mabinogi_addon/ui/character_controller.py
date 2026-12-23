@@ -72,6 +72,7 @@ def greeting(last_seen: str, now: datetime.datetime) -> str | None:
 
 class CharacterController(QObject):
     affinity_changed = Signal()
+    request = None   # 미니게임 부탁(ui/minigame_request, 제작자 시험) — 떠 있으면 머리 위 표시·누름은 그쪽이 먼저
 
     def __init__(self, watcher=None, parent: QObject | None = None, clock=time.monotonic) -> None:
         super().__init__(parent)
@@ -203,6 +204,8 @@ class CharacterController(QObject):
     def _window_replaced(self) -> None:
         """창이 새로 만들어지거나 닫힘 — 퀘스트 대화가 옛 창의 모션을 기다리던 중이면 멈춰 있지 않게(QA 12-15 반려):
         새 창이 있으면 그 모션은 못 보여 줬으니 다음 말로, 창이 없으면 기다림만 풀고 남은 말은 다음 누름에."""
+        if self.request is not None:
+            self.request.window_replaced()
         if not self.talk.motion_wait:
             return
         if self.window is not None:
@@ -330,6 +333,20 @@ class CharacterController(QObject):
         self._paused = bool(paused)
         if paused:
             self.voice.stop()
+
+    def request_say(self, line, buttons=(), joy: float = 0.0) -> None:
+        """미니게임 부탁 말 — 버튼이 붙을 수 있고, 시험이라 호감도(말풍선 점수)는 안 셈. joy = 기쁨 그림을 이어 갈 시간(초)."""
+        if self.window is None:
+            return
+
+        from .companion_joy import joy_state
+
+        def show() -> None:
+            self.voice.stop()
+            if joy and joy_state(self.window.brain.profile) != "stand":
+                self.window.hold_talk(joy)
+
+        self.window.say(line, buttons=buttons, on_show=show)
 
     def _say(self, line, more: bool = False, note: str = "") -> None:
         """말풍선 + (줄에 목소리가 있고 그 팩에 파일이 있으면) 대사 목소리 — 글자가 나오기 시작할 때 함께.
@@ -504,6 +521,9 @@ class CharacterController(QObject):
                 self._say(Line(event[1]))
             elif kind == "drag_start":   # 잡힘 — 하던 말 목소리 멈춤(말풍선은 창이 지움, 사용자 11-28)
                 self.voice.stop()
+            elif kind == "bubble_button":
+                if self.request is not None:
+                    self.request.answer(event[1])
             elif kind == "quest_click":
                 self.quest_click(poke=len(event) < 2 or event[1] != "bubble")
             elif kind == "quest_motion_done":   # 퀘스트 대화가 기다리던 모션이 끝남 → 다음 말(사용자 12-15)
@@ -638,6 +658,10 @@ class CharacterController(QObject):
         window = window or self.window
         if window is None:
             return
+        if self.request is not None and self.request.active():
+            window.set_mark(self.request.mark())
+            window.brain.quest_click, window.brain.quest_talking = True, False
+            return
         state = self.quest_state()
         busy = self.talk.busy()
         window.set_mark(None if busy else state)
@@ -710,6 +734,9 @@ class CharacterController(QObject):
     def quest_click(self, poke: bool = True) -> None:
         """! → 받기 + quest_offer(여러 줄) · 회색 ? → quest_progress · 노란 ? → 끝내기(고마워 → 구간 오름) · 남은 줄 → 다음 줄.
         poke=False — 말풍선을 눌러 넘김(캐릭터를 찌른 게 아니라 '찔러 보기'·행동 점수 없음, QA 12-04)."""
+        if self.request is not None and self.request.active():
+            self.request.click()   # 시험 — 찔러 보기·행동 점수 없음
+            return
         if self.affinity is None or self.window is None or self.talk.waiting():
             return   # 그림·모션을 끝까지 보여 주는 중 — 누름은 아무 일 없음(사용자 12-15)
         now = self._clock()

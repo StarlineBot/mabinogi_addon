@@ -7,8 +7,8 @@ from time import monotonic, perf_counter as monotonic_perf
 import weakref
 
 import numpy as np
-from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtGui import QGuiApplication, QImage, QPixmap
+from PySide6.QtCore import QPoint, Qt, QTimer, Signal
+from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QMessageBox, QPushButton, QScrollArea, QSpinBox, QVBoxLayout, QWidget
 
 from .settings_layout import set_lock_text
@@ -62,7 +62,6 @@ class DorchaTab(QWidget):
         self._capture_restore = {}
         self._capture_failed = False
         self._save_failed = False
-        self._overlay = None
         self._view = self
         self._tuarim_source = None
         self._percent_control = None
@@ -131,6 +130,7 @@ class DorchaTab(QWidget):
         self.source_preview.setStyleSheet("background:palette(base); border:1px solid palette(mid);")
         layout.addWidget(self.source_preview)
         layout.addStretch()
+        self._register_overlay()
         self._timer = QTimer(self)
         self._timer.setInterval(200)
         self._timer.timeout.connect(self._tick)
@@ -197,17 +197,8 @@ class DorchaTab(QWidget):
                 overlay.set_elements(self._cfg["enabled"],self._cfg["showTuarim"] and self._alpha_ready)
 
     def _sync_overlay(self):
-        from . import screen_edit
-        visible = (not self._render_suspended() and not self._paused and self._active()
-                   and ((self._cfg["enabled"] and self._region is not None) or self.percent_requested())
-                   or screen_edit.sample(self._cfg["locked"]))  # 화면 편집 견본 — 게임 창·영역이 없어도(QA 반려 12-19)
-        if visible:
-            self._ensure_overlay()
-            self._update_elements()
-            if not self._overlay.isVisible():
-                self._overlay.show()
-        elif self._overlay is not None:
-            self._overlay.hide()
+        self._held = False
+        self._refresh_overlay()
 
     def _apply_gate(self):
         logged = self._logged_in()
@@ -272,11 +263,8 @@ class DorchaTab(QWidget):
         self._update_value_label()
         if self._overlay is not None:
             self._overlay.set_percent(None)
-            from . import screen_edit
-            if screen_edit.sample(self._cfg["locked"]):
-                self._sync_overlay()  # 화면 편집 견본은 일시정지·비활성 틱에도 그대로(QA 반려 12-19 깜빡임)
-            else:
-                self._overlay.hide()
+        self._held = True
+        self._refresh_overlay()  # 화면 편집 견본은 일시정지·비활성 틱에도 그대로(부품이 판단)
 
     def reset_for_new_game(self):
         """게임 종료·재시작(프로세스 기준): 지난 도르카·투아림 값을 지우고 오버레이를 숨긴다(영역은 유지, 새 게임에서 다시 읽음)."""
@@ -286,25 +274,51 @@ class DorchaTab(QWidget):
         self._update_value_label()
         if self._overlay is not None:
             self._overlay.set_percent(None)
-            self._overlay.hide()
+        self._held = True
+        self._refresh_overlay()
 
-    def _ensure_overlay(self):
-        if self._overlay is not None:
-            return
-        overlay = DorchaOverlay(self._cfg["scale"]/100)
-        overlay.set_locked(self._cfg["locked"])
-        position = self._cfg["pos"]
-        screen = QGuiApplication.primaryScreen()
-        if position is not None:
-            overlay.move(position["x"],position["y"])
-        elif screen is not None:
-            rect = screen.availableGeometry()
-            overlay.move(rect.center().x()-overlay.width()-40, rect.center().y()-overlay.height()//2)
-        overlay.moved.connect(self._save)
+    # ---- 오버레이(공용 부품 — docs/overlay-host-spec.md 2단계 C) ----
+    OVERLAY_KEY = "dorcha"
+
+    @property
+    def _overlay(self):
+        """뜬 적 있는 도르카 창(없으면 None) — 만들고 띄우는 것은 공용 부품."""
+        return self._slot.widget
+
+    def _register_overlay(self):
+        from .overlay_host import COMBAT, LockStore, PosStore, Slot, host
+
+        def load():
+            pos = self._cfg["pos"]
+            return None if pos is None else QPoint(pos["x"], pos["y"])
+
+        self._held = False  # _hide()로 숨긴 뒤 다음 _sync_overlay()까지(영역 고르는 창이 뜨기 전에 먼저 숨김)
+        self._slot = host().register(Slot(
+            self.OVERLAY_KEY, "도르카", COMBAT, overlay=lambda: DorchaOverlay(self._cfg["scale"]/100),
+            lock=LockStore(lambda: self._cfg["locked"], self.lock_chk.setChecked),
+            pos=PosStore(load, lambda point: self._save(pos=point)),
+            default_pos=self._default_spot, resettable=False, unlocked_sample=False,
+            allowed=lambda: not self._shutting_down,
+            active=lambda: not self._held and not self._paused and not self._render_suspended(),
+            content=lambda: (self._cfg["enabled"] and self._region is not None) or self.percent_requested(),
+            own_front=lambda: self._view.isVisible(),
+            front=lambda: (self._watcher.is_game_active(), self._watcher.is_self_active()),
+            fill=self._fill_overlay, edit_enabled=self.enable.isChecked))
+
+    @staticmethod
+    def _default_spot(overlay):
+        from .overlay_host import host
+        rect = host().game_area()
+        return None if rect is None else QPoint(rect.center().x()-overlay.width()-40, rect.center().y()-overlay.height()//2)
+
+    def _fill_overlay(self, overlay):
         overlay.set_value(self.preview.value)
         overlay.set_percent(self._percent)
-        self._overlay = overlay
-        self._update_elements()
+        overlay.set_elements(self._cfg["enabled"],self._cfg["showTuarim"] and self._alpha_ready)
+
+    def _refresh_overlay(self):
+        from .overlay_host import host
+        host().refresh(self.OVERLAY_KEY)
 
     # ---- 판독 틱(0.38.0: 대상 확인·캡처·판독은 작업 스레드, 화면 스레드는 결과 반영만) ----------------
     # 사용자 실측(0.37.1): 도르카 켬이면 커서·오버레이가 1초에 2~3번 0.1~0.24초 멈춤 — 이 틱이 화면 스레드에서
@@ -330,7 +344,6 @@ class DorchaTab(QWidget):
             self._sync_overlay()
             return
         from .dpi import to_physical
-        self._ensure_overlay()
         if getattr(self, "_tick_job", None) is not None:
             self._sync_overlay()  # 지난 틱 계산이 아직 도는 중 — 쌓지 않고 이번 틱은 건너뛴다
             return
@@ -718,11 +731,18 @@ class DorchaTab(QWidget):
         except Exception:  # noqa: BLE001
             _log.warning("도르카 캡처 정리 실패", exc_info=True)
 
-    def _save(self):
+    def _save(self, *_args, pos=None):
         if self._shutting_down:
             return
-        if self._overlay is not None:
-            self._cfg["pos"] = {"x":self._overlay.x(),"y":self._overlay.y()}
+        pinned = False
+        if pos is None and self._overlay is not None and self._overlay.isVisible():
+            pos = self._overlay.pos()  # 기본 자리로 떠 있는 채 설정을 바꾸면 보이는 그 자리를 저장(예전 그대로)
+            pinned = self._cfg["pos"] is None
+        if pos is not None:
+            self._cfg["pos"] = {"x":pos.x(),"y":pos.y()}
+        if pinned:
+            from .overlay_host import host
+            host().reload_position(self.OVERLAY_KEY)
         try:
             config.save_dorcha(self._cfg)
             self._save_failed = False
@@ -750,9 +770,8 @@ class DorchaTab(QWidget):
     def _on_locked(self, checked):
         set_lock_text(self.lock_chk, checked)
         self._cfg["locked"] = checked
-        if self._overlay is not None:
-            self._overlay.set_locked(checked)
         self._save()
+        self._refresh_overlay()
 
     def _resize_preview(self):
         view = getattr(self,"_view",self)
@@ -864,7 +883,10 @@ class DorchaTab(QWidget):
             executor.shutdown(wait=True)
         self._tick_job = self._reread_job = None
         self._close_thread_mss()
-        for widget in (self._overlay,self._selector,self._highlight,self._autofind_highlight):
+        from .overlay_host import host
+        if host().slot(self.OVERLAY_KEY) is self._slot:
+            host().release(self.OVERLAY_KEY)
+        for widget in (self._selector,self._highlight,self._autofind_highlight):
             if widget is not None:
                 widget.close()
         if self._sct is not None:

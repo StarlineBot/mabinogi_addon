@@ -42,6 +42,7 @@ BUBBLE_SECONDS = 4.5
 MORE_SECONDS = 30.0          # 여러 줄 대사(▼ — 누르면 다음 줄)는 이만큼 떠 있음(퀘스트 8절, 지나도 다음에 누르면 이어서)
 NOTE_PX = 11                 # 퀘스트 진행 글(말풍선 아래 작은 회색 글)
 NOTE_COLOR = "#8a8f98"
+BUTTON_H = 26                 # 말풍선 안 버튼 높이
 MARK_GAP = 4                 # 퀘스트 표시(! ?) 꼬리 끝 ~ 머리끝
 TICK_MS = 50
 FRONT_CHECK = 0.25           # 게임 앞/뒤 판정 주기(초)
@@ -426,6 +427,9 @@ class PetWindow(QWidget):
         self._waiting: list[tuple] = []   # 동작이 끝나길 기다리는 말풍선(say 인자, 온 순서 — 사용자 12-10)
         self._more = False            # 말풍선 끝 ▼(여러 줄 대사가 남음 — 누르면 다음 줄)
         self._note = ""               # 말풍선 아래 작은 회색 진행 글(퀘스트)
+        self._buttons: tuple = ()     # 말풍선 안 버튼((키, 글자, 강조), …) — 고르는 부탁(미니게임 15-2절)
+        self._button_rects: list[tuple[str, QRectF]] = []
+        self._button_over: str | None = None
         from .quest_marks import QuestMarks
         self.marks = QuestMarks()     # 머리 위 퀘스트 표시 ! ?(말풍선이 없을 때만)
         self._mark_rect = QRectF()
@@ -680,21 +684,22 @@ class PetWindow(QWidget):
             self._warm_pool = None
         super().closeEvent(event)
 
-    def say(self, line, mood: str = "normal", more: bool = False, note: str = "", on_show=None) -> bool:
+    def say(self, line, mood: str = "normal", more: bool = False, note: str = "", on_show=None, buttons=()) -> bool:
         """말풍선 — 글자가 한 자씩 나오고(TYPE_SECONDS), 서 있으면 그동안 말하기 그림(분위기별).
         line은 글(str) 또는 character.lines.Line. more = 끝에 ▼(다음 줄이 남음), note = 아래 작은 회색 진행 글.
         서서 하는 대기 동작·호감도 모션 중이면 동작이 끝나 서기로 돌아올 때까지 미룸(사용자 12-10 — 여러 개면 온 순서대로,
-        반복 긴 모션은 이번 바퀴에서 마무리). on_show = 말풍선이 실제로 뜰 때 부를 것(대사 목소리). 바로 떴으면 True."""
-        if not line:
-            return False
+        반복 긴 모션은 이번 바퀴에서 마무리). on_show = 말풍선이 실제로 뜰 때 부를 것(대사 목소리). 바로 떴으면 True.
+        buttons = 글 아래 버튼 — 누르면 ("bubble_button", 키) 사건."""
+        if not line or (self.asking() and not buttons):
+            return False   # 고르는 부탁이 떠 있으면 혼잣말·쓰다듬기 대사로 덮지 않음
         now = self._clock()
         if self.brain.talk_waits():
-            self._waiting.append((line, mood, more, note, on_show))
+            self._waiting.append((line, mood, more, note, on_show, tuple(buttons)))
             self.brain.hurry(now)
             return False
         text, mood = (line, mood) if isinstance(line, str) else (line.text, line.mood)
-        self._more, self._note = bool(more), note or ""
-        self._bubble = (text, now, now + len(text) * brain_mod.TYPE_SECONDS + (MORE_SECONDS if more else BUBBLE_SECONDS))
+        self._more, self._note, self._buttons, self._button_rects = bool(more), note or "", tuple(buttons), []
+        self._bubble = (text, now, now + len(text) * brain_mod.TYPE_SECONDS + (MORE_SECONDS if more or buttons else BUBBLE_SECONDS))
         self.brain.bubble_until(self._bubble[2])   # 말풍선이 사라지는 시각(타이핑 + 떠 있는 시간)
         self.brain.talk(now, len(text), mood)
         self.update()
@@ -709,8 +714,20 @@ class PetWindow(QWidget):
     def _say_waiting(self) -> None:
         """기다리던 말풍선 — 동작이 끝나 서기로 돌아왔고 떠 있는 말풍선이 없으면 다음 것(온 순서)."""
         if self._waiting and not self._bubble and not self.brain.talk_waits():
-            line, mood, more, note, on_show = self._waiting.pop(0)
-            self.say(line, mood, more, note, on_show)
+            line, mood, more, note, on_show, buttons = self._waiting.pop(0)
+            self.say(line, mood, more, note, on_show, buttons)
+
+    def asking(self) -> bool:
+        """버튼 말풍선이 떠 있거나 동작이 끝나길 기다리는 중."""
+        return bool(self._bubble and self._buttons) or any(w[5] for w in self._waiting)
+
+    def drop_buttons(self) -> None:
+        """버튼 말풍선만 거둠(골랐거나 부탁이 없어짐) — 다른 말은 그대로."""
+        self._waiting = [w for w in self._waiting if not w[5]]
+        if self._bubble and self._buttons:
+            self._bubble, self._buttons, self._button_rects = None, (), []
+            self.brain.bubble_until(self._clock())
+            self.update()
 
     def hush(self) -> None:
         """말풍선 지움 — 잡혀서 하던 말이 끊김(사용자 11-28). 대사 목소리는 컨트롤러가 drag_start 사건으로 멈춤.
@@ -718,7 +735,7 @@ class PetWindow(QWidget):
         self._waiting.clear()
         if self._bubble:
             self._bubble = None
-            self._more, self._note = False, ""
+            self._more, self._note, self._buttons = False, "", ()
             self.brain.bubble_until(self._clock())
             self.update()
 
@@ -808,7 +825,7 @@ class PetWindow(QWidget):
         self._probe_step(now)
         if self._bubble and now >= self._bubble[2]:
             self._bubble = None
-            self._more, self._note = False, ""
+            self._more, self._note, self._buttons = False, "", ()
         self._say_waiting()
         self._fit_big()
         self._place()
@@ -1150,7 +1167,7 @@ class PetWindow(QWidget):
             rect = self._sprite
             if self.brain.zzz():
                 self._paint_zzz(p, rect, now)
-        self._bubble_rect = QRectF()
+        self._bubble_rect, self._button_rects = QRectF(), []
         if self._bubble:
             self._mark_rect = QRectF()
             self._paint_bubble(p, self._bubble[0], self.bubble_shown(now))
@@ -1261,14 +1278,23 @@ class PetWindow(QWidget):
         note_h = note_box.height() + 3 if self._note else 0.0
         note_w = note_box.width()
         more_w = 12.0 if self._more else 0.0
-        w, h = max(box.width() + more_w, note_w) + 22, box.height() + 14 + note_h
+        button_font = QFont(self.font())
+        button_font.setPixelSize(12)
+        widths = [QFontMetricsF(button_font).horizontalAdvance(label) + 20 for _key, label, _main in self._buttons]
+        row_w = sum(widths) + 6 * (len(widths) - 1) if widths else 0.0
+        note_h += BUTTON_H + 7 if widths else 0.0   # 버튼 줄도 글 아래 자리
+        w, h = max(box.width() + more_w, note_w, row_w) + 22, box.height() + 14 + note_h
         head = self._sprite.top() if not self._sprite.isNull() else BUBBLE_H
         rect = QRectF(self._ww / 2 - w / 2, max(2.0, head - h - 6), w, h)
+        if widths:   # 화면 끝(구석)에 있어도 버튼이 화면 밖으로 나가지 않게 말풍선만 안쪽으로
+            area = self.screen().availableGeometry()
+            shift = max(0.0, area.left() + 4 - (self.x() + rect.left())) + min(0.0, area.right() - 4 - (self.x() + rect.right()))
+            rect.translate(max(2.0 - rect.left(), min(self._ww - 2 - rect.right(), shift)), 0)
         self._bubble_rect = QRectF(rect)   # 누름 판정(퀘스트 대화 중 말풍선 누르면 다음 줄)
         path = QPainterPath()
         path.addRoundedRect(rect, 10, 10)
         tail = QPainterPath()
-        cx = rect.center().x()
+        cx = max(rect.left() + 18, min(rect.right() - 18, self._ww / 2))   # 꼬리는 늘 캐릭터 쪽
         tail.moveTo(cx - 7, rect.bottom() - 1)
         tail.lineTo(cx, rect.bottom() + 7)
         tail.lineTo(cx + 7, rect.bottom() - 1)
@@ -1301,6 +1327,30 @@ class PetWindow(QWidget):
             p.drawText(QRectF(inner.left(), inner.bottom() + 3, inner.width() + 1, note_h),
                        int(Qt.TextFlag.TextWordWrap | Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop), self._note)
 
+        if widths:
+            x, y = rect.center().x() - row_w / 2, rect.bottom() - 7 - BUTTON_H
+            p.setFont(button_font)
+            for (key, label, main), width in zip(self._buttons, widths):
+                spot = QRectF(x, y, width, BUTTON_H)
+                self._button_rects.append((key, spot))
+                self._paint_button(p, spot, label, main, key == self._button_over)
+                x += width + 6
+
+    def _paint_button(self, p: QPainter, rect: QRectF, label: str, main: bool, over: bool) -> None:
+        """강조 = 캐릭터 색 바탕, 보통 = 흰 바탕·회색 선. 마우스를 올리면 조금 진하게."""
+        fill = QColor(self.tint) if main else QColor("#ffffff")
+        if over:
+            fill = fill.darker(112 if main else 106)
+        light = 0.299 * fill.red() + 0.587 * fill.green() + 0.114 * fill.blue() > 150
+        p.setPen(Qt.PenStyle.NoPen if main else QPen(QColor("#c3c8d0"), 1))
+        p.setBrush(fill)
+        p.drawRoundedRect(rect.adjusted(.5, .5, -.5, -.5), 6, 6)
+        p.setPen(QColor("#2b2d33" if light else "#ffffff"))
+        p.drawText(rect, Qt.AlignmentFlag.AlignCenter, label)
+
+    def _button_at(self, pos) -> str | None:
+        return next((key for key, rect in self._button_rects if rect.contains(pos)), None) if self._bubble else None
+
     # ---- 마우스(캐릭터 위만) ------------------------------------------------------------------
     def _on_figure(self, pos) -> bool:
         if self.brain.state in brain_mod.BIG_STATES:   # 큰 동작(차원 균열) 동안도 누르는 자리는 평소 몸(서기 첫 장) — 균열은 안 눌림
@@ -1332,6 +1382,9 @@ class PetWindow(QWidget):
         return 0 <= x < image.width() and 0 <= y < image.height() and image.pixelColor(int(x), int(y)).alpha() > 40
 
     def mousePressEvent(self, event) -> None:  # noqa: N802
+        if event.button() == Qt.MouseButton.LeftButton and (key := self._button_at(event.position())) is not None:
+            self.events.emit([("bubble_button", key)])
+            return
         if (event.button() == Qt.MouseButton.LeftButton and self._mark_rect.contains(event.position())
                 and self.marks.kind is not None and not self._bubble):
             self.events.emit([("quest_click",)])   # 머리 위 ! ?를 눌러도 캐릭터를 누른 것과 같이(퀘스트)
@@ -1374,6 +1427,10 @@ class PetWindow(QWidget):
             self.update()
         else:
             pos = event.position()
+            over = self._button_at(pos)
+            if over != self._button_over:
+                self._button_over = over
+                self.update()
             on_head = (self._on_figure(pos) or self._sprite.contains(pos)) and \
                 pos.y() < self._sprite.top() + self._sprite.height() * 0.4
             events = self.brain.hover(now, g.x(), on_head)
