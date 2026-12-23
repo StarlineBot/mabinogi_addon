@@ -511,7 +511,7 @@ class MainWindow(QMainWindow):
         self.blackbox_tools = BlackboxController(self)
         self.settings_tab.login_changed.connect(self.blackbox_tools.refresh_access)
         self.settings_tab.login_changed.connect(self._refresh_character_access)
-        self.minigame_tab = self.minigame = None   # 제작자만(_refresh_minigame_access)
+        self.minigame_tab = self.minigame = self.minigame_request = None   # 제작자만(_refresh_minigame_access)
         self._refresh_character_access()
         self._apply_tab_styles()  # 테마에 맞는 탭 색 적용(테마 변경 시 재적용)
 
@@ -2181,16 +2181,20 @@ class MainWindow(QMainWindow):
             return
         if creator:
             from .minigame_play import MinigamePlay
+            from .minigame_request import MinigameRequest
             from .minigame_tab import TITLE, MinigameTab
             self.minigame = MinigamePlay(
                 front=lambda: (self._watcher.is_game_active(), self._watcher.is_self_active()),
                 game_area=lambda: self._game_window()[1],
                 home_area=lambda: self.screen().availableGeometry(), parent=self)
-            self.minigame_tab = MinigameTab(self.minigame)
+            self.minigame_request = MinigameRequest(self.minigame, self.character_tools, self)
+            self.minigame_tab = MinigameTab(self.minigame, self.minigame_request)
             self._tabs.insertTab(self._tabs.indexOf(self._settings_scroll), self.minigame_tab, TITLE)
         else:
-            tab, play = self.minigame_tab, self.minigame
-            self.minigame_tab = self.minigame = None
+            tab, play, request = self.minigame_tab, self.minigame, self.minigame_request
+            self.minigame_tab = self.minigame = self.minigame_request = None
+            request.shutdown()   # 띄워 둔 !·부탁 말풍선부터 거둠
+            request.deleteLater()
             self._tabs.removeTab(self._tabs.indexOf(tab))
             play.shutdown()
             tab.deleteLater()
@@ -3374,6 +3378,7 @@ class MainWindow(QMainWindow):
             self.boss_tab.shutdown(),
             self.debuff_tab.cooldown.shutdown(),
             self._shutdown_overlay_host(),
+            self.minigame_request.shutdown() if self.minigame_request is not None else None,
             self.minigame.shutdown() if self.minigame is not None else None,
             self.buff_tab.party_alert.shutdown(),
             self.stat_bars_tab.shutdown(),

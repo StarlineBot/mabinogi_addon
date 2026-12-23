@@ -57,8 +57,8 @@ class Store:
         value = best.get(str(level)) if isinstance(best, dict) else None
         return value if isinstance(value, (int, float)) and value > 0 else None
 
-    def finish(self, key: str, level: int, seconds: float) -> tuple[bool, bool]:
-        """다 풀었음 → (가장 빠른 기록인지, 이번에 보통이 열렸는지). 풀던 판은 지운다."""
+    def finish(self, key: str, level: int, seconds: float, keep_save: bool = False) -> tuple[bool, bool]:
+        """다 풀었음 → (가장 빠른 기록인지, 이번에 보통이 열렸는지). 풀던 판은 지운다(keep_save = 동행 부탁 판이라 탭에서 풀던 판은 그대로)."""
         old = self.best(key, level)
         record = old is None or seconds < old
         game = self._games[key]
@@ -68,7 +68,8 @@ class Store:
         opened = level == 1 and not self.opened(key)
         if level == 1:
             game["opened"] = True
-        game.pop("save", None)
+        if not keep_save:
+            game.pop("save", None)
         self.write()
         return record, opened
 

@@ -15,9 +15,9 @@ PREVIEW = 300
 
 
 class GamePage(QWidget):
-    def __init__(self, game, play) -> None:
+    def __init__(self, game, play, request=None) -> None:
         super().__init__()
-        self._game, self._play = game, play
+        self._game, self._play, self._request = game, play, request
         root = QVBoxLayout(self)
         root.setContentsMargins(12, 12, 12, 12)
         root.setSpacing(12)
@@ -62,6 +62,16 @@ class GamePage(QWidget):
         rule_line.addWidget(self.rule)
         rule_line.addStretch(1)
         right.addLayout(rule_line)
+        if request is not None:   # 동행의 부탁으로 실제처럼 띄워 보기(15-2절)
+            right.addSpacing(8)
+            right.addWidget(section_label("동행의 부탁"))
+            self.ask, self.ask_note = QPushButton("동행 부탁으로 해 보기"), hint_label("")
+            self.ask.clicked.connect(lambda _=False: request.start(game.key))
+            ask_line = QHBoxLayout()
+            ask_line.setSpacing(12)
+            ask_line.addWidget(self.ask)
+            ask_line.addWidget(self.ask_note, 1)
+            right.addLayout(ask_line)
         right.addStretch(1)
         self.refresh()
 
@@ -77,13 +87,17 @@ class GamePage(QWidget):
         self.resume_note.setVisible(saved is not None)
         if saved is not None:
             self.resume_note.setText(f"{LEVELS[saved['level']]} · {clock(saved['time'])}까지 풀었어요")
+        if self._request is not None:
+            ready = self._request.available()
+            self.ask.setEnabled(ready)
+            self.ask_note.setText("동행 머리 위에 !가 떠요. 누르면 부탁해요." if ready else "동행을 화면에 꺼내면 해 볼 수 있어요")
 
 
 class MinigameTab(QTabWidget):
-    def __init__(self, play) -> None:
+    def __init__(self, play, request=None) -> None:
         super().__init__()
         self.setObjectName("minigameTabs")
-        self.pages = {key: GamePage(game, play) for key, game in GAMES.items()}
+        self.pages = {key: GamePage(game, play, request) for key, game in GAMES.items()}
         for key, page in self.pages.items():
             scroll = QScrollArea()   # 낮은 창에서 견본이 잘리지 않게(다른 2단 탭과 같음)
             scroll.setWidgetResizable(True)
@@ -91,6 +105,8 @@ class MinigameTab(QTabWidget):
             scroll.setWidget(page)
             self.addTab(scroll, GAMES[key].name)
         play.changed.connect(self.refresh)
+        if request is not None:
+            request.changed.connect(self.refresh)
 
     def refresh(self) -> None:
         for page in self.pages.values():
