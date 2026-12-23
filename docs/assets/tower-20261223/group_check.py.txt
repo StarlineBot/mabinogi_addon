@@ -1,0 +1,37 @@
+# 적이 1~3마리일 때 단일/범위 스킬 견주기, 레벨업 스탯 방식 견주기(기획 12-23)
+# 내 차례 한 번 → 살아 있는 적이 차례로 한 번씩. 적 전체 체력·공격 예산은 층마다 같고 마릿수로 나눔(여럿이면 예산 g배)
+import random,itertools
+def fight(n,mode,area,single=2.0,hp=8.0,atk=1.0,g=1.0):
+    e=[hp*g/n]*n; dmg=0; t=0
+    while any(x>0 for x in e):
+        t+=1; live=[i for i,x in enumerate(e) if x>0]
+        a=mode if mode!='섞기' else ('범위' if sum(min(area,e[i]) for i in live)>min(single,e[live[0]])+1e-9 else '단일')
+        if a=='범위':
+            for i in live:e[i]-=area
+        else:e[live[0]]-=single
+        dmg+=atk*g/n*sum(x>0 for x in e)
+    return t,dmg
+print('단일 2.0배 기준: (턴, 받은 피해)')
+for area in(.8,1.0,1.2,1.4):
+    print(f'범위 {area}배',' | '.join(f'{n}마리 '+' '.join(f'{m}({fight(n,m,area)[0]}, {fight(n,m,area)[1]:.1f})' for m in('단일','범위')) for n in(1,2,3)))
+C={'레나':(10,38,17,20,15),'Starline':(8,34,18,17,23),'시엘':(30,10,32,16,12),'비요른':(27,9,16,31,17)}
+q=lambda x:x*(1+int(x//10)*.1)
+def power(s):
+    a,i,g,v,l=[q(x) for x in s]; hp=100+4*v+2*a; cr=(l+.5*g)/(l+.5*g+60); d=(g+.5*l)/(g+.5*l+150)
+    return (10+max(a,i))*(1+cr/2)*hp/((100/(100+v+.5*a)+100/(100+i+.5*v))/2*(1-d))
+r=random.Random(1)
+def add(s,b): return tuple(x+y for x,y in zip(s,b))
+def rnd(s,k,w=None):
+    s=list(s)
+    for _ in range(k): s[r.choices(range(5),w)[0]]+=1
+    return tuple(s)
+print('레벨업 6번(30층), 한 번에 5점: 시작 대비 세기 — 가운데 (느린 10% ~ 빠른 10%)')
+for n,s in C.items():
+    def free(s):
+        for _ in range(30): s=max((add(s,[i==k for i in range(5)]) for k in range(5)),key=lambda t:power(t)+power(add(t,(5,0,0,0,0)))*0)
+        return s
+    def pick3(s):
+        for _ in range(6): s=max((rnd(s,5) for _ in range(3)),key=power)
+        return s
+    def many(f): v=sorted(power(f(s))/power(s) for _ in range(600)); return f'{v[300]:.2f} ({v[60]:.2f}~{v[540]:.2f})'
+    print(n,'| 직접',many(free) if 0 else f'{power(free(s))/power(s):.2f}','| 완전 랜덤',many(lambda s:rnd(s,30)),'| 캐릭터 가중치 랜덤',many(lambda s:rnd(s,30,s)),'| 랜덤 묶음 셋 중 하나',many(pick3))
