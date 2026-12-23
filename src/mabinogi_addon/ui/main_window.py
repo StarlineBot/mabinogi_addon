@@ -355,6 +355,9 @@ class MainWindow(QMainWindow):
             or self.buff_tab.party_alert.wants_boss_presence()  # 파티원 빠짐 알림: 보스바 보일 때만(12-17)
             or self.debuff_tab.cooldown.wants_boss_presence()  # 쿨다운 알림: 체력바 안 보인 동안은 빈틈 아님(12-17)
             or bool(getattr(getattr(self, "character_tools", None), "wants_boss_presence", lambda: False)()))
+        # 이름 없는 보스도 '전투 끝·새 보스'를 HP로 알아보게(12-23) — 존재 확인에서 이미 읽는 값을 받기만 한다
+        self.boss_tab.set_bar_hp_consumer(lambda: self.debuff_tab.cooldown.wants_boss_presence()
+                                          or self.buff_tab.party_alert.wants_boss_presence())
         # 투아림 100%면 파티 전원 쿨타임 초기화 → 붕괴 쿨다운을 바로 '가능'으로(사용자 12-18). 쿨다운 알림 중엔 투아림도 읽는다.
         self.tuarim_tab._reset_requested = self.debuff_tab.cooldown.wants_tuarim
         self.tuarim_tab.full_reached.connect(self.debuff_tab.cooldown.tuarim_full)
