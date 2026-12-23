@@ -1,0 +1,25 @@
+# 상위 스킬이 몇 층에서 처음 나오나(기획 12-23). 고유 6(0~5)+공용 8(6~13), 칸 4, 층마다 셋 중 하나. 처음 고유 2개를 들고 시작.
+# 상위 = 정해진 두 스킬이 모두 최대 레벨 → 합쳐져 한 칸이 빔. 조합표 4개. 노리고 고르기 / 아무거나
+import random
+R=[(0,3),(1,13),(2,12),(4,10)]
+def run(mx,aim,r):
+    have={0:1,1:1}; T=None
+    for f in range(1,61):
+        pool=[k for k in range(14) if (k in have and have[k]<mx) or (k not in have and len(have)<4)]
+        o=r.sample(pool,min(3,len(pool)))
+        if not o: return 61
+        if aim:
+            # 이미 가진 것이 많은 조합을 목표로
+            T=max(R,key=lambda p:sum(have.get(k,0) for k in p)); g=[k for k in o if k in T]
+            k=g[0] if g else next((k for k in o if k in have),None)
+            if k is None:
+                if len(have)>=3 and not all(x in have for x in T): continue   # 마지막 칸은 조합용으로 비워 둠
+                k=o[0]
+        else: k=r.choice(o)
+        have[k]=have.get(k,0)+1
+        if any(all(have.get(x,0)>=mx for x in p) for p in R): return f
+    return 61
+r=random.Random(1)
+for mx in(3,4,5):
+    for aim in(1,0):
+        v=sorted(run(mx,aim,r) for _ in range(4000)); print(f'최대 {mx}레벨','노림' if aim else '아무거나','가운데',v[2000],'층, 빠른 10%',v[400],'층 | 10층 안',f'{sum(x<=10 for x in v)/40:.0f}%','20층 안',f'{sum(x<=20 for x in v)/40:.0f}%')
