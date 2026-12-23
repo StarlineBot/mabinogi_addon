@@ -4,11 +4,14 @@
 """
 from __future__ import annotations
 
-from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QPushButton, QScrollArea, QTabWidget, QVBoxLayout, QWidget
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QPushButton, QScrollArea, QTabWidget, QVBoxLayout, QWidget
 
 from ..minigame.common import EASY, LEVELS, NORMAL, clock
 from ..minigame.games import GAMES, TITLE, preview_state
+from ..minigame.light import LIGHT, H, W
 from .minigame_boards import BoardView
+from .minigame_light import preview_pixmap
 from .widgets import FeatureHeader, hint_label, section_label
 
 PREVIEW = 300
@@ -62,16 +65,7 @@ class GamePage(QWidget):
         rule_line.addWidget(self.rule)
         rule_line.addStretch(1)
         right.addLayout(rule_line)
-        if request is not None:   # 동행의 부탁으로 실제처럼 띄워 보기(15-2절)
-            right.addSpacing(8)
-            right.addWidget(section_label("동행의 부탁"))
-            self.ask, self.ask_note = QPushButton("동행 부탁으로 해 보기"), hint_label("")
-            self.ask.clicked.connect(lambda _=False: request.start(game.key))
-            ask_line = QHBoxLayout()
-            ask_line.setSpacing(12)
-            ask_line.addWidget(self.ask)
-            ask_line.addWidget(self.ask_note, 1)
-            right.addLayout(ask_line)
+        self.ask, self.ask_note = ask_row(right, request, game.key)
         right.addStretch(1)
         self.refresh()
 
@@ -87,10 +81,72 @@ class GamePage(QWidget):
         self.resume_note.setVisible(saved is not None)
         if saved is not None:
             self.resume_note.setText(f"{LEVELS[saved['level']]} · {clock(saved['time'])}까지 풀었어요")
-        if self._request is not None:
-            ready = self._request.available()
-            self.ask.setEnabled(ready)
-            self.ask_note.setText("동행 머리 위에 !가 떠요. 누르면 부탁해요." if ready else "동행을 화면에 꺼내면 해 볼 수 있어요")
+        show_ready(self)
+
+
+def ask_row(right: QVBoxLayout, request, key: str) -> tuple:
+    """'동행의 부탁' 줄 — 실제처럼 띄워 보기(15-2절). 부탁을 안 쓰는 화면이면 (None, None)."""
+    if request is None:
+        return None, None
+    right.addSpacing(8)
+    right.addWidget(section_label("동행의 부탁"))
+    ask, note = QPushButton("동행 부탁으로 해 보기"), hint_label("")
+    ask.clicked.connect(lambda _=False: request.start(key))
+    line = QHBoxLayout()
+    line.setSpacing(12)
+    line.addWidget(ask)
+    line.addWidget(note, 1)
+    right.addLayout(line)
+    return ask, note
+
+
+def show_ready(page) -> None:
+    if page.ask is not None:
+        ready = page._request.available()
+        page.ask.setEnabled(ready)
+        page.ask_note.setText("동행 머리 위에 !가 떠요. 누르면 부탁해요." if ready else "동행을 화면에 꺼내면 해 볼 수 있어요")
+
+
+class LightPage(QWidget):
+    """가벼운 게임 한 장(15절) — GamePage와 같은 배치. 난이도·규칙·이어서 풀기가 없는 게임이라 '하기'와 부탁만."""
+
+    def __init__(self, game, play, request=None) -> None:
+        super().__init__()
+        self._game, self._request = game, request
+        root = QVBoxLayout(self)
+        root.setContentsMargins(12, 12, 12, 12)
+        root.setSpacing(12)
+        root.addWidget(FeatureHeader(game.name, game.about))
+        body = QHBoxLayout()
+        body.setSpacing(24)
+        root.addLayout(body)
+        root.addStretch(1)
+        self.preview = QLabel()
+        self.preview.setFixedSize(PREVIEW, round(PREVIEW * H / W))
+        body.addWidget(self.preview, 0, Qt.AlignmentFlag.AlignTop)
+        right = QVBoxLayout()
+        right.setSpacing(8)
+        body.addLayout(right, 1)
+        right.addWidget(section_label("하기"))
+        self.start = QPushButton("시작")
+        self.start.setMinimumWidth(84)
+        self.start.clicked.connect(lambda _=False: play.open(game.key))
+        line = QHBoxLayout()
+        line.setSpacing(12)
+        line.addWidget(self.start)
+        line.addWidget(hint_label(game.length), 1)
+        right.addLayout(line)
+        self.ask, self.ask_note = ask_row(right, request, game.key)
+        right.addStretch(1)
+        self.refresh()
+
+    def showEvent(self, event) -> None:  # noqa: N802
+        """견본은 지금 동행으로 — 탭을 볼 때 그림(동행·옷이 바뀌었을 수 있음)."""
+        self.preview.setPixmap(preview_pixmap(self._game.key, PREVIEW, self.devicePixelRatioF()))
+        super().showEvent(event)
+
+    def refresh(self) -> None:
+        show_ready(self)
 
 
 class MinigameTab(QTabWidget):
@@ -98,12 +154,13 @@ class MinigameTab(QTabWidget):
         super().__init__()
         self.setObjectName("minigameTabs")
         self.pages = {key: GamePage(game, play, request) for key, game in GAMES.items()}
-        for key, page in self.pages.items():
+        self.pages |= {key: LightPage(game, play, request) for key, game in LIGHT.items()}
+        for page in self.pages.values():
             scroll = QScrollArea()   # 낮은 창에서 견본이 잘리지 않게(다른 2단 탭과 같음)
             scroll.setWidgetResizable(True)
             scroll.setFrameShape(QScrollArea.Shape.NoFrame)
             scroll.setWidget(page)
-            self.addTab(scroll, GAMES[key].name)
+            self.addTab(scroll, page._game.name)
         play.changed.connect(self.refresh)
         if request is not None:
             request.changed.connect(self.refresh)

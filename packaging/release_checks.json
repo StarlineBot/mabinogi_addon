@@ -118,6 +118,7 @@
     "tests/test_pattern_overlay.py",
     "tests/test_cursor_front.py",
     "tests/test_minigame_request.py",
+    "tests/test_minigame_light.py",
     "tests/test_joy_1223.py"
   ],
   "coverage": {
@@ -1475,9 +1476,10 @@
     "src/mabinogi_addon/ui/minigame_play.py": {
       "tests": [
         "tests/test_minigame_window.py",
-        "tests/test_minigame_request.py"
+        "tests/test_minigame_request.py",
+        "tests/test_minigame_light.py"
       ],
-      "reason": "미니게임(제작자 전용, 12-22) — 게임 위 창·판 그리기·탭·완료 동행 · 미니게임 동행 부탁으로 해 보기(제작자 시험, minigame-spec 15-2절, 12-23)"
+      "reason": "미니게임(제작자 전용, 12-22) — 게임 위 창·판 그리기·탭·완료 동행 · 미니게임 동행 부탁으로 해 보기(제작자 시험, minigame-spec 15-2절, 12-23) · 가벼운 미니게임 셋(제작자 전용, minigame-spec 15절, 12-23)"
     },
     "src/mabinogi_addon/ui/minigame_boards.py": {
       "tests": [
@@ -1488,17 +1490,19 @@
     "src/mabinogi_addon/ui/minigame_tab.py": {
       "tests": [
         "tests/test_minigame_window.py",
-        "tests/test_minigame_request.py"
+        "tests/test_minigame_request.py",
+        "tests/test_minigame_light.py"
       ],
-      "reason": "미니게임(제작자 전용, 12-22) — 게임 위 창·판 그리기·탭·완료 동행 · 미니게임 동행 부탁으로 해 보기(제작자 시험, minigame-spec 15-2절, 12-23)"
+      "reason": "미니게임(제작자 전용, 12-22) — 게임 위 창·판 그리기·탭·완료 동행 · 미니게임 동행 부탁으로 해 보기(제작자 시험, minigame-spec 15-2절, 12-23) · 가벼운 미니게임 셋(제작자 전용, minigame-spec 15절, 12-23)"
     },
     "src/mabinogi_addon/ui/companion_joy.py": {
       "tests": [
         "tests/test_minigame_window.py",
         "tests/test_joy_1223.py",
-        "tests/test_minigame_request.py"
+        "tests/test_minigame_request.py",
+        "tests/test_minigame_light.py"
       ],
-      "reason": "미니게임(제작자 전용, 12-22) — 게임 위 창·판 그리기·탭·완료 동행 · 기쁨 모션(joy) 일곱 명 + 보스 처치·미니게임 완료 때 한 번(12-23)"
+      "reason": "미니게임(제작자 전용, 12-22) — 게임 위 창·판 그리기·탭·완료 동행 · 기쁨 모션(joy) 일곱 명 + 보스 처치·미니게임 완료 때 한 번(12-23) · 가벼운 미니게임 셋(제작자 전용, minigame-spec 15절, 12-23)"
     },
     "src/mabinogi_addon/ui/game_notice.py": {
       "tests": [
@@ -1518,15 +1522,42 @@
     },
     "src/mabinogi_addon/minigame/requests.py": {
       "tests": [
-        "tests/test_minigame_request.py"
+        "tests/test_minigame_request.py",
+        "tests/test_minigame_light.py"
       ],
-      "reason": "미니게임 동행 부탁으로 해 보기(제작자 시험, minigame-spec 15-2절, 12-23)"
+      "reason": "미니게임 동행 부탁으로 해 보기(제작자 시험, minigame-spec 15-2절, 12-23) · 가벼운 미니게임 셋(제작자 전용, minigame-spec 15절, 12-23)"
     },
     "src/mabinogi_addon/ui/minigame_request.py": {
       "tests": [
-        "tests/test_minigame_request.py"
+        "tests/test_minigame_request.py",
+        "tests/test_minigame_light.py"
       ],
-      "reason": "미니게임 동행 부탁으로 해 보기(제작자 시험, minigame-spec 15-2절, 12-23)"
+      "reason": "미니게임 동행 부탁으로 해 보기(제작자 시험, minigame-spec 15-2절, 12-23) · 가벼운 미니게임 셋(제작자 전용, minigame-spec 15절, 12-23)"
+    },
+    "src/mabinogi_addon/minigame/light.py": {
+      "tests": [
+        "tests/test_minigame_light.py"
+      ],
+      "reason": "가벼운 미니게임 셋(제작자 전용, minigame-spec 15절, 12-23) — 규칙(담기·짝·방울)"
+    },
+    "src/mabinogi_addon/ui/minigame_light.py": {
+      "tests": [
+        "tests/test_minigame_light.py"
+      ],
+      "reason": "가벼운 미니게임 셋(제작자 전용, minigame-spec 15절, 12-23) — 창·그리기·타이머"
+    },
+    "src/mabinogi_addon/ui/minigame_style.py": {
+      "tests": [
+        "tests/test_minigame_light.py",
+        "tests/test_minigame_window.py"
+      ],
+      "reason": "가벼운 미니게임 셋(제작자 전용, minigame-spec 15절, 12-23) — 퍼즐 창과 같이 쓰는 판 모양"
+    },
+    "scripts/build_minigame_light.py": {
+      "tests": [
+        "tests/test_minigame_light.py"
+      ],
+      "reason": "담는 것·바구니 그림 굽기(시험판 SVG → PNG, 12-23)"
     }
   }
 }
