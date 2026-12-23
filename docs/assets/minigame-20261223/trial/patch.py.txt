@@ -15,12 +15,14 @@ L={'아리아':('숫자를 채우는데 자꾸 막혀… 도와줄래?','울타�
 '시엘':('숫자를 채우다가 막혔어요… 같이 봐 주실래요?','울타리가 하나로 안 이어져요… 도와주실래요?','자리를 정하다가 막혔어요… 같이 골라 주실래요?','괜찮아요. 나머지는 제가 해 볼게요.'),
 '베르타':('어머, 숫자가 자꾸 겹치네요. 같이 봐 줄래요?','알 둘레에 울타리를 치는데 잘 안 되네요. 도와줄래요?','자리 정하기가 쉽지 않네요. 도와줄래요?','괜찮아요. 남은 건 제가 할게요.'),
 '비요른':('숫자가 안 맞는다. …네가 한번 봐라.','울타리를 잇다가 막혔다. 손 좀 빌리지.','자리를 못 정하겠다. 네가 골라 봐라.','됐다. 나머지는 내가 하지.'),
-'Starline':('천 년을 살아도 숫자는 귀찮네. 대신 풀어 볼래?','울타리 잇다가 꼬였어. 풀어 볼래? 크크.','누굴 어디 앉힐까? 난 포기. 네가 해 봐, 크크.','그래, 나머진 마법으로 치우지 뭐.')}
+'Starline':('숫자 채우기? 난 눈 감고 다 풀었는데. 너도 어디 한번 해 봐, 크크.','울타리 잇기, 난 한 번에 끝냈거든. 너도 해 봐. 할 수 있으려나? 크크.','자리 정하기쯤이야 난 벌써 끝냈지. 너도 해 봐. 답은 안 알려 줘.','그래, 나머진 마법으로 치우지 뭐.')}
 import re
 for n,(a,b,c,k) in L.items():
     m=re.search(r"\n%s:\{k:.*?(ty:)"%n,t,re.S); i=m.start(1)
     t=t[:i]+f"num:['{a}'],fen:['{b}'],sea:['{c}'],sk:'{k}',"+t[i:]
-r("say(T[c][gm],'',[['도와줄게',start,1],['나중에',()=>say([T[c].no],'',[['확인',ask]])]])};","say(T[c][gm],'',[['도와줄게',start,1],['나중에',()=>{say([T[c].no],'',[['확인',ask]]);$('tip').textContent='느낌표가 그대로 남아서 나중에 다시 누를 수 있어요.'}],['건너뛰기',quit]])};\nfunction quit(){mode='talk';shut();$('st').className='';$('pairs').hidden=true;say([T[c].sk],'부탁이 끝났어요.',[['확인',ask]]);$('tip').textContent='건너뛰거나 창을 끄면 부탁은 끝나고, 호감도는 그대로예요.'}\nfunction shut(){$('pz')?.remove()}")
+i=t.index("ty:",t.index("\nStarline:{k:")); t=t[:i]+"pgo:'해 볼게',pno:'그래, 난 다 풀었으니 급할 거 없지.',pty:'오, 제법인데? 나보단 느렸지만. 크크.',psk:'하긴, 이건 내가 너무 잘하는 거지. 크크.',"+t[i:]
+r("say([T[c].ty],m","say([L('ty')],m"); r("function count(){","const L=k=>PZ[gm]&&T[c]['p'+k]||T[c][k];function count(){")
+r("say(T[c][gm],'',[['도와줄게',start,1],['나중에',()=>say([T[c].no],'',[['확인',ask]])]])};","say(T[c][gm],'',[[L('go')||'도와줄게',start,1],['나중에',()=>{say([L('no')],'',[['확인',ask]]);$('tip').textContent='느낌표가 그대로 남아서 나중에 다시 누를 수 있어요.'}],['건너뛰기',quit]])};\nfunction quit(){mode='talk';shut();$('st').className='';$('pairs').hidden=true;say([L('sk')],'부탁이 끝났어요.',[['확인',ask]]);$('tip').textContent='건너뛰거나 창을 끄면 부탁은 끝나고, 호감도는 그대로예요.'}\nfunction shut(){$('pz')?.remove()}")
 r("function start(){$('say').hidden=true;$('mark').hidden=true;$('tip').textContent=TIP[gm];","function start(){$('say').hidden=true;$('mark').hidden=true;$('tip').textContent=TIP[gm];if(PZ[gm]){mode='puz';shut();const f=document.createElement('iframe');f.id='pz';f.title=PZ[gm];f.src='puzzle.html#'+gm;$('st').after(f);f.focus();return}")
 r("const m=gm==='pairs'","$('tip').textContent='끝까지 도와줬으니 호감도가 올라요. (하루 한 번)';const m=PZ[gm]?'퍼즐을 다 풀었어요.':gm==='pairs'")
 r("$('quit').onclick=ask;","$('quit').onclick=$('x').onclick=quit;addEventListener('message',e=>{const f=$('pz');if(!f||e.source!==f.contentWindow)return;if(e.data==='quit')quit();if(e.data==='done'){shut();end()}});")
