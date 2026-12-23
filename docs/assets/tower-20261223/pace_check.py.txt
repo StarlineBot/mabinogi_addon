@@ -1,0 +1,30 @@
+# 스킬 고르는 박자별 상위 스킬이 나오는 층(기획 12-23). grade_check 규칙 + 합친 뒤에도 계속(상위가 한 칸 차지, 재료 칸이 빔)
+import random
+R=[(0,3),(1,13),(2,12),(4,10)]
+e=lambda x:x*(1+int(x//10)*.1)
+S={'층마다':lambda f:True,'2층마다(2·4·5·6·8·10)':lambda f:f%2==0 or f%5==0,'3층마다(3·5·6·9·10)':lambda f:f%10 in(3,6,9,5,0),'3·5·8·10층':lambda f:f%5 in(3,0),'5층마다':lambda f:f%5==0}
+def run(sch,luck,r,top=150):
+    have={0:1,1:1}; done=[]; out=[]; p=min(60,e(luck))/100
+    for f in range(1,top+1):
+        if not sch(f): continue
+        n=len(have)+len(done); used={x for q in done for x in q}
+        pool=[k for k in range(14) if k not in used and ((k in have and have[k]<3) or (k not in have and n<4))]
+        o=[(k,1+(r.random()<p or f%5==0)+(r.random()<p/4)) for k in r.sample(pool,min(3,len(pool)))]
+        left=[q for q in R if q not in done]
+        if not o or not left: break
+        # 남은 칸에 짝이 들어갈 수 있는 조합만
+        T=max(left,key=lambda q:sum(have.get(k,0) for k in q)); g=[x for x in o if x[0] in T] or [x for x in o if x[0] in have]
+        if not g:
+            if 4-n<=sum(x not in have for x in T): continue
+            g=o
+        k,a=max(g,key=lambda x:x[1]); have[k]=min(3,have.get(k,0)+a)
+        for q in left:
+            if all(have.get(x,0)>=3 for x in q):
+                for x in q: del have[x]
+                done.append(q); out.append(f)
+    return (out+[top+1]*3)[:3]
+r=random.Random(1)
+for s,fn in S.items():
+    for n,l in(('레나',15),('Starline',23)):
+        v=[run(fn,l,r) for _ in range(4000)]; c=[sorted(x[i] for x in v) for i in range(3)]
+        print(f'{s:24}',n,'10층에',sum(fn(f) for f in range(1,11)),'번 | 첫째',c[0][2000],f'(빠른 10% {c[0][400]}, 느린 10% {c[0][3600]}) 10층 안 {sum(x<=10 for x in c[0])/40:.0f}% | 둘째',c[1][2000],'| 셋째',c[2][2000])
