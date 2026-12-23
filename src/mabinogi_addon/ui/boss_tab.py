@@ -1006,10 +1006,8 @@ class BossTab(QWidget):
 
     def bar_hp(self) -> int | None:
         """지금 보이는 보스바의 확정 HP(%) — 이름 없는 보스 포함, 바가 안 보이면 None(쿨다운·파티원 빠짐의 '전투 끝' 판단용).
-        등록 보스로 식별된 바는 stable_hp 그대로. 앞 등록 보스의 stable_hp(~18초 유지)가 이름 없는 새 보스에 섞이지 않는다."""
-        if not self._boss_present:
-            return None
-        return self._stable_hp if self._bar_registered else self._bar_hp[0]
+        확정 규칙은 stable_hp와 같고, 바가 사라지면 비운다 — stable_hp는 ~18초 남아 새로 나타난 바의 값으로 오해된다."""
+        return self._bar_hp[0] if self._boss_present else None
 
     def bar_registered(self) -> bool:
         """지금 보이는 보스바가 등록 보스인가(이름을 식별했나)."""

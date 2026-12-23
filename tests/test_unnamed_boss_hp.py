@@ -76,6 +76,64 @@ def test_new_boss_at_full_hp_clears_old_cooldown(fight, first, then, last, gap):
     assert counting(f.c) and f.played == []
 
 
+@pytest.mark.parametrize("first", (True, False))
+@pytest.mark.parametrize("then", (True, False))
+@pytest.mark.parametrize("last", (8, 30))
+@pytest.mark.parametrize("full,gap", ((0, 20), (1, 3), (2, 20), (5, 20)))
+def test_new_boss_first_read_below_full_clears(window, monkeypatch, first, then, last, full, gap):
+    """100%로 보인 시간이 짧아도(0~1.5초) 바로 비움 — 99.99%도 99로 읽힘(QA 12-23)."""
+    f = Fight(window, monkeypatch)
+    f.run(60, 3, first)
+    f.collapse()
+    f.run(60, 3, first)
+    f.run(last, 1.5, first)
+    f.run(None, gap)
+    for i in range(12):
+        f.frame(100 if i < full else int(99.99 - (i - full) * 0.15), then)
+    assert not counting(f.c) and f.played == []
+    f.collapse()
+    f.run(97, 3, then)
+    assert counting(f.c)
+
+
+@pytest.mark.parametrize("named", (True, False))
+@pytest.mark.parametrize("before,after", ((40, 40), (40, 37), (40, 46), (40, 60)))
+@pytest.mark.parametrize("gap", (3, 20))
+def test_same_boss_back_at_similar_hp_keeps(window, monkeypatch, named, before, after, gap):
+    """패턴으로 사라졌다 같은·조금 낮은·20%p까지 회복된 HP로 돌아오면 유지."""
+    f = Fight(window, monkeypatch)
+    f.run(before, 3, named)
+    f.collapse()
+    f.run(before, 3, named)
+    f.run(None, gap)
+    f.run(after, 6, named)
+    assert counting(f.c)
+
+
+def test_rise_while_bar_stays_is_ignored(fight):
+    f = fight
+    f.run(30, 3)
+    f.collapse()
+    f.run(30, 3)
+    f.run(80, 3)   # 오래 이어진 오독 — 바가 사라진 적 없음
+    f.run(30, 3)
+    assert counting(f.c)
+
+
+@pytest.mark.parametrize("delay,kept", ((0.3, False), (1.5, True)))
+def test_collapse_on_new_boss_around_the_clear(window, monkeypatch, delay, kept):
+    """새 보스 HP가 확정되기 전(바가 나타나고 0.9초 안)에 건 붕괴는 앞 기록과 함께 지워지고, 그 뒤 건 것은 센다."""
+    f = Fight(window, monkeypatch)
+    f.run(60, 3)
+    f.collapse()
+    f.run(8, 3)
+    f.run(None, 20)
+    f.run(99, delay)
+    f.collapse()
+    f.run(99, 3)
+    assert counting(f.c) is kept
+
+
 @pytest.mark.parametrize("named", (True, False))
 def test_pattern_gap_with_same_hp_keeps_counting(fight, named):
     f = fight

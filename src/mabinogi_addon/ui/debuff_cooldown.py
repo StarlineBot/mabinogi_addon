@@ -32,6 +32,7 @@ SOUND_FILE = "쿨다운 알림.mp3"  # 모든 항목 공용(12-17 결정) — �
 # 던전이 끝나면 쿨이 안 보이게(사용자 12-18 '끝났는데도 계속 돌아감'). 보스바 '없음'은 이미 ~1.8초 유예 뒤 신호다.
 # 보스바 사라짐 비우기 기준은 파티원 빠짐 알림과 공용(tracker/boss_gone.py, 12-21): 45초 계속 없음 · 죽은 보스(HP ≤3%) 5초
 from ..tracker.boss_gone import BOSS_DEAD_HP, BOSS_DEAD_RESET_SEC, BOSS_GONE_RESET_SEC, BossGone  # noqa: E402,F401
+BOSS_NEW_RISE = 20  # 바가 사라졌다 다시 나타났을 때 첫 확정 HP가 이만큼(%p) 넘게 높으면 새 보스(12-23) — 99.99%도 99로 읽혀 100%를 못 볼 수 있음
 BOSS_RETRY_TICKS = 2  # HP가 낮아졌던 보스가 다시 100%로 이만큼 연속 확정되면 재시도(새 전투)로 보고 비운다(사용자 12-18)
 LIST_KEY, WARN_KEY, EDIT_KEY = "cooldown_list", "cooldown_warn", "cooldown"  # 공용 부품(overlay_host) 창 키·화면 편집 한 줄
 READY_PILL_SEC = 5.0  # 목록 창 옆 '사용 가능!' 알약 — 가능해진 순간부터(docs/screen-edit-mode-spec.md 1-3)
@@ -76,6 +77,7 @@ class DebuffCooldown(QObject):
         self._boss_hp_fn = None
         self._boss_hp_dropped = False  # 이번 전투에서 확정 HP ≤99를 봄(재시도 판단용)
         self._boss_left = False  # 낮아진 HP를 본 뒤 바가 사라졌었나(이름 없는 보스의 재시도·새 보스 판단용)
+        self._boss_last_hp = None  # 마지막 확정 HP(바가 사라지기 전 값과 비교)
         self._boss_full_ticks = 0  # 그 뒤 확정 HP 100 연속 틱 수
         self._boss_zero_ticks = 0  # 확정 HP 0 연속 틱 수(보스 죽음 — 바로 비움)
         self._watcher_fn = None
@@ -619,6 +621,13 @@ class DebuffCooldown(QObject):
                 self.board.reset()
                 self._boss_zero_ticks = 0
                 rows = []
+            if hp is not None and self._boss_left and hp > self._boss_last_hp + BOSS_NEW_RISE:
+                # 다시 나타난 바의 첫 확정 HP가 훨씬 높음 → 새 보스(등록·미등록 같게, 알림 없음)
+                self.board.reset()
+                self._boss_hp_dropped, self._boss_left, self._boss_full_ticks = False, False, 0
+                rows = []
+            if hp is not None:
+                self._boss_last_hp = hp
             if hp is not None and hp < 100:
                 self._boss_hp_dropped, self._boss_left, self._boss_full_ticks = True, False, 0
             elif hp == 100 and self._boss_hp_dropped and (self._boss_left or self._boss_registered()):
