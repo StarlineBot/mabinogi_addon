@@ -12,6 +12,7 @@ P=np.clip(P+(BG-b)*g,0,255); P[g[...,0]>.9]=BG
 # 세로로 부드럽게: 몸 바깥(머리카락)은 40px, 치마·손 자리는 4px
 w=np.zeros((1280,720,1)); yy=np.arange(1280)
 soft=np.clip((yy-(Y-34))/40,0,1); hard=np.clip((yy-(Y-2))/4,0,1); w[...,0]=soft[:,None]; xx=np.arange(720); s=np.clip(np.minimum((xx-170)/25,(550-xx)/25),0,1); w[...,0]=soft[:,None]*(1-s)+hard[:,None]*s
+w[1112:]=0   # 신발 아래 배경은 원래 영상 그대로
 for i,f in enumerate(F):
     o=f*(1-w)+P*w
     a=(f[...,1]>150)&(f[...,0]<90)&(f[...,2]<90)&(yy[:,None]<Y); o[a]=np.where(np.abs(f[a].astype(float)-BG).sum(1,keepdims=True)<70,BG,o[a])
