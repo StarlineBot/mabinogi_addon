@@ -24,11 +24,16 @@ def joy_state(profile, frames=None) -> str:
     return "stand"
 
 
+def companion() -> roster.Character:
+    """지금 동행 = 고른 캐릭터(화면에 나와 있는 것도 늘 이 캐릭터). 고른 캐릭터가 없으면(기본 녹음) 아리아."""
+    return roster.by_pack(config.load_voice_pack()) or roster.by_pack("부드러운 여성")
+
+
 def current() -> tuple:
-    """지금 고른 동행 → (캐릭터, 동작 프로필, 지금 옷 그림). 동행이 없으면(기본 녹음) 아리아."""
+    """지금 동행 → (캐릭터, 동작 프로필, 지금 옷 그림)."""
     from ..character.brain import profile_for
     from .pet_window import dressed, load_frames
-    character = roster.by_pack(config.load_voice_pack()) or roster.by_pack("부드러운 여성")
+    character = companion()
     folder, outfit = roster.folder(character), config.load_outfit(character.key)
     profile = profile_for(folder, dressed(folder, outfit))
     return character, profile, load_frames(folder, profile, outfit)

@@ -121,7 +121,8 @@
     "tests/test_minigame_light.py",
     "tests/test_joy_1223.py",
     "tests/test_unnamed_boss_hp.py",
-    "tests/test_debuff_gone_presence.py"
+    "tests/test_debuff_gone_presence.py",
+    "tests/test_stickers.py"
   ],
   "coverage": {
     "src/mabinogi_addon/character/affinity.py": {
@@ -236,7 +237,8 @@
         "tests/test_erinn_time.py",
         "tests/test_part_time_jobs.py",
         "tests/test_alert_voice_split.py",
-        "tests/test_pause_hotkey.py"
+        "tests/test_pause_hotkey.py",
+        "tests/test_stickers.py"
       ],
       "reason": "testBackup — 시험 전 호감도·옷 저장(껐다 켜도 되돌리기) · 없앤 목소리 팩(자연스러운 남성) 저장값 → 기본(빈 값) 한 번 옮김(12-07) · 제작자 전용 에린 알람·에린 시각 표시·보정(alarm-spec 6절, 12-12) · 에린 기본 보정 0초·밤 19~7·저장 보정 한 번 0(12-12) · 알바 탭 설정 partTimeJob(코스·게임 위 표시, 12-18) · 동행 캐릭터는 그대로·알림만 기본 목소리 — '캐릭터 목소리로 알림' 스위치(alertCharacterVoice, 끄면 sound_path flat·호감도 그대로·voice_alert 안 셈, 12-20) · 오버레이 정지 단축키(사용자 결정 12-21) — 기본 Ctrl+Alt+P·블랙박스 규칙·변경 창 공용·블랙박스 조합 겹침 거부·게임/앱 앞일 때만 Space와 같은 정지·화면 위 가운데 알약"
     },
@@ -312,7 +314,8 @@
         "tests/test_affinity_motions.py",
         "tests/test_motion_preview.py",
         "tests/test_affinity_deep.py",
-        "tests/test_test_panel_1216.py"
+        "tests/test_test_panel_1216.py",
+        "tests/test_stickers.py"
       ],
       "reason": "카드 메뉴 버튼 줄·추억·시험(맞추기 표·그림 50/150 보기·되돌리기·호감도·모션 바로 보기)·부탁 말풍선 · 부탁 말풍선 진행 목록 여러 줄(12-08) · 제작자 '모션 보기' 고른 동작 바로 재생(Brain.preview — 반복 3번·걷기·떨어짐·순간이동·날기·알 동작, 바쁠 땐 안 함, 12-10) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선) · 시험 칸 12-16: 캐릭터 구간 전부(열리기 직전·이벤트 ! 직전 한 칸), 그림 버튼은 그림 있는 구간, X로만 닫힘, 구간 버튼 안 잘림"
     },
@@ -329,7 +332,8 @@
         "tests/test_affinity_deep.py",
         "tests/test_mona_coming_soon.py",
         "tests/test_test_panel_1216.py",
-        "tests/test_alert_voice_split.py"
+        "tests/test_alert_voice_split.py",
+        "tests/test_stickers.py"
       ],
       "reason": "카드 ! ? 표시, 호버 0.3초 메뉴(서랍은 옷장으로만), 칸 하나씩, 시험·되돌리기 · AffinityEditor 구간 수만큼만 버튼(비요른 300 두 번, 12-09 QA) · 제작자 '모션 보기' 고른 동작 바로 재생(Brain.preview — 반복 3번·걷기·떨어짐·순간이동·날기·알 동작, 바쁠 땐 안 함, 12-10) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선) · 모나 준비 중 카드(덮개·준비 중 칸·누름 없음, 12-15) · 시험 칸 12-16: 캐릭터 구간 전부(열리기 직전·이벤트 ! 직전 한 칸), 그림 버튼은 그림 있는 구간, X로만 닫힘, 구간 버튼 안 잘림 · 동행 캐릭터는 그대로·알림만 기본 목소리 — '캐릭터 목소리로 알림' 스위치(alertCharacterVoice, 끄면 sound_path flat·호감도 그대로·voice_alert 안 셈, 12-20)"
     },
@@ -1485,7 +1489,8 @@
       "tests": [
         "tests/test_minigame_window.py",
         "tests/test_minigame_request.py",
-        "tests/test_minigame_light.py"
+        "tests/test_minigame_light.py",
+        "tests/test_stickers.py"
       ],
       "reason": "미니게임(제작자 전용, 12-22) — 게임 위 창·판 그리기·탭·완료 동행 · 미니게임 동행 부탁으로 해 보기(제작자 시험, minigame-spec 15-2절, 12-23) · 가벼운 미니게임 셋(제작자 전용, minigame-spec 15절, 12-23)"
     },
@@ -1508,7 +1513,8 @@
         "tests/test_minigame_window.py",
         "tests/test_joy_1223.py",
         "tests/test_minigame_request.py",
-        "tests/test_minigame_light.py"
+        "tests/test_minigame_light.py",
+        "tests/test_stickers.py"
       ],
       "reason": "미니게임(제작자 전용, 12-22) — 게임 위 창·판 그리기·탭·완료 동행 · 기쁨 모션(joy) 일곱 명 + 보스 처치·미니게임 완료 때 한 번(12-23) · 가벼운 미니게임 셋(제작자 전용, minigame-spec 15절, 12-23)"
     },
@@ -1566,6 +1572,24 @@
         "tests/test_minigame_light.py"
       ],
       "reason": "담는 것·바구니 그림 굽기(시험판 SVG → PNG, 12-23)"
+    },
+    "src/mabinogi_addon/character/stickers.py": {
+      "tests": [
+        "tests/test_stickers.py"
+      ],
+      "reason": "캐릭터 스티커(제작자 전용, minigame-spec 16-1절, 12-24)"
+    },
+    "scripts/build_stickers.py": {
+      "tests": [
+        "tests/test_stickers.py"
+      ],
+      "reason": "캐릭터 스티커(제작자 전용, minigame-spec 16-1절, 12-24)"
+    },
+    "src/mabinogi_addon/cloud_sync.py": {
+      "tests": [
+        "tests/test_stickers.py"
+      ],
+      "reason": "캐릭터 스티커(제작자 전용, minigame-spec 16-1절, 12-24)"
     }
   }
 }

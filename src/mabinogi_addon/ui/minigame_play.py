@@ -30,12 +30,13 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ..character import stickers
 from ..minigame import fence, number_fill, seats
 from ..minigame.common import EASY, LEVELS, NORMAL, SHORT, Cancelled, clock, josa
 from ..minigame.games import GAMES, practice_total
 from ..minigame.light import LIGHT
 from ..minigame.store import Store
-from .companion_joy import CompanionJoy
+from .companion_joy import CompanionJoy, companion
 from .minigame_boards import BoardView, Look, draw_face, ring_color
 from .minigame_light import LightPlay
 from .minigame_style import dress
@@ -252,6 +253,8 @@ class PlayPanel(QFrame):
         s.addLayout(top)
         self.stats, self.unlocked = _label(wrap=True), _label("이제 보통도 풀 수 있어요.", "muted")
         s.addWidget(self.stats)
+        self.sticker = _label(wrap=True)
+        s.addWidget(self.sticker)
         s.addWidget(self.unlocked)
         self.joy = CompanionJoy()
         self.joy.setFixedHeight(230)
@@ -620,6 +623,7 @@ class MinigamePlay(QObject):
         self.view, self._selected = "clear", -1
         self.panel.stats.setText(f"{LEVELS[self.level]} · 걸린 시간 {clock(self.time)}" + ("\n가장 빠른 기록이에요." if record else ""))
         self.panel.unlocked.setVisible(opened)
+        self._count_sticker()
         try:
             self.panel.joy.load()
         except Exception:  # noqa: BLE001 — 그림이 없어도 완료 화면은 뜸
@@ -627,6 +631,17 @@ class MinigamePlay(QObject):
             self.panel.joy.clear()
         self._draw()
         self.changed.emit()
+
+    def _count_sticker(self) -> None:
+        """다 푼 판을 지금 동행의 스티커 칸에 셈(16-1절). 부탁·짧은 판은 안 세고, 센 판만 한 줄."""
+        text = ""
+        try:
+            who = companion()
+            now = None if self.requested else stickers.solved(who, self.level)
+            text = stickers.solved_text(who, now) if now is not None else ""
+        except Exception:  # noqa: BLE001 — 저장을 못 해도 완료 화면은 뜸
+            _log.warning("스티커 칸 저장 실패", exc_info=True)
+        self.panel.sticker.setText(text)
 
     # ---- 누르기 ---------------------------------------------------------------------------------------
     def press(self, i: int, right: bool) -> None:
@@ -718,6 +733,7 @@ class MinigamePlay(QObject):
         p.dots.setVisible(practising)
         p.dots.setText("●" * self._step + "○" * (self._total - self._step))
         p.stats.setVisible(clear)
+        p.sticker.setVisible(clear and bool(p.sticker.text()))
         if not clear:
             p.unlocked.setVisible(False)
         p.joy.setVisible(clear)

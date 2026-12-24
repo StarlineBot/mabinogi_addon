@@ -183,7 +183,7 @@ class CharacterCard(QWidget):
         return self.character.has_pet and not self.soon
 
     def set_menu(self, creator: bool) -> None:
-        """메뉴 버튼 만들기 — 부탁·추억·옷장(제작자는 시험 더). 준비 중·그림 없는 카드는 없음."""
+        """메뉴 버튼 만들기 — 부탁·추억·옷장(제작자는 스티커·시험 더). 준비 중·그림 없는 카드는 없음."""
         from .card_menu import make_menu
         for b in self.menu:
             b.deleteLater()
@@ -197,13 +197,14 @@ class CharacterCard(QWidget):
     def _place_menu(self) -> None:
         if not getattr(self, "menu", None):
             return
-        from .card_menu import MENU_GAP, MENU_H
-        total = sum(b.width() for b in self.menu) + MENU_GAP * (len(self.menu) - 1)
-        x = (CARD_W - total) / 2
+        from .card_menu import MENU_GAP, MENU_H, MENU_ROW
         y = round(self.card_rect().bottom() - APPLY_BOTTOM - MENU_H - NAME_LIFT.get(roster.folder(self.character), 0))
-        for b in self.menu:
-            b.move(round(x), y)
-            x += b.width() + MENU_GAP
+        for i in range(0, len(self.menu), MENU_ROW):
+            row = self.menu[i:i + MENU_ROW]
+            x = (CARD_W - sum(b.width() for b in row) - MENU_GAP * (len(row) - 1)) / 2
+            for b in row:
+                b.move(round(x), y - i // MENU_ROW * (MENU_H + MENU_GAP))
+                x += b.width() + MENU_GAP
 
     def show_menu(self, on: bool) -> None:
         """버튼 줄 보이기(적용 대기 중엔 '이 캐릭터로 적용'이 그 자리)."""
@@ -850,11 +851,12 @@ class CharacterTab(QWidget):
         self.drawer = OutfitDrawer(self)
         self.drawer.chosen.connect(self.wear)
         # 카드 메뉴 칸(8-2절) — 옷장(착장 서랍)·부탁 말풍선·추억·시험, 한 번에 하나
-        from .card_menu import BubblePanel, MemoryPanel, TestPanel
+        from .card_menu import BubblePanel, MemoryPanel, StickerPanel, TestPanel
         self.bubble = BubblePanel(self)
         self.bubble.clicked.connect(self._bubble_clicked)
         self.memory = MemoryPanel(self)
         self.memory.picked.connect(self._memory_picked)
+        self.sticker_panel = StickerPanel(self)
         self.test_panel = TestPanel(self)
         self.test_panel.arrange.connect(self.arrange_test)
         self.test_panel.picture.connect(self.show_test_picture)
@@ -862,7 +864,8 @@ class CharacterTab(QWidget):
         self.test_panel.closed.connect(self.close_test)
         self.test_panel.motion.connect(self.motion_requested.emit)
         self.test_panel.editor.edited.connect(self.set_affinity)
-        self.panels = {"wardrobe": self.drawer, "ask": self.bubble, "memory": self.memory, "test": self.test_panel}
+        self.panels = {"wardrobe": self.drawer, "ask": self.bubble, "memory": self.memory,
+                       "sticker": self.sticker_panel, "test": self.test_panel}
         self._menu_card: CharacterCard | None = None
         self.memory_handler = None   # 메인 창이 넣음: (key, Quest | None=♥125 이벤트) → 펫이 했으면 True(컨트롤러 card_memory)
         self.companion_check = None  # 메인 창이 넣음: key → 함께하는 캐릭터이고 펫이 보이는지
@@ -883,6 +886,8 @@ class CharacterTab(QWidget):
             card.set_menu(self._creator)
         if not self._creator and self.test_panel.isVisible():
             self.close_test()
+        if not self._creator and self.sticker_panel.isVisible():
+            self.close_panels()
 
     def motion_keys(self, character: roster.Character) -> list[tuple[str, str, str]]:
         """제작자 '모션 보기'(기획 12-09 8-2절) — 그 캐릭터·입은 옷에 그림이 다 있는 동작 전부 (묶음, 키, 글)."""
@@ -1048,6 +1053,8 @@ class CharacterTab(QWidget):
                 return
         elif kind == "memory":
             self.memory.open_for(card, self._affinity_of(card.character), self._companion(card.character))
+        elif kind == "sticker":
+            self.sticker_panel.open_for(card)
         card.set_menu_active(kind)
 
     def open_drawer(self, card: CharacterCard) -> None:
@@ -1062,6 +1069,8 @@ class CharacterTab(QWidget):
     def _maybe_close_drawer(self, pos: QPoint | None = None) -> None:
         """마우스가 카드·열린 칸 둘 다 밖이면 칸을 닫고 버튼 줄도 숨김(pos는 이 탭 좌표, 없으면 지금 커서).
         시험 칸은 닫지 않음(close_panels) — 마우스가 시험 칸 위면 다른 칸도 그대로."""
+        if self.sticker_panel.saving:   # 저장할 곳을 고르는 중
+            return
         card = next((p.card for k, p in self.panels.items() if k != "test" and p.isVisible() and p.card is not None),
                     self._menu_card)
         if card is None:
