@@ -1,0 +1,24 @@
+# 베르타 '번갈아'(물리 다음 마법, 마법 다음 물리면 세짐) 견주기(기획 12-24). two_mage_check와 같은 틀: 총 체력 8, 받는 피해가 가장 적은 길
+# 공격력 차이: Starline·레나 마공 44·48, 베르타 물공 38·마공 35 → Starline을 1로 놓고 배수에 곱함
+from functools import lru_cache
+W={1:.30,2:.20,3:.20,4:.15,5:.15}
+def table(sk,alt=0,hp=8.0):
+    @lru_cache(None)
+    def go(e,n,last):
+        if not e: return (0,0)
+        best=None
+        for kind,k,m,solo in sk:
+          f=m*(solo if len(e)==1 else 1)*(1+alt*(last not in('',kind)))
+          for rev in((0,1) if k<len(e) else (0,)):
+            y=tuple(sorted(round(v-f,3) if i<k else v for i,v in enumerate(sorted(e,reverse=rev)))); y=tuple(v for v in y if v>1e-6)
+            d,t=go(y,n,kind); c=(d+len(y)/n,t+1); best=c if best is None or c<best else best
+        return best
+    return {n:go((round(hp/n,3),)*n,n,'') for n in W}
+def show(t,sk,alt=0):
+    v=table(tuple(sk),alt); b=table(tuple(sk),alt,24.0)[1]
+    print(f'{t:26}',' '.join(f'{n}마리 {x[1]}턴/{x[0]:.1f}' for n,x in v.items()),f'| 평균 {sum(W[n]*v[n][1] for n in W):.2f}턴 · 피해 {sum(W[n]*v[n][0] for n in W):.2f} | 보스(24) {b[1]}턴')
+L=48/44; P=38/44; M=35/44
+show('레나',[('m',1,2.7*L,1),('m',3,1.2*L,1)]); show('Starline',[('m',1,2.0,1),('m',9,1.0,1)])
+B=lambda solo:[('p',1,2.2*P,1),('p',3,1.2*P,1),('m',9,1.0*M,solo)]
+for alt in(0,.2,.3,.4): show(f'베르타 번갈아 +{alt*100:.0f}%, 숨결 혼자 2배',B(2.2),alt)
+show('베르타 +30%, 숨결 그대로',B(1),.3)
