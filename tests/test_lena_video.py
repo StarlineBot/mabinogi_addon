@@ -303,6 +303,7 @@ def test_every_action_drawn_with_stand_head_shape(outfit):
         HEAD_MATCH,
         STAND_ENDS,
         sift_affine,
+        sift_head,
     )
     folder = "레나" + (f"/outfits/{outfit}" if outfit else "")
     d = CHARS / folder
@@ -312,6 +313,7 @@ def test_every_action_drawn_with_stand_head_shape(outfit):
     anchors = json.loads((d / "anchors.json").read_text(encoding="utf-8"))
     stand = _read(folder, "stand_0")
     stand_h = _alpha_h(stand)
+    stand_head = sift_head(stand)
 
     def k_of(table, name):
         return table.get(name, table.get(name.rsplit("_", 1)[0], 1.0))
@@ -346,7 +348,7 @@ def test_every_action_drawn_with_stand_head_shape(outfit):
             got = []
             for i in near:
                 _image, _k, kx, out = drawn(f"{prefix}_{i}")
-                sx, sy, inliers = sift_affine(stand, out)
+                sx, sy, inliers = sift_affine(stand_head, out)
                 if inliers >= HEAD_INLIERS:
                     got.append((sx, sy))
             assert got, name

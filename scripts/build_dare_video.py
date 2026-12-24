@@ -140,10 +140,13 @@ def _overlap_anchor(image: np.ndarray, ref: np.ndarray, ref_anchor: tuple[int, i
     return where
 
 
-def _sources(src) -> dict[str, list[tuple[int, np.ndarray]]]:
-    """동작 앞부분 → [(장 번호, 원본 그림)] — 서 있기·동작·말하기(몸·입·고르기 장)."""
-    out = {"stand": [(i, imread(src / f"stand_{i:02d}.png", cv2.IMREAD_UNCHANGED)) for i in range(30)]}
+def _sources(src, only=None) -> dict[str, list[tuple[int, np.ndarray]]]:
+    """동작 앞부분 → [(장 번호, 원본 그림)] — 서 있기·동작·말하기(몸·입·고르기 장). only = 이 동작들만(서기 0번·말하기는 늘 포함)."""
+    out = {"stand": [(i, imread(src / f"stand_{i:02d}.png", cv2.IMREAD_UNCHANGED))
+                     for i in range(30 if only is None or "stand" in only else 1)]}
     for prefix, (folder, indices, _ref) in _folders(src).items():
+        if only is not None and prefix not in only:
+            continue
         out[prefix] = [(i, _src(folder, i, src)) for i in indices]
     talk = sorted({TALK_BODY, *TALK_MOUTH.values(), *TALK_PICK.values()})
     out["talk"] = [(i, _src(TALK, i, src)) for i in talk]
@@ -163,8 +166,9 @@ def recolor(sources: dict[str, list[tuple[int, np.ndarray]]]) -> dict[str, list[
     return {k: [(i, im) for (i, _old), im in zip(sources[k], fixed[k])] for k in sources}
 
 
-def frames(src=None, colors: bool = False) -> dict[str, np.ndarray]:
-    sources = _sources(src or SRC)
+def frames(src=None, colors: bool = False, only=None) -> dict[str, np.ndarray]:
+    """only: 이 동작들만 만듦(검사용 — 머리색은 폴더마다 따로 재므로 나온 장은 전부 만들 때와 같음)."""
+    sources = _sources(src or SRC, only)
     if colors:
         sources = recolor(sources)
     out: dict[str, np.ndarray] = {f"{prefix}_{i}": im for prefix, items in sources.items() if prefix != "talk" for i, im in items}

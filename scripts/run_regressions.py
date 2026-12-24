@@ -217,16 +217,22 @@ def supervise(arguments):
     return result
 
 
+# 스택 덤프(faulthandler)는 GIL 없이 돌고 있는 스레드의 프레임을 읽어, 멈추지 않고 계산 중인 테스트에서 돌면 SIGSEGV로 워커가 죽는다
+# (12-24: 30초를 넘긴 test_ian_video가 덤프 도중 죽음). 덤프가 필요한 때는 제한 시간에 걸리기 직전뿐이라 그때만 한다.
+STACK_AT=.9
+
+
 def main(argv=None):
     parser=argparse.ArgumentParser()
     parser.add_argument('--diagnostics',required=True)
     parser.add_argument('--case-timeout',type=float,default=180)
     parser.add_argument('--session-timeout',type=float,default=1500)
-    parser.add_argument('--stack-interval',type=float,default=30)
+    parser.add_argument('--stack-interval',type=float,default=None)   # 기본 = 한 건 제한의 90%(STACK_AT)
     parser.add_argument('--child',action='store_true');parser.add_argument('--gate')
     parser.add_argument('--collect-only',action='store_true')
     args,extra=parser.parse_known_args(argv)
     args.pytest_args=extra[1:] if extra[:1]==['--'] else extra
+    if args.stack_interval is None: args.stack_interval=args.case_timeout*STACK_AT
     if any(not math.isfinite(value) or value<=0 for value in (args.case_timeout,args.session_timeout,args.stack_interval)):
         parser.error('timeouts must be finite and positive')
     if args.collect_only: return 0 if collect(args.diagnostics) else 3

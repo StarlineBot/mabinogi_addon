@@ -1,5 +1,6 @@
 """버프 트래커 안 '파티원 빠짐 알림' — 제작자 전용(docs/party-buff-check-spec.md 12-17)."""
 
+import functools
 from pathlib import Path
 
 import cv2
@@ -826,6 +827,7 @@ def first_icon(rows, row):
     return rows.x + pb.check_template()[0].shape[1] + pb.STRIP_LEFT + 8, rows.ys[row - 1] + pb.STRIP_TOP + 4
 
 
+@functools.cache   # 문구는 늘 같은 그림 — 자리(수백 곳)마다 스크린샷을 다시 풀지 않게(돌려준 배열은 읽기만)
 def notice():
     """COVERED의 '전투모드로 전환' 글자 — (첫 아이콘 기준 y·x, 흰 글자, 테두리). 아이콘 자체의 흰 픽셀은 뺀다."""
     shot = image_io.imread(DATA / COVERED)

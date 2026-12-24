@@ -189,18 +189,21 @@ HEAD_KEEP = 0.015      # 가로 차가 이 안이면 그대로(착지 1.007·말
 STAND_ENDS = {"walk": (), "drag": (0,), "land": (-1,), "crouch": (0,), "sit": (), "rise": (-1,)}   # 나머지는 첫·끝 둘 다
 
 
-def sift_affine(stand: np.ndarray, other: np.ndarray, frac: float = 0.33) -> tuple[float, float, int]:
-    """(other 머리 가로 ÷ stand 머리 가로, 세로 ÷ 세로, RANSAC 짝 수) — 그림 위 frac(머리)를 흰 바탕 흑백 3배로 키워 SIFT 짝
-    (비 0.75)을 찾고 RANSAC(4px) 아핀(estimateAffine2D)의 두 축 배율(QA 12-15 잼과 같은 방식). 짝이 모자라면 (1, 1, 0)."""
-    def prep(image: np.ndarray) -> np.ndarray:
-        top = image[:round(image.shape[0] * frac)]
-        a = top[..., 3:4].astype(np.float32) / 255
-        rgb = (top[..., :3].astype(np.float32) * a + 255 * (1 - a)).astype(np.uint8)
-        return cv2.resize(cv2.cvtColor(rgb, cv2.COLOR_BGR2GRAY), None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC)
+def sift_head(image: np.ndarray, frac: float = 0.33) -> tuple:
+    """그림 위 frac(머리)를 흰 바탕 흑백 3배로 키워 찾은 SIFT (점, 설명자) — sift_affine이 쓰는 잼."""
+    top = image[:round(image.shape[0] * frac)]
+    a = top[..., 3:4].astype(np.float32) / 255
+    rgb = (top[..., :3].astype(np.float32) * a + 255 * (1 - a)).astype(np.uint8)
+    big = cv2.resize(cv2.cvtColor(rgb, cv2.COLOR_BGR2GRAY), None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC)
+    return cv2.SIFT_create().detectAndCompute(big, None)
 
-    sift = cv2.SIFT_create()
-    ka, da = sift.detectAndCompute(prep(stand), None)
-    kb, db = sift.detectAndCompute(prep(other), None)
+
+def sift_affine(stand: np.ndarray | tuple, other: np.ndarray, frac: float = 0.33) -> tuple[float, float, int]:
+    """(other 머리 가로 ÷ stand 머리 가로, 세로 ÷ 세로, RANSAC 짝 수) — 그림 위 frac(머리)를 흰 바탕 흑백 3배로 키워 SIFT 짝
+    (비 0.75)을 찾고 RANSAC(4px) 아핀(estimateAffine2D)의 두 축 배율(QA 12-15 잼과 같은 방식). 짝이 모자라면 (1, 1, 0).
+    같은 서기를 여러 장과 견줄 때는 stand에 sift_head(서기, frac) 값을 넘겨 한 번만 잰다."""
+    ka, da = stand if isinstance(stand, tuple) else sift_head(stand, frac)
+    kb, db = sift_head(other, frac)
     if da is None or db is None or len(ka) < 2 or len(kb) < 2:
         return 1.0, 1.0, 0
     good = [m for m, n in (p for p in cv2.BFMatcher().knnMatch(da, db, k=2) if len(p) == 2) if m.distance < 0.75 * n.distance]

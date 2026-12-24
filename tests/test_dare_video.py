@@ -361,7 +361,7 @@ def test_offshoulder_talk_and_wake_seams_fixed_only_where_needed():
 
     from scripts import build_dare_video as d
     for src, colors in ((d.SRC, False), (d.FRILL_SRC, True)):
-        made = d.frames(src, colors)
+        made = d.frames(src, colors, only=("wake", "crouch"))
         table = d.anchors(made, src)
         assert d.talk_fix(made, table["talk"]) == {} and d.wake_slide(made, table) == {}
     ws = DA / "outfits" / "white_offshoulder"
@@ -462,7 +462,7 @@ def test_landing_smoke_fades_before_box_edges(outfit):
     연기가 보이지 않음(연기 픽셀 알파 > 8 ≤ 3칸), 연기 아닌 픽셀은 그대로(바이트 같음), 연기가 있는 장(12~15)은 실제로 옅어짐."""
     from scripts import build_dare_video as d
     src = {"": d.SRC, "frill_pajama": d.FRILL_SRC, "white_offshoulder": d.WS_SRC}[outfit]
-    made = d.frames(src, colors=bool(outfit))
+    made = d.frames(src, colors=bool(outfit), only=("land",))
     faded = 0
     for name, image in made.items():
         if not name.startswith("land_"):

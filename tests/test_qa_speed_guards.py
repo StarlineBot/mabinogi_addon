@@ -87,12 +87,13 @@ def _git(root):
         subprocess.run(['git', *args], cwd=root, check=True)
 
 
-def test_local_uses_all_cores_but_ci_keeps_two(monkeypatch):
-    monkeypatch.delenv('GITHUB_ACTIONS', raising=False)
-    monkeypatch.setattr(checks.os, 'cpu_count', lambda: 4)
-    assert checks._workers() == '4'
-    monkeypatch.setenv('GITHUB_ACTIONS', 'true')
-    assert checks._workers() == '2'
+def test_workers_follow_cores_and_ci_stops_at_four(monkeypatch):
+    for cores, local, ci in ((None, '2', '2'), (1, '2', '2'), (2, '2', '2'), (4, '4', '4'), (8, '8', '4')):
+        monkeypatch.setattr(checks.os, 'cpu_count', lambda cores=cores: cores)
+        monkeypatch.delenv('GITHUB_ACTIONS', raising=False)
+        assert checks._workers() == local
+        monkeypatch.setenv('GITHUB_ACTIONS', 'true')
+        assert checks._workers() == ci
 
 
 def test_same_code_passes_once_then_skips_until_changed(tmp_path, monkeypatch):
