@@ -333,3 +333,16 @@ def test_stack_timer_never_armed_in_xdist_controller(tmp_path, monkeypatch, conf
     assert bool(calls) is armed and journal.stack is armed
     assert json.loads(journal.path.read_text(encoding='utf-8'))['phase'] == 'configure'  # journal은 그대로 남김
     journal.raw.close()
+
+
+@pytest.mark.parametrize('extra, expected', [
+    (['--case-timeout', '60'], 54), (['--case-timeout', '180'], 162), ([], 162),
+    (['--case-timeout', '60', '--stack-interval', '5'], 5),
+])
+def test_stack_dump_waits_until_case_is_nearly_out_of_time(monkeypatch, extra, expected):
+    # 12-24: 30초 고정이면 정상으로 오래 계산하는 테스트에서 덤프가 돌아 워커가 SIGSEGV — 제한 직전에만
+    from scripts import run_regressions as runner
+    seen = []
+    monkeypatch.setattr(runner, 'supervise', lambda args: seen.append(args) or 0)
+    assert runner.main(['--diagnostics', 'd', *extra, '--', '-q']) == 0
+    assert seen[0].stack_interval == pytest.approx(expected) and seen[0].stack_interval < seen[0].case_timeout
