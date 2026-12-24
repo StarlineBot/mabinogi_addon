@@ -1,0 +1,22 @@
+const E=require('./engine.js');let sd=+process.argv[2]||1;E.setRnd(()=>{sd=sd+0x6D2B79F5|0;let t=Math.imul(sd^sd>>>15,1|sd);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296});
+Object.assign(E.T,JSON.parse(process.argv[3]||'{}'));const N=+process.argv[4]||300;
+// smart: 말풍선 보고 막고, 피해가 가장 큰 것. greedy: 안 보고 센 것. hit: 공격만
+function choose(R,mode){const B=R.B,s=E.stat(R);if(mode=='hit')return['hit',0];const has=k=>R.sk.find(x=>x.k==k&&!E.can(R,k,x.g));
+ if(mode=='smart'){const inc=B.e.reduce((a,m)=>a+(m.see?E.hurtOf(R,m,s):m.dead?R.hp:m.at*.8*.7),0);const kill=B.e.length==1&&['hit',...R.sk.filter(x=>E.SK[x.k].m&&x.k!='venom'&&!E.can(R,x.k,x.g)).map(x=>x.k)].some(k=>E.dmg(R,k,R.sk.find(x=>x.k==k)?.g||0,B.e[0],0)>=B.e[0].hp);
+  if(!kill){if(inc>s.HP*.1&&inc<s.HP*.2&&has('stance'))return['stance',0];if(!B.stance&&(inc>=s.HP*.16||inc>=R.hp))return['guard',0]}
+  if(R.hp<s.HP*.6&&has('aid'))return['aid',0];if(R.mp<s.MP*.4&&has('med'))return['med',0];if(has('spring')&&R.hp<s.HP*.75)return['spring',0];
+  const tot=B.e.reduce((a,m)=>a+m.hp,0);if(has('weak')&&tot>s.M*4&&!B.e[0].vt)return['weak',B.e.findIndex(m=>m.boss)>=0?B.e.findIndex(m=>m.boss):0];if(has('focus')&&tot>s.M*1.5)return['focus',0];
+  if(has('chant')&&tot>s.M*4.5&&R.mp>40)return['chant',0]}
+ let best=['hit',0],bv=-1;for(const k of['hit',...R.sk.filter(x=>E.SK[x.k].m&&!E.can(R,x.k,x.g)).map(x=>x.k)]){const g=R.sk.find(x=>x.k==k)?.g||0;for(let i=0;i<(['one'].includes((E.SK[k]||{t:'one'}).t)?B.e.length:1);i++){let v=0;
+  for(const[j,w]of E.hits(R,k,i)){const m=B.e[j],d=k=='venom'?(m.pt?0:Math.min(m.hp,2*s.M)):E.dmg(R,k,g,m,0)*w;v+=mode=='smart'?Math.min(d,m.hp)+(d>=m.hp?m.at*4:0):d}
+  const c=E.cost(k,g);v-=mode=='smart'?(c.mp||0)*(R.mp<s.MP*.5?2.2:1.2)+(c.en||0)*4:0;if(v>bv){bv=v;best=[k,i]}}}return best}
+const WANT={fire:9,chant:7,chain:6,focus:6,ice:4,weak:5,smash:5,aid:6,stance:4,venom:2,med:5,ward:3,bolt:4,sweep:3,spring:6};
+function skill(R,o){const c=E.skills(R,o);if(!c.length)return;const sc=x=>(x.was>=0?6:0)+WANT[x.k]+x.g*2+(E.mate(x.k)&&R.sk.some(y=>y.k==E.mate(x.k)[0])?5:0);const b=c.sort((a,b)=>sc(b)-sc(a))[0];let dr=null;
+ if(b.was<0&&R.sk.length>=4){const w=R.sk.map((x,i)=>[sc({...x,was:0}),i]).sort((a,b)=>a[0]-b[0])[0];if(w[0]-6>sc(b))return;dr=w[1]}if(E.take(R,b,dr))R.fus=(R.fus||[]).concat(R.f)}
+function game(mode,meta){const R=E.newRun(meta);let turns=0,picks=0;while(R.f<E.T.maxF){const r=E.enter(R),s=E.stat(R);if(r=='camp'){R.hp=Math.min(s.HP,R.hp+s.HP*.5);R.mp=Math.min(s.MP,R.mp+s.MP*.5)}else if(r=='meet'){R.hp=Math.min(s.HP,Math.round(R.hp+s.HP*.08))}
+ else{const B=E.battle(R,r);if(B.first=='foe')E.foes(R);while(!B.over){const[k,i]=choose(R,mode);E.act(R,k,i);picks++;if(!B.over&&!B.free){E.foes(R);turns++}if(B.t>80){R.hp=0;break}}if(R.hp<=0)return{f:R.f-1,r,turns,picks,b:R.boss.at(-1),fus:R.fus};R.last=B.t}
+ if(r=='strong')E.addStat(R,E.bundles(R,2)[0]);if(R.f%5==0){const b=E.bundles(R,5);E.addStat(R,b.sort((x,y)=>((y.i||0)*1.3+(y.v||0)+(y.l||0)*.6)-((x.i||0)*1.3+(x.v||0)+(x.l||0)*.6))[0])}if([3,5,8,0].includes(R.f%10))skill(R,R.f%5==0?{min:2}:{})}
+ return{f:R.f,turns,picks,win:1,fus:R.fus}}
+const com=n=>({com:Object.fromEntries('aigvl'.split('').map(k=>[k,n]))});
+for(const[t,m,meta]of[['공격만','hit',{}],['센 것부터','greedy',{}],['보고 고름','smart',{}],['보고+스탯5·언커먼','smart',{...com(5),g0:1}],['보고+스탯10·레어·해금','smart',{...com(10),g0:2,open:['med','bolt','sweep','ward','spring']}],['보고+스탯20·레어·해금','smart',{...com(20),g0:2,open:['med','bolt','sweep','ward','spring']}]]){const v=Array.from({length:N},()=>game(m,meta)),f=v.map(x=>x.f).sort((a,b)=>a-b),d={};v.filter(x=>!x.win).forEach(x=>{const k=x.r+(x.r=='boss'?':'+x.b:'');d[k]=(d[k]||0)+1});const u=v.filter(x=>x.fus).map(x=>x.fus[0]).sort((a,b)=>a-b);
+ console.log(t.padEnd(16),'가운데',f[N>>1],'층 느린10%',f[N/10|0],'빠른10%',f[N*.9|0],'| 10층↑',Math.round(f.filter(x=>x>=10).length/N*100)+'%','30층',Math.round(f.filter(x=>x>=30).length/N*100)+'%','| 고름',Math.round(v.reduce((a,x)=>a+x.picks,0)/N),'턴/층',(v.reduce((a,x)=>a+x.turns,0)/v.reduce((a,x)=>a+x.f+1,0)).toFixed(1),'| 상위',u.length?u.length+'판 '+u[u.length>>1]+'층':'-','| 끝',JSON.stringify(d))}
