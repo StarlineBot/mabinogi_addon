@@ -1,0 +1,65 @@
+# 다래 재우기·악몽 견주기(기획 12-24). 확정 규칙: 강공 ×4 20%·보통 ×0.7 65%·쉼 15%, 말풍선 70%, 방어 85%(강공 막으면 다음 1.5배), 회피 15%
+# 재우기: 전체, 반드시, 2차례. 때리면 깸(그 한 방 wake배). 악몽으로는 안 깸. 깬 뒤 2차례 안 잠. 보스는 안 자고 졸리기만(son차례, 공격 half배, 맞아도 안 깸, 2차례 쉼)
+# 악몽: 적마다 매 차례 nm씩 3차례, 자는(졸린) 적에게는 두 배. 공격은 0.8배(단일 2.0 / 셋까지 1.0). MP는 안 따짐
+import random
+W=[1,2,3,4,5]; P=[.30,.20,.20,.15,.15]; ACT=[.7,4,0]; AP=[.65,.20,.15]; M=sum(a*b for a,b in zip(ACT,AP))
+def floor(r,n,m=.8,sleep=1,nm=.3,wake=1.5,order='sn',door=0,nap=0,past=0,stall=0,boss=False,son=3,half=1/3):
+    H=20 if boss else 8; E=[[H/n,0,0,0] for _ in range(n)]   # 체력, 잠, 못 자는 차례, 악몽 남은 차례
+    bonus=1; dmg=0; t=0; heal=0; used=0; opened=False; plan=[r.choices(ACT,AP)[0] for _ in E]
+    while E and t<80:
+        t+=1; guard=False; awake=[e for e in E if not e[1]]
+        exp=sum((M if r.random()>.7 else a)/n*(1 if not e[1] else (half if boss else 0)) for a,e in zip(plan,E))
+        can=sleep and not any(e[1] for e in E) and sum(e[2]<=0 for e in E)*2>len(E) and sum(e[0] for e in E)>1.6
+        if door==2 and not opened and sleep and not can and not any(e[1] for e in E) and sum(e[0] for e in E)>1.6: can=opened=True; [e.__setitem__(2,0) for e in E]   # 꿈의 문: 다시 못 자는 시간을 지우고 바로 재움(층마다 한 번)
+        night=nm and sum(nm*3*1.5 if e[0]>nm*2 else 0 for e in E if not e[3])>=1.6*m*bonus
+        wait=stall and len(E)==1 and t<stall and heal<dmg+past
+        acts={'s':can,'n':night}; do=next((a for a in order if acts.get(a)),None)
+        if exp>=1.3 and not can: guard=True
+        elif nap and used<nap and heal<dmg+past and exp==0 and any(e[1] for e in E): heal+=min(1,dmg+past-heal); used+=1
+        elif do=='s':
+            for e in E:
+                if e[2]<=0: e[1]=son if boss else 2
+        elif do=='n':
+            for e in E: e[3]=3
+        elif door and door<2 and sum(min(e[0],door*m*bonus) for e in E if e[1])>1.6*m*bonus:   # 꿈의 문: 자는 적 전체를 깨우지 않고 때림
+            for e in E:
+                if e[1]: e[0]-=door*m*bonus
+            bonus=1
+        elif wait: pass
+        else:
+            f=m*bonus; bonus=1
+            def g(e,x): return x*(wake if e[1] else 1)
+            one=max(E,key=lambda e:min(e[0],g(e,2*f))+(.01 if not e[1] else 0)); a1=min(one[0],g(one,2*f)); tri=sorted(awake,key=lambda e:-min(e[0],f))[:3]; a3=sum(min(e[0],f) for e in tri)
+            if a1>=a3 or not tri:
+                one[0]-=g(one,2*f)
+                if one[1] and not boss: one[1]=0; one[2]=2
+            else:
+                for e in tri: e[0]-=f
+        for e in E:
+            if e[3]: e[0]-=nm*(2 if e[1] else 1); e[3]-=1
+        a=sum(p/n*(1 if not e[1] else (half if boss else 0)) for p,e in zip(plan,E) if e[0]>1e-9 and r.random()>.15)
+        if guard: bonus=1.5 if a>=1.6 else 1; a*=.15
+        dmg+=a
+        for e in E:
+            if e[1]:
+                e[1]-=1
+                if not e[1]: e[2]=2
+            elif e[2]: e[2]-=1
+        E=[e for e in E if e[0]>1e-9]; plan=[r.choices(ACT,AP)[0] for _ in E]
+    return dmg-heal,t
+r=random.Random(11); N=3000
+def show(t,**o):
+    best=[]
+    for n in W+[0]:
+        c=[]
+        for q in (('sn','ns','n','s','') if o.get('sleep',1) else ('n','')):
+            v=[floor(r,n or 1,order=q,boss=n==0,**o) for _ in range(N)]; c.append((sum(x[0] for x in v)/N,sum(x[1] for x in v)/N,q))
+        best.append(min(c))
+    print(f'{t:30} 보통 {sum(p*b[0] for p,b in zip(P,best)):.2f} · {sum(p*b[1] for p,b in zip(P,best)):.1f}턴 | 보스 {best[5][0]:.2f} · {best[5][1]:.1f}턴 |',' '.join(f'{n}:{b[0]:.2f}/{b[1]:.1f}{b[2]}' for n,b in zip(W+['보스'],best)))
+if __name__=='__main__':
+    import sys
+    C=[('기준(1.0배, 잠·악몽 없음)',dict(m=1,sleep=0,nm=0)),('재우기만',dict(nm=0)),('재우기 + 악몽 0.3',{}),('재우기 + 악몽 0.2',dict(nm=.2)),
+       ('꿈의 문 = 안 깨우고 때리기(버린 안)',dict(door=1)),('+ 꿈의 문(바로 다시 재움, 층마다 한 번)',dict(door=2)),('+ 낮잠(층마다 한 번, 앞 층 상처 3)',dict(nap=1,past=3)),('낮잠 제한 없음 + 버티기',dict(nap=99,past=3,stall=25)),
+       ('보스 졸림 2차례·절반(버린 안)',dict(son=2,half=.5)),('깨우는 한 방 2배(버린 안)',dict(wake=2))]
+    for i,(n,o) in enumerate(C):
+        if len(sys.argv)<2 or int(sys.argv[1])==i: show(n,**o)

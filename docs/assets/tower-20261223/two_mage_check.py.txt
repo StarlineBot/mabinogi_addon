@@ -1,0 +1,18 @@
+# 레나(1~3인 강한 마법)와 Starline(4~5인 범위 + 단일 하나) 견주기(기획 12-24). 적 총량은 같고 마릿수로 나눔, 내 차례 → 살아 있는 적 한 번씩
+# 기술 = (맞히는 수, 배수). 매번 받는 피해가 가장 적은 길을 고름(MP·상위 스킬·보조는 뺌)
+from functools import lru_cache
+W={1:.30,2:.20,3:.20,4:.15,5:.15}
+def table(sk,hp=8.0):
+    @lru_cache(None)
+    def go(e,n):
+        if not e: return (0,0)
+        best=None
+        for k,m in sk:
+          for x in ([v-m if i<k else v for i,v in enumerate(sorted(e,reverse=r))] for r in(0,1)):
+            y=tuple(sorted(round(v,3) for v in x if v>1e-6)); d,t=go(y,n); c=(d+len(y)/n,t+1)
+            best=c if best is None or c<best else best
+        return best
+    return {n:go((round(hp/n,3),)*n,n) for n in W}
+for A,B in(([(1,2.2),(3,1.1)],[(1,1.7),(9,1.0)]),([(1,2.2),(3,1.1)],[(1,2.0),(9,1.0)]),([(1,2.7),(3,1.2)],[(1,2.0),(9,1.0)]),([(1,2.7),(3,1.4)],[(1,2.0),(9,1.0)])):
+    for c,s in(('레나',A),('Starline',B)):
+        v=table(s); print(f'{c:9}',s,' '.join(f'{n}마리 {t}턴/{d:.1f}' for n,(d,t) in v.items()),f'| 평균 {sum(W[n]*v[n][1] for n in W):.2f}턴 · 피해 {sum(W[n]*v[n][0] for n in W):.2f}')

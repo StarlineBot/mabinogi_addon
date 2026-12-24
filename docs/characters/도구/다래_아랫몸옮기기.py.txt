@@ -1,0 +1,19 @@
+# 다래 착장 넣을 영상: 아랫몸(치마 밑단·다리·신발·머리카락 끝)을 이미 통과한 같은 착장 영상의 깨끗한 장으로 바꿈 (기획 12-24, D64 오프숄더)
+# 쓰기: python 다래_아랫몸옮기기.py 입력.npy 본뜰영상.npy 장번호 결과폴더   (npy = 720×1280 BGR 장 묶음)
+import cv2,numpy as np,sys,os
+F=np.load(sys.argv[1]); V=np.load(sys.argv[2]); k=int(sys.argv[3]); out=sys.argv[4]; os.makedirs(out,exist_ok=True)
+Y=938; BG=np.median(F[:,:40,:40].reshape(-1,3),0)
+P=V[k].astype(float); b=np.median(P[1150:1270,20:120].reshape(-1,3),0)
+# 자리 맞춤: 다리·신발 기준(0번 장)
+t=V[0][1000:1110,250:470]; m=cv2.matchTemplate(V[k],t,cv2.TM_CCOEFF_NORMED); _,s,_,p=cv2.minMaxLoc(m); dx,dy=p[0]-250,p[1]-1000; print('본 자리',round(s,3),dx,dy)
+P=np.roll(P,(-dy,-dx),(0,1))
+g=np.clip((P[:,:,1]-np.maximum(P[:,:,0],P[:,:,2]))/(b[1]-max(b[0],b[2])),0,1); g[g<.12]=0; g=g[...,None]
+P=np.clip(P+(BG-b)*g,0,255); P[g[...,0]>.9]=BG
+# 세로로 부드럽게: 몸 바깥(머리카락)은 40px, 치마·손 자리는 4px
+w=np.zeros((1280,720,1)); yy=np.arange(1280)
+soft=np.clip((yy-(Y-34))/40,0,1); hard=np.clip((yy-(Y-2))/4,0,1); w[...,0]=soft[:,None]; xx=np.arange(720); s=np.clip(np.minimum((xx-170)/25,(550-xx)/25),0,1); w[...,0]=soft[:,None]*(1-s)+hard[:,None]*s
+w[1112:]=0   # 신발 아래 배경은 원래 영상 그대로
+for i,f in enumerate(F):
+    o=f*(1-w)+P*w
+    a=(f[...,1]>150)&(f[...,0]<90)&(f[...,2]<90)&(yy[:,None]<Y); o[a]=np.where(np.abs(f[a].astype(float)-BG).sum(1,keepdims=True)<70,BG,o[a])
+    cv2.imwrite(f'{out}/{i:03}.png',o.round().astype(np.uint8))

@@ -2429,6 +2429,19 @@ def load_outfit(key: str, path: Path = LOCAL_CONFIG_PATH) -> str:
     return value if isinstance(value, str) else ""
 
 
+def load_stickers(key: str, path: Path = LOCAL_CONFIG_PATH) -> dict:
+    """그 캐릭터 스티커 칸 {"count": int, "got": bool}(character/stickers.py) — 없으면 {}."""
+    raw = _character(path).get("stickers")
+    item = raw.get(key) if isinstance(raw, dict) else None
+    return item if isinstance(item, dict) else {}
+
+
+def load_sticker_folder(path: Path = LOCAL_CONFIG_PATH) -> str:
+    """스티커를 마지막으로 저장한 폴더(이 PC 것 — cloud_sync에서 뺌). 없으면 ""."""
+    v = _character(path).get("stickerFolder")
+    return v if isinstance(v, str) else ""
+
+
 def load_character_test_backup(path: Path = LOCAL_CONFIG_PATH) -> dict:
     """동행 탭 '시험'(제작자, 기획 12-03 8-2절) — 처음 맞추기 직전의 캐릭터별 {"affinity": dict, "outfit": str}. 되돌리면 지움."""
     raw = _character(path).get("testBackup")
@@ -2442,7 +2455,8 @@ def load_pet_last_seen(path: Path = LOCAL_CONFIG_PATH) -> str:
 
 
 def save_character(path: Path = LOCAL_CONFIG_PATH, **fields) -> None:
-    """pet(bool)·corner({x, y})·lastSeen 중 준 것만, affinity=(key, dict)면 그 캐릭터 호감도만, outfit=(key, 옷 key)면 그 캐릭터 옷만 바꾼다."""
+    """pet(bool)·corner({x, y})·lastSeen 중 준 것만, affinity=(key, dict)면 그 캐릭터 호감도만, outfit=(key, 옷 key)면 그 캐릭터 옷만,
+    stickers=(key, dict)면 그 캐릭터 스티커 칸만 바꾼다."""
     data = _read_local_config(path)
     sec = dict(_character(path))
     outfit = fields.pop("outfit", None)
@@ -2456,6 +2470,11 @@ def save_character(path: Path = LOCAL_CONFIG_PATH, **fields) -> None:
         table = dict(sec.get("affinity") or {}) if isinstance(sec.get("affinity"), dict) else {}
         table[key] = value
         sec["affinity"] = table
+    stickers = fields.pop("stickers", None)
+    if stickers is not None:
+        table = dict(sec.get("stickers") or {}) if isinstance(sec.get("stickers"), dict) else {}
+        table[stickers[0]] = stickers[1]
+        sec["stickers"] = table
     sec.update(fields)
     data["character"] = sec
     _write_local_config(data, path)

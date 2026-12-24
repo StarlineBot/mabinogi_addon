@@ -1,29 +1,38 @@
-"""동행 탭 카드 메뉴 — 부탁·추억·옷장·시험(기획 12-03 — docs/pet-game-awareness-spec.md 8-2절).
+"""동행 탭 카드 메뉴 — 부탁·추억·옷장·스티커·시험(기획 12-03 — docs/pet-game-awareness-spec.md 8-2절).
 
 카드에 0.3초 머물면 카드 아래쪽(이름 위)에 둥근 버튼 줄. 버튼을 누르면 착장 서랍과 같은 자리(카드 옆, 간격 16)에 칸이 열림 —
 한 번에 하나, 마우스가 카드·칸을 벗어나면 닫힘(탭의 _maybe_close_drawer) — 시험 칸만 따로(X·같은 카드 '시험'으로만 닫힘, 12-16). 칸:
 - 옷장: 예전 착장 서랍(character_tab.OutfitDrawer).
 - 부탁 말풍선(BubblePanel): 함께하는 캐릭터가 아니거나 펫이 꺼져 있을 때 퀘스트 대사를 카드 옆에서(누르면 다음 줄).
 - 추억(MemoryPanel): 완료 그림 → 25 모션 → 75 모션 칸(112×140). 그림 칸 누르면 그림 3초 + 그 뒤 대사, 모션 칸은 함께하는 캐릭터만.
+- 스티커(StickerPanel, 퍼즐이 보이는 사람만 — 지금은 제작자): 여섯 장, 받기 전에는 잠긴 모양 + 칸 수, 받은 뒤에는 PNG로 저장(minigame-spec 16-1절).
 - 시험(TestPanel, 제작자): 그 캐릭터 구간 전부 × 상태 맞추기(열리기 직전·이벤트 ! 직전 한 칸 줄 포함), 완료 그림 바로 보기, 시험 전으로 되돌리기, 호감도 숫자·구간 버튼, 모션 바로 보기.
 """
 from __future__ import annotations
 
-from PySide6.QtCore import QEasingCurve, QPoint, QPointF, QPropertyAnimation, QRect, QRectF, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QFont, QFontMetricsF, QImage, QPainter, QPainterPath, QPen, QPixmap
-from PySide6.QtWidgets import QComboBox, QGridLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+import logging
+from pathlib import Path
 
-from .. import paths
-from ..character import memories, quests, roster
+from PySide6.QtCore import QEasingCurve, QPoint, QPointF, QPropertyAnimation, QRect, QRectF, QStandardPaths, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QFont, QFontMetricsF, QImage, QPainter, QPainterPath, QPen, QPixmap
+from PySide6.QtWidgets import QComboBox, QFileDialog, QGridLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+
+from .. import config, paths
+from ..character import memories, quests, roster, stickers
 from .palette import color
 
-MENU = (("ask", "부탁"), ("memory", "추억"), ("wardrobe", "옷장"), ("test", "시험"))
+_log = logging.getLogger(__name__)
+
+MENU = (("ask", "부탁"), ("memory", "추억"), ("wardrobe", "옷장"), ("sticker", "스티커"), ("test", "시험"))
+CREATOR_MENU = ("sticker", "test")   # 스티커는 퍼즐(미니게임 탭)과 같은 사람에게만 — 퍼즐을 공개할 때 여기서 같이 뺌
 MENU_H = 28
 MENU_GAP = 4
+MENU_ROW = 4              # 한 줄에 네 개까지 — 액자 띠에 가리지 않게, 넘치면 윗줄
 MENU_BG = QColor(20, 22, 28, 170)
 PANEL_BG = "#3a3d44"
 PANEL_GAP = 16          # 카드와 칸 사이(착장 서랍과 같음)
 PANEL_OPEN_MS = 170
+SAVED_READ_MS = 2500
 CELL_W, CELL_H = 112, 140
 CELL_GAP = 10
 MEMORY_CAPTION_H = 36
@@ -51,8 +60,11 @@ class MenuButton(QPushButton):
         font.setWeight(QFont.Weight.Bold)
         self.setFont(font)
         self.setFixedHeight(MENU_H)
-        self.setFixedWidth(round(QFontMetricsF(font).horizontalAdvance(text)) + 18)   # 시험까지 네 개가 카드 폭(224) 안에
+        self.fit(18)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+
+    def fit(self, pad: int) -> None:
+        self.setFixedWidth(round(QFontMetricsF(self.font()).horizontalAdvance(self.text())) + pad)
 
     def set_active(self, on: bool) -> None:
         if on != self.active:
@@ -79,7 +91,11 @@ class MenuButton(QPushButton):
 
 def make_menu(card: QWidget, creator: bool) -> list[MenuButton]:
     tint = card.character.color
-    return [MenuButton(kind, text, tint, card) for kind, text in MENU if creator or kind != "test"]
+    menu = [MenuButton(kind, text, tint, card) for kind, text in MENU if creator or kind not in CREATOR_MENU]
+    if any(button.kind == "sticker" for button in menu):   # 스티커까지 네 개가 액자 안쪽(약 186)에 — '시험'은 윗줄(_place_menu)
+        for button in menu:
+            button.fit(14)
+    return menu
 
 
 # ---- 칸 공통 --------------------------------------------------------------------------------------
@@ -107,6 +123,7 @@ class SidePanel(QWidget):
         left = rect.left() - PANEL_GAP - width if self.opens_left else rect.right() + PANEL_GAP
         target = QRect(left, rect.top(), width, height)
         target.moveLeft(max(2, min(target.left(), tab.width() - width - 2)))
+        target.moveTop(max(2, min(target.top(), tab.height() - height - 2)))   # 맨 아래 줄 카드의 높은 칸
         if self.card is not None and self.card is not card:
             self.card.set_keep_bright(False)
         self.card = card
@@ -254,6 +271,40 @@ def memory_image(folder: str, item: memories.Memory) -> QImage:
     return QImage(str(path)) if path is not None else QImage()
 
 
+def paint_cell(p: QPainter, back: str, draw, shade: QColor | None, height: int = CELL_H) -> None:
+    """추억·스티커 칸의 그림 자리 — 둥근 칸·그림자·흰 테두리. draw(frame)로 그림을 그리고, 잠긴 칸은 shade로 어둡게."""
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+    frame = QRectF(2, 1, CELL_W - 4, height - 4)
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(QColor(0, 0, 0, 110))
+    p.drawRoundedRect(frame.translated(0, 4), 8, 8)
+    clip = QPainterPath()
+    clip.addRoundedRect(frame, 8, 8)
+    p.fillPath(clip, QColor(back))
+    p.save()
+    p.setClipPath(clip)
+    draw(frame)
+    if shade is not None:
+        p.fillRect(frame, shade)
+    p.restore()
+    p.setPen(QPen(QColor("#ffffff"), 3))
+    p.setBrush(Qt.BrushStyle.NoBrush)
+    p.drawRoundedRect(frame, 8, 8)
+
+
+def paint_cell_title(p: QPainter, font: QFont, y: float, title: str, unlocked: bool) -> None:
+    bold = QFont(font)
+    bold.setPixelSize(12)
+    bold.setWeight(QFont.Weight.Bold)
+    p.setFont(bold)
+    p.setPen(QColor("#ffffff") if unlocked else QColor("#b8bcc4"))
+    p.drawText(QRectF(0, y, CELL_W, 17), int(Qt.AlignmentFlag.AlignCenter), title)
+
+
+LOCKED_SHADE = QColor(10, 10, 14, 170)
+
+
 class MemoryCell(QWidget):
     """추억 칸 하나 — 그림(4:5 칸) + 아래 이름·작은 글. 잠김 = 어둡게, 함께하지 않는 모션 = 흐리게."""
     picked = Signal(object)
@@ -283,40 +334,21 @@ class MemoryCell(QWidget):
             self.picked.emit(self.item)
         super().mouseReleaseEvent(event)
 
+    def _draw_art(self, p: QPainter, frame: QRectF) -> None:
+        if self._art.isNull():
+            return
+        if self.item.kind == "picture":
+            p.drawImage(frame, self._art)
+        else:
+            w = self._art.width() / 2
+            h = self._art.height() / 2
+            p.drawImage(QRectF(frame.center().x() - w / 2, frame.top() - h * 0.04, w, h), self._art)
+
     def paintEvent(self, _event) -> None:  # noqa: N802
         p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-        frame = QRectF(2, 1, CELL_W - 4, CELL_H - 4)
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor(0, 0, 0, 110))
-        p.drawRoundedRect(frame.translated(0, 4), 8, 8)
-        clip = QPainterPath()
-        clip.addRoundedRect(frame, 8, 8)
-        p.fillPath(clip, QColor("#e6e3ee") if self.item.kind == "motion" else QColor("#ffffff"))
-        p.save()
-        p.setClipPath(clip)
-        if not self._art.isNull():
-            if self.item.kind == "picture":
-                p.drawImage(frame, self._art)
-            else:
-                w = self._art.width() / 2
-                h = self._art.height() / 2
-                p.drawImage(QRectF(frame.center().x() - w / 2, frame.top() - h * 0.04, w, h), self._art)
-        if not self.item.unlocked:
-            p.fillRect(frame, QColor(10, 10, 14, 170))
-        elif self.dim:
-            p.fillRect(frame, QColor(40, 42, 48, 120))
-        p.restore()
-        p.setPen(QPen(QColor("#ffffff"), 3))
-        p.setBrush(Qt.BrushStyle.NoBrush)
-        p.drawRoundedRect(frame, 8, 8)
-        bold = QFont(self.font())
-        bold.setPixelSize(12)
-        bold.setWeight(QFont.Weight.Bold)
-        p.setFont(bold)
-        p.setPen(QColor("#ffffff") if self.item.unlocked else QColor("#b8bcc4"))
-        p.drawText(QRectF(0, CELL_H + 1, CELL_W, 17), int(Qt.AlignmentFlag.AlignCenter), self.item.title)
+        shade = LOCKED_SHADE if not self.item.unlocked else QColor(40, 42, 48, 120) if self.dim else None
+        paint_cell(p, "#e6e3ee" if self.item.kind == "motion" else "#ffffff", lambda frame: self._draw_art(p, frame), shade)
+        paint_cell_title(p, self.font(), CELL_H + 1, self.item.title, self.item.unlocked)
         small = QFont(self.font())
         small.setPixelSize(11)
         p.setFont(small)
@@ -357,6 +389,160 @@ class MemoryPanel(SidePanel):
             self.empty.setGeometry(0, 0, width, height)
             self.empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.place(card, width, height, animate)
+
+
+# ---- 스티커 ------------------------------------------------------------------------------------------
+STICKER_HOW = "퍼즐 쉬움·보통을 풀면 채워져요"
+STICKER_COLUMNS = 3
+
+
+class StickerCell(QWidget):
+    """스티커 한 장 — 추억 칸과 같은 틀(정사각), 잠기면 어둡게. 받은 뒤에는 이름 아래 `저장`."""
+    save = Signal(str)
+
+    def __init__(self, character, name: str, unlocked: bool, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.character, self.name, self.unlocked = character, name, unlocked
+        self._art = QImage()
+        self.button = MenuButton("save", "저장", character.color, self)
+        self.setFixedSize(CELL_W, CELL_W + MEMORY_CAPTION_H + (14 if unlocked else -14))
+        self.button.move((CELL_W - self.button.width()) // 2, CELL_W + 20)
+        self.button.setVisible(unlocked)
+        self.button.clicked.connect(lambda _=False: self.save.emit(self.name))
+
+    def set_text(self, on: bool) -> None:
+        self._art = QImage(str(stickers.image_path(self.character, self.name, on)))
+        self.update()
+
+    def paintEvent(self, _event) -> None:  # noqa: N802
+        p = QPainter(self)
+        paint_cell(p, "#e6e3ee", lambda frame: p.drawImage(frame.adjusted(4, 4, -4, -4), self._art),
+                   None if self.unlocked else LOCKED_SHADE, CELL_W)
+        paint_cell_title(p, self.font(), CELL_W + 1, self.name, self.unlocked)
+        p.end()
+
+
+class StickerPanel(SidePanel):
+    """여섯 장(3×2). 받기 전: 잠긴 모양 + 칸 수 + 여는 법. 받은 뒤: 글자 있음/없음 → 장마다 저장·모두 저장(PNG)."""
+    kind = "sticker"
+
+    def __init__(self, parent: QWidget) -> None:
+        super().__init__(parent)
+        self.character = None
+        self.text = True          # 글자 있음(열 때마다 처음은 있음)
+        self.saving = False       # 저장할 곳을 고르는 중 — 마우스가 밖에 있어도 칸을 닫지 않음
+        self.cells: list[StickerCell] = []
+        self.buttons: list[MenuButton] = []
+        self.with_text = self.without_text = self.all_button = None
+        self.title, self.note = QLabel(self), QLabel(self)
+        self.title.setStyleSheet("color:#ffffff; font-weight:700; font-size:14px;")
+        self.note.setStyleSheet("color:#c8ccd4; font-size:12px;")
+        self.note.setAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft)
+
+    def open_for(self, card, animate: bool = True) -> None:
+        self.character = card.character
+        now = stickers.progress(self.character.key)
+        for widget in (*self.cells, *self.buttons):
+            widget.hide()
+            widget.deleteLater()
+        self.cells, self.buttons = [], []
+        width = CELL_GAP + STICKER_COLUMNS * (CELL_W + CELL_GAP)
+        self.title.setText("스티커" if now.got else f"스티커 {now.count}/{stickers.GOAL}")
+        self.title.setGeometry(CELL_GAP + 4, CELL_GAP, 110, MENU_H)
+        top = CELL_GAP + MENU_H + 8
+        for i, name in enumerate(stickers.names(self.character)):
+            cell = StickerCell(self.character, name, now.got, self)
+            cell.move(CELL_GAP + i % STICKER_COLUMNS * (CELL_W + CELL_GAP), top + i // STICKER_COLUMNS * (cell.height() + 8))
+            cell.save.connect(self.save_one)
+            cell.show()
+            self.cells.append(cell)
+        bottom = self.cells[-1].geometry().bottom() + 9 if self.cells else top
+        if now.got:
+            self.with_text, self.without_text = self._button("글자 있음"), self._button("글자 없음")
+            self.without_text.move(width - CELL_GAP - self.without_text.width(), CELL_GAP)
+            self.with_text.move(self.without_text.x() - MENU_GAP - self.with_text.width(), CELL_GAP)
+            self.with_text.clicked.connect(lambda _=False: self.set_text(True))
+            self.without_text.clicked.connect(lambda _=False: self.set_text(False))
+            self.all_button = self._button("모두 저장")
+            self.all_button.move(width - CELL_GAP - self.all_button.width(), bottom)
+            self.all_button.clicked.connect(lambda _=False: self.save_every())
+            self.note.setGeometry(CELL_GAP + 4, bottom, self.all_button.x() - CELL_GAP - 10, MENU_H)
+            self._tell("PNG 그림으로 저장해요")
+        else:
+            self.with_text = self.without_text = self.all_button = None
+            self.note.setGeometry(CELL_GAP + 4, bottom, width - CELL_GAP * 2 - 8, MENU_H)
+            self._tell(STICKER_HOW)
+        self.set_text(True)
+        self.place(card, width, bottom + MENU_H + CELL_GAP, animate)
+
+    def _button(self, text: str) -> MenuButton:
+        button = MenuButton("", text, self.character.color, self)
+        button.show()
+        self.buttons.append(button)
+        return button
+
+    def set_text(self, on: bool) -> None:
+        self.text = on
+        for cell in self.cells:
+            cell.set_text(on)
+        if self.with_text is not None:
+            self.with_text.set_active(on)
+            self.without_text.set_active(not on)
+
+    def _tell(self, text: str) -> None:
+        self.note.setText(QFontMetricsF(self.note.font()).elidedText(text, Qt.TextElideMode.ElideMiddle, self.note.width()))
+        self.note.setToolTip(text if self.note.text() != text else "")
+
+    # ---- 저장 ----
+    def save_one(self, name: str) -> None:
+        """한 장 — 저장할 곳을 묻고(처음 자리 = 마지막 폴더), 같은 이름이 있으면 덮어쓰지 않고 (2)."""
+        character, text = self.character, self.text
+        start = stickers.free_path(self._folder() / stickers.file_name(character, name, text))
+
+        def ask() -> str:
+            return QFileDialog.getSaveFileName(self, "스티커 저장", str(start), "PNG 그림 (*.png)",
+                                               options=QFileDialog.Option.DontConfirmOverwrite)[0]
+        self._save(ask, lambda picked: [stickers.save_png(character, name, text, picked)], lambda picked: picked.parent)
+
+    def save_every(self) -> None:
+        """폴더를 고르면 지금 고른 글자 있음/없음 여섯 장."""
+        character, text = self.character, self.text
+        self._save(lambda: QFileDialog.getExistingDirectory(self, "스티커를 저장할 폴더", str(self._folder())),
+                   lambda picked: stickers.save_all(character, text, picked), lambda picked: picked)
+
+    @staticmethod
+    def _folder() -> Path:
+        """마지막으로 저장한 폴더 — 없어졌거나 처음이면 '사진'."""
+        last = config.load_sticker_folder()
+        if last and Path(last).is_dir():
+            return Path(last)
+        return Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.PicturesLocation) or Path.home())
+
+    def _save(self, ask, write, folder_of) -> None:
+        if self.saving:
+            return
+        self.saving = True
+        try:
+            picked = ask()
+            if not picked:
+                return
+            picked = Path(picked)
+            try:
+                made = write(picked)
+            except OSError:
+                _log.warning("스티커 저장 실패", exc_info=True)
+                self._tell("저장하지 못했어요. 다른 폴더를 골라 주세요.")
+                return
+            self._tell(f"{made[0].name} 저장했어요" if len(made) == 1 else f"{len(made)}장을 저장했어요")
+            try:
+                config.save_character(stickerFolder=str(folder_of(picked)))
+            except OSError:
+                _log.warning("스티커 저장 폴더 기억 실패", exc_info=True)
+        finally:
+            self.saving = False
+            parent = self.parentWidget()
+            if hasattr(parent, "_maybe_close_drawer"):   # 고르는 동안 마우스가 칸 밖으로 나갔을 수 있음 — 결과를 읽을 만큼 뒤에
+                QTimer.singleShot(SAVED_READ_MS, parent._maybe_close_drawer)
 
 
 # ---- 시험(제작자) ---------------------------------------------------------------------------------

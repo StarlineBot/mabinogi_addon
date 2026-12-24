@@ -31,7 +31,8 @@ USAGE_BOOLS = ("cpu", "priority", "tcp", "rss", "auto", "advanced", "graphics")
 EXCLUDE_TOP = ("installId", "discordUser", "discordAccount", SYNC_KEY, USAGE_KEY)
 EXCLUDE_NESTED = {"general": ("lastSeenVersion", "firstUse", "firstUseGuideShown", "tourShown",
                               "nonKoreanNoticeShown"),  # 해외 클라이언트 안내를 본 기록 — 이 PC 것(11-18)
-                  "autofindV2": ("last",)}
+                  "autofindV2": ("last",),
+                  "character": ("stickerFolder",)}   # 스티커를 저장한 폴더 — PC마다 다른 경로
 # 해상도가 다르면 이 PC 것을 유지하는 값 — 좌표 dict({x, y}·{x, y, w, h}) 전부 + 직접 지정 고정 목록(영역과 한 묶음)
 POSITION_LISTS = {"autofindV2": ("fixed",)}
 
@@ -123,7 +124,8 @@ def merge_incoming(incoming: dict, local: dict, *, same_resolution: bool) -> dic
         for key in keys:
             if key in sec_local:
                 sec[key] = copy.deepcopy(sec_local[key])
-        merged[section] = sec
+        if sec or section in merged:   # 받은 설정에 없던 칸을 빈 칸으로 만들지 않음
+            merged[section] = sec
     _keep_local_game_exe(merged, incoming, local)
     from .feature_usage import keep_local
     keep_local(merged, local)  # 사용 기능 날짜(명세 3.4.2): 올리긴 하지만 받을 때는 이 PC 값 유지
