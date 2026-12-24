@@ -1,0 +1,4 @@
+r=lambda f:open(f).read()
+e=r('engine.js'); e=e[:e.index("if(typeof module")]
+h=r('page.html').replace('/*ASSETS*/','const AS='+r('assets.json')+';').replace('/*ENGINE*/',e).replace('/*ART*/',r('art.js')).replace('/*UI*/',r('ui.js'))
+open('index.html','w').write(h); print(len(h)//1024,'KB')

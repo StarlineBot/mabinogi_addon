@@ -1,0 +1,13 @@
+from PIL import Image
+import base64,io,json
+A='/home/user/mabinogi_addon/src/mabinogi_addon/assets/characters/'
+def enc(i,q): b=io.BytesIO(); i.save(b,'WEBP',quality=q,method=6); return 'data:image/webp;base64,'+base64.b64encode(b.getvalue()).decode()
+o={}
+for n,m in (('spell',40),('joy',40)):
+    F=[Image.open(f'{A}레나/{n}_{k}.webp').convert('RGBA') for k in range(0,m,2)]; w,h=F[0].size; s=Image.new('RGBA',(w*5,h*4))
+    for k,f in enumerate(F): s.paste(f,(k%5*w,k//5*h))
+    o[n]=dict(w=w,h=h,n=len(F),src=enc(s,80)); print(n,len(o[n]['src'])//1024,'KB')
+o['npc']={}
+for c in ('Starline','베르타','이안','시엘','비요른','아리아','다래'):
+    f=Image.open(f"{A}{c}/{'happy' if c=='아리아' else 'joy'}_0.webp").convert('RGBA'); f=f.crop(f.getbbox()); print(c,f.size); f.thumbnail((500,460)); o['npc'][c]=enc(f,82)
+json.dump(o,open('assets.json','w')); print(sum(len(v) for v in o['npc'].values())//1024,'KB')
