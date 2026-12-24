@@ -30,10 +30,9 @@ def release_tests(root, version):
 
 
 def _workers():
-    """CI 러너는 2개 그대로. 로컬(QA 컨테이너 등)은 코어 수만큼 — -n 2 고정이면 4코어에서 2배 느림(11-17 측정)."""
-    if os.environ.get('GITHUB_ACTIONS'):
-        return '2'
-    return str(max(2, os.cpu_count() or 2))
+    """코어 수만큼(최소 2). CI는 4개까지 — 러너 4코어·16GB 중 2코어·2.8GB만 써서 1024초로 제한 1080초에 붙음(12-24 측정)."""
+    cores = max(2, os.cpu_count() or 2)
+    return str(min(4, cores) if os.environ.get('GITHUB_ACTIONS') else cores)
 
 
 def _fingerprint(root, version):

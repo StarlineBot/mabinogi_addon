@@ -158,7 +158,7 @@ FFmpeg 캐시는 약222초 구간의 상당 부분을 줄일 가능성이 있지
 상태를 함께 해석한다. 러너 자체가 사라지거나 SIGKILL되면 마지막 로그의 전송/정리를 보장할 수
 없다. 이 변경은 원인 수집 보완이며, 과거 정체나 연속 ERROR의 근본 원인 수정 완료를 뜻하지 않는다.
 
-배포 기능 검사는 Ubuntu 24.04·Python 3.12·uv 잠금 의존성에서 pytest-xdist 2개 worker(`-n 2`)로
+배포 기능 검사는 Ubuntu 24.04·Python 3.12·uv 잠금 의존성에서 pytest-xdist worker를 러너 코어 수만큼(2~4개, `run_release_checks._workers`)으로
 버전별 명시 목록만 실행한다. 외부 캡처·오디오·통신과 설정은 기존 경계 대체를 유지한다.
 같은 실행/attempt 이름의 `unit-results.xml`을 1일 보관해 후속 Windows 작업이 가져온다.
 Linux 소스 변경 여부 검사도 통과해야 보고서를 저장한다. 다른 실행의 성공 보고서를 대신 쓰지 않는다.

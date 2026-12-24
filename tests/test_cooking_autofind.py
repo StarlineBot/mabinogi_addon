@@ -63,10 +63,20 @@ def _others():
     return names
 
 
-def test_no_false_positive_without_cooking_window():
+PARTS = 4   # 화면 150장 남짓을 넷으로 나눠 동시에(한 건이 CI에서 32초 — 한 건 제한 60초)
+
+
+def test_no_false_positive_parts_cover_every_screen():
+    names = _others()
+    assert sorted(n for part in range(PARTS) for n in names[part::PARTS]) == names
+    assert len(names) >= 100
+
+
+@pytest.mark.parametrize("part", range(PARTS))
+def test_no_false_positive_without_cooking_window(part):
     """요리창 없는 화면: 신호(아래 띠 검은 비율)도 기준 미만이고, 찾기도 0건(11-20 두 그림 평균 최고 0.371 < 0.47)."""
     checked = 0
-    for name in _others():
+    for name in _others()[part::PARTS]:
         frame = imread(DATA / name)
         if frame is None or frame.shape[0] < 200:
             continue
@@ -74,7 +84,7 @@ def test_no_false_positive_without_cooking_window():
         if name not in SIGNAL_NOT_COOKING:
             assert cw.black_ratio(_band(frame)) < cw.SIGNAL_RATIO, name
         assert cw.locate(frame) is None, name
-    assert checked >= 100
+    assert checked >= 100 // PARTS
 
 
 def test_signal_threshold_boundary():
