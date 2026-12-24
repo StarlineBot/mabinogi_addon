@@ -1,0 +1,47 @@
+from PIL import Image,ImageDraw,ImageFont
+import numpy as np,cv2
+H='h/HoaKit_Pixel_VFX/frames/'; A='/home/user/mabinogi_addon/src/mabinogi_addon/assets/characters/레나/'
+def parts(f,box=None):
+    i=Image.open(f).convert('RGBA'); a=(np.array(i)[...,3]>0).astype('uint8'); a=cv2.dilate(a,np.ones((3,3),'uint8')); n,l,s,c=cv2.connectedComponentsWithStats(a)
+    return i,sorted([tuple(int(v) for v in x[:5]) for x in s[1:] if x[4]>150],key=lambda x:(x[1]//20,x[0]))
+def cut(f,near):
+    i,p=parts(f); x,y,w,h,_=min(p,key=lambda q:abs(q[0]+q[2]/2-near[0])+abs(q[1]+q[3]/2-near[1])); c=i.crop((x,y,x+w,y+h)); c=c.crop(c.getbbox()); return c
+mon={'bat':cut('m/m/Bat1/Bat.png',(30,30)),'ghost':cut('m/m/Ghost1/Ghost.png',(30,25)),'clown':cut('m/m/Clown1/clown.png',(20,55)),'pump':cut('m/m/SlimePumpkin1/slimepumpkin1.png',(33,310))}
+print({k:v.size for k,v in mon.items()})
+near=lambda i,z:i.resize((round(i.width*z),round(i.height*z)),Image.NEAREST)
+fx=lambda n,k:Image.open(f'{H}{n}/'+sorted(__import__('os').listdir(H+n))[k]).convert('RGBA')
+S=2; bg=Image.open('bg.png').convert('RGBA'); L=Image.open(A+'spell_0.webp').convert('RGBA')
+def pix(i,z,cols=28):
+    # 칸마다 가장 많이 나온 색을 고름(평균을 내면 흐려짐), 눈처럼 진한 색은 우선, 바깥에 진한 테두리
+    s=i.resize((round(i.width/z)*6,round(i.height/z)*6),Image.LANCZOS); a=np.array(s); H,W=a.shape[0]//6,a.shape[1]//6
+    q=Image.fromarray(cv2.cvtColor(np.clip(cv2.cvtColor(a[...,:3],cv2.COLOR_RGB2HSV)*np.array([1,1.18,1.0]),0,255).astype('uint8'),cv2.COLOR_HSV2RGB)).quantize(cols,method=Image.MEDIANCUT,dither=0,kmeans=3)
+    pal=np.array(q.getpalette()[:cols*3]).reshape(-1,3); ix=np.array(q); hsv=cv2.cvtColor(pal[None].astype('uint8'),cv2.COLOR_RGB2HSV)[0]
+    w=np.ones(len(pal)); red=((hsv[:,0]<8)|(hsv[:,0]>172))&(hsv[:,1]>130); w[red]=2.4; w[pal.sum(1)<170]=1.35
+    o=np.zeros((H+2,W+2,4),'uint8')
+    for y in range(H):
+        for x in range(W):
+            b=a[y*6:y*6+6,x*6:x*6+6,3]>128
+            if b.mean()>.5: k=ix[y*6:y*6+6,x*6:x*6+6][b]; o[y+1,x+1]=(*pal[np.argmax(np.bincount(k,minlength=len(pal))*w)],255)
+    m=(o[...,3]>0).astype('uint8'); e=(cv2.dilate(m,np.array([[0,1,0],[1,1,1],[0,1,0]],'uint8'))>0)&(m==0); o[e]=(28,24,48,255); return Image.fromarray(o,'RGBA')
+def put(c,i,cx,by): c.alpha_composite(i,(round(cx*S-i.width/2),round(by*S-i.height)))
+def sh(c,cx,by,w): d=Image.new('RGBA',c.size); ImageDraw.Draw(d).ellipse([(cx-w/2)*S,(by-7)*S,(cx+w/2)*S,(by+7)*S],fill=(0,0,0,95)); c.alpha_composite(d)
+Z=3*S
+def scene(kind):
+    c=bg.copy(); z=Z
+    if kind=='C': q=bg.resize((262,124),Image.BOX).convert('RGB').quantize(48,dither=0).convert('RGBA'); c=q.resize(bg.size,Image.NEAREST)
+    sh(c,170,292,130); l=L.resize((round(L.width*232*S/423),232*S),Image.LANCZOS)
+    if kind=='C': l=near(pix(L,423/78),z)
+    put(c,l,170,292)
+    if kind=='A': F=[(Image.open(f's_{k}.png').convert('RGBA'),x,y) for k,x,y in (('slime',440,316),('ghost',570,280),('bat',700,300))]
+    else: F=[(near(mon[k],z),x,y) for k,x,y in (('pump',400,318),('ghost',500,286),('clown',604,318),('bat',700,262))]
+    for i,x,y in F: sh(c,x,y,i.width/S*.7); put(c,i,x,y)
+    e=[('projectiles/magic_missile',2),('lightning/lightning_burst',3),('explosions/explosion_cartoon',3)]
+    T=[(F[0][0],300,300),F[1],(F[-1][0],F[-1][1]+(0 if kind=='A' else 14),F[-1][2]-26)]
+    for (n,k),(i,x,y) in zip(e,T): f=near(fx(n,k),z); c.alpha_composite(f,(round(x*S-f.width/2),round(y*S-(i.height/2+f.height/2))))
+    return c
+font=ImageFont.truetype('/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc',34,index=1)
+for k,t in (('A','가. 매끈한 몬스터 + 도트 이펙트'),('B','나. 도트 몬스터 + 도트 이펙트 (레나는 그대로)'),('C','다. 레나와 배경까지 도트로')):
+    s=scene(k).convert('RGB'); o=Image.new('RGB',(s.width,s.height+64),(20,23,29)); o.paste(s,(0,64)); ImageDraw.Draw(o).text((22,8),t,font=font,fill=(232,235,240)); o.save(f'cmp_{k}.png')
+I=[Image.open(f'cmp_{k}.png') for k in 'ABC']; o=Image.new('RGB',(I[0].width,sum(i.height for i in I)+24),(10,12,15)); y=0
+for i in I: o.paste(i,(0,y)); y+=i.height+12
+o.save('비교.png'); print(o.size)
