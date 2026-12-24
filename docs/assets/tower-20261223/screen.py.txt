@@ -1,0 +1,63 @@
+import json
+G={'c':('커먼','#9aa3af'),'u':('언커먼','#5fc27e'),'r':('레어','#5aa2f0'),'e':('에픽','#b98cf5')}
+def slime(w,c1,c2,mood='n'):
+    eye='<ellipse cx="42" cy="62" rx="5" ry="8" fill="#1d2430"/><ellipse cx="78" cy="62" rx="5" ry="8" fill="#1d2430"/><circle cx="44" cy="59" r="2" fill="#fff"/><circle cx="80" cy="59" r="2" fill="#fff"/>'
+    brow='<path d="M33 49l15 6M87 49l-15 6" stroke="#1d2430" stroke-width="4" stroke-linecap="round"/>' if mood=='a' else ''
+    m='<path d="M52 76q8 7 16 0" fill="none" stroke="#1d2430" stroke-width="3.5" stroke-linecap="round"/>' if mood=='n' else '<path d="M50 80q10-9 20 0z" fill="#1d2430"/>'
+    return f'<svg width="{w}" viewBox="0 0 120 104"><path d="M60 6C72 6 74 18 86 28c16 13 28 30 28 46 0 20-20 26-54 26S6 94 6 74c0-16 12-33 28-46C46 18 48 6 60 6z" fill="{c1}" stroke="#1d2430" stroke-width="5" stroke-linejoin="round"/><path d="M12 78c4 14 22 17 48 17s44-3 48-17c-2 0-14 8-48 8s-46-8-48-8z" fill="{c2}"/><path d="M34 38c-8 7-13 14-15 22" stroke="#fff" stroke-width="6" stroke-linecap="round" fill="none" opacity=".6"/>{eye}{brow}{m}</svg>'
+def pump(w,big):
+    face='<path d="M52 84l26 14-28 8zM148 84l-26 14 28 8z" fill="#ffe07a"/><path d="M42 122q58 26 116 0-8 52-58 52t-58-52z" fill="#3a1408"/><path d="M58 129l10 17 11-13zM92 134l9 16 9-16zM121 133l11 13 10-17zM74 169l10-15 11 19zM106 173l11-19 10 14z" fill="#ffe9c2"/>' if big else '<ellipse cx="72" cy="104" rx="9" ry="13" fill="#3a1408"/><ellipse cx="128" cy="104" rx="9" ry="13" fill="#3a1408"/><circle cx="75" cy="99" r="4" fill="#fff"/><circle cx="131" cy="99" r="4" fill="#fff"/><ellipse cx="100" cy="136" rx="9" ry="11" fill="#3a1408"/>'
+    return f'<svg width="{w}" viewBox="0 0 200 200"><path d="M96 40c-4-18 4-26 20-30l8 12c-10 4-12 10-10 20z" fill="#5f8a3a" stroke="#1d2430" stroke-width="6" stroke-linejoin="round"/><path d="M100 36c40-14 92 16 92 78 0 50-36 78-92 78S8 164 8 114c0-62 52-92 92-78z" fill="#ee8a33" stroke="#1d2430" stroke-width="6"/><path d="M70 40c-24 30-24 118 0 146M130 40c24 30 24 118 0 146" fill="none" stroke="#c5641c" stroke-width="6"/><path d="M34 74c-8 12-11 24-11 38" stroke="#ffd09a" stroke-width="8" stroke-linecap="round" fill="none"/>{face}</svg>'
+I={'atk':'<path d="M5 19l3-3M6 14l4 4M9 15L19 5l1-1-1 5L11 17z" stroke="#39424f" stroke-width="2" fill="#cfd8e4" stroke-linejoin="round"/>',
+ 'big':'<path d="M12 2l2.6 5.6L20 5l-1.6 5.600L23 13l-5.600 1.600L18 21l-5-3.400L8 22l-.6-6L2 15l4.600-3.600L3 6l6 1.400z" fill="#e5484d" stroke="#8d1f25" stroke-width="1.500"/>',
+ 'guard':'<path d="M12 2l8 3v7c0 5-3.500 8.500-8 10-4.500-1.500-8-5-8-10V5z" fill="#7fb2ea" stroke="#2f5f96" stroke-width="2"/>',
+ 'eat':'<path d="M2 9q10-6 20 0-1 11-10 11T2 9z" fill="#7a1f1f" stroke="#1d2430" stroke-width="2" stroke-linejoin="round"/><path d="M5.500 8.200l2 4 2-4.900zM14.500 7.300l2 4.900 2-4z" fill="#fff"/><path d="M7.500 17q4.500-3 9 0-2 2-4.500 2t-4.500-2z" fill="#f08a8a"/>',
+ 'q':'<text x="12" y="19" text-anchor="middle" font-size="20" font-weight="800" fill="#39424f">?</text>'}
+ic=lambda k,s=26:f'<svg width="{s}" height="{s}" viewBox="0 0 24 24">{I[k]}</svg>'
+def foe(x,y,svg,w,hp,think,sel=False,big=False):
+    bw=min(w,92)
+    return f'<div class="foe{" sel" if sel else ""}{" big" if big else ""}" style="left:{x}px;bottom:{y}px;width:{w}px"><div class="think{" red" if think=="big" else ""}">{ic(think)}</div>{svg}'+('' if big else f'<div class="hp s" style="width:{bw}px"><i style="width:{hp}%"></i></div>')+'</div>'
+def sk(n,g,tgt,cost,kind='mp',sel=False,off=False):
+    c=f'<b class="mp">MP {cost}</b>' if kind=='mp' else '<b class="ki">'+'●'*cost+'</b>'
+    return f'<div class="sk{" on" if sel else ""}{" off" if off else ""}" style="--g:{G[g][1]}"><span class="n">{n}</span><span class="d">{tgt}</span>{c}</div>'
+SK=[('화염구','r','적 하나','18'),('연쇄 번개','u','최대 셋','16'),('영창','r','다음 마법 2배','8')]
+def top(f,room,best=17):
+    dots=''.join(f'<i class="{"done" if k<f%10 or f%10==0 and k<10 else ""}{" now" if k==(f%10 or 10) else ""}{" el" if k==5 else ""}{" bo" if k==10 else ""}"></i>' for k in range(1,11))
+    return f'<div class="top"><b class="fl">{f}층</b><span class="room">{room}</span><span class="dots">{dots}</span><span class="sp"></span><span class="best">최고 {best}층</span><button>그만하기</button><span class="x">✕</span></div>'
+def me(img,h,hp,mp,extra=''):
+    return f'<div class="me"><img src="{img}" style="height:{h}px">{extra}</div><div class="mine"><div class="ln"><span>HP</span><div class="hp"><i style="width:{hp[0]/hp[1]*100}%"></i><em>{hp[0]} / {hp[1]}</em></div></div><div class="ln"><span>MP</span><div class="hp m"><i style="width:{mp[0]/mp[1]*100}%"></i><em>{mp[0]} / {mp[1]}</em></div></div><div class="ln"><span>기력</span><span class="pips">●●●</span></div></div>'
+def acts(sel=None,off=()):
+    s=''.join(sk(*a,sel=a[0]==sel,off=a[0] in off) for a in SK)+sk('강타','c','적 하나',1,'ki',sel=sel=='강타')
+    return f'<div class="acts"><div class="base"><button class="{"" if sel else "go"}">공격</button><button>방어</button></div>{s}</div>'
+A=f'''<div class="p">{top(12,"보통 층")}<div class="st b2">{me("0_spell_0.png",232,(142,200),(71,106))}
+{foe(400,62,slime(104,"#6fb1ec","#3f7fc0"),104,100,"atk")}{foe(528,92,slime(104,"#6fb1ec","#3f7fc0","a"),104,64,"big",True)}{foe(656,62,slime(104,"#6fb1ec","#3f7fc0"),104,100,"q")}</div>
+<div class="say"><b>화염구</b> 적 하나에 큰 피해를 줘요. 때릴 적을 누르세요.</div>{acts("화염구")}</div>'''
+B=f'''<div class="p">{top(20,"보스",19)}<div class="st b3"><div class="boss"><span>먹보 호박</span><div class="hp"><i style="width:73%"></i></div></div>{me("0_spell_18.png",232,(96,200),(38,106))}
+{foe(366,40,pump(66,0),66,100,"atk")}{foe(704,40,pump(66,0),66,55,"q")}{foe(436,24,pump(238,1),238,0,"eat",False,True)}<div class="dmg">128</div></div>
+<div class="say">다음 차례에 작은 호박을 하나 먹고 커져요.</div>{acts(None,())}</div>'''
+def card(n,g,tgt,txt,cost,mix='',up=''):
+    return f'<div class="card" style="--g:{G[g][1]}"><span class="gr">{G[g][0]}{up}</span><b>{n}</b><span class="tg">{tgt} · {cost}</span><p>{txt}</p>'+(f'<span class="mix">{mix}</span>' if mix else '')+'<button class="go">고르기</button></div>'
+C=f'''<div class="p">{top(10,"보스를 잡았어요")}<div class="pick"><h2>스킬을 하나 고르세요</h2><div class="cards">
+{card("화염구","e","적 하나","적 하나에 큰 피해를 줘요.","MP 20","영창도 에픽이 되면 운석","  ← 레어")}{card("얼음 창","r","적 하나","피해를 주고, 그 적의 다음 공격이 약해져요.","MP 15","약점 찾기와 합치면 절대 영도")}{card("방어 태세","r","나","이번 차례에 받는 피해를 크게 줄여요.","기력 ●")}</div>
+<div class="have"><span>지금 스킬</span>{"".join(sk(*a) for a in SK)}{sk("강타","c","적 하나",1,"ki")}</div><div class="hint">칸이 찼어요. 새 스킬을 고르면 바꿀 스킬을 하나 골라요.</div></div></div>'''
+css='''*{box-sizing:border-box;margin:0}body{background:#0c0e12;font-family:"Noto Sans CJK KR";color:#e8ebf0;font-size:13px}
+.p{width:820px;height:580px;background:#1b1e24;border:1px solid #3a414d;border-radius:12px;padding:12px 16px;display:flex;flex-direction:column;gap:10px;overflow:hidden}
+.top{display:flex;align-items:center;gap:12px;height:32px}.fl{font-size:19px}.room{color:#a9b0bb}.sp{flex:1}.best{color:#8A8F98;font-size:12px}.x{font-size:16px;padding:0 6px}
+button{font:inherit;color:#e8ebf0;background:#2b313b;border:1px solid #434b58;border-radius:6px;padding:0 12px;height:32px}.go{background:#00C9A2;border-color:#00C9A2;color:#062F28;font-weight:700}
+.dots{display:flex;gap:5px;align-items:center;margin-left:4px}.dots i{width:8px;height:8px;border-radius:50%;background:#3a414d}.dots .el{width:11px;height:11px}.dots .bo{width:14px;height:14px;border-radius:4px}.dots .done{background:#5d8f86}.dots .now{background:#00C9A2;box-shadow:0 0 0 3px #00c9a244}
+.st{position:relative;flex:1;border-radius:10px;overflow:hidden}
+.b2{background:linear-gradient(#22344d 0,#34557a 62%,#24384f 62%,#1d2c3f)}.b3{background:linear-gradient(#3b2a25 0,#6b4630 62%,#43302a 62%,#33251f)}
+.st:before{content:"";position:absolute;inset:0 0 38% 0;background:repeating-linear-gradient(90deg,#0000 0 118px,#00000026 118px 142px),radial-gradient(circle at 50% 20%,#ffffff1c,#0000 60%)}
+.me{position:absolute;left:104px;bottom:80px}.me img{display:block}.me:before,.foe:before{content:"";position:absolute;left:12%;right:12%;bottom:-7px;height:16px;border-radius:50%;background:#0005}.foe:not(.big):before{bottom:9px}.me img{position:relative}
+.mine{position:absolute;left:14px;bottom:10px;width:330px;display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;font-size:12px;background:#12151bb8;border-radius:8px;padding:7px 10px}.ln{display:flex;gap:7px;align-items:center}.ln>span:first-child{width:24px;color:#c3c9d3}
+.hp{position:relative;flex:1;height:15px;background:#0c0f14;border-radius:8px;overflow:hidden}.hp i{position:absolute;inset:0 auto 0 0;background:#e0605f;border-radius:8px}.hp.m i{background:#4f8fe6}.hp em{position:absolute;inset:0;text-align:center;font-style:normal;font-size:11px;line-height:15px;text-shadow:0 0 3px #000,0 0 2px #000}.hp.s{height:8px;margin:8px auto 0;flex:none}
+.pips{color:#f3c451;letter-spacing:3px;font-size:14px}.mine .ln:last-child{grid-column:1/3}
+.foe{position:absolute;text-align:center}.foe svg{position:relative;display:inline-block;vertical-align:bottom}.think{position:relative;width:46px;height:40px;margin:0 auto 14px;background:#f5f7fa;border-radius:20px;display:flex;align-items:center;justify-content:center}.think:before,.think:after{content:"";position:absolute;background:#f5f7fa;border-radius:50%}.think:before{width:9px;height:9px;bottom:-8px;left:19px}.think:after{width:5px;height:5px;bottom:-14px;left:24px}.think.red{background:#ffe1df;box-shadow:0 0 0 3px #e5484d}.think.red:before,.think.red:after{background:#ffe1df}
+.foe.sel>svg{filter:drop-shadow(0 0 2px #00ffd0) drop-shadow(0 0 7px #00C9A2)}
+.boss{position:absolute;left:400px;right:22px;top:10px;display:flex;gap:10px;align-items:center;font-weight:700}.boss .hp{height:14px}.dmg{position:absolute;left:608px;top:112px;font-size:34px;font-weight:900;color:#ffe07a;-webkit-text-stroke:6px #3a1408;paint-order:stroke fill}
+.say{height:36px;background:#232831;border-radius:8px;padding:0 12px;line-height:36px}.say b{margin-right:8px}
+.acts{display:flex;gap:8px;height:84px}.base{display:flex;flex-direction:column;gap:6px;width:112px}.base button{height:39px;font-size:15px}
+.sk{flex:1;position:relative;background:#2b313b;border:1px solid #434b58;border-top:4px solid var(--g);border-radius:8px;padding:8px 11px;display:flex;flex-direction:column}.sk .n{font-size:15px;font-weight:700}.sk .d{color:#a9b0bb;font-size:12px;margin-top:1px}.sk b{margin-top:auto;font-size:12px}.mp{color:#8cbcf7}.ki{color:#f3c451;letter-spacing:2px}.sk.on{border-color:#00C9A2;border-top-color:var(--g);box-shadow:0 0 0 1px #00C9A2;background:#26393b}
+.pick{flex:1;display:flex;flex-direction:column;align-items:center;gap:16px;padding-top:14px}.pick h2{font-size:17px}.cards{display:flex;gap:14px}.card{width:232px;height:290px;background:#232831;border:1px solid #3a414d;border-top:5px solid var(--g);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:6px}.card b{font-size:19px}.gr{color:var(--g);font-size:12px;font-weight:700}.tg{color:#a9b0bb;font-size:12px}body{word-break:keep-all}.card p{line-height:1.55;font-size:14px;margin-top:6px}.mix{margin-top:auto;font-size:12px;color:#8FDCCC;background:#00c9a21f;border-radius:6px;padding:6px 9px}.card button{margin-top:auto}.mix+button{margin-top:4px}
+.have{display:flex;gap:8px;width:100%;height:78px;align-items:stretch;margin-top:auto}.have>span{width:70px;align-self:center;color:#a9b0bb}.hint{color:#a9b0bb;font-size:12px;padding-bottom:4px}'''
+json.dump({k:f'<!doctype html><meta charset=utf-8><style>{css}</style>{h}' for k,h in dict(A=A,B=B,C=C).items()},open('p.json','w'))
