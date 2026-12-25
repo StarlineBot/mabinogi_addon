@@ -97,17 +97,17 @@ def test_detect_once_is_fast():
 # ---- 상태 머신 ----
 
 def watch(*extra):
-    return PartyWatch([default_item(OVERTURE, "전장의 서곡"), default_item(VIVACE, "비바체"),
-                       default_item(MARCH, "행진곡"), *extra])
+    return PartyWatch([WatchItem(OVERTURE, "전장의 서곡", on=True), WatchItem(VIVACE, "비바체", on=True),
+                       WatchItem(MARCH, "행진곡", on=True), *extra])
 
 
 FULL = frozenset({OVERTURE, MARCH})
 
 
 def test_defaults_and_pair_slot():
-    assert [default_item(b).on for b in (OVERTURE, VIVACE, MARCH, SHARP)] == [True, True, True, False]
+    assert not any(default_item(b).on for b in (OVERTURE, VIVACE, MARCH, SHARP))  # 처음엔 모두 꺼짐(사용자 12-25)
     assert [s.label for s in watch().slots] == [PAIR_LABEL, "행진곡"]
-    only = slots_for([default_item(OVERTURE, "전장의 서곡"), WatchItem(VIVACE, "비바체", on=False)])
+    only = slots_for([WatchItem(OVERTURE, "전장의 서곡", on=True), WatchItem(VIVACE, "비바체", on=False)])
     assert [s.label for s in only] == ["전장의 서곡"]
     item = load_item({"items": {SHARP: {"on": True, "sound": "x"}}}, SHARP, "상태지원")
     assert (item.on, item.sound) == (True, True)
@@ -258,7 +258,7 @@ def test_other_row_blinking_does_not_slow_this_row():
     assert hits == [(seen + STEADY_MISS_SEC, 2)]
 
 
-# ---- 화면(버프 탭, 제작자 전용) ----
+# ---- 화면(버프 탭 — 0.78.0부터 모두) ----
 
 def set_creator(monkeypatch, on=True):
     user = ({'id': feature_access.CREATOR_DISCORD_ID, 'tier': 'creator', 'name': 'c'} if on
@@ -269,11 +269,23 @@ def set_creator(monkeypatch, on=True):
 FOUND = (0, 192, 295, 183)  # image.png에서 찾은 파티 목록 자리
 
 
-def alert(window, monkeypatch, *, creator=True, frames=None, found=False):
+def turn_on(a, *buffs):
+    """기본은 모두 꺼짐(사용자 12-25) — 대부분의 테스트는 예전 기본값이던 음악 버프 셋을 켜고 본다."""
+    raw = config._read_local_config()
+    items = raw.setdefault("partyBuffAlert", {}).setdefault("items", {})
+    for b in buffs or (OVERTURE, VIVACE, MARCH):
+        items.setdefault(b, {"on": True, "sound": True})
+    config._write_local_config(raw)
+    a.refresh_items()
+
+
+def alert(window, monkeypatch, *, creator=True, frames=None, found=False, on=True):
     """found: 파티 목록을 이미 찾은 상태로(게임 화면 찾기는 테스트마다 _screen_fn으로)."""
     w, app = window
     set_creator(monkeypatch, creator)
     a = w.buff_tab.party_alert
+    if on:
+        turn_on(a)
     calls = []
     feed = frames if frames is not None else [party_area()[0]]
 
@@ -286,7 +298,7 @@ def alert(window, monkeypatch, *, creator=True, frames=None, found=False):
     a._now = lambda: clock[0]
     a._test_clock = clock
     w.buff_tab.set_lock_state(True)  # 탭 위치 잠금 = 경고 고정(풀려 있으면 견본만 보임)
-    a.login_refresh()
+    a._tick()
     if found:
         a._region, a._found_rows = FOUND, 5
     return w, app, a, feed, calls
@@ -311,12 +323,41 @@ def select(w, bid):
     tab.buff_list.setCurrentRow(tab._rows().index(bid))
 
 
-def test_non_creator_buff_tab_unchanged(window, monkeypatch):
-    w, app, a, feed, calls = alert(window, monkeypatch, creator=False, found=True)
+@pytest.mark.parametrize("user", [None, {'id': '1', 'tier': 'user', 'name': 'u'}], ids=("비로그인", "일반"))
+def test_everyone_default_off_then_on(window, monkeypatch, user):
+    """0.78.0 모두 공개·처음엔 꺼짐(사용자 12-25): 상자는 보이고, 켜기 전엔 캡처·찾기·보스 확인 요청이 없다."""
+    area, rows = party_area()
+    w, app, a, feed, calls = alert(window, monkeypatch, creator=False, frames=[area], on=False)
+    monkeypatch.setattr(config, 'load_discord_user', lambda: user)
+    w.settings_tab.login_changed.emit()
+    scans = []
+    a._screen_fn = lambda fx, fy: (scans.append(1), (None, 0, 0))[1]
+    for b in (OVERTURE, VIVACE, MARCH, SHARP):
+        select(w, b)
+        assert a.item_box.isVisibleTo(w.buff_tab) and not a.on_check.isChecked() and not a.sound.isEnabled()
+    a._region, a._found_rows = FOUND, 5  # 자리를 알고 있어도
+    step(a, 3)
+    assert calls == [] and scans == [] and a.watch.slots == []
+    assert not a.wants_boss_presence() and not a.status_label.isVisibleTo(w.buff_tab)
     select(w, MARCH)
-    a._tick()
-    assert not a.item_box.isVisibleTo(w.buff_tab) and not a.status_label.isVisibleTo(w.buff_tab)
-    assert calls == [] and shown(a) == {}
+    a.on_check.setChecked(True)
+    assert a.sound.isChecked() and a.sound.isEnabled()  # 켜면 소리는 지금처럼 켬
+    assert config._read_local_config()["partyBuffAlert"]["items"][MARCH] == {"on": True, "sound": True}
+    a._region, a._found_rows = FOUND, 5
+    step(a, STEADY_N)
+    assert calls and a.wants_boss_presence() and a.status_label.isVisibleTo(w.buff_tab)
+    feed[0] = erase(area, rows, 2, MARCH)
+    monkeypatch.setattr(a, '_play', lambda *args, **k: None)
+    step(a, STEADY_N + 4)
+    assert shown(a) == {2: "행진곡 빠짐!"}
+
+
+def test_saved_on_values_kept_after_default_off():
+    """0.77.0 전 저장값(켬·끔)은 그대로, 저장값 없는 버프만 꺼짐."""
+    from mabinogi_addon.tracker.party_buffs import load_item
+    section = {"items": {OVERTURE: {"on": True, "sound": False}, VIVACE: {"on": False, "sound": True}}}
+    got = {b: load_item(section, b) for b in (OVERTURE, VIVACE, MARCH)}
+    assert {b: (i.on, i.sound) for b, i in got.items()} == {OVERTURE: (True, False), VIVACE: (False, True), MARCH: (False, True)}
 
 
 def test_creator_boxes_defaults_and_save(window, monkeypatch):
@@ -515,9 +556,11 @@ def test_game_inactive_keeps_last_boss_state(window, monkeypatch, tmp_path):
 def test_presence_consumer_asks_when_party_alert_on(window, monkeypatch):
     w, app, a, feed, calls = alert(window, monkeypatch, found=True)
     assert w.boss_tab._presence_wanted()
-    set_creator(monkeypatch, False)
-    a.login_refresh()
-    assert not a.wants_boss_presence()
+    raw = config._read_local_config()
+    raw["partyBuffAlert"] = {}
+    config._write_local_config(raw)
+    a.refresh_items()
+    assert not a.wants_boss_presence()  # 켠 버프 없음(기본)
 
 
 # ---- 파티 목록에 보이는 버프만(사용자 12-17 — 음악 버프 셋·상태지원) ----
@@ -658,16 +701,14 @@ def test_list_gone_or_rows_changed_finds_again(window, monkeypatch):
     assert a._region == (first[0], first[1] + 300, first[2], first[3]) and a.watch.rows == 0
 
 
-def test_no_scan_without_on_items_or_for_non_creator(window, monkeypatch):
+def test_no_scan_without_on_items(window, monkeypatch):
     shot = image_io.imread(DATA / "스크린샷 2026-12-17 231000.png")
     now = [100.0]
-    set_creator(monkeypatch, False)
     w, app, a, frame, scans, calls = screen_alert(window, monkeypatch, shot, now)
-    set_creator(monkeypatch, False)
-    a.login_refresh()
-    assert scans == [] and not a.status_label.isVisibleTo(w.buff_tab)
-    set_creator(monkeypatch, True)
-    a.login_refresh()
+    scans.clear()
+    a._last_scan = float("-inf")
+    a._region = None
+    a._tick()
     assert scans == [1]
     raw = config._read_local_config()
     raw["partyBuffAlert"] = {"items": {b: {"on": False, "sound": True} for b in (OVERTURE, VIVACE, MARCH, SHARP)}}
@@ -1097,14 +1138,8 @@ def test_non_creator_saves_no_drop_png(window, monkeypatch, tmp_path):
     a._tick()
     feed[0] = erase(area, rows, 2, MARCH)
     step(a, STEADY_N + 4)
-    assert calls == [] and not (tmp_path / "drop").exists()  # 판독 자체를 안 함
-    # 판독이 불려도(직접) 저장은 제작자만
-    a.read(area)
-    drops = []
-    for _ in range(STEADY_N + 1):
-        a._test_clock[0] += READ_SEC
-        drops += a.read(feed[0])
-    assert drops and not (tmp_path / "drop").exists()
+    assert calls and shown(a) and not (tmp_path / "drop").exists()  # 알림은 뜨지만 PNG는 안 남김(다른 사람 캐릭터 이름)
+    assert a._present_frames == {}  # 비교용 그림도 들고 있지 않음
 
 
 def test_inquiry_buff_card_attaches_party_drop(tmp_path):

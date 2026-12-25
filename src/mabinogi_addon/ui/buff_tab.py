@@ -176,7 +176,7 @@ class BuffTab(QWidget):
         self._current: str | None = None
         self._name_id: str | None = None
         self._loading = False
-        self._cooldown = None  # 쿨다운 알림(수호의 축복, 제작자 전용 12-19) — attach_cooldown
+        self._cooldown = None  # 쿨다운 알림(수호의 축복 12-19) — attach_cooldown
 
         from .help_dialog import tab_header
 
@@ -188,7 +188,7 @@ class BuffTab(QWidget):
         ))
         list_panel = self._build_list_panel()
         outer.addWidget(self.top_area)  # 공통 설정은 위 전체 폭(명세 17절)
-        # 파티원 빠짐 알림(제작자 전용, docs/party-buff-check-spec.md 12-18): 공용 줄 없음 — 상태는 '영역 지정' 상태 줄 아래 한 줄,
+        # 파티원 빠짐 알림(docs/party-buff-check-spec.md 12-18): 공용 줄 없음 — 상태는 '영역 지정' 상태 줄 아래 한 줄,
         # 경고 위치는 이 탭 '위치 잠금' 하나로, 설정은 버프 설정 맨 아래 상자
         from .party_buff_alert import PartyBuffAlert
         self.party_alert = PartyBuffAlert(self)
@@ -875,11 +875,6 @@ class BuffTab(QWidget):
         if bid is not None and bid != ANCHOR_ID:
             cooldown.select_buff(bid)
             cooldown.set_tracked(not self._settings[bid].hidden, 'buff')
-
-    def login_refresh(self) -> None:
-        """로그인이 바뀌면 제작자 전용 버프(수호의 축복)가 목록에 들고 나도록 카탈로그를 다시 읽는다."""
-        if {b.id for b in available_catalog()} != set(self._catalog):
-            self._reload_catalog(select=self._current_id())
 
     def _on_alert_toggled(self, enabled: bool) -> None:
         self._apply_alert_enabled(enabled)

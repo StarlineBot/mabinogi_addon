@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from mabinogi_addon import catalog, config, feature_access, image_io
-from mabinogi_addon.tracker.debuff_cooldown import (COLLAPSE, WARN_SHOW_SEC, CooldownBoard, CooldownClock,
+from mabinogi_addon.tracker.debuff_cooldown import (COLLAPSE, GUARDIAN, WARN_SHOW_SEC, CooldownBoard, CooldownClock,
                                                     CooldownItem, clamp_item, default_item, load_item, migrate)
 from mabinogi_addon.tracker.debuff_engine import DebuffEngine
 from test_navigation import window
@@ -322,7 +322,7 @@ def controller(window, monkeypatch, *, creator=True):
     set_creator(monkeypatch, creator)
     c = w.debuff_tab.cooldown
     w.debuff_tab.set_lock_state(True)  # 탭 '위치 잠금' 풀림이면 경고·목록 창이 견본을 보이므로 잠근 채로
-    c.login_refresh()
+    c._tick()
     fake = FakeEngine()
     now = [1000.0]
     c._engine_fn = lambda: fake
@@ -348,13 +348,23 @@ def select(w, did):
     tab.debuff_list.setCurrentRow(tab._order.index(did))
 
 
-def test_non_creator_debuff_tab_unchanged(window, monkeypatch):
+@pytest.mark.parametrize("user", [None, {'id': '1', 'tier': 'user', 'name': 'u'}], ids=("비로그인", "일반"))
+def test_everyone_sees_box_and_counts(window, monkeypatch, user):
+    """0.78.0 모두 공개(사용자 12-25) — 로그인 안 해도 상자·목록 창·보스 확인·투아림 초기화가 제작자와 같다. 기본 켜짐."""
     w, app, c, fake, now = controller(window, monkeypatch, creator=False)
+    monkeypatch.setattr(config, 'load_discord_user', lambda: user)
+    w.settings_tab.login_changed.emit()
+    select(w, COLLAPSE)
+    assert c.item_box.isVisibleTo(w.debuff_tab) and c.on_check.isChecked() and c.list_check.isChecked()
+    assert w._debuff_cooldown_ids() == [COLLAPSE]
     fake.values[COLLAPSE] = 1000.0
+    now[0] = 1013.2
     c._tick()
-    assert not c.item_box.isVisibleTo(w.debuff_tab)
-    assert fake.calls == 0 and not c._list.isVisible() and not c._warning.isVisible()
-    assert w._debuff_cooldown_ids() == []
+    assert c._list.isVisible() and [r[1:] for r in c._list._rows] == [("붕괴의 파동", "167초 전", False)]
+    assert c.wants_boss_presence() and c.wants_tuarim() and [item.debuff for item in c.tuarim_full()] == [COLLAPSE]
+    w.debuff_tab.set_lock_state(False)
+    assert not c._list._locked
+    w.debuff_tab.set_lock_state(True)
 
 
 def test_creator_boxes_and_collapse_defaults(window, monkeypatch):
@@ -375,11 +385,11 @@ def test_cooldown_only_while_debuff_tracked(window, monkeypatch):
     app.processEvents()
     tab = w.debuff_tab
     select(w, COLLAPSE)
-    assert c.item_box.isEnabled() and c.board.ids == [COLLAPSE]
+    assert c.item_box.isEnabled() and c.board.ids == [COLLAPSE, GUARDIAN]
     tab.display_check.setChecked(False)  # '이 디버프 추적' 끔
     assert tab._settings[COLLAPSE].hidden
     assert not c.item_box.isEnabled() and c.item_box.isVisible() and c.on_check.isChecked()  # 값은 보존·표시
-    assert c.board.ids == [] and w._debuff_cooldown_ids() == []
+    assert c.board.ids == [GUARDIAN] and w._debuff_cooldown_ids() == []
     fake.values[COLLAPSE] = 1000.0
     now[0] = 1013.2
     c._tick()
@@ -387,14 +397,14 @@ def test_cooldown_only_while_debuff_tracked(window, monkeypatch):
     select(w, COLLAPSE)  # 다시 골라도 흐림 유지
     assert not c.item_box.isEnabled()
     tab.display_check.setChecked(True)
-    assert c.item_box.isEnabled() and c.board.ids == [COLLAPSE] and w._debuff_cooldown_ids() == [COLLAPSE]
+    assert c.item_box.isEnabled() and c.board.ids == [COLLAPSE, GUARDIAN] and w._debuff_cooldown_ids() == [COLLAPSE]
     assert c.on_check.isChecked() and c.cooldown_spin.value() == 180
 
 
 def test_cooldown_list_window(window, monkeypatch):
     w, app, c, fake, now = controller(window, monkeypatch)
     select(w, COLLAPSE)
-    assert c.board.ids == [COLLAPSE]
+    assert c.board.ids == [COLLAPSE, GUARDIAN]
     fake.values[COLLAPSE] = 1000.0
     now[0] = 1013.2
     c._tick()
@@ -423,9 +433,7 @@ def test_only_collapse_has_cooldown_box_and_other_saved_items_ignored(window, mo
                                                             "sound": False}}}
     config._write_local_config(raw)
     c.refresh_items()
-    assert c.board.ids == [COLLAPSE] and w._debuff_cooldown_ids() == [COLLAPSE]
-    set_creator(monkeypatch, False)
-    assert w._debuff_cooldown_ids() == []
+    assert c.board.ids == [COLLAPSE, GUARDIAN] and w._debuff_cooldown_ids() == [COLLAPSE]
 
 
 def test_missing_template_requests_tracking_once(window, monkeypatch):
@@ -739,10 +747,12 @@ def test_cooldown_wants_presence_and_leaves_engine_signal_alone(window, monkeypa
     assert fake.row_visible == "그대로"
 
 
-def test_non_creator_does_not_want_boss_presence(window, monkeypatch):
+def test_no_boss_or_tuarim_reading_without_engine(window, monkeypatch):
+    """영역이 없어 셀 수 없으면(엔진 없음) 보스 확인·투아림 판독도 시키지 않는다 — 기본 켜짐이라 안 쓰는 사람 CPU(12-25)."""
     w, app, c, fake, now = controller(window, monkeypatch, creator=False)
-    c._tick()
-    assert not c.wants_boss_presence()
+    assert c.wants_boss_presence() and c.wants_tuarim()
+    c._engine_fn = c._buff_engine_fn = lambda: None
+    assert not c.wants_boss_presence() and not c.wants_tuarim()
 
 
 def test_tab_lock_moves_list_and_warning(window, monkeypatch):
@@ -780,12 +790,6 @@ def test_tab_unlock_and_screen_edit_same_rule(window, monkeypatch):
         by_edit = (c._list._locked, c._warning._locked)
         c.set_edit_unlocked(False)
         assert by_tab == by_edit == (not listed, listed)
-
-
-def test_tab_unlock_ignored_for_non_creator(window, monkeypatch):
-    w, app, c, fake, now = controller(window, monkeypatch, creator=False)
-    w.debuff_tab.set_lock_state(False)
-    assert c._list._locked and c._warning._locked and not c._list.isVisible() and not c._warning.isVisible()
 
 
 def test_sound_on_plays_once(window, monkeypatch):
@@ -883,7 +887,7 @@ def test_tuarim_full_resets_running_cooldown_with_warning_and_sound(window, monk
     assert played == [1]
 
 
-def test_tuarim_full_ignored_when_not_tracked_or_not_creator(window, monkeypatch):
+def test_tuarim_full_ignored_when_not_tracked(window, monkeypatch):
     w, app, c, fake, now = controller(window, monkeypatch)
     fake.values[COLLAPSE] = 1000.0
     now[0] = 1010.0
@@ -893,11 +897,6 @@ def test_tuarim_full_ignored_when_not_tracked_or_not_creator(window, monkeypatch
     select(w, COLLAPSE)
     w.debuff_tab.display_check.setChecked(False)  # '이 디버프 추적' 끔
     assert not c.wants_tuarim() and c.tuarim_full() == []
-    w2, app2, c2, *_ = w, app, c
-    set_creator(monkeypatch, False)
-    c2.login_refresh()
-    c2._tick()
-    assert not c2.wants_tuarim() and c2.tuarim_full() == []
 
 
 def test_cooldown_alert_requests_tuarim_reading(window, monkeypatch):

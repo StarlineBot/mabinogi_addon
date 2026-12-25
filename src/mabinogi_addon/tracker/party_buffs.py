@@ -15,7 +15,7 @@ from dataclasses import dataclass, replace
 OVERTURE, VIVACE, MARCH, SHARP = "overture_of_the_battlefield", "vivace", "march", "sharp"
 # 파티 목록 줄에 보이는 버프 — 음악 버프 셋과 상태지원(예리)뿐(사용자 12-17 — 다른 버프는 파티원 칸에 안 나와 볼 수 없음)
 PARTY_VISIBLE = (OVERTURE, VIVACE, MARCH, SHARP)
-DEFAULT_ON = (OVERTURE, VIVACE, MARCH)  # 기본 켬(12-17 결정) — 상태지원은 꺼짐, 켜면 같은 방식
+# 처음엔 모두 꺼짐(사용자 12-25 '빠짐알림은 기본체크 아니면 될 듯' — 모두에게 공개하면서). 저장값이 있으면 그대로.
 PAIR_LABEL = "전장/비바체"
 # 빠짐 확정 — 마지막으로 보인 뒤 계속 없는 시간(사용자 12-18 '연장할 때 깜빡거리는 걸로 빠졌다고 인식').
 # 만료 임박 아이콘은 깜빡인다(실측 비바체 2.4초 주기 — 꺼진 쪽 ~1.2초, detect/favorites.py 주석).
@@ -36,7 +36,7 @@ class WatchItem:
 
 
 def default_item(buff: str, label: str | None = None) -> WatchItem:
-    return WatchItem(buff, buff if label is None else label, on=buff in DEFAULT_ON)
+    return WatchItem(buff, buff if label is None else label)
 
 
 def load_item(section: dict | None, buff: str, label: str | None = None) -> WatchItem:

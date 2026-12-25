@@ -297,10 +297,6 @@ def test_tab_for_everyone_alarm_last(monkeypatch):
         win.part_time_tab._refresh_overlay()
         assert win.part_time_tab._overlay is not None and win.part_time_tab._overlay.isVisible()
         win.part_time_tab.show_btn.setChecked(False)
-        # 제작자 전용은 그대로: 파티원 빠짐 알림·쿨다운 알림 상자는 비제작자에게 안 보임
-        win.buff_tab.party_alert.login_refresh()
-        win.debuff_tab.cooldown.login_refresh()
-        assert not win.buff_tab.party_alert._allowed() and not win.debuff_tab.cooldown._allowed()
     finally:
         win._force_quit = True
         win.close()

@@ -1,11 +1,11 @@
-"""버프 트래커 안 '파티원 빠짐 알림' — 제작자 전용(docs/party-buff-check-spec.md 12-17).
+"""버프 트래커 안 '파티원 빠짐 알림'(docs/party-buff-check-spec.md 12-17). 0.78.0부터 모든 사용자, 처음엔 꺼짐(12-25 결정).
 
 세바(세인트 바드)용: 파티 목록(왼쪽 스킬 단축바 아래)의 버프 아이콘으로 파티원에게서 전장의 서곡/비바체·행진곡이
 빠지는 순간 화면 가운데에 '2번 · 행진곡 빠짐'을 띄우고 소리를 낸다. 디버프 트래커 쿨다운 알림(debuff_cooldown.py)과 같은 짜임.
 화면(사용자 12-18 — 공용 줄 0개): 버프 탭 '영역 지정' 상태 줄 아래 파티 목록 상태 한 줄(status_label),
 경고 위치는 버프 탭 '위치 잠금' 하나로(풀면 견본), 버프 설정 맨 아래 '파티원 빠짐 알림' 상자(알림·소리 + 안내).
 파티 목록은 앱이 늘 게임 창 왼쪽 위에서 스스로 찾는다 — 영역 지정·저장 없음.
-일반 사용자에게는 상자·줄·캡처·경고 모두 없다.
+켠 버프가 없으면 상태 줄·캡처·찾기·보스 존재 확인이 모두 없다. 진단 PNG(다른 사람 캐릭터 이름이 찍힘)만 제작자 전용.
 """
 
 from __future__ import annotations
@@ -39,7 +39,7 @@ DROP_KEEP = 10
 DROP_HISTORY = 14  # 로그에 남길 직전 판독 수(그 칸 아이콘 최고 점수, 기준 미만이면 /남은 픽셀 비율) — 3.5초: 깜빡임 확정(3초)보다 길어 마지막 '있음'까지 보임
 _diag_log = logging.getLogger("mabinogi_addon.party_drop")
 GUIDE = ("└ 파티 목록에서 있던 버프가 사라지면 그 줄에 빨간 테두리와 '행진곡 빠짐!'을 띄워요(다시 받을 때까지).\n"
-         "   전장의 서곡과 비바체는 둘 중 하나만 있어도 받은 것으로 봐요. 보스 체력바가 보일 때만 알려요.\n"
+         "   전장의 서곡과 비바체를 둘 다 켜면 하나만 있어도 받은 것으로 봐요. 보스 체력바가 보일 때만 알려요.\n"
          "   파티창이 양쪽으로 나뉘는 던전에서는 알리지 않아요.")
 
 
@@ -91,14 +91,14 @@ class PartyBuffAlert(QObject):
         # 빠짐은 게임 파티창 그 줄에 표시(1-3, 12-19) — 화면 가운데 경고·위치 잠금 견본·저장 자리(warnPos)는 없앰
         from .inplace_marks import PartyMarkOverlay
         self._marks = PartyMarkOverlay()
-        if "warnPos" in section:  # 예전 경고 저장 자리 — 제작자 여부와 무관하게 한 번 지움
+        if "warnPos" in section:  # 예전 경고 저장 자리 — 한 번 지움
             raw = config._read_local_config()
             if isinstance(raw.get(CONFIG_KEY), dict):
                 raw[CONFIG_KEY] = {k: v for k, v in raw[CONFIG_KEY].items() if k != "warnPos"}
                 with contextlib.suppress(OSError):
                     config._write_local_config(raw)
 
-        # 버프 탭 '영역 지정' 상태 줄 아래 한 줄(탭이 끼워 넣음) — 제작자이고 켠 칸이 있을 때만
+        # 버프 탭 '영역 지정' 상태 줄 아래 한 줄(탭이 끼워 넣음) — 켠 칸이 있을 때만
         self.status_label = QLabel()
         self.status_label.setTextFormat(Qt.TextFormat.RichText)
         self.status_label.hide()
@@ -196,7 +196,7 @@ class PartyBuffAlert(QObject):
             self.refresh_items()
 
     def _show_status(self):
-        """파티 목록 상태 한 줄: N명 보는 중 / 안 보임 / 보스 체력바 기다림. 제작자이고 켠 칸이 있을 때만."""
+        """파티 목록 상태 한 줄: N명 보는 중 / 안 보임 / 보스 체력바 기다림. 켠 칸이 있을 때만."""
         visible = bool(self._last_access) and bool(self.watch.slots)
         rows = self.watch.rows
         if not visible:
@@ -249,21 +249,16 @@ class PartyBuffAlert(QObject):
 
     # ---- 권한 ----
     def _creator(self):
+        """진단 PNG만 제작자 — 파티 목록에 다른 사람 캐릭터 이름이 찍힌다."""
         check = self.__dict__.get("_creator_check")
         if check is None:
             check = self._creator_check = Recheck(lambda: feature_access.is_creator())
         return check()
 
-    def login_refresh(self):
-        check = self.__dict__.get("_creator_check")
-        if check is not None:
-            check.invalidate()
-        self._tick()
-
     def _allowed(self):
         window = self._tab.window()
         return (not self._shutting_down and not getattr(window, "_closing", False)
-                and not getattr(window, "_config_pending_restart", False) and self._creator())
+                and not getattr(window, "_config_pending_restart", False))
 
     def _apply_access(self):
         allowed = self._allowed()
@@ -390,7 +385,9 @@ class PartyBuffAlert(QObject):
         self._scores.clear()
 
     def _keep_present(self, found, frame):
-        """칸마다 마지막으로 '있음'이던 판독 그림(빠짐 확정 때 비교용 — 한 판독에 한 장만 복사)."""
+        """칸마다 마지막으로 '있음'이던 판독 그림(빠짐 확정 때 비교용 — 한 판독에 한 장만 복사). 저장할 제작자만."""
+        if not self._creator():
+            return
         snap = None
         for index, ids in enumerate(found):
             for slot in self.watch.slots:
@@ -426,7 +423,7 @@ class PartyBuffAlert(QObject):
 
     def _save_drop_pngs(self, drop, frame, before):
         """확정 순간 파티 목록 원본(_drop)과 그 칸이 마지막으로 보인 판독(_before) — 제작자만, 최근 DROP_KEEP번."""
-        if not self._allowed():
+        if not (self._allowed() and self._creator()):
             return []
         from datetime import datetime
 
@@ -485,7 +482,7 @@ class PartyBuffAlert(QObject):
         return boss.bar_hp() if boss is not None and hasattr(boss, "bar_hp") else None
 
     def wants_boss_presence(self):
-        """보스 존재 판정이 필요한가 — 제작자이고 영역·켠 칸이 있을 때(main_window가 보스 탭에 알림)."""
+        """보스 존재 판정이 필요한가 — 영역·켠 칸이 있을 때(main_window가 보스 탭에 알림)."""
         return bool(self.watch.slots) and self._region is not None and self._allowed()
 
     def _tick_once(self):

@@ -133,12 +133,13 @@ def test_restart_repro_note_onset_without_seen_absent():
     assert o._onsets == {}
 
 
-# ---- 카탈로그(제작자 전용) ----
+# ---- 카탈로그(0.78.0부터 모두) ----
 
-def test_guardian_only_in_creator_catalog(monkeypatch):
-    set_creator(monkeypatch, False)
-    assert GUARDIAN not in {b.id for b in catalog.available_catalog()}
-    set_creator(monkeypatch, True)
+def test_guardian_in_everyones_catalog(monkeypatch):
+    for creator in (False, True):
+        set_creator(monkeypatch, creator)
+        assert GUARDIAN in {b.id for b in catalog.available_catalog()}
+    monkeypatch.setattr(config, 'load_discord_user', lambda: None)  # 비로그인
     assert GUARDIAN in {b.id for b in catalog.available_catalog()}
     assert catalog.DEFAULT_BUFF_NAMES[GUARDIAN] == "수호의 축복"
 
@@ -178,7 +179,7 @@ def creator_window(window, monkeypatch, *, creator=True):
     w.settings_tab.login_changed.emit()  # 로그인 바뀜 → 버프 목록 다시 읽음·권한 다시 판정
     c = w.debuff_tab.cooldown
     w.debuff_tab.set_lock_state(True)
-    c.login_refresh()
+    c._tick()
     debuff, buff = FakeEngine(), FakeEngine()
     buff.known = {GUARDIAN}
     now = [1000.0]
@@ -196,15 +197,47 @@ def select_buff(w, bid):
     assert tab._current_id() == bid
 
 
-def test_non_creator_has_no_guardian_anywhere(window, monkeypatch):
+@pytest.mark.parametrize("updated", [False, True], ids=("새 설치", "업데이트"))
+def test_guardian_defaults_for_everyone(window, monkeypatch, updated):
+    """사용자 12-25 '버프추적, 지속시간 표시 이것만 체크': 새 설치와 이 버프가 없던 설정에서 업데이트한 경우 모두."""
+    from mabinogi_addon.ui.buff_tab import BuffTab
     w, app, c, debuff, buff, now = creator_window(window, monkeypatch, creator=False)
-    assert GUARDIAN not in w.buff_tab._order and GUARDIAN not in w.buff_tab._catalog
-    assert not c.buff_box.item_box.isVisibleTo(w.buff_tab)
-    assert GUARDIAN not in c.board.ids
+    monkeypatch.setattr(config, 'load_discord_user', lambda: None)
+    raw = config._read_local_config()
+    raw.pop("buffTracker", None)
+    config._write_local_config(raw)
+    if updated:  # 0.77.0까지 쓰던 설정 — 수호의 축복 줄이 없다
+        config.save_buff_settings([config.BuffSettings(id="march", show_duration=True),
+                                   config.BuffSettings(id="vivace", hidden=True)])
+    # 화면이 저장하기 전에도(첫 실행) 판독 목록에 들고 지속시간을 읽는다. 알림 소리는 없음
+    order, durations, *_ = w._compute_tracking(catalog.available_catalog())
+    assert GUARDIAN in order and durations[GUARDIAN] and GUARDIAN not in w._sound_enabled_ids() | w._warn_gone_ids()
+    tab = BuffTab()
+    try:
+        assert tab._order[:1] == (["march"] if updated else tab._order[:1]) and GUARDIAN in tab._order
+        tab.buff_list.setCurrentRow(tab._rows().index(GUARDIAN))
+        assert tab.display_check.isChecked() and tab.show_duration.isChecked()
+        assert not any(box.isChecked() for box in (tab.warn_gone_check, tab.alert_check, tab.sound_check, tab.alert2_check))
+        tab._save()  # 저장한 뒤에도 같은 값
+        saved = {s.id: s for s in config.load_buff_settings()}[GUARDIAN]
+        assert (saved.hidden, saved.show_duration) == (False, True)
+        assert not (saved.alert.enabled or saved.alert.warn_gone or saved.alert.enabled2)
+        if updated:
+            assert {s.id: s.hidden for s in config.load_buff_settings()}["vivace"]  # 쓰던 값은 그대로
+    finally:
+        tab.party_alert.shutdown()
+        tab.deleteLater()
+
+
+def test_everyone_counts_guardian(window, monkeypatch):
+    w, app, c, debuff, buff, now = creator_window(window, monkeypatch, creator=False)
+    select_buff(w, GUARDIAN)
+    assert c.buff_box.item_box.isVisibleTo(w.buff_tab) and c.buff_box.on_check.isChecked()
+    assert GUARDIAN in c.board.ids and GUARDIAN in w._detect_ids(w.buff_tab._order, catalog.available_catalog())
     buff.values[GUARDIAN] = 1000.0
+    now[0] = 1030.0
     c._tick()
-    assert buff.calls == 0 and not c._list.isVisible() and not c._warning.isVisible()
-    assert GUARDIAN not in w._detect_ids(w.buff_tab._order, catalog.available_catalog())
+    assert c._list.isVisible() and [r[1:] for r in c._list._rows] == [("수호의 축복", "90초 전", False)]
 
 
 def test_creator_buff_box_same_shape_and_defaults(window, monkeypatch):

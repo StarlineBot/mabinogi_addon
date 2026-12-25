@@ -19,8 +19,8 @@ from test_navigation import window
 def _as(window, monkeypatch, creator):
     w, app = window
     set_creator(monkeypatch, creator)
-    w.settings_tab.login_changed.emit()  # 버프 목록 다시 읽음(수호의 축복은 제작자만)
-    w.debuff_tab.cooldown.login_refresh()
+    w.settings_tab.login_changed.emit()
+    w.debuff_tab.cooldown._tick()
     w._tabs.setCurrentIndex(0)
     return w, app
 
@@ -43,7 +43,7 @@ def _pick(w, app, kind, bid):
 def test_add_button_visible_without_page_scroll(window, monkeypatch, creator):
     w, app = _as(window, monkeypatch, creator)
     first_buff = next(b for b in w.buff_tab._order if b != GUARDIAN)
-    picks = [("buff", first_buff), ("debuff", COLLAPSE)] + ([("buff", GUARDIAN)] if creator else [])
+    picks = [("buff", first_buff), ("debuff", COLLAPSE), ("buff", GUARDIAN)]
     for kind, bid in picks:
         tab = _pick(w, app, kind, bid)
         page = w._tracker_tabs.currentWidget()
@@ -55,7 +55,7 @@ def test_add_button_visible_without_page_scroll(window, monkeypatch, creator):
         assert 0 < bottom <= page.viewport().height(), state  # '＋ 추가' 줄이 늘 보임
         side = tab._columns.right_scroll
         assert side.widget() is tab.form_panel
-        if creator and bid in (GUARDIAN, COLLAPSE):  # 쿨다운·파티원 상자로 길어진 설정은 오른쪽 칸만 스크롤
+        if bid in (GUARDIAN, COLLAPSE):  # 쿨다운·파티원 상자로 길어진 설정은 오른쪽 칸만 스크롤
             assert side.verticalScrollBar().maximum() > 0, state
 
 

@@ -86,7 +86,7 @@ class DebuffTab(QWidget):
         list_panel = self._build_list_panel()
         self.form_panel = self._build_form_panel()
         outer.addWidget(self.top_area)  # 공통 설정은 위 전체 폭(명세 17절)
-        # 쿨다운 알림(제작자 전용, docs/collapse-cooldown-spec.md 12-17·12-18): 항목 설정 상자만(공용 줄 없음, 창 위치는 탭 위치 잠금)
+        # 쿨다운 알림(docs/collapse-cooldown-spec.md 12-17·12-18): 항목 설정 상자만(공용 줄 없음, 창 위치는 탭 위치 잠금)
         from .debuff_cooldown import DebuffCooldown
         self.cooldown = DebuffCooldown(self)
         form = self.form_panel.layout()

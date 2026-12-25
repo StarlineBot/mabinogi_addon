@@ -1,10 +1,9 @@
-"""디버프 트래커 안 '쿨다운 알림' — 제작자 전용(docs/collapse-cooldown-spec.md 12-17 개편).
+"""디버프 트래커 안 '쿨다운 알림'(docs/collapse-cooldown-spec.md 12-17 개편). 0.78.0부터 모든 사용자(12-25 결정).
 
 디버프 엔진이 이미 읽는 보스 디버프 줄에서 '새로 걸린' 순간부터 항목별 쿨다운을 센다(누가 썼든, 마지막 걸림 기준).
 화면(사용자 12-18 — 공용 줄 0개): 항목 설정의 '쿨다운 알림' 상자(값·소리·목록 창 보이기 + 안내),
 창 위치는 디버프 탭 '위치 잠금' 하나로(풀면 목록·경고 견본이 같이 나옴).
 창: 쿨다운 목록 하나(아이콘·이름·남은 시간/가능), 쿨다운 경고 하나(먼저 온 것부터 차례로).
-일반 사용자에게는 상자·창·감지 모두 없다.
 
 12-19(사용자): 버프 트래커의 '수호의 축복'도 같은 목록·경고 창 하나에(창이 늘지 않게). 버프 항목 설정에 같은 모양 상자,
 버프 엔진의 '새로 나타난' 순간(BuffEngine.onset)부터 셈. 초기화(투아림 100%·보스 끝·재시도·HP 0)도 같다.
@@ -19,8 +18,7 @@ from PySide6.QtCore import QObject, QPoint, QSignalBlocker, QTimer, Qt, Signal
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import QGroupBox, QHBoxLayout, QVBoxLayout
 
-from .. import config, feature_access
-from ..feature_access import Recheck
+from .. import config
 from types import SimpleNamespace
 
 from ..tracker.debuff_cooldown import (BUFF_COOLDOWN_TARGETS, COLLAPSE, COOLDOWN_RANGE, COOLDOWN_TARGETS, LEAD_RANGE,
@@ -51,9 +49,7 @@ def tracked_debuff_ids() -> set[str]:
 
 
 def enabled_ids() -> list[str]:
-    """쿨다운 추적을 켠 디버프 — 제작자이고, 그 디버프를 추적 중일 때만(사용자 결정 12-17 '추적 켤 때만')."""
-    if not feature_access.is_creator():
-        return []
+    """쿨다운 추적을 켠 디버프 — 그 디버프를 추적 중일 때만(사용자 결정 12-17 '추적 켤 때만')."""
     section = read_section()
     items = section.get("items") if isinstance(section.get("items"), dict) else {}
     tracked = tracked_debuff_ids()
@@ -359,22 +355,10 @@ class DebuffCooldown(QObject):
         return self._game_active(), own
 
     # ---- 권한 ----
-    def _creator(self):
-        check = self.__dict__.get('_creator_check')
-        if check is None:
-            check = self._creator_check = Recheck(lambda: feature_access.is_creator())
-        return check()
-
-    def login_refresh(self):
-        check = self.__dict__.get('_creator_check')
-        if check is not None:
-            check.invalidate()
-        self._tick()
-
     def _allowed(self):
         window = self._tab.window()
         return (not self._shutting_down and not getattr(window, '_closing', False)
-                and not getattr(window, '_config_pending_restart', False) and self._creator())
+                and not getattr(window, '_config_pending_restart', False))
 
     def _apply_access(self):
         allowed = self._allowed()
@@ -534,8 +518,12 @@ class DebuffCooldown(QObject):
         return bool(watcher is not None and watcher.is_game_active())
 
     def wants_boss_presence(self):
-        """보스 존재 판정이 필요한가 — 쿨다운 알림을 세는 중(제작자·켠 항목 있음)일 때."""
-        return bool(self._last_access) and bool(self.board.ids)
+        """보스 존재 판정이 필요한가 — 쿨다운 알림을 세는 중(켠 항목 있음)일 때.
+        그 항목을 읽는 엔진이 없으면(영역 없음·추적 끔) 셀 것이 없어 시키지 않는다 — 기본 켜짐이라 안 쓰는 사람의 CPU(12-25)."""
+        if not self._last_access:
+            return False
+        ids = self.board.ids
+        return any((self._buff_engine() if self._is_buff(did) else self._engine()) is not None for did in ids)
 
     def wants_tuarim(self):
         """투아림 판독이 필요한가 — 쿨다운 알림을 세는 중이면 100%(쿨타임 초기화)를 봐야 한다(사용자 12-18)."""

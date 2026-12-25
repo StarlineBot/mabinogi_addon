@@ -1,5 +1,6 @@
-"""화면 편집 모드(docs/screen-edit-mode-spec.md 2부, 제작자 전용 먼저)."""
+"""화면 편집 모드(docs/screen-edit-mode-spec.md 2부)."""
 
+import pytest
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QKeyEvent
 
@@ -13,8 +14,8 @@ def set_creator(monkeypatch, w, on=True):
             else {'id': '1', 'tier': 'user', 'name': 'u'})
     monkeypatch.setattr(config, 'load_discord_user', lambda: user)
     w._refresh_screen_edit_access()
-    w.debuff_tab.cooldown.login_refresh()
-    w.buff_tab.party_alert.login_refresh()
+    w.debuff_tab.cooldown._tick()
+    w.buff_tab.party_alert._tick()
 
 
 def start(w, app):
@@ -30,8 +31,8 @@ def toasts(monkeypatch):
     return shown
 
 
-def test_non_creator_sees_button_menu_and_edits_without_creator_items(window, monkeypatch):
-    """0.75.0 모두 공개(사용자 결정 12-20): 비제작자도 홈 옆 버튼·트레이 메뉴·편집 시작, 목록에 제작자 전용 대상(쿨다운 추적)은 없음."""
+def test_non_creator_sees_button_menu_and_edits(window, monkeypatch):
+    """0.75.0 모두 공개(사용자 결정 12-20): 비제작자도 홈 옆 버튼·트레이 메뉴·편집 시작, 0.78.0부터 쿨다운 추적도 목록에(사용자 12-25)."""
     w, app = window
     set_creator(monkeypatch, w, False)
     menu = w._build_tray_menu()  # 오프스크린엔 트레이가 없어 메뉴만 만들어 봄
@@ -43,7 +44,7 @@ def test_non_creator_sees_button_menu_and_edits_without_creator_items(window, mo
         assert screen_edit.active()
         ed.panel.show_off.setChecked(True)
         app.processEvents()
-        assert 'cooldown' not in ed.panel.boxes and 'dorcha' in ed.panel.boxes
+        assert 'cooldown' in ed.panel.boxes and 'dorcha' in ed.panel.boxes
     finally:
         ed.finish()
     assert not screen_edit.active()
@@ -162,12 +163,10 @@ def test_list_shows_enabled_only_until_show_off(window, monkeypatch):
     ed.finish()
 
 
-def test_creator_only_items_hidden_for_others(window, monkeypatch):
+@pytest.mark.parametrize("creator", [False, True])
+def test_cooldown_listed_for_everyone(window, monkeypatch, creator):
     w, app = window
-    set_creator(monkeypatch, w, False)
-    keys = {t.key for t in screen_edit_targets.build(w) if t.allowed()}
-    assert 'cooldown' not in keys
-    set_creator(monkeypatch, w)
+    set_creator(monkeypatch, w, creator)
     keys = {t.key for t in screen_edit_targets.build(w) if t.allowed()}
     assert 'cooldown' in keys and 'party_alert' not in keys  # 파티원 빠짐은 파티창에 붙어 다님(1-3)
 
