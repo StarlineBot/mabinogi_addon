@@ -1,0 +1,64 @@
+# (기획 12-26) 기쁨 모션 착장판 여덟 개 원본크기 — 다래 D64·레나 L50·이안 I53·시엘 C59 각 두 벌.
+# 기본판(기쁨모션_원본크기.py.txt)과 같은 배율·장(i×2.4, 40장)·상자. 옷이 기본 상자 밖으로 나가면 그만큼 정수 px로 틀을 넓힘(시엘_니트머플러_호감도모션 규칙).
+# 발끝이 기본판보다 3px 넘게 내려간 장은 다리(키의 아래 15%)만 세로로 줄여 기본판 발끝에 맞춤. 첫 장 색이 서 있기와 ΔE 6 넘으면 분위 맞춤.
+# 실행: 스크래치 폴더에 영상검증.py.txt를 vcheck.py로 둔 뒤
+#   uv run --no-project --with pillow --with numpy --with opencv-python-headless python -I 이파일.py <스크래치 폴더>   (여덟 개 동시에, 1분 안팎)
+import sys, os, json, shutil, numpy as np, cv2
+from concurrent.futures import ProcessPoolExecutor
+SP=sys.argv[1]; sys.path.insert(0,SP); import vcheck as V
+A="/home/user/mabinogi_addon/docs/characters/assets/"; PAD=8
+ITEMS=[("다래","D64_기쁨_박수","D64_기쁨",1,"프릴 잠옷 원피스"),("다래","D64_기쁨_박수","D64_기쁨",2,"하얀 오프숄더 프릴 원피스"),
+       ("레나","L50_기쁨_당연하지","L50_기쁨",1,"연구실 차림"),("레나","L50_기쁨_당연하지","L50_기쁨",2,"빨간 원피스"),
+       ("이안","I53_기쁨_엄지척","I53_기쁨",1,"넥타이 조끼"),("이안","I53_기쁨_엄지척","I53_기쁨",2,"길드 고위 정복"),
+       ("시엘","C59_기쁨_박수","C59_기쁨",1,"흰 후드 코트"),("시엘","C59_기쁨_박수","C59_기쁨",2,"니트 머플러")]
+SWAP={("다래",2):{8:18,27:66}}   # 손목 프릴이 뭉개진 장(19·65)을 바로 옆 깨끗한 장으로(12-26)
+rd=lambda p: cv2.imdecode(np.fromfile(p,np.uint8),cv2.IMREAD_UNCHANGED)
+def clean(a):
+    m=(a[...,3]>40).astype(np.uint8); n,l,st,_=cv2.connectedComponentsWithStats(m); a=a.copy()
+    if n>1: a[...,3][(l!=1+int(np.argmax(st[1:,4])))&(l>0)]=0
+    return a
+def rows(a): return np.where((a[...,3]>128).any(1))[0]
+def hgt(a): y=rows(a); return y.max()-y.min()+1
+BANDS=[(0,90),(90,190),(190,256)]
+lab=lambda a: cv2.cvtColor(np.ascontiguousarray(a[...,:3]),cv2.COLOR_BGR2LAB)
+def bands(a):
+    px=lab(a).astype(float)[a[...,3]>200]; L=px[:,0]
+    return np.array([px[(L>=lo)&(L<hi)].mean(0) if ((L>=lo)&(L<hi)).sum()>30 else np.full(3,np.nan) for lo,hi in BANDS])
+def de(a,r): return [round(float(x),1) for x in np.nan_to_num(np.linalg.norm(bands(a)-bands(r),axis=1))]
+def colorfix(F,ref):
+    s=lab(F[0])[F[0][...,3]>200]; r=lab(ref)[ref[...,3]>200]; q=np.linspace(0,100,101)
+    lut=np.maximum.accumulate(np.interp(np.arange(256),np.percentile(s[:,0],q),np.percentile(r[:,0],q))); out=[]
+    for a in F:
+        l=lab(a); l[...,0]=np.clip(lut[l[...,0]],0,255).astype(np.uint8); b=a.copy(); b[...,:3]=cv2.cvtColor(l,cv2.COLOR_LAB2BGR); out.append(b)
+    return out
+def foot(a,b):
+    y=rows(a); fa,fb=int(y.max()),int(rows(b).max())
+    if fa-fb<=3: return a,0
+    c=int(y.max()-0.15*(y.max()-y.min())); o=a.copy(); o[c:]=0
+    seg=a[c:fa+4]; o[c:fb+4]=cv2.resize(seg,(a.shape[1],fb+4-c),interpolation=cv2.INTER_AREA); return o,fa-fb
+def one(it):
+    c,req,name,no,wear=it; BO=A+c+"/영상/원본크기/"; OUT=A+c+"/의상/"+wear+"/원본크기/"; R=A+c+"/요청/"+req+"/"
+    J=json.load(open(BO+"배율.json",encoding="utf-8"))[name]; k=J["배율"]; th,tw=J["틀"]
+    B=V.load(R+"결과.mp4"); idx=[min(len(B)-1,round(i*2.4)) for i in range(40)]; FB=[clean(B[i]) for i in idx]
+    N=V.load(R+f"착장{no}_결과.mp4"); assert len(N)==len(B),(name,len(N)); sw=SWAP.get((c,no),{}); fx=[foot(clean(N[sw.get(n,i)]),b) for n,(i,b) in enumerate(zip(idx,FB))]; FN=[f[0] for f in fx]
+    U=np.any([a[...,3]>20 for a in FB],axis=0); yy,xx=np.where(U); bb=[yy.min(),yy.max()+1,xx.min(),xx.max()+1]
+    assert abs(round((bb[1]-bb[0])*k)-th)<=1 and abs(round((bb[3]-bb[2])*k)-tw)<=1,(name,bb,k,th,tw)
+    ty,tx=np.where(np.any([a[...,3]>20 for a in FN],axis=0))
+    eu,ed,el,er=[int(max(0,v)) for v in (bb[0]-ty.min(),ty.max()+1-bb[1],bb[2]-tx.min(),tx.max()+1-bb[3])]
+    up,dn,lf,rt=[int(round(v*k)) for v in (eu,ed,el,er)]; H,W=th+up+dn,tw+lf+rt
+    G=[np.pad(cv2.resize(a[bb[0]-eu:bb[1]+ed,bb[2]-el:bb[3]+er],(W,H),interpolation=cv2.INTER_AREA),((PAD,PAD),(PAD,PAD),(0,0))) for a in FN]
+    st=rd(OUT+"stand_00.png"); before=de(G[0],st); fixed=max(before)>6
+    if fixed: G=colorfix(G,st)
+    d=OUT+name+"/"; shutil.rmtree(d,ignore_errors=True); os.makedirs(d)
+    for i,g in enumerate(G): cv2.imencode(".png",g)[1].tofile(d+f"{i:02d}.png")
+    iou=[]
+    for i,g in enumerate(G):
+        b=rd(BO+name+f"/{i:02d}.png"); m=np.zeros(g.shape[:2],bool); m[up:up+b.shape[0],lf:lf+b.shape[1]]=b[...,3]>128; q=g[...,3]>128; iou.append((q&m).sum()/max(1,(q|m).sum()))
+    return it,dict(장수=40,틀=list(G[0].shape[:2]),기본틀=[th+2*PAD,tw+2*PAD],기본틀_대비=[up,dn,lf,rt],둘레=PAD,기본옷과_겹침_최소=round(float(min(iou)),3),평균=round(float(np.mean(iou)),3),
+        결과=f"요청/{req}/착장{no}_결과.mp4(i×2.4)",바꾼장={str(a):b for a,b in sw.items()},발높이맞춤_최대px=max(f[1] for f in fx),키비_첫끝=[round(hgt(G[0])/hgt(st),3),round(hgt(G[-1])/hgt(st),3)],색ΔE_첫장=de(G[0],st),색맞춤전=(before if fixed else None))
+if __name__=="__main__":
+    if len(sys.argv)>2: ITEMS=[x for x in ITEMS if f"{x[1][:3]}-{x[3]}" in sys.argv[2:]]   # 예: D64-2
+    with ProcessPoolExecutor(max_workers=min(4,os.cpu_count() or 1)) as ex: res=list(ex.map(one,ITEMS))
+    for (c,req,name,no,wear),info in res:
+        p=A+c+"/의상/"+wear+"/원본크기/맞춤.json"; M=json.load(open(p,encoding="utf-8")); M["장"][name]=info; json.dump(M,open(p,"w",encoding="utf-8"),ensure_ascii=False,indent=1)
+        print(c,wear,json.dumps(info,ensure_ascii=False),flush=True)
