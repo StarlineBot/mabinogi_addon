@@ -1,5 +1,5 @@
 {
-  "version": "0.78.0",
+  "version": "0.78.1",
   "tests": [
     "tests/test_home_page.py",
     "tests/test_craft_calculator.py",
@@ -475,15 +475,17 @@
         "tests/test_ian_video.py",
         "tests/test_starline_video.py",
         "tests/test_walk_v2.py",
-        "tests/test_affinity_deep.py"
+        "tests/test_affinity_deep.py",
+        "tests/test_joy_1223.py"
       ],
-      "reason": "이안 넥타이 조끼 영상판 한 벌(기본 옷과 같은 장 이름·놓는 자리, qa_frame_check 통과, 예전 시트 PNG는 card.png만) — 시트 걷기 검사·시트 착장 읽기 예시는 길드 정복으로 · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선)"
+      "reason": "이안 넥타이 조끼 영상판 한 벌(기본 옷과 같은 장 이름·놓는 자리, qa_frame_check 통과, 예전 시트 PNG는 card.png만) — 시트 걷기 검사·시트 착장 읽기 예시는 길드 정복으로 · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선) · 기쁨 착장판(12-26)"
     },
     "src/mabinogi_addon/assets/characters/시엘/outfits/hood_coat/anchors.json": {
       "tests": [
-        "tests/test_ciel_video.py"
+        "tests/test_ciel_video.py",
+        "tests/test_joy_1223.py"
       ],
-      "reason": "시엘 흰 후드 코트 영상판 한 벌(기본 옷과 같은 장 이름·놓는 자리, 말하기 몸 20번, qa_frame_check 통과)"
+      "reason": "시엘 흰 후드 코트 영상판 한 벌(기본 옷과 같은 장 이름·놓는 자리, 말하기 몸 20번, qa_frame_check 통과) · 기쁨 착장판(12-26)"
     },
     "src/mabinogi_addon/assets/characters/시엘/outfits/hood_coat/card.png": {
       "tests": [

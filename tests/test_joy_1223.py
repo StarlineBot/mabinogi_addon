@@ -19,6 +19,9 @@ from test_navigation import window  # noqa: F401 — 공용 메인 창 fixture
 
 CHARS = Path(br.__file__).resolve().parents[1] / "assets/characters"
 COUNTS = {"Starline": 30, "다래": 40, "레나": 40, "이안": 40, "시엘": 40, "베르타": 48, "비요른": 36}
+# 기쁨 그림이 있는 착장(기획 12-26) — 여기 든 옷은 반드시 joy. 베르타·비요른 옷은 그림이 들어오면 더한다.
+JOY_OUTFITS = [("다래", "frill_pajama"), ("다래", "white_offshoulder"), ("레나", "lab"), ("레나", "red_dress"),
+               ("이안", "vest_tie"), ("이안", "guild_uniform"), ("시엘", "hood_coat"), ("시엘", "knit_muffler")]
 OUTFITS = [(p.parents[1].name, p.name) for p in sorted(CHARS.glob("*/outfits/*")) if p.is_dir()]
 
 
@@ -41,11 +44,11 @@ def test_joy_frames_once_then_stand_and_never_random(char):
         assert b.state != "joy"
 
 
-@pytest.mark.parametrize("char", COUNTS)
-def test_first_and_last_frames_meet_stand(char):
+@pytest.mark.parametrize("char,outfit", [*((c, "") for c in COUNTS), *JOY_OUTFITS])
+def test_first_and_last_frames_meet_stand(char, outfit):
     """첫·끝 장 = 서기: 그리는 자리에서 발 1·가운데 3 저장 px 안, 키 ±3%."""
     from scripts.qa_frame_check import shape
-    folder = CHARS / char
+    folder = CHARS / char / "outfits" / outfit if outfit else CHARS / char
     anchors = json.loads((folder / "anchors.json").read_text(encoding="utf-8"))
 
     def at(name):
@@ -76,7 +79,34 @@ def test_outfit_without_joy_stands_and_never_borrows_base(app, char, outfit):
         pytest.skip("카드만 있는 옷 — 몸은 기본 그림")
     p = br.profile_for(char, pw.dressed(char, outfit))
     own = (folder / "joy_0.webp").is_file()
+    assert own or (char, outfit) not in JOY_OUTFITS
     assert joy_state(p, pw.load_frames(char, p, outfit)) == ("joy" if own else "stand")
+
+
+@pytest.mark.parametrize("char,outfit", JOY_OUTFITS)
+def test_outfit_plays_its_own_joy_on_clear_screen_and_boss_kill(app, monkeypatch, char, outfit):
+    """완료 화면(CompanionJoy)과 보스 처치(Brain.celebrate) 모두 그 옷 그림 40장을 한 번 → 서 있기."""
+    from mabinogi_addon.character import roster
+    from mabinogi_addon.ui import companion_joy, pet_window as pw
+    who = {roster.folder(c): c for c in (roster.DARE, roster._LENA, roster._IAN, roster.CIEL)}[char]
+    monkeypatch.setattr(companion_joy, "companion", lambda: who)
+    monkeypatch.setattr(config, "load_outfit", lambda *a, **k: outfit)
+    joy = CompanionJoy()
+    joy.load()
+    assert joy.state == "joy" and len(joy._anim[0]) == 40
+    own, base = (image_io.imread(d / "joy_20.webp", cv2.IMREAD_UNCHANGED)
+                 for d in (CHARS / char / "outfits" / outfit, CHARS / char))
+    shown = joy._frames.get("joy_20")
+    assert (shown.width(), shown.height()) == (own.shape[1], own.shape[0])
+    assert own.shape != base.shape or (own != base).any()
+    joy._clock = lambda: joy._from + sum(joy._anim[1]) + .05
+    assert joy.frame().startswith("stand_")
+    b = br.Brain(br.Floor(0, 1600, 900), rng=random.Random(1), profile=br.profile_for(char, pw.dressed(char, outfit)))
+    b.pos, b.state = (800.0, 900.0), "stand"
+    b.tick(0.0, False)
+    b.celebrate(joy.state, 0.0)
+    played = _joy_frames(b, 0.0, 60.0)
+    assert played[0] == "joy_0" and played[-1] == "joy_39" and len(played) == len(set(played))
 
 
 def test_clear_screen_plays_joy_once_then_stands(app, monkeypatch):
