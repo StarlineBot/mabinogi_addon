@@ -106,7 +106,9 @@ def test_outfit_plays_its_own_joy_on_clear_screen_and_boss_kill(app, monkeypatch
     b.tick(0.0, False)
     b.celebrate(joy.state, 0.0)
     played = _joy_frames(b, 0.0, 60.0)
-    assert played[0] == "joy_0" and played[-1] == "joy_39" and len(played) == len(set(played))
+    # 0.1초 표본과 장 길이(0.1초)가 같아 소수 오차로 끝 한 장은 안 잡힐 수 있음(기본 옷도 같음)
+    assert played[0] == "joy_0" and played[-1] in ("joy_38", "joy_39") and len(played) == len(set(played)) >= 38
+    assert b.state != "motion"
 
 
 def test_clear_screen_plays_joy_once_then_stands(app, monkeypatch):
