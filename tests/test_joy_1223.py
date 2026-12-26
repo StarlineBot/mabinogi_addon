@@ -105,10 +105,8 @@ def test_outfit_plays_its_own_joy_on_clear_screen_and_boss_kill(app, monkeypatch
     b.pos, b.state = (800.0, 900.0), "stand"
     b.tick(0.0, False)
     b.celebrate(joy.state, 0.0)
-    played = _joy_frames(b, 0.0, 60.0)
-    # 0.1초 표본과 장 길이(0.1초)가 같아 소수 오차로 끝 한 장은 안 잡힐 수 있음(기본 옷도 같음)
-    assert played[0] == "joy_0" and played[-1] in ("joy_38", "joy_39") and len(played) == len(set(played)) >= 38
-    assert b.state != "motion"
+    played = _joy_frames(b, 0.0, 40.0, step=.03)   # 장 길이(0.1초)보다 촘촘히 — 같은 간격이면 소수 오차로 장을 건너뛰어 셈
+    assert played == list(joy._anim[0]) == [f"joy_{i}" for i in range(40)]
 
 
 def test_clear_screen_plays_joy_once_then_stands(app, monkeypatch):
@@ -152,10 +150,10 @@ def _brain(char="다래"):
     return b
 
 
-def _joy_frames(b, t, until, front=False, boss=False):
+def _joy_frames(b, t, until, front=False, boss=False, step=.1):
     shown = []
     while t < until:
-        t += .1
+        t += step
         b.boss = boss
         assert not [e for e in b.tick(t, front) if e[0] == "say" and e[1] == "joy"]
         name = b.frame(t)
