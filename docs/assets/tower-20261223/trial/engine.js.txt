@@ -39,8 +39,10 @@ function stat(R){const s={};for(const k in BASE)s[k]=ex(BASE[k]+(R.com[k]||0)*BA
  return{...s,HP:Math.round(100+4*s.v+2*s.a),MP:Math.round(30+2*s.i),P:20+s.a,M:10+s.i,pd:s.v+.5*s.a,md:s.i+.5*s.v,spd:s.g+.5*s.l,cr:(s.l+.5*s.g)/(s.l+.5*s.g+60),dg:(s.g+.5*s.l)/(s.g+.5*s.l+150),lk:Math.min(60,s.l)/100}}
 function newRun(meta={}){const R={v:1,f:0,st:{},com:meta.com||{},open:meta.open||[],g0:meta.g0||0,sk:[{k:'fire',g:0},{k:'chain',g:0}],boss:[],rooms:{},revive:0,next:{},pts:0,ph:'room'};
  R.sk.forEach(x=>x.g=R.g0);const s=stat(R);R.hp=s.HP;R.mp=s.MP;roll(R,1);return R}
-function roll(R,a){const m=[];for(let f=a;f<a+10;f++)R.rooms[f]=f==1?'fight':f%10==5?'mid':f%10==0?'boss':wpick(f<4?{camp:20,fight:50,meet:30}:{camp:20,fight:40,strong:20,meet:20});
+// 만남·캠핑은 바로 앞 층과 같으면 다시 뽑음(연달아 나오지 않게). 다시 뽑아 줄어드는 만큼 무게를 올려 평균 횟수는 그대로
+function roll(R,a){for(let f=a;f<a+10;f++){const w=f<4?{camp:22,fight:50,meet:34}:{camp:23,fight:40,strong:20,meet:23},b=R.rooms[f-1];if(b=='camp'||b=='meet')delete w[b];R.rooms[f]=f==1?'fight':f%10==5?'mid':f%10==0?'boss':wpick(w)}
  if(!Object.keys(R.rooms).some(f=>f>=a&&f<a+10&&R.rooms[f]=='camp'))R.rooms[a+8]='camp'}
+const apart=R=>{for(const f in R.rooms)if(+f>R.f&&'camp meet'.includes(R.rooms[f])&&R.rooms[f]==R.rooms[f-1])R.rooms[f]='fight'}; // 앞 판에서 이어 하는 저장
 function enter(R){R.f++;if(!R.rooms[R.f])roll(R,R.f);let r=R.rooms[R.f];if(R.next.strong&&['fight','camp','meet'].includes(r)){r=R.rooms[R.f]='strong';R.reward='rare';R.next.strong=0}
  if(R.f>1){const s=stat(R),big=rnd()<s.lk;const m=Math.round(s.MP*(big?.6:.2));R.mp=Math.min(s.MP,R.mp+m);R.up=big?{m,big}:{m}}else R.up=null;return r}
 const mk=(k,hp,at,o={})=>({k,hp:Math.round(hp),mx:Math.round(hp),at,df:0,md:0,wk:0,vul:0,vt:0,psn:0,pt:0,stun:0,ch:0,...o});

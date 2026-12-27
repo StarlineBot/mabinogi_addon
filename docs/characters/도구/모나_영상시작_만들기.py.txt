@@ -1,0 +1,16 @@
+# (기획 12-27) 모나 영상 시작 그림 — 모나_SD정면.png(1688×2432)에서 Gemini 표시를 지우고 720×1280 순초록에 놓음.
+# 다른 캐릭터 '_여백' 그림과 같은 자리: 머리 위 397·발끝 1101(키 704), 몸 가운데 x 360.
+# 실행: uv run --no-project --with numpy --with opencv-python-headless python -I 이파일.py
+import cv2, numpy as np
+A="/home/user/mabinogi_addon/docs/characters/assets/모나/"
+a=cv2.imdecode(np.fromfile(A+"모나_SD정면.png",np.uint8),1).astype(np.float32)
+g=a[...,1]-np.maximum(a[...,0],a[...,2])            # 초록 넘침: 배경 255, 몸 0 아래
+al=np.clip((200-g)/150,0,1)                          # 200 넘으면 배경, 50 아래면 몸, 사이는 가장자리
+n,l,s,_=cv2.connectedComponentsWithStats((al>.3).astype(np.uint8)); k=1+int(np.argmax(s[1:,4]))
+al*=cv2.dilate((l==k).astype(np.uint8),np.ones((5,5),np.uint8))   # 몸에 안 붙은 것(Gemini 표시) 지움
+c=a.copy(); c[...,1]=np.minimum(c[...,1],np.maximum(c[...,0],c[...,2])+8*(g<8)+0*(g>=8))  # 가장자리에 밴 초록 빼기
+x,y,w,h=s[k,:4]; z=704/h; W,H=round(w*z),704
+p=cv2.resize(c[y:y+h,x:x+w]*al[y:y+h,x:x+w,None],(W,H),interpolation=cv2.INTER_AREA); q=cv2.resize(al[y:y+h,x:x+w],(W,H),interpolation=cv2.INTER_AREA)[...,None]
+o=np.zeros((1280,720,3),np.float32); o[...,1]=255; X=360-W//2; Y=397
+o[Y:Y+H,X:X+W]=p+o[Y:Y+H,X:X+W]*(1-q)
+cv2.imencode(".png",np.clip(o+.5,0,255).astype(np.uint8))[1].tofile(A+"모나_영상시작_정면_여백.png"); print("몸",X,X+W,Y,Y+H)
