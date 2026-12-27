@@ -1,0 +1,39 @@
+import cv2,numpy as np
+O='/tmp/claude-0/s/280668271024/scratchpad/'; R='/home/user/mabinogi_addon/'
+def rd(p): return cv2.imdecode(np.fromfile(p,np.uint8),-1)
+def crop(a):
+    y,x=np.where(a[...,3]>60); return a[y.min():y.max()+1,x.min():x.max()+1]
+m=rd(R+'docs/characters/assets/모나/모나_SD정면.png')[...,:3]; f=m.astype(int)
+al=np.where((f[...,1]>150)&(f[...,1]-np.maximum(f[...,0],f[...,2])>60),0,255).astype(np.uint8); al=cv2.morphologyEx(al,cv2.MORPH_OPEN,np.ones((9,9),np.uint8))
+mo=crop(np.dstack([m,al])); mo=cv2.resize(mo,None,fx=380/mo.shape[0],fy=380/mo.shape[0],interpolation=cv2.INTER_AREA)
+N=["Starline","레나","다래","이안","아리아","시엘","베르타","비요른","모나"]
+# 정수리·턱 (한 배 그림 위에서부터 px) - 격자 그림에서 읽음
+C={"Starline":(94,236),"레나":(0,186),"다래":(68,212),"이안":(18,203),"아리아":(0,205),"시엘":(0,176),"베르타":(56,214),"비요른":(8,183)}
+A={n:(mo if n=="모나" else np.load(O+f'l_{i}.npy')) for i,n in enumerate(N)}
+# 모나 턱: 그림에서 살색 얼굴 맨 아래를 봄
+cv2.imwrite(O+'mo.png',cv2.resize(mo[:230],None,fx=2,fy=2)); print('mona',mo.shape)
+def shrink(a,s,cx,cy,rx,ry,k):
+    p=60; a=cv2.copyMakeBorder(a,p,p,p,p,cv2.BORDER_CONSTANT); a=a.astype(np.float32); a[...,:3]*=a[...,3:]/255
+    h,w=a.shape[:2]; X,Y=np.meshgrid(np.arange(w,dtype=np.float32),np.arange(h,dtype=np.float32)); dx,dy=X-cx-p,Y-cy-p
+    r=np.sqrt((dx/rx)**2+(dy/ry)**2)+1e-6
+    src=np.where(r<s,r/s,np.where(r<k,1+(r-s)*(k-1)/(k-s),r)); q=(src/r).astype(np.float32)
+    o=cv2.remap(a,cx+p+dx*q,cy+p+dy*q,cv2.INTER_CUBIC); al=np.clip(o[...,3:],0,255); o[...,:3]=np.where(al>0,o[...,:3]*255/np.maximum(al,1),0); o[...,3:]=al
+    o=crop(np.clip(o,0,255).astype(np.uint8)); H=a.shape[0]-2*p; return cv2.resize(o,None,fx=H/o.shape[0],fy=H/o.shape[0],interpolation=cv2.INTER_CUBIC)
+B=dict(A)
+B["아리아"]=shrink(A["아리아"],.86,150,115,125,112,1.55)
+B["레나"]=shrink(A["레나"],.90,150,100,108,104,1.5)
+B["이안"]=shrink(A["이안"],.94,118,112,122,106,1.4)
+def row(D):
+    T=[]
+    for n in N:
+        a=D[n]; h,w=a.shape[:2]; c=np.full((610,w+24,3),238,np.uint8); r=c[600-h:600,12:12+w]; l=a[...,3:]/255; r[:]=r*(1-l)+a[...,:3]*l; T.append(c)
+    return np.hstack(T)
+g=row(A); w=max(g.shape[1],row(B).shape[1]); b=row(B)
+pad=lambda x:cv2.copyMakeBorder(x,0,0,0,w-x.shape[1],cv2.BORDER_CONSTANT,value=(238,)*3)
+cv2.imwrite(O+'cmp.png',np.vstack([pad(g),pad(b)]))
+T=[]
+for n in ("아리아","레나","이안"):
+    for D in(A,B):
+        a=D[n]; h,wd=a.shape[:2]; c=np.full((520,wd+20,3),238,np.uint8); r=c[510-h:510,10:10+wd]; l=a[...,3:]/255; r[:]=r*(1-l)+a[...,:3]*l; T.append(c)
+cv2.imwrite(O+'cmp3.png',np.hstack(T))
+for n,(t,c) in C.items(): H=A[n].shape[0]; print(n,'머리',c-t,'등신',round((H-t)/(c-t),2))
