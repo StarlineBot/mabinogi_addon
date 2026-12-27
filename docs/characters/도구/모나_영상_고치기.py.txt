@@ -1,0 +1,66 @@
+# (기획 12-27) 모나 받은 영상 → 앱 빌드가 읽을 결과.mp4 (720×1280·24fps·순초록, 발끝 1101).
+# 공통: 몸에 붙지 않은 조각(떠다니는 반짝이·떨림선) 지움. MO7은 노란 별만 남김.
+# MO3 걷기: 크게 만들어져 키 704로 줄임 + 반복이 가장 잘 이어지는 구간. MO9 끌기: 발끝 1000 + 반복 구간.
+# MO5·MO7: 치마에 잠깐 생기는 흰 리본 지움. MO11·MO12: 똑바로 선 기대기를 0.12 기울임(들어갈 때·나올 때 천천히).
+# MO14: 무릎 아래 살색(치마 안쪽)을 치마 색으로 메우고 발끝 1101로 내림.
+# 실행: uv run --no-project --with numpy --with opencv-python-headless python -I 이파일.py   (30초 안팎)
+import cv2, numpy as np, subprocess, sys
+from concurrent.futures import ProcessPoolExecutor
+A="/home/user/mabinogi_addon/docs/characters/assets/모나/요청/"
+def load(p):
+    c=cv2.VideoCapture(p); F=[]
+    while 1:
+        ok,a=c.read()
+        if not ok: return F
+        F.append(a)
+def key(a,stars=False):
+    f=a.astype(np.float32); b,g,r=f[...,0],f[...,1],f[...,2]; al=np.clip(1-((g-np.maximum(r,b))-25)/70,0,1)
+    n,l,s,_=cv2.connectedComponentsWithStats((al>.5).astype(np.uint8)); k=1+int(np.argmax(s[1:,4])); keep=l==k
+    if stars:
+        y=(r>200)&(g>170)&(b<170)
+        for i in range(1,n):
+            if i!=k and s[i,4]>150 and y[l==i].mean()>.3: keep|=l==i
+    al=al*cv2.dilate(keep.astype(np.uint8),np.ones((3,3),np.uint8)); c=np.dstack([b,np.minimum(g,np.maximum(r,b)+8),r])
+    return c*al[...,None],al
+def warp(c,al,z=1.,foot=None,lean=0.):
+    ys,xs=np.where(al>.5); by=ys.max()+1; Y=0 if foot is None else foot-by*z; X=0 if z==1 else 360-z*(xs.min()+xs.max())/2
+    M=np.float32([[z,-lean*z,X+lean*z*by],[0,z,Y]]); f=lambda q: cv2.warpAffine(cv2.GaussianBlur(q,(0,0),.35/z) if z<1 else q,M,(720,1280),flags=cv2.INTER_LINEAR)
+    return f(c),f(al)
+def bows(c,al):   # 밝은 덩어리마다 평균 색이 흰색이면 리본, 살색이면 손(그대로 둠)
+    q=c[800:890,235:485]; n,l,s,_=cv2.connectedComponentsWithStats((q.min(2)>135).astype(np.uint8)); w=np.zeros(al.shape,np.uint8); d=q[...,2]-q[...,0]
+    w[800:890,235:485]=np.isin(l,[i for i in range(1,n) if 6<=s[i,4]<700 and d[l==i].mean()<13])
+    if not w.any(): return c
+    hand=np.zeros(al.shape,np.uint8); hand[800:890,235:485]=np.isin(l,[i for i in range(1,n) if s[i,4]>=6 and d[l==i].mean()>=13])
+    m=cv2.dilate(w,np.ones((7,7),np.uint8))&(1-cv2.dilate(hand,np.ones((5,5),np.uint8)))
+    return cv2.inpaint(np.clip(c,0,255).astype(np.uint8),m,4,cv2.INPAINT_TELEA).astype(np.float32)
+def under(c,al):
+    Y,X=np.mgrid[:1280,:720]; box=(Y>866)&(Y<946)&(X>262)&(X<458); b,g,r=c[...,0],c[...,1],c[...,2]
+    s=(box&(r>160)&(r-b>40)&(g<198)&(g>118)).astype(np.uint8); n,l,st,_=cv2.connectedComponentsWithStats(s); k=np.isin(l,[i for i in range(1,n) if st[i,4]>90])
+    m=k|((cv2.dilate(k.astype(np.uint8),np.ones((9,9),np.uint8))>0)&box&(r-b>14)&(r>75)&(g<205)&(r>g+12)); c=c.copy(); c[m]=(43,39,42); return c
+def loop(P,lo,hi):   # 이어 붙였을 때 앞뒤 장 차이가 가장 작은 구간
+    s=[cv2.resize(p,(180,320),interpolation=cv2.INTER_AREA).astype(np.float32) for p in P]; best=None
+    for i in range(len(P)-lo):
+        for j in range(i+lo,min(len(P),i+hi+1)):
+            d=np.abs(s[i]-s[j]).mean()+(.5*np.abs(s[i+1]-s[j+1]).mean() if j+1<len(P) else 9)
+            if best is None or d<best[0]: best=(d,i,j)
+    return best
+ss=lambda t: float(np.clip(t,0,1)**2*(3-2*np.clip(t,0,1)))
+def one(n):
+    cv2.setNumThreads(1); F=load(A+n+"/받은원본.mp4"); k=n.split("_")[0]; P=[]; note=""
+    if k=="MO3": z=704/np.median([np.ptp(np.where(key(f)[1]>.5)[0])+1 for f in F[::8]])
+    for i,f in enumerate(F):
+        c,al=key(f,k=="MO7")
+        if k in("MO5","MO7"): c=bows(c,al)
+        if k=="MO14": c=under(c,al); c,al=warp(c,al,foot=1101)
+        if k=="MO3": c,al=warp(c,al,z,1101)
+        if k=="MO9": M=np.float32([[1,0,0],[0,1,-85]]); c,al=[cv2.warpAffine(q,M,(720,1280)) for q in (c,al)]
+        if k=="MO11": c,al=warp(c,al,lean=.12*ss((i-6)/26))
+        if k=="MO12": c,al=warp(c,al,lean=.12*(1-ss((i-20)/26)))
+        o=np.zeros((1280,720,3),np.float32); o[...,1]=255; P.append(np.clip(c+o*(1-al[...,None])+.5,0,255).astype(np.uint8))
+    if k in("MO3","MO9"): d,i,j=loop(P[:-1],*((24,70) if k=="MO3" else (40,94))); P=P[i:j]; note=f"반복 구간 {i}~{j-1}({j-i}장) 차이 {d:.2f}"
+    p=subprocess.Popen(["ffmpeg","-y","-v","error","-f","rawvideo","-pix_fmt","bgr24","-s","720x1280","-r","24","-i","-","-c:v","libx264","-crf","10","-threads","1","-pix_fmt","yuv420p",A+n+"/결과.mp4"],stdin=subprocess.PIPE)
+    p.stdin.write(b"".join(q.tobytes() for q in P)); p.stdin.close(); assert p.wait()==0; return f"{n} {len(P)}장 {note}"
+N=["MO1_서있기","MO3_걷기","MO4_말하기1","MO5_말하기2","MO6_말하기3","MO7_딱콩","MO8_쓰다듬기","MO9_끌기","MO11_기대기","MO12_떠나기","MO14_게임하기","MO16_허리손","MO17_기지개1","MO18_기지개2","MO20_기쁨"]
+if __name__=="__main__":
+    with ProcessPoolExecutor(4) as e:
+        for t in e.map(one,[n for n in N if len(sys.argv)<2 or n.split("_")[0] in sys.argv[1:]]): print(t,flush=True)

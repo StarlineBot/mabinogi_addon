@@ -1,0 +1,6 @@
+# (기획 12-27) MO10 착지 다시 — 머리카락이 화면 끝에서 잘려, 시작·끝 그림 인물을 80%로 줄여 여백을 넓힘(발끝 1101 그대로). 앱 빌드 때 1/0.8배로 되돌림.
+import cv2, numpy as np
+A="/home/user/mabinogi_addon/docs/characters/assets/모나/모나_영상시작_"
+for a,b in (("정면_여백","정면_여백넓게"),("매달림","매달림_여백넓게")):
+    p=cv2.imdecode(np.fromfile(A+a+".png",np.uint8),1); o=cv2.warpAffine(cv2.GaussianBlur(p,(0,0),.4),np.float32([[.8,0,72],[0,.8,1101*.2]]),(720,1280),flags=cv2.INTER_LINEAR,borderValue=(0,255,0))
+    cv2.imencode(".png",o)[1].tofile(A+b+".png")

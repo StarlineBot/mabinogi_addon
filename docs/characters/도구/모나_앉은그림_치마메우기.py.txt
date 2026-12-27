@@ -1,0 +1,14 @@
+# (기획 12-27) 모나 G4 쪼그려 앉아 게임 2판 — 무릎 아래 다리 옆·사이로 보이던 살색(치마 안쪽)을 치마 색으로 메우고,
+# 서 있기와 같은 축척(720/1530)·발끝 1101로 내려 모나_영상시작_앉아게임.png 를 만듦.
+# 실행: uv run --no-project --with numpy --with opencv-python-headless python -I 이파일.py
+import cv2, numpy as np
+A="/home/user/mabinogi_addon/docs/characters/assets/모나/"
+a=cv2.imdecode(np.fromfile(A+"요청/G4_앉아게임/받은원본_2판.png",np.uint8),1); i=a.astype(np.int32); b,g,r=i[...,0],i[...,1],i[...,2]
+Y,X=np.mgrid[:a.shape[0],:a.shape[1]]; box=(Y>1840)&(Y<2010)&(X>560)&(X<970)
+shade=box&(r>170)&(r-b>45)&(g<200)&(g>130)                        # 그늘진 살색 네 조각(무릎·양말 밴드의 밝은 살색은 아님)
+n,l,s,_=cv2.connectedComponentsWithStats(shade.astype(np.uint8)); keep=np.isin(l,[k for k in range(1,n) if s[k,4]>800])
+near=cv2.dilate(keep.astype(np.uint8),np.ones((17,17),np.uint8))>0; m=keep|(near&box&(r-b>14)&(r>75)&(g<205)&(r>g+12))
+cl=np.median(a[(Y>1840)&(Y<1960)&(X>420)&(X<560)&(i.max(2)<90)],0); o=a.copy(); w=cv2.GaussianBlur(m.astype(np.float32),(5,5),0)[...,None]; w=np.maximum(w,m[...,None])
+o=np.clip(o*(1-w)+cl*w+.5,0,255).astype(np.uint8); cv2.imencode(".png",o)[1].tofile(A+"요청/G4_앉아게임/고친원본.png"); print("메운 px",int(m.sum()),"치마색",cl[::-1])
+src=open("/home/user/mabinogi_addon/docs/characters/도구/모나_자세그림_맞추기.py.txt",encoding="utf-8").read().split('S=720/1530')[0]; exec(src)
+put("요청/G4_앉아게임/고친원본.png","모나_영상시작_앉아게임.png",720/1530)
