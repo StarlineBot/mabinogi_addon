@@ -20,6 +20,7 @@ NAMES = {
     "behind": "뒷짐 까딱", "wave": "손 흔들기", "hum": "콧노래 빙글", "sidesit": "옆으로 앉아 쉬기", "cross": "다리 꼬기",
     "cross2": "다리 꼬기 2", "think": "생각 잠김", "neck": "목 풀기", "ahem": "헛기침",
     "whisper": "알에게 속삭이기", "lullaby": "자장가", "knit": "뜨개질", "babywave": "새끼 용에게 손 흔들기",
+    "hips": "허리 손", "caught": "들킨 기지개", "snack": "과자 먹기",
     "handwarm": "손난로 몰래", "holdsneeze": "재채기 참기", "breath": "입김 움츠리기", "eggpet": "앉아서 알 쓰다듬기",
     "walk": "걷기", "surprise": "깜짝 놀람", "pet": "쓰다듬기", "talk": "말하기", "talk_happy": "기쁘게 말하기", "talk_think": "생각하며 말하기",
     "alert": "알림 말하기", "joy": "기뻐하기", "drag": "끌기", "fall": "떨어지기 착지",
@@ -27,7 +28,7 @@ NAMES = {
     "sleep": "엎드려 자기·깨기", "getup": "일어나기(시트)",
     "teleport": "순간이동", "babydash": "새끼 용 빠르게 날기", "fly": "용 변신", "egg_spin": "알 팽이",
 }
-BY_FOLDER = {("비요른", "watch"): "경계 살피기", ("레나", "tidy"): "옷 정돈 확인"}
+BY_FOLDER = {("비요른", "watch"): "경계 살피기", ("레나", "tidy"): "옷 정돈 확인", ("모나", "surprise"): "딱콩"}
 MOTION_NAMES = {   # 호감도 모션 key → 이름
     "motion_sheep_doll": "양 인형 안기", "motion_bubbles": "비눗방울", "motion_flame_shot": "손가락 불꽃",
     "motion_hat_magic": "모자 마술", "motion_grimoire": "마법서", "motion_float_sit": "공중 앉기", "motion_tidy": "정리하기",

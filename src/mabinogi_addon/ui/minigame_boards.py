@@ -9,7 +9,7 @@ from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import QWidget
 
 from .. import paths
-from ..minigame import fence, number_fill, seats
+from ..minigame import fence, light, number_fill, seats
 
 MINT, SOFT, RED = "#00c8a0", "#8fdccc", "#ff7b72"
 ZONE = "#21403c"
@@ -32,7 +32,7 @@ class Look:
 @lru_cache(maxsize=1)
 def _faces() -> dict:
     folder = paths.resource_dir() / "minigame"
-    return {name: QPixmap(str(folder / f"{name}.png")) for name in seats.NAMES}
+    return {name: QPixmap(str(folder / f"{name}.png")) for name in light.ITEMS}   # 자리 찾기 여덟 + 짝 맞추기만 나오는 모나
 
 
 def face(name: str) -> QPixmap:

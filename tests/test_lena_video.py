@@ -378,7 +378,7 @@ def test_draw_scale_x_changes_width_only():
     from types import SimpleNamespace
 
     from mabinogi_addon.ui import pet_window as pw
-    me = SimpleNamespace(_k=lambda: 0.5, _ww=400.0, _wh=500.0, _foot=10.0)
+    me = SimpleNamespace(_k=lambda: 0.5, _dx=0.0, _ww=400.0, _wh=500.0, _foot=10.0)
     base = pw.PetWindow._frame_rect(me, None, (300, 400, "6,-4"), 1.0, 1.0)
     thin = pw.PetWindow._frame_rect(me, None, (300, 400, "6,-4"), 1.0, 0.96)
     assert (thin.top(), thin.bottom(), thin.height()) == (base.top(), base.bottom(), base.height())

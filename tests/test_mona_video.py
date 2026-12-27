@@ -1,0 +1,298 @@
+"""모나 공개(기획 12-27 — scripts/build_mona_video 결과를 앱 폴더 assets/characters/모나/에)."""
+from __future__ import annotations
+
+import json
+import os
+import random
+import re
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+import cv2
+import numpy as np
+import pytest
+from PySide6.QtCore import QPointF
+from PySide6.QtGui import QImage, QPixmap
+from PySide6.QtWidgets import QApplication
+
+from mabinogi_addon import paths
+from mabinogi_addon.character import affinity as aff
+from mabinogi_addon.character import brain as br
+from mabinogi_addon.character import lines as ln
+from mabinogi_addon.character import memories, outfits, quests, roster, stickers
+from mabinogi_addon.image_io import imread
+from mabinogi_addon.ui import pet_window as pw
+from scripts import build_mona_video as mv
+
+OUT = mv.OUT
+META = json.loads((OUT / "frames.json").read_text(encoding="utf-8"))
+ANCHORS = {n: tuple(v) for n, v in json.loads((OUT / "anchors.json").read_text(encoding="utf-8")).items()}
+RIGHT, FLOOR = 1600, 700
+
+
+@pytest.fixture(scope="module")
+def app():
+    return QApplication.instance() or QApplication([])
+
+
+@pytest.fixture(scope="module")
+def frames(app):
+    return pw.load_frames("모나", br.MONA)
+
+
+def image(name):
+    return imread(OUT / f"{name}.webp", cv2.IMREAD_UNCHANGED)
+
+
+def span(name):
+    """발 기준(아래 +) 그림 맨 위·맨 아래 줄."""
+    im = image(name)
+    rows = np.flatnonzero((im[..., 3] > 128).sum(1) >= 3)
+    base = ANCHORS[name][1] - im.shape[0]
+    return rows[0] + base, rows[-1] + base
+
+
+# ---- 그림 ----------------------------------------------------------------------------------------
+def test_every_frame_is_there_and_used():
+    files = {p.stem for p in OUT.glob("*.webp")}
+    want = {f"{p}_{i}" for p, (_f, ids) in mv.CLIPS.items() for i in ids}
+    want |= {f"talk_{x}_{k}_0" for x in "abc" for k in ("base", "blink", "m1", "m2", "mid", "emph", "emph2", "end1", "end2")}
+    assert files == want == set(ANCHORS)
+    used = {n for names, times, _loop in br.MONA.anims.values() for n in names}
+    assert used <= files
+    assert files - used <= {f"lean_{i}" for i in range(0, 96, 2)}
+    for names, times, _loop in br.MONA.anims.values():
+        assert len(names) == len(times)
+
+
+def test_loops_and_joins_within_limit():
+    assert set(META["loopJoin"]) == {*mv.LOOPS, *mv.JOINS}
+    for label, (join, near) in META["loopJoin"].items():
+        assert 0 < join <= mv.JOIN_LIMIT * near, label
+
+
+def test_odd_cycles_keep_an_even_pace():
+    """한 바퀴가 홀수 장(걷기 29·떨며 참기 11)이면 두 바퀴를 2장 간격으로 — 어디서도 같은 장이 이어지거나 건너뛰지 않음."""
+    for state, start, n in (("walk", 0, 29), ("pet_loop", 44, 11)):
+        ids = [int(x.rsplit("_", 1)[1]) - start for x in br.MONA.anims[state][0]]
+        assert sorted(ids) == list(range(n))
+        assert all((b - a) % n == 2 for a, b in zip(ids, ids[1:] + ids[:1])), ids
+
+
+def test_same_ruler_as_dare_and_feet_on_floor():
+    top, bottom = span("stand_0")
+    assert abs(bottom - top + 1 - 380) <= 4 and META["standH"] == br.MONA_STAND_H
+    names = [f"{p}_{i}" for p in ("stand", "walk", "surprise", "pet", "crouch", "game", "rise", "lean", "leave", "hips", "stretch",
+                                  "caught", "snack") for i in mv.CLIPS[p][1]]
+    names += [f"talk_{x}_{k}_0" for x in "abc" for k in ("base", "m1", "m2", "mid", "emph", "emph2", "end1", "end2")]
+    off = {n: v for n in names if abs(v := span(n)[1]) > 5}   # 떠나기 28~36장은 뒤꿈치로 밀며 5 저장 px(화면 약 2px)
+    assert not off, off
+
+
+def test_walk_speed_matches_the_planted_foot():
+    assert br.MONA_WALK_SPEED == pytest.approx(br.STARLINE_WALK_SPEED * META["walk01"] / 19.2, abs=.1)
+
+
+def test_grabbing_does_not_lift_the_head_and_release_keeps_it(frames):
+    """끌기 그림은 영상에서 떠 있지만 정수리를 서 있기 높이에 맞춤. 떨어지는 장은 양갈래가 솟아 있어 정수리 줄(headTop)을 따로 앎."""
+    assert abs(span("drag_40")[0] - span("stand_0")[0]) <= 12
+    w = pw.PetWindow(br.Brain(br.Floor(0, RIGHT, FLOOR), profile=br.MONA), frames, "#E8478F")
+    assert w._tops["fall_14"] == pytest.approx(META["headTop"]["fall_14"]) and META["headTop"]["fall_14"] > 80
+    w.close()
+
+
+def test_mouths_move_in_all_three_talks():
+    """말하기 세 벌: 다문 몸에 입만 합성 — 입 칸만 바뀌고(손·머리 그대로) 실제로 움직임."""
+    for x in "abc":
+        base = image(f"talk_{x}_base_0").astype(int)
+        for k in ("m1", "m2"):
+            moved = np.abs(image(f"talk_{x}_{k}_0").astype(int) - base).max(2) > 40
+            ys, xs = np.nonzero(moved)
+            assert moved.sum() >= (20 if k == "m1" else 150), (x, k, moved.sum())
+            assert np.ptp(xs) <= 60 and np.ptp(ys) <= 45, (x, k)
+
+
+def test_skirt_stays_filled_when_sitting():
+    """쪼그려 앉아 있는 동안(MO13 50장부터·MO14·MO15 8장까지) 두 종아리 사이는 어두운 치마 천으로 메워져 있음(영상을 메운 자리가
+    줄인 그림에서도 안 샘) — 장마다 가운데 줄에 살색도 빈칸도 없음."""
+    def shin_gap(name):
+        im = image(name)
+        cx = round(im.shape[1] / 2 - ANCHORS[name][0])
+        foot = im.shape[0] - ANCHORS[name][1]
+        patch = im[foot - 50:foot - 30, cx - 3:cx + 4]
+        b, g, r = (patch[..., c].astype(int) for c in range(3))
+        return int(((patch[..., 3] < 200) | ((r > 150) & (g > 100))).sum())
+    sit = [("crouch", i) for i in range(50, 96, 2)] + [("game", i) for i in range(4, 90, 2)] + [("rise", i) for i in range(0, 10, 2)]
+    bad = {n: v for p, i in sit if (v := shin_gap(n := f"{p}_{i}")) > 0}
+    assert not bad, bad
+
+
+# ---- 구석 두 자세 --------------------------------------------------------------------------------
+def to_corner(seed, x, corner=None, until=("sit_loop",)):
+    b = br.Brain(br.Floor(0, RIGHT, FLOOR), corner=corner, rng=random.Random(seed), profile=br.MONA, lean_half=70.0)
+    b.pos = (x, FLOOR)
+    t, seen = 0.0, []
+    while t < 40 and b.state not in until:
+        b.tick(t, True)
+        seen.append((b.state, b.frame(t), b.flipped(), b.pos[0]))
+        t += .05
+    return b, t, seen
+
+
+@pytest.mark.parametrize("x", [300, 1300])
+def test_both_corner_poses_come_and_lean_touches_the_edge(x):
+    left, kinds = x < RIGHT / 2, set()
+    for seed in range(24):
+        b, t, seen = to_corner(seed, x)
+        lean = b.frame(t).startswith("lean")
+        kinds.add(lean)
+        assert b.pos[0] == ((70 if left else RIGHT - 70) if lean else (150 if left else RIGHT - 150))
+        assert b.flipped() == (lean and left)
+        assert {f.split("_")[0] for s, f, _fl, _p in seen if s == "crouch"} == ({"lean"} if lean else {"crouch"})
+        for k in range(200):   # 게임에서 나감 → 같은 자세에서 일어나 서기로
+            b.tick(t := t + .05, False)
+            if b.state == "rise":
+                assert b.frame(t).startswith("leave" if lean else "rise") and b.flipped() == (lean and left)
+            if b.state not in ("sit_loop", "rise"):
+                break
+        assert b.state == "stand" and not b.flipped()
+    assert kinds == {True, False}
+
+
+def test_dragged_corner_is_always_the_game():
+    for seed in range(24):
+        b, t, _seen = to_corner(seed, 300, corner=(500.0, 200.0))
+        assert b.frame(t).startswith("game") and b.pos == (500.0, FLOOR) and not b.flipped()
+
+
+def test_pose_does_not_switch_while_getting_up():
+    for seed in range(24):
+        b, t, _seen = to_corner(seed, 1300)
+        kind = b.frame(t).split("_")[0]
+        while b.state != "rise":
+            b.tick(t := t + .05, False)
+        while b.state == "rise":   # 일어나는 중 다시 게임으로
+            assert b.frame(t).startswith("leave" if kind == "lean" else "rise")
+            b.tick(t := t + .05, True)
+
+
+@pytest.mark.parametrize("x", [300, 1300])
+def test_leaning_figure_touches_the_screen_edge_and_window_stays_inside(frames, x):
+    """그림이 화면 끝에 닿고 잘리지 않음(왼쪽 끝은 뒤집힘), 창·말풍선은 화면 안. 클릭 판정도 뒤집힌 그림을 따라감."""
+    clock = [0.0]
+    for seed in range(24):
+        b = br.Brain(br.Floor(0, RIGHT, FLOOR), rng=random.Random(seed), profile=br.MONA)
+        b.pos = (x, FLOOR)
+        clock[0] = 0.0
+        w = pw.PetWindow(b, frames, "#E8478F", game_front=lambda: True, clock=lambda: clock[0], outline="#2A1830")
+        assert b.lean_half == pytest.approx(META["leanRight"] * w._k())
+        while clock[0] < 40 and b.state != "sit_loop":
+            w.step()
+            clock[0] += .05
+        for _ in range(40):
+            w.step()
+            clock[0] += .05
+        name = b.frame(clock[0])
+        if not name.startswith("lean"):
+            assert w._dx == pytest.approx(b.pos[0] - b.floor.clamp_x(b.pos[0], w._ww / 2))
+            w.close()
+            continue
+        w.say("구경 중이야. 너 하는 거 웃겨~", clock[0])
+        shot = QImage(w.size(), QImage.Format.Format_ARGB32_Premultiplied)
+        shot.fill(0)
+        clock[0] += .6
+        w.step()
+        w.render(shot)
+        assert 0 <= w.x() and w.x() + w.width() <= RIGHT
+        a = np.frombuffer(shot.constBits(), np.uint8).reshape(shot.height(), shot.bytesPerLine() // 4, 4)[..., 3]
+        body = np.flatnonzero((a[-150:] > 128).any(0)) + w.x()
+        edge = body[0] if x < RIGHT / 2 else RIGHT - 1 - body[-1]
+        assert 0 <= edge <= 3, edge
+        assert w._bubble_rect.left() >= 0 and w._bubble_rect.right() <= w.width()
+        face = QPointF(b.pos[0] - w.x(), w._sprite.top() + 60)
+        assert w._on_figure(face)
+        w.close()
+        return
+    raise AssertionError("기대기가 안 나옴")
+
+
+# ---- 대사·목소리·모션 ----------------------------------------------------------------------------
+def test_lines_alerts_and_voice_pack():
+    from mabinogi_addon.ui import notifier
+    text = (OUT / "lines.json").read_text(encoding="utf-8")
+    raw, data = json.loads(text), ln.parse(text)
+    assert text == (paths.resource_dir().parents[2] / "docs/characters/assets/모나/lines.json").read_text(encoding="utf-8")
+    assert data.character == "모나" and sum(map(len, data.lines.values())) == sum(map(len, raw["lines"].values())) == 84
+    assert "click_sleep" not in data.lines
+    sounds = {p.name for p in (paths.resource_dir() / "sounds" / "발랄한 여성").glob("*.mp3")}
+    assert len(sounds) == 14 and set(data.alerts) == sounds
+    assert "발랄한 여성" in notifier.list_voice_packs() and roster.by_pack("발랄한 여성") is roster.MONA
+    assert {key for _frame, key in br.MONA.idle_say.values()} == {"hips", "stretch", "caught", "snack"} <= set(data.lines)
+
+
+def test_idle_motions_and_when_they_speak():
+    assert {br.MONA.idle_extra, *br.MONA.idle_variants} == {"hips", "stretch", "caught", "snack"}
+    at = {s: br.MONA.anims[s][0][i] for s, (i, _k) in br.MONA.idle_say.items()}
+    assert at == {"hips": "hips_18", "stretch": "stretch_66", "caught": "caught_52", "snack": "snack_48"}
+    for s in at:
+        assert s in br.STANDING and br.MONA.next_map[s] == "stand" and br.MONA.anims[s][2] is False
+
+
+def test_three_talk_sets_are_random_and_no_sleep():
+    seen = set()
+    for seed in range(40):
+        b = br.Brain(br.Floor(0, RIGHT, FLOOR), rng=random.Random(seed), profile=br.MONA)
+        b.tick(0.0, False)
+        assert b.talk(.1, 12)
+        seen.add(re.match(r"talk_(\w)_", b.frame(.4)).group(1))
+    assert seen == set("abc")
+    assert br.MONA.doze_state is None and not {"sleep_down", "sit_doze", "sit_drowsy"} & set(br.MONA.anims)
+    assert br.MONA.anims["surprise"][0][0] == "surprise_0" and not br.MONA.pet_shake
+
+
+# ---- 등록·호감도 ---------------------------------------------------------------------------------
+def test_roster_card_and_empty_menus(app):
+    from mabinogi_addon.ui import character_tab as ct
+    mona = roster.MONA
+    assert [c.name for c in roster.ROSTER][7:9] == ["비요른", "모나"] and mona in roster.playable()
+    assert (mona.key, mona.pack, mona.color, mona.outline) == ("모나", "발랄한 여성", "#E8478F", "#2A1830")
+    art, frame = (QPixmap(str(OUT / f)) for f in ("card.png", "frame.png"))
+    assert (art.width(), art.height(), frame.width(), frame.height()) == (438, 547, 487, 603)
+    pixmap, rect = ct.card_frame(mona)
+    assert rect.x() == -9.6 and abs(pixmap.width() / 2 - rect.width()) <= 1
+    assert [o.level for o in outfits.of("모나")] in ([], [0]) and stickers.names(mona) == ()
+    assert "모나" not in quests.QUESTS
+
+
+def test_affinity_only_piles_up_and_stops_quietly_at_300():
+    a = aff.Affinity.load({}, key="모나")
+    for day in range(60):
+        a._roll(f"day-{day}")
+        a._add(10)
+        assert quests.state(a, "모나") is None and a.stage == 0
+    assert aff.stages_for("모나") == (0, 300)
+    assert a.value == 299 and a.at_ceiling()   # 퀘스트 없는 구간은 비요른 규칙대로 그 앞에서 멈춤
+    assert memories.__name__ and all(quests.of("모나", s) is None for s in (50, 100, 150, 200, 300))
+
+
+def test_minigame_says_and_cookie(app):
+    from mabinogi_addon.minigame import seats
+    from mabinogi_addon.minigame.light import ITEMS
+    from mabinogi_addon.minigame.requests import SAYS
+    say = SAYS["모나"]
+    doc = (paths.resource_dir().parents[2] / "docs/characters/모나_대사.md").read_text(encoding="utf-8")
+    for text in (*say.ask.values(), say.later, say.thanks, say.closed):
+        assert text in doc, text
+    assert ITEMS["모나"] == "과자" and "모나" not in seats.NAMES
+    folder = paths.resource_dir() / "minigame" / "light"
+    assert QPixmap(str(folder.parent / "모나.png")).width() == 160   # 짝 맞추기 카드 얼굴
+    assert QPixmap(str(folder / "모나.png")).size() == QPixmap(str(folder / "다래.png")).size()
+
+
+def test_every_companion_card_can_be_drawn(app):
+    """짝 맞추기 — 아홉 명 누구의 카드든 앞면(얼굴·색)을 그릴 수 있음, 견본도 나옴."""
+    from mabinogi_addon.minigame.light import ITEMS
+    from mabinogi_addon.ui import minigame_boards, minigame_light
+    for name in ITEMS:
+        assert minigame_boards.face(name).width() == 160 and minigame_boards.ring_color(name).startswith("#")
+    assert not minigame_light.preview_pixmap("pairs", 300, 1.0).isNull()

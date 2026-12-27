@@ -18,7 +18,7 @@ from mabinogi_addon.ui.companion_joy import CompanionJoy, joy_state
 from test_navigation import window  # noqa: F401 — 공용 메인 창 fixture
 
 CHARS = Path(br.__file__).resolve().parents[1] / "assets/characters"
-COUNTS = {"Starline": 30, "다래": 40, "레나": 40, "이안": 40, "시엘": 40, "베르타": 48, "비요른": 36}
+COUNTS = {"Starline": 30, "다래": 40, "레나": 40, "이안": 40, "시엘": 40, "베르타": 48, "비요른": 36, "모나": 48}
 # 기쁨 그림이 있는 착장(기획 12-26) — 여기 든 옷은 반드시 joy. 베르타·비요른 옷은 그림이 들어오면 더한다.
 JOY_OUTFITS = [("다래", "frill_pajama"), ("다래", "white_offshoulder"), ("레나", "lab"), ("레나", "red_dress"),
                ("이안", "vest_tie"), ("이안", "guild_uniform"), ("시엘", "hood_coat"), ("시엘", "knit_muffler")]

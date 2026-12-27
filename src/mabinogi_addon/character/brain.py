@@ -164,7 +164,7 @@ ANIMS.update(_talk_anims(DARE_TALK))
 SITTING = ("crouch", "sit_drowsy", "sit_doze", "sit_half", "sit_notice") + SLEEPING
 STANDING = ("stand", "walk", "hairstroke", "watch", "flame", "laugh", "chin", "rampage", "tidy", "tidy2", "think", "neck", "ahem", "stretch", "nod", "fidget", "candy", "spell", "memo", "papers", "yawn", "behind", "wave", "hum", "magic", "sneeze", "motion",
             "lookup", "bird", "cross", "cross2",
-            "whisper", "lullaby", "knit", "babywave", "handwarm", "holdsneeze", "breath", "rift")   # 서서 대기 동작(아리아 머리 쓰다듬기·이안 시계 보기)도 서 있는 것
+            "whisper", "lullaby", "knit", "babywave", "handwarm", "holdsneeze", "breath", "rift", "hips", "caught", "snack")   # 서서 대기 동작(아리아 머리 쓰다듬기·이안 시계 보기)도 서 있는 것
 # 그 동작 동안만 펫 창을 키우는 동작(Starline 차원 균열 — 기획 12-11 S4, 균열이 키의 약 1.7배·발 밑 55px): 평소 창 크기·클릭 자리는
 # 그대로(ui/pet_window._big_size, scripts/frame_below가 below에서 뺌)
 BIG_STATES = ("rift",)
@@ -219,6 +219,7 @@ class Profile:
     teleport: tuple[str, str] | None = None   # 순간이동(효과 색 assets/effects/teleport/<색>, 공중 등장 'float' 둥실·'fall' 떨어짐)
     # 호감도 구간 뒤에만 섞이는 대기 동작(베르타 R20~R23 — 기획 12-11): (상태, 그 구간) — Brain.stage(그 구간 퀘스트를 깸)가 닿아야 고름
     stage_idle: tuple[tuple[str, int], ...] = ()
+    edge_lean: bool = False               # 구석 두 번째 자세가 화면 끝에 등을 기대는 것(모나) — 끝에 붙어 서고 왼쪽 끝에서는 뒤집음
     lying_click_up: bool = False          # 엎드려 자는 중 클릭 = 엎드려 깨기(sleep_up) — 다래 영상판(사용자 12-10), 시트판은 깨기
     scale: float = 1.0                    # 그리기 배율(사용자 11-24 B안 — 얼굴 크기 맞춤: Starline 1.15·레나 0.95). 그림 파일은 그대로
 
@@ -817,12 +818,63 @@ BJORN = Profile(BJORN_ANIMS,
                 scale=BJORN_V_SCALE, warm_anims=BJORN_PET_WARM, warm_idle=BJORN_WARM_IDLE)
 
 
+# 모나 영상판(기획 12-27 공개 — scripts/build_mona_video, 12fps B초): 서 있기 그림 키 380(다래 408과 같은 자). 졸기·잠 없음,
+# 말하기 세 벌, 구석 두 자세 — 게임하기(기본) / 화면 끝에 기대기('2' 짝, edge_lean).
+MONA_STAND_H = 392   # 서 있기 상자(그림 380 + 여백)
+MONA_V_SCALE = round(STARLINE_SCALE * MONA_STAND_H / 524, 4)
+MONA_WALK_SPEED = round(STARLINE_WALK_SPEED * 14.3 / 19.2, 1)
+
+
+def _laps(start: int, end: int) -> tuple[int, ...]:
+    """홀수 장짜리 한 바퀴를 2장 간격으로 두 바퀴(24fps 원본을 12fps로 — 이음에서도 간격이 같음)."""
+    return (*range(start, end + 1, 2), *range(start + 1, end + 1, 2))
+
+
+MONA_ANIMS = {
+    "stand": (*_b("stand", range(0, 96, 2)), True),       # MO1 살랑살랑
+    "walk": (*_b("walk", _laps(0, 28)), True),            # MO3 오른쪽 보는 제자리 걸음(한 주기 29장)
+    "surprise": (*_b("surprise", range(0, 96, 2)), False),   # MO7 딱콩 — 서서 클릭
+    "pet_in": (*_b("pet", range(0, 44, 2)), False),       # MO8 이 악물기 → 참기 → 머리 정리·발 구르기(떨림은 그림에 있음)
+    "pet_loop": (*_b("pet", _laps(44, 54)), True),
+    "pet_out": (*_b("pet", range(56, 96, 2)), False),
+    "alert": (("talk_c_emph_0",), (1.5,), False),         # 알아챔 = 말하기 셋째(검지) 한 장(사용자 12-16 '말하기 그림 돌려 쓰기')
+    "drag": (*_b("drag", range(0, 85, 2)), True),         # MO9 바둥바둥
+    "fall": (("fall_14",), (1.0,), True),                 # MO10 — 양갈래가 위로 솟은 장
+    "land": (*_b("land", range(18, 90, 2)), False),       # 비틀 → 버티고 양갈래 휙
+    "crouch": (*_b("crouch", range(0, 96, 2)), False),    # MO13 사탕 물고 쪼그려 앉아 게임기 꺼내기
+    "sit_loop": (*_b("game", range(4, 90, 2)), True),     # MO14 게임하기
+    "sit_notice": (("game_4",), (1.2,), False),           # 그때 장 그대로(notice_holds)
+    "rise": (*_b("rise", range(0, 96, 2)), False),        # MO15
+    "crouch2": (*_b("lean", range(0, 70, 2)), False),     # MO11 화면 끝에 기대기
+    "sit_loop2": (*_b("lean", _r2(70, 94)), True),
+    "sit_notice2": (("lean_70",), (1.2,), False),
+    "rise2": (*_b("leave", range(0, 96, 2)), False),      # MO12
+    "hips": (*_b("hips", range(0, 96, 2)), False),        # MO16 허리 손
+    "stretch": (*_b("stretch", range(0, 96, 2)), False),  # MO17 시원한 기지개
+    "caught": (*_b("caught", range(0, 96, 2)), False),    # MO18 들킨 기지개
+    "snack": (*_b("snack", range(0, 96, 2)), False),      # MO19 과자
+    "joy": (*_b("joy", range(0, 96, 2)), False),          # MO20 기쁨
+}
+MONA_TALK = tuple({**talk_set(f"talk_{x}_"), "end1": f"talk_{x}_end1_0", "end2": f"talk_{x}_end2_0"} for x in "abc")
+MONA_ANIMS.update(_talk_anims(MONA_TALK))
+MONA = Profile(MONA_ANIMS,
+               {"surprise": "stand", "alert": "stand", "land": "stand", "pet_in": "pet_loop", "pet_out": "stand",
+                "crouch": "sit_loop", "sit_notice": "sit_loop", "rise": "stand", "talk_end": "stand", "hips": "stand",
+                "stretch": "stand", "caught": "stand", "snack": "stand", "joy": "stand"},
+               ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="hips", idle_variants=("stretch", "caught", "snack"),
+               # 말풍선 때(원본 장 / 2): 허리 손 18·팔 내리고 쳐다봄 66·손가락질 52·오물오물 48
+               idle_say={"hips": (9, "hips"), "stretch": (33, "stretch"), "caught": (26, "caught"), "snack": (24, "snack")},
+               idle_laps=(1, 1), walk_speed=MONA_WALK_SPEED, talk_sets=MONA_TALK, notice_holds=True,
+               scale=MONA_V_SCALE, edge_lean=True)
+
+
 def stage_profile(folder: str, variant: str, profile: Profile) -> Profile:
     """호감도 단계 세트가 동작 표를 바꾸면(egg_stages.variant — 베르타 ♥300 'hatched') 그 프로필, 아니면 그대로."""
     return STAGE_PROFILES.get((folder, variant), profile) if variant else profile
 
 
-PROFILES = {"다래": DARE, "아리아": ARIA, "이안": IAN, "레나": LENA, "Starline": STARLINE, "시엘": CIEL, "베르타": BERTA, "비요른": BJORN}
+PROFILES = {"다래": DARE, "아리아": ARIA, "이안": IAN, "레나": LENA, "Starline": STARLINE, "시엘": CIEL, "베르타": BERTA, "비요른": BJORN,
+            "모나": MONA}
 SHEET_PROFILES = {"다래": DARE_SHEET, "레나": LENA_SHEET, "아리아": ARIA_SHEET, "이안": IAN_SHEET}   # 착장(영상판 그림 없음)을 입었을 때
 
 
@@ -910,6 +962,8 @@ class Brain:
     _extra_until: float = 0.0
     _held: str | None = None          # 앉아서 클릭 동안 그대로 둘 장(Profile.notice_holds)·변신 연기 동안 그때 장
     _smoke_t0: float | None = None    # 베르타 변신 연기 시작 시각(Brain.smoke)
+    _edge_left: bool = False          # 이번 구석이 왼쪽 화면 끝인지
+    lean_half: float = 70.0           # 기대는 그림의 발 → 화면 끝 쪽 끝(논리 px — 창이 frames.json leanRight로 채움)
     _sit_alt: bool = False            # 이번 구석은 두 번째 앉는 자세(아리아 옆으로 앉기 — anims crouch2·sit_loop2·sit_notice2·rise2)
     _bubble_until: float = 0.0        # 지금 말풍선이 사라지는 시각(창 say가 알려 줌 — 타이핑 + 떠 있는 시간)
     _pet_during_at: float = 0.0       # 쓰다듬기 시작 대사를 띄운 시각(0 = 없음) — 그 말풍선이 다 나온 뒤 '쓰다듬는 중' 대사
@@ -986,6 +1040,12 @@ class Brain:
         """걷기 그림을 좌우로 뒤집어 그리는지 — 가는 쪽과 그림이 보는 쪽이 다를 때."""
         return self.facing_left != self.profile.walk_faces_left
 
+    def flipped(self) -> bool:
+        """지금 그림을 좌우로 뒤집어 그리는지 — 걷기, 또는 왼쪽 화면 끝에 기대는 동안(그림은 오른쪽으로 기댐)."""
+        if self.state == "walk":
+            return self.walk_flipped()
+        return self.profile.edge_lean and self._sit_alt and self._edge_left and self.state in SIT_ALT
+
     def shake(self, now: float) -> int:
         """쓰다듬기 참는 중 좌우 떨림(논리 px) — 0.13초마다 0 → +1 → 0 → −1. 떨림 없는 캐릭터·다른 동작은 0."""
         if not self.profile.pet_shake or self.state != "pet_loop":
@@ -1054,8 +1114,13 @@ class Brain:
     def _pick_edge(self) -> None:
         """구석으로 출발하는 순간 한 번만 정함 — 바닥 가운데보다 왼쪽이면 왼쪽 끝, 아니면 오른쪽 끝(앉은 동안 유지)."""
         middle = (self.floor.left + self.floor.right) / 2
-        x = self.floor.left if self.pos[0] < middle else self.floor.right
-        self._edge = (self.floor.clamp_x(x), self.floor.y)
+        self._edge_left = self.pos[0] < middle
+        x = self.floor.left if self._edge_left else self.floor.right
+        if self.profile.edge_lean and self.state not in SIT_ALT:   # 기댈지는 출발할 때 정함(서는 자리가 달라서 — 일어나는 중이면
+            # 그 자세 그대로). 끌어서 정한 구석은 끝이 아니라 기대지 않음
+            self._sit_alt = self.corner is None and self.rng.random() < 0.5
+        self._edge = (self.floor.clamp_x(x, self.lean_half) if self.profile.edge_lean and self._sit_alt else self.floor.clamp_x(x),
+                      self.floor.y)
 
     # ---- 내부 -------------------------------------------------------------------------------
     def set_warm(self, on: bool) -> None:
@@ -1104,7 +1169,7 @@ class Brain:
             return
         elif state == "sidesit_loop" and self.state == "sidesit" and self.profile.idle_sit:
             self._extra_until = now + self.rng.uniform(*self.profile.idle_sit)   # 앉아 쉬는 시간
-        if state == "crouch" and "crouch2" in self.profile.anims:
+        if state == "crouch" and "crouch2" in self.profile.anims and not self.profile.edge_lean:
             self._sit_alt = self.rng.random() < 0.5   # 구석에 갈 때마다 두 자세 중 무작위(일어날 때도 같은 쪽)
         self.state, self._t0 = state, now
         if state == "pet_loop":

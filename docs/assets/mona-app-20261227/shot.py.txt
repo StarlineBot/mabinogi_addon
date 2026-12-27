@@ -1,0 +1,112 @@
+import json, os, random
+os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
+import pytest
+from pathlib import Path
+from PySide6.QtCore import QPoint, QRect, Qt
+from PySide6.QtGui import QColor, QFont, QImage, QPainter
+from PySide6.QtWidgets import QApplication
+from mabinogi_addon import config
+from mabinogi_addon.character import brain as br, roster
+from mabinogi_addon.ui import pet_window as pw
+from test_minigame_window import GAME, play, start  # noqa
+from test_minigame_light import light, run  # noqa
+from test_stickers import cfg, pick  # noqa
+D=Path("docs/assets/mona-app-20261227").resolve()
+R,F=1600,700
+def grab(w):
+    im=QImage(w.width()*2,w.height()*2,QImage.Format.Format_ARGB32_Premultiplied); im.setDevicePixelRatio(2); im.fill(0); w.render(im); return im
+def canvas(w,h):
+    im=QImage(w*2,h*2,QImage.Format.Format_RGB32); im.setDevicePixelRatio(2); im.fill(QColor("#39424f")); return im
+def text(p,x,y,t):
+    f=QFont("NanumGothic"); f.setPixelSize(15); p.setFont(f); p.setPen(QColor("white")); p.drawText(x,y,t)
+def win(folder,clock,x=800,front=False,seed=0):
+    prof=br.profile_for(folder); c=next(c for c in roster.ROSTER if roster.folder(c)==folder)
+    b=br.Brain(br.Floor(0,R,F),rng=random.Random(seed),profile=prof); b.pos=(x,F)
+    return pw.PetWindow(b,pw.load_frames(folder,prof),c.color,game_front=lambda:front,clock=lambda:clock[0],outline=c.outline)
+def test_line():
+    app=QApplication.instance() or QApplication([])
+    im=canvas(1180,330); p=QPainter(im)
+    for i,n in enumerate(("다래","아리아","모나","레나","이안","비요른")):
+        clock=[0.0]; w=win(n,clock); w.step(); w.brain._go("stand",0.0); w.brain._target=None; g=grab(w)
+        p.drawImage(QPoint(100+i*195-w.width()//2, 290-(w.height()-w._foot)),g); text(p,85+i*195,318,n); w.close()
+    p.setPen(QColor("#8fa")); p.drawLine(0,291,1180,291); p.end(); im.save(str(D/"1_키비교.png"))
+def corner(x,want):
+    for seed in range(40):
+        clock=[0.0]; w=win("모나",clock,x,True,seed)
+        while clock[0]<40 and w.brain.state!="sit_loop": w.step(); clock[0]+=.05
+        for _ in range(40): w.step(); clock[0]+=.05
+        if w.brain.frame(clock[0]).startswith(want): return w,clock
+def test_corner():
+    app=QApplication.instance() or QApplication([])
+    im=canvas(1180,400); p=QPainter(im)
+    for k,(x,want,label) in enumerate(((300,"lean","왼쪽 화면 끝 — 기대기"),(1300,"lean","오른쪽 화면 끝 — 기대기"),(1300,"game","오른쪽 화면 끝 — 게임하기"))):
+        w,clock=corner(x,want); w.say("구경 중이야. 너 하는 거 웃겨~",clock[0]); w.step(); clock[0]+=2.2; w.step(); g=grab(w)
+        left=k*400; view=370; x0=0 if x<800 else R-view
+        p.save(); p.setClipRect(left,0,view,400); p.fillRect(left,0,view,400,QColor("#4a5a4c")); p.fillRect(left,360,view,40,QColor("#22262d"))
+        p.drawImage(QPoint(left+w.x()-x0,360-F+w.y()),g); text(p,left+12,385,label); p.restore(); w.close()
+    p.end(); im.save(str(D/"2_구석.png"))
+def scene(w,clock,state,at,say=None):
+    w.brain._go(state,clock[0]); clock[0]+=at
+def test_talk():
+    app=QApplication.instance() or QApplication([])
+    from PySide6.QtCore import QRectF
+    lines=("허접~ 그것도 못 피해?",)
+    raw=json.loads(Path("docs/characters/assets/모나/lines.json").read_text())["lines"]
+    im=canvas(1180,360); p=QPainter(im); got={}
+    for seed in range(200):
+        clock=[0.0]; w=win("모나",clock,800,False,seed); w.step(); w.brain._go("stand",0.0); w.brain._target=None
+        txt=("허접~ 그것도 못 피해?","오늘은 좀 잘해 봐. 기대는 안 하지만.","늦었잖아. 기다린 건 아니고.")[len(got)]
+        w.say(txt,0.0); hit=None
+        w.brain._target=None; w.brain._go("stand",0.0); w.brain.talk(0.0,len(txt)); w._bubble=(txt,-9.0,99.0)
+        for _ in range(90):
+            clock[0]+=.05; w.step(); n=w.brain.frame(clock[0])
+            if n.startswith("talk_") and ("m2" in n or "emph" in n) and clock[0]>.3: hit=n.split("_")[1]; break
+        if hit is None or hit in got: w.close(); continue
+        got[hit]=1
+        p.drawImage(QPoint((ord(hit)-97)*380+195-w.width()//2,330-(w.height()-w._foot)),grab(w)); w.close()
+        if len(got)==3: break
+    print("talk",got)
+    p.end(); im.save(str(D/"3_말하기.png"))
+    im=canvas(1180,360); p=QPainter(im)
+    for k,(st,at,key) in enumerate((("hips",1.7,"hips"),("stretch",2.95,"stretch"),("caught",2.3,"caught"),("snack",2.1,"snack"))):
+        clock=[1.0]; w=win("모나",clock); w.step(); w.brain._go(st,1.0); w.say(raw[key][0],clock[0]+at-1.5); clock[0]+=at; w._timer.stop()
+        g=grab(w) if False else None
+        w.brain.pos=(800,F); p.drawImage(QPoint(150+k*292-w.width()//2,330-(w.height()-w._foot)),grab(w)); w.close()
+    p.end(); im.save(str(D/"4_대기.png"))
+def shot(t,name,rect=None):
+    im=QImage(t.width()*2,t.height()*2,QImage.Format.Format_RGB32); im.setDevicePixelRatio(2); im.fill(QColor("#14171c")); t.render(im)
+    (im.copy(QRect(rect.x()*2,rect.y()*2,rect.width()*2,rect.height()*2)) if rect else im).save(str(D/name))
+def test_tab(cfg):
+    from mabinogi_addon.ui.character_tab import CharacterTab
+    from mabinogi_addon.ui import theme
+    app=QApplication.instance() or QApplication([]); theme.apply_theme("dark")
+    pick(cfg,"발랄한 여성",pet=True,affinity={"모나":{"rules":2,"value":120}})
+    t=CharacterTab(); t.resize(1100,1500); t.refresh(); t.show(); app.processEvents()
+    c=next(c for c in t.cards if c.character.key=="모나"); t.companion_check=lambda k:True
+    print([(b.text(),b.dim) for b in c.menu])
+    t._hover_card(c); t._hover_timer.timeout.emit(); app.processEvents(); o=c.mapTo(t,QPoint(0,0)); 
+    shot(t,"0_동행탭.png",QRect(0,max(0,o.y()-340),860,min(740,t.height()-o.y()+340)))
+    for k in ("memory","wardrobe","ask"):
+        t.menu_pressed(c,k); app.processEvents(); print(k,t.open_panel(),len(getattr(t.memory,"cells",[])))
+        if k=="memory": t.memory.grab().save("../mona/memory.png")
+    t.close(); theme.apply_theme("light") 
+def test_game(play,light,cfg):
+    pick(cfg,"발랄한 여성",pet=True)
+    play.open("catch"); light.panel.grab(); run(light,3)
+    for k in range(395):
+        its=[i for i in light.rules.items if not i.rest]
+        if its: light.at[0]=max(its,key=lambda i:i.y).x
+        run(light,.025)
+    print(light.view if hasattr(light,"view") else "", light.panel.size())
+    im=QImage(light.panel.width()*2,light.panel.height()*2,QImage.Format.Format_ARGB32); im.setDevicePixelRatio(2); im.fill(0); light.panel.render(im); im.save(str(D/"5_과자받기.png"))
+def test_pairs(play,light,cfg):
+    pick(cfg,"발랄한 여성",pet=True); play.open("pairs"); r=light.rules
+    from mabinogi_addon.minigame.light import Pairs
+    while not any(c.who=="모나" for c in light.rules.cards): play.open("pairs")
+    for who in ("모나","다래"):
+        for i,c in enumerate(light.rules.cards):
+            if c.who==who: light.rules.press(i)
+    for i,c in enumerate(light.rules.cards):
+        if c.who=="비요른": light.rules.press(i)
+    light.rules.found=0; run(light,.5)
+    im=QImage(light.panel.width()*2,light.panel.height()*2,QImage.Format.Format_ARGB32); im.setDevicePixelRatio(2); im.fill(0); light.panel.render(im); im.save(str(D/"6_짝맞추기.png"))

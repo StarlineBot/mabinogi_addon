@@ -81,8 +81,11 @@ def pair(g, who):
 
 def test_pairs_match_cover_and_finish():
     g = Pairs(rng())
-    assert len(g.cards) == 16 and all(len(pair(g, who)) == 2 for who in ITEMS)
-    a, b = pair(g, "아리아"), pair(g, "레나")
+    assert len(g.cards) == 16 and all(len(pair(g, who)) in (0, 2) for who in ITEMS)
+    everyone = {c.who for seed in range(30) for c in Pairs(random.Random(seed)).cards}
+    assert len({c.who for c in g.cards}) == 8 and everyone == set(ITEMS)   # 판마다 여덟 명, 여러 판 하면 모두 나옴
+    here = [w for w in ITEMS if pair(g, w)]
+    a, b = pair(g, here[0]), pair(g, here[1])
     assert g.press(a[0]) and not g.press(a[0]) and g.press(b[0])   # 같은 카드 두 번은 무시
     assert g.cards[a[0]].up and g.cards[b[0]].up and g.count == 0
     for _ in range(19):
@@ -92,7 +95,7 @@ def test_pairs_match_cover_and_finish():
     g.press(b[0])
     assert g.press(b[1]) and g.open == [b[1]] and not g.cards[a[0]].up    # 안 기다리고 다음 카드를 눌러도 됨
     g._cover()
-    for who in ITEMS:
+    for who in here:
         assert not g.done
         for i in pair(g, who):
             assert g.press(i)
@@ -256,7 +259,7 @@ def test_request_done_says_thanks(trial, play, light, key):  # noqa: F811
     assert light.key == key and light.window.geometry().contains(w.screen().geometry()) and light.window.dimmed
     assert light.panel.request_skip.isVisible()
     if key == "pairs":
-        for who in ITEMS:
+        for who in ITEMS:   # 이 판에 없는 한 명은 빈 짝
             for i in pair(light.rules, who):
                 light.rules.press(i)
     run(light, 41)

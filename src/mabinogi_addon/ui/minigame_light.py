@@ -300,6 +300,7 @@ def preview_pixmap(key: str, width: int, dpr: float) -> QPixmap:
     """탭 견본 — 조금 하고 난 모습 한 장."""
     rules = RULES[key](random.Random(5))
     if key == "pairs":
+        rules = RULES[key](random.Random(5), tuple(ITEMS)[:8])   # 견본에 쓰는 얼굴이 늘 있게(판은 매번 여덟 명 무작위)
         cards = rules.cards
         for who in ("시엘", "레나"):
             for i, card in enumerate(cards):

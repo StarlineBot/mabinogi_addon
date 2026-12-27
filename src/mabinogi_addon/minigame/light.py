@@ -35,7 +35,7 @@ LIGHT = {g.key: g for g in (
 )}
 # 동행마다 쏟는 것(15-1절 표) — 그림은 assets/minigame/light/<이름>.png
 ITEMS = {"아리아": "꽃송이", "레나": "마나 구슬", "다래": "사탕", "이안": "편지", "시엘": "시집", "베르타": "보석",
-         "비요른": "장작", "Starline": "별"}
+         "비요른": "장작", "Starline": "별", "모나": "과자"}
 
 
 @dataclass
@@ -218,7 +218,8 @@ class Pairs:
     SIDE, TURN, BACK, FADE, END = 4, .26, .9, .42, 1.0
 
     def __init__(self, rng: random.Random, names=tuple(ITEMS)) -> None:
-        deck = [*names, *names]
+        picked = rng.sample(names, self.SIDE * self.SIDE // 2)   # 판은 4×4 그대로 — 동행이 더 많으면 매 판 여덟 명(12-27 모나로 9명)
+        deck = [*picked, *picked]
         rng.shuffle(deck)
         self.cards = [Card(who) for who in deck]
         self.open: list[int] = []

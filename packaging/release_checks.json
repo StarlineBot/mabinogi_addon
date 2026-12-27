@@ -14,7 +14,7 @@
     "tests/test_halo_capture.py",
     "tests/test_debuff_engine.py",
     "tests/test_test_panel_1216.py",
-    "tests/test_mona_coming_soon.py",
+    "tests/test_coming_soon_card.py",
     "tests/test_quest_show_1215.py",
     "tests/test_starline_deep_1215.py",
     "tests/test_affinity_deep.py",
@@ -28,6 +28,7 @@
     "tests/test_berta_video.py",
     "tests/test_bjorn_affinity.py",
     "tests/test_bjorn_video.py",
+    "tests/test_mona_video.py",
     "tests/test_card_menu.py",
     "tests/test_character.py",
     "tests/test_character_tab_layout.py",
@@ -134,9 +135,10 @@
         "tests/test_bjorn_affinity.py",
         "tests/test_berta_bjorn_quests.py",
         "tests/test_affinity_deep.py",
-        "tests/test_starline_deep_1215.py"
+        "tests/test_starline_deep_1215.py",
+        "tests/test_mona_video.py"
       ],
-      "reason": "호감도 A안(최대 150·구간 0·25·50·75·150·끝 24/49/74/149 멈춤) + 퀘스트 받기·셈·끝내기(take/count/claim), 칸 하나짜리 진행 수, 하루 n칸(아리아 2) + 비요른 최대 300·구간 0·50·100·150·300, ♥200 반응 문턱(WARM_BY_KEY·warm — 구간 아님, 12-07) · 베르타 구간 0·50·100·200·300 + 50 퀘스트 뒤 100·200·300은 퀘스트 없이 값만으로 열림·멈춤 없음(AUTO_FROM_BY_KEY, 옛 99 멈춤 이어서, 사용자 12-07) · (12-07 정정) 베르타 '퀘스트 없이 열기' 되돌림 — 구간마다 퀘스트, 비요른 구간 0·150·200·300, warm = 200 구간 깸 · 첫 퀘스트 하루(쓰다듬기+찔러 보기)×서로 다른 날 2일·옛 저장값 옮기기, 75 구간 퀘스트 없이 열림·Starline 퀘스트 없음(free_for, 12-08) · 하루 제한 칸마다 따로(종류@날짜) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선) · 12-15 Starline ♥100(무료)·125 당근 이벤트"
+      "reason": "호감도 A안(최대 150·구간 0·25·50·75·150·끝 24/49/74/149 멈춤) + 퀘스트 받기·셈·끝내기(take/count/claim), 칸 하나짜리 진행 수, 하루 n칸(아리아 2) + 비요른 최대 300·구간 0·50·100·150·300, ♥200 반응 문턱(WARM_BY_KEY·warm — 구간 아님, 12-07) · 베르타 구간 0·50·100·200·300 + 50 퀘스트 뒤 100·200·300은 퀘스트 없이 값만으로 열림·멈춤 없음(AUTO_FROM_BY_KEY, 옛 99 멈춤 이어서, 사용자 12-07) · (12-07 정정) 베르타 '퀘스트 없이 열기' 되돌림 — 구간마다 퀘스트, 비요른 구간 0·150·200·300, warm = 200 구간 깸 · 첫 퀘스트 하루(쓰다듬기+찔러 보기)×서로 다른 날 2일·옛 저장값 옮기기, 75 구간 퀘스트 없이 열림·Starline 퀘스트 없음(free_for, 12-08) · 하루 제한 칸마다 따로(종류@날짜) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선) · 12-15 Starline ♥100(무료)·125 당근 이벤트 · 모나 공개(12-27): 구석 두 자세(화면 끝 기대기·게임하기)·말하기 세 벌·등록"
     },
     "src/mabinogi_addon/character/quests.py": {
       "tests": [
@@ -181,9 +183,10 @@
         "tests/test_startup_build.py",
         "tests/test_character.py",
         "tests/test_bjorn_video.py",
-        "tests/test_mona_coming_soon.py"
+        "tests/test_coming_soon_card.py",
+        "tests/test_mona_video.py"
       ],
-      "reason": "베르타 공개(12-05) — 시엘 다음 카드, 팩 '자연스러운 여성'(실루엣 카드 없앰), DEV_ONLY 비움 · by_key 시험·추억 · 자연스러운 남성(??? 후보) 폐기 — 카드 7장, 끝은 베르타(12-07) · 비요른 공개(12-07) — 베르타 다음 8번째 카드, 팩 '무뚝뚝한 남성', 최대 300 · 모나 준비 중 카드(12-15) — 비요른 다음 9번째, 고를 수 없음"
+      "reason": "베르타 공개(12-05) — 시엘 다음 카드, 팩 '자연스러운 여성'(실루엣 카드 없앰), DEV_ONLY 비움 · by_key 시험·추억 · 자연스러운 남성(??? 후보) 폐기 — 카드 7장, 끝은 베르타(12-07) · 비요른 공개(12-07) — 베르타 다음 8번째 카드, 팩 '무뚝뚝한 남성', 최대 300 · 모나 준비 중 카드(12-15) — 비요른 다음 9번째, 고를 수 없음 · 모나 공개(12-27): 구석 두 자세(화면 끝 기대기·게임하기)·말하기 세 벌·등록"
     },
     "src/mabinogi_addon/character/outfits.py": {
       "tests": [
@@ -225,9 +228,10 @@
         "tests/test_affinity_deep.py",
         "tests/test_starline_deep_1215.py",
         "tests/test_quest_show_1215.py",
-        "tests/test_joy_1223.py"
+        "tests/test_joy_1223.py",
+        "tests/test_mona_video.py"
       ],
-      "reason": "quest_click(펫·머리 위 ! ? 누름)·졸 때 쓰다듬기 doze_pet·쓰다듬는 중 대사는 앞 말풍선이 사라진 뒤(12-06) + 베르타 변신: 그때 장 그대로 + 연기(Brain.smoke) → 12장 섬광(≈0.17초)에 바로 날갯짓·서기, 바닥에 닿자마자 연기(12-06 기획) + 쓰다듬기 앞으로 한 번·72장 멈춤 + 바꾼 뒤 연기 2배속(SMOKE_AFTER_SPEED, 끝 ≈1.5초) + 용 발이 바닥에 닿으면 펑(wing_feet), 펑 뒤 서기는 바닥에·연기는 착지 자리(smoke_offset) + 베르타 쓰다듬기 R10-3: 0→94 앞으로만 반복, 손 떼면 그 회차 94까지 → 서기(pet_finish, 12-06) + 베르타 앉아서 알 쓰다듬기 대기(R18·R18-2, 12-06): eggpet_go(알이 영상 알 자리로) → eggpet(반복 구간 합 6초 이상, egg_pet_loop) → eggrise → 서기 + ♥300 알 없이 앉아 쉬기(R18-0·R18-0-2, 12-07): 알 기다림 없이 바로 eggpet, 새끼 용 그대로 + ♥100 금감 쓰다듬기 반복을 홀수 장까지 한 바퀴 1.75초(eggPetLoop [49,72,1,1.75] — egg_pet_times, QA 12-07) + 베르타 재채기 R19 드문 동작(rare_extra sneeze, ♥300도, 말풍선 없음 — 12-07) + 호감도 문턱 프로필(warm_anims·warm_idle·warmed, Brain.set_warm — 쓰다듬기·대기 중이면 끝난 뒤 바꿈) · 비요른 쓰다듬기 표 B9/B9-2(12-07, 노출 전) · 비요른 영상판 프로필 BJORN(12-07): 팔짱 24~40 두 번·기지개 대기, 끌기 0~62 빠르게 → 64~82, 앉기 48~68 왕복, ♥200 쓰다듬기 B9-2(warm_anims) · 비요른 걷기 반복 18~46(팔 한 주기 — 0~94는 이음에서 팔 두 번, QA 12-07) · Starline 옷매무새 대기 둘(tidy·tidy2, 12-08) · 비요른 대기 경계 살피기·생각 잠기기(watch·think, 기지개와 무작위 — 12-08) · 다래 서 있기 대기 넷(nod·fidget·stretch·candy — 기본·프릴 잠옷, 시트 착장 없음, 12-08) · 레나 tidy·spell·이안 memo·papers·yawn·시엘 behind·wave·아리아 hum 대기(기본·영상판 착장, 시트 착장 없음, 12-08) · 순간이동 뿅(tp_out·tp_in·tp_float, 5~10분, 공중 Starline 둥실·레나 떨어짐 dropped 없음 teleport_air, 12-08 P2) · 제작자 '모션 보기' 고른 동작 바로 재생(Brain.preview — 반복 3번·걷기·떨어짐·순간이동·날기·알 동작, 바쁠 땐 안 함, 12-10) · 대기 동작·모션 중 말풍선은 끝난 뒤(talk_waits·hurry — 반복 모션 이번 바퀴에서 마무리, 알림 알아챔도 안 끊음, 사용자 12-10) · 엎드려 자는 중 클릭은 엎드려 깨기(sleep_up, 엎드리는 중 앞 절반은 깨기, 12-10) · 구간 뒤 대기 동작(Profile.stage_idle·Brain.stage·_idle_ok — 베르타 R20 ♥50·R21 ♥100·R22 ♥200·R23 ♥300, 속삭이기는 알·발치 왼쪽 자리, 손 흔들기는 새끼 용), 비요른 ♥200 대기 B14~B16(BJORN_WARM_IDLE, 12-11) · 베르타 idle_say 속삭이기 28장·자장가 12장(12-11) · Starline rift 대기·idle_say rift·BIG_STATES(12-11) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선) · 기쁨 모션(joy) 일곱 명 + 보스 처치·미니게임 완료 때 한 번(12-23)"
+      "reason": "quest_click(펫·머리 위 ! ? 누름)·졸 때 쓰다듬기 doze_pet·쓰다듬는 중 대사는 앞 말풍선이 사라진 뒤(12-06) + 베르타 변신: 그때 장 그대로 + 연기(Brain.smoke) → 12장 섬광(≈0.17초)에 바로 날갯짓·서기, 바닥에 닿자마자 연기(12-06 기획) + 쓰다듬기 앞으로 한 번·72장 멈춤 + 바꾼 뒤 연기 2배속(SMOKE_AFTER_SPEED, 끝 ≈1.5초) + 용 발이 바닥에 닿으면 펑(wing_feet), 펑 뒤 서기는 바닥에·연기는 착지 자리(smoke_offset) + 베르타 쓰다듬기 R10-3: 0→94 앞으로만 반복, 손 떼면 그 회차 94까지 → 서기(pet_finish, 12-06) + 베르타 앉아서 알 쓰다듬기 대기(R18·R18-2, 12-06): eggpet_go(알이 영상 알 자리로) → eggpet(반복 구간 합 6초 이상, egg_pet_loop) → eggrise → 서기 + ♥300 알 없이 앉아 쉬기(R18-0·R18-0-2, 12-07): 알 기다림 없이 바로 eggpet, 새끼 용 그대로 + ♥100 금감 쓰다듬기 반복을 홀수 장까지 한 바퀴 1.75초(eggPetLoop [49,72,1,1.75] — egg_pet_times, QA 12-07) + 베르타 재채기 R19 드문 동작(rare_extra sneeze, ♥300도, 말풍선 없음 — 12-07) + 호감도 문턱 프로필(warm_anims·warm_idle·warmed, Brain.set_warm — 쓰다듬기·대기 중이면 끝난 뒤 바꿈) · 비요른 쓰다듬기 표 B9/B9-2(12-07, 노출 전) · 비요른 영상판 프로필 BJORN(12-07): 팔짱 24~40 두 번·기지개 대기, 끌기 0~62 빠르게 → 64~82, 앉기 48~68 왕복, ♥200 쓰다듬기 B9-2(warm_anims) · 비요른 걷기 반복 18~46(팔 한 주기 — 0~94는 이음에서 팔 두 번, QA 12-07) · Starline 옷매무새 대기 둘(tidy·tidy2, 12-08) · 비요른 대기 경계 살피기·생각 잠기기(watch·think, 기지개와 무작위 — 12-08) · 다래 서 있기 대기 넷(nod·fidget·stretch·candy — 기본·프릴 잠옷, 시트 착장 없음, 12-08) · 레나 tidy·spell·이안 memo·papers·yawn·시엘 behind·wave·아리아 hum 대기(기본·영상판 착장, 시트 착장 없음, 12-08) · 순간이동 뿅(tp_out·tp_in·tp_float, 5~10분, 공중 Starline 둥실·레나 떨어짐 dropped 없음 teleport_air, 12-08 P2) · 제작자 '모션 보기' 고른 동작 바로 재생(Brain.preview — 반복 3번·걷기·떨어짐·순간이동·날기·알 동작, 바쁠 땐 안 함, 12-10) · 대기 동작·모션 중 말풍선은 끝난 뒤(talk_waits·hurry — 반복 모션 이번 바퀴에서 마무리, 알림 알아챔도 안 끊음, 사용자 12-10) · 엎드려 자는 중 클릭은 엎드려 깨기(sleep_up, 엎드리는 중 앞 절반은 깨기, 12-10) · 구간 뒤 대기 동작(Profile.stage_idle·Brain.stage·_idle_ok — 베르타 R20 ♥50·R21 ♥100·R22 ♥200·R23 ♥300, 속삭이기는 알·발치 왼쪽 자리, 손 흔들기는 새끼 용), 비요른 ♥200 대기 B14~B16(BJORN_WARM_IDLE, 12-11) · 베르타 idle_say 속삭이기 28장·자장가 12장(12-11) · Starline rift 대기·idle_say rift·BIG_STATES(12-11) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선) · 기쁨 모션(joy) 일곱 명 + 보스 처치·미니게임 완료 때 한 번(12-23) · 모나 공개(12-27): 구석 두 자세(화면 끝 기대기·게임하기)·말하기 세 벌·등록"
     },
     "src/mabinogi_addon/config.py": {
       "tests": [
@@ -282,9 +286,10 @@
         "tests/test_frame_below.py",
         "tests/test_starline_deep_1215.py",
         "tests/test_quest_show_1215.py",
-        "tests/test_minigame_request.py"
+        "tests/test_minigame_request.py",
+        "tests/test_mona_video.py"
       ],
-      "reason": "말풍선 ▼·진행 글(작은 회색)·머리 위 ! ? 표시·누름·brain에 말풍선 사라지는 시각 알림(12-06)·단계 세트 chain·eggHop + 변신 연기 얹어 그리기(_paint_smoke, 12-06) + anchors 한도 2000·frames.json below만큼 창을 발 밑으로 늘림(_foot) + 줄인 장 캐시 적중이면 원본 안 읽음(그때그때 읽는 캐릭터 전부) + 끄는 동안 변신 장 백그라운드 미리 읽기(_warm) + 앉아 있을 때 알을 앞에 + frames.json wingFeet를 brain에(화면 px), 연기를 smoke_offset만큼 위로 + frames.json eggPetLoop(세트별 쓰다듬는 반복 구간)를 brain에(12-06) · 진행 목록 여러 줄·알 자리 누르기(끌기 없음)·알 위 문지르기(12-08) · 순간이동 효과 알파로 얹기·사라진 동안 캐릭터 안 그림·창 폭 효과만큼(12-08 P2) · 공중 등장 효과가 창 위에서 안 잘리게 창 높이 + 가장 높은 공중(QA 12-08 반려) · 새끼 용 빠르게 날기 장이 있으면 켬(can_dash, 12-08 N4) · 창 밖 작은 창(FollowerWindow)을 펫이 있는 모니터 가로 범위로 잘라 그림(QA 12-08 반려) · staged(카드만 있는 옷은 알 단계 세트 그대로 — ♥300 옷 고르면 알로 돌아가던 것, 12-09) · drawScale 장 이름 먼저 찾고 없으면 동작(레나 마법서 두 부분 이음, QA 12-10) · 기다리는 말풍선(_waiting — 동작이 끝나 서기로 오면 온 순서대로, on_show로 목소리 같이, 끌면 버림, 12-10) · frames.json below만큼 창 높이도 키움(머리 위 자리 그대로, QA 12-10) · BIG_STATES 동안만 창 키움(_fit_big)·누름은 서기 몸(_on_stand, 12-11) · 미니게임 동행 부탁으로 해 보기(제작자 시험, minigame-spec 15-2절, 12-23)"
+      "reason": "말풍선 ▼·진행 글(작은 회색)·머리 위 ! ? 표시·누름·brain에 말풍선 사라지는 시각 알림(12-06)·단계 세트 chain·eggHop + 변신 연기 얹어 그리기(_paint_smoke, 12-06) + anchors 한도 2000·frames.json below만큼 창을 발 밑으로 늘림(_foot) + 줄인 장 캐시 적중이면 원본 안 읽음(그때그때 읽는 캐릭터 전부) + 끄는 동안 변신 장 백그라운드 미리 읽기(_warm) + 앉아 있을 때 알을 앞에 + frames.json wingFeet를 brain에(화면 px), 연기를 smoke_offset만큼 위로 + frames.json eggPetLoop(세트별 쓰다듬는 반복 구간)를 brain에(12-06) · 진행 목록 여러 줄·알 자리 누르기(끌기 없음)·알 위 문지르기(12-08) · 순간이동 효과 알파로 얹기·사라진 동안 캐릭터 안 그림·창 폭 효과만큼(12-08 P2) · 공중 등장 효과가 창 위에서 안 잘리게 창 높이 + 가장 높은 공중(QA 12-08 반려) · 새끼 용 빠르게 날기 장이 있으면 켬(can_dash, 12-08 N4) · 창 밖 작은 창(FollowerWindow)을 펫이 있는 모니터 가로 범위로 잘라 그림(QA 12-08 반려) · staged(카드만 있는 옷은 알 단계 세트 그대로 — ♥300 옷 고르면 알로 돌아가던 것, 12-09) · drawScale 장 이름 먼저 찾고 없으면 동작(레나 마법서 두 부분 이음, QA 12-10) · 기다리는 말풍선(_waiting — 동작이 끝나 서기로 오면 온 순서대로, on_show로 목소리 같이, 끌면 버림, 12-10) · frames.json below만큼 창 높이도 키움(머리 위 자리 그대로, QA 12-10) · BIG_STATES 동안만 창 키움(_fit_big)·누름은 서기 몸(_on_stand, 12-11) · 미니게임 동행 부탁으로 해 보기(제작자 시험, minigame-spec 15-2절, 12-23) · 모나 공개(12-27): 구석 두 자세(화면 끝 기대기·게임하기)·말하기 세 벌·등록"
     },
     "src/mabinogi_addon/ui/character_controller.py": {
       "tests": [
@@ -330,7 +335,7 @@
         "tests/test_berta_video.py",
         "tests/test_motion_preview.py",
         "tests/test_affinity_deep.py",
-        "tests/test_mona_coming_soon.py",
+        "tests/test_coming_soon_card.py",
         "tests/test_test_panel_1216.py",
         "tests/test_alert_voice_split.py",
         "tests/test_stickers.py"
@@ -667,9 +672,10 @@
         "tests/test_motion_preview.py",
         "tests/test_starline_video.py",
         "tests/test_starline_deep_1215.py",
-        "tests/test_joy_1223.py"
+        "tests/test_joy_1223.py",
+        "tests/test_mona_video.py"
       ],
-      "reason": "제작자 '모션 보기' 목록(무리·이름·알 동작, 12-10) · 새 대기 동작 이름 7개(12-11) · rift 이름(12-11) · 기쁨 모션(joy) 일곱 명 + 보스 처치·미니게임 완료 때 한 번(12-23)"
+      "reason": "제작자 '모션 보기' 목록(무리·이름·알 동작, 12-10) · 새 대기 동작 이름 7개(12-11) · rift 이름(12-11) · 기쁨 모션(joy) 일곱 명 + 보스 처치·미니게임 완료 때 한 번(12-23) · 모나 공개(12-27): 구석 두 자세(화면 끝 기대기·게임하기)·말하기 세 벌·등록"
     },
     "scripts/build_ciel_video.py": {
       "tests": [
@@ -1498,9 +1504,10 @@
     },
     "src/mabinogi_addon/ui/minigame_boards.py": {
       "tests": [
-        "tests/test_minigame_window.py"
+        "tests/test_minigame_window.py",
+        "tests/test_mona_video.py"
       ],
-      "reason": "미니게임(제작자 전용, 12-22) — 게임 위 창·판 그리기·탭·완료 동행"
+      "reason": "미니게임(제작자 전용, 12-22) — 게임 위 창·판 그리기·탭·완료 동행 · 짝 맞추기 아홉 명 얼굴"
     },
     "src/mabinogi_addon/ui/minigame_tab.py": {
       "tests": [
@@ -1539,9 +1546,10 @@
     "src/mabinogi_addon/minigame/requests.py": {
       "tests": [
         "tests/test_minigame_request.py",
-        "tests/test_minigame_light.py"
+        "tests/test_minigame_light.py",
+        "tests/test_mona_video.py"
       ],
-      "reason": "미니게임 동행 부탁으로 해 보기(제작자 시험, minigame-spec 15-2절, 12-23) · 가벼운 미니게임 셋(제작자 전용, minigame-spec 15절, 12-23)"
+      "reason": "미니게임 동행 부탁으로 해 보기(제작자 시험, minigame-spec 15-2절, 12-23) · 가벼운 미니게임 셋(제작자 전용, minigame-spec 15절, 12-23) · 모나 공개(12-27): 구석 두 자세(화면 끝 기대기·게임하기)·말하기 세 벌·등록"
     },
     "src/mabinogi_addon/ui/minigame_request.py": {
       "tests": [
@@ -1552,15 +1560,17 @@
     },
     "src/mabinogi_addon/minigame/light.py": {
       "tests": [
-        "tests/test_minigame_light.py"
+        "tests/test_minigame_light.py",
+        "tests/test_mona_video.py"
       ],
-      "reason": "가벼운 미니게임 셋(제작자 전용, minigame-spec 15절, 12-23) — 규칙(담기·짝·방울)"
+      "reason": "가벼운 미니게임 셋(제작자 전용, minigame-spec 15절, 12-23) — 규칙(담기·짝·방울) · 모나 공개(12-27): 구석 두 자세(화면 끝 기대기·게임하기)·말하기 세 벌·등록"
     },
     "src/mabinogi_addon/ui/minigame_light.py": {
       "tests": [
-        "tests/test_minigame_light.py"
+        "tests/test_minigame_light.py",
+        "tests/test_mona_video.py"
       ],
-      "reason": "가벼운 미니게임 셋(제작자 전용, minigame-spec 15절, 12-23) — 창·그리기·타이머"
+      "reason": "가벼운 미니게임 셋(제작자 전용, minigame-spec 15절, 12-23) — 창·그리기·타이머 · 짝 맞추기 아홉 명 얼굴"
     },
     "src/mabinogi_addon/ui/minigame_style.py": {
       "tests": [
@@ -1571,9 +1581,10 @@
     },
     "scripts/build_minigame_light.py": {
       "tests": [
-        "tests/test_minigame_light.py"
+        "tests/test_minigame_light.py",
+        "tests/test_mona_video.py"
       ],
-      "reason": "담는 것·바구니 그림 굽기(시험판 SVG → PNG, 12-23)"
+      "reason": "담는 것·바구니 그림 굽기(시험판 SVG → PNG, 12-23) · 모나 과자 그림"
     },
     "src/mabinogi_addon/character/stickers.py": {
       "tests": [
@@ -1592,6 +1603,12 @@
         "tests/test_stickers.py"
       ],
       "reason": "캐릭터 스티커(제작자 전용, minigame-spec 16-1절, 12-24)"
+    },
+    "scripts/build_mona_video.py": {
+      "tests": [
+        "tests/test_mona_video.py"
+      ],
+      "reason": "모나 영상판 빌드 결과(장·이음·발 줄·입 합성·치마 메움)"
     }
   }
 }

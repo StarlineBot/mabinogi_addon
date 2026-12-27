@@ -1,5 +1,6 @@
-"""모나 '준비 중' 카드(기획 12-15, 사용자 '시엘 컨셉만 있을 때처럼 선택 불가로 컨셉만 먼저') — 시엘 11-30(0.63.0)과 같은 방식:
-그림 위 늘 덮개·'준비 중' 칸, 누르거나 올려도 아무 일 없음, 목소리 팩·호감도 감소·by_pack 어디에도 안 걸림."""
+"""'준비 중' 카드(기획 12-15 — 시엘 11-30·모나 12-15가 쓰던 방식): 그림 위 늘 덮개·'준비 중' 칸, 누르거나 올려도 아무 일 없음,
+호감도 감소·by_pack 어디에도 안 걸림. 모나가 12-27 공개돼 지금 명단에는 없음 → 가짜 캐릭터로 기능만 지킴."""
+import dataclasses
 import os
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -9,7 +10,7 @@ from PySide6.QtCore import QPointF, Qt
 from PySide6.QtGui import QMouseEvent
 from PySide6.QtWidgets import QApplication
 
-from mabinogi_addon import config, paths
+from mabinogi_addon import config
 from mabinogi_addon.character import roster
 
 
@@ -28,38 +29,18 @@ def cfg(tmp_path, monkeypatch):
     return path
 
 
-def test_roster_last_and_never_chosen():
-    names = [c.name for c in roster.ROSTER]
-    assert names[:9] == ["Starline", "레나", "다래", "이안", "아리아", "시엘", "베르타", "비요른", "모나"]
-    mona = roster.MONA
-    assert mona.coming_soon and mona.color == "#E8478F" and mona.outline == "#2A1830" and mona.max_affinity == 300
-    assert mona not in roster.playable() and all(not c.coming_soon for c in roster.playable())
-    for pack in ("", mona.pack, mona.key, "모나"):   # 기본 녹음("")·이름으로도 모나가 골라지지 않음
-        assert roster.by_pack(pack) is not mona
-    assert not (paths.resource_dir() / "sounds" / mona.pack).exists()   # 목소리 팩 폴더 없음(이름은 자리만)
+SOON = dataclasses.replace(roster.MONA, key="준비중", name="준비중", pack="준비중", coming_soon=True)
 
 
-def test_voice_pack_list_has_no_mona():
-    from mabinogi_addon.ui import notifier
+@pytest.fixture
+def soon(monkeypatch):
+    monkeypatch.setattr(roster, "ROSTER", (*(c for c in roster.ROSTER if c is not roster.MONA), SOON))
 
-    assert "모나" not in notifier.list_voice_packs() and "모나" not in notifier.list_voice_packs(include_empty=True)
 
-
-def test_card_art_and_frame(app):
-    import json
-
-    from PySide6.QtGui import QPixmap
-
-    from mabinogi_addon.ui import character_tab as ct
-
-    base = paths.resource_dir() / "characters" / "모나"
-    art = QPixmap(str(base / "card.png"))
-    assert (art.width(), art.height()) == (438, 547)   # 비요른 카드와 같은 틀(위 24px 비움)
-    frame = QPixmap(str(base / "frame.png"))
-    assert (frame.width(), frame.height()) == (487, 603)   # 2배(12-16 액자 맞춤 고침 — 그림이 띠 밖으로 나오지 않게)
-    assert json.loads((base / "frame.json").read_text(encoding="utf-8")) == {"x": -9.6, "y": -10.6, "w": 243.3, "h": 301.4}
-    pixmap, rect = ct.card_frame(roster.MONA)
-    assert rect.x() == -9.6 and abs(pixmap.width() / 2 - rect.width()) <= 1
+def test_never_chosen(soon):
+    assert SOON not in roster.playable() and all(not c.coming_soon for c in roster.playable())
+    for pack in ("", SOON.pack):
+        assert roster.by_pack(pack) is not SOON
 
 
 def _release(widget):
@@ -68,11 +49,11 @@ def _release(widget):
                        Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier)
 
 
-def test_card_does_nothing_and_shows_soon(app, cfg):
+def test_card_does_nothing_and_shows_soon(app, cfg, soon):
     from mabinogi_addon.ui.character_tab import CharacterTab
 
     tab = CharacterTab()
-    card = next(c for c in tab.cards if c.character is roster.MONA)
+    card = next(c for c in tab.cards if c.character is SOON)
     clicked, hovered = [], []
     card.clicked.connect(clicked.append)
     card.hovered.connect(hovered.append)
@@ -80,8 +61,8 @@ def test_card_does_nothing_and_shows_soon(app, cfg):
     card.enterEvent(None)
     card.set_selected(True)
     card.set_pending(True)
-    tab.preview(roster.MONA)
-    tab.choose(roster.MONA)   # 신호를 거치지 않고 불려도 저장·인사 없음
+    tab.preview(SOON)
+    tab.choose(SOON)   # 신호를 거치지 않고 불려도 저장·인사 없음
     assert config.load_voice_pack() == "" and not card.pending()
     assert clicked == [] and hovered == [] and not card.selected() and not card.pending() and not card.bright()
     assert not card.has_menu() and not card.bar_visible()
@@ -100,7 +81,7 @@ def test_card_does_nothing_and_shows_soon(app, cfg):
     tab.close()
 
 
-def test_refresh_selects_nothing_and_decay_skips_mona(app, cfg, monkeypatch):
+def test_refresh_selects_nothing_and_decay_skips_it(app, cfg, soon, monkeypatch):
     from mabinogi_addon.ui import character_controller as cc
     from mabinogi_addon.ui.character_tab import CharacterTab
 
@@ -113,5 +94,5 @@ def test_refresh_selects_nothing_and_decay_skips_mona(app, cfg, monkeypatch):
     monkeypatch.setattr(config, "load_affinity", lambda key, *a, **k: seen.append(key) or real(key, *a, **k))
     ctrl = cc.CharacterController()
     ctrl._decay_all("2026-12-10", "2026-12-15")
-    assert roster.MONA.key not in seen and seen   # 고를 수 있는 캐릭터만 줄어들기
+    assert SOON.key not in seen and seen   # 고를 수 있는 캐릭터만 줄어들기
     tab.close()

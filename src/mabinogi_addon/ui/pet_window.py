@@ -44,6 +44,7 @@ NOTE_PX = 11                 # 퀘스트 진행 글(말풍선 아래 작은 회�
 NOTE_COLOR = "#8a8f98"
 BUTTON_H = 26                 # 말풍선 안 버튼 높이
 MARK_GAP = 4                 # 퀘스트 표시(! ?) 꼬리 끝 ~ 머리끝
+DX_STEP = 14.0             # 창 안에서 그림 자리가 한 번에 바뀌는 최대(논리 px — 화면 끝에 기대는 캐릭터)
 TICK_MS = 50
 FRONT_CHECK = 0.25           # 게임 앞/뒤 판정 주기(초)
 BLOCK_CHECK = 1.0            # 보이는 게임 화면(진짜 창모드) 다시 구하는 주기(초) — 게임이 포그라운드가 아닐 때만
@@ -269,6 +270,11 @@ def _extra(base) -> dict:
         out["below"] = float(raw["below"])
     if num(raw.get("eggSpot")):
         out["eggSpot"] = float(raw["eggSpot"])
+    if num(raw.get("leanRight")) and raw["leanRight"] > 0:   # 화면 끝에 기대는 그림의 발 → 끝(모나)
+        out["leanRight"] = float(raw["leanRight"])
+    tops = raw.get("headTop")
+    if isinstance(tops, dict):   # 정수리 줄(장 위에서) — 양갈래가 머리 위로 솟는 장은 맨 윗 줄이 머리끝이 아님(모나)
+        out["headTop"] = {str(n): float(v) for n, v in tops.items() if num(v) and v >= 0}
     feet = raw.get("wingFeet")
     if isinstance(feet, dict):   # 날갯짓 장 → 발이 놓는 자리보다 아래인 만큼(저장 px, 그리기 배율 전 — 착지 펑 높이)
         out["wingFeet"] = {str(n): float(v) for n, v in feet.items() if num(v) and 0 <= v < 1000}
@@ -387,6 +393,7 @@ class PetWindow(QWidget):
         self._base_size = (self._ww, self._wh, self._foot)   # 평소 창(BIG_STATES 동안만 _big — _fit_big)
         self._big: tuple[int, int, int] | None = None
         self._is_big = False
+        self._dx = 0.0                # 창 가운데 → 발(화면 끝에 기대는 캐릭터만, _step_dx)
         self._setup_extra()
         self.tint = QColor(tint)
         # 말풍선 바깥선(Starline 금 — 진한 메인색 테두리만으로는 어두운 화면에 묻힘). 흰색·없음이면 그리지 않음
@@ -442,7 +449,7 @@ class PetWindow(QWidget):
         self._warm: set[str] = set()   # 변신에 쓸 장(끌기 중 미리 줄여 둠 — 변신이 끝날 때까지 안 버림)
         self._warm_jobs: dict = {}      # 이름 → 백그라운드 줄이기(Future)
         self._warm_pool = None
-        self._tops: dict[str, float] = {}   # 장 이름 → 맨 윗 알파 줄(저장 px) — 놓는 순간 머리끝 맞춤
+        self._tops: dict[str, float] = dict(getattr(self.frames, "extra", {}).get("headTop", {}))   # 장 이름 → 맨 윗 알파 줄(저장 px) — 놓는 순간 머리끝 맞춤
         self._follower: FollowerWindow | None = None   # 따라다니는 그림이 펫 창 밖일 때(부화 뒤 끌기 — 바닥에서 기다림)
         self._timer = QTimer(self)
         self._timer.setInterval(TICK_MS)
@@ -643,6 +650,8 @@ class PetWindow(QWidget):
         extra, k = getattr(self.frames, "extra", {}), self._k()
         if "grab" in extra:
             self.brain.grab_target = (extra["grab"][0] * k, extra["grab"][1] * k)
+        if "leanRight" in extra:
+            self.brain.lean_half = extra["leanRight"] * k
         if "wingFeet" in extra:
             self.brain.wing_feet = {n: v * k * self._scale_of(n) for n, v in extra["wingFeet"].items()}
         if "eggPetLoop" in extra:   # 알 단계 세트마다 쓰다듬는 반복 구간(기획 12-06 R18)
@@ -835,7 +844,7 @@ class PetWindow(QWidget):
         name = self.brain.frame(now)
         self._cur_name = name
         egg = self.brain.egg
-        shown = (name, self.brain.facing_left, self.bubble_shown(now), self.brain.shake(now),
+        shown = (name, self.brain.facing_left, self.brain.flipped(), round(self._dx, 1), self.bubble_shown(now), self.brain.shake(now),
                  round(self.brain.float_offset(now)), None if self._bubble else self.marks.index(now),
                  (egg.frame(now), round(egg.x), egg.facing_left, round(self.brain.pos[1]), round(egg.tilt(now)),
                   round(egg.height(now)))
@@ -981,9 +990,20 @@ class PetWindow(QWidget):
 
     def _place(self) -> None:
         x, y = self.brain.pos
-        target = (round(x - self._ww / 2), round(y - (self._wh - self._foot)))
+        self._step_dx()
+        target = (round(x - self._dx - self._ww / 2), round(y - (self._wh - self._foot)))
         if (self.x(), self.y()) != target:
             self.move(*target)
+
+    def _step_dx(self) -> None:
+        """화면 끝에 기대는 캐릭터(모나)는 발이 끝에서 약 70px — 창은 화면 안에 두고 그림만 창 안에서 끝 쪽으로 옮겨 말풍선이 안 잘리게.
+        끄는 동안은 0으로(다른 모니터로 갈 수 있음), 한 번에 조금씩만 바뀜."""
+        if not self.brain.profile.edge_lean:
+            return
+        x, half = self.brain.pos[0], self._ww / 2
+        want = 0.0 if self.brain.dragging() else x - self.brain.floor.clamp_x(x, half)
+        want = want if abs(want) <= half else 0.0
+        self._dx += max(-DX_STEP, min(DX_STEP, want - self._dx))
 
     def _image(self, name: str) -> QImage | None:
         """그 프레임을 화면 크기(키 190, 화면 배율 반영)로 한 번만 줄여 둔다 — 그릴 때마다 줄이지 않게.
@@ -1063,9 +1083,13 @@ class PetWindow(QWidget):
         """그 장을 그릴 자리 — 그때그때 읽는 캐릭터는 원본 없이 크기·기준점(meta)으로."""
         meta = getattr(self.frames, "meta", None)
         if meta is None:
-            return self._frame_rect(self.frames[name])
-        w, h, anchor = meta(name)
-        return self._frame_rect(None, (w, h, anchor), self._scale_of(name), self._scale_x_of(name))
+            rect = self._frame_rect(self.frames[name])
+        else:
+            w, h, anchor = meta(name)
+            rect = self._frame_rect(None, (w, h, anchor), self._scale_of(name), self._scale_x_of(name))
+        if self.brain.state != "walk" and self.brain.flipped():   # 왼쪽 끝에 기댄 그림은 자리도 발 기준으로 거울(그림이 한쪽으로 치우침)
+            rect.moveLeft(self._ww + 2 * self._dx - rect.right())
+        return rect
 
     def _head_y(self, name: str) -> float | None:
         """그 장을 지금 자리에 그릴 때 머리끝(맨 윗 알파 줄)의 창 안 y — 없으면 None. 장마다 한 번만 잼."""
@@ -1123,7 +1147,7 @@ class PetWindow(QWidget):
         if anchor:
             ax, ay = (float(v) for v in anchor.split(","))
             dx, dy = ax * kx, ay * k
-        return QRectF(self._ww / 2 - w / 2 + dx, self._wh - self._foot - h + dy, w, h)
+        return QRectF(self._ww / 2 + self._dx - w / 2 + dx, self._wh - self._foot - h + dy, w, h)
 
     def layers(self, now: float) -> list[tuple[str, float]]:
         """그릴 그림과 불투명도 — 늘 한 장(덮기 전환 없음, 사용자 11-24 잔상)."""
@@ -1152,7 +1176,7 @@ class PetWindow(QWidget):
                     rect.translate(0, -1)  # 입 크게일 때 1px 끄덕임
                 rect.translate(self.brain.shake(now), lift)  # 쓰다듬기 참는 중 좌우 1px 떨림(레나)·앉아 떠 있기
                 p.setOpacity(opacity)
-                if self.brain.state == "walk" and self.brain.walk_flipped():  # 걷기 그림과 반대쪽으로 가면 뒤집기
+                if self.brain.flipped():  # 걷기 그림과 반대쪽으로 가거나 왼쪽 화면 끝에 기대면 뒤집기
                     p.save()
                     p.setTransform(QTransform(-1, 0, 0, 1, self._ww, 0))
                     p.drawImage(QRectF(self._ww - rect.right(), rect.top(), rect.width(), rect.height()), small)
@@ -1285,7 +1309,10 @@ class PetWindow(QWidget):
         note_h += BUTTON_H + 7 if widths else 0.0   # 버튼 줄도 글 아래 자리
         w, h = max(box.width() + more_w, note_w, row_w) + 22, box.height() + 14 + note_h
         head = self._sprite.top() if not self._sprite.isNull() else BUBBLE_H
-        rect = QRectF(self._ww / 2 - w / 2, max(2.0, head - h - 6), w, h)
+        cx = self._ww / 2 + self._dx   # 캐릭터 가운데(화면 끝에 기대면 창 가운데가 아님)
+        rect = QRectF(cx - w / 2, max(2.0, head - h - 6), w, h)
+        if self._dx:
+            rect.translate(max(2.0 - rect.left(), 0.0) + min(self._ww - 2 - rect.right(), 0.0), 0)
         if widths:   # 화면 끝(구석)에 있어도 버튼이 화면 밖으로 나가지 않게 말풍선만 안쪽으로
             area = self.screen().availableGeometry()
             shift = max(0.0, area.left() + 4 - (self.x() + rect.left())) + min(0.0, area.right() - 4 - (self.x() + rect.right()))
@@ -1294,7 +1321,7 @@ class PetWindow(QWidget):
         path = QPainterPath()
         path.addRoundedRect(rect, 10, 10)
         tail = QPainterPath()
-        cx = max(rect.left() + 18, min(rect.right() - 18, self._ww / 2))   # 꼬리는 늘 캐릭터 쪽
+        cx = max(rect.left() + 18, min(rect.right() - 18, cx))   # 꼬리는 늘 캐릭터 쪽
         tail.moveTo(cx - 7, rect.bottom() - 1)
         tail.lineTo(cx, rect.bottom() + 7)
         tail.lineTo(cx + 7, rect.bottom() - 1)
@@ -1363,7 +1390,7 @@ class PetWindow(QWidget):
             return False
         kx, ky = image.width() / self._sprite.width(), image.height() / self._sprite.height()   # 가로만 배율이면 둘이 다름
         x = (pos.x() - self._sprite.left()) * kx
-        if self.brain.state == "walk" and self.brain.walk_flipped():
+        if self.brain.flipped():
             x = image.width() - 1 - x
         y = (pos.y() - self._sprite.top()) * ky
         if not (0 <= x < image.width() and 0 <= y < image.height()):
