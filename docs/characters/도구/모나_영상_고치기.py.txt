@@ -3,6 +3,7 @@
 # MO3 걷기: 크게 만들어져 키 704로 줄임 + 반복이 가장 잘 이어지는 구간. MO9 끌기: 발끝 1000 + 반복 구간.
 # MO5·MO7: 치마에 잠깐 생기는 흰 리본 지움. MO11·MO12: 똑바로 선 기대기를 0.12 기울임(들어갈 때·나올 때 천천히).
 # MO13·MO14·MO15: 무릎 아래 살색(치마 안쪽)을 치마 색으로 메우고 발끝 1101로 내림.
+# MO10 착지: 화면 끝에서 잘린 머리끝을 뾰족하게 마무리, 발밑 먼지 지움.
 # 실행: uv run --no-project --with numpy --with opencv-python-headless python -I 이파일.py   (30초 안팎)
 import cv2, numpy as np, subprocess, sys
 from concurrent.futures import ProcessPoolExecutor
@@ -41,6 +42,25 @@ def under(c,al):   # 발끝에서 잰 상자 안의 그늘진 살색(무릎의 �
     line=(cv2.dilate(m,E)>0)&(m==0)&box&(r>190)&(r-b>12); o=c.copy(); o[m>0]=(43,39,42); o[line]=(34,24,30); w=cv2.GaussianBlur(((m>0)|line).astype(np.float32),(0,0),.8)[...,None]
     q=cv2.GaussianBlur(o,(0,0),.7); return np.where(w>.02,q*np.minimum(1,2*w)+c*(1-np.minimum(1,2*w)),c)
 UP=185
+def tips(c,al,L=62):   # 화면 끝에서 잘린 머리카락 끝을 붓끝처럼 뾰족하게 + 검은 테두리
+    c=c.copy(); al=al.copy()
+    for side in (0,1):
+        C=c[:,::-1] if side==0 else c; M=al[:,::-1] if side==0 else al   # 늘 오른쪽 끝(719)에서 잘린 것으로 다룸(보기라 원본이 바뀜)
+        if (M[:,716]>.5).sum()<6: continue
+        lab=cv2.connectedComponents((M[:,719-L:]>.5).astype(np.uint8))[1]
+        on=[i for i in np.unique(lab[:,-4]) if i and (lab[:,-4]==i).sum()>=6]; keep=np.zeros((1280,L+1),np.float32); cut=cv2.dilate(np.isin(lab,on).astype(np.uint8),np.ones((9,9),np.uint8))>0; cut&=(lab==0)|np.isin(lab,on)
+        for i in on:
+            for x in range(L+1):
+                y=np.where(lab[:,x]==i)[0]
+                if len(y)<2: continue
+                f=max(0.,1-(x/(L-3))**1.7) if x<L-3 else 0.; m=(y.min()+y.max())/2; h=(y.max()-y.min()+1)/2*f; keep[y,x]=np.clip(h-np.abs(y-m)+.5,0,1)
+        k=cv2.GaussianBlur(keep,(0,0),.8); k[:,:3]=1; W=M[:,719-L:]; W*=np.where(cut,k,1); a=(W>.5).astype(np.uint8)
+        rim=cut&(a>0)&(cv2.erode(np.pad(a,((0,0),(5,5)),mode='edge'),np.ones((5,5),np.uint8))[:,5:-5]==0); rim[:,-4:]|=cut[:,-4:]&(a[:,-4:]>0); w=cv2.GaussianBlur(rim.astype(np.float32),(0,0),.7)[...,None]; Q=C[:,719-L:]
+        Q[...]=(Q*(1-w)+np.float32([48,24,42])*.55*w)*np.where(cut,k,1)[...,None]
+    return c,al
+def nodust(c,al):   # 착지 발밑 흰 먼지 — 신발(어두운 덩어리)만 남김
+    d=((c.max(2)<120)&(al>.6)).astype(np.uint8); d[:1036]=0; n,l,s,_=cv2.connectedComponentsWithStats(d); d=np.isin(l,[i for i in range(1,n) if s[i,4]>250]).astype(np.uint8)
+    d=cv2.morphologyEx(d,cv2.MORPH_CLOSE,np.ones((13,13),np.uint8)); k=cv2.GaussianBlur(cv2.dilate(d,np.ones((3,3),np.uint8)).astype(np.float32),(0,0),.7); k[:1040]=1; return c*k[...,None],al*k
 def loop(P,lo,hi):   # 이어 붙였을 때 앞뒤 장 차이가 가장 작은 구간
     s=[cv2.resize(p,(180,320),interpolation=cv2.INTER_AREA).astype(np.float32) for p in P]; best=None
     for i in range(len(P)-lo):
@@ -50,7 +70,7 @@ def loop(P,lo,hi):   # 이어 붙였을 때 앞뒤 장 차이가 가장 작은 �
     return best
 ss=lambda t: float(np.clip(t,0,1)**2*(3-2*np.clip(t,0,1)))
 def one(n):
-    cv2.setNumThreads(1); F=load(A+n+"/받은원본.mp4"); k=n.split("_")[0]; P=[]; note=""
+    cv2.setNumThreads(1); F=load(A+n+"/받은원본.mp4"); k=n.split("_")[0]; P=[]; note=""; boot=None
     if k=="MO3": z=704/np.median([np.ptp(np.where(key(f)[1]>.5)[0])+1 for f in F[::8]])
     for i,f in enumerate(F):
         c,al=key(f,k=="MO7")
@@ -60,6 +80,12 @@ def one(n):
             if k=="MO15" and i>=8 or k=="MO13" and i<58: c=bows(c,al,800,872) if k=="MO15" else bows(c,al,790 if i<40 else 812,872 if i<42 else 895 if i<50 else 872)
             if k=="MO15" and i<20 or k=="MO13" and i>40: c=under(c,al)
             c,al=warp(c,al,foot=1101)
+        if k=="MO10":
+            c,al=tips(c,al)
+            if 17<=i<=36: c,al=nodust(c,al)
+            if 17<=i<=27:   # 먼지에 가려 뜯긴 신발 → 먼지가 걷힌 30번 장의 신발(같은 자리)
+                if boot is None: boot=nodust(*key(F[30]))
+                w=np.clip((np.arange(1280,dtype=np.float32)-1050)/8,0,1)[:,None]; c=c*(1-w[...,None])+boot[0]*w[...,None]; al=al*(1-w)+boot[1]*w
         if k=="MO3": c,al=warp(c,al,z,1101)
         if k=="MO9": M=np.float32([[1,0,0],[0,1,-85]]); c,al=[cv2.warpAffine(q,M,(720,1280)) for q in (c,al)]
         if k=="MO11": c,al=warp(c,al,lean=.12*ss((i-6)/26))
@@ -68,7 +94,7 @@ def one(n):
     if k in("MO3","MO9"): d,i,j=loop(P[:-1],*((24,70) if k=="MO3" else (40,94))); P=P[i:j]; note=f"반복 구간 {i}~{j-1}({j-i}장) 차이 {d:.2f}"
     p=subprocess.Popen(["ffmpeg","-y","-v","error","-f","rawvideo","-pix_fmt","bgr24","-s","720x1280","-r","24","-i","-","-c:v","libx264","-crf","10","-threads","1","-pix_fmt","yuv420p",A+n+"/결과.mp4"],stdin=subprocess.PIPE)
     p.stdin.write(b"".join(q.tobytes() for q in P)); p.stdin.close(); assert p.wait()==0; return f"{n} {len(P)}장 {note}"
-N=["MO1_서있기","MO3_걷기","MO4_말하기1","MO5_말하기2","MO6_말하기3","MO7_딱콩","MO8_쓰다듬기","MO9_끌기","MO11_기대기","MO12_떠나기","MO13_게임시작","MO14_게임하기","MO15_일어나기","MO16_허리손","MO17_기지개1","MO18_기지개2","MO20_기쁨"]
+N=["MO1_서있기","MO3_걷기","MO4_말하기1","MO5_말하기2","MO6_말하기3","MO7_딱콩","MO8_쓰다듬기","MO9_끌기","MO10_착지","MO11_기대기","MO12_떠나기","MO13_게임시작","MO14_게임하기","MO15_일어나기","MO16_허리손","MO17_기지개1","MO18_기지개2","MO19_과자","MO20_기쁨"]
 if __name__=="__main__":
     with ProcessPoolExecutor(4) as e:
         for t in e.map(one,[n for n in N if len(sys.argv)<2 or n.split("_")[0] in sys.argv[1:]]): print(t,flush=True)
