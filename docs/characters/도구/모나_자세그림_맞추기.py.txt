@@ -1,0 +1,23 @@
+# (기획 12-27) 모나 Gemini 자세 그림 → 영상 시작·끝 칸 그림(720×1280 순초록).
+# 정면 그림과 같은 축척(1530폭 → 720)이면 그대로, 옆모습은 크게 그려져 키 704로 맞춤. 발끝 1101, 매달림은 바닥에서 띄움.
+# 기대기: 똑바로 서게 그려져 발은 그대로 두고 위로 갈수록 오른쪽으로 밀어(기울기 0.12, 약 7도) 벽에 기댄 몸으로 만듦.
+# 실행: uv run --no-project --with numpy --with opencv-python-headless python -I 이파일.py
+import cv2, numpy as np
+A="/home/user/mabinogi_addon/docs/characters/assets/모나/"
+def cut(p):
+    a=cv2.imdecode(np.fromfile(p,np.uint8),1).astype(np.float32); g=a[...,1]-np.maximum(a[...,0],a[...,2])
+    al=np.clip((200-g)/150,0,1); n,l,s,_=cv2.connectedComponentsWithStats((al>.3).astype(np.uint8)); k=1+int(np.argmax(s[1:,4]))
+    al*=cv2.dilate((l==k).astype(np.uint8),np.ones((5,5),np.uint8))   # 몸에 안 붙은 Gemini 표시 지움
+    c=a.copy(); m=np.maximum(c[...,0],c[...,2]); c[...,1]=np.minimum(c[...,1],m+8*(g<8)); return c*al[...,None],al,s[k,:4]
+def put(src,dst,scale=None,foot=1101,lean=0.,cx=None):
+    c,al,(x,y,w,h)=cut(A+src); z=scale or 704/h
+    X=360-(x+w/2)*z if cx is None else cx-(x+w/2)*z; Y=foot-(y+h)*z
+    M=np.float32([[z,-lean*z,X+lean*z*(y+h)],[0,z,Y]])          # 발끝(y+h)은 제자리
+    k=max(1,int(round(1/z))); f=lambda q: cv2.warpAffine(cv2.blur(q,(k,k)),M,(720,1280),flags=cv2.INTER_LINEAR)
+    p,q=f(c),f(al)[...,None]; o=np.zeros((1280,720,3),np.float32); o[...,1]=255
+    o=p+o*(1-q); cv2.imencode(".png",np.clip(o+.5,0,255).astype(np.uint8))[1].tofile(A+dst)
+    b=np.argwhere(q[...,0]>.5); print(dst,"위",b[:,0].min(),"아래",b[:,0].max(),"x",b[:,1].min(),b[:,1].max(),"배율",round(z,4))
+S=720/1530
+put("요청/G1_옆모습/받은원본.png","모나_영상시작_옆모습.png")
+put("요청/G2_매달림/받은원본.png","모나_영상시작_매달림.png",S,foot=1000)
+put("요청/G3_기대기/받은원본.png","모나_영상시작_기대기.png",S,lean=.12)
