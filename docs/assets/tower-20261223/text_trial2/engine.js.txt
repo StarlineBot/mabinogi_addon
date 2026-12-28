@@ -22,7 +22,7 @@ const LV=['','1레벨','2레벨','3레벨','3레벨(금)','★'],LM=[0,1,1.2,1.4
 const pct=x=>Math.round(x*100);
 const FAM={fire:{set:n=>`화염 치명타 +${pct(n*T.SET.fire)}%, 치명타 피해 2.5배`,n:'화염',w:'하나를 세게',t:'치명타가 나면 다음 화염 공격은 기력 0',r:'치명타가 나면 다음 화염 공격은 기력 없이 씀. 불꽃 비 같은 범위 공격에 맞은 적은 화상에 걸려, 3차례 동안 화염 치명타 확률 +30%'},ice:{set:n=>`얼음 공격이 바로 결빙시킬 확률 ${pct(n*T.SET.ice)}%, 결빙된 적이 받는 피해 +${pct(n*T.SET.ice)}%`,n:'얼음',w:'약하지만 안전하게',t:'맞으면 동상, 또 맞으면 결빙',r:'얼음에 맞은 적은 동상에 걸려 공격이 30% 약해짐. 동상인 적이 얼음을 또 맞으면 결빙되어 두 차례 못 움직임(보스는 세 차례 동안 공격이 70% 약해짐). 얼음 깨기나 타격 스킬로 치면 얼음이 깨지며 크게 아프고 주변도 다침. 깨면 다시 움직임'},
  bolt:{set:n=>`번개 피해 +${pct(n*T.SET.bolt)}%`,n:'번개',w:'여럿을 한꺼번에',t:'맞은 적은 감전. 감전된 적이 번개를 또 맞으면 추가 피해',r:'번개에 맞은 적은 감전됨(최대 3). 감전된 적이 번개를 또 맞으면 감전 하나마다 0.3배 피해를 더 받음'},
- cut:{set:n=>n>3?'베기 피해 +50%, 기력 1칸 덜':'베기 피해 +50%',n:'베기',t:'깊은 상처로 출혈을 내고, 출혈 중인 적을 더 아프게',r:'깊은 상처와 숫돌이 출혈을 냄. 출혈은 하나마다 차례마다 0.2배 피해(최대 5), 싸움이 끝날 때까지 이어짐. 상처 베기와 상처 후비기는 출혈 중인 적에게 더 아픔'},blow:{set:n=>n>3?'타격 피해 +50%, 기력 1칸 덜':'타격 피해 +50%',n:'타격',t:'약화시키고 세게. 방어한 다음 차례에는 기력 2칸 덜 듦',r:'방패 치기와 밀어붙이기는 적을 약화시킴. 약화된 적은 다음 타격을 50% 더 아프게 맞음. 방어한 바로 다음 차례에는 기력이 2칸 덜 듦'}};
+ cut:{set:n=>n>3?'베기 피해 +50%, 기력 1칸 덜':'베기 피해 +50%',n:'베기',t:'깊은 상처로 출혈을 내고, 출혈 중인 적을 더 아프게',r:'깊은 상처와 숫돌이 출혈을 냄. 출혈은 하나마다 차례마다 0.2배 피해(최대 5), 싸움이 끝날 때까지 이어짐. 상처 베기와 상처 후비기는 출혈 중인 적에게 더 아픔'},blow:{set:n=>n>3?'타격 피해 +50%, 기력 1칸 덜':'타격 피해 +50%',n:'타격',t:'약화시키고 세게. 방어한 다음 차례에는 기력 2칸 덜 듦',r:'방패 치기, 밀어붙이기, 땅울리기는 적을 약화시킴. 약화된 적은 다음 타격을 50% 더 아프게 맞음. 방어한 바로 다음 차례에는 기력이 2칸 덜 듦'}};
 // s 물리p/마법m, k 공격은 s와 같고 도움은 s, f 갈래, c 기력, m 배율, t 대상, cr 치명타 확률 더함, fr 동상, bu 화상, bl 출혈, 대신(벌): hpc HP 잃음 ng 다음 차례 방어 못 함 ex 이번 차례 더 아픔 ne 다음 차례 기력 안 참
 const SK={
 // 마법
@@ -61,12 +61,17 @@ slash:{n:'베기',s:'p',f:'cut',c:2,m:2,t:'one'},
 wound:{n:'깊은 상처',s:'p',f:'cut',c:2,m:1,t:'one',bl:3,d:'출혈 3'},
 cut2:{n:'상처 베기',s:'p',f:'cut',c:2,m:1.2,t:'one',bb:2.5,d:'출혈 중인 적이면 {b}배로'},
 sweep:{n:'휩쓸기',s:'p',f:'cut',c:3,m:1.4,t:'all'},
+spin:{n:'회전 베기',s:'p',f:'cut',c:2,m:.9,t:'all'},
+whirl:{n:'소용돌이',s:'p',f:'cut',c:4,m:.65,t:'all',rep:3,lock:200,d:'세 번'},
 knife:{n:'단검 던지기',s:'p',f:'cut',c:1,m:1.4,t:'one',ex:.3,d:'대신 이번 차례에 30% 더 아프게 맞음'},
 dig:{n:'상처 후비기',s:'p',f:'cut',c:2,m:1,t:'one',per:.5,lock:200,d:'적의 출혈 하나마다 +0.5배'},
 whet:{n:'숫돌',s:'p',k:'s',f:'cut',c:1,v:[0,3,4,5,6,6],t:'me',lock:150,d:'{v}차례 동안 때릴 때마다 출혈 1',star:'출혈 2씩'},
 smash:{n:'강타',s:'p',f:'blow',c:3,m:2.6,t:'one'},
 shield:{n:'방패 치기',s:'p',f:'blow',c:2,m:1.4,t:'one',wk:.5,bw:1,d:'다음 공격을 절반으로, 약화'},
 push:{n:'밀어붙이기',s:'p',f:'blow',c:3,m:1.5,t:'two',bw:1,d:'약화'},
+crash:{n:'충돌',s:'p',f:'blow',c:2,m:1.3,t:'all',fall:.7,tn:'맨 앞 적',d:'밀려나며 뒤의 적들도 차례로 다침(뒤로 갈수록 30%씩 약하게)'},
+shock:{n:'충격',s:'p',f:'blow',c:3,m:1.1,t:'all',wk:.7,d:'다음 공격을 30% 약하게'},
+rumble:{n:'땅울리기',s:'p',f:'blow',c:2,m:.6,t:'all',bw:1,d:'모두 약화'},
 head:{n:'박치기',s:'p',f:'blow',c:1,m:1.9,t:'one',hpc:.05,d:'대신 HP를 5% 잃음'},
 slam:{n:'내려찍기',s:'p',f:'blow',c:4,m:3.7,t:'one',lock:200},
 quake:{n:'지진',s:'p',f:'blow',c:4,m:1.8,t:'all',lock:300},
@@ -83,7 +88,7 @@ shout:{n:'함성',s:'p',k:'s',c:2,v:[0,50,55,60,65,65],t:'me',lock:150,d:'적 �
 med:{n:'기합',s:'p',k:'s',c:0,v:[0,2,3,4,5,5],t:'me',once:1,free:1,lock:100,d:'기력 {v}칸 채움, 차례를 쓰지 않음, 층마다 한 번',star:'층마다 두 번'}};
 const TN={rand:'무작위 적',bounce:'튕긴 적',one:'적 하나',two:'앞의 둘',three:'앞의 셋',all:'적 전체',me:'나'};
 const mul=(k,g)=>SK[k].m*LM[g];
-const desc=(k,g)=>{const q=SK[k];return(q.m?`${TN[q.t]}에게 ${q.lo?+(mul(k,g)*q.lo).toFixed(2)+'~':''}${+(mul(k,g)*(q.hi||1)).toFixed(2)}배${q.d?', ':''}`:'')+(q.d||'').replace('{v}',q.v?.[g]).replace('{b}',q.bb).replace('{p}',q.ps&&+(q.ps*LM[g]).toFixed(2)).replace('{g}',q.grow&&+(q.grow*LM[g]).toFixed(2))+(g==5&&q.star?` → ${q.star}`:'')};
+const desc=(k,g)=>{const q=SK[k];return(q.m?`${q.tn||TN[q.t]}에게 ${q.lo?+(mul(k,g)*q.lo).toFixed(2)+'~':''}${+(mul(k,g)*(q.hi||1)).toFixed(2)}배${q.d?', ':''}`:'')+(q.d||'').replace('{v}',q.v?.[g]).replace('{b}',q.bb).replace('{p}',q.ps&&+(q.ps*LM[g]).toFixed(2)).replace('{g}',q.grow&&+(q.grow*LM[g]).toFixed(2))+(g==5&&q.star?` → ${q.star}`:'')};
 const MOB={ // 확률: 보통 65 강한 20 쉼 15가 기본, 몹마다 하나씩 다름. 세기는 능력치 총합으로만 정함
 slime:{act:{n:65,b:20,r:15}},ghost:{hide:1,act:{n:65,b:20,r:15}},shroom:{psn:1,act:{n:80,r:20}},bat:{quick:1,act:{n:100}},golem:{}};
 const BOSS={pumpkin:'먹보 호박',king:'대왕 버섯',bear:'눈덩이 곰'},BM={pumpkin:[.8,.8],king:[.9,.9],bear:[1,1]};
@@ -129,7 +134,7 @@ const multi=q=>!!q&&(q.t!='one'||!!q.side)&&!!q.m;
 const trait=(R,q,m)=>{const B=R.B,c=who(R),X=T.TR;return c=='lena'?(q?.s=='m'?X.lena:0):c=='star'?(multi(q)?X.star:0):c=='ciel'?(B.ct===m.id&&!multi(q)?X.ciel*B.cc:0):c=='berta'?(q?.m&&B.ls&&B.ls!=q.s?X.berta:0):c=='bjorn'?X.bjorn*(B.rg||0):0};
 function dmg(R,k,g,m,cr){const B=R.B,q=SK[k],mag=q?.s=='m';const bon=B.bonus+(m.vt?T.VUL:0)+(mag&&B.cn?B.chant:0)+trait(R,q,m);
  return atkOf(R,k)*(q?mul(k,g)+(q.per?q.per*LM[g]*(m.bl||0):0)+(q.ps?q.ps*LM[g]*(m.sh||0):0):1)*(1+bon)*(1+setD(R,q?.f))*(q?.bx&&m.bu?q.bx:1)*(q?.bb&&m.bl?q.bb:1)*(q?.f=='blow'&&m.bw?1+T.WEAK:1)*(m.zz&&!m.boss?T.TR.darae:1)*(q?.low&&m.hp<m.mx*.3?q.low:1)*(q?.first&&!B.t?q.first:1)*(m.iz&&brks(q)?q.br||T.BRK:1)*(m.iz?1+setB(R,'ice'):1)*(cr?(B.fn?B.focus:2)+(q?.f=='fire'&&setB(R,'fire')?T.FCD:0):1)}
-const hits=(R,k,i)=>{const e=R.B.e,q=SK[k],t=q?.t||'one';return q?.two?[i,i]:q?.side?[i,...e.map((_,j)=>j).filter(j=>j!=i)]:t=='all'||t=='rand'?e.map((_,j)=>j):t=='bounce'?(e.length<2?[0]:[0,1,2].map(j=>j%e.length)):t=='one'?[i]:e.slice(0,t=='two'?2:3).map((_,j)=>j)};
+const hits=(R,k,i)=>{const e=R.B.e,q=SK[k],t=q?.t||'one';return q?.rep?Array(q.rep).fill(e.map((_,j)=>j)).flat():q?.two?[i,i]:q?.side?[i,...e.map((_,j)=>j).filter(j=>j!=i)]:t=='all'||t=='rand'?e.map((_,j)=>j):t=='bounce'?(e.length<2?[0]:[0,1,2].map(j=>j%e.length)):t=='one'?[i]:e.slice(0,t=='two'?2:3).map((_,j)=>j)};
 const brks=q=>!!q&&!!(q.br||q.f=='blow'&&q.m);
 const chill=(R,m,n,ev)=>{if(m.iz)return;m.fr=(m.fr||0)+n;if(m.fr>=2){m.fr=0;m.iz=T.FRZ+(m.boss?1:0);ev.push({e:'stun',id:m.id,boss:m.boss})}else ev.push({e:'fr',id:m.id,n:m.fr})};
 function act(R,k,i=0){const B=R.B,ev=[],s=stat(R),g=R.sk.find(x=>x.k==k)?.g||0,q=SK[k],val=q?.v?.[g];B.free=!!q?.free;
@@ -140,7 +145,7 @@ function act(R,k,i=0){const B=R.B,ev=[],s=stat(R),g=R.sk.find(x=>x.k==k)?.g||0,q
  else if(k=='shout')for(const m of B.e){m.wk=Math.min(m.wk||1,1-val/100);m.wn=uses(g);ev.push({e:'wk',id:m.id})}
  else if(k=='ward'||k=='frost'){B.ward=g==5?5:3;B.wv=val/100;B.fa=k=='frost'}else if(k=='aid')heal(R,s,ev,s.HP*val/100);
  else{let crit=0;const list=q?.t=='rand'?Array(q.n4).fill(-1):q?.t=='bounce'?[0,-2,-2]:hits(R,k,i);let last=null;list.forEach((j,z)=>{const live=B.e.filter(m=>m.hp>0),m=j==-2?[...B.e.slice(B.e.indexOf(last)+1),...B.e].find(x=>x.hp>0&&x!=last):j<0?live[Math.floor(rnd()*live.length)]:B.e[j];last=m||last;if(!m||m.hp<=0)return;if(!q?.sure&&!m.iz&&!m.zz&&rnd()<m.dg){ev.push({e:'miss',id:m.id});return}
-   const cr=rnd()<critOf(R,k,m),w=(q?.lo?q.lo+rnd()*(q.hi-q.lo):1)*(q?.side&&z?q.side:1),d=Math.round(dmg(R,k,g,m,cr)*w),sd=q?.grow?Math.round(dmg(R,k,g,m,0)*q.grow):0;crit=crit||cr;if(m.zz&&!m.boss){m.zz=0;ev.push({e:'wake',id:m.id})}const ib=m.iz&&brks(q);m.hp-=d;ev.push({e:'dmg',id:m.id,n:d,cr,k,hp:m.hp});if(q?.f=='blow')m.bw=0;if(q?.bw&&m.hp>0){m.bw=1;ev.push({e:'bw',id:m.id})}if(ib){m.iz=0;ev.push({e:'break',id:m.id});const x=Math.round(d/2);for(const o of B.e)if(o!=m&&o.hp>0){o.hp-=x;ev.push({e:'dmg',id:o.id,n:x,k:'shard',hp:o.hp})}}
+   const cr=rnd()<critOf(R,k,m),w=(q?.lo?q.lo+rnd()*(q.hi-q.lo):1)*(q?.side&&z?q.side:1)*(q?.fall?q.fall**z:1),d=Math.round(dmg(R,k,g,m,cr)*w),sd=q?.grow?Math.round(dmg(R,k,g,m,0)*q.grow):0;crit=crit||cr;if(m.zz&&!m.boss){m.zz=0;ev.push({e:'wake',id:m.id})}const ib=m.iz&&brks(q);m.hp-=d;ev.push({e:'dmg',id:m.id,n:d,cr,k,hp:m.hp});if(q?.f=='blow')m.bw=0;if(q?.bw&&m.hp>0){m.bw=1;ev.push({e:'bw',id:m.id})}if(ib){m.iz=0;ev.push({e:'break',id:m.id});const x=Math.round(d/2);for(const o of B.e)if(o!=m&&o.hp>0){o.hp-=x;ev.push({e:'dmg',id:o.id,n:x,k:'shard',hp:o.hp})}}
    if(sd){m.sd=(m.st?m.sd:0)+sd;m.st=3;ev.push({e:'sow',id:m.id})}if(q?.ps)m.sh=0;else if(q?.f=='bolt'&&m.hp>0){if(m.sh){const x=Math.round(atkOf(R,k)*T.SHOCK*m.sh*(1+setD(R,'bolt')));m.hp-=x;ev.push({e:'dmg',id:m.id,n:x,k:'shock',hp:m.hp})}if((m.sh||0)<3&&m.hp>0){m.sh=(m.sh||0)+1;ev.push({e:'sh',id:m.id,n:m.sh})}}if(m.hp<=0)return;if(q?.bu&&(q.bu==1||rnd()<q.bu)){if(!m.bu)ev.push({e:'burn',id:m.id});m.bu=T.BUN+1}const bl=(q?.bl||0)+(B.whet?B.wb:0);if(bl){m.bl=Math.min(5,(m.bl||0)+bl);m.bd=atkOf(R,'slash')*T.BLEED*(1+setD(R,'cut'));ev.push({e:'bl',id:m.id,n:m.bl})}
    if(q?.f=='ice'&&!m.iz&&!m.fr&&rnd()<setB(R,'ice'))chill(R,m,2,ev);else if(q?.fr)chill(R,m,q.fr,ev);if(q?.wk){m.wk=Math.min(m.wk||1,q.wk);m.wn=Math.max(1,m.wn||0);ev.push({e:'wk',id:m.id})}if(q?.vul){m.vt=q.vul+1;ev.push({e:'vul',id:m.id})}});
   const w0=who(R);if(w0=='ciel'){if(multi(q)){B.ct=null;B.cc=0}else{const id=last?.id;B.cc=B.ct===id?Math.min(3,B.cc+1):1;B.ct=id}}if(q?.m)B.ls=q.s;
