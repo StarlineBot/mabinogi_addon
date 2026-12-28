@@ -627,6 +627,73 @@ def test_preview_plays_the_named_pose(frames):
             assert b.preview(key, 1.0) and b.frame(1.0).startswith(prefix + "_"), (alt, key)
 
 
+def _hop_run(x, floor=None, blocked=(), press=None):
+    """공중에서 놓아 land2가 끝날 때까지 — [(장 번호, x)]와 Brain."""
+    b = br.Brain(floor or br.Floor(0, RIGHT, FLOOR), rng=random.Random(0), profile=br.MONA)
+    b.tick(0.0, False, blocked)
+    b.press(1.0, 500, FLOOR - 60)
+    b.move(1.0, 540, FLOOR - 200)
+    b.pos = (x, FLOOR - 120)
+    b.release(1.1)
+    t, seen, names = 1.1, [], br.MONA.anims["land2"][0]
+    while t < 12 and b.state in ("fall", "land"):
+        t += .016
+        b.tick(t, False, blocked)
+        if b.state == "land":
+            seen.append((names.index(b.frame(t)), b.pos[0]))
+            if press is not None and seen[-1][0] == press and b._press is None:
+                b.press(t, b.pos[0], FLOOR - 60)
+    return seen, b
+
+
+AIR = {2, 3, 4, 7, 8, 9, 10, 15, 16}   # 발이 바닥에서 뜬 장(그림에서 잰 값 — 아래 테스트)
+
+
+def test_hop_frames_are_the_ones_off_the_floor(frames):
+    """표의 구간 = 그림에서 발이 뜬 장(발밑이 기준보다 5px 넘게 위)."""
+    import cv2
+    folder = paths.resource_dir() / "characters" / "모나"
+    names = br.MONA.anims["land2"][0][:31]
+    foot = [np.where((cv2.imdecode(np.fromfile(folder / f"{n}.webp", np.uint8), -1)[..., 3] > 100).any(axis=1))[0].max() for n in names]
+    assert {i for i, y in enumerate(foot) if max(foot) - y > 5} == AIR
+    assert {i for up, down, _dx in br.MONA.land2_hops for i in range(up, down)} == AIR
+
+
+@pytest.mark.parametrize("x, side", [(900, 1), (150, 1), (RIGHT - 150, -1), (RIGHT - 40, -1), (20, 1)])
+def test_one_foot_landing_moves_only_in_the_air(x, side):
+    """가운데·왼쪽 끝은 오른쪽으로, 오른쪽 끝은 뒤집어 안쪽으로. 발이 닿은 장에서는 x가 그대로이고 끝난 자리에서 이어짐."""
+    seen, b = _hop_run(x)
+    for (i, a), (j, c) in zip(seen, seen[1:]):
+        if i == j and i not in AIR:
+            assert a == c, i
+        assert abs(c - a) < 12
+    at = dict(seen)   # 장마다 마지막 x
+    assert at[6] - x == pytest.approx(40 * side) and at[12] - at[6] == pytest.approx(26 * side)
+    outside = not 150 <= at[12] <= RIGHT - 150   # 이미 끝에 바짝 놓였으면 셋째는 바깥으로 더 안 나감
+    assert at[20] - at[12] == pytest.approx(0 if outside else -16 * side)
+    assert b.state == "stand" and b.pos == (at[20], FLOOR) and not b.flipped()
+
+
+def test_hops_stay_on_the_free_floor():
+    """좁은 바닥·보이는 게임 화면 옆에서는 갈 수 있는 만큼만."""
+    seen, _b = _hop_run(160, br.Floor(0, 320, FLOOR))
+    assert all(150 <= x <= 170 for _i, x in seen)
+    seen, _b = _hop_run(700, blocked=((860, RIGHT),))     # 빈 바닥 가운데 범위 150~710 — 뒤집어 왼쪽으로
+    assert min(x for _i, x in seen) == pytest.approx(634) and max(x for _i, x in seen) <= 710
+
+
+def test_pressing_stops_the_hop_and_droop_landing_stays():
+    seen, _b = _hop_run(900, press=3)
+    assert len({round(x, 3) for i, x in seen if i > 3}) == 1
+    b = standing(150)
+    b._drag_alt, b._dragging, b._press, b.state, b.pos = True, True, (0, 0), "drag", (900, FLOOR - 100)
+    b.release(1.0)
+    for i in range(300):
+        b.tick(1.0 + i * .016, False)
+        assert b.pos[0] == 900 or b.state not in ("fall", "land")
+    assert not any(p.land2_hops for n, p in br.PROFILES.items() if n != "모나")
+
+
 def test_minigame_says_and_cookie(app):
     from mabinogi_addon.minigame import seats
     from mabinogi_addon.minigame.light import ITEMS

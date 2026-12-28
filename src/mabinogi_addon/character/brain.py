@@ -226,6 +226,8 @@ class Profile:
     alt_sit_stage: int = 0
     alt_drag_stage: int = 0
     land2_say: int = 0                    # 두 번째 착지(land2)에서 '놓았을 때' 말을 하는 장 번호 — 비틀거림이 끝나 두 발로 선 뒤(모나 MO26)
+    # 두 번째 착지에서 튈 때마다 옆으로 — (발이 뜬 첫 장, 다시 닿는 장, 그 사이 움직일 x px·오른쪽 +). 발이 닿은 장에서는 안 움직임
+    land2_hops: tuple[tuple[int, int, float], ...] = ()
     lying_click_up: bool = False          # 엎드려 자는 중 클릭 = 엎드려 깨기(sleep_up) — 다래 영상판(사용자 12-10), 시트판은 깨기
     scale: float = 1.0                    # 그리기 배율(사용자 11-24 B안 — 얼굴 크기 맞춤: Starline 1.15·레나 0.95). 그림 파일은 그대로
 
@@ -878,6 +880,7 @@ MONA = Profile(MONA_ANIMS,
                ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="hips",
                idle_variants=("stretch", "snack", "boo", "caught", "cheer", "mimic", "tease_snack"),
                stage_idle=(("caught", 50), ("cheer", 100), ("mimic", 125), ("tease_snack", 175)), alt_sit_stage=75, alt_drag_stage=150, land2_say=31,
+               land2_hops=((2, 5, 40.0), (7, 11, 26.0), (15, 17, -16.0)),   # 딛고 선 발 쪽으로 크게·작게, 셋째는 다른 발로 넘어가는 쪽
                # 말풍선 때(원본 장 / 2): 허리 손 18·팔 내리고 쳐다봄 66·손가락질 52·오물오물 48·엄지 콕 24·깃발 30·한쪽 눈 54
                idle_say={"hips": (9, "hips"), "stretch": (33, "stretch"), "caught": (26, "caught"), "snack": (24, "snack"),
                          "boo": (12, "boo"), "cheer": (15, "cheer"), "mimic": (27, "mimic"), "tease_snack": (15, "tease_snack")},   # 건네며 기다릴 때(30)
@@ -986,6 +989,8 @@ class Brain:
     _sit_alt: bool = False            # 이번 구석은 두 번째 앉는 자세(아리아 옆으로 앉기 — anims crouch2·sit_loop2·sit_notice2·rise2)
     _drag_alt: bool = False           # 이번 끌기는 두 번째 그림(모나 늘어짐 — anims drag_in2·drag2), 잡는 순간 정해 놓을 때까지 그대로
     _land_alt: bool = False           # 이번 떨어지기·착지는 두 번째 그림(모나 — 바둥바둥하다 놓으면 land2, 늘어져 있다 놓거나 끌지 않은 떨어짐은 land)
+    _land_flip: bool = False          # 이번 land2는 좌우로 뒤집음(튈 쪽에 자리가 없음)
+    _hop_done: float = 0.0            # 이번 land2에서 지금까지 튄 거리(land2_hops 기준, 뒤집기·화면 끝 적용 전)
     _land_say: bool = False           # land2가 다 선 뒤 할 말이 남음(다시 잡거나 누르면 없던 일)
     _bubble_until: float = 0.0        # 지금 말풍선이 사라지는 시각(창 say가 알려 줌 — 타이핑 + 떠 있는 시간)
     _pet_during_at: float = 0.0       # 쓰다듬기 시작 대사를 띄운 시각(0 = 없음) — 그 말풍선이 다 나온 뒤 '쓰다듬는 중' 대사
@@ -1067,6 +1072,8 @@ class Brain:
         """지금 그림을 좌우로 뒤집어 그리는지 — 걷기, 또는 왼쪽 화면 끝에 기대는 동안(그림은 오른쪽으로 기댐)."""
         if self.state == "walk":
             return self.walk_flipped()
+        if self.state == "land" and self._land_alt:
+            return self._land_flip
         return self.profile.edge_lean and self._sit_alt and self._edge_left and self.state in SIT_ALT
 
     def shake(self, now: float) -> int:
@@ -1199,6 +1206,8 @@ class Brain:
         if state == "crouch" and "crouch2" in self.profile.anims and not self.profile.edge_lean:
             self._sit_alt = self.rng.random() < 0.5   # 구석에 갈 때마다 두 자세 중 무작위(일어날 때도 같은 쪽)
         self.state, self._t0 = state, now
+        if state == "land" and self._land_alt:
+            self._start_hops()
         if state == "pet_loop":
             self._pet_reached_loop = True
 
@@ -1218,6 +1227,34 @@ class Brain:
         """떨어지는 중이거나 두 번째 착지에서 아직 비틀거리는 중(두 발로 서기 전)."""
         return self.state == "fall" or (self.state == "land" and self._land_alt
                                         and now - self._t0 < sum(self._anim("land")[1][:self.profile.land2_say]))
+
+    def _hop_limits(self) -> tuple[float, float]:
+        """튀며 옮겨 갈 수 있는 x 범위 — 지금 선 빈 바닥 안(보이는 게임 화면·화면 끝을 안 넘게). 이미 밖이면 더 나가지만 않음."""
+        x = self.pos[0]
+        for lo, hi in self._centers():
+            if lo - 1.0 <= x <= hi + 1.0:
+                break
+        else:
+            lo, hi = self.floor.clamp_x(self.floor.left), self.floor.clamp_x(self.floor.right)
+        return min(lo, x), max(hi, x)
+
+    def _start_hops(self) -> None:
+        """land2 시작 — 튈 쪽에 자리가 모자라고 반대쪽이 더 넓으면 그림째 뒤집음."""
+        self._hop_done = 0.0
+        (lo, hi), x = self._hop_limits(), self.pos[0]
+        self._land_flip = hi - x < sum(dx for _a, _b, dx in self.profile.land2_hops if dx > 0) and x - lo > hi - x
+
+    def _hop(self, now: float) -> None:
+        """land2에서 발이 뜬 장 동안만 옆으로. 누르고 있는 동안은 안 움직임(잡은 자리가 어긋나지 않게)."""
+        ends, total = [0.0], 0.0
+        for seconds in self._anim("land")[1]:
+            ends.append(ends[-1] + seconds)
+        for up, down, dx in self.profile.land2_hops:
+            total += dx * max(0.0, min(1.0, (now - self._t0 - ends[up]) / (ends[down] - ends[up])))
+        step, self._hop_done = total - self._hop_done, total
+        if step and self._press is None:
+            lo, hi = self._hop_limits()
+            self.pos = (max(lo, min(hi, self.pos[0] + (-step if self._land_flip else step))), self.pos[1])
 
     def _say_dropped(self, events: list) -> None:
         """놓았을 때 말 — 닿는 순간, 두 번째 착지는 다 선 뒤(land2_say)로 미룸."""
@@ -1629,6 +1666,8 @@ class Brain:
         if self.state in TELEPORTING:
             self._tick_teleport(now, dt, events)
             return events
+        if self.state == "land" and self._land_alt:
+            self._hop(now)
         if self.state in TALKING and self.state != "talk_end" and now >= self._talk_until:
             self._go("talk_end", now)  # 글자가 다 나옴 → 입 다묾 잠시
         if self.state == "sidesit_loop" and (now >= self._extra_until or self._goal == "corner"):
