@@ -148,6 +148,48 @@ def test_copy_after_edit_says_it_is_the_old_result(shown):
     assert tab.result_status.text() == "이전 계산 결과 24,015,002를 복사했어요 · 입력 변경됨"
 
 
+@pytest.mark.parametrize("amount, copied, text", [
+    (99_999_999, "99999999", "1인당 99,999,999 복사했어요"),
+    (100_000_000, "100000000", "1억 수표 1장 · 100,000,000 복사했어요"),
+    (100_210_000, "210000", "1억 수표 1장 + 210,000 · 210,000 복사했어요"),
+    (200_000_000, "100000000", "1억 수표 2장 · 100,000,000 복사했어요"),
+    (250_000_000, "50000000", "1억 수표 2장 + 50,000,000 · 50,000,000 복사했어요")])
+def test_copy_leaves_out_full_checks(shown, amount, copied, text):
+    """인게임 수표가 한 장에 최대 1억 — 1억 단위는 빼고 나머지만(딱 떨어지면 1억), 카드 글은 전체 금액."""
+    tab, calc, _cards, _best_card, clipboard = shown
+    calc(10_000, 4)
+    row = {"label": "쿠폰 없음", "available": True, "per_person": amount, "fee_after": 0, "pct": 0, "coupon_price": 0}
+    card = tab._card(row, row, str)
+    assert f"1인당 {amount:,}" in card.findChildren(QLabel)[1].text()
+    QTest.mouseClick(card, Qt.MouseButton.LeftButton)
+    assert clipboard.text() == copied and tab.result_status.text() == text
+    tab.count_spin.setValue(5)
+    QTest.mouseClick(card, Qt.MouseButton.LeftButton)
+    stale = "이전 계산 결과 99,999,999를 복사했어요 · 입력 변경됨" if amount < 100_000_000 else f"이전 계산 결과 · {text} · 입력 변경됨"
+    assert clipboard.text() == copied and tab.result_status.text() == stale
+
+
+def test_copy_hint_shows_once_with_a_clickable_card(shown):
+    from mabinogi_addon.ui.distribution_tab import COPY_HINT
+    tab, calc, _cards, best_card, _clipboard = shown
+
+    def hints():
+        return [w for i in range(tab.grid.count()) if isinstance(w := tab.grid.itemAt(i).widget(), QLabel) and w.text() == COPY_HINT]
+
+    assert not hints()
+    calc(10_000, 4)
+    calc(20_000, 4)
+    assert len(hints()) == 1 and COPY_HINT.count("\n") == 1
+    for width in (560, 300):   # 좁혀도 글이 잘리지 않게 접힘
+        tab.resize(width, 700)
+        QApplication.processEvents()
+        label = hints()[0]
+        assert label.height() >= label.heightForWidth(label.width()) and label.geometry().bottom() < best_card().geometry().top()
+    tab.price_spin.setValue(0)
+    tab._on_calc()
+    assert not hints()
+
+
 def test_zero_per_person_is_not_clickable(shown):
     tab, _calc, _cards, _best, _clipboard = shown
     row = {"label": "쿠폰 없음", "available": True, "per_person": 0, "fee_after": 0, "pct": 0, "coupon_price": 0}

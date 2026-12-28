@@ -3,7 +3,7 @@
 판매가(만 단위)·분배 인원·수수료율(멤버십 4% / 기본 5%)을 넣으면, 경매장에서 수수료
 할인 쿠폰 현재가를 조회해 쿠폰별 1인당 분배금을 2열 카드로 보여준다. 가장 이득인
 쿠폰 카드는 ⭐+볼드로 강조(별도 추천 줄 없음)하고, 누르면 1인당 금액을 숫자만 복사한다
-(게임에서 돈을 뽑을 때 그대로 입력하려고). 조회는 백그라운드(UI 안 멈춤),
+(게임에서 수표를 뽑을 때 그대로 입력하려고 — 수표가 한 장에 최대 1억이라 1억 단위는 뺀 나머지만). 조회는 백그라운드(UI 안 멈춤),
 키 없으면 '쿠폰 없음' 기준만 계산.
 """
 
@@ -33,6 +33,11 @@ from .widgets import NEXON_CREDIT, FeatureHeader, SuffixSpinBox, credit_label, h
 
 def _gray():
     return f"color:{color('muted')}; font-size:12px;"
+
+
+CHECK_MAX = 100_000_000   # 인게임 수표 한 장의 최대 금액(1억)
+COPY_HINT = ("⭐ 카드를 누르면 금액이 복사돼 인게임에서 바로 수표를 뽑을 수 있어요.\n"
+             "1억 이상이면 1억 단위를 뺀 나머지만 복사돼요.")
 
 
 class _CopyCard(QFrame):
@@ -236,9 +241,16 @@ class DistributionTab(QWidget):
         return f
 
     def _copy(self, amount: int) -> None:
-        """1인당 금액을 숫자만(쉼표·단위 없이) 클립보드에 — 게임에 넣는 것은 사용자가 직접."""
-        QGuiApplication.clipboard().setText(str(amount))
-        if self._inputs() == self._result_input:
+        """1인당 금액을 숫자만(쉼표·단위 없이) 클립보드에 — 게임에 넣는 것은 사용자가 직접.
+        1억 이상이면 1억 수표는 직접 뽑으므로 나머지만(딱 떨어지면 수표 한 장 값인 1억)."""
+        checks, rest = divmod(amount, CHECK_MAX)
+        copied = rest or CHECK_MAX
+        QGuiApplication.clipboard().setText(str(copied))
+        fresh = self._inputs() == self._result_input
+        if checks:
+            text = f"1억 수표 {checks}장" + (f" + {rest:,}" if rest else "") + f" · {copied:,} 복사했어요"
+            self.result_status.setText(text if fresh else f"이전 계산 결과 · {text} · 입력 변경됨")
+        elif fresh:
             self.result_status.setText(f"1인당 {amount:,} 복사했어요")
         else:
             particle = "를" if amount % 10 in (2, 4, 5, 9) else "을"   # 이·사·오·구만 받침 없음
@@ -258,6 +270,8 @@ class DistributionTab(QWidget):
         summary.setStyleSheet("font-size:12px;")
         self.grid.addWidget(summary, 0, 0, 1, 2)
         best = result["best"]
+        if best is not None and best["per_person"] > 0:   # 누를 수 있는 ⭐ 카드가 있을 때만
+            self.grid.addWidget(hint_label(COPY_HINT), 1, 0, 1, 2)
         for i, row in enumerate(result["rows"]):
-            self.grid.addWidget(self._card(row, best, kg), 1 + i // 2, i % 2)
+            self.grid.addWidget(self._card(row, best, kg), 2 + i // 2, i % 2)
         self.note_lbl.setText(f"※ {note}" if note else "")

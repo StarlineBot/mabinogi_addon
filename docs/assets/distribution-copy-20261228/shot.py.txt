@@ -11,12 +11,14 @@ for n in ("apply","apply_theme"):
 from mabinogi_addon.ui.distribution_tab import DistributionTab
 from mabinogi_addon.market import fee
 ims=[]
-for edit in (False,True):
-    t=DistributionTab(); t.resize(560,440); t.price_spin.setValue(10000); t.count_spin.setValue(4)
+for man,cnt,width,edit in ((10000,4,560,False),(60000,4,560,False),(60000,4,360,True)):
+    t=DistributionTab(); t.resize(width,540); t.price_spin.setValue(man); t.count_spin.setValue(cnt)
     s,c,m=t._inputs(); pr={x["name"]:v for x,v in zip([x for x in fee.COUPONS if x["name"]],(300000,None,700000,1100000,2500000,3000000))}
     r=fee.calc_distribution(s,c,m,pr); t._request_id=1; t._show((1,r,s,c,m,"")); 
     if edit: t.count_spin.setValue(5)
     t._copy(r["best"]["per_person"]); print(app.clipboard().text()); t.show(); app.sendPostedEvents(None,QEvent.Type.DeferredDelete); app.processEvents(); ims.append(t.grab().toImage())
 for im in ims: im.setDevicePixelRatio(1)
-o=QImage(ims[0].width()*2+30,ims[0].height(),QImage.Format.Format_RGB32); o.fill(QColor("#888"))
-p=QPainter(o); [p.drawImage(QPoint(i*(ims[0].width()+30),0),im) for i,im in enumerate(ims)]; p.end(); o.save(sys.argv[1])
+o=QImage(sum(i.width()+30 for i in ims)-30,max(i.height() for i in ims),QImage.Format.Format_RGB32); o.fill(QColor("#888"))
+p=QPainter(o); x=0
+for im in ims: p.drawImage(QPoint(x,0),im); x+=im.width()+30
+p.end(); o.save(sys.argv[1])
