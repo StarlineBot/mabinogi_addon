@@ -36,7 +36,7 @@ const BOSS={pumpkin:'먹보 호박',king:'대왕 버섯',bear:'눈덩이 곰'};
 const MULT={n:.7,b:4,r:0,c:0,z:0,eat:0,call:0,p:.45,B:4.6};
 const ex=x=>x*(1+Math.floor(x/10)*.1);
 function stat(R){const s={};for(const k in BASE)s[k]=ex(BASE[k]+(R.com[k]||0)*BASE[k]/20+(R.st[k]||0));
- return{...s,HP:Math.round(100+4*s.v+2*s.a),MP:Math.round(30+2*s.i),P:20+s.a,M:10+s.i,pd:s.v+.5*s.a,md:s.i+.5*s.v,spd:s.g+.5*s.l,cr:(s.l+.5*s.g)/(s.l+.5*s.g+60),dg:(s.g+.5*s.l)/(s.g+.5*s.l+150),lk:Math.min(60,s.l)/100}}
+ return{...s,HP:Math.round(100+4*s.v+2*s.a),MP:Math.round(30+2*s.i),P:20+s.a,M:10+s.i,pd:s.v+.5*s.a,md:s.i+.5*s.v,spd:s.g+.5*s.l,cr:(s.l+.5*s.g)/(s.l+.5*s.g+60),dg:(s.g+.5*s.l)/(s.g+.5*s.l+150),lk:Math.min(60,s.l)/100,fi:Math.max(0,Math.min(1,(s.g+.5*s.l-12-(R.f+1)*.55)/22))}}
 function newRun(meta={}){const R={v:1,f:0,st:{},com:meta.com||{},open:meta.open||[],g0:meta.g0||0,sk:[{k:'fire',g:0},{k:'chain',g:0}],boss:[],rooms:{},revive:0,next:{},pts:0,ph:'room'};
  R.sk.forEach(x=>x.g=R.g0);const s=stat(R);R.hp=s.HP;R.mp=s.MP;roll(R,1);return R}
 // 만남·캠핑은 바로 앞 층과 같으면 다시 뽑음(연달아 나오지 않게). 다시 뽑아 줄어드는 만큼 무게를 올려 평균 횟수는 그대로
