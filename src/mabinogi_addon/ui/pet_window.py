@@ -1001,7 +1001,9 @@ class PetWindow(QWidget):
         if not self.brain.profile.edge_lean:
             return
         x, half = self.brain.pos[0], self._ww / 2
-        want = 0.0 if self.brain.dragging() else x - self.brain.floor.clamp_x(x, half)
+        # 떨어지고 비틀거리는 동안도 0 — 옆으로 크게 기울어, 창을 끝에 붙여 두면 옆 모니터로 넘어갈 양갈래가 잘림(두 발로 서면 다시)
+        loose = self.brain.dragging() or self.brain.tumbling(self._clock())
+        want = 0.0 if loose else x - self.brain.floor.clamp_x(x, half)
         want = want if abs(want) <= half else 0.0
         self._dx += max(-DX_STEP, min(DX_STEP, want - self._dx))
 

@@ -40,7 +40,7 @@ BAR_H = 22
 QUEST_H = 30   # (예전) 퀘스트 글 두 줄 자리 — 12-01 새 배치로 카드 아래 줄은 없앰
 HEART = "#FF6B9A"
 # 호감도 바(사용자 12-01 '마우스 올렸을 때만, 겉에 테두리 없게'): 카드 그림 안쪽 위, 카드 위에서 이만큼 아래(테두리 위 장식 밑) — 시안2 값
-HOVER_BAR_TOP = {"Starline": 30, "레나": 16, "다래": 30, "이안": 22, "아리아": 18, "시엘": 20}
+HOVER_BAR_TOP = {"Starline": 30, "레나": 16, "다래": 30, "이안": 22, "아리아": 18, "시엘": 20, "모나": 27}
 HOVER_BAR_DEFAULT_TOP = 16   # 테두리 없는 카드(???)
 HOVER_BAR_LEFT, HOVER_BAR_RIGHT = 20, 24   # 카드 왼쪽·오른쪽 안쪽 px
 HOVER_HEART_PX, HOVER_TRACK_H = 14, 7

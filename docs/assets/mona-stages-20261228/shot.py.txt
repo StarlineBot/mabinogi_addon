@@ -1,0 +1,137 @@
+import json, os, random
+os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
+from pathlib import Path
+import numpy as np
+from PIL import Image
+from PySide6.QtCore import QPoint
+from PySide6.QtGui import QColor, QFont, QImage, QPainter
+from PySide6.QtWidgets import QApplication
+from mabinogi_addon.character import brain as br, roster
+from mabinogi_addon.ui import pet_window as pw
+D=Path("docs/assets/mona-stages-20261228").resolve(); R,F=1600,700
+RAW=json.loads(Path("docs/characters/assets/모나/lines.json").read_text())["lines"]
+def grab(w,k=2):
+    im=QImage(w.width()*k,w.height()*k,QImage.Format.Format_ARGB32_Premultiplied); im.setDevicePixelRatio(k); im.fill(0); w.render(im); return im
+def canvas(w,h,k=2):
+    im=QImage(w*k,h*k,QImage.Format.Format_RGB32); im.setDevicePixelRatio(k); im.fill(QColor("#39424f")); return im
+def text(p,x,y,t):
+    f=QFont("NanumGothic"); f.setPixelSize(15); p.setFont(f); p.setPen(QColor("white")); p.drawText(x,y,t)
+def make(stage=150):
+    clock=[0.0]; b=br.Brain(br.Floor(0,R,F),rng=random.Random(1),profile=br.MONA); b.pos=(800,F); b.stage=stage
+    w=pw.PetWindow(b,pw.load_frames("모나",br.MONA),"#E8478F",game_front=lambda:False,clock=lambda:clock[0],outline="#2A1830")
+    w._timer.stop(); w.step(); b._go("stand",0.0); b._target=None; b._next_walk=b._next_extra=999; return w,b,clock
+CELLS=(("boo","우우 야유"),("cheer","거꾸로 응원"),("mimic","네 흉내"),("drag2","늘어져 끌리기"))
+def test_shots():
+    app=QApplication.instance() or QApplication([])
+    ims=[]
+    for key,label in CELLS:
+        w,b,clock=make(); line=RAW[key][0]; frames=[]; said=False
+        if key=="drag2":
+            b.profile=br.MONA; b.rng=type("X",(random.Random,),{"random":lambda s:0.1})()
+            b.press(0.0,800,F-100); assert ("say","drag2") in b.move(0.0,800,F-170); w.say(line,0.0)
+        else: b._extra_until=99.0; b._go(key,0.0)
+        for i in range(48 if key!="drag2" else 70):
+            clock[0]=i/12+.001
+            if key!="drag2":
+                for e in b.tick(clock[0],False):
+                    if e[0]=="say": w.say(RAW[e[1]][0],clock[0])
+            w._bubble and None
+            w.step(); w._timer.stop(); 
+            assert b.state==("drag" if key=="drag2" else key) or i>44,(key,i,b.state)
+            frames.append((grab(w),w.width(),w.height()-w._foot,b.pos[1]))
+        ims.append(frames); w.close()
+    def sheet(i,k=2):
+        im=canvas(1180,360); p=QPainter(im)
+        for c,fr in enumerate(ims):
+            j=i[c]; g,ww,foot,y=fr[min(j,len(fr)-1)]
+            p.drawImage(QPoint(150+c*292-ww//2,int(325-foot-(F-y))),g); text(p,110+c*292,350,CELLS[c][1])
+        p.end(); return im
+    sheet((22,27,35,60)).save(str(D/"1_새동작.png"))
+    out=[]
+    for i in range(70):
+        im=sheet((i%48,i%48,i%48,i)).convertToFormat(QImage.Format.Format_RGB888)
+        a=np.frombuffer(im.constBits(),np.uint8).reshape(im.height(),im.bytesPerLine())[:,:im.width()*3].reshape(im.height(),im.width(),3)
+        out.append(Image.fromarray(a.copy()).resize((1180,360),Image.LANCZOS))
+    out[0].save(D/"2_새동작.gif",save_all=True,append_images=out[1:],duration=83,loop=0,optimize=True)
+
+from test_minigame_window import GAME, play, start  # noqa
+from test_stickers import cfg, pick  # noqa
+def test_land(cfg):
+    app=QApplication.instance() or QApplication([]); rows=[]
+    for alt in (False,True):
+        w,b,clock=make(); w.brain.rng=type("X",(random.Random,),{"random":lambda s:0.1 if alt else 0.9})()
+        b.press(0.0,800,F-100); b.move(0.0,800,F-170); frames=[]
+        for i in range(74):
+            clock[0]=i*(1/12+.0002)+.001
+            if i==8:
+                w._keep_head_on_release(); b.release(clock[0])
+            for e in b.tick(clock[0],False):
+                if e[0]=="say": w.say(RAW[e[1]][0],clock[0])
+            b._next_walk=b._next_extra=999; w.step(); w._timer.stop(); frames.append((grab(w),w.width(),w.height()-w._foot,b.pos[1],b.frame(clock[0])))
+        rows.append(frames); w.close()
+    print([f[4] for f in rows[0]][:30]); print([f[4] for f in rows[1]][:30])
+    def sheet(j):
+        im=canvas(760,360); p=QPainter(im)
+        for c,fr in enumerate(rows):
+            g,ww,foot,y,_n=fr[j]; p.drawImage(QPoint(190+c*380-ww//2,int(325-foot-(F-y))),g); text(p,(75,90)[c]+c*380,350,("바둥바둥하다 놓았을 때(새 착지)","늘어져 있다 놓았을 때(원래 착지)")[c])
+        p.end(); return im
+    out=[]
+    for j in range(74):
+        im=sheet(j).convertToFormat(QImage.Format.Format_RGB888)
+        a=np.frombuffer(im.constBits(),np.uint8).reshape(im.height(),im.bytesPerLine())[:,:im.width()*3].reshape(im.height(),im.width(),3)
+        out.append(Image.fromarray(a.copy()).resize((760,360),Image.LANCZOS))
+    out[0].save(D/"4_착지.gif",save_all=True,append_images=out[1:],duration=83,loop=0,optimize=True)
+    names=[f[4] for f in rows[0]]; pick_=[names.index(n) for n in ("fall_14","wobble_0","wobble_4","wobble_12","wobble_30","wobble_42","wobble_56","wobble_72")]
+    im=canvas(1480,300); p=QPainter(im)
+    for k,j in enumerate(pick_):
+        g,ww,foot,y,n=rows[0][j]; p.drawImage(QPoint(95+k*184-ww//2,int(265-foot-(F-y))),g); text(p,60+k*184,290,("떨어짐","한 발로 닿음","통","통","비틀","비틀비틀","균형 잡기","섬")[k])
+    p.end(); im.save(str(D/"5_새착지.png"))
+def test_tease(cfg):
+    app=QApplication.instance() or QApplication([]); rows=[]
+    for key,n in (("tease_snack",0),("tease_snack2",0)):
+        w,b,clock=make(); b.stage=175
+        b._pick_idle(0.0)
+        while b.state!="tease_snack": b._pick_idle(0.0)
+        b._idle_alt=key=="tease_snack2"; fr=[]
+        for i in range(102):
+            clock[0]=i*(1/12+.0002)+.001
+            for e in b.tick(clock[0],False):
+                if e[0]=="say": w.say((RAW[e[1]][n]["text"] if isinstance(RAW[e[1]][n],dict) else RAW[e[1]][n]),clock[0])
+            b._next_walk=b._next_extra=999; w.step(); w._timer.stop(); fr.append((grab(w),w.width(),w.height()-w._foot,b.frame(clock[0])))
+        rows.append(fr); w.close()
+    def sheet(j):
+        im=canvas(640,330); p=QPainter(im)
+        for c,fr in enumerate(rows):
+            g,ww,foot,_n=fr[j]; p.drawImage(QPoint(160+c*320-ww//2,300-foot),g)
+        p.end(); return im
+    out=[]
+    for j in range(102):
+        im=sheet(j).convertToFormat(QImage.Format.Format_RGB888)
+        a=np.frombuffer(im.constBits(),np.uint8).reshape(im.height(),im.bytesPerLine())[:,:im.width()*3].reshape(im.height(),im.width(),3)
+        out.append(Image.fromarray(a.copy()).resize((640,330),Image.LANCZOS))
+    out[0].save(D/"6_과자메롱.gif",save_all=True,append_images=out[1:],duration=83,loop=0,optimize=True)
+    im=canvas(1480,320); p=QPainter(im); k=0
+    for c,name,label in ((0,"tease_snack_20","과자 꺼냄"),(0,"tease_snack_44","건네고 기다림"),(0,"tease_snack_66","거둠"),(1,"tease_snack_100","메롱"),(0,"tease_snack_126","입에 쏙"),(0,"tease_snack_150","오물오물"),(0,"tease_snack_186","서기")):
+        g,ww,foot,n=next(f for f in rows[c] if f[3]==name); p.drawImage(QPoint(110+k*208-ww//2,285-foot),g); text(p,80+k*208,312,label); k+=1
+    p.end(); im.save(str(D/"7_과자메롱.png"))
+
+
+def test_bar(cfg):
+    from PySide6.QtCore import QRect
+    from mabinogi_addon.ui.character_tab import CharacterTab
+    from mabinogi_addon.character import affinity as aff
+    app=QApplication.instance() or QApplication([])
+    out=canvas(1000,510); p=QPainter(out); text(p,20,24,"호감도 막대(마우스를 올렸을 때) — 왼쪽 60 · 오른쪽 199(옷이 올 때까지 여기서 멈춤)"); text(p,560,24,"제작자 '시험' 칸")
+    for k,v in enumerate((60,199)):
+        raw=aff.Affinity.load({"rules":2,"value":v},key="모나").to_dict()
+        pick(cfg,"발랄한 여성",pet=True,affinity={"모나":raw})
+        t=CharacterTab(); t.resize(1100,1500); t.set_creator(True); t.show(); app.processEvents()
+        c=next(c for c in t.cards if c.character.key=="모나"); c.enterEvent(None); app.processEvents(); assert c.bar_visible() and c.affinity()==v
+        im=QImage(t.width()*2,t.height()*2,QImage.Format.Format_RGB32); im.setDevicePixelRatio(2); im.fill(QColor("#39424f")); t.render(im); o=c.mapTo(t,QPoint(0,0))
+        crop=im.copy(QRect((o.x()-10)*2,(o.y()-10)*2,260*2,330*2)); crop.setDevicePixelRatio(2); p.drawImage(QPoint(15+k*265,40),crop)
+        if k:
+            c.leaveEvent(None); t.menu_pressed(c,"test"); app.processEvents(); import time
+            for _ in range(20): app.processEvents(); time.sleep(.02)
+            g=t.test_panel.grab(); print(g.width(),g.height(),g.devicePixelRatio()); p.drawPixmap(QPoint(560,40),g)
+        t.close()
+    p.end(); out.save(str(D/"3_호감도막대.png"))

@@ -206,9 +206,10 @@
         "tests/test_ciel_video.py",
         "tests/test_berta_video.py",
         "tests/test_bjorn_affinity.py",
-        "tests/test_affinity_deep.py"
+        "tests/test_affinity_deep.py",
+        "tests/test_mona_video.py"
       ],
-      "reason": "여러 줄 대사(lines 묶음·▼), 퀘스트 대사 stage 선택, 구간 150 · 구간 100·300(베르타) + 줄 키 until(그 구간부터 무작위 후보에서 뺌 — 베르타 알 대사 ♥300 전까지, 12-06) + 줄 키 minValue(호감도 값 이상에서만 — 비요른 ♥200, 구간과 별개, 12-07) · STAGES에 200(베르타 빛샘, 12-07) · 에린 기본 보정 0초·밤 19~7·저장 보정 한 번 0(12-12) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선)"
+      "reason": "여러 줄 대사(lines 묶음·▼), 퀘스트 대사 stage 선택, 구간 150 · 구간 100·300(베르타) + 줄 키 until(그 구간부터 무작위 후보에서 뺌 — 베르타 알 대사 ♥300 전까지, 12-06) + 줄 키 minValue(호감도 값 이상에서만 — 비요른 ♥200, 구간과 별개, 12-07) · STAGES에 200(베르타 빛샘, 12-07) · 에린 기본 보정 0초·밤 19~7·저장 보정 한 번 0(12-12) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선) · 모나 호감도 구간·새 대사·막대 높이(12-28)"
     },
     "src/mabinogi_addon/character/brain.py": {
       "tests": [
@@ -338,9 +339,10 @@
         "tests/test_coming_soon_card.py",
         "tests/test_test_panel_1216.py",
         "tests/test_alert_voice_split.py",
-        "tests/test_stickers.py"
+        "tests/test_stickers.py",
+        "tests/test_mona_video.py"
       ],
-      "reason": "카드 ! ? 표시, 호버 0.3초 메뉴(서랍은 옷장으로만), 칸 하나씩, 시험·되돌리기 · AffinityEditor 구간 수만큼만 버튼(비요른 300 두 번, 12-09 QA) · 제작자 '모션 보기' 고른 동작 바로 재생(Brain.preview — 반복 3번·걷기·떨어짐·순간이동·날기·알 동작, 바쁠 땐 안 함, 12-10) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선) · 모나 준비 중 카드(덮개·준비 중 칸·누름 없음, 12-15) · 시험 칸 12-16: 캐릭터 구간 전부(열리기 직전·이벤트 ! 직전 한 칸), 그림 버튼은 그림 있는 구간, X로만 닫힘, 구간 버튼 안 잘림 · 동행 캐릭터는 그대로·알림만 기본 목소리 — '캐릭터 목소리로 알림' 스위치(alertCharacterVoice, 끄면 sound_path flat·호감도 그대로·voice_alert 안 셈, 12-20)"
+      "reason": "카드 ! ? 표시, 호버 0.3초 메뉴(서랍은 옷장으로만), 칸 하나씩, 시험·되돌리기 · AffinityEditor 구간 수만큼만 버튼(비요른 300 두 번, 12-09 QA) · 제작자 '모션 보기' 고른 동작 바로 재생(Brain.preview — 반복 3번·걷기·떨어짐·순간이동·날기·알 동작, 바쁠 땐 안 함, 12-10) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선) · 모나 준비 중 카드(덮개·준비 중 칸·누름 없음, 12-15) · 시험 칸 12-16: 캐릭터 구간 전부(열리기 직전·이벤트 ! 직전 한 칸), 그림 버튼은 그림 있는 구간, X로만 닫힘, 구간 버튼 안 잘림 · 동행 캐릭터는 그대로·알림만 기본 목소리 — '캐릭터 목소리로 알림' 스위치(alertCharacterVoice, 끄면 sound_path flat·호감도 그대로·voice_alert 안 셈, 12-20) · 모나 호감도 구간·새 대사·막대 높이(12-28)"
     },
     "src/mabinogi_addon/ui/main_window.py": {
       "tests": [

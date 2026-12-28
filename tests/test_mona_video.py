@@ -83,7 +83,7 @@ def test_same_ruler_as_dare_and_feet_on_floor():
     top, bottom = span("stand_0")
     assert abs(bottom - top + 1 - 380) <= 4 and META["standH"] == br.MONA_STAND_H
     names = [f"{p}_{i}" for p in ("stand", "walk", "surprise", "pet", "crouch", "game", "rise", "lean", "leave", "hips", "stretch",
-                                  "caught", "snack") for i in mv.CLIPS[p][1]]
+                                  "caught", "snack", "boo", "cheer", "mimic", "tease_snack") for i in mv.CLIPS[p][1]]
     names += [f"talk_{x}_{k}_0" for x in "abc" for k in ("base", "m1", "m2", "mid", "emph", "emph2", "end1", "end2")]
     off = {n: v for n in names if abs(v := span(n)[1]) > 5}   # 떠나기 28~36장은 뒤꿈치로 밀며 5 저장 px(화면 약 2px)
     assert not off, off
@@ -96,6 +96,7 @@ def test_walk_speed_matches_the_planted_foot():
 def test_grabbing_does_not_lift_the_head_and_release_keeps_it(frames):
     """끌기 그림은 영상에서 떠 있지만 정수리를 서 있기 높이에 맞춤. 떨어지는 장은 양갈래가 솟아 있어 정수리 줄(headTop)을 따로 앎."""
     assert abs(span("drag_40")[0] - span("stand_0")[0]) <= 12
+    assert abs(span("droop_40")[0] - span("drag_40")[0]) <= 3   # 늘어짐도 같은 높이
     w = pw.PetWindow(br.Brain(br.Floor(0, RIGHT, FLOOR), profile=br.MONA), frames, "#E8478F")
     assert w._tops["fall_14"] == pytest.approx(META["headTop"]["fall_14"]) and META["headTop"]["fall_14"] > 80
     w.close()
@@ -128,9 +129,9 @@ def test_skirt_stays_filled_when_sitting():
 
 
 # ---- 구석 두 자세 --------------------------------------------------------------------------------
-def to_corner(seed, x, corner=None, until=("sit_loop",)):
+def to_corner(seed, x, corner=None, until=("sit_loop",), stage=75):
     b = br.Brain(br.Floor(0, RIGHT, FLOOR), corner=corner, rng=random.Random(seed), profile=br.MONA, lean_half=70.0)
-    b.pos = (x, FLOOR)
+    b.pos, b.stage = (x, FLOOR), stage
     t, seen = 0.0, []
     while t < 40 and b.state not in until:
         b.tick(t, True)
@@ -182,7 +183,7 @@ def test_leaning_figure_touches_the_screen_edge_and_window_stays_inside(frames, 
     clock = [0.0]
     for seed in range(24):
         b = br.Brain(br.Floor(0, RIGHT, FLOOR), rng=random.Random(seed), profile=br.MONA)
-        b.pos = (x, FLOOR)
+        b.pos, b.stage = (x, FLOOR), 75
         clock[0] = 0.0
         w = pw.PetWindow(b, frames, "#E8478F", game_front=lambda: True, clock=lambda: clock[0], outline="#2A1830")
         assert b.lean_half == pytest.approx(META["leanRight"] * w._k())
@@ -222,18 +223,21 @@ def test_lines_alerts_and_voice_pack():
     text = (OUT / "lines.json").read_text(encoding="utf-8")
     raw, data = json.loads(text), ln.parse(text)
     assert text == (paths.resource_dir().parents[2] / "docs/characters/assets/모나/lines.json").read_text(encoding="utf-8")
-    assert data.character == "모나" and sum(map(len, data.lines.values())) == sum(map(len, raw["lines"].values())) == 84
+    assert data.character == "모나" and sum(map(len, data.lines.values())) == sum(map(len, raw["lines"].values())) == 107
     assert "click_sleep" not in data.lines
     sounds = {p.name for p in (paths.resource_dir() / "sounds" / "발랄한 여성").glob("*.mp3")}
     assert len(sounds) == 14 and set(data.alerts) == sounds
     assert "발랄한 여성" in notifier.list_voice_packs() and roster.by_pack("발랄한 여성") is roster.MONA
-    assert {key for _frame, key in br.MONA.idle_say.values()} == {"hips", "stretch", "caught", "snack"} <= set(data.lines)
+    assert {key for _frame, key in br.MONA.idle_say.values()} == {"hips", "stretch", "caught", "snack", "boo", "cheer", "mimic", "tease_snack"} <= set(data.lines)
+    assert {"click_sit2", "drag2", "tease_snack2"} <= set(data.lines)
+    assert {x.stage for x in data.lines["stage_up"]} == set(aff.free_for("모나"))   # 열리는 구간마다 한마디
 
 
 def test_idle_motions_and_when_they_speak():
-    assert {br.MONA.idle_extra, *br.MONA.idle_variants} == {"hips", "stretch", "caught", "snack"}
+    assert set(br.MONA.idle_states) == {"hips", "stretch", "caught", "snack", "boo", "cheer", "mimic", "tease_snack"}
     at = {s: br.MONA.anims[s][0][i] for s, (i, _k) in br.MONA.idle_say.items()}
-    assert at == {"hips": "hips_18", "stretch": "stretch_66", "caught": "caught_52", "snack": "snack_48"}
+    assert at == {"hips": "hips_18", "stretch": "stretch_66", "caught": "caught_52", "snack": "snack_48",
+                  "boo": "boo_24", "cheer": "cheer_30", "mimic": "mimic_54", "tease_snack": "tease_snack_30"}
     for s in at:
         assert s in br.STANDING and br.MONA.next_map[s] == "stand" and br.MONA.anims[s][2] is False
 
@@ -264,15 +268,264 @@ def test_roster_card_and_empty_menus(app):
     assert "모나" not in quests.QUESTS
 
 
-def test_affinity_only_piles_up_and_stops_quietly_at_300():
+def test_affinity_opens_free_stages_and_stops_before_the_outfit():
+    """50~150은 퀘스트 없이 닿으면 바로 열림, 200은 퀘스트·옷이 아직 없어 199에서 조용히 멈춤('!' 없음)."""
     a = aff.Affinity.load({}, key="모나")
+    opened = []
     for day in range(60):
         a._roll(f"day-{day}")
-        a._add(10)
-        assert quests.state(a, "모나") is None and a.stage == 0
-    assert aff.stages_for("모나") == (0, 300)
-    assert a.value == 299 and a.at_ceiling()   # 퀘스트 없는 구간은 비요른 규칙대로 그 앞에서 멈춤
-    assert memories.__name__ and all(quests.of("모나", s) is None for s in (50, 100, 150, 200, 300))
+        for _ in range(10):
+            a._add(1)
+            assert quests.state(a, "모나") is None
+            assert a.stage == max(s for s in (0, 50, 75, 100, 125, 150, 175) if s <= a.value)
+            opened += [a.stage] if a.stage not in opened else []
+    assert opened == [0, 50, 75, 100, 125, 150, 175] and aff.max_for("모나") == 300
+    assert a.value == 199 and a.at_ceiling()
+    again = aff.Affinity.load(a.to_dict(), key="모나")
+    assert (again.value, again.stage) == (199, 175)
+    assert [(r.stage, r.mode) for r in memories.test_rows("모나", "모나")] == [
+        (50, "free"), (75, "free"), (100, "free"), (125, "free"), (150, "free"), (175, "free"), (200, "locked"), (300, "locked")]
+
+
+# ---- 호감도로 섞이는 것(기획 12-28 — 교체가 아니라 무작위) ------------------------------------------
+def standing(stage, seed=0):
+    b = br.Brain(br.Floor(0, RIGHT, FLOOR), rng=random.Random(seed), profile=br.MONA)
+    b.stage = stage
+    b.tick(0.0, False)
+    return b
+
+
+@pytest.mark.parametrize("stage, extra", [(0, set()), (50, {"caught"}), (75, {"caught"}), (100, {"caught", "cheer"}),
+                                          (125, {"caught", "cheer", "mimic"}), (150, {"caught", "cheer", "mimic"}),
+                                          (175, {"caught", "cheer", "mimic", "tease_snack"})])
+def test_idle_pool_grows_with_the_stage(stage, extra):
+    want, got = {"hips", "stretch", "snack", "boo"} | extra, set()
+    for seed in range(120):
+        b = standing(stage, seed)
+        b._pick_idle(1.0)
+        got.add(b.state)
+    assert got == want
+
+
+@pytest.mark.parametrize("value", [49, 74, 99, 124, 149, 174])
+def test_one_point_opens_the_next_stage(value):
+    a = aff.Affinity.load({"rules": 2, "value": value, "clearedStage": aff.Affinity.load({"value": value}, key="모나").stage}, key="모나")
+    assert a.stage < value + 1
+    a._add(1)
+    assert a.stage == value + 1
+
+
+def test_leaning_waits_for_its_stage():
+    def kinds(stage):
+        out = set()
+        for seed in range(24):
+            b, t, _seen = to_corner(seed, 1300, stage=stage)
+            out.add(b.frame(t).split("_")[0])
+        return out
+    assert kinds(50) == {"game"} and kinds(75) == {"game", "lean"}
+
+
+def test_clicking_in_the_corner_speaks_for_that_pose():
+    for seed in range(12):
+        b, t, _seen = to_corner(seed, 1300)
+        lean = b.frame(t).startswith("lean")
+        b.press(t, *b.pos)
+        assert ("say", "click_sit2" if lean else "click_sit") in b.release(t)
+
+
+def drag(b, t):
+    b.press(t, b.pos[0], FLOOR - 60)
+    return b.move(t, b.pos[0] + 40, FLOOR - 200)
+
+
+def test_drooping_waits_for_its_stage_and_stays_for_the_whole_drag():
+    """150 전엔 늘 바둥바둥, 150부터 잡을 때마다 둘 중 하나 — 끄는 동안 안 바뀌고, 늘어짐은 시작 한 번 → 왕복. 말도 그림 따라."""
+    seen = set()
+    for stage in (0, 125, 150):
+        for seed in range(24):
+            b = standing(stage, seed)
+            events, names = drag(b, 1.0), []
+            for k in range(200):
+                b.tick(1.0 + k * br.B, False)
+                b.move(1.0 + k * br.B, 700 + k, 400)
+                names.append(b.frame(1.0 + k * br.B + .001))
+            kind, = {n.split("_")[0] for n in names}
+            seen.add((stage, kind))
+            assert ("say", "drag2" if kind == "droop" else "drag") in events
+            if kind == "droop":
+                ids = [int(n.split("_")[1]) for n in names]
+                assert ids[:18] == list(range(0, 36, 2)) and min(ids[18:]) == 36 and max(ids) == 94
+                assert max(abs(p - q) for p, q in zip(ids, ids[1:])) == 2
+            b.release(20.0)
+            assert b.state == "fall" and b.frame(20.0) == "fall_14"
+    assert seen == {(0, "drag"), (125, "drag"), (150, "drag"), (150, "droop")}
+
+
+def drop(b, t, x=700, y=400, front=False):
+    """끌어서 (x, y)에 놓음 → (잡은 그림, [(시각, 상태, 장, 사건)])."""
+    drag(b, t)
+    b.tick(t + .1, front)
+    b.move(t + .1, x, y)
+    kind = b.frame(t + .1).split("_")[0]
+    seen = [(t + .2, b.state, b.frame(t + .2), b.release(t + .2))]
+    return kind, t + .2, seen
+
+
+def land_through(b, t, seen, front=False, until=8.0):
+    end = t + until
+    while t < end and (b.state in ("fall", "land")):
+        t += .02
+        events = b.tick(t, front)
+        seen.append((t, b.state, b.frame(t), events))
+    return seen
+
+
+@pytest.mark.parametrize("y", [400, FLOOR])   # 공중에서 놓기 · 바닥에서 놓기
+def test_landing_follows_how_it_was_held(y):
+    """바둥바둥하다 놓으면 비틀비틀 착지(한 발로 닿은 장부터 — 앞에 웅크린 장 없음), 늘어져 있다 놓으면 원래 착지."""
+    pairs = set()
+    for stage in (0, 150):
+        for seed in range(24):
+            b = standing(stage, seed)
+            kind, t, seen = drop(b, 1.0, y=y)
+            seen = land_through(b, t, seen)
+            falls = {f for _t, s, f, _e in seen if s == "fall"}
+            lands = list(dict.fromkeys(f for _t, s, f, _e in seen if s == "land"))
+            assert falls <= {"fall_14"}
+            pairs.add((stage, kind, lands[0].split("_")[0]))
+            if kind == "drag":
+                assert lands == [f"wobble_{i}" for i in range(0, 89, 2)]
+            else:
+                assert lands == [f"land_{i}" for i in range(18, 90, 2)]
+            assert b.state in ("stand", "walk") and not b._land_alt and b.pos[1] == FLOOR
+            said = [(f, s) for _t, s, f, e in seen for x in e if x == ("say", "dropped")]
+            assert len(said) == 1
+            if kind == "drag":   # 두 발로 선 뒤에야(원본 61번 장 다음 짝수 장)
+                assert said[0][0] == "wobble_62"
+            else:
+                assert said[0][0] in ("land_18", "land_20", "fall_14") or said[0][0].startswith("droop")   # 닿는 순간(바닥에서 놓으면 놓는 순간)
+    assert pairs == {(0, "drag", "wobble"), (150, "drag", "wobble"), (150, "droop", "land")}
+
+
+@pytest.mark.parametrize("how", ["grab", "click", "game"])
+def test_landing_words_are_dropped_when_interrupted(how):
+    b = standing(0)
+    _kind, t, seen = drop(b, 1.0)
+    while b.state != "land" or int(b.frame(t).split("_")[1]) < 30:
+        t += .02
+        seen.append((t, b.state, b.frame(t), b.tick(t, False)))
+    if how == "grab":
+        assert ("say", "drag") in drag(b, t) and b.state == "drag"
+        for _ in range(200):
+            seen.append((t, b.state, b.frame(t), b.tick(t := t + .02, False)))
+    else:
+        if how == "click":
+            b.press(t, *b.pos)
+            assert ("click",) in b.release(t)
+        land_through(b, t, seen, front=how == "game")
+    assert not [e for *_x, e in seen if ("say", "dropped") in e]
+
+
+def test_fall_without_a_drag_keeps_the_old_landing():
+    b = standing(0)
+    assert b.preview("fall", 1.0) and b.state == "fall"
+    seen = land_through(b, 1.0, [])
+    assert "land_18" in {f for *_x, f, _e in seen} and not any(f.startswith("wobble") for *_x, f, _e in seen)
+
+
+def test_wobble_stands_where_standing_does():
+    """양옆을 넓힌 영상(가로 1104)이어도 발 자리는 서 있기와 같음 — 끝 장과 서 있기 첫 장의 두 발이 겹침, 바닥도 같음."""
+    def feet(name):
+        im = image(name)
+        foot = im.shape[0] - ANCHORS[name][1]
+        xs = np.flatnonzero((im[foot - 40:foot, :, 3] > 128).any(0)) - im.shape[1] / 2 + ANCHORS[name][0]
+        return xs[0], xs[-1]
+    assert np.allclose(feet("wobble_88"), feet("stand_0"), atol=4)
+    assert abs((image("wobble_62").shape[0] - ANCHORS["wobble_62"][1]) - (image("stand_0").shape[0] - ANCHORS["stand_0"][1])) <= 12   # 말풍선 높이
+    for i in range(34, 89, 2):   # 통통 튀는 앞부분(~32) 말고는 발이 바닥
+        assert abs(span(f"wobble_{i}")[1]) <= 5, i
+
+
+@pytest.mark.parametrize("x", [30, RIGHT - 30])
+def test_wobble_is_not_cut_by_the_window_near_the_edge(frames, x):
+    """화면 끝 가까이 놓아도 크게 기운 양갈래가 창 안에 다 들어옴(옆 모니터로 넘어가 보임), 다 서면 창은 다시 화면 안."""
+    clock = [1.0]
+    b = standing(0)
+    w = pw.PetWindow(b, frames, "#E8478F", game_front=lambda: False, clock=lambda: clock[0], outline="#2A1830")
+    w._timer.stop()
+    drop(b, 1.0, x=x)
+    b.pos = (x, b.pos[1])
+    clock[0], wide, stood = 1.2, 0, False
+    while b.state in ("fall", "land"):
+        clock[0] += .04
+        w.step()
+        name = b.frame(clock[0])
+        if name.startswith("wobble"):
+            rect = w._rect(name)
+            if b.tumbling(clock[0]):
+                assert rect.left() >= 0 and rect.right() <= w.width(), name
+                wide += 1
+            elif int(name.split("_")[1]) > 74:
+                stood = True
+                assert w.x() >= -1 and w.x() + w.width() <= RIGHT + 1
+    assert wide > 20 and stood
+    w.close()
+
+
+def test_snack_tease_words_match_the_scene():
+    """과자 메롱 — 한 번 재생에 한마디: 건네며 기다릴 때(30) 또는 혀를 내미는 순간(86). 끝나면 서기, 도중 누르거나 끌면 안 함."""
+    seen = []
+    for seed in range(60):
+        b = standing(175, seed)
+        while b.state != "tease_snack":
+            b._pick_idle(1.0)
+        b._next_walk = b._next_extra = 999
+        t, said = 1.0, []
+        while b.state == "tease_snack" and t < 12:
+            t += .02
+            said += [(b.frame(t), e[1]) for e in b.tick(t, False) if e[0] == "say"]
+        assert b.state == "stand" and 8.0 <= t - 1.0 <= 8.2 and len(said) == 1
+        seen += said
+    assert set(seen) == {("tease_snack_30", "tease_snack"), ("tease_snack_86", "tease_snack2")}
+    assert 10 <= sum(key == "tease_snack2" for _f, key in seen) <= 30   # 세 줄이 고르게(셋 중 하나)
+    for how in ("click", "drag"):
+        for seed in range(12):
+            b = standing(175, seed)
+            while b.state != "tease_snack":
+                b._pick_idle(1.0)
+            b.tick(1.5, False)
+            if how == "click":
+                b.press(1.6, *b.pos)
+                b.release(1.65)
+            else:
+                drag(b, 1.6)
+            t = 1.7
+            while t < 12:
+                t += .02
+                assert not [e for e in b.tick(t, False) if e[0] == "say" and e[1].startswith("tease_snack")] or b.state == "tease_snack"
+                if t < 5:
+                    assert b.state != "tease_snack"
+
+
+def test_other_companions_keep_one_corner_and_one_drag():
+    for name, profile in br.PROFILES.items():
+        if name == "모나":
+            continue
+        assert not {"drag2", "drag_in2", "crouch2", "land2"} & set(profile.anims) and (profile.alt_sit_stage, profile.alt_drag_stage) == (0, 0)
+    assert [c.key for c in roster.ROSTER if 175 in aff.stages_for(c.key)] == ["모나"]
+
+
+def test_preview_plays_the_named_pose(frames):
+    """제작자 '모션 보기' — 두 번째 구석·끌기도 따로 볼 수 있고, 마지막에 고른 자세에 흔들리지 않음."""
+    from mabinogi_addon.character import motion_catalog as mc
+    keys = {k for _g, k, _t in mc.entries("모나", br.MONA, (), lambda n: n in frames)}
+    assert {"boo", "cheer", "mimic", "caught", "drag", "drag2", "crouch", "crouch2", "rise", "rise2", "fall", "land2"} <= keys
+    for alt in (False, True):
+        for key, prefix in (("drag", "drag"), ("drag2", "droop"), ("crouch", "crouch"), ("crouch2", "lean"), ("rise", "rise"), ("rise2", "leave"),
+                            ("land2", "wobble")):
+            b = standing(150)
+            b._sit_alt = b._drag_alt = alt
+            assert b.preview(key, 1.0) and b.frame(1.0).startswith(prefix + "_"), (alt, key)
 
 
 def test_minigame_says_and_cookie(app):
