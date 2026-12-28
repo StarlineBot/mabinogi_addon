@@ -104,10 +104,11 @@ def one(n):
         if k=="MO12": c,al=warp(c,al,lean=.12*(1-ss((i-20)/26)))
         o=np.zeros((1280,720,3),np.float32); o[...,1]=255; P.append(np.clip(c+o*(1-al[...,None])+.5,0,255).astype(np.uint8))
     if k=="MO23": P=P[:73]+P[76:]+[P[-1]]*3; note="73~75번 장 뺌"
+    if k=="MO25": P[131:134]=[P[134]]*3; note="입이 뭉개진 131~133번 장 → 134"
     if k in("MO3","MO9"): d,i,j=loop(P[:-1],*((24,70) if k=="MO3" else (40,94))); P=P[i:j]; note=f"반복 구간 {i}~{j-1}({j-i}장) 차이 {d:.2f}"
     p=subprocess.Popen(["ffmpeg","-y","-v","error","-f","rawvideo","-pix_fmt","bgr24","-s","720x1280","-r","24","-i","-","-c:v","libx264","-crf","10","-threads","1","-pix_fmt","yuv420p",A+n+"/결과.mp4"],stdin=subprocess.PIPE)
     p.stdin.write(b"".join(q.tobytes() for q in P)); p.stdin.close(); assert p.wait()==0; return f"{n} {len(P)}장 {note}"
-N=["MO1_서있기","MO3_걷기","MO4_말하기1","MO5_말하기2","MO6_말하기3","MO7_딱콩","MO8_쓰다듬기","MO9_끌기","MO10_착지","MO11_기대기","MO12_떠나기","MO13_게임시작","MO14_게임하기","MO15_일어나기","MO16_허리손","MO17_기지개1","MO18_기지개2","MO19_과자","MO20_기쁨","MO21_야유","MO22_늘어짐","MO23_거꾸로응원","MO24_네흉내"]
+N=["MO1_서있기","MO3_걷기","MO4_말하기1","MO5_말하기2","MO6_말하기3","MO7_딱콩","MO8_쓰다듬기","MO9_끌기","MO10_착지","MO11_기대기","MO12_떠나기","MO13_게임시작","MO14_게임하기","MO15_일어나기","MO16_허리손","MO17_기지개1","MO18_기지개2","MO19_과자","MO20_기쁨","MO21_야유","MO22_늘어짐","MO23_거꾸로응원","MO24_네흉내","MO25_과자메롱"]
 if __name__=="__main__":
     with ProcessPoolExecutor(4) as e:
         for t in e.map(one,[n for n in N if len(sys.argv)<2 or n.split("_")[0] in sys.argv[1:]]): print(t,flush=True)
