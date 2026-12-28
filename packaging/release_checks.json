@@ -123,7 +123,8 @@
     "tests/test_joy_1223.py",
     "tests/test_unnamed_boss_hp.py",
     "tests/test_debuff_gone_presence.py",
-    "tests/test_stickers.py"
+    "tests/test_stickers.py",
+    "tests/test_interaction_consistency.py"
   ],
   "coverage": {
     "src/mabinogi_addon/character/affinity.py": {
