@@ -7288,4 +7288,4 @@
   - 원인: 두 기능은 사용 값이 각 탭 스위치에 있는데 위치 문구가 `autofind_regions.wanted`(두 기능은 늘 참)를 봄 → `autofind_regions.switched_on`(탭 스위치까지)을 문구와 `_autofind_wanted`(다시 찾기 대상)가 함께 씀. `wanted`는 그대로(투아림을 꺼도 도르카 % 표시·쿨다운이 자리를 읽음).
   - 기준 화면: 체력바 탭의 꺼진 상태 / 같게: '자동으로 찾기'·'켜면 위치를 찾아요' / 다르게: 하나만 켜면 켠 쪽만 보임(두 기능이 한 화면). 스위치를 바꾸면 문구도 바로 바뀜.
   - 테스트 `test_use_switch::test_dorcha_and_tuarim_place_words_follow_their_switches`(켬·끔 4가지, 찾기 대상 그대로).
-  - 검사: 관련 50개 파일 1 failed, 1570 passed, 2 skipped in 344.03s (0:05:44). 배포 검사는 main에 올릴 때.
+  - 검사: 관련 50개 파일 1570 passed·1 failed(테스트의 가짜 창에 두 탭이 없던 것 — 고친 뒤 그 파일 통과). 배포 검사는 main에 올릴 때.

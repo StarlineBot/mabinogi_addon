@@ -181,7 +181,10 @@ def test_setup_on_for_non_creator_with_fixed_from_config(monkeypatch):
     tab = lambda: SimpleNamespace(region_section=Section())  # noqa: E731
     boss = tab()
     boss.halo_capture = tab()
+    switch = SimpleNamespace(isChecked=lambda: False, toggled=SimpleNamespace(connect=lambda fn: None))
+    resource = SimpleNamespace(enable=switch, _update_region_label=lambda: None)
     me = SimpleNamespace(settings_tab=SimpleNamespace(attach_autofind_v2=sections.append), _autofind_v2=None,
+                         dorcha_tab=resource, tuarim_tab=resource,
                          buff_tab=tab(), debuff_tab=tab(), boss_tab=boss, skillbar_tab=tab(), stat_bars_tab=tab(),
                          resource_tab=tab(), _watcher=None, _autofind_wanted=lambda k: True,
                          _on_autofind_region=lambda *a: None, _on_autofind_changed=lambda: None)
