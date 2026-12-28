@@ -89,7 +89,8 @@ def _locate(frame, templates, trace, scales=None):
         if scale > 1:
             settled = tuarim_large.settle(frame, box, scale)
             if settled is not None:
-                box = settled
+                if max(abs(settled[0]-box[0]),abs(settled[1]-box[1])) > 1:  # 1px은 재는 오차 — 장식 자리를 그대로
+                    box = settled
             elif scales is not None and item["score"] < ACCEPT:
                 item["rejection"] = "unreadable_percent"
                 continue
