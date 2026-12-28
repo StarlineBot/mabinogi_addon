@@ -1,0 +1,13 @@
+# 주력 스킬이 ★이 되는 판의 비율. 가정은 limit_break_check와 같음(카드 3장, 14장+시작 스킬, 주력이 나오면 늘 고름)
+# 앞의 안: 2레벨에서 터져야만 ★ / 새 안: 3레벨도 계속 나옴, 고르면 금(3.5), 한 번 더면 ★, 2·3레벨에서 터지면 바로 ★
+import random
+random.seed(9); N=20000
+def run(new,q,picks):
+    L={0:1}
+    for _ in range(picks):
+        pool=[k for k in range(15) if (L.get(k,0)<4 if new else L.get(k,0)<3)]; c=random.sample(pool,min(3,len(pool)))
+        k=0 if 0 in c else max(c,key=lambda x:L.get(x,0)); v=L.get(k,0); b=random.random()<q
+        L[k]=(4 if v>=2 and b or v==3.5 else 3.5 if v==3 else v+2 if b else v+1)
+    return L[0]>=4
+for luck in (1,3,5):
+    q=min(.5,.1*luck); print(f'행운 {luck} |',' · '.join(f"{f}층까지 앞의 안 {sum(run(0,q,p) for _ in range(N))/N:.0%} → 새 안 {sum(run(1,q,p) for _ in range(N))/N:.0%}" for p,f in ((5,10),(10,20),(15,30))))
