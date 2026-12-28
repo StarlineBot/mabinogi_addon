@@ -283,12 +283,17 @@ class CharacterController(QObject):
             new = [m.key for m in self._motions() if m.stage == stage]
             if new and new[0] in self.window.brain.motions:   # 구간 오름 — 새 모션을 한 번 바로(말풍선 뒤 서 있으면)
                 self.window.brain.show_motion(new[0], self._clock())
+            for item in motions.reveals(roster.folder(self.character)):   # 원래 동작이 섞이는 구간(모나) — 새 동작부터 한 번
+                if item.stage == stage and not self._dressed():
+                    self.window.brain.debut(item.state, self._clock())
 
     def preview_motion(self, key: str) -> bool:
         """제작자 '모션 보기' — 호감도 모션(motion_*)은 해금과 무관하게 지금 옷에 그림이 있으면 바로 한 번(구석·말하기 중이면 안 함),
         그 밖의 목록 키(대기·이동·반응·구석·특수 — character/motion_catalog)는 Brain.preview로 지금 자리에서 한 번."""
         if self.window is None or self.character is None:
             return False
+        if key.startswith(motions.SHOW):   # 추억 칸 — 호감도로 섞이는 원래 동작(모나)
+            return self.window.brain.show_stage(key.removeprefix(motions.SHOW), self._clock())
         if not key.startswith("motion_"):
             return self.window.brain.preview(key, self._clock())
         spec = next((m for m in self._motions() if m.key == key), None)

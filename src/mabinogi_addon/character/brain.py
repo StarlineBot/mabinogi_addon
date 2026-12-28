@@ -121,6 +121,7 @@ PREVIEW_CHAIN = {"pet": ("pet_in", "pet_loop", "pet_out"), "talk": ("talk", "tal
                  "crouch": ("crouch", "sit_loop"), "sit_doze": ("sit_drowsy", "sit_doze"),
                  "sleep": ("sleep_down", "sleep_loop", "sleep_up"), "sidesit": ("sidesit", "sidesit_loop", "sidesit_rise")}
 PREVIEW_LOOPS = 3
+VISIT_HOLD = 6.0        # 화면 끝에 기대기를 보여 줄 때 기대 있는 시간(초)
 PREVIEW_LONG = 4.0      # 한 바퀴가 이보다 긴 반복(아리아 말하기 14초 등)은 한 번만
 PREVIEW_WALK = 160.0    # 걷기 보기 — 이만큼(논리 px) 걷고 섬
 PREVIEW_DROP = 220.0    # 떨어지기·용 변신 보기 — 바닥 위 이 높이에서 시작
@@ -970,6 +971,9 @@ class Brain:
     motion_fx: str = ""   # 이번 재생에 뒤에 그릴 효과(Starline 한 손 마법 — 틀 때마다 셋 중 하나, 기획 12-15)
     preview_key: str | None = None   # 제작자 '모션 보기'로 재생 중인 키(motion 상태로 장만 돌릴 때 — 알 숨김 판단에 씀)
     _queued_motion: str | None = None
+    _debut: str | None = None         # 막 열린 호감도 동작(motions.REVEALS — 모나): 다음 차례에 무작위 대신 이것부터 한 번
+    _visit: bool = False              # 게임이 아닌데 화면 끝에 기대러 간 중(열린 기대기 보여 주기) — _visit_until까지
+    _visit_until: float = 0.0
     _joy: tuple[str, float] | None = None   # 보스 처치 뒤 서 있게 되면 할 기쁨 (동작 상태, 이때까지)
     _float_since: float = 0.0                            # 앉아 떠 있기 시작(레나)
     _float_from: float = 0.0                             # 일어나기 시작 때 떠 있던 높이                    # 구간 오름 대사를 말하는 중 → 끝나고 서면 바로
@@ -1135,6 +1139,8 @@ class Brain:
 
     def home(self) -> tuple[float, float]:
         """게임 중 앉을 자리 — 끌어서 정한 구석이 있으면 그곳, 없으면 가까운 화면 끝(사용자 11-24 — 왼쪽일 수도)."""
+        if self._visit and self._edge is not None:   # 기대기 보여 주기는 정한 구석이 있어도 화면 끝에서
+            return self._edge
         if self.corner is not None:   # 예전(0.56~0.63) 게임 중 공중에서 놓아 저장된 구석도 바닥에 앉게(y = 바닥)
             return (self.corner[0], self.floor.y)
         if self._edge is not None:
@@ -1148,7 +1154,11 @@ class Brain:
         x = self.floor.left if self._edge_left else self.floor.right
         if self.profile.edge_lean and self.state not in SIT_ALT:   # 기댈지는 출발할 때 정함(서는 자리가 달라서 — 일어나는 중이면
             # 그 자세 그대로). 끌어서 정한 구석은 끝이 아니라 기대지 않음
-            self._sit_alt = self.corner is None and self.stage >= self.profile.alt_sit_stage and self.rng.random() < 0.5
+            first = self._debut == "crouch2"   # 막 열렸으면 이번엔 꼭 기대기
+            self._sit_alt = (self.corner is None and self.stage >= self.profile.alt_sit_stage
+                             and (first or self.rng.random() < 0.5))
+            if first and self._sit_alt:
+                self._debut = None
         self._edge = (self.floor.clamp_x(x, self.lean_half) if self.profile.edge_lean and self._sit_alt else self.floor.clamp_x(x),
                       self.floor.y)
 
@@ -1341,6 +1351,55 @@ class Brain:
         if not self.play_motion(key, now) and key in self.motions and self.state in TALKING:
             self._queued_motion = key
 
+    # ---- 호감도로 섞이는 원래 동작(motions.REVEALS — 모나 12-28 사용자 '호감도에 따른 모션 적용이 안 된 것 같다') ----
+    def debut(self, state: str, now: float) -> None:
+        """구간이 오른 순간 — 새 동작을 무작위 차례를 기다리지 않고 먼저 한 번. 구간 오름 말풍선이 사라진 뒤 서 있으면 바로,
+        게임 중이거나 바쁘면 다음에 서 있을 때. 늘어지기는 다음에 들어 올릴 때."""
+        self._debut = state
+        self._hurry_debut(now)
+
+    def _hurry_debut(self, now: float) -> None:
+        if self._debut is not None and self._debut != "drag2":
+            self._next_extra = max(now, self._bubble_until)
+            self._next_walk = max(self._next_walk, self._next_extra + 0.5)
+
+    def show_stage(self, state: str, now: float) -> bool:
+        """추억 칸 누름 — 서 있을 때만(다른 동행 모션과 같음). 대기 동작은 말풍선까지 평소처럼, 기대기는 화면 끝으로 가서,
+        늘어지기는 그 자리에서 그림만."""
+        if self._goal != "roam" or self._dragging or self.state not in ("stand", "motion", *self.profile.idle_states):
+            return False
+        if state == "crouch2":
+            return self._visit_edge(now)
+        if state in self.profile.idle_states:
+            self._go("stand", now)   # 같은 동작을 다시 눌러도 처음부터
+            self._start_idle(state, now)
+            return True
+        return self.preview(state, now)
+
+    def _start_idle(self, state: str, now: float) -> None:
+        self._target = None
+        laps = self.rng.randint(*self.profile.idle_laps)
+        self._extra_until = now + laps * sum(self.profile.anims[state][1])
+        self._go(state, now)
+
+    def _visit_edge(self, now: float) -> bool:
+        """게임이 아닐 때 가까운 화면 끝으로 걸어가 기대 있다가 돌아옴. 그 끝이 게임 화면에 가려 있으면 안 함."""
+        left = self.pos[0] < (self.floor.left + self.floor.right) / 2
+        x = self.floor.clamp_x(self.floor.left if left else self.floor.right, self.lean_half)
+        if self._front or not self._allowed(x):
+            return False
+        self._goal, self._visit, self._sit_alt = "corner", True, True
+        self._edge_left, self._edge = left, (x, self.floor.y)
+        self._walk_to(self._edge, now)
+        walk = math.dist(self.pos, self._edge) / self._speed
+        self._visit_until = now + walk + sum(self.profile.anims["crouch2"][1]) + VISIT_HOLD
+        return True
+
+    def _end_visit(self, now: float) -> None:
+        if self._visit:
+            self._visit, self._goal = False, "roam"
+            self._schedule_walk(now)
+
     def play_motion(self, key: str, now: float, quiet: bool = False, cut_talk: bool = False) -> bool:
         """모션을 바로 한 번. 서 있을 때만 — 구석·걷기·끌기·말하기 중이면 안 함.
         quiet = 동작 말풍선 없이(♥125 이벤트 첫 재생), cut_talk = 말하는 중이면 말하기 그림을 끝내고 바로(이벤트 ② 뒤 — 말풍선은 그대로)."""
@@ -1472,6 +1531,14 @@ class Brain:
 
     def _pick_idle(self, now: float) -> None:
         """대기 번갈아 — 원래 대기 동작(무게 1)과 열린 모션(새 것 2배) 중 무작위."""
+        first = self._debut
+        if first in self.profile.idle_states:
+            self._debut = None
+            self._start_idle(first, now)
+            return
+        if first == "crouch2" and self._visit_edge(now):
+            self._debut = None
+            return
         options = ([(None, 1.0)] if self.profile.idle_extra else []) + list(self.motion_weights.items())
         if not options:
             return
@@ -1485,10 +1552,7 @@ class Brain:
             if state == "eggpet_go":
                 self._start_egg_pet(now)
                 return
-            laps = self.rng.randint(*self.profile.idle_laps)
-            _frames, times, _loop = self.profile.anims[state]
-            self._extra_until = now + laps * sum(times)
-            self._go(state, now)
+            self._start_idle(state, now)
         else:
             self._schedule_extra(now)
 
@@ -1597,8 +1661,8 @@ class Brain:
             self._front, self._front_since = game_front, now
         if self._front and self._game_front:
             self._front_by_game = True
-        if self._front and now - self._front_since >= FRONT_DELAY and self._goal != "corner":
-            self._goal = "corner"
+        if self._front and now - self._front_since >= FRONT_DELAY and (self._goal != "corner" or self._visit):
+            self._goal, self._visit = "corner", False
             self._hunt_time = 0.0
             self._pick_edge()
             self._front_by_game = self._game_front
@@ -1609,8 +1673,9 @@ class Brain:
                     events.append(("say", "game_enter"))
                 if self.state == "walk":  # 돌아다니던 걸음을 구석 쪽으로 바꿈(빠르기도 다시 정함)
                     self._walk_to(self.home(), now)
-        elif not self._front and now - self._front_since >= BACK_DELAY and self._goal != "roam":
-            self._goal = "roam"
+        elif not self._front and now - self._front_since >= BACK_DELAY and self._goal != "roam" and not (
+                self._visit and now < self._visit_until):
+            self._goal, self._visit = "roam", False
             if self.state in self.profile.sitting:
                 # 엎드려 자던 다래는 눈 비비며 일어나 앉은 뒤(6·7·8) 일어나기
                 self._go("sleep_up" if self.state in ("sleep_down", "sleep_loop") else "rise", now)
@@ -1705,6 +1770,7 @@ class Brain:
             if nxt == "stand":
                 self._schedule_walk(now)
                 self._schedule_extra(now)
+                self._hurry_debut(now)
                 queued_motion, self._queued_motion = self._queued_motion, None
                 if queued_motion is not None:
                     self.play_motion(queued_motion, now)
@@ -1918,7 +1984,10 @@ class Brain:
             # 베르타(사용자 12-05): 알을 불러들이며 기다리지 않고 바로 끌기 그림 — 따로 그린 알은 drag 동안 숨고 R12 그림 속 알이 품으로.
             # 부화 뒤(알 없는 판 세트, egg.holds False) 새끼 용은 그 자리 공중에서 기다림
             self._drag_alt = ("drag2" in self.profile.anims and self.stage >= self.profile.alt_drag_stage
-                              and self.rng.random() < 0.5)
+                              and (self._debut == "drag2" or self.rng.random() < 0.5))
+            if self._drag_alt and self._debut == "drag2":
+                self._debut = None
+            self._end_visit(now)
             self._go("drag", now)
             self._grab_at = now
             # 잡힌 순간 하던 말은 끊음(창 말풍선·대사 목소리 — 사용자 11-28 '말하고 있을 때 잡으면 앞 말풍선이 안 사라짐')

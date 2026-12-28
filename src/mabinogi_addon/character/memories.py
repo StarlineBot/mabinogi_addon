@@ -59,7 +59,7 @@ class Memory:
     sub: str            # 아래 작은 글
     unlocked: bool
     quest: quests.Quest | None = None
-    motion: motions.Motion | None = None
+    motion: motions.Motion | motions.Reveal | None = None
     event: bool = False  # ♥125 이벤트 모션 칸 — 누르면 이벤트 다시 보기(말풍선 ①② → 모션 → ③④, 기획 12-14)
     order: int = 0      # 차수 — 그림끼리·모션끼리 따로 1, 2(호감도 숫자는 화면에 안 씀)
 
@@ -81,6 +81,7 @@ def memories(folder: str, affinity: Affinity | None) -> list[Memory]:
         out.append(Memory("picture", quest.stage, quest.memory or quest.label(folder),
                           "그림·이야기" if done else f"{order}차", done, quest=quest, order=order))
     shown = [m for m in sorted(motions.of(folder), key=lambda m: m.stage) if m.stage < 150]
+    shown += motions.reveals(folder)   # 원래 동작이 호감도로 섞이는 캐릭터(모나 50~175)
     for order, m in enumerate(shown, 1):
         event = affinity is not None and affinity.event == m.stage
         out.append(Memory("motion", m.stage, motions.title(m), f"{order}차 모션", stage >= m.stage, motion=m, order=order,

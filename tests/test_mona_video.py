@@ -414,6 +414,163 @@ def test_one_point_opens_the_next_stage(value):
     assert a.stage == value + 1
 
 
+# ---- 열린 것을 볼 수 있게(사용자 12-28 '호감도에 따른 모션 적용이 안 된 것 같다') -------------------
+STAGE_STATES = {50: "caught", 75: "crouch2", 100: "cheer", 125: "mimic", 150: "drag2", 175: "tease_snack"}
+
+
+def roaming(stage, x=800, corner=None, seed=0):
+    b = standing(stage, seed)
+    b._go("stand", 0.5)
+    b.pos, b.corner, b._target, b._next_walk = (x, FLOOR), corner, None, 4.0
+    b.tick(1.0, False)
+    assert b.state == "stand"
+    return b
+
+
+def play(b, start, seconds, game=False, dt=0.05):
+    out, t = [], start
+    while t < start + seconds:
+        says = [e[1] for e in b.tick(t, game) if e[0] == "say"]
+        out.append((t, b.state, b.frame(t).split("_")[0], says))
+        t += dt
+    return out
+
+
+def test_every_free_stage_has_something_to_show(frames):
+    from mabinogi_addon.character import motions
+    items = motions.reveals("모나")
+    assert {r.stage: r.state for r in items} == STAGE_STATES and set(STAGE_STATES) == set(aff.free_for("모나"))
+    gates = {**{n: s for s, n in br.MONA.stage_idle}, br.MONA.alt_sit_stage: "crouch2", br.MONA.alt_drag_stage: "drag2"}
+    assert gates == STAGE_STATES   # 실제로 섞이는 조건과 같은 표
+    assert all(r.still in frames and r.still in br.MONA.anims[r.state][0] + br.MONA.anims.get("sit_loop2")[0] for r in items)
+
+
+@pytest.mark.parametrize("stage", [50, 100, 125, 175])
+def test_new_idle_plays_right_after_the_stage_line(stage):
+    """구간 오름 말풍선이 사라지고 서면 무작위 차례를 기다리지 않고 그 동작부터 한 번, 말풍선도 평소처럼."""
+    for seed in range(8):
+        b = roaming(stage, seed=seed)
+        assert b.talk(1.0, 20)
+        b.bubble_until(5.0)
+        b.debut(STAGE_STATES[stage], 1.0)
+        log = play(b, 1.05, 9.0)
+        begun = next(t for t, state, _p, _s in log if state == STAGE_STATES[stage])
+        assert 5.0 <= begun <= 6.5, (seed, begun)
+        assert any(says and says[0].startswith(STAGE_STATES[stage]) for _t, _st, _p, says in log)
+        assert b._debut is None
+
+
+def test_new_idle_waits_out_the_game():
+    """게임 중 열리면(대부분 이때) 게임이 끝나고 처음 서 있을 때 한 번."""
+    b = roaming(100)
+    log = play(b, 1.0, 12.0, game=True)
+    assert log[-1][1] == "sit_loop"
+    b.debut("cheer", 13.0)
+    assert "cheer" not in {st for _t, st, _p, _s in play(b, 13.0, 20.0, game=True)}
+    after = [st for _t, st, _p, _s in play(b, 33.0, 12.0)]
+    assert "cheer" in after and not {"hips", "stretch", "snack", "boo", "caught"} & set(after[:after.index("cheer")])
+
+
+@pytest.mark.parametrize("x, corner", [(300, None), (1300, None), (1300, (500.0, FLOOR))])
+def test_opened_leaning_walks_to_the_edge_and_comes_back(x, corner):
+    b = roaming(75, x, corner)
+    b.debut("crouch2", 1.0)
+    log = play(b, 1.05, 25.0)
+    seen = [p for _t, _st, p, _s in log]
+    assert "lean" in seen and "leave" in seen and "game" not in seen and seen.index("lean") < seen.index("leave")
+    leaning = next(t for t, _st, p, _s in log if p == "lean")
+    c = roaming(75, x, corner)
+    c.debut("crouch2", 1.0)
+    play(c, 1.05, leaning + 1.0 - 1.05)
+    side = c.pos[0]
+    assert abs(side - (c.lean_half if x < 800 else RIGHT - c.lean_half)) <= 2, side
+    assert b._goal == "roam" and not b._visit and b.corner == corner
+    assert "caught" not in seen[:seen.index("lean")]
+
+
+def test_leaning_visit_gives_way_to_game_and_grab():
+    b = roaming(75, 1300)
+    assert b.show_stage("crouch2", 1.0)
+    play(b, 1.05, 6.0)
+    assert b.state in br.SIT_ALT and b._visit
+    log = play(b, 7.1, 30.0, game=True)   # 게임이 앞으로 오면 그대로 구석 자리
+    assert not b._visit and b._goal == "corner" and log[-1][1] == "sit_loop"
+    b = roaming(75, 1300)
+    b.show_stage("crouch2", 1.0)
+    play(b, 1.05, 6.0)
+    b.press(7.1, b.pos[0], FLOOR - 100)
+    b.move(7.2, b.pos[0], FLOOR - 170)
+    b.release(7.5)
+    assert b._goal == "roam" and b.corner is None   # 잡아 옮겨도 구석 자리로 저장되지 않음
+
+
+def test_leaning_visit_skips_an_edge_under_the_game():
+    b = roaming(75, 1300)
+    b.tick(1.1, False, blocked=((1100, RIGHT),))
+    assert not b.show_stage("crouch2", 1.2) and b._goal == "roam" and not b._visit
+
+
+def test_opened_droop_comes_on_the_next_grab_once():
+    kinds = []
+    for seed in range(20):
+        b = roaming(150, seed=seed)
+        b.debut("drag2", 1.0)
+        assert b.state == "stand"
+        b.press(1.1, 800, FLOOR - 100)
+        assert ("say", "drag2") in b.move(1.2, 800, FLOOR - 170) and b._debut is None
+        b._dragging, b._press = False, None
+        b._go("stand", 1.3)
+        b.press(1.4, 800, FLOOR - 100)
+        b.move(1.5, 800, FLOOR - 170)
+        kinds.append(b._drag_alt)
+    assert set(kinds) == {True, False}   # 그다음은 무작위 그대로
+
+
+def test_memory_cells_show_what_opened(app, tmp_path, monkeypatch):
+    """동행 탭 추억 — 다른 동행처럼 1차~6차 모션, 못 연 것은 잠김. 누르면 펫이 그 동작을 함."""
+    from mabinogi_addon import config
+    from mabinogi_addon.ui import card_menu, character_controller as cc
+    a = aff.Affinity.load({"rules": 2, "value": 110, "clearedStage": 100}, key="모나")
+    items = memories.memories("모나", a)
+    assert [(m.stage, m.title, m.unlocked, m.order) for m in items] == [
+        (50, "들킨 기지개", True, 1), (75, "화면 끝에 기대기", True, 2), (100, "거꾸로 응원", True, 3),
+        (125, "네 흉내", False, 4), (150, "늘어지기", False, 5), (175, "과자 메롱", False, 6)]
+    assert all(m.sub == f"{m.order}차 모션" and not card_menu.memory_image("모나", m).isNull() for m in items)
+
+    path = tmp_path / "config.json"
+    monkeypatch.setattr(config, "LOCAL_CONFIG_PATH", path)
+    real_read, real_write = config._read_local_config, config._write_local_config
+    monkeypatch.setattr(config, "_read_local_config", lambda *a, **k: real_read(path))
+    monkeypatch.setattr(config, "_write_local_config", lambda data, *a, **k: real_write(data, path))
+    config.save_voice_pack("발랄한 여성")
+    config.save_character(pet=True, affinity=("모나", {"rules": 2, "value": 99, "clearedStage": 75}))
+    monkeypatch.setattr(config, "load_affinity_rules", lambda *a, **k: {"action_chance": 0})   # 앱 켜기·말 점수로 먼저 오르지 않게
+    ctrl = cc.CharacterController()
+    ctrl.set_enabled(True)
+    ctrl.start()
+    try:
+        b = ctrl.window.brain
+        ctrl.affinity._add(1)
+        ctrl._save_affinity()
+        assert b.stage == 100 and b._debut == "cheer"   # 구간이 오르면 새 동작부터
+        b._debut = None
+        b._goal, b._visit = "roam", False
+        b._go("stand", ctrl._clock())
+        assert ctrl.preview_motion(items[2].motion.key) and b.state == "cheer"
+        assert ctrl.preview_motion(items[0].motion.key) and b.state == "caught"
+    finally:
+        ctrl.shutdown()
+        if ctrl.window is not None:
+            ctrl.window.close()
+
+
+def test_creator_list_marks_the_stage(frames):
+    from mabinogi_addon.character import motion_catalog as mc
+    rows = mc.entries("모나", br.MONA, (), lambda n: n in frames)
+    assert [(k, t.split()[0]) for g, k, t in rows if g == "호감도 모션"] == [(s, f"♥{n}") for n, s in STAGE_STATES.items()]
+    assert len({k for _g, k, _t in rows}) == len(rows)
+
+
 def test_leaning_waits_for_its_stage():
     def kinds(stage):
         out = set()

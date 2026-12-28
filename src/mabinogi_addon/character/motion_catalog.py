@@ -96,4 +96,11 @@ def entries(folder: str, profile, motion_list: Iterable, has: Callable[[str], bo
     special += list(extra)
     for key in special:
         out.append(("특수", key, label(folder, key)))
+    from .motions import reveals
+    stages = {r.state: r.stage for r in reveals(folder)}   # 호감도로 섞이는 원래 동작(모나) — 호감도 묶음으로 옮기고 구간을 붙임
+    if stages:
+        moved = sorted(((stages[k], k, text) for _g, k, text in out if k in stages))
+        rest = [row for row in out if row[1] not in stages]
+        at = sum(1 for g, _k, _t in rest if GROUPS.index(g) <= GROUPS.index("호감도 모션"))
+        out = rest[:at] + [("호감도 모션", k, f"♥{n} {text}") for n, k, text in moved] + rest[at:]
     return out

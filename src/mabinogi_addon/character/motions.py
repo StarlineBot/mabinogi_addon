@@ -116,6 +116,35 @@ MOTIONS: dict[str, tuple[Motion, ...]] = {
 }
 
 
+@dataclass(frozen=True)
+class Reveal:
+    """호감도로 섞이는 원래 동작(Profile.stage_idle·alt_sit_stage·alt_drag_stage — 모나 12-28). 따로 만든 motion_* 그림이 없어
+    MOTIONS가 아니라 여기 적고, 구간이 오르면 한 번 바로 보여 주고 추억 칸에 넣는다."""
+    stage: int
+    state: str      # Brain 동작 이름
+    title: str      # 추억 칸 이름
+    still: str      # 추억 칸 대표 장
+
+    @property
+    def key(self) -> str:
+        return SHOW + self.state
+
+    def names(self) -> tuple[str, ...]:
+        return (self.still,)
+
+
+SHOW = "show_"   # 추억 칸에서 누른 Reveal — Brain.show_stage로(말풍선까지 평소처럼)
+REVEALS: dict[str, tuple[Reveal, ...]] = {
+    "모나": (Reveal(50, "caught", "들킨 기지개", "caught_52"), Reveal(75, "crouch2", "화면 끝에 기대기", "lean_70"),
+             Reveal(100, "cheer", "거꾸로 응원", "cheer_30"), Reveal(125, "mimic", "네 흉내", "mimic_54"),
+             Reveal(150, "drag2", "늘어지기", "droop_60"), Reveal(175, "tease_snack", "과자 메롱", "tease_snack_86")),
+}
+
+
+def reveals(folder: str) -> tuple[Reveal, ...]:
+    return REVEALS.get(folder, ())
+
+
 # 동행 탭 '추억' 칸 이름(기획 12-03 8-2절)
 TITLES = {
     "motion_water": "물 주기", "motion_wreath": "화관", "motion_sheep_doll": "양 인형", "motion_bubbles": "비눗방울",
@@ -146,13 +175,17 @@ def effect_variants(group: str) -> tuple[str, ...]:
     return tuple(sorted(effect_meta(group).get("effects", {}))) if group else ()
 
 
-def title(m: Motion) -> str:
+def title(m: Motion | Reveal) -> str:
+    if isinstance(m, Reveal):
+        return m.title
     return TITLES.get(m.key, m.key)
 
 
-def poster(m: Motion) -> str:
+def poster(m: Motion | Reveal) -> str:
     """추억 칸 대표 장 — 오래 머무는 장(가장 긴 hold), 없으면 가운데 장."""
     names = m.names()
+    if isinstance(m, Reveal):
+        return m.still
     if m.hold:
         return names[max(m.hold, key=lambda h: h[1])[0]]
     return names[len(names) // 2]
