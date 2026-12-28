@@ -1,0 +1,11 @@
+# 총합 10 시작 능력치(힘 지능 민첩 체력 행운) 여덟 명 견줌(특성·스킬 뺀 값) + 전용 스킬을 카드에서 만날 확률
+import pathlib
+from math import comb
+src=pathlib.Path(__file__).with_name('budget_check.py.txt').read_text(); exec(src[:src.index("f=lambda x")])
+C={'레나':(1,4,2,2,1),'Starline':(1,3,2,2,2),'아리아':(1,3,2,3,1),'다래':(1,4,1,3,1),'이안':(3,1,2,2,2),'시엘':(3,1,3,2,1),'베르타':(3,2,1,3,1),'비요른':(3,1,1,4,1)}
+N=6000
+for k,s in C.items():
+    assert sum(s)==10; print(f"{k:<9}{s} 잃는 HP: 한 마리 {1-sum(fight(s,[dist(10,True)]) for _ in range(N))/N:.0%} · 세 마리 {1-sum(fight(s,[dist(3,True)]*3) for _ in range(N))/N:.0%}")
+print('카드 세 장 가운데 내 전용이 한 장이라도 있을 확률 / 다섯 번 고르는 동안 한 번이라도')
+for name,own,pool in (('공용 12 + 내 전용 2',2,14),('공용 12 + 내 전용 5',5,17),('공용 12 + 모두의 전용 2씩(16)',2,28),('공용 12 + 모두의 전용 5씩(40)',5,52)):
+    p=1-comb(pool-own,3)/comb(pool,3); print(f"  {name}: {p:.0%} / {1-(1-p)**5:.0%}")
