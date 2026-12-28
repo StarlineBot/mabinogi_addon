@@ -1,0 +1,24 @@
+# 능력치 4종(힘·지능·체력·민첩), 플레이어가 늘 먼저. 민첩 1 = 회피 a% + 치명타 b%일 때 다른 능력치 1과 값이 같은지. 기준: 총합 10에서 한 곳에 +3, 총합 13인 적 하나에게 잃는 HP
+import random
+random.seed(3)
+def enemy(n):
+    s=[n//5+1,n//5+1,0]          # 공격 체력 민첩
+    while sum(s)<n:
+        i=random.randrange(3)
+        if s[i]<(n+1)//2: s[i]+=1
+    return s
+def fight(p,m,a,b):
+    H=hp=30+6*p[1]; e=30+6*m[1]; t=0
+    while t<80:
+        g=t%3==2
+        if not g and random.random()>a*m[2]:
+            e-=(4+p[0])*1.6*(1.5 if random.random()<b*p[2] else 1)
+            if e<=0: return max(0,hp)/H
+        if random.random()>a*p[2]: hp-=(4+m[0])*(1.5 if random.random()<b*m[2] else 1)*(.25 if g else 1)*.6
+        if hp<=0: return 0
+        t+=1
+    return 0
+N=20000; base=(4,3,2)
+for a,b in ((.02,.03),(.03,.05),(.04,.06),(.05,.05),(.05,.08)):
+    L=lambda p:1-sum(fight(p,enemy(13),a,b) for _ in range(N))/N
+    print(f'민첩 1 = 회피 {a:.0%} + 치명타 {b:.0%} | 그대로 {L(base):.1%} · 공격 +3 {L((7,3,2)):.1%} · 체력 +3 {L((4,6,2)):.1%} · 민첩 +3 {L((4,3,5)):.1%}')
