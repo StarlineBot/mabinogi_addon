@@ -17,3 +17,4 @@ console.log('자기장');R=mk(['field','static'],2);go(R,'field');for(let i=0;i<
 console.log('물리');R=mk(['wound','cut2'],1);go(R,'cut2');go(R,'wound');f(R);R.B.en=5;go(R,'cut2');R=mk(['shield','smash'],1);R.B.en=9;R.B.mx=9;go(R,'smash');go(R,'shield');go(R,'smash');go(R,'smash');R=mk(['grit'],1);go(R,'grit');console.log('  상한',R.B.mx,'HP',R.hp,'다시',E.can(R,'grit',0));
 console.log('특성');for(const c in E.CH){const R=E.newRun({c,start:E.CH[c].st[0]});R.f=3;E.enter(R);R.f=4;E.battle(R,'fight');R.B.en=9;const l=[c,'적',R.B.e.length];const a=E.act(R,'hit',0),b=R.B.over?[]:E.foes(R),d=R.B.over?[]:E.act(R,E.CH[c].st[0],0);const w=x=>x.map(e=>e.e+(e.n??'')).join(' ');console.log(' ',...l,'|',w(a),'|',w(b),'|',w(d))}
 console.log('범위 물리');for(const k of['spin','whirl','crash','shock','rumble']){R=mk([k],3);R.B.en=9;go(R,k)}
+console.log('충격파');R=mk(['quell','wound','dig'],2);go(R,'quell');f(R);R.B.en=9;go(R,'wound');go(R,'dig');console.log('  남은 출혈',R.B.e[0]?.bl);
