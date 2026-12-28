@@ -12,7 +12,10 @@ for p in (FONT,"/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"):
 SRC=J.get("그림들") or [{"파일":J["그림"],"격자":[3,2]}]
 def load(s):
     im=np.asarray(Image.open(D+s["파일"]).convert("RGB")).copy()
-    if J.get("표시"):   # 반투명 별: 별 모양 안 = a·C + (1-a)·원래색. 경계 안팎 같은 색 쌍으로 a·C를 풀어 원래색을 되살림
+    if J.get("표시알파"):   # {"파일"(요청 폴더 기준), "자리":[x,y]} — 2720×1530 그림에서 잰 표시 진하기(0~255 = 0~0.32). 덧칠 없이 원래색을 풀어냄 (12-28)
+        k=J["표시알파"]; m=np.asarray(Image.open(D+k["파일"]).convert("L")).astype(np.float32)[...,None]/255*.32; x,y=k["자리"]; h,w=m.shape[:2]
+        im[y:y+h,x:x+w]=np.clip((im[y:y+h,x:x+w].astype(np.float32)-m*250)/(1-m),0,255).round().astype(np.uint8)
+    elif J.get("표시"):   # 반투명 별: 별 모양 안 = a·C + (1-a)·원래색. 경계 안팎 같은 색 쌍으로 a·C를 풀어 원래색을 되살림
         x,y,w,h=J["표시"]; R=im[y:y+h,x:x+w].astype(np.float32)
         u=(np.arange(w)-(w-1)/2)/((w-1)/2); v=(np.arange(h)-(h-1)/2)/((h-1)/2); q=np.abs(u)[None,:]**J.get("별모양",.62)+np.abs(v)[:,None]**J.get("별모양",.62)
         a,c=J["별"][0],np.array(J["별"][1],np.float32)

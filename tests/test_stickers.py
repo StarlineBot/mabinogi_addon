@@ -50,8 +50,9 @@ def test_broken_saved_values_are_empty(cfg, raw):  # noqa: F811
     assert stickers.progress(DARE) == stickers.Progress()
 
 
-def test_coming_soon_character_has_none(cfg):  # noqa: F811
+def test_character_without_images_has_none(cfg, monkeypatch):  # noqa: F811
     pick(cfg)
+    monkeypatch.delitem(stickers.NAMES, "모나")             # 그림이 아직 없는 새 동행
     assert stickers.solved(roster.MONA, NORMAL) is None and not stickers.receive(roster.MONA).got
 
 
@@ -117,11 +118,11 @@ def test_clear_screen_survives_config_failure(play, cfg, monkeypatch):  # noqa: 
 
 # ---- 그림 ----------------------------------------------------------------------------------------
 def test_every_companion_has_twelve_images_that_save_as_discord_png(app, tmp_path):  # noqa: F811
-    people = [c for c in roster.ROSTER if c.has_pet and not c.coming_soon and c is not roster.MONA]   # 모나는 아직 스티커 없음(12-27)
-    assert len(people) == 8 and {roster.folder(c) for c in people} == set(stickers.NAMES)
+    people = [c for c in roster.ROSTER if c.has_pet and not c.coming_soon]
+    assert len(people) == 9 and {roster.folder(c) for c in people} == set(stickers.NAMES)
     files = {p.relative_to(stickers.paths.resource_dir() / "stickers").as_posix()
              for p in (stickers.paths.resource_dir() / "stickers").rglob("*") if p.is_file()}
-    assert len(files) == 96
+    assert len(files) == 108
     for who in people:
         made = [p for text in (True, False) for p in stickers.save_all(who, text, tmp_path)]
         assert len(made) == len(set(made)) == 12
