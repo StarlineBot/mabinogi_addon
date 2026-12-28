@@ -10,3 +10,4 @@ R=mk(['wound','dig']);console.log('베기');go(R,'wound');f(R);R.B.en=5;go(R,'di
 R=mk(['smash','head']);console.log('타격');go(R,'guard');f(R);console.log('  강타 기력',E.cost(R,'smash'));go(R,'smash');f(R);console.log('  다시',E.cost(R,'smash'));go(R,'head');
 let bad=0;E.setRnd(Math.random);const cn={};for(let i=0;i<4000;i++){const R=E.newRun();R.sk=[{k:'lance',g:1},{k:'smash',g:2}];const q=E.skills(R),p=q.o.filter(c=>E.SK[c.k]?.s=='p').length;cn[q.o.length+'/'+p]=(cn[q.o.length+'/'+p]||0)+1}console.log('카드 수/물리',cn);
 E.setRnd(()=>.5);for(const n of[1,2,3]){R=mk(['chain'],n);console.log('연쇄 번개, 적',n);go(R,'chain')}R=mk(['chain'],3);R.B.e[1].hp=5;console.log('가운데가 쓰러지면');go(R,'chain');R=mk(['chain'],2);R.B.e[1].hp=5;console.log('둘 중 하나가 쓰러지면');go(R,'chain');
+console.log('동상 → 결빙');R=mk(['ice','icicle','frost'],1);go(R,'icicle');f(R);R.B.en=5;go(R,'ice');f(R);f(R);f(R);console.log('서리 갑옷');R=mk(['frost'],1);go(R,'frost');f(R);f(R);f(R);f(R);
