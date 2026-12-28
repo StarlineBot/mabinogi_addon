@@ -1,0 +1,20 @@
+# 레벨업 = 가진 스킬 하나를 '더 세게(+30%)' 또는 '1칸 덜'. 레나(마법 ×1.3), 9차례(3차례에 한 번 막음), 가장 잘 썼을 때 피해 합
+from functools import lru_cache
+def best(sk,N=9,gain=2,auto=0,cap=5):
+    @lru_cache(None)
+    def f(t,g):
+        if t==N: return 0
+        if t%3==2: return f(t+1,min(cap,g+auto))
+        r=1+f(t+1,min(cap,g+gain+auto))
+        for d,c in sk:
+            if g>=c: r=max(r,d+f(t+1,min(cap,g-c+auto)))
+        return r
+    return f(0,cap)
+S={'강타':(1.8,2),'화염구':(2.7*1.3,3),'운석':(3.3*1.3,4)}
+for have in (('화염구',),('강타','화염구'),('화염구','운석'),('강타','화염구','운석')):
+    b=best(tuple(S[k] for k in have)); print('+'.join(have),f'{b:.1f}','|',' '.join(f"{k} 세게 {best(tuple((S[x][0]*(1.3 if x==k else 1),S[x][1]) for x in have))/b-1:+.0%} 1칸덜 {best(tuple((S[x][0],S[x][1]-(x==k)) for x in have))/b-1:+.0%}" for k in have),'| 자동 +1',f"{best(tuple(S[k] for k in have),auto=1)/b-1:+.0%}",'때리면 +3',f"{best(tuple(S[k] for k in have),gain=3)/b-1:+.0%}",'최대 7칸',f"{best(tuple(S[k] for k in have),cap=7)/b-1:+.0%}")
+print('--- 세게를 +20%로'); 
+for have in (('화염구',),('화염구','운석')):
+    b=best(tuple(S[k] for k in have)); print('+'.join(have),' '.join(f"{k} 세게 {best(tuple((S[x][0]*(1.2 if x==k else 1),S[x][1]) for x in have))/b-1:+.0%} 1칸덜 {best(tuple((S[x][0],S[x][1]-(x==k)) for x in have))/b-1:+.0%}" for k in have))
+print('--- 강타 배율을 올리면 레나(화염구)에게 / 물리 특성 ×1.3(강타+보통 마법)에게')
+for p in (1.8,2.0,2.2,2.4): print(p,*[f"{N}차례 {best((S['화염구'],),N):.1f}→{best((S['화염구'],(p,2)),N):.1f}" for N in (6,8,9,12)],'| 물리 특성 물리만',f"{best(((p*1.3,2),)):.1f}",'마법만',f"{best(((2.7,3),)):.1f}")
