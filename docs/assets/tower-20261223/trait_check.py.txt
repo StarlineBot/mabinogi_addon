@@ -1,0 +1,15 @@
+# 공용 스킬 + 캐릭터 특성: 레나 특성을 '마법 배율 +x%'로 둘 때 셋 중 하나를 센 것으로 고르면 물리를 얼마나 집는지, 4칸 가운데 물리가 몇 개인지
+# 스킬 세기는 0.8~1.2배로 고르게 흩어짐, 물리·마법 반반. '섞으면 이득' = 이미 가진 종류와 다른 스킬은 +m%
+import random
+random.seed(1); N=40000
+for m in (0,.15,.3):
+    for x in (.1,.2,.3,.5):
+        picks=[0,0]; allm=0
+        for _ in range(N):
+            have=['마']                      # 시작 스킬(화염구)
+            for _ in range(3):
+                o=[(random.choice('물마'),random.uniform(.8,1.2)) for _ in range(3)]
+                v=lambda s: s[1]*(1+x if s[0]=='마' else 1)*(1+m if s[0]!=max(set(have),key=have.count) else 1)
+                k=max(o,key=v)[0]; have.append(k); picks[k=='물']+=1
+            allm+=have.count('물')==0
+        print(f"섞으면 +{m:.0%} | 마법 +{x:.0%} | 물리를 고른 비율 {picks[1]/sum(picks):.0%} | 네 칸이 모두 마법인 판 {allm/N:.0%}")
