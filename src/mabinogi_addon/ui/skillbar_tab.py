@@ -51,9 +51,18 @@ HELP_HTML = HELP['단축바']
 
 
 def _compatible(box) -> bool:
-    """자동 찾기 결과를 미러 격자로 쓸 수 있나: 기본 배치 1168×89, 또는 작은 인터페이스(둘째 단축바가 떨어진 상자)."""
+    """자동 찾기 결과를 미러 격자로 쓸 수 있나: 기본 배치 1168×89, 또는 작은 인터페이스(둘째 단축바가 떨어진 상자)·
+    키운 인터페이스(기본 배치 그대로 커진 상자, 12-28)."""
     from ..detect.skillbar_anchor import split_layout
-    return (abs(box[2] - SRC_W) <= 1 and abs(box[3] - SRC_H) <= 1) or split_layout(box)
+    return (abs(box[2] - SRC_W) <= 1 and abs(box[3] - SRC_H) <= 1) or split_layout(box) or _drawn(box) > 1.03
+
+
+def _drawn(box) -> float:
+    """자동 찾기 상자(논리 좌표)가 화면에 그려진 배율. 기본 배치가 아니면(손으로 고른 첫 칸 등) 1."""
+    from ..detect.skillbar_anchor import STD_GAP, layout
+    from .dpi import screen_scale
+    scale, gap = layout(box)
+    return scale * screen_scale() if gap == STD_GAP else 1.0
 
 
 class SkillbarTab(QWidget):
@@ -330,7 +339,7 @@ class SkillbarTab(QWidget):
 
     def _on_anchor_selected(self, x: int, y: int, w: int, h: int) -> None:
         from ..detect.skillbar_anchor import anchor_of
-        anchor = anchor_of((x, y, w, h))  # 직접 지정(첫 칸 40×40)·기본 배치는 {x, y}, 작은 인터페이스 자동 찾기는 폭·높이까지
+        anchor = anchor_of((x, y, w, h), _drawn((x, y, w, h)))  # 직접 지정(첫 칸 40×40)·기본 배치는 {x, y}, 작은 인터페이스 자동 찾기는 폭·높이까지
         config.save_skillbar({"anchor": anchor})
         self._afr.user_set("skillbar")  # 직접 지정 고정(다음 실행에도) + 그 기능 사용 켬
         self._anchor = anchor

@@ -188,6 +188,15 @@ def _read_percent(
         return None
     if (isinstance(region_bgr,np.ndarray) and region_bgr.dtype == np.uint8
             and region_bgr.ndim == 3 and region_bgr.shape[2] == 3 and region_bgr.size):
+        from . import tuarim_large
+        scale = tuarim_large.scale_of(region_bgr.shape[1],region_bgr.shape[0])
+        if scale is not None:  # 키운 인터페이스 — 아래 판독기는 이 크기에서 22를 2로 읽기도 했다(12-28)
+            seen: dict = {}
+            value = tuarim_large.read(region_bgr,scale,seen)
+            if value is not None:
+                return value if value < 100 or include_full else None
+            if seen.get("percent",0) >= tuarim_large.PERCENT_MIN:
+                return None  # 이 크기의 '%'는 있는데 숫자가 애매함
         from .tuarim_small import read_small
         matched,value = read_small(region_bgr,threshold,include_full=include_full)
         if matched:

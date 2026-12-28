@@ -103,6 +103,44 @@ def identify(
     return identify_by_shape(binary, templates, variants)[0]
 
 
+# ---- 키운 인터페이스(110%~, 12-28) ----
+# 100%로 줄일 때 글자가 반 픽셀 어긋나면 점수가 크게 떨어진다 → 네 위치로 줄여 보스마다 가장 높은 점수를 쓴다.
+# 보정(tests/data 보스 바 80장 × 105~200% × 위아래 1px): 맞는 보스 0.62 이상, 다른 보스 0.53 이하.
+_PHASES = ((0.0, 0.0), (0.5, 0.0), (0.0, 0.5), (0.5, 0.5))
+_EARLY = 0.78        # 이 이상이면 나머지 위치는 보지 않는다
+_LONGER_RATIO = 0.9  # '레넨의 미이르: 회한' 점수 ÷ '레넨의 미이르' 점수 — 회한이면 0.96 이상, 아니면 0.84 이하
+
+
+def identify_large(bar_bgr: np.ndarray, scale: float, templates: dict[str, np.ndarray],
+                   variants: dict[str, list[np.ndarray]] | None = None) -> str | None:
+    """인터페이스를 scale배로 키운 화면의 보스바 조각(그려진 크기 그대로) → 보스 id 또는 None."""
+    if bar_bgr is None or bar_bgr.size == 0 or not templates:
+        return None
+    variants = variants or {}
+    name = bar_bgr[:, : int(bar_bgr.shape[1] * 0.60)]
+    size = (max(1, round(name.shape[1] / scale)), max(1, round(name.shape[0] / scale)))
+    best: dict[str, float] = {}
+    first = None
+    for dy, dx in _PHASES:
+        move = np.float32([[scale, 0, (0.5 + dx) * scale - 0.5], [0, scale, (0.5 + dy) * scale - 0.5]])
+        small = cv2.warpAffine(name, move, size, flags=cv2.INTER_CUBIC | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REPLICATE)
+        binary = _binary(small)
+        first = binary if first is None else first
+        for bid, template in templates.items():
+            for sample in (template, *variants.get(bid, ())):
+                if sample.shape[0] <= binary.shape[0] and sample.shape[1] <= binary.shape[1]:
+                    best[bid] = max(best.get(bid, -2.0), float(cv2.matchTemplate(binary, sample, cv2.TM_CCOEFF_NORMED).max()))
+        if best and max(best.values()) >= _EARLY:
+            break
+    if not best:
+        return None
+    top = max(best, key=best.get)
+    if best[top] < MATCH_THRESHOLD:
+        return identify_by_shape(first, templates, variants)[0]
+    longer = [bid for bid in best if bid.startswith(top + "_") and best[bid] >= best[top] * _LONGER_RATIO]
+    return max(longer, key=best.get) if longer else top
+
+
 # ---- 2단계: 글자 높이 맞춤 비교(0.31.0, QA 시제품·tests/data 보스 바 보정) ----
 # 4K처럼 이름 글자가 1~2px 크거나 굵으면 픽셀 그대로 비교(위)는 실패한다. 이름 글자 묶음만 잘라 높이를 맞추고
 # 살짝 흐려 모양을 비교한다. 이름 길이가 다르면(접두어 '레넨의 미이르' vs '… : 회한') 폭 비율을 곱해 긴 쪽과 구분.

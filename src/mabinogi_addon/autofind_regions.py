@@ -31,6 +31,7 @@ _fixed_saver = None  # 직접 지정 고정 목록 저장(config autofindV2.fixe
 _use_saver = None    # 사용 값 저장(config autofindV2.use) — 직접 지정으로 사용을 켤 때
 _state_fn = None     # 찾기 엔진 항목 상태(컨트롤러) — place() 문구용
 _detail_fn = None    # 찾기 엔진 항목 자세히(컨트롤러) — 문의 info.json용
+_size_fn = None      # 기능이 잰 게임 인터페이스 크기 받기(컨트롤러)
 
 
 def activate(on: bool, fixed=()) -> None:
@@ -319,6 +320,18 @@ def report(key: str, ok: bool, frame_id=None, strong: bool | None = None) -> Non
             _reporter(key, bool(ok), frame_id, auto, bool(strong))
 
 
+def set_size_listener(fn) -> None:
+    """fn(key, scale) — 기능이 잰 게임 인터페이스 크기(찾기 엔진이 연결)."""
+    global _size_fn
+    _size_fn = fn
+
+
+def report_size(key: str, scale: float) -> None:
+    """기능이 자기 화면에서 확인한 게임 인터페이스 크기(버프 아이콘·보스 체력바). 달라졌으면 찾기 엔진이 자리를 다시 찾는다."""
+    if _active and _size_fn is not None:
+        _size_fn(key, float(scale))
+
+
 def region_property(key: str, attr: str = "_region"):
     """탭 클래스의 `_region`(단축바는 `_anchor`)을 이 제공자로 읽게 하는 속성.
     읽기 = 쓸 영역(v2 꺼짐이면 저장 영역 그대로), 쓰기 = 저장 영역 값만 바꾼다(_save가 config에 쓰는 값 — 찾은 자리가 저장되지 않게)."""
@@ -338,9 +351,9 @@ def saved_of(owner, attr: str = "_region"):
 
 
 def reset_for_tests() -> None:
-    global _reporter, _boss_extra, _fixed_saver, _use_saver, _state_fn, _detail_fn
+    global _reporter, _boss_extra, _fixed_saver, _use_saver, _state_fn, _detail_fn, _size_fn
     activate(False)
-    _fixed_saver = _use_saver = _state_fn = _detail_fn = None
+    _fixed_saver = _use_saver = _state_fn = _detail_fn = _size_fn = None
     _listeners.clear()
     _reporter = None
     _boss_extra = None

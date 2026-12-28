@@ -17,6 +17,7 @@ import logging
 from typing import Callable, NamedTuple
 
 from ..detect import match_icon
+from ..detect import bar_scale
 from ..detect.boss_hp_reader import read_percent_cached
 from ..detect.debuff_time import display_text, read_times
 from .engine import OverlayEntry, TickResult
@@ -212,6 +213,8 @@ class DebuffEngine:
         # presence_fn(보스 탭의 존재 신호, main_window가 연결)이 있으면 틱마다 거기서 채운다 — 채우는 곳은 여기 하나.
         self.row_visible: bool | None = None
         self.presence_fn: Callable[[], PresenceSignal] | None = None
+        # 게임 인터페이스 배율(detect/bar_scale, main_window가 연결) — 1이 아니면 찍은 조각을 100%로 줄여 그대로 판독한다
+        self.scale_fn: Callable[[], float] | None = None
         self._warn_prev_tick: float | None = None
         self._warn_bar_gone: float | None = None  # 띠가 안 보이기 시작한 시각(보스 영역 없는 사람의 확정 대기 비우기)
 
@@ -670,6 +673,10 @@ class DebuffEngine:
         # 계속하되, '떨어짐' 판정·알림은 포커스+화면 확정 시로 제한한다(안 볼 때의 거짓
         # 사라짐 방지). 비포커스 중엔 대기/노출 상태를 비워, 복귀 시 다시 깨끗이 판정한다.
         # bar_region: 3차(percent)용 '정렬된 보스 바 영역'(없으면 3차는 게이팅 안 함).
+        scale = 1.0 if self.scale_fn is None else self.scale_fn()
+        if scale != 1.0:
+            region = bar_scale.resize(region, scale, cv2.INTER_CUBIC)
+            bar_region = bar_scale.resize(bar_region, scale)
         if not foreground:
             self._fell_since.clear()
             self._warn_until.clear()

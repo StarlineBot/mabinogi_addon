@@ -56,6 +56,13 @@ _diag_log = logging.getLogger("mabinogi_addon.buff_gone")
 _ZOMBIES: set = set()
 
 
+def _report_health(health) -> None:
+    ok, strong, scale = health
+    autofind_regions.report("buff", ok, strong=strong)
+    if ok and strong and scale:
+        autofind_regions.report_size("buff", scale)
+
+
 class _TrackWorker(QThread):
     updated = Signal(list)  # list[OverlayEntry]
     alerted = Signal(list)  # list[buff_id] (1차 만료임박)
@@ -143,7 +150,7 @@ class _TrackWorker(QThread):
             now = time.monotonic()
             if now - self._health_at >= 0.5:
                 self._health_at = now
-                self.health.emit((bool(seen), getattr(result, "anchor", None)))
+                self.health.emit((bool(seen), getattr(result, "anchor", None), getattr(self._engine, "scale", None)))
         if result.alerts:
             self.alerted.emit(result.alerts)
         if result.alerts2:
@@ -221,7 +228,7 @@ class BuffController(QObject):
                                  (self._worker.alerted, self._on_alerted),
                                  (self._worker.alerted2, self._on_alerted2),
                                  (self._worker.foreground_changed, self._on_foreground_changed),
-                                 (self._worker.health, lambda h: autofind_regions.report("buff", h[0], strong=h[1]))):
+                                 (self._worker.health, _report_health)):
             signal.connect(lambda *args, callback=callback: callback(*args)
                            if self._generation == generation else None)
         self._worker.start()

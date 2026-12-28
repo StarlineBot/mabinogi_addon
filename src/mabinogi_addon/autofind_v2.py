@@ -65,6 +65,36 @@ def find_in_margin(frame, box, finder):
 
 def same_box(a, b) -> bool:
     return all(abs(p - q) <= SAME_BOX_TOLERANCE for p, q in zip(a, b))
+
+
+# ---- 게임 인터페이스 크기가 바뀜(12-28) — 창 크기가 같아도 자리·크기가 모두 달라진다 ----
+SIZE_KEYS = ("boss", "halo_timer", "dorcha", "tuarim")  # 크기가 바뀌면 지난 자리를 쓰지 않는 항목(나머지는 둘레에서 다시 찾아 확인한다)
+SKILLBAR_H, STAT_BARS_W = 89, 104  # 100%에서
+
+
+def size_differs(key: str, a, b) -> bool:
+    """같은 항목을 두 번 찾은 상자의 크기가 인터페이스 크기가 바뀐 만큼 다른가(단축바 높이·체력바 폭)."""
+    if a is None or b is None:
+        return False
+    if key == "skillbar":
+        return abs(a[3] - b[3]) > SKILLBAR_H * 0.035
+    if key == "stat_bars":
+        return abs(a[2] - b[2]) > STAT_BARS_W * 0.08
+    return False
+
+
+def stale_after_resize(last: dict, seen: dict, *, resized: bool = False) -> set:
+    """지난 자리 중 지금 인터페이스 크기와 맞지 않아 쓰면 안 되는 항목. seen = 방금 찾은 단축바·체력바.
+    ① 단축바·체력바 크기가 지난번과 다름 ② 지난 보스바 상자의 배율이 지금 단축바 배율과 다름(예전 판이 남긴 기록)."""
+    from .detect import bar_scale
+    changed = resized or any(size_differs(key, last.get(key), box) for key, box in seen.items())
+    if not changed and last.get("boss") and seen.get("skillbar"):
+        scale = seen["skillbar"][3] / SKILLBAR_H
+        # 단축바만 따로 작게 쓰는 화면(76%)이 있다 — 보스바로 잴 수 있는 크기일 때만 견준다
+        changed = scale >= bar_scale.MIN and abs(bar_scale.of_box(*last["boss"][2:]) - scale) > 0.035
+    return {key for key in SIZE_KEYS if key in last} if changed else set()
+
+
 LAST_PENDING = "last_pending"  # 처음 찾기 출처: 지난 자리를 바로 씀(그 자리에서 아직 안 읽힘)
 UI_RETRY_SECONDS = 2.5  # 로딩·로그인 화면: 'UI 보이나' 가벼운 확인 간격(수 ms) — 10초면 접속 뒤 늦게 찾았다(11-08, 명세 6.1 '계기')
 UI_CHECK_EVERY = 2.5    # 안정 상태: 기능 판독이 이만큼 하나도 안 읽히면 'UI 보이나' 확인(UI가 통째로 안 보이는 동안은 실패로 세지 않음)

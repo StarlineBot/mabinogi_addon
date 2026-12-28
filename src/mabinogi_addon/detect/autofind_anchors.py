@@ -9,7 +9,17 @@ from .. import image_io
 
 
 SCALES = (0.75, 1.0, 1.25, 1.5, 2.0)
+# 위 배율로 못 찾았을 때만 보는 나머지 인터페이스 크기(12-28 — 110·120·130% 등)
+OTHER_SCALES = (1.1, 1.2, 1.05, 1.15, 1.3, 1.35, 1.4, 1.6, 1.75)
 ACCEPT = 0.97
+
+
+def other_scales(trace):
+    """더 찾아볼 배율. 단축바로 인터페이스 크기를 이미 알면(trace["interface_scale"]) 그 크기만 — 100%면 더 찾지 않는다."""
+    known = trace.get("interface_scale")
+    if known is None:
+        return OTHER_SCALES
+    return tuple(scale for scale in OTHER_SCALES if abs(scale - known) <= 0.03)
 
 
 def assets(feature):
@@ -23,7 +33,7 @@ def assets(feature):
     return result
 
 
-def candidates(frame, templates, trace, cancelled=None, accept=ACCEPT, peaks=3):
+def candidates(frame, templates, trace, cancelled=None, accept=ACCEPT, peaks=3, scales=SCALES):
     anchor, mask = templates["anchor"], templates["mask"]
     if frame is None or frame.ndim != 3 or frame.shape[2] != 3 or frame.dtype != np.uint8:
         trace["rejection"] = "invalid_frame"
@@ -33,11 +43,11 @@ def candidates(frame, templates, trace, cancelled=None, accept=ACCEPT, peaks=3):
         return []
     ratio = min(1.0, 1280 / max(frame.shape[:2]))
     small = cv2.resize(frame, None, fx=ratio, fy=ratio, interpolation=cv2.INTER_AREA)
-    trace.update(accept_score=accept, search_scales=list(SCALES),
+    trace.update(accept_score=accept, search_scales=list(scales),
                  transforms=["BGR masked CCORR_NORMED", "coarse max side <= 1280", "native-resolution refinement"],
                  coarse_ratio=ratio, candidates=[])
     found = []
-    for scale in SCALES:
+    for scale in scales:
         if cancelled is not None and cancelled():
             return []
         w, h = round(anchor.shape[1] * scale), round(anchor.shape[0] * scale)

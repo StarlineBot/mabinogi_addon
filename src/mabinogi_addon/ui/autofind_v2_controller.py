@@ -63,9 +63,15 @@ class Finders:
             self._assets[feature] = detector_assets(feature)
         return run_detector(feature, frame, self._assets[feature], {} if trace is None else trace)
 
+    interface_scale = None  # 단축바로 안 인터페이스 크기(모르면 None) — 도르카·투아림을 다른 크기로 더 찾을지 정한다
+
+    def know_skillbar(self, box) -> None:
+        scale = None if box is None else box[3] / v2.SKILLBAR_H
+        self.interface_scale = scale if scale is not None and scale >= 0.9 else None  # 단축바만 작게 쓰는 화면은 모름
+
     def finders(self) -> dict:
         def resources(frame):
-            trace = {}
+            trace = {} if self.interface_scale is None else {"interface_scale": self.interface_scale}
             self._run("resources", frame, trace)
             return {k: tuple(v) for k, v in (trace.get("regions") or {}).items()}
         return {"skillbar": lambda f: self._run("skillbar", f), "stat_bars": lambda f: self._run("stat_bars", f),
@@ -97,20 +103,31 @@ class Finders:
             return read_seconds(crop, max_seconds=3600) is not None
 
         def boss(crop):
-            from ..detect.boss_bar import make_validator
-            return bool(make_validator()(crop))
+            from ..detect.boss_bar import make_validator, validate_scaled
+            return validate_scaled(crop, make_validator()) is not None
 
         # 단축바·체력바·버프(탐지기 항목)는 판독기가 없다 — 처음 찾기가 finders를 여백 조각에 돌린다(v2.MARGIN_KEYS, QA 536ec7c)
         return {"dorcha": dorcha, "tuarim": tuarim, "halo_timer": halo, "boss": boss}
 
 
-def expected_crop(key, target):
+WIDE_EVERY = 4      # UI가 안 보이는 동안 이만큼에 한 번은 둘레를 넓게(인터페이스 크기가 바뀌어 단축바가 좁은 둘레를 벗어난 경우)
+RESIZE_GAP = 30.0   # 인터페이스 크기 바뀜으로 다시 찾기 — 최소 간격(초)
+LARGE_EVERY = 3  # 나타나면 찾기: 이만큼에 한 번은 키운 인터페이스(약 160%까지) 자리도 들게 넓게 찍는다
+
+
+def expected_crop(key, target, large=False):
     """나타나면 찾기 — 예상 자리(물리 좌표). 보스바: 가로 가운데·아래에서 약 190~263px, 전투 시간: 가운데 위(해상도별)."""
     _, _, x, y, w, h = target
     if key == "boss":
-        top = h - (263 if h <= 1080 else 193) - 45
+        up = 263 if h <= 1080 else 193
+        if large:  # 배율만큼 넓고, 화면 아래에서 그만큼 더 위
+            top = max(0, h - round(up * 1.6) - 70)
+            return x + w // 2 - 500, y + top, 1000, h - (up + 45 - 150) - top
+        top = h - up - 45
         return x + w // 2 - 340, y + max(0, top), 680, min(150, h - max(0, top))
     top = (146 if h <= 1080 else 173 if h >= 2000 else 136) - 35
+    if large:
+        return x + w // 2 - 200, y + top, 400, 220
     return x + w // 2 - 140, y + top, 280, 110
 
 
@@ -122,9 +139,9 @@ def find_expected(key, frame):
         padded = np.concatenate((np.zeros((3 * h, frame.shape[1], 3), dtype=frame.dtype), frame))  # 아래쪽 탐색 범위에 들게
         box = locate_boss_bar(padded, make_validator())
         return None if box is None else (box[0], box[1] - 3 * h, box[2], box[3])
-    from ..detect.halo_timer import cells, read_seconds
+    from ..detect.halo_timer import cells, large_boxes, read_seconds
     found = []
-    for _, (x, y, w, h) in cells(frame):
+    for _, (x, y, w, h) in cells(frame) or large_boxes(frame):
         x0, y0 = max(0, x - 4), max(0, y - 4)
         roi = frame[y0:y + h + 4, x0:x + w + 4]
         if read_seconds(roi, max_seconds=3600) is not None:
@@ -161,12 +178,20 @@ class AutofindV2Controller(QObject):
         self.closed = False
         self._frame_seq = 0
         self._waiting_ui = False
+        self._appear_count = 0
+        self._bar_box = None  # 배율을 알린 보스바 상자
+        self._sizes: dict[str, float] = {}  # 기능이 알려 준 인터페이스 크기(버프·보스바)
+        self._resized = False      # 인터페이스 크기가 바뀌어 처음 찾기를 다시 하는 중 — 지난 자리를 쓰지 않는다
+        self._resized_at = float("-inf")
+        self._dropped: set[str] = set()  # 크기가 달라 버린 지난 자리(기록에서도 지운다)
+        self._hidden_checks = 0
         self.timer = QTimer(self)
         self.timer.setInterval(TICK_MS)
         self.timer.timeout.connect(self._safe_tick)
         autofind_regions.set_reporter(self.note_read)
         autofind_regions.set_state_source(self.place)
         autofind_regions.set_detail_source(self.detail)
+        autofind_regions.set_size_listener(self.note_size)
         autofind_regions.subscribe(self._on_region_event)
 
     def place(self, key: str) -> str:
@@ -231,9 +256,35 @@ class AutofindV2Controller(QObject):
         autofind_regions.set_reporter(None)
         autofind_regions.set_state_source(None)
         autofind_regions.set_detail_source(None)
+        autofind_regions.set_size_listener(None)
         if self._executor is not None and not getattr(self._executor, "inline", False):
             self._executor.submit(self._capture.close)  # 작업 스레드의 mss는 그 스레드에서 닫는다
             self._executor.shutdown(wait=False)
+
+    # ---- 게임 인터페이스 크기 바뀜 ---------------------------------------------------------------
+    def note_size(self, key: str, scale: float) -> None:
+        """기능이 잰 인터페이스 크기. 이번 실행에서 그 기능이 알려 준 값과 달라졌으면 자리를 모두 다시 찾는다."""
+        before = self._sizes.get(key)
+        if key == "boss" and before is None:
+            box = self.engine.items["boss"].box
+            if box is not None:
+                from ..detect import bar_scale
+                before = bar_scale.of_box(box[2], box[3])
+        self._sizes[key] = scale
+        if before is not None and abs(before - scale) > 0.035:
+            self._size_changed(f"{v2.NAMES[key]} {round(before * 100)}% → {round(scale * 100)}%")
+
+    def _size_changed(self, what: str) -> None:
+        """게임 창 크기가 바뀐 때와 같은 길 — 처음 찾기부터. 직접 지정한 자리는 엔진이 그대로 둔다."""
+        now = self._clock()
+        if self.closed or self.engine.phase != "stable" or now - self._resized_at < RESIZE_GAP:
+            return
+        _log.info("[자동 찾기 v2] 게임 인터페이스 크기가 바뀌어 처음 찾기를 다시 해요(%s)", what)
+        self._resized, self._resized_at = True, now
+        self.engine.reset(now)
+        self.future = self.job = None  # 진행 결과는 세대 번호로 버려진다
+        self._publish()
+        self.changed.emit()
 
     # ---- 화면 스레드 틱 -----------------------------------------------------------------------
     def _safe_tick(self) -> None:
@@ -321,6 +372,7 @@ class AutofindV2Controller(QObject):
         target = self.target
         last = self._last_boxes(target)
         finders, readers, capture = self._finders.finders(), self._finders.readers(), self._capture
+        resized, scouts = self._resized, self._finders
         self.engine.begin_initial()
         self.changed.emit()
 
@@ -364,10 +416,14 @@ class AutofindV2Controller(QObject):
                 reuse[key] = (lambda b: (lambda f: b))(box)  # 이미 본 결과 재사용(같은 화면)
                 if box:
                     known.setdefault(key, tuple(box))  # 화면 전체에서 찾은 자리 — 지난 자리와 4px 이내면 '지난 자리 그대로'(여백 조각 다시 안 봄)
+            scouts.know_skillbar(known.get("skillbar"))
             local_last = {k: (b[0] - x, b[1] - y, b[2], b[3]) for k, b in last.items()}
+            stale = v2.stale_after_resize(local_last, known, resized=resized)
+            for key in stale:
+                del local_last[key]
             result = v2.run_initial(frame, reuse, last=local_last, readers=readers, known=known)
             result.boxes = {k: (b[0] + x, b[1] + y, b[2], b[3]) for k, b in result.boxes.items()}  # 화면(물리) 좌표로
-            return {"result": result}
+            return {"result": result, "stale": stale}
         self._submit({"kind": "initial"}, work)
 
     def _last_boxes(self, target) -> dict:
@@ -394,19 +450,27 @@ class AutofindV2Controller(QObject):
             return False
         target = self.target
         finders, capture = self._finders.finders(), self._capture
+        self._hidden_checks = self._hidden_checks + 1 if self.engine.ui_hidden else 0
+        wide = self._hidden_checks > 0 and self._hidden_checks % WIDE_EVERY == 0
 
         def work():
             _, _, x, y, w, h = target
-            for key, (bx, by, bw, bh) in boxes.items():
-                x0, y0, x1, y1 = v2.margin_rect((bx - x, by - y, bw, bh), w, h)  # 그 둘레만 캡처(화면 전체 X)
-                crop = capture.grab(x + x0, y + y0, x1 - x0, y1 - y0)
-                if crop is None:
-                    continue
-                try:
-                    if finders[key](crop):
-                        return {"visible": True}
-                except Exception:  # noqa: BLE001
-                    continue
+            for spread in (False, True) if wide else (False,):
+                for key, (bx, by, bw, bh) in boxes.items():
+                    x0, y0, x1, y1 = v2.margin_rect((bx - x, by - y, bw, bh), w, h)  # 그 둘레만 캡처(화면 전체 X)
+                    if spread:
+                        x0, x1 = max(0, x0 - w // 8), min(w, x1 + w // 8)
+                        y0, y1 = max(0, y0 - h // 12), min(h, y1 + h // 12)
+                    crop = capture.grab(x + x0, y + y0, x1 - x0, y1 - y0)
+                    if crop is None:
+                        continue
+                    try:
+                        found = finders[key](crop)
+                    except Exception:  # noqa: BLE001
+                        continue
+                    if found:
+                        return {"visible": True, "resized": v2.NAMES[key]
+                                if v2.size_differs(key, (bx, by, bw, bh), found) else None}
             return {"visible": False}
         self._submit({"kind": "ui"}, work)
         return True
@@ -415,6 +479,7 @@ class AutofindV2Controller(QObject):
     def _start_research(self, group: str, keys: list) -> None:
         target = self.target
         finders, capture = self._finders.finders(), self._capture
+        self._finders.know_skillbar(self.engine.items["skillbar"].box)
         gen = self.engine.start_search(keys)
         _log.info("[자동 찾기 v2] 다시 찾기: %s", "·".join(v2.NAMES[k] for k in keys))
         self.changed.emit()
@@ -436,12 +501,14 @@ class AutofindV2Controller(QObject):
     def _start_appear(self, keys: list, mode: str) -> None:
         target = self.target
         finders, capture = self._finders.finders(), self._capture
+        self._appear_count += 1
+        large = self._appear_count % LARGE_EVERY == 0
 
         def work():
             out = {}
             for key in keys:
                 if mode == "small":
-                    rx, ry, rw, rh = expected_crop(key, target)
+                    rx, ry, rw, rh = expected_crop(key, target, large)
                 else:
                     rx, ry, rw, rh = target[2:]
                 frame = capture.grab(rx, ry, rw, rh)
@@ -468,6 +535,8 @@ class AutofindV2Controller(QObject):
                 _log.info("[자동 찾기 v2] 게임 UI가 다시 보여요 — 지난 자리로 바로 읽어요")
             if change:
                 self.changed.emit()
+            if result.get("resized"):
+                self._size_changed(f"{result['resized']} 크기가 달라짐")
             return
         if job["kind"] == "initial":
             if result.get("not_ready"):
@@ -479,7 +548,12 @@ class AutofindV2Controller(QObject):
                 res = result["result"]
                 if self._waiting_ui:
                     _log.info("[자동 찾기 v2] 게임 UI가 보여요 — 처음 찾기를 해요")
-                self._waiting_ui = False
+                self._waiting_ui = self._resized = False
+                stale = result.get("stale") or set()
+                if stale:
+                    self._dropped |= stale
+                    _log.info("[자동 찾기 v2] 게임 인터페이스 크기가 달라 지난 자리를 쓰지 않아요: %s",
+                              "·".join(v2.NAMES[k] for k in v2.KEYS if k in stale))
                 self.engine.finish_initial(job["generation"], res, now)  # 실패 횟수 0·다음 시도는 10초 뒤부터(1분 간격에 걸려 있지 않음)
                 parts = " · ".join(f"{v2.NAMES[k]} {self.engine.items[k].label()}({res.seconds.get(k, 0):.1f}초)"
                                    for k in v2.KEYS)
@@ -493,7 +567,12 @@ class AutofindV2Controller(QObject):
                 return
             for key in job["keys"]:
                 box = result["boxes"].get(key)
+                resized = v2.size_differs(key, self.engine.items[key].box, box)
                 self.engine.search_result(job["search_generation"], key, box, now)
+                if resized:
+                    self._size_changed(f"{v2.NAMES[key]} 크기가 달라짐")
+                    if self._resized:
+                        return
                 if box is None:
                     _log.info("[자동 찾기 v2] 다시 찾기 못 찾음: %s(실패 %d번)", v2.NAMES[key], self.engine.items[key].failures)
         elif job["kind"] == "appear":
@@ -545,9 +624,14 @@ class AutofindV2Controller(QObject):
             logical = None if box is None else dict(zip(("x", "y", "w", "h"), to_logical(*box)))
             if key == "skillbar" and logical is not None:  # 기본 배치는 {x, y}, 작은 인터페이스는 폭·높이까지
                 from ..detect.skillbar_anchor import anchor_of
-                logical = anchor_of((logical["x"], logical["y"], logical["w"], logical["h"]))
+                logical = anchor_of((logical["x"], logical["y"], logical["w"], logical["h"]), box[3] / 89)
             autofind_regions.set_region(key, logical)
             if key == "boss":
+                if box is not None and tuple(box) != self._bar_box:  # 새로 찾은 상자일 때만 — 보스 탭이 고친 배율을 덮지 않게
+                    from ..detect import bar_scale
+                    self._bar_box = tuple(box)
+                    if not self.engine.items["boss"].user:
+                        bar_scale.set_current(bar_scale.of_box(box[2], box[3]))
                 debuff = None if box is None else dict(zip(("x", "y", "w", "h"), to_logical(*debuff_from_boss(box))))
                 autofind_regions.set_region("debuff", debuff)
 
@@ -560,11 +644,12 @@ class AutofindV2Controller(QObject):
             return
         raw = config._read_local_config()
         sec = dict(raw.get("autofindV2") or {})
-        last = dict(sec.get("last") or {})
+        last = {k: v for k, v in (sec.get("last") or {}).items() if k not in self._dropped}
         for key, it in self.engine.items.items():
             if it.status == v2.FOUND and it.box is not None and not it.user:
                 last[key] = {"box": dict(zip(("x", "y", "w", "h"), to_logical(*it.box))),
                              "size": list(self.target[4:]), "at": datetime.now(timezone.utc).isoformat()}
+                self._dropped.discard(key)
         sec["last"] = last
         raw["autofindV2"] = sec
         try:

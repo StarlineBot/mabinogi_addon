@@ -47,8 +47,9 @@ def valid_inputs(frame,templates,trace):
     return True
 
 
-def ornament_candidates(frame,templates,trace,cancelled=None,accept=ACCEPT):
-    """accept: 후보로 돌려줄 최저 점수(기본 0.97). 도르카는 0.94까지 받아 숫자 판독으로 한 번 더 거른다."""
+def ornament_candidates(frame,templates,trace,cancelled=None,accept=ACCEPT,scales=None):
+    """accept: 후보로 돌려줄 최저 점수(기본 0.97). 도르카는 0.94까지 받아 숫자 판독으로 한 번 더 거른다.
+    scales: 기본 배율로 못 찾은 뒤 다른 배율만 볼 때(화면을 줄여 찾고 그 자리만 원본으로 — 원본 전체 찾기는 하지 않음)."""
     if not valid_inputs(frame,templates,trace):
         return []
     anchor,mask = templates["anchor"],templates["mask"]
@@ -69,13 +70,13 @@ def ornament_candidates(frame,templates,trace,cancelled=None,accept=ACCEPT):
             trace["rejection"] = "cancelled"
             return []
         search = {}
-        matches.extend(candidates(search_frame,{"anchor":source,"mask":mask},search,cancelled,accept))
+        matches.extend(candidates(search_frame,{"anchor":source,"mask":mask},search,cancelled,accept,scales=scales or SCALES))
         searches.append(search)
     trace.update(searches[0])
     trace["anchor_searches"] = searches
     trace["transforms"] = [*trace["transforms"],"grayscale circle only; inner digits and percent excluded"]
     trace["candidates"] = [item for search in searches for item in search["candidates"]]
-    if not matches:
+    if not matches and scales is None:
         trace["transforms"].append("native grayscale fallback; unchanged acceptance score")
         for source,scale in ((source,scale) for source in anchors for scale in SCALES):
             if cancelled is not None and cancelled():

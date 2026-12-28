@@ -65,6 +65,9 @@ class Finders:
                                "boss": None, "halo_timer": None}
         self.calls = []
 
+    def know_skillbar(self, box):
+        pass
+
     def finders(self):
         from mabinogi_addon import autofind_v2 as v2
 

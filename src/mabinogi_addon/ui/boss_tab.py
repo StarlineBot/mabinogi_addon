@@ -32,13 +32,14 @@ from PySide6.QtWidgets import (
 
 from .settings_layout import set_lock_text
 from .. import config, image_io, paths, setup_state
+from ..detect import bar_scale
 from ..detect.boss_bar import (
     normalize_box_height,
 )
 from ..detect.boss_hp_reader import read_percent, read_percent_frac
 from .dpi import to_logical
 from .screen_grab import capture_for_autofind
-from ..detect.boss_name_matcher import identify, load_name_templates, load_name_variants
+from ..detect.boss_name_matcher import identify, identify_large, load_name_templates, load_name_variants
 from ..tracker.boss_catalog import load_bosses, make_tracker
 from ..tracker.debuff_engine import PresenceSignal
 from .pattern_overlay import PatternWarningOverlay
@@ -538,20 +539,21 @@ class BossTab(QWidget):
         from .dpi import to_physical
 
         area = to_physical(self._grab_region())
+        scale = bar_scale.current()  # 100%가 아니면 그만큼 크게 찍어 100%로 줄여 읽는다
         presence = self._presence_wanted()
         ext = None
         if self._bar_overlay_on():
             # 보스바 오버레이: 영역을 위로 약 45px(한 칸 위 보스바 확인)·아래로 6px(띠 높이 재기) 늘린 사각형 하나로 찍는다(명세 3절-3·4)
-            up = max(0, min(self.BAR_EXT_UP, area[1]))
-            ext = (up, self.BAR_EXT_DOWN)
-            area = (area[0], area[1] - up, area[2], area[3] + up + self.BAR_EXT_DOWN)
+            up, down = max(0, min(round(self.BAR_EXT_UP * scale), area[1])), round(self.BAR_EXT_DOWN * scale)
+            ext = (up, down)
+            area = (area[0], area[1] - up, area[2], area[3] + up + down)
         pad = None
         if ext is None:
             # 0.47.1(사용자 결정 11-11): 오버레이를 끈 패턴 알림 경로도 저HP 다시 읽기 — 위아래 LOW_HP_PAD만 늘려 찍고,
             # 다시 읽기는 HP 20% 이하일 때만(평소 판독은 원래 영역 그대로)
-            up = max(0, min(self.LOW_HP_PAD, area[1]))
-            pad = (up, self.LOW_HP_PAD)
-            area = (area[0], area[1] - up, area[2], area[3] + up + self.LOW_HP_PAD)
+            up, down = max(0, min(round(self.LOW_HP_PAD * scale), area[1])), round(self.LOW_HP_PAD * scale)
+            pad = (up, down)
+            area = (area[0], area[1] - up, area[2], area[3] + up + down)
         if presence and self._bar_absent > self._UPCOMING_GONE_FRAMES:
             # 보스바 확인(이름 글자 + % 판독)은 사전 판정을 통과하면 1회 평균 80ms(최대 150ms, 게임 화면 525곳 측정 — 61% 통과).
             # 바가 이미 안 보이는 동안에는 BAR_CHECK_EVERY틱에 한 번만(약 0.9초 — 저체력 알림 게이트 반응은 1초 안).
@@ -564,10 +566,10 @@ class BossTab(QWidget):
         guarded = own_window_over(area)
         grab = self._grab_rect if (guarded or self.INLINE_JOBS) else self._grab_worker
         percent = self._bar_hp_wanted_fn is not None and bool(self._bar_hp_wanted_fn())  # 화면 스레드에서 물어봄
-        self._run_job(lambda: self._compute_tick(area, grab, presence, ext, pad, percent), self._apply_tick, inline=guarded)
+        self._run_job(lambda: self._compute_tick(area, grab, presence, ext, pad, percent, scale), self._apply_tick, inline=guarded)
 
     @perf_meter.timed("보스")  # 기능별 처리 시간 — 계산(작업 스레드)과 반영(화면)을 따로 센다
-    def _compute_tick(self, area, grab, presence, ext=None, pad=None, percent=False) -> dict:
+    def _compute_tick(self, area, grab, presence, ext=None, pad=None, percent=False, scale=1.0) -> dict:
         """작업 스레드: 캡처 → 이름 식별 → (식별되면) HP 판독 → (필요하면) 보스바 확인. 위젯·상태는 건드리지 않는다."""
         steps: dict[str, float] = {}
 
@@ -589,6 +591,13 @@ class BossTab(QWidget):
             steps["캡처"] = raw
         if frame is None:
             return out
+        # 바 폭이 다른 인터페이스 크기인지(약 1ms) — 오버레이용으로 위로 늘린 조각은 바가 가운데 오게 위쪽을 뺀다
+        up, down = ext or pad or (0, 0)
+        out["new_scale"] = timed("크기 확인", bar_scale.confirm, frame[max(0, up - down):], scale)
+        if scale != 1.0:
+            return self._compute_large(out, frame, shot_at, ext, pad, presence, percent, scale, area, timed)
+        if out["new_scale"] is not None:
+            return out  # 다른 크기의 바 — 100%로 읽으면 98%가 9%로 읽힐 수 있어 이번 화면은 쓰지 않는다
         full = frame
         cut = ext if ext is not None else pad
         if cut is not None:  # 늘린 캡처 → 원래 영역만 잘라 기존 판독은 그대로
@@ -633,6 +642,52 @@ class BossTab(QWidget):
                                                         out["bar_pct"], out.get("bar_frac"))
             out["overlay"] = timed("오버레이", self._overlay_reading, full, ext[0], frame.shape[0], out)
         return out
+
+    def _compute_large(self, out, full, shot_at, ext, pad, presence, percent, scale, area, timed) -> dict:
+        """작업 스레드: 인터페이스를 키운 화면(12-28). 이름은 100%로 줄여 같은 기준 그림으로, 체력 숫자는 그려진 크기 그대로 읽는다.
+        결과 모양은 _compute_tick과 같다."""
+        from ..detect import boss_hp_large
+        from ..detect.boss_bar import read_large_bar
+        up, down = ext or pad or (0, 0)
+        region = full[up:full.shape[0] - down]
+        if region.shape[0] == 0:
+            return out
+        frame = bar_scale.resize(region, scale)
+        out["frame"], out["at"], out["native"] = frame, shot_at, full if ext is not None else region
+        if ext is not None:
+            out["full"], out["area"] = full, tuple(int(v) for v in area)
+        boss_id = timed("이름 식별", identify_large, region, scale, self._name_templates, self._name_variants)
+        out["boss_id"] = boss_id
+        if boss_id is not None:
+            reading = timed("HP 판독", boss_hp_large.read, region, scale)
+            out["raw_hp"], out["raw_frac"] = reading or (None, None)
+        elif presence:
+            reading = timed("보스바 확인", read_large_bar, region, scale)
+            out["bar"] = reading is not None
+            if ext is not None or percent:
+                out["bar_pct"], out["bar_frac"] = reading or (None, None)
+        if ext is not None:
+            out["overlay"] = timed("오버레이", self._overlay_large, full, up, region.shape[0], out, scale)
+        return out
+
+    def _overlay_large(self, full, up, h, out, scale) -> dict:
+        """키운 화면의 보스바 오버레이 값 — _overlay_reading과 같은 규칙(한 칸 위에도 보스바가 있으면 위가 보스)."""
+        from ..detect.boss_bar import has_wide_bar_row, read_large_bar
+        boss_id = out["boss_id"]
+        value, frac = (out["raw_hp"], out.get("raw_frac")) if boss_id is not None else (out.get("bar_pct"), out.get("bar_frac"))
+        raw, rule = value, None
+        for off in (0, 5, -5):
+            top = up - round((self.BAR_PITCH - off) * scale)
+            if top < 0:
+                continue
+            above = full[top:top + h]
+            reading = read_large_bar(above, scale)
+            if reading is not None:
+                boss_id = identify_large(above, scale, self._name_templates, self._name_variants)
+                value, frac, rule = reading[0], reading[1], "upper"
+                break
+        seen = boss_id is not None or value is not None or has_wide_bar_row(out["frame"])
+        return {"value": value, "frac": frac, "boss": boss_id, "seen": seen, "raw": raw, "rule": rule, "band": None}
 
     LOW_HP_PAD = 6  # 저HP 한 자리 판독을 다시 읽을 위아래 여유(px, 오버레이 늘린 캡처 안) — 등록 영역이 바와 1~6px 어긋나면 숫자가 잘려 '1'(QA 4f106aa)
 
@@ -712,6 +767,8 @@ class BossTab(QWidget):
             finally:
                 ui[name] = ui.get(name, 0.0) + (perf_counter() - started) * 1000
 
+        if out.get("new_scale") is not None:
+            self._change_scale(out["new_scale"])
         frame = out["frame"]
         if frame is None:
             timed("헤일로", self.halo_capture.set_boss_context, None)
@@ -779,7 +836,7 @@ class BossTab(QWidget):
             and self._frame_changed(frame)
             and self._auto_room()
         ):
-            self._write_shot(out.get("full", frame), auto=True)
+            self._write_shot(out.get("native", out.get("full", frame)), auto=True)
             self._last_saved_frame = frame
 
         # 실시간 상태 표시(현재 프레임 기준)
@@ -1302,6 +1359,15 @@ class BossTab(QWidget):
         need = self._CONFIRM_SMALL if gradual else self._CONFIRM_JUMP
         return (raw if count >= need else stable), raw, count
 
+    @staticmethod
+    def _change_scale(scale: float) -> None:
+        """게임 인터페이스 크기가 바뀜(detect/bar_scale — 디버프도 같은 값을 쓴다). 다음 틱부터 그 크기로 찍는다."""
+        bar_scale.set_current(scale)
+        from .. import autofind_regions
+        autofind_regions.report_size("boss", scale)  # 자리도 달라졌으니 자동으로 찾은 자리는 다시 찾는다(직접 지정은 그대로)
+        import logging
+        logging.getLogger(__name__).info("게임 인터페이스 크기 %d%%로 읽어요(보스 체력바 폭)", round(scale * 100))
+
     def _note_bar_hp(self, out) -> None:
         """이번 프레임의 보스바 값을 _bar_hp에 반영 — 존재 신호를 새로 정하기 전에 부른다."""
         if not self._boss_present:  # 바가 없다가 나타남 → 지난 바의 값을 쓰지 않음
@@ -1334,6 +1400,10 @@ class BossTab(QWidget):
         ratio = getattr(s, "devicePixelRatio", None)
         dpr = float(ratio() or 1.0) if callable(ratio) else 1.0
         x, y, w, h = normalize_box_height((reg["x"], reg["y"], reg["w"], reg["h"]), sh, dpr)
+        scale = bar_scale.current()
+        if scale != 1.0:  # 세로 중심은 그대로, 높이만 그 배율로
+            grown = round(bar_scale.BAR_H * scale / dpr)
+            y, h = max(0, min(round(reg["y"] + reg["h"] / 2 - grown / 2), sh - grown)), grown
         return {"x": x, "y": y, "w": w, "h": h}
 
     def _grab_rect(self, x: int, y: int, w: int, h: int):

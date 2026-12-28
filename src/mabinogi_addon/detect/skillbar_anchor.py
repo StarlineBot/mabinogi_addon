@@ -221,15 +221,18 @@ def source_box_of(anchor) -> tuple[int, int, int, int] | None:
     if not isinstance(anchor, dict) or not all(isinstance(anchor.get(k), (int, float)) for k in ("x", "y")):
         return None
     w, h = anchor.get("w"), anchor.get("h")
-    if isinstance(w, (int, float)) and isinstance(h, (int, float)) and split_layout((0, 0, w, h)):
+    if isinstance(w, (int, float)) and isinstance(h, (int, float)) and h > 0 and (
+            split_layout((0, 0, w, h)) or layout((0, 0, w, h))[1] == STD_GAP):
         return int(anchor["x"]), int(anchor["y"]), int(w), int(h)
     return int(anchor["x"]), int(anchor["y"]), 1168, 89
 
 
-def anchor_of(box) -> dict:
-    """원본 상자 → 저장할 단축바 자리. 기본 배치는 예전처럼 {x, y}만(크기는 1168×89 고정)."""
+def anchor_of(box, drawn: float = 1.0) -> dict:
+    """원본 상자 → 저장할 단축바 자리. 기본 배치는 예전처럼 {x, y}만(크기는 1168×89 고정).
+    drawn = 화면에 그려진 배율(물리 높이/89) — 인터페이스를 키우거나 줄인 화면은 폭·높이까지 둔다(12-28, 없으면 왼쪽 위만 잘려 보임)."""
     x, y, w, h = (int(v) for v in box)
-    return {"x": x, "y": y, "w": w, "h": h} if split_layout(box) else {"x": x, "y": y}
+    resized = abs(drawn - 1.0) > 0.03 and layout(box)[1] == STD_GAP
+    return {"x": x, "y": y, "w": w, "h": h} if resized or split_layout(box) else {"x": x, "y": y}
 
 
 def compose(frame, box):
@@ -362,6 +365,49 @@ def _small_ui(frame, templates, trace):
     return None
 
 
+OTHER_SIZES = (1.1, 1.2, 1.15, 1.3, 1.05, 1.4, 1.35, 1.45, 1.75)  # 전체 탐색 배율(0.75·1·1.25·1.5·2)에 없는 인터페이스 크기
+
+
+def _half_band_candidates(band, half, templates, accept=0.97, peaks=5):
+    """절반 크기로 먼저 훑고 봉우리 둘레만 원본으로 확인(배율마다 띠 전체를 원본으로 보면 모두 1.4초)."""
+    anchor, mask = templates["anchor"], templates["mask"]
+    h, w = anchor.shape[:2]
+    if band.shape[0] < h or band.shape[1] < w:
+        return []
+    size = (round(w / 2), round(h / 2))
+    scores = np.nan_to_num(cv2.matchTemplate(half, cv2.resize(anchor, size, interpolation=cv2.INTER_AREA), cv2.TM_CCORR_NORMED,
+                                             mask=cv2.resize(mask, size, interpolation=cv2.INTER_NEAREST)),
+                           nan=0, posinf=0, neginf=0)
+    found = []
+    for _ in range(peaks):
+        _, score, _, (px, py) = cv2.minMaxLoc(scores)
+        if score < 0.88:
+            break
+        left, top = max(0, px * 2 - 3), max(0, py * 2 - 3)
+        crop = band[top:py * 2 + h + 4, left:px * 2 + w + 4]
+        if crop.shape[0] >= h and crop.shape[1] >= w:
+            fine = np.nan_to_num(cv2.matchTemplate(crop, anchor, cv2.TM_CCORR_NORMED, mask=mask), nan=0, posinf=0, neginf=0)
+            _, score, _, (x, y) = cv2.minMaxLoc(fine)
+            if score >= accept:
+                found.append({"anchor": [left + x, top + y, w, h], "scale": 1.0, "score": float(score)})
+        scores[max(0, py - size[1] // 2):py + size[1] // 2 + 1, max(0, px - size[0] // 2):px + size[0] // 2 + 1] = 0
+    return found
+
+
+def _other_sizes(frame, templates, uhd):
+    """앞 단계가 모두 못 찾았을 때만: 위쪽 띠를 그 배율로 줄여 100%와 같은 방법으로 찾는다. 상자는 화면에 그려진 크기."""
+    for scale in OTHER_SIZES:
+        strip = frame[:min(frame.shape[0], round((BAND_HEIGHT + 100) * scale))]
+        small = cv2.resize(strip, None, fx=1 / scale, fy=1 / scale, interpolation=cv2.INTER_CUBIC)
+        half = cv2.resize(small[:BAND_HEIGHT], None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA)
+        for kind in filter(None, (templates, uhd)):
+            valid = _verify(small, _half_band_candidates(small, half, kind))
+            if len(valid) == 1:
+                x, y, w, h = (round(v * scale) for v in valid[0][1])
+                return min(x, frame.shape[1] - w), min(y, frame.shape[0] - h), w, h
+    return None
+
+
 def locate_skillbar(frame, templates=None, diagnostics=None):
     trace = diagnostics if diagnostics is not None else {}
     templates = assets("skillbar") if templates is None else templates
@@ -397,6 +443,11 @@ def locate_skillbar(frame, templates=None, diagnostics=None):
         trace["uhd_candidates"] = uhd_trace.get("candidates", [])
         matches = _merge(matches, found)
     valid = _verify(frame, matches)
+    if not valid:
+        large = _other_sizes(frame, templates, uhd)
+        if large is not None:
+            trace.update(stage="other_size", result=list(large), rejection=None)
+            return large
     if len(valid) != 1:
         trace["rejection"] = "ambiguous_candidates" if len(valid) > 1 else "original_grid_not_found"
         return None

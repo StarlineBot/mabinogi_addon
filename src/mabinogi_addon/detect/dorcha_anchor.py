@@ -1,7 +1,7 @@
 """Locate the shared ornament, then validate only Dorcha's inner word."""
 
 from . import resource_anchor
-from .autofind_anchors import ACCEPT
+from .autofind_anchors import ACCEPT, other_scales
 from .dorcha_reader import read_dorcha, reference_assets, references_from_assets
 
 # 2026-10-27 사용자 문의: 장식 둘레가 밝은 배경(모래·흰 바닥·보라 이펙트)이면 장식 점수가 0.958~0.967로 0.97에 못 미쳐
@@ -17,15 +17,28 @@ def assets():
 
 
 def locate_dorcha(frame,templates=None,diagnostics=None,cancelled=None):
+    """기본 배율로 먼저, 못 찾았을 때만 나머지 인터페이스 크기로."""
     trace = diagnostics if diagnostics is not None else {}
     templates = assets() if templates is None else templates
+    box = _locate(frame,templates,trace,cancelled)
+    if box is None and trace.get("rejection") in ("anchor_not_found","unreadable_digits") and other_scales(trace):
+        other = {}
+        box = _locate(frame,templates,other,cancelled,other_scales(trace))
+        trace["other_scales"] = {key:value for key,value in other.items() if key != "anchor_searches"}
+        if box is not None:
+            trace.pop("rejection")
+            trace.update({key:other[key] for key in ("value","result","ornament","soft_ornament") if key in other})
+    return box
+
+
+def _locate(frame,templates,trace,cancelled,scales=None):
     if not resource_anchor.valid_inputs(frame,templates,trace):
         return None
     references = references_from_assets(templates)
     if references is None:
         trace["rejection"] = "missing_word_references"
         return None
-    matches = resource_anchor.ornament_candidates(frame,templates,trace,cancelled,accept=SOFT_ACCEPT)
+    matches = resource_anchor.ornament_candidates(frame,templates,trace,cancelled,accept=SOFT_ACCEPT,scales=scales)
     # 장식만으로 인정하는 기준은 그대로 0.97, 0.94~0.97은 숫자 판독까지 통과해야 함(진단에 둘 다 남김)
     trace.update(accept_score=ACCEPT,soft_accept_score=SOFT_ACCEPT)
     strong = [match for match in matches if match["score"] >= ACCEPT]

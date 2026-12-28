@@ -72,7 +72,60 @@ def references_from_assets(assets):
     return np.asarray(refs,np.float32), np.asarray(labels,np.int64)
 
 
+# ---- 키운 인터페이스(12-28) ----
+# 100%로 줄일 때 반 픽셀만 어긋나도 획이 끊겨 못 읽는다 → 조금씩 옮겨 가며 줄이고, 밝기를 0/1로 자르지 않고 비교한다.
+# 보정(73장 × 105~200% × 상자 1px 어긋남): 125% 이상 전부 맞음, 틀린 값 0. 서로 다른 값이 하나라도 나오면 못 읽음.
+_SHIFTS = (0.0, -0.5, 0.5, -1.0, 1.0)
+_SOFT_SCORE, _SOFT_MARGIN = 0.80, 0.06
+
+
+def _soft_references(references):
+    refs, labels = references
+    blurred = [cv2.GaussianBlur((ref.reshape(15, 22) > 0).astype(np.float32), (0, 0), 0.6) for ref in refs]
+    return np.stack([_normalize(image) for image in blurred]), labels
+
+
+_SOFT = None if _REFS is None else _soft_references(_REFS)
+
+
+def _read_large(region):
+    """그려진 크기 그대로의 칸(28×23의 배율) → 값 또는 None."""
+    if (_SOFT is None or not isinstance(region, np.ndarray) or region.dtype != np.uint8 or region.ndim != 3
+            or region.shape[2] != 3 or not region.size):
+        return None
+    scale = region.shape[1] / SHAPE[1]
+    if not 1.03 <= scale <= 2.1 or abs(region.shape[0] - SHAPE[0] * scale) > 1.5:
+        return None
+    refs, labels = _SOFT
+    seen = set()
+    for dy in _SHIFTS:
+        for dx in _SHIFTS:
+            move = np.float32([[scale, 0, (0.5 + dx) * scale - 0.5], [0, scale, (0.5 + dy) * scale - 0.5]])
+            small = cv2.warpAffine(region, move, SHAPE[::-1], flags=cv2.INTER_CUBIC | cv2.WARP_INVERSE_MAP,
+                                   borderMode=cv2.BORDER_REPLICATE)
+            tone = np.clip((small[4:19, 3:25].min(axis=2).astype(np.float32) - 70) / 130, 0, 1)
+            if (tone[0] > .6).any() or (tone[-1] > .6).any() or not (tone > .6).any():
+                continue
+            scores = refs @ _normalize(tone) / tone.size
+            by_value = sorted(((float(scores[labels == value].max()), value) for value in range(16)), reverse=True)
+            if by_value[0][0] >= _SOFT_SCORE and by_value[0][0] - by_value[1][0] >= _SOFT_MARGIN:
+                seen.add(by_value[0][1])
+    return seen.pop() if len(seen) == 1 else None
+
+
 def read_dorcha(region, diagnostics=None, *, references=None):
+    """가운데 숫자(0~15) 또는 None. 100% 기준으로 먼저, 안 읽히고 칸이 더 크면 키운 인터페이스로."""
+    trace = diagnostics if diagnostics is not None else {}
+    value = _read_native(region, trace, references=references)
+    if value is None and isinstance(region, np.ndarray) and region.ndim == 3:
+        value = _read_large(region)
+        if value is not None:
+            trace.pop("rejection", None)
+            trace.update(candidate=value, large=True)
+    return value
+
+
+def _read_native(region, diagnostics=None, *, references=None):
     trace = diagnostics if diagnostics is not None else {}
     references = _REFS if references is None else references
     ink = prepare(region)

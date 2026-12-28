@@ -16,7 +16,7 @@ def locate_resources(frame, templates, trace,cancelled=None):
             trace["rejection"] = "cancelled"
             return None
         model = {name.removeprefix(key+'_'):image for name,image in templates.items() if name.startswith(key+'_')}
-        detail = {}
+        detail = {"interface_scale":trace["interface_scale"]} if "interface_scale" in trace else {}
         box = detector(frame,model,detail)
         trace[key] = detail
         if detail.get("rejection") == "ambiguous_candidates":

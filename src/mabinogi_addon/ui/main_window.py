@@ -2521,6 +2521,8 @@ class MainWindow(QMainWindow):
             reference_templates=build_templates(references),
         )
         self._debuff_engine.set_warn_gone_ids(self._debuff_warn_gone_ids())
+        from ..detect import bar_scale
+        self._debuff_engine.scale_fn = bar_scale.current
         self._debuff_engine.presence_fn = self.boss_tab.presence_signal  # 사라짐 경고·쿨다운 빈틈이 같은 신호를 씀
         mode = getattr(self.debuff_tab, "effective_display_mode", lambda: "missing")()
         self._debuff_engine.set_display_mode(mode)  # 0.45.0부터 모든 사용자(기본 안 걸린 것)

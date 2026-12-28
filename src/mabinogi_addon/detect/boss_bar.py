@@ -209,8 +209,8 @@ def has_wide_bar_row(frame: np.ndarray, frac: float = 0.70) -> bool:
     return bool(best.size and int(best.max()) >= w * frac)
 
 
-def _band_candidates(band, y_off, H, min_run, min_h, max_h, diagnostics):
-    """하단 마스크(band)에서 가장자리 행(긴 가로 연속) → 채움 행 확장으로 바 후보 상자들(높이 정규화)."""
+def _band_candidates(band, y_off, H, min_run, min_h, max_h, diagnostics, raw=None):
+    """하단 마스크(band)에서 가장자리 행(긴 가로 연속) → 채움 행 확장으로 바 후보 상자들(높이 정규화). raw 목록을 주면 잰 높이 그대로도 담는다."""
     R = band.shape[0]
     best, bstart, bend = _row_longest_runs(band)
     seeds = np.flatnonzero(best >= min_run)  # 가장자리 행(긴 가로 연속) — 위→아래
@@ -240,10 +240,72 @@ def _band_candidates(band, y_off, H, min_run, min_h, max_h, diagnostics):
                 diagnostics["candidates"].append({"box": [left, y_off + int(top), w, int(h)], "rejection": "geometry_filter"})
             continue
         cands.append(normalize_box_height((left, y_off + top, w, h), H))
+        if raw is not None:
+            raw.append((left, int(y_off + top), w, int(h)))
     return cands
 
 
+_LARGE_BOTTOM_FRAC = 0.55  # 인터페이스를 키우면 바가 그만큼 위로 올라간다(1080 화면 125%에서 0.70)
+
+
+def read_large_bar(crop: np.ndarray, scale: float) -> tuple[int, str] | None:
+    """키운 인터페이스의 보스바 조각(그려진 크기 그대로)이 보스바면 (정수 %, 소수 두 자리), 아니면 None — make_validator와 같은 기준(이름 글자 + %)."""
+    from . import bar_scale, boss_hp_large
+    reading = boss_hp_large.read(crop, scale)
+    if reading is None:
+        return None
+    small = bar_scale.resize(crop, scale)
+    return reading if _has_name_text(small) and not _is_auxiliary_bar(small, _AUXILIARY_NAMES) else None
+
+
+def validate_scaled(crop: np.ndarray, validate) -> float | None:
+    """보스바 조각이 읽히는 배율 — 100%로 먼저, 안 되면 조각 크기로 정해지는 배율로. 안 읽히면 None."""
+    from . import bar_scale
+    if crop is None or crop.size == 0:
+        return None
+    scale = bar_scale.of_box(crop.shape[1], crop.shape[0])
+    if scale != 1.0:
+        return scale if read_large_bar(crop, scale) is not None else None
+    return 1.0 if validate(crop) else None
+
+
+def _locate_large(frame, diagnostics) -> tuple[int, int, int, int] | None:
+    """100%로 못 찾았을 때만: 폭이 다른 배율의 보스바인 띠를 확인한다. 상자는 화면에 그려진 크기 그대로."""
+    from . import bar_scale
+    H, W = frame.shape[:2]
+    y_off = int(H * _LARGE_BOTTOM_FRAC)
+    hsv = cv2.cvtColor(frame[y_off:], cv2.COLOR_BGR2HSV)
+    sat = (hsv[:, :, 1] > _SAT_MIN) & (hsv[:, :, 2] > _VAL_MIN)
+    raw: list[tuple[int, int, int, int]] = []
+    min_run = int(min(W, _REF_W) * _MIN_W_FRAC)
+    _band_candidates(sat, y_off, H, min_run, int(_REF_H * _MIN_H_FRAC), int(_REF_H * _MAX_H_FRAC), None, raw)
+    for x, y, w, h in sorted(raw, key=lambda b: b[1]):
+        scale = bar_scale.of_width(w)
+        if scale is None or scale == 1.0:
+            continue
+        height = round(bar_scale.BAR_H * scale)
+        top = max(0, min(round(y + h / 2 - height / 2), H - height))
+        if read_large_bar(frame[top:top + height, x:x + w], scale) is not None:
+            if diagnostics is not None:
+                diagnostics.update(rejection=None, interface_scale=scale)
+            return (int(x), int(top), int(w), int(height))
+    return None
+
+
 def locate_boss_bar(
+    frame: np.ndarray, validate=None, *, diagnostics: dict | None = None, auxiliary_names=None,
+) -> tuple[int, int, int, int] | None:
+    """보스 체력바 자리. 100% 크기로 먼저 찾고(예전 그대로), 없을 때만 키운 인터페이스로 본다(12-28)."""
+    from . import bar_scale
+    found = _locate_native(frame, validate, diagnostics=diagnostics, auxiliary_names=auxiliary_names)
+    if found is not None and validate is not None and bar_scale.of_width(found[2]) not in (None, 1.0):
+        return _locate_large(frame, diagnostics) or found  # 110%는 100% 판독으로도 가끔 읽힌다 — 상자 크기를 맞게
+    if found is not None or validate is None or frame is None or frame.size == 0 or frame.shape[0] < 40 or frame.shape[1] < 80:
+        return found
+    return _locate_large(frame, diagnostics)
+
+
+def _locate_native(
     frame: np.ndarray, validate=None, *, diagnostics: dict | None = None, auxiliary_names=None,
 ) -> tuple[int, int, int, int] | None:
     """전체 화면에서 보스 체력바 영역 (x,y,w,h)를 찾는다(없으면 None).
