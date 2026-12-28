@@ -66,7 +66,7 @@ def test_bar_only_while_hovered_inside_card(app, cfg):
         assert bar.left() - rect.left() == ct.HOVER_BAR_LEFT and rect.right() - bar.right() == ct.HOVER_BAR_RIGHT
         card.leaveEvent(None)
         assert not card.bar_visible()
-    assert ct.HOVER_BAR_TOP == {"Starline": 30, "레나": 16, "다래": 30, "이안": 22, "아리아": 18, "시엘": 20}
+    assert ct.HOVER_BAR_TOP == {"Starline": 30, "레나": 16, "다래": 30, "이안": 22, "아리아": 18, "시엘": 20, "모나": 27}
     tab.close()
 
 

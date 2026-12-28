@@ -117,6 +117,7 @@ READ_GAP = 0.6             # 앞 말풍선이 사라진 뒤 짧은 틈 — 그 �
 TALKING = ("talk", "talk_think", "talk_happy", "talk_end")
 # 제작자 '모션 보기'(기획 12-09): 한 항목 = 이 상태들 그림을 차례로(있는 것만), 반복 상태는 PREVIEW_LOOPS번
 PREVIEW_CHAIN = {"pet": ("pet_in", "pet_loop", "pet_out"), "talk": ("talk", "talk_end"), "drag": ("drag_in", "drag"),
+                 "drag2": ("drag_in2", "drag2"), "crouch2": ("crouch2", "sit_loop2"),
                  "crouch": ("crouch", "sit_loop"), "sit_doze": ("sit_drowsy", "sit_doze"),
                  "sleep": ("sleep_down", "sleep_loop", "sleep_up"), "sidesit": ("sidesit", "sidesit_loop", "sidesit_rise")}
 PREVIEW_LOOPS = 3
@@ -164,7 +165,7 @@ ANIMS.update(_talk_anims(DARE_TALK))
 SITTING = ("crouch", "sit_drowsy", "sit_doze", "sit_half", "sit_notice") + SLEEPING
 STANDING = ("stand", "walk", "hairstroke", "watch", "flame", "laugh", "chin", "rampage", "tidy", "tidy2", "think", "neck", "ahem", "stretch", "nod", "fidget", "candy", "spell", "memo", "papers", "yawn", "behind", "wave", "hum", "magic", "sneeze", "motion",
             "lookup", "bird", "cross", "cross2",
-            "whisper", "lullaby", "knit", "babywave", "handwarm", "holdsneeze", "breath", "rift", "hips", "caught", "snack")   # 서서 대기 동작(아리아 머리 쓰다듬기·이안 시계 보기)도 서 있는 것
+            "whisper", "lullaby", "knit", "babywave", "handwarm", "holdsneeze", "breath", "rift", "hips", "caught", "snack", "boo", "cheer", "mimic")   # 서서 대기 동작(아리아 머리 쓰다듬기·이안 시계 보기)도 서 있는 것
 # 그 동작 동안만 펫 창을 키우는 동작(Starline 차원 균열 — 기획 12-11 S4, 균열이 키의 약 1.7배·발 밑 55px): 평소 창 크기·클릭 자리는
 # 그대로(ui/pet_window._big_size, scripts/frame_below가 below에서 뺌)
 BIG_STATES = ("rift",)
@@ -220,6 +221,9 @@ class Profile:
     # 호감도 구간 뒤에만 섞이는 대기 동작(베르타 R20~R23 — 기획 12-11): (상태, 그 구간) — Brain.stage(그 구간 퀘스트를 깸)가 닿아야 고름
     stage_idle: tuple[tuple[str, int], ...] = ()
     edge_lean: bool = False               # 구석 두 번째 자세가 화면 끝에 등을 기대는 것(모나) — 끝에 붙어 서고 왼쪽 끝에서는 뒤집음
+    # 구석·끌기의 두 번째 그림('2' 짝)이 무작위로 섞이기 시작하는 호감도 구간(모나 ♥75 기대기·♥150 늘어짐 — 기획 12-28, 교체가 아니라 섞음)
+    alt_sit_stage: int = 0
+    alt_drag_stage: int = 0
     lying_click_up: bool = False          # 엎드려 자는 중 클릭 = 엎드려 깨기(sleep_up) — 다래 영상판(사용자 12-10), 시트판은 깨기
     scale: float = 1.0                    # 그리기 배율(사용자 11-24 B안 — 얼굴 크기 맞춤: Starline 1.15·레나 0.95). 그림 파일은 그대로
 
@@ -854,16 +858,25 @@ MONA_ANIMS = {
     "caught": (*_b("caught", range(0, 96, 2)), False),    # MO18 들킨 기지개
     "snack": (*_b("snack", range(0, 96, 2)), False),      # MO19 과자
     "joy": (*_b("joy", range(0, 96, 2)), False),          # MO20 기쁨
+    "boo": (*_b("boo", range(0, 96, 2)), False),          # MO21 우우 야유
+    "cheer": (*_b("cheer", (*range(0, 16, 2), 15, *range(18, 72, 2), 71, *range(74, 96, 2))), False),   # MO23 거꾸로 응원(♥100)
+    "mimic": (*_b("mimic", (*range(0, 72, 2), 73, *range(74, 96, 2))), False),                       # MO24 네 흉내(♥125)
+    "drag_in2": (*_b("droop", range(0, 36, 2)), False),   # MO22 바둥대다 포기(♥150) 한 번 → 늘어짐 왕복
+    "drag2": (*_b("droop", _r2(36, 94)), True),
 }
 MONA_TALK = tuple({**talk_set(f"talk_{x}_"), "end1": f"talk_{x}_end1_0", "end2": f"talk_{x}_end2_0"} for x in "abc")
 MONA_ANIMS.update(_talk_anims(MONA_TALK))
 MONA = Profile(MONA_ANIMS,
                {"surprise": "stand", "alert": "stand", "land": "stand", "pet_in": "pet_loop", "pet_out": "stand",
                 "crouch": "sit_loop", "sit_notice": "sit_loop", "rise": "stand", "talk_end": "stand", "hips": "stand",
-                "stretch": "stand", "caught": "stand", "snack": "stand", "joy": "stand"},
-               ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="hips", idle_variants=("stretch", "caught", "snack"),
-               # 말풍선 때(원본 장 / 2): 허리 손 18·팔 내리고 쳐다봄 66·손가락질 52·오물오물 48
-               idle_say={"hips": (9, "hips"), "stretch": (33, "stretch"), "caught": (26, "caught"), "snack": (24, "snack")},
+                "stretch": "stand", "caught": "stand", "snack": "stand", "joy": "stand",
+                "boo": "stand", "cheer": "stand", "mimic": "stand"},
+               ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="hips",
+               idle_variants=("stretch", "snack", "boo", "caught", "cheer", "mimic"),
+               stage_idle=(("caught", 50), ("cheer", 100), ("mimic", 125)), alt_sit_stage=75, alt_drag_stage=150,
+               # 말풍선 때(원본 장 / 2): 허리 손 18·팔 내리고 쳐다봄 66·손가락질 52·오물오물 48·엄지 콕 24·깃발 30·한쪽 눈 54
+               idle_say={"hips": (9, "hips"), "stretch": (33, "stretch"), "caught": (26, "caught"), "snack": (24, "snack"),
+                         "boo": (12, "boo"), "cheer": (15, "cheer"), "mimic": (27, "mimic")},
                idle_laps=(1, 1), walk_speed=MONA_WALK_SPEED, talk_sets=MONA_TALK, notice_holds=True,
                scale=MONA_V_SCALE, edge_lean=True)
 
@@ -965,6 +978,7 @@ class Brain:
     _edge_left: bool = False          # 이번 구석이 왼쪽 화면 끝인지
     lean_half: float = 70.0           # 기대는 그림의 발 → 화면 끝 쪽 끝(논리 px — 창이 frames.json leanRight로 채움)
     _sit_alt: bool = False            # 이번 구석은 두 번째 앉는 자세(아리아 옆으로 앉기 — anims crouch2·sit_loop2·sit_notice2·rise2)
+    _drag_alt: bool = False           # 이번 끌기는 두 번째 그림(모나 늘어짐 — anims drag_in2·drag2), 잡는 순간 정해 놓을 때까지 그대로
     _bubble_until: float = 0.0        # 지금 말풍선이 사라지는 시각(창 say가 알려 줌 — 타이핑 + 떠 있는 시간)
     _pet_during_at: float = 0.0       # 쓰다듬기 시작 대사를 띄운 시각(0 = 없음) — 그 말풍선이 다 나온 뒤 '쓰다듬는 중' 대사
     _loop_phase: float | None = None  # 그때 반복이 어디까지 왔는지(초)
@@ -1019,8 +1033,9 @@ class Brain:
             return self._talk_set[steps[-1][0]]
         frames, times, loop = self._anim(self.state)
         t = now - self._t0
-        if self.state == "drag" and "drag_in" in self.profile.anims:   # 잡히면 시작 장 한 번 → 반복(레나 영상판)
-            in_frames, in_times, _ = self.profile.anims["drag_in"]
+        drag_in = self._drag_in() if self.state == "drag" else None
+        if drag_in is not None:   # 잡히면 시작 장 한 번 → 반복(레나 영상판)
+            in_frames, in_times, _ = drag_in
             if t < sum(in_times):
                 frames, times, loop = in_frames, in_times, False
             else:
@@ -1118,7 +1133,7 @@ class Brain:
         x = self.floor.left if self._edge_left else self.floor.right
         if self.profile.edge_lean and self.state not in SIT_ALT:   # 기댈지는 출발할 때 정함(서는 자리가 달라서 — 일어나는 중이면
             # 그 자세 그대로). 끌어서 정한 구석은 끝이 아니라 기대지 않음
-            self._sit_alt = self.corner is None and self.rng.random() < 0.5
+            self._sit_alt = self.corner is None and self.stage >= self.profile.alt_sit_stage and self.rng.random() < 0.5
         self._edge = (self.floor.clamp_x(x, self.lean_half) if self.profile.edge_lean and self._sit_alt else self.floor.clamp_x(x),
                       self.floor.y)
 
@@ -1179,9 +1194,15 @@ class Brain:
         """그 상태의 그림 — 이번 구석이 두 번째 자세면 앉기·앉아 있기·알아챔·일어나기는 '2' 짝(기획 11-29 아리아 옆으로 앉기)."""
         if self._sit_alt and state in SIT_ALT and state + "2" in self.profile.anims:
             return self.profile.anims[state + "2"]
+        if self._drag_alt and state == "drag":
+            return self.profile.anims["drag2"]
         if state == "eggpet" and self.egg_pet_loop != EGG_PET_LOOP:   # 알 단계 세트마다 쓰다듬는 구간이 다름
             return (tuple(f"eggpet_{i}" for i in egg_pet_indices(*self.egg_pet_loop)), egg_pet_times(*self.egg_pet_loop), False)
         return self.profile.anims[state]
+
+    def _drag_in(self):
+        """이번 끌기의 시작 장면(한 번) — 없으면 None."""
+        return self.profile.anims.get("drag_in2" if self._drag_alt else "drag_in")
 
     def _done(self, now: float) -> bool:
         if self.state == "motion":
@@ -1371,7 +1392,8 @@ class Brain:
         for state in PREVIEW_CHAIN.get(key, (key,)):
             if state not in anims:
                 continue
-            frames, times, loop = self._anim(state)
+            # 구석·끌기는 마지막에 고른 자세와 상관없이 고른 항목 그대로('2' 짝은 따로 있는 항목)
+            frames, times, loop = anims[state] if state in (*SIT_ALT, "drag") else self._anim(state)
             seq += list(zip(frames, times)) * (PREVIEW_LOOPS if loop and sum(times) <= PREVIEW_LONG else 1)
         if not seq:
             return False
@@ -1826,11 +1848,13 @@ class Brain:
             self._dragging = True
             # 베르타(사용자 12-05): 알을 불러들이며 기다리지 않고 바로 끌기 그림 — 따로 그린 알은 drag 동안 숨고 R12 그림 속 알이 품으로.
             # 부화 뒤(알 없는 판 세트, egg.holds False) 새끼 용은 그 자리 공중에서 기다림
+            self._drag_alt = ("drag2" in self.profile.anims and self.stage >= self.profile.alt_drag_stage
+                              and self.rng.random() < 0.5)
             self._go("drag", now)
             self._grab_at = now
             # 잡힌 순간 하던 말은 끊음(창 말풍선·대사 목소리 — 사용자 11-28 '말하고 있을 때 잡으면 앞 말풍선이 안 사라짐')
             events.append(("drag_start",))
-            events.append(("say", "drag"))   # 잡을 때마다 늘 한마디(사용자 11-28 '잡을 때마다 항상 나오게')
+            events.append(("say", "drag2" if self._drag_alt else "drag"))   # 잡을 때마다 늘 한마디(사용자 11-28 '잡을 때마다 항상 나오게')
         if self._dragging:
             self._follow_grab(now)
         return events
@@ -1850,9 +1874,8 @@ class Brain:
 
     def _drag_starting(self, now: float) -> bool:
         """끌기 시작 장면(drag_in) 재생 중인지."""
-        if self.state != "drag" or "drag_in" not in self.profile.anims:
-            return False
-        return now - self._t0 < sum(self.profile.anims["drag_in"][1])
+        drag_in = self._drag_in() if self.state == "drag" else None
+        return drag_in is not None and now - self._t0 < sum(drag_in[1])
 
     def _transform(self, state: str, now: float) -> None:
         """변신 시작(fly = 사람 → 용, poof = 용 → 사람): 그때 장을 그대로 두고(held) 연기를 처음부터."""
@@ -1953,7 +1976,7 @@ class Brain:
             events.append(("say", "click_sleep"))
         elif self.state in self.profile.sitting:
             self._go("sit_notice", now)
-            events.append(("say", "click_sit"))
+            events.append(("say", "click_sit2" if self.profile.edge_lean and self._sit_alt else "click_sit"))   # 기대 있을 때 말이 따로(모나)
         elif self.state in IDLE_SIT:   # 바닥에 앉아 쉬는 중 — 일어나지 않고 말풍선만(앉아 있기는 그때 장 그대로)
             if self.state == "sidesit_loop":
                 self._go("sidesit_notice", now)

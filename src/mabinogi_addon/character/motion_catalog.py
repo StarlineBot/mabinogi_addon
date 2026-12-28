@@ -20,7 +20,8 @@ NAMES = {
     "behind": "뒷짐 까딱", "wave": "손 흔들기", "hum": "콧노래 빙글", "sidesit": "옆으로 앉아 쉬기", "cross": "다리 꼬기",
     "cross2": "다리 꼬기 2", "think": "생각 잠김", "neck": "목 풀기", "ahem": "헛기침",
     "whisper": "알에게 속삭이기", "lullaby": "자장가", "knit": "뜨개질", "babywave": "새끼 용에게 손 흔들기",
-    "hips": "허리 손", "caught": "들킨 기지개", "snack": "과자 먹기",
+    "hips": "허리 손", "caught": "들킨 기지개", "snack": "과자 먹기", "boo": "우우 야유", "cheer": "거꾸로 응원",
+    "mimic": "네 흉내", "drag2": "끌기 2", "crouch2": "구석 자세 2", "rise2": "구석 자세 2에서 일어나기",
     "handwarm": "손난로 몰래", "holdsneeze": "재채기 참기", "breath": "입김 움츠리기", "eggpet": "앉아서 알 쓰다듬기",
     "walk": "걷기", "surprise": "깜짝 놀람", "pet": "쓰다듬기", "talk": "말하기", "talk_happy": "기쁘게 말하기", "talk_think": "생각하며 말하기",
     "alert": "알림 말하기", "joy": "기뻐하기", "drag": "끌기", "fall": "떨어지기 착지",
@@ -28,18 +29,21 @@ NAMES = {
     "sleep": "엎드려 자기·깨기", "getup": "일어나기(시트)",
     "teleport": "순간이동", "babydash": "새끼 용 빠르게 날기", "fly": "용 변신", "egg_spin": "알 팽이",
 }
-BY_FOLDER = {("비요른", "watch"): "경계 살피기", ("레나", "tidy"): "옷 정돈 확인", ("모나", "surprise"): "딱콩"}
+BY_FOLDER = {("비요른", "watch"): "경계 살피기", ("레나", "tidy"): "옷 정돈 확인", ("모나", "surprise"): "딱콩", ("모나", "drag2"): "늘어져 끌리기",
+             ("모나", "crouch2"): "화면 끝에 기대기", ("모나", "rise2"): "기대다 일어나기"}
 MOTION_NAMES = {   # 호감도 모션 key → 이름
     "motion_sheep_doll": "양 인형 안기", "motion_bubbles": "비눗방울", "motion_flame_shot": "손가락 불꽃",
     "motion_hat_magic": "모자 마술", "motion_grimoire": "마법서", "motion_float_sit": "공중 앉기", "motion_tidy": "정리하기",
     "motion_tea": "차 마시기", "motion_bow": "인사", "motion_kneel": "무릎 꿇기", "motion_water": "물 주기",
     "motion_wreath": "화관 쓰기",
 }
-# 한 항목 = 이 동작들 그림이 다 있어야(첫 상태가 있으면 넣음 — 나머지는 있으면 같이 재생)
+# 한 항목 = 이 동작들 그림이 다 있어야(첫 상태나 항목 이름과 같은 상태가 있으면 넣음 — 나머지는 있으면 같이 재생.
+# 끌기는 시작 장면 drag_in이 없는 캐릭터도 있음: 모나 바둥바둥)
 REACT = (("surprise", ("surprise",)), ("pet", ("pet_in", "pet_loop", "pet_out")), ("talk", ("talk", "talk_end")),
          ("talk_happy", ("talk_happy",)), ("talk_think", ("talk_think",)), ("alert", ("alert",)), ("joy", ("joy",)),
-         ("drag", ("drag_in", "drag")), ("fall", ("fall", "land")))
+         ("drag", ("drag_in", "drag")), ("drag2", ("drag_in2", "drag2")), ("fall", ("fall", "land")))
 CORNER = (("crouch", ("crouch", "sit_loop")), ("sit_notice", ("sit_notice",)), ("rise", ("rise",)),
+          ("crouch2", ("crouch2", "sit_loop2")), ("rise2", ("rise2",)),
           ("sit_doze", ("sit_drowsy", "sit_doze")), ("wake", ("wake",)), ("sleep", ("sleep_down", "sleep_loop", "sleep_up")),
           ("getup", ("getup",)))
 
@@ -76,7 +80,7 @@ def entries(folder: str, profile, motion_list: Iterable, has: Callable[[str], bo
         out.append(("이동", "walk", label(folder, "walk")))
     for group, table in (("반응", REACT), ("구석", CORNER)):
         for key, states in table:
-            if ok(states[0]) and all(ok(s) for s in states if s in anims):
+            if (ok(states[0]) or ok(key)) and all(ok(s) for s in states if s in anims):
                 out.append((group, key, label(folder, key)))
     for m in motion_list:
         if all(has(n) for n in m.names()):

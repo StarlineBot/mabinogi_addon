@@ -39,6 +39,11 @@ def laps(start: int, end: int) -> tuple[int, ...]:
     return (*range(start, end + 1, 2), *range(start + 1, end + 1, 2))
 
 
+def swap(ids, table: dict[int, int]) -> tuple[int, ...]:
+    """흠 있는 장만 바로 옆 장으로."""
+    return tuple(table.get(i, i) for i in ids)
+
+
 CLIPS = {
     "stand": ("MO1_서있기", EVEN),
     "walk": ("MO3_걷기", laps(0, WALK_N - 1)),
@@ -57,13 +62,19 @@ CLIPS = {
     "caught": ("MO18_기지개2", EVEN),
     "snack": ("MO19_과자", EVEN),
     "joy": ("MO20_기쁨", EVEN),
+    "boo": ("MO21_야유", EVEN),
+    "droop": ("MO22_늘어짐", EVEN),                   # 끌기 두 번째 — 0~34 한 번, 36~94 왕복
+    "cheer": ("MO23_거꾸로응원", swap(EVEN, {16: 15, 72: 71})),   # 16 = 깃발 꺼내는 손이 떨어져 보임, 72 = 깃발 끝이 영상 밖
+    "mimic": ("MO24_네흉내", swap(EVEN, {72: 73})),              # 72 = 내리는 두 손이 뭉개짐
 }
+HELD = ("drag", "droop")     # 매달린 그림 — 정수리를 서 있기 높이로 내림
 FRAMES = {"MO3_걷기": WALK_N, "MO9_끌기": 85}         # 나머지는 96장
 # 반복 이음(끝 장 → 첫 장) — 이웃(2장 차) 중앙값의 JOIN_LIMIT배 안이어야 함
 LOOPS = {"stand": (94, 0), "walk": (WALK_N - 1, 0), "pet": (PET_LOOP[1] + 1, PET_LOOP[0]), "drag": (84, 0), "game": (90, 4)}
 # 동작 사이 이음(앞 장 → 뒤 장) — 두 영상 중 큰 이웃 중앙값의 JOIN_LIMIT배 안(게임하기는 거의 멈춰 있음)
 JOINS = {"crouch→game": ("crouch", 94, "game", 4), "game→rise": ("game", 4, "rise", 0), "rise→stand": ("rise", 94, "stand", 0),
-         "lean→leave": ("lean", 94, "leave", 0), "leave→stand": ("leave", 94, "stand", 0), "land→stand": ("land", 88, "stand", 0)}
+         "lean→leave": ("lean", 94, "leave", 0), "leave→stand": ("leave", 94, "stand", 0), "land→stand": ("land", 88, "stand", 0),
+         "boo→stand": ("boo", 94, "stand", 0), "cheer→stand": ("cheer", 94, "stand", 0), "mimic→stand": ("mimic", 94, "stand", 0)}
 LEAN_LOOP = (70, 94)
 # 말하기 세 벌 — 입 다문 몸(base)에 입만 합성(손·머리가 거의 안 움직이는 이웃 장끼리 골라 손과 겹치지 않음), 나머지는 장째
 TALKS = {
@@ -128,14 +139,14 @@ def build(out=None) -> dict:
                 (APP_ROOT.parent / "minigame" / "모나.png").write_bytes(cv2.imencode(".png", icon)[1].tobytes())
         if prefix == "walk":
             step = walk_step(frames)
-        down = stand_crown - round(float(np.median([crown(f) for f in frames]))) if prefix == "drag" else 0
+        down = stand_crown - round(float(np.median([crown(f) for f in frames]))) if prefix in HELD else 0
         box = union([frames[i] for i in indices])
         ax, ay = (-v for v in rel(STAND, box, K))
         for i in indices:
             name = f"{prefix}_{i}"
             made[name] = crop(frames[i], box, K)
             anchors[name] = (round(ax), round(ay + down * K))
-            if prefix in ("drag", "fall"):
+            if prefix in (*HELD, "fall"):
                 head_top[name] = round(float((crown(frames[i]) - box[1]) * K), 1)
         if prefix == "drag":
             gx, gy = rel(GRAB, (STAND[0], 0, STAND[0], STAND[1]), K)
