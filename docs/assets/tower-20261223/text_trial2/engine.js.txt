@@ -1,9 +1,21 @@
 // 탑 오르기 새 규칙(명세 17-12, 12-28). 화면과 떼어 둠: 함수마다 무슨 일이 있었는지 목록(ev)을 돌려줌
-const T={maxF:30,CAP:5,HIT:2,N:.6,S:2.4,GUARD:.15,TRAIT:.3,VUL:.3,CNT:.5,AUTO:.07,OWN:3,WOWN:1.5,WFAM:4,SLOT:5,BLEED:.2,SHOCK:.3,BRK:1.5,COLD:.3,FRZ:2,BURN:.3,WEAK:.5,BUN:3,SET:{fire:.1,bolt:.2,ice:.1},FCD:.5,SETP:.5,CMAX:.7,EV:.03,EVX:.3,DE:0,REST:0,CAMP:.5,G2:[.45,.65],G3:[.32,.46],BH:1.5,BA:1};
+const T={maxF:30,CAP:5,HIT:2,N:.6,S:2.4,GUARD:.15,TR:{lena:.3,star:.6,aria:.03,darae:1.4,zz:1,zzB:2,ian:.75,ciel:.35,berta:.3,bjorn:.1,bjornD:.05},VUL:.3,CNT:.5,AUTO:.07,OWN:3,WOWN:1.5,WFAM:4,SLOT:5,BLEED:.2,SHOCK:.3,BRK:1.5,COLD:.3,FRZ:2,BURN:.3,WEAK:.5,BUN:3,SET:{fire:.1,bolt:.2,ice:.1},FCD:.5,SETP:.5,CMAX:.7,EV:.03,EVX:.3,DE:0,REST:0,CAMP:.5,G2:[.45,.65],G3:[.32,.46],BH:1.5,BA:1};
 let rnd=Math.random; const setRnd=f=>rnd=f;
 const pick=a=>a[Math.floor(rnd()*a.length)],shuf=a=>{a=a.slice();for(let i=a.length;i>1;){const j=Math.floor(rnd()*i--);[a[i],a[j]]=[a[j],a[i]]}return a};
 const wpick=o=>{let r=rnd()*Object.values(o).reduce((a,b)=>a+b);for(const k in o)if((r-=o[k])<0)return k};
-const STN={a:'힘',i:'지능',g:'민첩',v:'체력',l:'행운'},BASE={a:1,i:4,g:2,v:2,l:1}; // 레나, 총합 10
+const STN={a:'힘',i:'지능',g:'민첩',v:'체력',l:'행운'},BASE={a:1,i:1,g:1,v:1,l:1}; // 능력치 이름 목록
+// 캐릭터(off = 전용 스킬이 준비될 때까지 고르는 화면에서 숨김): 시작 능력치(총합 10)·특성 한 줄·시작 스킬 후보. 특성 규칙은 명세 17-5에서 옮김
+const MAG=['lance','ice','spark','arrow'],PHY=['slash','smash','weak'];
+const CH={
+lena:{n:'레나',b:{a:1,i:4,g:2,v:2,l:1},st:MAG,tn:'강한 마법',t:()=>`마법 스킬 피해 +${pct(T.TR.lena)}%`},
+star:{n:'Starline',b:{a:1,i:4,g:1,v:3,l:1},st:MAG,tn:'한꺼번에',t:()=>`여럿을 치는 스킬 피해 +${pct(T.TR.star)}%`},
+aria:{n:'아리아',off:1,b:{a:1,i:3,g:2,v:2,l:2},st:MAG,tn:'보호막',t:()=>`때리면 HP의 ${pct(T.TR.aria)}%만큼 보호막(쌓이지 않고 새로 참)`},
+darae:{n:'다래',off:1,b:{a:1,i:3,g:2,v:3,l:1},st:MAG,tn:'졸음',t:()=>`적이 모두 잠든 채 시작(두 차례). 때리면 깨지만 그 공격은 ${T.TR.darae}배. 보스는 졸기만 해서 세 차례 동안 공격이 3분의 1`},
+ian:{n:'이안',b:{a:4,i:1,g:2,v:2,l:1},st:PHY,tn:'간파',t:()=>`적의 다음 행동이 늘 보임. 강한 공격을 막으면 다음 공격 +${pct(T.TR.ian)}% (남들은 +50%)`},
+ciel:{n:'시엘',b:{a:4,i:1,g:2,v:2,l:1},st:PHY,tn:'연속',t:()=>`같은 적을 이어서 칠 때마다 피해 +${pct(T.TR.ciel)}% (세 번까지). 다른 적을 치면 처음부터`},
+berta:{n:'베르타',off:1,b:{a:4,i:1,g:1,v:3,l:1},st:['slash','smash','lance','weak'],tn:'번갈아',t:()=>`물리 다음에 마법, 마법 다음에 물리 스킬을 쓰면 피해 +${pct(T.TR.berta)}% (층의 첫 스킬도)`},
+bjorn:{n:'비요른',b:{a:3,i:1,g:1,v:4,l:1},st:PHY,tn:'분노',t:()=>`맞을 때마다 분노 1(최대 4). 분노 하나마다 피해 +${pct(T.TR.bjorn)}%, 받는 피해 -${pct(T.TR.bjornD)}%. 층마다 새로`}};
+const who=R=>CH[R.c]?R.c:'lena',atS=R=>{const b=CH[who(R)].b;return b.a>b.i?'a':'i'};
 // 단계: 1·2·3레벨, 4 = 금 간 3레벨, 5 = ★
 const LV=['','1레벨','2레벨','3레벨','3레벨(금)','★'],LM=[0,1,1.2,1.4,1.48,1.6];
 // 갈래: 같은 갈래끼리 모으면 이득이 나는 규칙 하나씩
@@ -45,7 +57,7 @@ meteor:{n:'운석',s:'m',c:4,m:3.6,t:'one',lock:300},
 chant:{n:'영창',s:'m',k:'s',c:1,v:[0,100,125,150,160,160],t:'me',d:'다음 마법 공격 +{v}%',star:'다음 마법 두 번에'},
 ward:{n:'마력 방벽',s:'m',k:'s',c:2,v:[0,40,45,50,52,52],t:'me',d:'3차례 동안 받는 피해 {v}% 줄임',star:'다섯 차례 동안'},
 // 물리
-slash:{n:'베기',s:'p',f:'cut',c:2,m:1.8,t:'one'},
+slash:{n:'베기',s:'p',f:'cut',c:2,m:2,t:'one'},
 wound:{n:'깊은 상처',s:'p',f:'cut',c:2,m:1,t:'one',bl:3,d:'출혈 3'},
 cut2:{n:'상처 베기',s:'p',f:'cut',c:2,m:1.2,t:'one',bb:2.5,d:'출혈 중인 적이면 {b}배로'},
 sweep:{n:'휩쓸기',s:'p',f:'cut',c:3,m:1.4,t:'all'},
@@ -59,7 +71,7 @@ head:{n:'박치기',s:'p',f:'blow',c:1,m:1.9,t:'one',hpc:.05,d:'대신 HP를 5% 
 slam:{n:'내려찍기',s:'p',f:'blow',c:4,m:3.7,t:'one',lock:200},
 quake:{n:'지진',s:'p',f:'blow',c:4,m:1.8,t:'all',lock:300},
 thorn:{n:'되갚기',s:'p',k:'s',f:'blow',c:1,v:[0,2,2.5,3,3.2,3.2],t:'me',d:'이번 차례 피해를 절반만 받고, 받은 피해의 {v}배를 돌려줌. 방어로 침',star:'두 차례 동안'},
-weak:{n:'약점 찌르기',s:'p',c:2,m:1.5,t:'one',vul:3,d:'그 적이 3차례 동안 받는 피해 +30%'},
+weak:{n:'약점 찌르기',s:'p',c:2,m:1.7,t:'one',vul:3,d:'그 적이 3차례 동안 받는 피해 +30%'},
 finish:{n:'마무리 일격',s:'p',c:2,m:1.5,t:'one',low:2,d:'HP가 30% 아래면 두 배'},
 raid:{n:'기습',s:'p',c:2,m:1.5,t:'one',first:2,d:'첫 차례에 쓰면 두 배'},
 vital:{n:'급소 노리기',s:'p',c:2,m:1.5,t:'one',cr:.3,lock:100,d:'치명타 확률 +30%'},
@@ -77,11 +89,10 @@ slime:{act:{n:65,b:20,r:15}},ghost:{hide:1,act:{n:65,b:20,r:15}},shroom:{psn:1,a
 const BOSS={pumpkin:'먹보 호박',king:'대왕 버섯',bear:'눈덩이 곰'},BM={pumpkin:[.8,.8],king:[.9,.9],bear:[1,1]};
 const MULT={n:T.N,b:T.S,r:0,c:0,eat:0,call:0,p:.35,B:3};
 const cap=(x,m)=>Math.min(x,m);
-function stat(R){const s={};for(const k in BASE)s[k]=BASE[k]+(R.com[k]||0)+(R.st[k]||0);
+function stat(R){const s={};for(const k in BASE)s[k]=CH[who(R)].b[k]+(R.com[k]||0)+(R.st[k]||0);
  return{...s,sum:s.a+s.i+s.g+s.v+s.l,HP:100+20*s.v,P:12+3*s.a,M:12+3*s.i,dg:cap(T.EV*s.g,T.EVX),cr:cap(.03*s.l,.3),lucky:cap(.02*s.l,.2),brk:cap(.04+.01*s.l,.12)}}
 const limit=f=>{const b=10+10*Math.floor((f-1)/10),p=(f-1)%10+1;return p<5?b:p<10?b+5:b+10}; // 층마다 능력치 총합 한도
-const START=['lance','ice','spark','arrow']; // 시작할 때 고르는 기본 스킬(계열마다 하나 + 계열 없음)
-function newRun(meta={}){const R={v:3,f:0,st:{},com:{...meta.com},open:[...(meta.open||[])],both:meta.str?0:1,sk:[{k:meta.start||'lance',g:1}],auto:0,boss:[],rooms:{},revive:0,next:{},pts:0,ph:'room',q:[]};R.hp=stat(R).HP;roll(R,1);return R}
+function newRun(meta={}){const c=CH[meta.c]?meta.c:'lena',R={v:3,c,f:0,st:{},com:{...meta.com},open:[...(meta.open||[])],both:meta.str?0:1,sk:[{k:meta.start||CH[c].st[0],g:1}],auto:0,boss:[],rooms:{},revive:0,next:{},pts:0,ph:'room',q:[]};R.hp=stat(R).HP;roll(R,1);return R}
 function roll(R,a){for(let f=a;f<a+10;f++){const w={fight:62,camp:16,meet:22},b=R.rooms[f-1];if(b=='camp'||b=='meet')delete w[b];R.rooms[f]=f==1?'fight':f%10==5?'mid':f%10==0?'boss':wpick(w)}
  if(!Object.keys(R.rooms).some(f=>f>=a&&f<a+10&&R.rooms[f]=='camp'))R.rooms[a+8]='camp'}
 function enter(R){R.f++;if(!R.rooms[R.f])roll(R,R.f);let r=R.rooms[R.f];if(R.next.strong&&['fight','camp','meet'].includes(r)){r=R.rooms[R.f]='strong';R.reward=1;R.next.strong=0}return r}
@@ -93,15 +104,15 @@ function battle(R,kind){const f=R.f,L=limit(f);let e=[];const ks=f<3?['slime']:f
   if(b=='pumpkin'){const s=()=>({...mk('mini',4),hp:Math.round(B.mx*.09),mx:Math.round(B.mx*.09),at:B.at*.25,s:null,dg:0});e=[s(),B,s(),s()]}else e=[B]}
  else if(kind=='mid'||kind=='strong')e=[mk(pick(ks.filter(k=>k!='bat')),L+(kind=='strong'?3:0),[1,1],{big:1})];
  else{const n=f==1?1:+wpick(f<5?{1:60,2:40}:{1:40,2:35,3:25}),[sh,bs]=n==1?[1,1]:n==2?T.G2:T.G3;for(let i=0;i<n;i++)e.push(mk(pick(ks),Math.max(4,Math.round(L*sh)),[bs,bs]))}
- e.forEach((m,i)=>m.id=i);const B={kind,L,e,t:0,en:T.CAP,mx:T.CAP,guard:0,bonus:0,chant:0,cn:0,focus:0,fn:0,ward:0,wv:0,th:0,tv:0,ff:0,gd:0,hot:0,hv:0,fa:0,whet:0,wb:1,fld:0,fb:1,dr:0,ex:0,ng:0,ne:0,me:0,used:{},nid:e.length,over:0,blind:R.next.blind};R.next.blind=0;R.B=B;plan(R);
+ e.forEach((m,i)=>m.id=i);const B={kind,L,e,t:0,en:T.CAP,mx:T.CAP,guard:0,bonus:0,chant:0,cn:0,focus:0,fn:0,ward:0,wv:0,th:0,tv:0,ff:0,gd:0,hot:0,hv:0,fa:0,whet:0,wb:1,fld:0,fb:1,dr:0,ex:0,ng:0,ne:0,me:0,sl:0,rg:0,ct:null,cc:0,ls:'x',used:{},nid:e.length,over:0,blind:R.next.blind};R.next.blind=0;if(who(R)=='darae')for(const m of e)m.zz=m.boss?T.TR.zzB:T.TR.zz;R.B=B;plan(R);
  if(R.next.help){const x=B.e[0];x.hp-=Math.round(x.mx*.25);R.next.help=0}return B}
 function plan(R){const B=R.B;for(const m of B.e){const d=MOB[m.k];let p;
  if(m.k=='golem')p=m.ch?'b':'c';else if(m.k=='mini'||m.k=='baby')p='n';
  else if(m.k=='pumpkin')p=B.t>0&&B.e.some(x=>x.k=='mini')?'eat':wpick({n:65,b:22,r:13});
  else if(m.k=='king')p=B.t%3==0&&B.e.length<3?'call':wpick({n:67,b:23,r:10});
  else if(m.k=='bear')p=m.ch>=2?'B':'p';else p=wpick(d.act);
- m.p=p;m.see=!B.blind&&!d?.hide&&(!!m.boss||m.ch>0||m.k=='golem'||rnd()<.7);m.dead=hurtOf(R,m)>=R.hp}}
-function hurtOf(R,m,g){const B=R.B;if(m.iz&&!m.boss)return 0;return Math.round(m.at*(m.iz?.3:1-T.COLD*(m.fr||0))*(1+B.ex)*(B.dr||1)*(MULT[m.p]||0)*(m.wk||1)*(B.ward?1-B.wv:1)*(B.th?.5:1)*(g?T.GUARD:1))}
+ m.p=p;m.see=who(R)=='ian'||!B.blind&&!d?.hide&&(!!m.boss||m.ch>0||m.k=='golem'||rnd()<.7);m.dead=hurtOf(R,m)>=R.hp+(B.sl||0)}}
+function hurtOf(R,m,g){const B=R.B;if((m.iz||m.zz)&&!m.boss)return 0;return Math.round(m.at*(m.zz?1/3:1)*(1-T.TR.bjornD*(B.rg||0))*(m.iz?.3:1-T.COLD*(m.fr||0))*(1+B.ex)*(B.dr||1)*(MULT[m.p]||0)*(m.wk||1)*(B.ward?1-B.wv:1)*(B.th?.5:1)*(g?T.GUARD:1))}
 const uses=g=>g==5?2:1;
 // 모음: 3개부터 모은 하나마다 — 화염 치명타 확률(치명타 피해도 2.5배), 번개 피해, 얼음 얼릴 확률과 언 적이 받는 피해. 물리(임시)는 3개 피해 +50%, 4개 기력 1칸 덜
 const cost=(R,k)=>{const q=SK[k],B=R.B;if(!q)return 0;const c=q.c>1&&q.s=='p'&&q.f&&famN(R,q.f)>=4?q.c-1:q.c;if(!B)return c;if(q.f=='fire'&&q.m&&B.ff)return 0;return q.f=='blow'&&B.gd?Math.max(0,c-2):c};
@@ -110,11 +121,13 @@ const setD=(R,f)=>f=='bolt'?setB(R,f):(f=='cut'||f=='blow')&&famN(R,f)>=3?T.SETP
 function can(R,k,g){const B=R.B;if(k=='guard')return B.ng==1?'이번 차례에는 방어할 수 없어요':'';if(!SK[k])return'';if(SK[k].once&&(B.used[k]||0)>=uses(g))return'이번 층에서 이미 썼어요';if(cost(R,k)>B.en)return'기력이 모자라요';if((k=='med'||k=='charge')&&B.en>=B.mx)return'기력이 가득해요';
  if((k=='focus'&&B.fn)||(k=='chant'&&B.cn)||((k=='ward'||k=='frost')&&B.ward)||(k=='thorn'&&B.th)||(k=='heart'&&B.hot)||(k=='whet'&&B.whet)||(k=='field'&&B.fld))return'이미 걸려 있어요';return''}
 // 피해 = 공격력 × 배율 × (1 + 보너스 합) × 치명타
-const atkOf=(R,k)=>{const s=stat(R),q=SK[k];return!q||R.both&&q.s=='p'?Math.max(s.M,s.P):q.s=='m'?s.M:s.P};
+const atkOf=(R,k)=>{const s=stat(R),q=SK[k];return!q||R.both?Math.max(s.M,s.P):q.s=='m'?s.M:s.P};
 const famN=(R,f)=>R.sk.filter(x=>SK[x.k].f==f).length;
 const critOf=(R,k,m)=>R.B.fn>0?1:Math.min(T.CMAX,stat(R).cr+(SK[k]?.cr||0)+(R.B.hot?R.B.hv:0)+(SK[k]?.f=='fire'?setB(R,'fire')+(m?.bu?T.BURN:0):0));
-function dmg(R,k,g,m,cr){const B=R.B,q=SK[k],mag=q?.s=='m';const bon=B.bonus+(m.vt?T.VUL:0)+(mag?T.TRAIT+(B.cn?B.chant:0):0);
- return atkOf(R,k)*(q?mul(k,g)+(q.per?q.per*LM[g]*(m.bl||0):0)+(q.ps?q.ps*LM[g]*(m.sh||0):0):1)*(1+bon)*(1+setD(R,q?.f))*(q?.bx&&m.bu?q.bx:1)*(q?.bb&&m.bl?q.bb:1)*(q?.f=='blow'&&m.bw?1+T.WEAK:1)*(q?.low&&m.hp<m.mx*.3?q.low:1)*(q?.first&&!B.t?q.first:1)*(m.iz&&brks(q)?q.br||T.BRK:1)*(m.iz?1+setB(R,'ice'):1)*(cr?(B.fn?B.focus:2)+(q?.f=='fire'&&setB(R,'fire')?T.FCD:0):1)}
+const multi=q=>!!q&&(q.t!='one'||!!q.side)&&!!q.m;
+const trait=(R,q,m)=>{const B=R.B,c=who(R),X=T.TR;return c=='lena'?(q?.s=='m'?X.lena:0):c=='star'?(multi(q)?X.star:0):c=='ciel'?(B.ct===m.id&&!multi(q)?X.ciel*B.cc:0):c=='berta'?(q?.m&&B.ls&&B.ls!=q.s?X.berta:0):c=='bjorn'?X.bjorn*(B.rg||0):0};
+function dmg(R,k,g,m,cr){const B=R.B,q=SK[k],mag=q?.s=='m';const bon=B.bonus+(m.vt?T.VUL:0)+(mag&&B.cn?B.chant:0)+trait(R,q,m);
+ return atkOf(R,k)*(q?mul(k,g)+(q.per?q.per*LM[g]*(m.bl||0):0)+(q.ps?q.ps*LM[g]*(m.sh||0):0):1)*(1+bon)*(1+setD(R,q?.f))*(q?.bx&&m.bu?q.bx:1)*(q?.bb&&m.bl?q.bb:1)*(q?.f=='blow'&&m.bw?1+T.WEAK:1)*(m.zz&&!m.boss?T.TR.darae:1)*(q?.low&&m.hp<m.mx*.3?q.low:1)*(q?.first&&!B.t?q.first:1)*(m.iz&&brks(q)?q.br||T.BRK:1)*(m.iz?1+setB(R,'ice'):1)*(cr?(B.fn?B.focus:2)+(q?.f=='fire'&&setB(R,'fire')?T.FCD:0):1)}
 const hits=(R,k,i)=>{const e=R.B.e,q=SK[k],t=q?.t||'one';return q?.two?[i,i]:q?.side?[i,...e.map((_,j)=>j).filter(j=>j!=i)]:t=='all'||t=='rand'?e.map((_,j)=>j):t=='bounce'?(e.length<2?[0]:[0,1,2].map(j=>j%e.length)):t=='one'?[i]:e.slice(0,t=='two'?2:3).map((_,j)=>j)};
 const brks=q=>!!q&&!!(q.br||q.f=='blow'&&q.m);
 const chill=(R,m,n,ev)=>{if(m.iz)return;m.fr=(m.fr||0)+n;if(m.fr>=2){m.fr=0;m.iz=T.FRZ+(m.boss?1:0);ev.push({e:'stun',id:m.id,boss:m.boss})}else ev.push({e:'fr',id:m.id,n:m.fr})};
@@ -125,10 +138,12 @@ function act(R,k,i=0){const B=R.B,ev=[],s=stat(R),g=R.sk.find(x=>x.k==k)?.g||0,q
  else if(k=='grit'){B.mx+=val;B.en+=val;ev.push({e:'cap',n:val})}else if(k=='med'||k=='charge'){const n=Math.min(B.mx-B.en,val);B.en+=n;ev.push({e:'en',n});if(q.dr)B.dr=q.dr[g]}else if(k=='thorn'){B.th=uses(g);B.tv=val;B.gn=1}else if(k=='whet'){B.whet=val+1;B.wb=uses(g)}else if(k=='field'){B.fld=val;B.fb=uses(g)}
  else if(k=='shout')for(const m of B.e){m.wk=Math.min(m.wk||1,1-val/100);m.wn=uses(g);ev.push({e:'wk',id:m.id})}
  else if(k=='ward'||k=='frost'){B.ward=g==5?5:3;B.wv=val/100;B.fa=k=='frost'}else if(k=='aid')heal(R,s,ev,s.HP*val/100);
- else{let crit=0;const list=q?.t=='rand'?Array(q.n4).fill(-1):q?.t=='bounce'?[0,-2,-2]:hits(R,k,i);let last=null;list.forEach((j,z)=>{const live=B.e.filter(m=>m.hp>0),m=j==-2?[...B.e.slice(B.e.indexOf(last)+1),...B.e].find(x=>x.hp>0&&x!=last):j<0?live[Math.floor(rnd()*live.length)]:B.e[j];last=m||last;if(!m||m.hp<=0)return;if(!q?.sure&&!m.iz&&rnd()<m.dg){ev.push({e:'miss',id:m.id});return}
-   const cr=rnd()<critOf(R,k,m),w=(q?.lo?q.lo+rnd()*(q.hi-q.lo):1)*(q?.side&&z?q.side:1),d=Math.round(dmg(R,k,g,m,cr)*w),sd=q?.grow?Math.round(dmg(R,k,g,m,0)*q.grow):0;crit=crit||cr;const ib=m.iz&&brks(q);m.hp-=d;ev.push({e:'dmg',id:m.id,n:d,cr,k,hp:m.hp});if(q?.f=='blow')m.bw=0;if(q?.bw&&m.hp>0){m.bw=1;ev.push({e:'bw',id:m.id})}if(ib){m.iz=0;ev.push({e:'break',id:m.id});const x=Math.round(d/2);for(const o of B.e)if(o!=m&&o.hp>0){o.hp-=x;ev.push({e:'dmg',id:o.id,n:x,k:'shard',hp:o.hp})}}
+ else{let crit=0;const list=q?.t=='rand'?Array(q.n4).fill(-1):q?.t=='bounce'?[0,-2,-2]:hits(R,k,i);let last=null;list.forEach((j,z)=>{const live=B.e.filter(m=>m.hp>0),m=j==-2?[...B.e.slice(B.e.indexOf(last)+1),...B.e].find(x=>x.hp>0&&x!=last):j<0?live[Math.floor(rnd()*live.length)]:B.e[j];last=m||last;if(!m||m.hp<=0)return;if(!q?.sure&&!m.iz&&!m.zz&&rnd()<m.dg){ev.push({e:'miss',id:m.id});return}
+   const cr=rnd()<critOf(R,k,m),w=(q?.lo?q.lo+rnd()*(q.hi-q.lo):1)*(q?.side&&z?q.side:1),d=Math.round(dmg(R,k,g,m,cr)*w),sd=q?.grow?Math.round(dmg(R,k,g,m,0)*q.grow):0;crit=crit||cr;if(m.zz&&!m.boss){m.zz=0;ev.push({e:'wake',id:m.id})}const ib=m.iz&&brks(q);m.hp-=d;ev.push({e:'dmg',id:m.id,n:d,cr,k,hp:m.hp});if(q?.f=='blow')m.bw=0;if(q?.bw&&m.hp>0){m.bw=1;ev.push({e:'bw',id:m.id})}if(ib){m.iz=0;ev.push({e:'break',id:m.id});const x=Math.round(d/2);for(const o of B.e)if(o!=m&&o.hp>0){o.hp-=x;ev.push({e:'dmg',id:o.id,n:x,k:'shard',hp:o.hp})}}
    if(sd){m.sd=(m.st?m.sd:0)+sd;m.st=3;ev.push({e:'sow',id:m.id})}if(q?.ps)m.sh=0;else if(q?.f=='bolt'&&m.hp>0){if(m.sh){const x=Math.round(atkOf(R,k)*T.SHOCK*m.sh*(1+setD(R,'bolt')));m.hp-=x;ev.push({e:'dmg',id:m.id,n:x,k:'shock',hp:m.hp})}if((m.sh||0)<3&&m.hp>0){m.sh=(m.sh||0)+1;ev.push({e:'sh',id:m.id,n:m.sh})}}if(m.hp<=0)return;if(q?.bu&&(q.bu==1||rnd()<q.bu)){if(!m.bu)ev.push({e:'burn',id:m.id});m.bu=T.BUN+1}const bl=(q?.bl||0)+(B.whet?B.wb:0);if(bl){m.bl=Math.min(5,(m.bl||0)+bl);m.bd=atkOf(R,'slash')*T.BLEED*(1+setD(R,'cut'));ev.push({e:'bl',id:m.id,n:m.bl})}
    if(q?.f=='ice'&&!m.iz&&!m.fr&&rnd()<setB(R,'ice'))chill(R,m,2,ev);else if(q?.fr)chill(R,m,q.fr,ev);if(q?.wk){m.wk=Math.min(m.wk||1,q.wk);m.wn=Math.max(1,m.wn||0);ev.push({e:'wk',id:m.id})}if(q?.vul){m.vt=q.vul+1;ev.push({e:'vul',id:m.id})}});
+  const w0=who(R);if(w0=='ciel'){if(multi(q)){B.ct=null;B.cc=0}else{const id=last?.id;B.cc=B.ct===id?Math.min(3,B.cc+1):1;B.ct=id}}if(q?.m)B.ls=q.s;
+  if(w0=='aria'){const n=Math.round(s.HP*T.TR.aria)-B.sl;if(n>0){B.sl+=n;ev.push({e:'sl',n,all:B.sl})}}
   if(k=='hit'){const n=B.ne==1?0:Math.min(B.mx-B.en,T.HIT);B.en+=n;if(n)ev.push({e:'en',n})}B.bonus=0;if(B.fn)B.fn--;if(q?.s=='m'&&B.cn)B.cn--;if(q?.f=='fire'&&crit){B.ff=1;ev.push({e:'ff'})}}
  if(q?.ne)B.ne=2;bury(R,ev);return ev}
 function heal(R,s,ev,n){n=Math.round(Math.min(s.HP-R.hp,n));if(n>0){R.hp+=n;ev.push({e:'heal',n})}}
@@ -138,16 +153,16 @@ function bury(R,ev){const B=R.B,dead=B.e.filter(m=>m.hp<=0);for(const m of dead)
 function foes(R){const B=R.B,ev=[],s=stat(R);let bigHit=0;
  for(const m of B.e)if(m.bl){const d=Math.max(1,Math.round(m.bl*m.bd*(m.vt?1+T.VUL:1)));m.hp-=d;ev.push({e:'dmg',id:m.id,n:d,k:'bleed',hp:m.hp})}for(const m of B.e)if(m.st&&!--m.st){const d=m.sd;m.sd=0;m.hp-=d;ev.push({e:'dmg',id:m.id,n:d,k:'bloom',hp:m.hp})}bury(R,ev);if(B.over)return ev;
  if(B.fld){B.fld--;let c=0;for(const m of B.e)if((m.sh||0)<3){m.sh=Math.min(3,(m.sh||0)+B.fb);c=1}if(c)ev.push({e:'fld'})}
- for(const m of[...B.e]){if(!B.e.includes(m))continue;const p=m.p;if(m.iz){m.iz--;if(!m.boss){ev.push({e:'skip',id:m.id});if(!m.iz)ev.push({e:'thaw',id:m.id});continue}}if(p=='r'){ev.push({e:'rest',id:m.id});continue}if(p=='c'){m.ch=1;ev.push({e:'charge',id:m.id});continue}
+ for(const m of[...B.e]){if(!B.e.includes(m))continue;const p=m.p;if(m.iz){m.iz--;if(!m.boss){ev.push({e:'skip',id:m.id});if(!m.iz)ev.push({e:'thaw',id:m.id});continue}}if(m.zz){m.zz--;if(!m.boss){ev.push({e:'zz',id:m.id});continue}}if(p=='r'){ev.push({e:'rest',id:m.id});continue}if(p=='c'){m.ch=1;ev.push({e:'charge',id:m.id});continue}
   if(p=='eat'){const x=B.e.find(x=>x.k=='mini');if(x){B.e=B.e.filter(y=>y!=x);const h=Math.round(m.mx*.1);m.hp+=h;m.mx=Math.max(m.mx,m.hp);m.at*=1.15;ev.push({e:'eat',id:m.id,x:x.id,n:h})}continue}
   if(p=='call'){const h=Math.round(m.mx*.12),b={...mk('baby',4),hp:h,mx:h,at:m.at*.3,s:null,dg:0,id:B.nid++};B.e.push(b);ev.push({e:'call',id:m.id,x:b.id});continue}
   if(m.k=='bear')m.ch=p=='B'?0:m.ch+1;if(m.k=='golem')m.ch=0;const strong=p=='b'||p=='B',raw=hurtOf(R,m,B.guard);if(B.guard&&strong)bigHit=1;if(m.wk&&!(--m.wn>0))m.wk=0;
   if(rnd()<s.dg){ev.push({e:'dodge',id:m.id,strong});if(T.DE&&B.en<B.mx){const n=Math.min(T.DE,B.mx-B.en);B.en+=n;ev.push({e:'en',n})}continue}let d=Math.max(1,raw),lucky=0;if(d>1&&rnd()<s.lucky){d=1;lucky=1}
-  R.hp-=d;ev.push({e:'hurt',id:m.id,n:d,strong,g:B.guard,lucky,hp:R.hp});if(B.ward&&B.fa)chill(R,m,1,ev);if(B.th&&R.hp>0){const n=Math.round(d*B.tv);m.hp-=n;ev.push({e:'dmg',id:m.id,n,k:'thorn',hp:m.hp})}if(MOB[m.k]?.psn&&!B.guard&&!lucky){B.me=3;B.mv=Math.max(1,Math.round(m.at*.12));ev.push({e:'mepsn'})}
+  const sb=Math.min(B.sl,d);B.sl-=sb;R.hp-=d-sb;if(who(R)=='bjorn'&&B.rg<4){B.rg++;ev.push({e:'rg',n:B.rg})}ev.push({e:'hurt',id:m.id,n:d,sb,strong,g:B.guard,lucky,hp:R.hp});if(B.ward&&B.fa)chill(R,m,1,ev);if(B.th&&R.hp>0){const n=Math.round(d*B.tv);m.hp-=n;ev.push({e:'dmg',id:m.id,n,k:'thorn',hp:m.hp})}if(MOB[m.k]?.psn&&!B.guard&&!lucky){B.me=3;B.mv=Math.max(1,Math.round(m.at*.12));ev.push({e:'mepsn'})}
   if(R.hp<=0)if(revive(R,s,ev))continue;else return ev}
  bury(R,ev);if(B.over)return ev;
  if(B.me){B.me--;R.hp-=B.mv;ev.push({e:'hurt',n:B.mv,psn:1,hp:R.hp});if(R.hp<=0&&!revive(R,s,ev))return ev}
- if(B.ward)B.ward--;if(B.th)B.th--;for(const m of B.e){if(m.vt)m.vt--;if(m.bu)m.bu--}if(B.guard&&bigHit){B.bonus=T.CNT;ev.push({e:'counter'})}
+ if(B.ward)B.ward--;if(B.th)B.th--;for(const m of B.e){if(m.vt)m.vt--;if(m.bu)m.bu--}if(B.guard&&bigHit){B.bonus=who(R)=='ian'?T.TR.ian:T.CNT;ev.push({e:'counter'})}
  if(R.auto&&B.en<B.mx){B.en++;ev.push({e:'en',n:1,auto:1})}B.guard=0;B.gd=B.gn?1:0;B.gn=0;B.dr=0;B.ex=0;if(B.hot)B.hot--;if(B.whet)B.whet--;if(B.ng)B.ng--;if(B.ne)B.ne--;B.t++;plan(R);return ev}
 function revive(R,s,ev){if(!R.revive){R.B.over=2;R.hp=0;ev.push({e:'down'});return 0}R.revive=0;R.hp=Math.round(s.HP*.4);ev.push({e:'revive'});return 1}
 // 보상. 한계돌파는 선택지를 만들 때 미리 정해 저장(brk), 고른 뒤에 보여 줌
@@ -160,9 +175,9 @@ function skills(R,min=0){const first=R.sk.length==1&&R.sk[0].g==1&&!min;const lv
  for(const s of'pm')while(out.filter(k=>SK[k].s==s).length<2&&left(s).length)put(first?pick(left(s)):draw(R,left(s)));out.sort((a,b)=>'pm'.indexOf(SK[a].s)-'pm'.indexOf(SK[b].s));
  const o=out.map(k=>{const was=lv(k)||undefined;return{k,was,g:Math.max(min,up(was,0)),gb:Math.max(min,up(was,1),min==3?5:0)}});if(!R.auto&&!min&&rnd()<T.AUTO){const i=o.findIndex(c=>!c.was);if(i>=0)o[i]={k:'auto'}}return{t:'skill',o,min,brk:brk(R)}}
 function take(R,c,b,drop){if(c.k=='auto'){R.auto=1;return}const g=b?c.gb:c.g,h=R.sk.find(x=>x.k==c.k);if(h)h.g=g;else if(drop!=null)R.sk[drop]={k:c.k,g};else R.sk.push({k:c.k,g});return g}
-function bundles(R,p=5){const o=[],seen={};const ks=Object.keys(BASE).filter(k=>!(R.both&&k=='a'));while(o.length<3){const[x,y]=shuf(ks),k=rnd()<.5?4:3,b={[x]:k,[y]:p-k},q=x+k+y;if(!seen[q]){seen[q]=1;o.push(b)}}return{t:'stat',o,brk:brk(R)}}
+function bundles(R,p=5){const o=[],seen={};const ks=Object.keys(BASE).filter(k=>!(R.both&&k==(atS(R)=='a'?'i':'a')));while(o.length<3){const[x,y]=shuf(ks),k=rnd()<.5?4:3,b={[x]:k,[y]:p-k},q=x+k+y;if(!seen[q]){seen[q]=1;o.push(b)}}return{t:'stat',o,brk:brk(R)}}
 const main=b=>Object.keys(b).reduce((x,y)=>b[y]>b[x]?y:x);
 function addStat(R,b){const o=stat(R).HP;for(const k in b)R.st[k]=(R.st[k]||0)+b[k];R.hp+=stat(R).HP-o}
 const rewardsOf=(R,f)=>{const q=[];if(f%5==0)q.push(bundles(R));if([1,3,6,8,0].includes(f%10))q.push(skills(R));return q};
 const PRICE=n=>Math.round(1000*1.5**n);
-if(typeof module!='undefined')module.exports={T,START,SK,FAM,brks,critOf,famN,setD,setB,LV,MOB,BOSS,STN,BASE,stat,limit,newRun,enter,battle,act,foes,can,cost,dmg,hits,hurtOf,skills,take,bundles,main,addStat,rewardsOf,gain,setRnd,pick,PRICE,pool};
+if(typeof module!='undefined')module.exports={T,CH,who,atS,SK,FAM,brks,critOf,famN,setD,setB,LV,MOB,BOSS,STN,BASE,stat,limit,newRun,enter,battle,act,foes,can,cost,dmg,hits,hurtOf,skills,take,bundles,main,addStat,rewardsOf,gain,setRnd,pick,PRICE,pool};
