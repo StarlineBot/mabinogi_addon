@@ -1,0 +1,12 @@
+# 치명타를 행운 1마다 3%(최대 30%)로 낮추면 행운의 값. 11에서 3점을 어디에(총합 14) 대 총합 15 적. 식은 luck_check와 같음
+import pathlib,random,statistics as st
+s=pathlib.Path(__file__).with_name('luck_check.py.txt').read_text().split("N=20000")[0]
+s=s.replace("(1.5 if random.random()<.1*l else 1)","(CD if random.random()<min(CM,CR*l) else 1)"); assert "CD if" in s
+exec(s); random.seed(31); N=16000
+P={'공격':(1,7,3,2,1),'체력':(1,4,6,2,1),'민첩':(1,4,3,5,1),'행운':(1,4,3,2,4)}
+for CR,CM,CD,w in ((.10,.5,1.5,.02),(.03,.3,1.5,.02),(.03,.3,2,.02),(.03,.3,2,.03),(.03,.3,2.5,.02)):
+    o=[]
+    for k,p in P.items():
+        r=[fight2(p,mob(15),3,2.7,w,.2) for _ in range(N)]; o.append(f"{k} {1-st.mean(x[0] for x in r):.1%}")
+    print(f'치명타 1마다 {CR:.0%} 최대 {CM:.0%} 피해 {CD}배 · 천운 {w:.0%} | '+' · '.join(o))
+for l in (1,3,5,10): print(f'행운 {l}: 때린 6번 중 한 번이라도 치명타 {1-(1-.03*l)**6:.0%} (앞의 10%: {1-(1-min(.5,.1*l))**6:.0%})')
