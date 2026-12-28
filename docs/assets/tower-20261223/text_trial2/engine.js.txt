@@ -1,5 +1,5 @@
 // 탑 오르기 새 규칙(명세 17-12, 12-28). 화면과 떼어 둠: 함수마다 무슨 일이 있었는지 목록(ev)을 돌려줌
-const T={maxF:30,CAP:5,HIT:2,N:.6,S:2.4,GUARD:.15,TRAIT:.3,VUL:.3,CNT:.5,AUTO:.07,OWN:1,WOWN:1.5,WFAM:4,SLOT:5,BLEED:.2,SHOCK:.3,BRK:1.5,COLD:.2,FRZ:2,FCR:.05,CMAX:.6,EV:.03,EVX:.3,DE:0,REST:0,CAMP:.5,G2:[.5,.7],G3:[.35,.5],BH:1.5,BA:1};
+const T={maxF:30,CAP:5,HIT:2,N:.6,S:2.4,GUARD:.15,TRAIT:.3,VUL:.3,CNT:.5,AUTO:.07,OWN:1,WOWN:1.5,WFAM:4,SLOT:5,BLEED:.2,SHOCK:.3,BRK:1.5,COLD:.2,FRZ:2,FCR:.05,SET3:.5,SET4:1,NC:4,CMAX:.6,EV:.03,EVX:.3,DE:0,REST:0,CAMP:.5,G2:[.5,.7],G3:[.35,.5],BH:1.5,BA:1};
 let rnd=Math.random; const setRnd=f=>rnd=f;
 const pick=a=>a[Math.floor(rnd()*a.length)],shuf=a=>{a=a.slice();for(let i=a.length;i>1;){const j=Math.floor(rnd()*i--);[a[i],a[j]]=[a[j],a[i]]}return a};
 const wpick=o=>{let r=rnd()*Object.values(o).reduce((a,b)=>a+b);for(const k in o)if((r-=o[k])<0)return k};
@@ -92,7 +92,9 @@ function plan(R){const B=R.B;for(const m of B.e){const d=MOB[m.k];let p;
  m.p=p;m.see=!B.blind&&!d?.hide&&(!!m.boss||m.ch>0||m.k=='golem'||rnd()<.7);m.dead=hurtOf(R,m)>=R.hp}}
 function hurtOf(R,m,g){const B=R.B;if(m.iz&&!m.boss)return 0;return Math.round(m.at*(m.iz?.3:1-T.COLD*(m.fr||0))*(1+B.ex)*(B.dr||1)*(MULT[m.p]||0)*(m.wk||1)*(B.ward?1-B.wv:1)*(B.th?.5:1)*(g?T.GUARD:1))}
 const uses=g=>g==5?2:1;
-const cost=(R,k)=>{const q=SK[k],B=R.B;if(!q)return 0;if(!B)return q.c;if(q.f=='fire'&&q.m&&B.ff)return 0;return q.f=='blow'&&B.gd?Math.max(0,q.c-2):q.c};
+// 모음: 같은 갈래 3개면 피해 +, 4개면 기력 1칸 덜(1칸 아래로는 안 내려감)
+const cost=(R,k)=>{const q=SK[k],B=R.B;if(!q)return 0;const c=q.c>1&&q.f&&famN(R,q.f)>=T.NC?Math.max(1,q.c-T.SET4):q.c;if(!B)return c;if(q.f=='fire'&&q.m&&B.ff)return 0;return q.f=='blow'&&B.gd?Math.max(0,c-2):c};
+const setD=(R,f)=>f&&famN(R,f)>=3?T.SET3:0;
 function can(R,k,g){const B=R.B;if(k=='guard')return B.ng==1?'이번 차례에는 방어할 수 없어요':'';if(!SK[k])return'';if(SK[k].once&&(B.used[k]||0)>=uses(g))return'이번 층에서 이미 썼어요';if(cost(R,k)>B.en)return'기력이 모자라요';if((k=='med'||k=='charge')&&B.en>=B.mx)return'기력이 가득해요';
  if((k=='focus'&&B.fn)||(k=='chant'&&B.cn)||((k=='ward'||k=='frost')&&B.ward)||(k=='thorn'&&B.th)||(k=='heart'&&B.hot)||(k=='whet'&&B.whet))return'이미 걸려 있어요';return''}
 // 피해 = 공격력 × 배율 × (1 + 보너스 합) × 치명타
@@ -100,7 +102,7 @@ const atkOf=(R,k)=>{const s=stat(R),q=SK[k];return!q||R.both&&q.s=='p'?Math.max(
 const famN=(R,f)=>R.sk.filter(x=>SK[x.k].f==f).length;
 const critOf=(R,k)=>R.B.fn>0?1:Math.min(T.CMAX,stat(R).cr+(SK[k]?.cr||0)+(R.B.hot?R.B.hv:0)+(SK[k]?.f=='fire'?T.FCR*famN(R,'fire'):0));
 function dmg(R,k,g,m,cr){const B=R.B,q=SK[k],mag=q?.s=='m';const bon=B.bonus+(m.vt?T.VUL:0)+(mag?T.TRAIT+(B.cn?B.chant:0):0);
- return atkOf(R,k)*(q?mul(k,g)+(q.per?q.per*LM[g]*(m.bl||0):0):1)*(1+bon)*(q?.low&&m.hp<m.mx*.3?q.low:1)*(q?.first&&!B.t?q.first:1)*(m.iz&&brks(q)?q.br||T.BRK:1)*(cr?(B.fn?B.focus:2):1)}
+ return atkOf(R,k)*(q?mul(k,g)+(q.per?q.per*LM[g]*(m.bl||0):0):1)*(1+bon)*(1+setD(R,q?.f))*(q?.low&&m.hp<m.mx*.3?q.low:1)*(q?.first&&!B.t?q.first:1)*(m.iz&&brks(q)?q.br||T.BRK:1)*(cr?(B.fn?B.focus:2):1)}
 const hits=(R,k,i)=>{const e=R.B.e,q=SK[k],t=q?.t||'one';return q?.side?[i,...e.map((_,j)=>j).filter(j=>j!=i)]:t=='all'||t=='rand'?e.map((_,j)=>j):t=='bounce'?(e.length<2?[0]:[0,1,2].map(j=>j%e.length)):t=='one'?[i]:e.slice(0,t=='two'?2:3).map((_,j)=>j)};
 const brks=q=>!!q&&!!(q.br||q.f=='blow'&&q.m);
 const chill=(R,m,n,ev)=>{if(m.iz)return;m.fr=(m.fr||0)+n;if(m.fr>=3){m.fr=0;m.iz=T.FRZ+(m.boss?1:0);ev.push({e:'stun',id:m.id,boss:m.boss})}else ev.push({e:'fr',id:m.id,n:m.fr})};
@@ -113,7 +115,7 @@ function act(R,k,i=0){const B=R.B,ev=[],s=stat(R),g=R.sk.find(x=>x.k==k)?.g||0,q
  else if(k=='ward'||k=='frost'){B.ward=g==5?5:3;B.wv=val/100;B.fa=k=='frost'}else if(k=='aid')heal(R,s,ev,s.HP*val/100);
  else{let crit=0;const list=q?.t=='rand'?Array(q.n4).fill(-1):q?.t=='bounce'?[0,-2,-2]:hits(R,k,i);let last=null;list.forEach((j,z)=>{const live=B.e.filter(m=>m.hp>0),m=j==-2?[...B.e.slice(B.e.indexOf(last)+1),...B.e].find(x=>x.hp>0&&x!=last):j<0?live[Math.floor(rnd()*live.length)]:B.e[j];last=m||last;if(!m||m.hp<=0)return;if(!q?.sure&&!m.iz&&rnd()<m.dg){ev.push({e:'miss',id:m.id});return}
    const cr=rnd()<critOf(R,k),w=(q?.lo?q.lo+rnd()*(q.hi-q.lo):1)*(q?.side&&z?q.side:1),d=Math.round(dmg(R,k,g,m,cr)*w),sd=q?.grow?Math.round(dmg(R,k,g,m,0)*q.grow):0;crit=crit||cr;const ib=m.iz&&brks(q);m.hp-=d;ev.push({e:'dmg',id:m.id,n:d,cr,k,hp:m.hp});if(ib){m.iz=0;ev.push({e:'break',id:m.id});const x=Math.round(d/2);for(const o of B.e)if(o!=m&&o.hp>0){o.hp-=x;ev.push({e:'dmg',id:o.id,n:x,k:'shard',hp:o.hp})}}
-   if(sd){m.sd=(m.st?m.sd:0)+sd;m.st=3;ev.push({e:'sow',id:m.id})}if(q?.f=='bolt'&&m.hp>0){if(m.sh){const x=Math.round(atkOf(R,k)*T.SHOCK*m.sh);m.hp-=x;ev.push({e:'dmg',id:m.id,n:x,k:'shock',hp:m.hp})}if((m.sh||0)<3&&m.hp>0){m.sh=(m.sh||0)+1;ev.push({e:'sh',id:m.id,n:m.sh})}}if(m.hp<=0)return;const bl=(q?.bl||0)+(B.whet?B.wb:0);if(bl){m.bl=Math.min(5,(m.bl||0)+bl);m.bd=atkOf(R,'slash')*T.BLEED;ev.push({e:'bl',id:m.id,n:m.bl})}
+   if(sd){m.sd=(m.st?m.sd:0)+sd;m.st=3;ev.push({e:'sow',id:m.id})}if(q?.f=='bolt'&&m.hp>0){if(m.sh){const x=Math.round(atkOf(R,k)*T.SHOCK*m.sh*(1+setD(R,'bolt')));m.hp-=x;ev.push({e:'dmg',id:m.id,n:x,k:'shock',hp:m.hp})}if((m.sh||0)<3&&m.hp>0){m.sh=(m.sh||0)+1;ev.push({e:'sh',id:m.id,n:m.sh})}}if(m.hp<=0)return;const bl=(q?.bl||0)+(B.whet?B.wb:0);if(bl){m.bl=Math.min(5,(m.bl||0)+bl);m.bd=atkOf(R,'slash')*T.BLEED*(1+setD(R,'cut'));ev.push({e:'bl',id:m.id,n:m.bl})}
    if(q?.fr)chill(R,m,q.fr,ev);if(q?.wk){m.wk=Math.min(m.wk||1,q.wk);m.wn=Math.max(1,m.wn||0);ev.push({e:'wk',id:m.id})}if(q?.vul){m.vt=q.vul+1;ev.push({e:'vul',id:m.id})}});
   if(k=='hit'){const n=B.ne==1?0:Math.min(B.mx-B.en,T.HIT);B.en+=n;if(n)ev.push({e:'en',n})}B.bonus=0;if(B.fn)B.fn--;if(q?.s=='m'&&B.cn)B.cn--;if(q?.f=='fire'&&crit){B.ff=1;ev.push({e:'ff'})}}
  if(q?.ne)B.ne=2;bury(R,ev);return ev}
@@ -149,4 +151,4 @@ const main=b=>Object.keys(b).reduce((x,y)=>b[y]>b[x]?y:x);
 function addStat(R,b){const o=stat(R).HP;for(const k in b)R.st[k]=(R.st[k]||0)+b[k];R.hp+=stat(R).HP-o}
 const rewardsOf=(R,f)=>{const q=[];if(f%5==0)q.push(bundles(R));if([1,3,6,8,0].includes(f%10))q.push(skills(R));return q};
 const PRICE=n=>Math.round(1000*1.5**n);
-if(typeof module!='undefined')module.exports={T,SK,FAM,brks,critOf,famN,LV,MOB,BOSS,STN,BASE,stat,limit,newRun,enter,battle,act,foes,can,cost,dmg,hits,hurtOf,skills,take,bundles,main,addStat,rewardsOf,gain,setRnd,pick,PRICE,pool};
+if(typeof module!='undefined')module.exports={T,SK,FAM,brks,critOf,famN,setD,LV,MOB,BOSS,STN,BASE,stat,limit,newRun,enter,battle,act,foes,can,cost,dmg,hits,hurtOf,skills,take,bundles,main,addStat,rewardsOf,gain,setRnd,pick,PRICE,pool};

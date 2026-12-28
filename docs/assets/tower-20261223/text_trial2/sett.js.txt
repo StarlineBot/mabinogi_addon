@@ -1,0 +1,2 @@
+// 모음 보너스 확인: node sett.js
+const E=require('./engine.js');E.setRnd(()=>.5);for(const l of[['lance','ember'],['lance','ember','rain'],['lance','ember','rain','play'],['lance','ember','rain','play','blast']]){const R=E.newRun({open:['blast']});R.f=1;R.sk=l.map(k=>({k,g:1}));E.battle(R,'fight');const m={...R.B.e[0],dg:0};console.log(l.length+'개',l.map(k=>`${E.SK[k].n} 기력 ${E.cost(R,k)} 피해 ${Math.round(E.dmg(R,k,1,m,0))}`).join(' · '))}
