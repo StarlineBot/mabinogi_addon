@@ -36,6 +36,7 @@ surge:{n:'방전',s:'m',f:'bolt',c:1,m:.8,t:'all',ne:1,d:'대신 다음 차례�
 thunder:{n:'낙뢰',s:'m',f:'bolt',c:3,m:.8,t:'rand',n4:3,d:'세 번, 칠 때마다 무작위 적'},
 storm:{n:'뇌우',s:'m',f:'bolt',c:4,m:1.9,t:'all',lock:200},
 static:{n:'정전기',s:'m',f:'bolt',c:3,m:.3,t:'all',ps:1.4,d:'감전을 모두 터뜨려 감전 하나마다 +{p}배'},
+field:{n:'자기장',s:'m',k:'s',f:'bolt',c:1,v:[0,3,4,5,6,6],t:'me',d:'{v}차례 동안 차례마다 모든 적에게 감전 1',star:'감전 2씩'},
 charge:{n:'충전',s:'m',k:'s',f:'bolt',c:0,v:[0,3,4,5,5,5],dr:[1,.5,.5,.4,.3,.15],t:'me',lock:100,d:'기력 {v}칸 채움, 이번 차례 받는 피해 절반',star:'피해를 방어만큼 막음'},
 arrow:{n:'마력 화살',s:'m',c:2,m:2,t:'one',sure:1,d:'빗나가지 않음'},
 dice:{n:'주사위 장난',s:'m',c:3,m:1,t:'all',lo:.5,hi:2,d:'적마다 무작위'},
@@ -90,7 +91,7 @@ function battle(R,kind){const f=R.f,L=limit(f);let e=[];const ks=f<3?['slime']:f
   if(b=='pumpkin'){const s=()=>({...mk('mini',4),hp:Math.round(B.mx*.09),mx:Math.round(B.mx*.09),at:B.at*.25,s:null,dg:0});e=[s(),B,s(),s()]}else e=[B]}
  else if(kind=='mid'||kind=='strong')e=[mk(pick(ks.filter(k=>k!='bat')),L+(kind=='strong'?3:0),[1,1],{big:1})];
  else{const n=f==1?1:+wpick(f<5?{1:60,2:40}:{1:40,2:35,3:25}),[sh,bs]=n==1?[1,1]:n==2?T.G2:T.G3;for(let i=0;i<n;i++)e.push(mk(pick(ks),Math.max(4,Math.round(L*sh)),[bs,bs]))}
- e.forEach((m,i)=>m.id=i);const B={kind,L,e,t:0,en:T.CAP,mx:T.CAP,guard:0,bonus:0,chant:0,cn:0,focus:0,fn:0,ward:0,wv:0,th:0,tv:0,ff:0,gd:0,hot:0,hv:0,fa:0,whet:0,wb:1,dr:0,ex:0,ng:0,ne:0,me:0,used:{},nid:e.length,over:0,blind:R.next.blind};R.next.blind=0;R.B=B;plan(R);
+ e.forEach((m,i)=>m.id=i);const B={kind,L,e,t:0,en:T.CAP,mx:T.CAP,guard:0,bonus:0,chant:0,cn:0,focus:0,fn:0,ward:0,wv:0,th:0,tv:0,ff:0,gd:0,hot:0,hv:0,fa:0,whet:0,wb:1,fld:0,fb:1,dr:0,ex:0,ng:0,ne:0,me:0,used:{},nid:e.length,over:0,blind:R.next.blind};R.next.blind=0;R.B=B;plan(R);
  if(R.next.help){const x=B.e[0];x.hp-=Math.round(x.mx*.25);R.next.help=0}return B}
 function plan(R){const B=R.B;for(const m of B.e){const d=MOB[m.k];let p;
  if(m.k=='golem')p=m.ch?'b':'c';else if(m.k=='mini'||m.k=='baby')p='n';
@@ -105,7 +106,7 @@ const cost=(R,k)=>{const q=SK[k],B=R.B;if(!q)return 0;const c=q.c>1&&q.s=='p'&&q
 const setB=(R,f)=>{const n=famN(R,f);return n>=3?n*T.SET[f]:0};
 const setD=(R,f)=>f=='bolt'?setB(R,f):(f=='cut'||f=='blow')&&famN(R,f)>=3?T.SETP:0;
 function can(R,k,g){const B=R.B;if(k=='guard')return B.ng==1?'이번 차례에는 방어할 수 없어요':'';if(!SK[k])return'';if(SK[k].once&&(B.used[k]||0)>=uses(g))return'이번 층에서 이미 썼어요';if(cost(R,k)>B.en)return'기력이 모자라요';if((k=='med'||k=='charge')&&B.en>=B.mx)return'기력이 가득해요';
- if((k=='focus'&&B.fn)||(k=='chant'&&B.cn)||((k=='ward'||k=='frost')&&B.ward)||(k=='thorn'&&B.th)||(k=='heart'&&B.hot)||(k=='whet'&&B.whet))return'이미 걸려 있어요';return''}
+ if((k=='focus'&&B.fn)||(k=='chant'&&B.cn)||((k=='ward'||k=='frost')&&B.ward)||(k=='thorn'&&B.th)||(k=='heart'&&B.hot)||(k=='whet'&&B.whet)||(k=='field'&&B.fld))return'이미 걸려 있어요';return''}
 // 피해 = 공격력 × 배율 × (1 + 보너스 합) × 치명타
 const atkOf=(R,k)=>{const s=stat(R),q=SK[k];return!q||R.both&&q.s=='p'?Math.max(s.M,s.P):q.s=='m'?s.M:s.P};
 const famN=(R,f)=>R.sk.filter(x=>SK[x.k].f==f).length;
@@ -119,7 +120,7 @@ function act(R,k,i=0){const B=R.B,ev=[],s=stat(R),g=R.sk.find(x=>x.k==k)?.g||0,q
  if(q){const c=cost(R,k);if(q.f=='fire'&&q.m)B.ff=0;B.en-=c;if(q.once)B.used[k]=(B.used[k]||0)+1}
  if(q?.hpc){const n=Math.min(R.hp-1,Math.round(s.HP*q.hpc));R.hp-=n;ev.push({e:'self',n})}if(q?.ng)B.ng=2;if(q?.ex)B.ex=q.ex;
  if(k=='guard'){B.guard=1;B.gn=1}else if(k=='chant'){B.chant=val/100;B.cn=uses(g)}else if(k=='focus'){B.focus=val;B.fn=uses(g)}else if(k=='heart'){B.hot=g==5?6:4;B.hv=val/100}
- else if(k=='med'||k=='charge'){const n=Math.min(B.mx-B.en,val);B.en+=n;ev.push({e:'en',n});if(q.dr)B.dr=q.dr[g]}else if(k=='thorn'){B.th=uses(g);B.tv=val;B.gn=1}else if(k=='whet'){B.whet=val+1;B.wb=uses(g)}
+ else if(k=='med'||k=='charge'){const n=Math.min(B.mx-B.en,val);B.en+=n;ev.push({e:'en',n});if(q.dr)B.dr=q.dr[g]}else if(k=='thorn'){B.th=uses(g);B.tv=val;B.gn=1}else if(k=='whet'){B.whet=val+1;B.wb=uses(g)}else if(k=='field'){B.fld=val;B.fb=uses(g)}
  else if(k=='shout')for(const m of B.e){m.wk=Math.min(m.wk||1,1-val/100);m.wn=uses(g);ev.push({e:'wk',id:m.id})}
  else if(k=='ward'||k=='frost'){B.ward=g==5?5:3;B.wv=val/100;B.fa=k=='frost'}else if(k=='aid')heal(R,s,ev,s.HP*val/100);
  else{let crit=0;const list=q?.t=='rand'?Array(q.n4).fill(-1):q?.t=='bounce'?[0,-2,-2]:hits(R,k,i);let last=null;list.forEach((j,z)=>{const live=B.e.filter(m=>m.hp>0),m=j==-2?[...B.e.slice(B.e.indexOf(last)+1),...B.e].find(x=>x.hp>0&&x!=last):j<0?live[Math.floor(rnd()*live.length)]:B.e[j];last=m||last;if(!m||m.hp<=0)return;if(!q?.sure&&!m.iz&&rnd()<m.dg){ev.push({e:'miss',id:m.id});return}
@@ -134,6 +135,7 @@ function bury(R,ev){const B=R.B,dead=B.e.filter(m=>m.hp<=0);for(const m of dead)
  if(B.kind=='boss'&&!B.e.some(m=>m.boss)){for(const m of B.e)ev.push({e:'die',id:m.id});B.e=[]}if(!B.e.length)B.over=1}
 function foes(R){const B=R.B,ev=[],s=stat(R);let bigHit=0;
  for(const m of B.e)if(m.bl){const d=Math.max(1,Math.round(m.bl*m.bd*(m.vt?1+T.VUL:1)));m.hp-=d;ev.push({e:'dmg',id:m.id,n:d,k:'bleed',hp:m.hp})}for(const m of B.e)if(m.st&&!--m.st){const d=m.sd;m.sd=0;m.hp-=d;ev.push({e:'dmg',id:m.id,n:d,k:'bloom',hp:m.hp})}bury(R,ev);if(B.over)return ev;
+ if(B.fld){B.fld--;let c=0;for(const m of B.e)if((m.sh||0)<3){m.sh=Math.min(3,(m.sh||0)+B.fb);c=1}if(c)ev.push({e:'fld'})}
  for(const m of[...B.e]){if(!B.e.includes(m))continue;const p=m.p;if(m.iz){m.iz--;if(!m.boss){ev.push({e:'skip',id:m.id});if(!m.iz)ev.push({e:'thaw',id:m.id});continue}}if(p=='r'){ev.push({e:'rest',id:m.id});continue}if(p=='c'){m.ch=1;ev.push({e:'charge',id:m.id});continue}
   if(p=='eat'){const x=B.e.find(x=>x.k=='mini');if(x){B.e=B.e.filter(y=>y!=x);const h=Math.round(m.mx*.1);m.hp+=h;m.mx=Math.max(m.mx,m.hp);m.at*=1.15;ev.push({e:'eat',id:m.id,x:x.id,n:h})}continue}
   if(p=='call'){const h=Math.round(m.mx*.12),b={...mk('baby',4),hp:h,mx:h,at:m.at*.3,s:null,dg:0,id:B.nid++};B.e.push(b);ev.push({e:'call',id:m.id,x:b.id});continue}
