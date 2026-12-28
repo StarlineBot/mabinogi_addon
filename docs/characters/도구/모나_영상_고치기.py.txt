@@ -1,6 +1,7 @@
 # (기획 12-27) 모나 받은 영상 → 앱 빌드가 읽을 결과.mp4 (720×1280·24fps·순초록, 발끝 1101).
 # 공통: 몸에 붙지 않은 조각(떠다니는 반짝이·떨림선) 지움. MO7은 노란 별만 남김.
-# MO3 걷기: 크게 만들어져 키 704로 줄임 + 반복이 가장 잘 이어지는 구간. MO9 끌기: 발끝 1000 + 반복 구간.
+# MO3 걷기: 크게 만들어져 키 704로 줄임 + 반복이 가장 잘 이어지는 구간. MO9 끌기: 발끝 1000 + 반복 구간. MO22 늘어짐: 잡힌 머리끝이 늘 314(MO9와 같음)에 오게.
+# MO23 응원: 깃발이 화면 끝에서 잘린 73~75번 장을 빼고, 등 뒤로 넣고 꺼낼 때 다리 사이·치마 밑에 비치는 깃발을 지움.
 # MO5·MO7: 치마에 잠깐 생기는 흰 리본 지움. MO11·MO12: 똑바로 선 기대기를 0.12 기울임(들어갈 때·나올 때 천천히).
 # MO13·MO14·MO15: 무릎 아래 살색(치마 안쪽)을 치마 색으로 메우고 발끝 1101로 내림.
 # MO10 착지: 화면 끝에서 잘린 머리끝을 뾰족하게 마무리, 발밑 먼지 지움.
@@ -68,12 +69,23 @@ def loop(P,lo,hi):   # 이어 붙였을 때 앞뒤 장 차이가 가장 작은 �
             d=np.abs(s[i]-s[j]).mean()+(.5*np.abs(s[i+1]-s[j+1]).mean() if j+1<len(P) else 9)
             if best is None or d<best[0]: best=(d,i,j)
     return best
+def noflag(c,al,ref):   # 치마 아래는 다리가 안 움직이므로 깨끗한 장(90번)의 다리로, 치마 끝 옆 분홍은 투명하게
+    y=np.arange(1280,dtype=np.float32); w=np.clip((y-HEM)/6,0,1)[:,None]; c=c*(1-w[...,None])+ref[0]*w[...,None]; al=al*(1-w)+ref[1]*w
+    Y=y[:,None]; X=np.arange(720)[None]; box=(Y>914)&(Y<HEM+8)&(X>236)&(X<492); p=((c[...,2]-c[...,1]>70)&(al>.3)&box).astype(np.uint8)
+    d=(cv2.dilate(p,np.ones((11,11),np.uint8))>0)&box&~((ref[1]>.5)&(p==0)); k=1-cv2.GaussianBlur(d.astype(np.float32),(0,0),.7)
+    k=k*(1-((c.max(2)<190)&(Y>931)&(Y<HEM+22)&(X>450)&(X<500))); al=al*k; n,l,s,_=cv2.connectedComponentsWithStats((al>.5).astype(np.uint8)); g=cv2.dilate((l==1+int(np.argmax(s[1:,4]))).astype(np.uint8),np.ones((3,3),np.uint8)); return c*(k*g)[...,None],al*g
+HEM=946
 ss=lambda t: float(np.clip(t,0,1)**2*(3-2*np.clip(t,0,1)))
 def one(n):
-    cv2.setNumThreads(1); F=load(A+n+"/받은원본.mp4"); k=n.split("_")[0]; P=[]; note=""; boot=None
+    cv2.setNumThreads(1); F=load(A+n+"/받은원본.mp4"); k=n.split("_")[0]; P=[]; note=""; boot=None; tops=None; legs=None
     if k=="MO3": z=704/np.median([np.ptp(np.where(key(f)[1]>.5)[0])+1 for f in F[::8]])
+    if k=="MO22":
+        q=np.array([np.where(key(f)[1]>.5)[0].min() for f in F],np.float32); tops=cv2.GaussianBlur(q[None],(0,0),.8,borderType=cv2.BORDER_REPLICATE)[0]
+    if k=="MO23": legs=key(F[90])
     for i,f in enumerate(F):
         c,al=key(f,k=="MO7")
+        if k=="MO22": M=np.float32([[1,0,0],[0,1,314-tops[i]]]); c,al=[cv2.warpAffine(v,M,(720,1280)) for v in (c,al)]
+        if k=="MO23" and (8<=i<=14 or 80<=i<=88): c,al=noflag(c,al,legs)
         if k in("MO5","MO7"): c=bows(c,al)
         if k=="MO14": c=under(c,al); c,al=warp(c,al,foot=1101)
         if k in("MO13","MO15"):   # 앉은 그림 발끝이 984였던 것 → 장마다 발끝을 1101로
@@ -91,10 +103,11 @@ def one(n):
         if k=="MO11": c,al=warp(c,al,lean=.12*ss((i-6)/26))
         if k=="MO12": c,al=warp(c,al,lean=.12*(1-ss((i-20)/26)))
         o=np.zeros((1280,720,3),np.float32); o[...,1]=255; P.append(np.clip(c+o*(1-al[...,None])+.5,0,255).astype(np.uint8))
+    if k=="MO23": P=P[:73]+P[76:]+[P[-1]]*3; note="73~75번 장 뺌"
     if k in("MO3","MO9"): d,i,j=loop(P[:-1],*((24,70) if k=="MO3" else (40,94))); P=P[i:j]; note=f"반복 구간 {i}~{j-1}({j-i}장) 차이 {d:.2f}"
     p=subprocess.Popen(["ffmpeg","-y","-v","error","-f","rawvideo","-pix_fmt","bgr24","-s","720x1280","-r","24","-i","-","-c:v","libx264","-crf","10","-threads","1","-pix_fmt","yuv420p",A+n+"/결과.mp4"],stdin=subprocess.PIPE)
     p.stdin.write(b"".join(q.tobytes() for q in P)); p.stdin.close(); assert p.wait()==0; return f"{n} {len(P)}장 {note}"
-N=["MO1_서있기","MO3_걷기","MO4_말하기1","MO5_말하기2","MO6_말하기3","MO7_딱콩","MO8_쓰다듬기","MO9_끌기","MO10_착지","MO11_기대기","MO12_떠나기","MO13_게임시작","MO14_게임하기","MO15_일어나기","MO16_허리손","MO17_기지개1","MO18_기지개2","MO19_과자","MO20_기쁨"]
+N=["MO1_서있기","MO3_걷기","MO4_말하기1","MO5_말하기2","MO6_말하기3","MO7_딱콩","MO8_쓰다듬기","MO9_끌기","MO10_착지","MO11_기대기","MO12_떠나기","MO13_게임시작","MO14_게임하기","MO15_일어나기","MO16_허리손","MO17_기지개1","MO18_기지개2","MO19_과자","MO20_기쁨","MO21_야유","MO22_늘어짐","MO23_거꾸로응원","MO24_네흉내"]
 if __name__=="__main__":
     with ProcessPoolExecutor(4) as e:
         for t in e.map(one,[n for n in N if len(sys.argv)<2 or n.split("_")[0] in sys.argv[1:]]): print(t,flush=True)
