@@ -1,0 +1,40 @@
+# 행운 역할: 치명타 10% + '맞으면 1만 받음' w%씩(최대 cap) + 고를 때 더 줌. 식은 formula_check와 같음
+import random,statistics as st,pathlib
+exec(pathlib.Path(__file__).with_name('formula_check.py.txt').read_text().split("C={")[0])
+random.seed(21)
+def fight2(p,m,cost,mul,w1,cap,n=.6,b=2.4):
+    f,i,v,g,l=p; A=atk(max(f,i)); H=hp=HP(v); e=HP(m[2]); E=atk(max(m[0],m[1])); en=5; t=0; ev=min(.4,.06*g); me=min(.4,.06*m[3]); W=min(cap,w1*l); c=0; sv=0
+    while t<60:
+        w=random.choices((n,b,0),(65,20,15))[0]; see=random.random()<.7; best=A*(mul if en>=cost else 1); guard=(see and w==b or hp<E*n*1.05 and (not see or w)) and best<e
+        if not guard:
+            if en>=cost: en-=cost; k=mul
+            else: en=min(5,en+2); k=1
+            if random.random()>=me: e-=A*k*(1.5 if random.random()<.1*l else 1)
+            if e<=0: return max(0,hp)/H,c,sv
+        if w and random.random()>=ev:
+            d=E*w*(.15 if guard else 1)
+            if random.random()<W: c+=1; sv+=d>=hp; d=1
+            hp-=d
+        if hp<=0: return 0,c,sv
+        t+=1
+    return 0,c,sv
+N=20000
+print('총합 14인 나(11에서 3점을 어디에) 대 총합 15 적: 잃는 HP / 이김 / 한 싸움에 발동')
+for w1 in (0,.01,.02,.03,.05):
+    o=[]
+    for k,p in {'공격':(4,1,3,3,2),'체력':(1,4,6,2,1),'민첩':(1,4,3,5,1),'행운':(1,4,3,2,4)}.items():
+        if k=='공격': p=(1,7,3,2,1)
+        r=[fight2(p,mob(15),3,2.7,w1,.2) for _ in range(N)]; o.append(f"{k} {1-st.mean(x[0] for x in r):.0%}/{sum(x[0]>0 for x in r)/N:.0%}/{st.mean(x[1] for x in r):.2f}")
+    print(f'  행운 1 = {w1:.0%} | '+' · '.join(o))
+print('엘리트·보스마다 +5점, 행운 1마다 10%로 +1점(최대 50%). 엘리트·보스 n번 뒤 더 받은 점수')
+for name,add in (('행운 1 그대로',0),('행운 1에서 매번 +1',1),('행운 1에서 매번 +2',2),('행운에 5점 모두',5)):
+    o=[]
+    for n in (2,4,6):
+        T=0
+        for _ in range(N):
+            l=1
+            for _ in range(n): T+=random.random()<min(.5,.1*l); l+=add
+        o.append(f'{n}번 {T/N:.1f}점')
+    print(' ',name,' · '.join(o))
+from math import comb
+print('카드 3장→4장일 때 원하는 카드 하나(14장 중)를 볼 확률',f"{3/14:.0%} → {4/14:.0%}",'· 내 전용 2장 중 하나',f"{1-comb(12,3)/comb(14,3):.0%} → {1-comb(12,4)/comb(14,4):.0%}")
