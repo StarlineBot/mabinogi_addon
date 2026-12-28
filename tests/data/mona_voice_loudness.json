@@ -1,0 +1,72 @@
+{
+ "비바체 연장.mp3": {
+  "lufs": -20.0,
+  "peak": -3.5,
+  "sha256": "fcb53267c2049c1c674455c9156eab098ebcaa0d53283c533962e7a2b330558d"
+ },
+ "비바체 연장2.mp3": {
+  "lufs": -20.0,
+  "peak": -3.0,
+  "sha256": "e7b9274926f45ca8f15b7d250c2fd16c6c2d7e82bfbcea46c70f0ea8fdd74939"
+ },
+ "상태지원 알림.mp3": {
+  "lufs": -20.0,
+  "peak": -4.4,
+  "sha256": "4d7341cdddaf076f22ac14e2227544c43418abbfa5e2f108b3420bee072e0ab4"
+ },
+ "상태지원 알림2.mp3": {
+  "lufs": -20.0,
+  "peak": -2.9,
+  "sha256": "c7363ac7529fffdcd7e05aa22812804abbd35f823ad54c130eb80264897d98c5"
+ },
+ "인사.mp3": {
+  "lufs": -20.0,
+  "peak": -1.8,
+  "sha256": "7921509194489a77b70d6557f231e9087417ed00ada23cfc0590ac28707fac10"
+ },
+ "인사2.mp3": {
+  "lufs": -20.0,
+  "peak": -1.1,
+  "sha256": "ede6e5c43a8bc4c88a3058d4a7f0bcc8dd332dc60fdccf98a415d14c2d37d67f"
+ },
+ "전장의 서곡 연장.mp3": {
+  "lufs": -20.0,
+  "peak": -0.9,
+  "sha256": "4b3f2297a2fafb59fccd5e9bbc9c2fd33d6072d16d5068570da78d541d4f145f"
+ },
+ "전장의 서곡 연장2.mp3": {
+  "lufs": -20.0,
+  "peak": -3.5,
+  "sha256": "5a5a2dddd6b24fb10597424743de89d2264b518dcce2c48f97c58529c9cafae8"
+ },
+ "투아림 부스트 발동 직전.mp3": {
+  "lufs": -20.0,
+  "peak": -5.4,
+  "sha256": "1d9a99a0eced93fcfd5268ec0296988d7ca41e1a7b86b3a21376ca4c91af4804"
+ },
+ "투아림 부스트 발동 직전2.mp3": {
+  "lufs": -20.0,
+  "peak": -5.3,
+  "sha256": "de4f176a658c3dd47ccf90ddc67084a4a0f975e63ee296bb892b12f988fe96dd"
+ },
+ "햄 버닝 연장.mp3": {
+  "lufs": -20.0,
+  "peak": -1.0,
+  "sha256": "5a62764f6ae79817a2a935b93d509d5dbea8d221ecd33de06bff1c501c379ed5"
+ },
+ "햄 버닝 연장2.mp3": {
+  "lufs": -20.0,
+  "peak": -4.9,
+  "sha256": "8ca4064155ab9a07415bddebf01c081ef5d76b13e869873e450dc37c62001208"
+ },
+ "행진곡 연장.mp3": {
+  "lufs": -20.0,
+  "peak": -3.7,
+  "sha256": "095b8a42639c3e457234b95ca1cfb0a3227317ae579d7800307b6ce96e3f9125"
+ },
+ "행진곡 연장2.mp3": {
+  "lufs": -20.0,
+  "peak": -2.6,
+  "sha256": "1f6198b0186671cfe101e9578aa248e4ab2b93ed90202a4ae526693b3d1298b1"
+ }
+}

@@ -1,0 +1,22 @@
+"""모나 옷장(비요른 옷장과 나란히) — 실제 동행 탭. QT_QPA_PLATFORM=offscreen PYTHONPATH=. python shot.py <나갈 png>"""
+import json,os,sys,tempfile
+from pathlib import Path
+os.environ.setdefault("QT_QPA_PLATFORM","offscreen"); os.environ["QT_SCALE_FACTOR"]="2"
+from PySide6.QtWidgets import QApplication
+from PySide6.QtGui import QPainter,QPixmap,QColor
+from PySide6.QtCore import QRect
+app=QApplication([])
+from mabinogi_addon import config
+cfg=Path(tempfile.mkdtemp())/"config.json"; _r,_w=config._read_local_config,config._write_local_config; config._read_local_config=lambda *a,**k:_r(cfg); config._write_local_config=lambda d,*a,**k:_w(d,cfg)
+from mabinogi_addon.ui import character_tab as ct
+def shot(name,value,stage):
+    cfg.write_text(json.dumps({"voice":{"pack":"발랄한 여성"},"character":{"affinity":{name:{"rules":2,"value":value,"clearedStage":stage}}}}),encoding="utf-8")
+    tab=ct.CharacterTab(); tab.setStyleSheet("CharacterTab{background:#1e1f24}"); tab.resize(1000,1080); tab.show(); app.processEvents()
+    c=next(c for c in tab.cards if c.character.name==name)
+    tab._hover_card(c); tab._hover_timer.timeout.emit(); tab.menu_pressed(c,"wardrobe"); tab.drawer.open_for(c,animate=False); c.set_menu_active("wardrobe"); app.processEvents()
+    r=c.geometry() if c.parentWidget() is tab else QRect(c.mapTo(tab,c.rect().topLeft()),c.size())
+    r=r.united(tab.drawer.geometry()).adjusted(-24,-24,24,24)
+    return tab.grab(r)
+a,b=shot("비요른",149,0),shot("모나",199,175)
+o=QPixmap(a.width()+b.width(),max(a.height(),b.height())); o.fill(QColor("#1e1f24")); p=QPainter(o); d=a.devicePixelRatio(); 
+a.setDevicePixelRatio(1); b.setDevicePixelRatio(1); p.drawPixmap(0,0,a); p.drawPixmap(a.width(),0,b); p.end(); o.save(sys.argv[1])

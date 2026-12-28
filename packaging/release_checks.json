@@ -195,9 +195,10 @@
         "tests/test_character.py",
         "tests/test_ciel_video.py",
         "tests/test_quests_more.py",
-        "tests/test_berta_bjorn_quests.py"
+        "tests/test_berta_bjorn_quests.py",
+        "tests/test_mona_video.py"
       ],
-      "reason": "100 착장 → 150(A안) + 시엘 착장(기본·흰 후드 코트 50·니트 머플러 150 — 그림 전이라 잠김) · 비요른 착장 걷어 올린 셔츠 100·북부 대공 예복 300(카드만, 12-07) · 베르타 knit 100·gold_gown 300, 비요른 셔츠 100 → 150(12-07)"
+      "reason": "100 착장 → 150(A안) + 시엘 착장(기본·흰 후드 코트 50·니트 머플러 150 — 그림 전이라 잠김) · 비요른 착장 걷어 올린 셔츠 100·북부 대공 예복 300(카드만, 12-07) · 베르타 knit 100·gold_gown 300, 비요른 셔츠 100 → 150(12-07) · 모나 200·300 카드만(12-28)"
     },
     "src/mabinogi_addon/character/lines.py": {
       "tests": [
@@ -1619,6 +1620,13 @@
         "tests/test_interaction_consistency.py"
       ],
       "reason": "분배 계산기 ⭐ 카드를 누르면 1인당 금액 복사(사용자 12-28)"
+    },
+    "scripts/build_mona_outfit_cards.py": {
+      "tests": [
+        "tests/test_mona_video.py",
+        "tests/test_character.py"
+      ],
+      "reason": "모나 해금 옷 카드 둘(전신에서 기본 카드와 같은 칸, 12-28)"
     }
   }
 }

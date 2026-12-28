@@ -287,8 +287,73 @@ def test_roster_card_and_empty_menus(app):
     assert (art.width(), art.height(), frame.width(), frame.height()) == (438, 547, 487, 603)
     pixmap, rect = ct.card_frame(mona)
     assert rect.x() == -9.6 and abs(pixmap.width() / 2 - rect.width()) <= 1
-    assert [o.level for o in outfits.of("모나")] in ([], [0]) and stickers.names(mona) == ()
+    assert [(o.key, o.level) for o in outfits.of("모나")] == [("", 0), ("hoodie", 200), ("white_gothic", 300)]   # 12-28 카드만
+    assert stickers.names(mona) == ()
     assert "모나" not in quests.QUESTS
+
+
+def outfit_card(key):
+    return imread(OUT / outfits.asset("모나", key, "card.png").split("/", 1)[1], cv2.IMREAD_UNCHANGED)
+
+
+@pytest.mark.parametrize("key", ["hoodie", "white_gothic"])
+def test_outfit_card_lines_up_with_the_base_card(key):
+    """얼굴 크기·눈높이가 기본 카드와 같고(±1px), 머리 장식 위에 여백이 있고, 배경은 비고 옷은 안 뚫림."""
+    base, card = outfit_card(""), outfit_card(key)
+    assert card.shape == base.shape == (547, 438, 4)
+    face = cv2.cvtColor(base[150:270, 155:285, :3], cv2.COLOR_BGR2GRAY)
+    hit = cv2.matchTemplate(cv2.cvtColor(card[140:280, 145:295, :3], cv2.COLOR_BGR2GRAY), face, cv2.TM_CCOEFF_NORMED)
+    _low, score, _p, (x, y) = cv2.minMaxLoc(hit)
+    assert score > .95 and abs(x - 10) <= 1 and abs(y - 10) <= 1
+    alpha = card[..., 3]
+    top = int(np.flatnonzero((alpha > 128).any(1))[0])
+    assert 36 <= top <= 48 and not alpha[:30].any()
+    assert alpha[330:540, 190:250].min() == 255                    # 가슴·허리(흰 블라우스가 배경으로 지워지지 않음)
+    clear = alpha == 0
+    assert clear[60:110, :30].all()
+    gap = base[190:270, 120:310, 3] == 0   # 목 양옆 머리카락 사이(기본 카드에서 빈 칸) — 옷에 가리지 않는 높이
+    assert gap.sum() > 500 and clear[190:270, 120:310][gap].mean() > .7   # 후드·리본이 조금 가림
+    # 배경 회색(239 안팎, 붉은 기운 없음)이 불투명한 덩어리로 남지 않음
+    grey = (np.abs(card[..., :3].astype(int) - 239).max(2) <= 5) & (alpha > 200)
+    grey[290:] = False   # 옷 칸은 위에서 봄
+    n, _lab, stats, _c = cv2.connectedComponentsWithStats(grey.astype(np.uint8), connectivity=8)
+    assert n == 1 or stats[1:, cv2.CC_STAT_AREA].max() < 20
+
+
+def test_wardrobe_shows_two_locked_outfits_and_the_body_stays_base(app, frames, tmp_path, monkeypatch):
+    """옷장: 1·2차 잠긴 카드(비요른과 같은 서랍) — 199에서는 못 고르고, 저장값이 있어도 몸은 기본 그림."""
+    from mabinogi_addon import config
+    from mabinogi_addon.ui import character_tab as ct
+    cfg = tmp_path / "config.json"
+    cfg.write_text(json.dumps({"character": {"affinity": {"모나": {"rules": 2, "value": 199, "clearedStage": 175}}}}), encoding="utf-8")
+    read, write = config._read_local_config, config._write_local_config
+    monkeypatch.setattr(config, "_read_local_config", lambda *a, **k: read(cfg))
+    monkeypatch.setattr(config, "_write_local_config", lambda data, *a, **k: write(data, cfg))
+    tab = ct.CharacterTab()
+    tab.resize(1100, 900)
+    tab.show()
+    card = next(c for c in tab.cards if c.character is roster.MONA)
+    tab.menu_pressed(card, "wardrobe")
+    cells = tab.drawer.cells
+    assert tab.open_panel() == "wardrobe" and [c.outfit.key for c in cells] == ["hoodie", "white_gothic"]
+    assert [(c.unlocked, c.caption(), c._art.isNull()) for c in cells] == [(False, "1차", False), (False, "2차", False)]
+    cells[0].picked.emit(cells[0].outfit)
+    assert config.load_outfit("모나") == "" and tab.drawer.notice == "1차 옷은 더 친해지면 열려요"
+    tab.close()
+    dressed = pw.load_frames("모나", br.MONA, "hoodie")
+    assert set(dressed) == set(frames) and dressed["stand_0"] == frames["stand_0"]
+
+
+def test_voice_files_are_level_with_the_other_companions():
+    """소리 14개 크기 −20 LUFS ±0.5, 최고값 0 dB 아래(사용자 12-28 '다른 동행이랑 맞추고'). ffmpeg가 없는 곳도 있어
+    잰 값을 파일 지문과 함께 적어 둠 — 파일을 바꾸면 다시 재야 함(docs/characters/도구/모나_목소리_크기.py.txt)."""
+    import hashlib
+    from pathlib import Path
+    record = json.loads((Path(__file__).parent / "data/mona_voice_loudness.json").read_text(encoding="utf-8"))
+    files = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+             for p in (paths.resource_dir() / "sounds" / "발랄한 여성").glob("*.mp3")}
+    assert len(files) == 14 and files == {n: r["sha256"] for n, r in record.items()}
+    assert all(abs(r["lufs"] + 20) <= .5 and r["peak"] < 0 for r in record.values())
 
 
 def test_affinity_opens_free_stages_and_stops_before_the_outfit():
