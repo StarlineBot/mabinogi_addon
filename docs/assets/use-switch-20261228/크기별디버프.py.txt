@@ -1,0 +1,12 @@
+import sys,cv2; sys.path.insert(0,"tests"); cv2.setNumThreads(1)
+import test_debuff_native_icons as T
+from mabinogi_addon import image_io, catalog
+from mabinogi_addon.tracker.debuff_engine import DebuffEngine
+tp=catalog.build_templates(list(T.entries().values()))
+s=float(sys.argv[1]); ok=miss=wrong=n=0; fr={}
+for name,(src,x,y,_) in T.NATIVE.items():
+    if name not in tp: continue
+    f=fr.setdefault(src,image_io.imread(src)); p=f[y-6:y+22,max(0,x-60):x+76]
+    p=p if s==1 else cv2.resize(p,None,fx=s,fy=s,interpolation=cv2.INTER_LINEAR); n+=1
+    got=T._detected(DebuffEngine(tp,list(tp)),p); ok+=name in got; miss+=name not in got
+print(f"디버프 {int(s*100)}%: 걸린 것을 알아봄 {ok} 못 알아봄 {miss} / {n}")

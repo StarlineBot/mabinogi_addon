@@ -1,0 +1,41 @@
+import sys,cv2,numpy as np; sys.path.insert(0,"tests"); cv2.setNumThreads(1)
+from mabinogi_addon import image_io
+what=sys.argv[1]; D="tests/data/"; S=(1.0,1.1,1.25,1.5)
+C={"190901":(1539,98),"190905":(1539,97),"190909":(1539,94),"190911":(1539,93),"190915":(1539,92),"190926":(1539,90),"191035":(1539,96),"185117":(1539,100),"185247":(1539,100),"200614":(1540,99),"200724":(1539,25),"193901":(1540,40),"201512":(1541,42)}
+def im(n): return image_io.imread(D+n,cv2.IMREAD_COLOR)
+def up(a,s): return a if s==1 else cv2.resize(a,None,fx=s,fy=s,interpolation=cv2.INTER_LINEAR)
+if what=="hp":
+    from mabinogi_addon.detect.boss_hp_reader import read_percent
+    for s in S:
+        ok=no=bad=0
+        for n,(r,v) in C.items():
+            g=read_percent(up(im(f"스크린샷 2026-10-09 {n}.png")[1248:1284,r-150:r],s)); ok+=g==v; no+=g is None; bad+=g not in(v,None)
+        print(f"보스 체력 숫자 {int(s*100)}%: 맞음 {ok} 못읽음 {no} 틀림 {bad} / {len(C)}",flush=True)
+if what=="debuff":
+    from mabinogi_addon.tracker import debuff_engine as de
+    from mabinogi_addon.detect.icon_matcher import DEFAULT_THRESHOLD
+    import pathlib
+    a=im("스크린샷 2026-10-09 190909.png")[1215:1250,1000:1545]
+    b=[(x,a[y:y+16,x:x+16]) for y in (8,) for x in range(5,200,24)]
+    # 화면에 그려진 디버프 16px 아이콘을 그대로 틀로 써서 같은 줄을 키워 비교
+    for s in S:
+        t=up(a,s); print(f"디버프 줄 아이콘(16px 틀) {int(s*100)}%:",[round(float(cv2.minMaxLoc(cv2.matchTemplate(t,p,cv2.TM_CCOEFF_NORMED))[1]),2) for _,p in b if p.std()>25])
+    print("기준",de.DEBUFF_DETECT_THRESHOLD)
+if what=="stat":
+    from mabinogi_addon.detect.stat_bars import locate_stat_bars,read_stat_bars
+    for s in S:
+        o=[]
+        for n in ("스크린샷 2026-10-12 000512.png","스크린샷 2026-10-12 200511.png","스크린샷 2026-10-09 190901.png"):
+            f=up(im(n),s); b=locate_stat_bars(f); o.append(None if b is None else [round(r.ratio,2) for r in read_stat_bars(f[b[1]:b[1]+b[3],b[0]:b[0]+b[2]])])
+        print(f"체력바 {int(s*100)}%:",o,flush=True)
+if what=="skill":
+    from mabinogi_addon.detect.skillbar_anchor import locate_skillbar
+    for s in S:
+        o=[]
+        for n in ("2026-10-11_123333.png","2026-10-30_windowed_wireweb_1.png"):
+            f=im(n); f=f[:f.shape[0]//3]; b=locate_skillbar(up(f,s)); o.append(b and tuple(round(v/s) for v in b))
+        print(f"단축바 자리 {int(s*100)}%:",o,flush=True)
+if what=="halo":
+    from mabinogi_addon.detect.halo_timer import read_seconds
+    from test_halo_timer import frame
+    for s in S: print(f"전투 시간 {int(s*100)}%:",[(read_seconds(frame(i)),read_seconds(up(frame(i),s))) for i in (1,2,33,48,74)])
