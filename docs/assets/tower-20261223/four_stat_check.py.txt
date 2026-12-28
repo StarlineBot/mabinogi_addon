@@ -1,0 +1,57 @@
+# 몬스터 능력치 나누는 법 견줌(플레이어가 늘 먼저, 민첩 1 = 회피 5%(최대 30%) + 치명타 8%). 플레이어는 총합 가운데 행운 몫이 싸움에 안 쓰임
+import random,statistics as st
+random.seed(4)
+A,B=.05,.08
+def fight(p,m):
+    H=hp=30+6*p[1]; e=30+6*m[1]; t=0
+    while t<80:
+        g=t%3==2
+        if not g and random.random()>min(.3,A*m[2]):
+            e-=(4+p[0])*1.6*(1.5 if random.random()<B*p[2] else 1)
+            if e<=0: return max(0,hp)/H,t+1
+        if random.random()>min(.3,A*p[2]): hp-=(4+m[0])*(1.5 if random.random()<B*m[2] else 1)*(.25 if g else 1)*.6
+        if hp<=0: return 0,t+1
+        t+=1
+    return 0,t
+def five(n):      # 힘 지능 체력 민첩 행운 아무렇게나
+    s=[0]*5
+    for _ in range(n): s[random.randrange(5)]+=1
+    return max(s[0],s[1]),s[2],s[3]
+def four(n):      # 힘 지능 체력 민첩 아무렇게나
+    s=[0]*4
+    for _ in range(n): s[random.randrange(4)]+=1
+    return max(s[0],s[1]),s[2],s[3]
+def typed(n,cap): # 물리형·마법형 먼저, 공격·체력 1/5 이상, 체력·민첩은 절반까지, 공격은 cap까지
+    lo=n//5; s=[lo,lo,0]; mx=[max(lo,round(n*cap)),(n+1)//2,(n+1)//2]
+    while sum(s)<n:
+        i=random.randrange(3)
+        if s[i]<mx[i]: s[i]+=1
+    return tuple(s)
+G={'다섯 능력치 아무렇게나':five,'네 능력치 아무렇게나':four,'네 능력치, 물리·마법 먼저(공격 절반까지)':lambda n:typed(n,.5),'〃 공격 40%까지':lambda n:typed(n,.4),'〃 공격 1/3까지':lambda n:typed(n,.34)}
+for title,p,n in (('1층: 나 10(행운 1), 적 10',(4,3,2),10),('1층: 나 10(행운 3), 적 10',(3,2,2),10),('10층 보스: 나 15(행운 2), 적 20',(6,4,3),20)):
+    print(title)
+    for k,g in G.items():
+        L=[];atk=[];T=[]
+        for _ in range(500):
+            m=g(n); r=[fight(p,m) for _ in range(40)]; L.append(1-st.mean(x[0] for x in r)); T.append(st.mean(x[1] for x in r)); atk.append(m[0]/n)
+        L.sort(); print(f"  {k:<28} 공격 몫 {st.mean(atk):.0%} · 잃는 HP {st.mean(L):.0%} (쉬운 10% {L[50]:.0%} ~ 어려운 10% {L[450]:.0%}) · 차례 {st.mean(T):.1f}")
+# 치명타를 행운으로(플레이어만), 민첩은 회피만. 몬스터는 네 능력치 아무렇게나(적어도 1씩), 치명타 없음
+def four1(n):
+    s=[1]*4
+    for _ in range(n-4): s[random.randrange(4)]+=1
+    return max(s[0],s[1]),s[2],s[3]
+def fight3(p,m,ev,cr):   # p = 공격 체력 민첩 행운
+    H=hp=30+6*p[1]; e=30+6*m[1]; t=0
+    while t<80:
+        g=t%3==2
+        if not g and random.random()>min(.4,ev*m[2]):
+            e-=(4+p[0])*1.6*(1.5 if random.random()<cr*p[3] else 1)
+            if e<=0: return max(0,hp)/H
+        if random.random()>min(.4,ev*p[2]): hp-=(4+m[0])*(.25 if g else 1)*.6
+        if hp<=0: return 0
+        t+=1
+    return 0
+print('--- 치명타는 행운(플레이어만), 몬스터 네 능력치 아무렇게나')
+for ev,cr in ((.05,.08),(.06,.10),(.07,.12)):
+    f=lambda p,n,N=20000:1-sum(fight3(p,four1(n),ev,cr) for _ in range(N))/N
+    print(f"민첩 1 = 회피 {ev:.0%}, 행운 1 = 치명타 {cr:.0%} | 1층(나 4·2·2·1, 적 10) {f((4,2,2,1),10):.0%} · 10층 보스(6·4·3·2, 적 20) {f((6,4,3,2),20):.0%} | 총합 13 적에게 그대로 {f((4,2,2,1),13):.0%} 공격+3 {f((7,2,2,1),13):.0%} 체력+3 {f((4,5,2,1),13):.0%} 민첩+3 {f((4,2,5,1),13):.0%} 행운+3 {f((4,2,2,4),13):.0%}")
