@@ -116,6 +116,65 @@ def test_boss_bar_is_found_on_the_whole_screen(scale):
     assert validate_scaled(screen[y:y + h, x:x + w], make_validator()) == scale  # 지난 자리 확인도 된다
 
 
+def _enlarged(full, box, scale):
+    """보스바 둘레를 게임처럼 화면 아래·가운데에 붙인 채 키운 화면과 기대 자리."""
+    height, width = full.shape[:2]
+    x, y, w, _ = box
+    x0, x1, y0 = max(0, x - 150), min(width, x + w + 150), y - 110
+    piece = up(full[y0:, x0:x1], scale)
+    left, top = round(width / 2 + (x0 - width / 2) * scale), round(height + (y0 - height) * scale)
+    out = full.copy()
+    piece = piece[max(0, -top):, max(0, -left):]
+    left, top = max(0, left), max(0, top)
+    piece = piece[:height - top, :width - left]
+    out[top:top + piece.shape[0], left:left + piece.shape[1]] = piece
+    return out, (round(width / 2 + (x - width / 2) * scale), round(height + (y - height) * scale))
+
+
+# 125%에서 못 찾거나 아랫줄·틀린 값으로 잡던 화면(QA 12-28): 짧은 이름(펠롬)·두 줄 보스바·폭 518·바닥과 이어진 바·13px 숫자
+HARD = {"스크린샷 2026-10-18 001541.png": (42, "25"), "스크린샷 2026-10-18 001216.png": (87, "39"),
+        "스크린샷 2026-10-18 001307.png": (75, "71"), "스크린샷 2026-10-09 201512.png": (42, "04"),
+        "스크린샷 2026-10-18 001801.png": (8, "49"), "스크린샷 2026-11-06 233618.png": (55, "00"),
+        "image03.png": (100, "00"), "image04.png": (100, "00"), "스크린샷 2026-10-31 174946.png": (55, "05"),
+        "스크린샷 2026-10-31 174933.png": (100, "00"), "mabinogi_2026_10_30_213520.png": (76, "52"),
+        "스크린샷 2026-11-06 233616.png": (55, "00"), "스크린샷 2026-10-09 200614.png": (99, "99"),
+        "스크린샷 2026-10-09 185152.png": (100, "00")}
+
+
+@pytest.mark.parametrize("name", HARD)
+def test_hard_boss_bars_are_found_at_every_scale(name):
+    full = shot(name)
+    base = locate_boss_bar(full, make_validator())
+    for scale in LARGE:
+        screen, (x, y) = _enlarged(full, base, scale)
+        box = locate_boss_bar(screen, make_validator())
+        assert box is not None and abs(box[0] - x) <= 5 and abs(box[1] - y) <= 5, (scale, box, (x, y))
+        assert bar_scale.of_box(*box[2:]) == scale
+        assert boss_hp_large.read(screen[box[1]:box[1] + box[3], box[0]:box[0] + box[2]], scale) == HARD[name]
+
+
+def test_upper_row_is_the_boss_even_when_its_health_is_low():
+    """고목의 페타크 14.99 / 고대의 의지 100 — 윗줄은 채움이 짧아 띠로 안 잡힌다. 디버프는 윗줄 위에 있다."""
+    full = shot("스크린샷 2026-11-06 233838.png")
+    for scale in LARGE[1:]:
+        screen, (_, lower) = _enlarged(full, (1018, 1252, 521, 37), scale)
+        x, y, w, h = locate_boss_bar(screen, make_validator())
+        assert 34 * scale <= lower - y <= 40 * scale and boss_hp_large.read(screen[y:y + h, x:x + w], scale) == (14, "99")
+
+
+def test_covered_upper_row_does_not_make_the_lower_row_the_boss():
+    full = shot("스크린샷 2026-11-06 233618.png")
+    x, y, w, h = locate_boss_bar(full, make_validator())
+    screen, (left, top) = _enlarged(full, (x, y, w, h), 1.25)
+    screen[top + 8:top + 36, left + 560:left + 640] = (0, 200, 230)  # 윗줄 숫자를 가림
+    box = locate_boss_bar(screen, make_validator())
+    assert box is None or abs(box[1] - top) <= 5
+
+
+def test_experience_bar_is_not_a_boss():
+    assert locate_boss_bar(shot("스크린샷 2026-11-14 230836.png"), make_validator()) is None
+
+
 @pytest.mark.parametrize("name", ("2026-10-11_123333.png", "2026-10-30_windowed_wireweb_1.png"))
 @pytest.mark.parametrize("scale", SCALES)
 def test_skillbar_is_found_and_whole_bar_is_copied(name, scale):
@@ -138,6 +197,8 @@ def test_skillbar_is_found_and_whole_bar_is_copied(name, scale):
 def test_width_decides_the_scale():
     assert bar_scale.of_width(521) == 1.0 and bar_scale.of_width(518) == 1.0 and bar_scale.of_width(523) == 1.0
     assert bar_scale.of_width(651) == 1.25 and bar_scale.of_width(573) == 1.1 and bar_scale.of_width(782) == 1.5
+    assert bar_scale.of_width(647) == 1.25 and bar_scale.of_width(654) == 1.25  # 518·523의 1.25배
+    assert bar_scale.fits(521, 37) and bar_scale.fits(651, 46) and not bar_scale.fits(650, 38) and not bar_scale.fits(600, 37)
     assert bar_scale.of_width(560) is None and bar_scale.of_width(300) is None
     assert bar_scale.of_box(651, 46) == 1.25
     assert bar_scale.of_box(651, 60) == 1.0  # 손으로 잡은 상자

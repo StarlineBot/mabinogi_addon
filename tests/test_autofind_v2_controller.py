@@ -363,7 +363,7 @@ def test_real_finders_last_positions_with_margin(app, isolated, loading):
     c.shutdown()
 
 
-BOSS, HALO = (700, 60, 520, 28), (880, 260, 160, 40)
+BOSS, HALO = (700, 60, 521, 37), (880, 260, 160, 40)
 
 
 def _second_run_without_boss(app, isolated, boss_now=None):

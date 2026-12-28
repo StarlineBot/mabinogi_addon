@@ -245,6 +245,7 @@ def _band_candidates(band, y_off, H, min_run, min_h, max_h, diagnostics, raw=Non
     return cands
 
 
+_ROW_STEPS = (34, 37, 39)  # 두 줄 보스바의 줄 간격(100% px): 펠롬 에르그 34, 보스 둘 37~39
 _LARGE_BOTTOM_FRAC = 0.55  # 인터페이스를 키우면 바가 그만큼 위로 올라간다(1080 화면 125%에서 0.70)
 
 
@@ -255,7 +256,8 @@ def read_large_bar(crop: np.ndarray, scale: float) -> tuple[int, str] | None:
     if reading is None:
         return None
     small = bar_scale.resize(crop, scale)
-    return reading if _has_name_text(small) and not _is_auxiliary_bar(small, _AUXILIARY_NAMES) else None
+    # 이름은 그려진 크기 그대로 본다 — 줄이면 획이 흐려져 두 글자 이름(펠롬)이 글자 없음으로 나온다
+    return reading if _has_name_text(crop) and not _is_auxiliary_bar(small, _AUXILIARY_NAMES) else None
 
 
 def validate_scaled(crop: np.ndarray, validate) -> float | None:
@@ -263,8 +265,10 @@ def validate_scaled(crop: np.ndarray, validate) -> float | None:
     from . import bar_scale
     if crop is None or crop.size == 0:
         return None
-    scale = bar_scale.of_box(crop.shape[1], crop.shape[0])
-    if scale != 1.0:
+    scale = bar_scale.of_width(crop.shape[1])
+    if scale not in (None, 1.0):
+        if not bar_scale.fits(crop.shape[1], crop.shape[0]):
+            return None  # 폭은 큰 화면인데 높이가 100% — 100% 판독에 넣으면 55%를 5%로 읽는다
         return scale if read_large_bar(crop, scale) is not None else None
     return 1.0 if validate(crop) else None
 
@@ -276,20 +280,50 @@ def _locate_large(frame, diagnostics) -> tuple[int, int, int, int] | None:
     y_off = int(H * _LARGE_BOTTOM_FRAC)
     hsv = cv2.cvtColor(frame[y_off:], cv2.COLOR_BGR2HSV)
     sat = (hsv[:, :, 1] > _SAT_MIN) & (hsv[:, :, 2] > _VAL_MIN)
-    raw: list[tuple[int, int, int, int]] = []
     min_run = int(min(W, _REF_W) * _MIN_W_FRAC)
-    _band_candidates(sat, y_off, H, min_run, int(_REF_H * _MIN_H_FRAC), int(_REF_H * _MAX_H_FRAC), None, raw)
-    for x, y, w, h in sorted(raw, key=lambda b: b[1]):
-        scale = bar_scale.of_width(w)
-        if scale is None or scale == 1.0:
-            continue
-        height = round(bar_scale.BAR_H * scale)
-        top = max(0, min(round(y + h / 2 - height / 2), H - height))
-        if read_large_bar(frame[top:top + height, x:x + w], scale) is not None:
-            if diagnostics is not None:
-                diagnostics.update(rejection=None, interface_scale=scale)
-            return (int(x), int(top), int(w), int(height))
+
+    def bands(mask):
+        raw: list[tuple[int, int, int, int]] = []
+        _band_candidates(mask, y_off, H, min_run, int(_REF_H * _MIN_H_FRAC), int(_REF_H * _MAX_H_FRAC), None, raw)
+        return [(box, scale) for box in sorted(raw, key=lambda b: b[1])
+                if (scale := bar_scale.of_width(box[2])) not in (None, 1.0)]
+
+    def pick(found, rows):
+        """두 줄이면 윗줄이 보스 — 체력이 적은 윗줄은 띠로 안 잡히므로 한 줄 위부터 읽어 본다."""
+        for (x, y, w, h), scale in found:
+            height, middle = round(bar_scale.BAR_H * scale), y + h / 2
+            if any(other == scale and _ROW_STEPS[0] - 4 <= (middle - oy - oh / 2) / scale <= _ROW_STEPS[-1] + 3
+                   for (_, oy, _, oh), other in rows):
+                continue  # 윗줄이 보이는데 못 읽었다(가려짐) — 아랫줄을 보스로 잡으면 디버프가 모두 '안 걸림'이 된다
+            for step in (*_ROW_STEPS, 0):
+                top = min(round(middle - step * scale - height / 2), H - height)
+                if top >= 0 and read_large_bar(frame[top:top + height, x:x + w], scale) is not None:
+                    if diagnostics is not None:
+                        diagnostics.update(rejection=None, interface_scale=scale)
+                    return (int(x), int(top), int(w), int(height))
+        return None
+
+    found = bands(sat)
+    if found:
+        box = pick(found, found)
+        if box is not None or any(scale > 1 for _, scale in found):
+            return box
+    if int(_row_longest_runs(sat)[0].max(initial=0)) < min_run:
+        return None  # 바만큼 긴 줄이 아예 없음 — 나눠 봐야 소용없다(보스 없는 보통 화면)
+    for _, _, keep in _color_splits(hsv):  # 바닥 색이 바와 이어짐 — 100%와 같은 방법으로 나눠 본다(나눈 조각이 윗줄처럼 보일 수 있어 줄 확인은 안 함)
+        box = pick(bands(sat & keep), ())
+        if box is not None:
+            return box
     return None
+
+
+def _color_splits(hsv):
+    """채도 높은 바닥이 바와 한 덩어리일 때 나눠 볼 (종류, 기준, 마스크): 색조별 → 밝기 상한별."""
+    hue, val = hsv[:, :, 0].astype(np.int16), hsv[:, :, 2]
+    for lo in range(0, 180, _HUE_STEP):
+        yield "hue", lo, ((hue - lo) % 180) < _HUE_WIDTH
+    for hi in _VALUE_SPLITS:
+        yield "value", hi, val < hi
 
 
 def locate_boss_bar(
@@ -298,11 +332,27 @@ def locate_boss_bar(
     """보스 체력바 자리. 100% 크기로 먼저 찾고(예전 그대로), 없을 때만 키운 인터페이스로 본다(12-28)."""
     from . import bar_scale
     found = _locate_native(frame, validate, diagnostics=diagnostics, auxiliary_names=auxiliary_names)
-    if found is not None and validate is not None and bar_scale.of_width(found[2]) not in (None, 1.0):
-        return _locate_large(frame, diagnostics) or found  # 110%는 100% 판독으로도 가끔 읽힌다 — 상자 크기를 맞게
+    if found is not None and validate is not None and bar_scale.of_width(found[2]) != 1.0:
+        # 폭이 100%가 아니면 100% 판독이 통과해도 그대로 믿지 않는다(55%를 5%로 읽음) — 큰 쪽으로 보고, 아니면 숫자 크기가 100%일 때만
+        large = _locate_large(frame, diagnostics)
+        if large is not None or _native_number(frame, found):
+            return large or found
+        if diagnostics is not None:
+            diagnostics["rejection"] = "bar_width_unknown"
+        return None
     if found is not None or validate is None or frame is None or frame.size == 0 or frame.shape[0] < 40 or frame.shape[1] < 80:
         return found
     return _locate_large(frame, diagnostics)
+
+
+def _native_number(frame, box) -> bool:
+    """상자 안 숫자가 100% 크기이고 두 판독기의 값이 같은가."""
+    from . import boss_hp_large
+    from .boss_hp_reader import read_percent
+    x, y, w, h = box
+    crop = frame[y:y + h, x:x + w]
+    got = boss_hp_large.read(crop, 1.0)
+    return got is not None and got[0] == read_percent(crop)
 
 
 def _locate_native(
@@ -340,11 +390,7 @@ def _locate_native(
         # 채도 높은 바닥(파란 얼음 등)이 바와 한 덩어리가 되면 기하 조건에서 떨어진다(0.30.1 QA, 213520).
         # 색조별로 나눠 다시 찾는다 — 바 채움(초록·빨강 등)은 다른 색조의 바닥과 갈라진다.
         # 같은 색조(파란 바 + 파란 얼음)면 밝기로: 바닥은 매우 밝고(V 250) 바 채움은 어둡다(V 150~165).
-        hue = hsv[y_off:, :, 0].astype(np.int16)
-        val = hsv[y_off:, :, 2]
-        splits = [("hue", lo, ((hue - lo) % 180) < _HUE_WIDTH) for lo in range(0, 180, _HUE_STEP)]
-        splits += [("value", hi, val < hi) for hi in _VALUE_SPLITS]
-        for kind, at, keep in splits:
+        for kind, at, keep in _color_splits(hsv[y_off:]):
             cands = _band_candidates(sat[y_off:, :] & keep, y_off, H, min_run, min_h, max_h, diagnostics)
             if cands:
                 if diagnostics is not None:

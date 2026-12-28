@@ -85,13 +85,17 @@ def size_differs(key: str, a, b) -> bool:
 
 def stale_after_resize(last: dict, seen: dict, *, resized: bool = False) -> set:
     """지난 자리 중 지금 인터페이스 크기와 맞지 않아 쓰면 안 되는 항목. seen = 방금 찾은 단축바·체력바.
-    ① 단축바·체력바 크기가 지난번과 다름 ② 지난 보스바 상자의 배율이 지금 단축바 배율과 다름(예전 판이 남긴 기록)."""
+    ① 단축바·체력바 크기가 지난번과 다름 ② 지난 보스바의 폭이 지금 단축바와 다른 배율(예전 판이 남긴 기록)
+    ③ 지난 보스바의 폭·높이가 어느 배율에도 맞지 않음(예전 판은 125%에서도 높이를 37로 남겼다)."""
     from .detect import bar_scale
     changed = resized or any(size_differs(key, last.get(key), box) for key, box in seen.items())
-    if not changed and last.get("boss") and seen.get("skillbar"):
+    boss = last.get("boss")
+    if not changed and boss and not bar_scale.fits(boss[2], boss[3]):
+        changed = True
+    if not changed and boss and seen.get("skillbar"):
         scale = seen["skillbar"][3] / SKILLBAR_H
         # 단축바만 따로 작게 쓰는 화면(76%)이 있다 — 보스바로 잴 수 있는 크기일 때만 견준다
-        changed = scale >= bar_scale.MIN and abs(bar_scale.of_box(*last["boss"][2:]) - scale) > 0.035
+        changed = scale >= bar_scale.MIN and abs(bar_scale.of_width(boss[2]) - scale) > 0.035
     return {key for key in SIZE_KEYS if key in last} if changed else set()
 
 

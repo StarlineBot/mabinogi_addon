@@ -12,7 +12,7 @@ import numpy as np
 BAR_W, BAR_H = 521, 37
 STEP = 0.05         # 게임 인터페이스 크기는 5% 단위로 본다(한 칸 = 26px)
 MIN, MAX = 0.9, 2.0  # 90% 미만은 자동 찾기의 최소 폭(461px)보다 짧다
-WIDTH_TOL = 4       # 실측 폭 518~523
+WIDTH_TOL = 4       # 실측 폭 518~523(100%에서 — 배율만큼 함께 늘어난다)
 MEASURE_ROWS = 3    # 이 폭으로 이어진 줄이 이만큼은 있어야
 
 _current = 1.0
@@ -31,13 +31,19 @@ def set_current(scale: float) -> None:
 def of_width(width: int) -> float | None:
     """바 폭 → 배율. 5% 단위에 맞지 않으면 None."""
     scale = round(round(width / BAR_W / STEP) * STEP, 2)
-    return scale if MIN <= scale <= MAX and abs(width - BAR_W * scale) <= WIDTH_TOL else None
+    return scale if MIN <= scale <= MAX and abs(width - BAR_W * scale) <= WIDTH_TOL * max(1.0, scale) else None
 
 
 def of_box(w: int, h: int) -> float:
     """자동 찾기가 잡은 상자(폭·높이 둘 다 그 배율) → 배율. 아니면 1.0(손으로 잡은 상자 등)."""
     scale = of_width(w)
     return scale if scale is not None and abs(h - BAR_H * scale) <= 2 else 1.0
+
+
+def fits(w: int, h: int) -> bool:
+    """자동 찾기가 남긴 상자로 맞는 크기인가 — 폭이 어느 배율이고 높이도 그 배율. 예전 판은 125%에서도 높이를 37로 남겼다(650×38)."""
+    scale = of_width(w)
+    return scale is not None and abs(h - BAR_H * scale) <= 2
 
 
 def resize(crop: np.ndarray, scale: float, interpolation: int = cv2.INTER_LINEAR) -> np.ndarray:

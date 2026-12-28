@@ -79,10 +79,15 @@ def _only(*keys):
     return lambda key: key in keys
 
 
+# 예전 판은 125%에서도 높이를 37로 남겼다(테스터 기록 650×38) · 새 판의 46 · 어느 배율에도 안 맞는 폭
+OLD_BOSS = ((1593, 1924, 650, 38), (1595, 1972, 651, 37), (1595, 1967, 651, 46), (1595, 1967, 600, 37))
+
+
+@pytest.mark.parametrize("boss", OLD_BOSS)
 @pytest.mark.parametrize("skillbar", ((2, 12, 1460, 111), (2, 12, 1168, 89)))
-def test_last_places_of_another_size_are_not_used(app, isolated, skillbar):  # noqa: F811
-    """125%에서 남긴 자리(테스터 상자 650×38) → 100%로 켬. 단축바 기록만 이미 100%로 바뀌어 있어도(예전 판) 마찬가지."""
-    _write_last(isolated, {"skillbar": skillbar, "boss": (1593, 1965, 650, 46), "halo_timer": (1870, 200, 120, 44)})
+def test_last_places_of_another_size_are_not_used(app, isolated, skillbar, boss):  # noqa: F811
+    """125%에서 남긴 자리 → 100%로 켬. 단축바 기록만 이미 100%로 바뀌어 있어도(예전 판) 마찬가지."""
+    _write_last(isolated, {"skillbar": skillbar, "boss": boss, "halo_timer": (1870, 200, 120, 44)})
     c, clock, capture = _controller(_without_boss(SCREENS[1.0]), _only("skillbar", "boss"))
     _run(c, clock, 5)
     assert c.engine.phase == "stable"
@@ -92,6 +97,21 @@ def test_last_places_of_another_size_are_not_used(app, isolated, skillbar):  # n
     _run(c, clock, 3)
     assert _boss_at(c, 1.0) and bar_scale.current() == 1.0
     assert json.loads(isolated.read_text(encoding="utf-8"))["autofindV2"]["last"]["boss"]["box"]["w"] == 521
+
+
+@pytest.mark.parametrize("skillbar,boss", (((2, 12, 1460, 111), BOSS[1.25]), ((2, 12, 1460, 111), OLD_BOSS[0]), ((2, 12, 1168, 89), OLD_BOSS[1]),
+                                           ((2, 12, 1168, 89), BOSS[1.0])))
+def test_old_places_on_a_larger_screen(app, isolated, skillbar, boss):  # noqa: F811
+    """지금 125% — 크기가 맞는 지난 자리(651×46)만 남기고, 보스가 나타나면 그 크기로 잡는다."""
+    _write_last(isolated, {"skillbar": skillbar, "boss": boss})
+    c, clock, capture = _controller(_without_boss(SCREENS[1.25]), _only("skillbar", "boss"))
+    _run(c, clock, 5)
+    item = c.engine.items["boss"]
+    kept = boss[2:] == (651, 46) and skillbar[3] == 111
+    assert item.pending if kept else item.status == v2.WAITING and item.box is None
+    capture.frame = SCREENS[1.25]
+    _run(c, clock, 3)
+    assert _boss_at(c, 1.25) and bar_scale.current() == 1.25
 
 
 def test_last_places_of_the_same_size_are_still_used_at_once(app, isolated):  # noqa: F811
@@ -157,4 +177,8 @@ def test_size_rules():
     assert v2.size_differs("stat_bars", (0, 0, 104, 32), (0, 0, 130, 40))
     last = {"skillbar": (2, 12, 888, 68), "boss": BOSS[1.0], "tuarim": (1, 1, 42, 16)}
     assert v2.stale_after_resize(last, {"skillbar": (2, 12, 888, 68)}) == set()  # 단축바만 작은 화면
+    assert v2.stale_after_resize(last, {}) == set()
+    for boss in OLD_BOSS[:2]:  # 상자만 봐도 틀린 기록 — 단축바를 못 찾았어도, 지금 화면이 몇 %여도
+        for now in ({}, {"skillbar": (2, 12, 1168, 89)}, {"skillbar": (2, 12, 1460, 111)}):
+            assert "boss" in v2.stale_after_resize({"boss": boss}, now)
     assert v2.stale_after_resize(last, {"skillbar": (2, 12, 888, 68)}, resized=True) == {"boss", "tuarim"}
