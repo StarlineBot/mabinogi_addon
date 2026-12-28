@@ -1,5 +1,5 @@
 // 탑 오르기 새 규칙(명세 17-12, 12-28). 화면과 떼어 둠: 함수마다 무슨 일이 있었는지 목록(ev)을 돌려줌
-const T={maxF:30,CAP:5,HIT:2,N:.6,S:2.4,GUARD:.15,TR:{lena:.3,star:.7,aria:.03,darae:1.4,zz:1,zzB:2,ian:.6,ciel:.4,berta:.3,bjorn:.1,bjornD:.05},VUL:.3,CNT:.5,AUTO:.07,OWN:3,WOWN:1.5,WFAM:4,SLOT:5,BLEED:.2,SHOCK:.3,BRK:1.5,COLD:.3,FRZ:2,BURN:.3,WEAK:.5,BUN:3,SET:{fire:.1,bolt:.2,ice:.1,cut:.7,blow:.5},FCD:.5,CMAX:.7,EV:.03,EVX:.3,DE:0,REST:0,CAMP:.5,G2:[.45,.65],G3:[.32,.46],BH:1.5,BA:1};
+const T={maxF:30,CAP:5,HIT:2,N:.6,S:2.4,GUARD:.15,TR:{lena:.3,star:.7,aria:.03,darae:1.4,zz:1,zzB:2,ian:.6,ciel:.4,berta:.3,bjorn:.1,bjornD:.05},VUL:.3,CNT:.5,AUTO:.07,OWN:3,WOWN:1.5,WFAM:4,SLOT:5,BLEED:.2,SHOCK:.3,BRK:1.5,COLD:.3,FRZ:2,BURN:.3,WEAK:.5,BUN:3,SET:{fire:.1,bolt:.2,ice:.1,cut:.7,blow:.5,stab:.5},STAB:.3,FCD:.5,CMAX:.7,EV:.03,EVX:.3,DE:0,REST:0,CAMP:.5,G2:[.45,.65],G3:[.32,.46],BH:1.5,BA:1};
 let rnd=Math.random; const setRnd=f=>rnd=f;
 const pick=a=>a[Math.floor(rnd()*a.length)],shuf=a=>{a=a.slice();for(let i=a.length;i>1;){const j=Math.floor(rnd()*i--);[a[i],a[j]]=[a[j],a[i]]}return a};
 const wpick=o=>{let r=rnd()*Object.values(o).reduce((a,b)=>a+b);for(const k in o)if((r-=o[k])<0)return k};
@@ -22,7 +22,8 @@ const LV=['','1레벨','2레벨','3레벨','3레벨(금)','★'],LM=[0,1,1.2,1.4
 const pct=x=>Math.round(x*100);
 const FAM={fire:{set:n=>`화염 치명타 +${pct(n*T.SET.fire)}%, 치명타 피해 2.5배`,n:'화염',w:'하나를 세게',t:'치명타가 나면 다음 화염 공격은 기력 0',r:'치명타가 나면 다음 화염 공격은 기력 없이 씀. 불꽃 비 같은 범위 공격에 맞은 적은 화상에 걸려, 3차례 동안 화염 치명타 확률 +30%'},ice:{set:n=>`얼음 공격이 바로 결빙시킬 확률 ${pct(n*T.SET.ice)}%, 결빙된 적이 받는 피해 +${pct(n*T.SET.ice)}%`,n:'얼음',w:'약하지만 안전하게',t:'맞으면 동상, 또 맞으면 결빙',r:'얼음에 맞은 적은 동상에 걸려 공격이 30% 약해짐. 동상인 적이 얼음을 또 맞으면 결빙되어 두 차례 못 움직임(보스는 세 차례 동안 공격이 70% 약해짐). 얼음 깨기나 타격 스킬로 치면 얼음이 깨지며 크게 아프고 주변도 다침. 깨면 다시 움직임'},
  bolt:{set:n=>`번개 피해 +${pct(n*T.SET.bolt)}%`,n:'번개',w:'여럿을 한꺼번에',t:'맞은 적은 감전. 감전된 적이 번개를 또 맞으면 추가 피해',r:'번개에 맞은 적은 감전됨(최대 3). 감전된 적이 번개를 또 맞으면 감전 하나마다 0.3배 피해를 더 받음'},
- cut:{set:n=>`출혈 하나마다 차례마다 ${T.BLEED}배 → ${+(T.BLEED*(1+n*T.SET.cut)).toFixed(2)}배`,n:'베기',t:'깊은 상처로 출혈을 내고, 출혈 중인 적을 더 아프게',r:'깊은 상처와 숫돌이 출혈을 냄. 출혈은 하나마다 차례마다 0.2배 피해(최대 5), 싸움이 끝날 때까지 이어짐. 상처 베기는 출혈 중인 적에게 더 아프고, 상처 후비기는 출혈을 모두 터뜨림'},blow:{set:n=>`약화된 적이 다음 타격에 더 받는 피해 ${pct(T.WEAK)}% → ${pct(T.WEAK+n*T.SET.blow)}%`,n:'타격',t:'약화시키고 세게. 방어한 다음 차례에는 기력 2칸 덜 듦',r:'방패 치기, 밀어붙이기, 땅울리기는 적을 약화시킴. 약화된 적은 다음 타격을 50% 더 아프게 맞음. 방어한 바로 다음 차례에는 기력이 2칸 덜 듦'}};
+ cut:{set:n=>`출혈 하나마다 차례마다 ${T.BLEED}배 → ${+(T.BLEED*(1+n*T.SET.cut)).toFixed(2)}배`,n:'베기',t:'깊은 상처로 출혈을 내고, 출혈 중인 적을 더 아프게',r:'깊은 상처와 숫돌이 출혈을 냄. 출혈은 하나마다 차례마다 0.2배 피해(최대 5), 싸움이 끝날 때까지 이어짐. 상처 베기는 출혈 중인 적에게 더 아프고, 상처 후비기는 출혈을 모두 터뜨림'},blow:{set:n=>`약화된 적이 다음 타격에 더 받는 피해 ${pct(T.WEAK)}% → ${pct(T.WEAK+n*T.SET.blow)}%`,n:'타격',t:'약화시키고 세게. 방어한 다음 차례에는 기력 2칸 덜 듦',r:'방패 치기, 밀어붙이기, 땅울리기는 적을 약화시킴. 약화된 적은 다음 타격을 50% 더 아프게 맞음. 방어한 바로 다음 차례에는 기력이 2칸 덜 듦'},
+ stab:{set:n=>`찌르기 치명타 피해 2배 → ${+(2+n*T.SET.stab).toFixed(1)}배`,n:'찌르기',t:'치명타가 잘 터짐(확률 +30%)',r:'찌르기 공격은 모두 치명타 확률 +30%. 집중을 쓰면 다음 공격이 반드시 치명타'}};
 // s 물리p/마법m, k 공격은 s와 같고 도움은 s, f 갈래, c 기력, m 배율, t 대상, cr 치명타 확률 더함, fr 동상, bu 화상, bl 출혈, 대신(벌): hpc HP 잃음 ng 다음 차례 방어 못 함 ex 이번 차례 더 아픔 ne 다음 차례 기력 안 참
 const SK={
 // 마법
@@ -62,7 +63,7 @@ wound:{n:'깊은 상처',s:'p',f:'cut',c:2,m:1,t:'one',bl:3,d:'출혈 3'},
 cut2:{n:'상처 베기',s:'p',f:'cut',c:2,m:1.2,t:'one',bb:2.5,d:'출혈 중인 적이면 {b}배'},
 spin:{n:'회전 베기',s:'p',f:'cut',c:2,m:.9,t:'all'},
 whirl:{n:'소용돌이',s:'p',f:'cut',c:4,m:.65,t:'all',rep:3,lock:200,d:'세 번'},
-knife:{n:'단검 던지기',s:'p',f:'cut',c:1,m:1.4,t:'one',ex:.3,d:'대신 이번 차례에 30% 더 아프게 맞음'},
+knife:{n:'단검 던지기',s:'p',f:'stab',c:1,m:1.4,t:'one',ex:.3,d:'대신 이번 차례에 30% 더 아프게 맞음'},
 dig:{n:'상처 후비기',s:'p',f:'cut',c:2,m:1,t:'one',per:1.2,con:1,lock:200,d:'출혈을 모두 터뜨려 하나마다 +{e}배'},
 whet:{n:'숫돌',s:'p',k:'s',f:'cut',c:1,v:[0,3,4,5,6,6],t:'me',lock:150,d:'{v}차례 동안 때릴 때마다 출혈 1',star:'출혈 2씩'},
 smash:{n:'강타',s:'p',f:'blow',c:3,m:2.6,t:'one'},
@@ -75,13 +76,13 @@ head:{n:'박치기',s:'p',f:'blow',c:1,m:1.9,t:'one',hpc:.05,d:'대신 HP를 5% 
 slam:{n:'내려찍기',s:'p',f:'blow',c:4,m:3.7,t:'one',lock:200},
 quake:{n:'지진',s:'p',f:'blow',c:4,m:1.8,t:'all',lock:300},
 thorn:{n:'되갚기',s:'p',k:'s',f:'blow',c:1,v:[0,2,2.5,3,3.2,3.2],t:'me',d:'이번 차례 피해를 절반만 받고, 받은 피해의 {v}배를 돌려줌. 방어로 침',star:'두 차례 동안'},
-weak:{n:'약점 찌르기',s:'p',c:2,m:1.7,t:'one',vul:3,d:'그 적이 3차례 동안 받는 피해 +30%'},
+weak:{n:'약점 찌르기',s:'p',f:'stab',c:2,m:1.7,t:'one',vul:3,d:'그 적이 3차례 동안 받는 피해 +30%'},
 finish:{n:'마무리 일격',s:'p',c:2,m:1.5,t:'one',low:2,d:'HP가 30% 아래면 두 배'},
-raid:{n:'기습',s:'p',c:2,m:1.5,t:'one',first:2,d:'첫 차례에 쓰면 두 배'},
-vital:{n:'급소 노리기',s:'p',c:2,m:1.5,t:'one',cr:.3,lock:100,d:'치명타 확률 +30%'},
-flurry:{n:'연속 찌르기',s:'p',c:3,m:.75,t:'rand',n4:4,lock:300,d:'네 번, 칠 때마다 무작위 적'},
+raid:{n:'기습',s:'p',f:'stab',c:2,m:1.5,t:'one',first:2,d:'첫 차례에 쓰면 두 배'},
+vital:{n:'급소 노리기',s:'p',f:'stab',c:2,m:1.7,t:'one',cr:.3,lock:100,d:'치명타 확률 30% 더'},
+flurry:{n:'연속 찌르기',s:'p',f:'stab',c:3,m:.75,t:'rand',n4:4,lock:300,d:'네 번, 칠 때마다 무작위 적'},
 quell:{n:'충격파',s:'p',c:5,m:1.2,t:'all',sn:1,d:'모두 한 차례 기절(보스는 이번 공격이 절반)'},
-focus:{n:'집중',s:'p',k:'s',c:2,v:[0,2,2.25,2.5,2.6,2.6],t:'me',d:'다음 공격이 반드시 치명타(피해 {v}배)',star:'다음 공격 두 번에'},
+focus:{n:'집중',s:'p',k:'s',f:'stab',c:2,v:[0,2,2.25,2.5,2.6,2.6],t:'me',d:'다음 공격이 반드시 치명타(피해 {v}배)',star:'다음 공격 두 번에'},
 grit:{n:'무리하기',s:'p',k:'s',c:0,v:[0,2,3,3,4,4],t:'me',once:1,free:1,hpc:.05,d:'HP를 5% 잃고 이 층 동안 기력 상한 +{v}, 그만큼 채움. 차례를 쓰지 않음, 층마다 한 번'},
 aid:{n:'응급 치료',s:'p',k:'s',c:2,v:[0,20,24,28,30,30],t:'me',once:1,d:'HP {v}% 회복, 층마다 한 번',star:'층마다 두 번'},
 shout:{n:'함성',s:'p',k:'s',c:2,v:[0,50,55,60,65,65],t:'me',lock:150,d:'적 전체의 다음 공격을 {v}% 약하게',star:'다음 공격 두 번'}};
@@ -118,7 +119,7 @@ function plan(R){const B=R.B;for(const m of B.e){const d=MOB[m.k];let p;
  m.p=p;m.see=who(R)=='ian'||!B.blind&&!d?.hide&&(!!m.boss||m.ch>0||m.k=='golem'||rnd()<.7);m.dead=hurtOf(R,m)>=R.hp+(B.sl||0)}}
 function hurtOf(R,m,g){const B=R.B;if((m.iz||m.zz||m.sn)&&!m.boss)return 0;return Math.round(m.at*(m.zz?1/3:1)*(1-T.TR.bjornD*(B.rg||0))*(m.iz?.3:1-T.COLD*(m.fr||0))*(1+B.ex)*(B.dr||1)*(MULT[m.p]||0)*(m.wk||1)*(B.ward?1-B.wv:1)*(B.th?.5:1)*(g?T.GUARD:1))}
 const uses=g=>g==5?2:1;
-// 모음: 3개부터 모은 하나마다 — 화염 치명타 확률(치명타 피해도 2.5배), 번개 피해, 얼음 얼릴 확률과 언 적이 받는 피해, 베기 출혈 피해, 타격 약화 효과
+// 모음: 3개부터 모은 하나마다 — 화염 치명타 확률(치명타 피해도 2.5배), 번개 피해, 얼음 얼릴 확률과 언 적이 받는 피해, 베기 출혈 피해, 타격 약화 효과, 찌르기 치명타 피해
 const cost=(R,k)=>{const q=SK[k],B=R.B;if(!q)return 0;const c=q.c;if(!B)return c;if(q.f=='fire'&&q.m&&B.ff)return 0;return q.f=='blow'&&B.gd?Math.max(0,c-2):c};
 const setB=(R,f)=>{const n=famN(R,f);return n>=3?n*T.SET[f]:0};
 const setD=(R,f)=>f=='bolt'?setB(R,f):0;
@@ -127,12 +128,12 @@ function can(R,k,g){const B=R.B;if(k=='guard')return B.ng==1?'이번 차례에�
 // 피해 = 공격력 × 배율 × (1 + 보너스 합) × 치명타
 const atkOf=(R,k)=>{const s=stat(R),q=SK[k];return!q?Math.max(s.M,s.P):q.s=='m'?s.M:s.P};
 const famN=(R,f)=>R.sk.filter(x=>SK[x.k].f==f).length;
-const critOf=(R,k,m)=>R.B.fn>0?1:Math.min(T.CMAX,stat(R).cr+(SK[k]?.cr||0)+(R.B.hot?R.B.hv:0)+(SK[k]?.f=='fire'?setB(R,'fire')+(m?.bu?T.BURN:0):0));
+const critOf=(R,k,m)=>R.B.fn>0?1:Math.min(T.CMAX,stat(R).cr+(SK[k]?.cr||0)+(SK[k]?.f=='stab'?T.STAB:0)+(R.B.hot?R.B.hv:0)+(SK[k]?.f=='fire'?setB(R,'fire')+(m?.bu?T.BURN:0):0));
 // 구분: 공격 스킬은 [단일] 아니면 [범위](여럿·무작위·튕김·주변까지)
 const multi=q=>!!q&&(q.t!='one'||!!q.side)&&!!q.m;
 const trait=(R,q,m)=>{const B=R.B,c=who(R),X=T.TR;return c=='lena'?(q?.s=='m'?X.lena:0):c=='star'?(multi(q)?X.star:0):c=='ciel'?(B.ct===m.id&&!multi(q)?X.ciel*B.cc:0):c=='berta'?(q?.m&&B.ls&&B.ls!=q.s?X.berta:0):c=='bjorn'?X.bjorn*(B.rg||0):0};
 function dmg(R,k,g,m,cr){const B=R.B,q=SK[k],mag=q?.s=='m';const bon=B.bonus+(m.vt?T.VUL:0)+(mag&&B.cn?B.chant:0)+trait(R,q,m);
- return atkOf(R,k)*(q?mul(k,g)+(q.per?q.per*LM[g]*(m.bl||0):0)+(q.ps?q.ps*LM[g]*(m.sh||0):0):1)*(1+bon)*(1+setD(R,q?.f))*(q?.bx&&m.bu?q.bx:1)*(q?.bb&&m.bl?q.bb:1)*(q?.f=='blow'&&m.bw?1+T.WEAK+setB(R,'blow'):1)*(m.zz&&!m.boss?T.TR.darae:1)*(q?.low&&m.hp<m.mx*.3?q.low:1)*(q?.first&&!B.t?q.first:1)*(m.iz&&brks(q)?q.br||T.BRK:1)*(m.iz?1+setB(R,'ice'):1)*(cr?(B.fn?B.focus:2)+(q?.f=='fire'&&setB(R,'fire')?T.FCD:0):1)}
+ return atkOf(R,k)*(q?mul(k,g)+(q.per?q.per*LM[g]*(m.bl||0):0)+(q.ps?q.ps*LM[g]*(m.sh||0):0):1)*(1+bon)*(1+setD(R,q?.f))*(q?.bx&&m.bu?q.bx:1)*(q?.bb&&m.bl?q.bb:1)*(q?.f=='blow'&&m.bw?1+T.WEAK+setB(R,'blow'):1)*(m.zz&&!m.boss?T.TR.darae:1)*(q?.low&&m.hp<m.mx*.3?q.low:1)*(q?.first&&!B.t?q.first:1)*(m.iz&&brks(q)?q.br||T.BRK:1)*(m.iz?1+setB(R,'ice'):1)*(cr?(B.fn?B.focus:2)+(q?.f=='fire'&&setB(R,'fire')?T.FCD:0)+(q?.f=='stab'?setB(R,'stab'):0):1)}
 const hits=(R,k,i)=>{const e=R.B.e,q=SK[k],t=q?.t||'one';return q?.rep?Array(q.rep).fill(e.map((_,j)=>j)).flat():q?.two?[i,i]:q?.side?[i,...e.map((_,j)=>j).filter(j=>j!=i)]:t=='all'||t=='rand'?e.map((_,j)=>j):t=='bounce'?(e.length<2?[0]:[0,1,2].map(j=>j%e.length)):t=='one'?[i]:e.slice(0,t=='two'?2:3).map((_,j)=>j)};
 const brks=q=>!!q&&!!(q.br||q.f=='blow'&&q.m);
 const chill=(R,m,n,ev)=>{if(m.iz)return;m.fr=(m.fr||0)+n;if(m.fr>=2){m.fr=0;m.iz=T.FRZ+(m.boss?1:0);ev.push({e:'stun',id:m.id,boss:m.boss})}else ev.push({e:'fr',id:m.id,n:m.fr})};
