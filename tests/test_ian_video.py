@@ -226,11 +226,10 @@ def test_lazy_frames_memory_like_starline():
         w.close()
 
 
-def test_qa_frame_check_passes():
+@pytest.mark.parametrize("outfit", ["", "vest_tie", "guild_uniform"])   # 옷마다 따로(한 번에 하면 막 켜진 컨테이너에서 60초 넘음 — QA 12-28)
+def test_qa_frame_check_passes(outfit):
     from scripts.qa_frame_check import check
-    assert check("이안") == []
-    assert check("이안", "vest_tie") == []
-    assert check("이안", "guild_uniform") == []
+    assert check("이안", outfit) == []
 
 
 def test_guild_landing_ends_on_stand_by_body():

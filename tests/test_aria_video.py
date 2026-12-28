@@ -9,6 +9,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+import pytest
 
 from mabinogi_addon import image_io
 from mabinogi_addon.character import brain as br
@@ -364,7 +365,7 @@ def test_lazy_frames_memory_like_starline():
         w.close()
 
 
-def test_qa_frame_check_passes():
+@pytest.mark.parametrize("outfit", ["", "tshirt"])   # 옷마다 따로(한 번에 하면 막 켜진 컨테이너에서 60초 넘음 — QA 12-28)
+def test_qa_frame_check_passes(outfit):
     from scripts.qa_frame_check import check
-    assert check("아리아") == []
-    assert check("아리아", "tshirt") == []
+    assert check("아리아", outfit) == []

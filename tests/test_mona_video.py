@@ -233,6 +233,29 @@ def test_lines_alerts_and_voice_pack():
     assert {x.stage for x in data.lines["stage_up"]} == set(aff.free_for("모나"))   # 열리는 구간마다 한마디
 
 
+def test_alert_words_match_the_recording_script_and_outlast_the_sound(frames):
+    """말풍선 알림 = 녹음 대본(12-28 다시 녹음), 말풍선은 소리(128k 고정)보다 오래 떠 있고 글이 창 안에 다 들어감."""
+    root = paths.resource_dir().parents[2] / "docs/characters"
+    data = ln.read(OUT / "lines.json")
+    script = dict(re.findall(r"^\| (\S.*?\.mp3) \| [^|]+ \| ([^|]+?) \|", (root / "모나_대사.md").read_text(encoding="utf-8"), re.M))
+    assert len(script) == 14 and {k: v[0] for k, v in data.alerts.items()} == script
+    clock = [1.0]
+    w = pw.PetWindow(standing(0), frames, "#E8478F", game_front=lambda: False, clock=lambda: clock[0], outline="#2A1830")
+    w._timer.stop()
+    for name, (text,) in data.alerts.items():
+        raw = (paths.resource_dir() / "sounds" / "발랄한 여성" / name).read_bytes()
+        tag = 10 + sum((b & 127) << s for b, s in zip(raw[6:10], (21, 14, 7, 0))) if raw[:3] == b"ID3" else 0   # 앞머리 태그는 소리가 아님
+        sound = (len(raw) - tag) * 8 / 128_000
+        assert 2.5 < sound < 4.2, name
+        w.say(text, clock[0])
+        assert w._bubble[2] - w._bubble[1] > max(sound, len(text) * br.TYPE_SECONDS) + 1, name
+        clock[0] += 3
+        w.grab()
+        assert w._bubble_rect.left() >= 0 and w._bubble_rect.top() >= 0 and w._bubble_rect.right() <= w.width(), name
+        clock[0] += 10
+    w.close()
+
+
 def test_idle_motions_and_when_they_speak():
     assert set(br.MONA.idle_states) == {"hips", "stretch", "caught", "snack", "boo", "cheer", "mimic", "tease_snack"}
     at = {s: br.MONA.anims[s][0][i] for s, (i, _k) in br.MONA.idle_say.items()}

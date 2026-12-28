@@ -162,11 +162,10 @@ def test_talk_mouth_only_frames_keep_one_body():
         assert diff.any() and ys.min() >= y and ys.max() < y + h and xs.min() >= x and xs.max() < x + w, key
 
 
-def test_qa_frame_check_passes():
+@pytest.mark.parametrize("outfit", ["", "hood_coat", "knit_muffler"])   # 옷마다 따로(한 번에 하면 막 켜진 컨테이너에서 60초 넘음 — QA 12-28)
+def test_qa_frame_check_passes(outfit):
     from scripts.qa_frame_check import check
-    assert check("시엘") == []
-    assert check("시엘", "hood_coat") == []
-    assert check("시엘", "knit_muffler") == []
+    assert check("시엘", outfit) == []
 
 
 @pytest.mark.parametrize("key,stage", [("hood_coat", 50), ("knit_muffler", 150)])

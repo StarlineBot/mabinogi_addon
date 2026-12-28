@@ -116,6 +116,15 @@ def test_tease(cfg):
     p.end(); im.save(str(D/"7_과자메롱.png"))
 
 
+def test_voice(cfg):
+    app=QApplication.instance() or QApplication([]); A=json.loads((Path("src/mabinogi_addon/assets/characters/모나/lines.json")).read_text())["alerts"]
+    im=canvas(1000,320); p=QPainter(im)
+    for k,n in enumerate(("전장의 서곡 연장.mp3","투아림 부스트 발동 직전.mp3","상태지원 알림.mp3")):
+        w,b,clock=make(); w.say(A[n] if isinstance(A[n],str) else A[n][0],0.0); clock[0]=3.0; b._next_walk=b._next_extra=999; b.tick(3.0,False); w.step(); w._timer.stop()
+        p.drawImage(QPoint(170+k*330-w.width()//2,290-(w.height()-w._foot)),grab(w)); w.close()
+    p.end(); im.save(str(D/"8_알림말풍선.png"))
+
+
 def test_bar(cfg):
     from PySide6.QtCore import QRect
     from mabinogi_addon.ui.character_tab import CharacterTab
