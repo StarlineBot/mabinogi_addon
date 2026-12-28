@@ -1,5 +1,5 @@
 // 탑 오르기 새 규칙(명세 17-12, 12-28). 화면과 떼어 둠: 함수마다 무슨 일이 있었는지 목록(ev)을 돌려줌
-const T={maxF:30,CAP:5,HIT:2,N:.6,S:2.4,GUARD:.15,TRAIT:.3,VUL:.3,CNT:.5,AUTO:.07,OWN:1,WOWN:1.5,WFAM:4,SLOT:5,BLEED:.2,SHOCK:.3,BRK:1.5,COLD:.2,FRZ:2,SET:{fire:.1,bolt:.2,ice:.1},FCD:.5,SETP:.5,CMAX:.7,EV:.03,EVX:.3,DE:0,REST:0,CAMP:.5,G2:[.5,.7],G3:[.35,.5],BH:1.5,BA:1};
+const T={maxF:30,CAP:5,HIT:2,N:.6,S:2.4,GUARD:.15,TRAIT:.3,VUL:.3,CNT:.5,AUTO:.07,OWN:3,WOWN:1.5,WFAM:4,SLOT:5,BLEED:.2,SHOCK:.3,BRK:1.5,COLD:.2,FRZ:2,SET:{fire:.1,bolt:.2,ice:.1},FCD:.5,SETP:.5,CMAX:.7,EV:.03,EVX:.3,DE:0,REST:0,CAMP:.5,G2:[.45,.65],G3:[.32,.46],BH:1.5,BA:1};
 let rnd=Math.random; const setRnd=f=>rnd=f;
 const pick=a=>a[Math.floor(rnd()*a.length)],shuf=a=>{a=a.slice();for(let i=a.length;i>1;){const j=Math.floor(rnd()*i--);[a[i],a[j]]=[a[j],a[i]]}return a};
 const wpick=o=>{let r=rnd()*Object.values(o).reduce((a,b)=>a+b);for(const k in o)if((r-=o[k])<0)return k};
@@ -144,8 +144,9 @@ const gain=f=>f%5==0?50:10,brk=R=>rnd()<stat(R).brk?1:0;
 const up=(was,b)=>was==null?(b?2:1):was==1?(b?3:2):was==2?(b?5:3):was==3?(b?5:4):5;
 const pool=R=>Object.keys(SK).filter(k=>!SK[k].lock||R.open.includes(k));
 function draw(R,a){const lv=k=>R.sk.find(x=>x.k==k)?.g||0,fam=R.sk.map(x=>SK[x.k].f).filter(Boolean),o={};a.forEach(k=>o[k]=lv(k)?T.WOWN:fam.includes(SK[k].f)?T.WFAM:1);return wpick(o)}
-function skills(R,min=0){const lv=k=>R.sk.find(x=>x.k==k)?.g||0,ok=pool(R).filter(k=>lv(k)<5),out=[],put=k=>{if(k&&!out.includes(k))out.push(k)},left=s=>ok.filter(k=>SK[k].s==s&&!out.includes(k));put(T.OWN&&shuf(ok).find(lv));
- for(const s of'pm')while(out.filter(k=>SK[k].s==s).length<2&&left(s).length)put(draw(R,left(s)));out.sort((a,b)=>'pm'.indexOf(SK[a].s)-'pm'.indexOf(SK[b].s));
+// 첫 선택(시작 스킬 하나뿐)은 새 스킬만 고르게. 가진 스킬 한 장 보장은 셋을 가진 뒤부터
+function skills(R,min=0){const first=R.sk.length==1&&R.sk[0].g==1&&!min;const lv=k=>R.sk.find(x=>x.k==k)?.g||0,ok=pool(R).filter(k=>first?!lv(k):lv(k)<5),out=[],put=k=>{if(k&&!out.includes(k))out.push(k)},left=s=>ok.filter(k=>SK[k].s==s&&!out.includes(k));put(R.sk.length>=T.OWN&&shuf(ok).find(lv));
+ for(const s of'pm')while(out.filter(k=>SK[k].s==s).length<2&&left(s).length)put(first?pick(left(s)):draw(R,left(s)));out.sort((a,b)=>'pm'.indexOf(SK[a].s)-'pm'.indexOf(SK[b].s));
  const o=out.map(k=>{const was=lv(k)||undefined;return{k,was,g:Math.max(min,up(was,0)),gb:Math.max(min,up(was,1),min==3?5:0)}});if(!R.auto&&!min&&rnd()<T.AUTO){const i=o.findIndex(c=>!c.was);if(i>=0)o[i]={k:'auto'}}return{t:'skill',o,min,brk:brk(R)}}
 function take(R,c,b,drop){if(c.k=='auto'){R.auto=1;return}const g=b?c.gb:c.g,h=R.sk.find(x=>x.k==c.k);if(h)h.g=g;else if(drop!=null)R.sk[drop]={k:c.k,g};else R.sk.push({k:c.k,g});return g}
 function bundles(R,p=5){const o=[],seen={};const ks=Object.keys(BASE).filter(k=>!(R.both&&k=='a'));while(o.length<3){const[x,y]=shuf(ks),k=rnd()<.5?4:3,b={[x]:k,[y]:p-k},q=x+k+y;if(!seen[q]){seen[q]=1;o.push(b)}}return{t:'stat',o,brk:brk(R)}}

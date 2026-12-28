@@ -1,0 +1,3 @@
+// 첫 선택과 둘째 선택에 무엇이 나오나: node first.js
+const E=require('./engine.js'),N=20000;for(const at of[1,2]){const c={};let own=0,two=0;for(let i=0;i<N;i++){const R=E.newRun();if(at==2){const q=E.skills(R),n=q.o.filter(o=>o.k!='auto');E.take(R,n[i%n.length],0)}const o=E.skills(R).o.map(x=>x.k);o.forEach(k=>c[k]=(c[k]||0)+1);own+=o.some(k=>R.sk.some(x=>x.k==k));two+=o.filter(k=>E.SK[k]?.f=='fire').length>1}
+console.log(at+'번째 선택 · 가진 스킬이 있음',Math.round(own/N*100)+'% · 화염 둘 이상',Math.round(two/N*100)+'% · 많이 나온 것:',Object.entries(c).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([k,v])=>(E.SK[k]?.n||k)+' '+Math.round(v/N*100)+'%').join(', '))}
