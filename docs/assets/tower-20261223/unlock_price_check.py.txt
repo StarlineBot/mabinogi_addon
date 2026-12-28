@@ -1,0 +1,18 @@
+# 스킬 해금은 싸게, 스탯은 비싸게(첫 값 base, 1.5배씩). 싼 스킬부터 사고 남는 점수로 스탯. 해금은 고를 거리만 늘린다고 보고 세기에는 안 넣음
+import pathlib,statistics as st
+src=pathlib.Path(__file__).with_name('price_check.py.txt').read_text(); here=__file__
+exec(src[:src.index("for heal in")].replace("N=1500","N=1500"))
+pool={b:[climb(b,.46) for _ in range(1500)] for b in range(8)}
+SK={'100씩 8개':[100]*8,'100→300 8개':[100,100,150,150,200,200,300,300]}
+for base in (500,1000,1500):
+    for name,sk in SK.items():
+        A=[];gap=[]
+        for _ in range(800):
+            b=0;p=0;n=0;s=0;a=[];q=[];last=0
+            while b<5 and n<500:
+                n+=1;p+=pt(random.choice(pool[b]));bought=0
+                while s<len(sk) and p>=sk[s]: p-=sk[s];s+=1;q.append(n);bought=1
+                while s==len(sk) and b<5 and p>=round(base*1.5**b): p-=round(base*1.5**b);b+=1;a.append(n);bought=1
+                if bought: gap.append(n-last);last=n
+            A.append((q,a+[500]*(5-len(a))))
+        print(f"스탯 첫 값 {base:>4} · 스킬 {name}(합 {sum(sk)}) | 스킬 산 판",[round(st.median(x[0][k] for x in A)) for k in range(8)],'| 스탯 1~5개째',[round(st.median(x[1][k] for x in A)) for k in range(5)])
