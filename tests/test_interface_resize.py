@@ -9,10 +9,11 @@ import cv2
 import numpy as np
 import pytest
 
-from mabinogi_addon import autofind_regions, image_io
+from mabinogi_addon import autofind_regions, autofind_replay, image_io
 from mabinogi_addon import autofind_v2 as v2
 from mabinogi_addon.detect import bar_scale
 from mabinogi_addon.ui import autofind_v2_controller as ctl
+from same_input import once_per_input
 from test_autofind_v2_controller import Clock, Inline, ShotCapture, Watcher, app, isolated  # noqa: F401
 
 W, H = 3840, 2160
@@ -66,6 +67,26 @@ def _write_last(path, boxes):
     raw = json.loads(path.read_text(encoding="utf-8"))
     raw["autofindV2"] = {"last": {k: {"box": dict(zip("xywh", b)), "size": [W, H]} for k, b in boxes.items()}}
     path.write_text(json.dumps(raw), encoding="utf-8")
+
+
+# 같은 4K 화면 네 장을 되풀이해 찾는다 — 실제 탐지기를 화면마다 한 번만
+RUN_DETECTOR = once_per_input(autofind_replay.run_detector, skip=(2,))
+
+
+def _run_needed(feature, frame, assets, trace):
+    """이 파일이 보는 것은 단축바·보스바·버프 — 처음 찾기에 늘 끼는 도르카·투아림(4K 한 장에 4초)은 '못 찾음'으로."""
+    return None if feature == "resources" else RUN_DETECTOR(feature, frame, assets, trace)
+
+
+WIDEN_BUFF = once_per_input(ctl.Finders._widen_buff)
+FIND_EXPECTED = once_per_input(ctl.find_expected)
+
+
+@pytest.fixture(autouse=True)
+def _one_search_per_screen(monkeypatch):
+    monkeypatch.setattr(autofind_replay, "run_detector", _run_needed)
+    monkeypatch.setattr(ctl.Finders, "_widen_buff", staticmethod(WIDEN_BUFF))
+    monkeypatch.setattr(ctl, "find_expected", FIND_EXPECTED)
 
 
 @pytest.fixture(autouse=True)

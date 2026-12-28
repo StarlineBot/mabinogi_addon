@@ -8,12 +8,16 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from test_boss_thread import _tab
+from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import QApplication, QVBoxLayout, QWidget
+from test_boss_thread import _tab, _Watcher
 from test_debuff_cooldown import controller, counting
 from test_navigation import window
 
 from mabinogi_addon import image_io
 from mabinogi_addon.tracker.debuff_cooldown import COLLAPSE
+from mabinogi_addon.ui.boss_tab import BossTab
+from mabinogi_addon.ui.debuff_tab import DebuffTab
 
 NAMED = "lenen_miir"
 DATA = Path(__file__).resolve().parent / "data"
@@ -51,6 +55,37 @@ class Fight:
         self.fake.values[COLLAPSE] = self.now[0]
 
 
+class SmallWindow(QWidget):
+    """쿨다운 알림이 창에서 찾아 쓰는 것(보스 탭·디버프 탭·감시)만 있는 창 — 경우의 수가 많은 테스트가 메인 창 전체를 매번 만들지 않게.
+    메인 창의 실제 연결은 이 파일의 나머지 테스트(window)가 같은 흐름으로 본다."""
+
+    def __init__(self):
+        super().__init__()
+        self._watcher = _Watcher()
+        self.boss_tab, self.debuff_tab = BossTab(self._watcher), DebuffTab()
+        box = QVBoxLayout(self)
+        box.addWidget(self.boss_tab)
+        box.addWidget(self.debuff_tab)
+        self.boss_tab.set_bar_hp_consumer(self.debuff_tab.cooldown.wants_boss_presence)
+
+
+@pytest.fixture
+def small_window(monkeypatch):
+    app = QApplication.instance() or QApplication([])
+    w = SmallWindow()
+    w.show()
+    for timer in w.findChildren(QTimer):
+        timer.stop()
+    yield w, app
+    w.debuff_tab.cooldown.shutdown()
+    w.boss_tab.shutdown()
+
+
+@pytest.fixture(params=(False, True), ids=("오버레이끔", "오버레이켬"))
+def small_fight(request, small_window, monkeypatch):
+    return Fight(small_window, monkeypatch, overlay=request.param)
+
+
 @pytest.fixture(params=(False, True), ids=("오버레이끔", "오버레이켬"))
 def fight(request, window, monkeypatch):
     return Fight(window, monkeypatch, overlay=request.param)
@@ -60,8 +95,8 @@ def fight(request, window, monkeypatch):
                          ids=("등록-미등록", "미등록-등록", "미등록-미등록", "등록-등록"))
 @pytest.mark.parametrize("last", (0, 2, 8))
 @pytest.mark.parametrize("gap", (3, 10, 20, 40))
-def test_new_boss_at_full_hp_clears_old_cooldown(fight, first, then, last, gap):
-    f = fight
+def test_new_boss_at_full_hp_clears_old_cooldown(small_fight, first, then, last, gap):
+    f = small_fight
     f.run(60, 3, first)
     f.collapse()
     f.run(60, 6, first)
@@ -80,9 +115,9 @@ def test_new_boss_at_full_hp_clears_old_cooldown(fight, first, then, last, gap):
 @pytest.mark.parametrize("then", (True, False))
 @pytest.mark.parametrize("last", (8, 30))
 @pytest.mark.parametrize("full,gap", ((0, 20), (1, 3), (2, 20), (5, 20)))
-def test_new_boss_first_read_below_full_clears(window, monkeypatch, first, then, last, full, gap):
+def test_new_boss_first_read_below_full_clears(small_window, monkeypatch, first, then, last, full, gap):
     """100%로 보인 시간이 짧아도(0~1.5초) 바로 비움 — 99.99%도 99로 읽힘(QA 12-23)."""
-    f = Fight(window, monkeypatch)
+    f = Fight(small_window, monkeypatch)
     f.run(60, 3, first)
     f.collapse()
     f.run(60, 3, first)
@@ -99,9 +134,9 @@ def test_new_boss_first_read_below_full_clears(window, monkeypatch, first, then,
 @pytest.mark.parametrize("named", (True, False))
 @pytest.mark.parametrize("before,after", ((40, 40), (40, 37), (40, 46), (40, 60)))
 @pytest.mark.parametrize("gap", (3, 20))
-def test_same_boss_back_at_similar_hp_keeps(window, monkeypatch, named, before, after, gap):
+def test_same_boss_back_at_similar_hp_keeps(small_window, monkeypatch, named, before, after, gap):
     """패턴으로 사라졌다 같은·조금 낮은·20%p까지 회복된 HP로 돌아오면 유지."""
-    f = Fight(window, monkeypatch)
+    f = Fight(small_window, monkeypatch)
     f.run(before, 3, named)
     f.collapse()
     f.run(before, 3, named)
