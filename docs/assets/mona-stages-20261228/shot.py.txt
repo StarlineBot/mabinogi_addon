@@ -56,6 +56,36 @@ def test_shots():
 
 from test_minigame_window import GAME, play, start  # noqa
 from test_stickers import cfg, pick  # noqa
+def test_land(cfg):
+    app=QApplication.instance() or QApplication([]); rows=[]
+    for alt in (False,True):
+        w,b,clock=make(); w.brain.rng=type("X",(random.Random,),{"random":lambda s:0.1 if alt else 0.9})()
+        b.press(0.0,800,F-100); b.move(0.0,800,F-170); frames=[]
+        for i in range(74):
+            clock[0]=i*(1/12+.0002)+.001
+            if i==8:
+                w._keep_head_on_release(); b.release(clock[0])
+            for e in b.tick(clock[0],False):
+                if e[0]=="say": w.say(RAW[e[1]][0],clock[0])
+            b._next_walk=b._next_extra=999; w.step(); w._timer.stop(); frames.append((grab(w),w.width(),w.height()-w._foot,b.pos[1],b.frame(clock[0])))
+        rows.append(frames); w.close()
+    print([f[4] for f in rows[0]][:30]); print([f[4] for f in rows[1]][:30])
+    def sheet(j):
+        im=canvas(760,360); p=QPainter(im)
+        for c,fr in enumerate(rows):
+            g,ww,foot,y,_n=fr[j]; p.drawImage(QPoint(190+c*380-ww//2,int(325-foot-(F-y))),g); text(p,(75,90)[c]+c*380,350,("바둥바둥하다 놓았을 때(새 착지)","늘어져 있다 놓았을 때(원래 착지)")[c])
+        p.end(); return im
+    out=[]
+    for j in range(74):
+        im=sheet(j).convertToFormat(QImage.Format.Format_RGB888)
+        a=np.frombuffer(im.constBits(),np.uint8).reshape(im.height(),im.bytesPerLine())[:,:im.width()*3].reshape(im.height(),im.width(),3)
+        out.append(Image.fromarray(a.copy()).resize((760,360),Image.LANCZOS))
+    out[0].save(D/"4_착지.gif",save_all=True,append_images=out[1:],duration=83,loop=0,optimize=True)
+    names=[f[4] for f in rows[0]]; pick_=[names.index(n) for n in ("fall_14","wobble_0","wobble_4","wobble_12","wobble_30","wobble_42","wobble_56","wobble_72")]
+    im=canvas(1480,300); p=QPainter(im)
+    for k,j in enumerate(pick_):
+        g,ww,foot,y,n=rows[0][j]; p.drawImage(QPoint(95+k*184-ww//2,int(265-foot-(F-y))),g); text(p,60+k*184,290,("떨어짐","한 발로 닿음","통","통","비틀","비틀비틀","균형 잡기","섬")[k])
+    p.end(); im.save(str(D/"5_새착지.png"))
 def test_bar(cfg):
     from PySide6.QtCore import QRect
     from mabinogi_addon.ui.character_tab import CharacterTab

@@ -224,6 +224,7 @@ class Profile:
     # 구석·끌기의 두 번째 그림('2' 짝)이 무작위로 섞이기 시작하는 호감도 구간(모나 ♥75 기대기·♥150 늘어짐 — 기획 12-28, 교체가 아니라 섞음)
     alt_sit_stage: int = 0
     alt_drag_stage: int = 0
+    land2_say: int = 0                    # 두 번째 착지(land2)에서 '놓았을 때' 말을 하는 장 번호 — 비틀거림이 끝나 두 발로 선 뒤(모나 MO26)
     lying_click_up: bool = False          # 엎드려 자는 중 클릭 = 엎드려 깨기(sleep_up) — 다래 영상판(사용자 12-10), 시트판은 깨기
     scale: float = 1.0                    # 그리기 배율(사용자 11-24 B안 — 얼굴 크기 맞춤: Starline 1.15·레나 0.95). 그림 파일은 그대로
 
@@ -861,6 +862,7 @@ MONA_ANIMS = {
     "boo": (*_b("boo", range(0, 96, 2)), False),          # MO21 우우 야유
     "cheer": (*_b("cheer", (*range(0, 16, 2), 15, *range(18, 72, 2), 71, *range(74, 96, 2))), False),   # MO23 거꾸로 응원(♥100)
     "mimic": (*_b("mimic", (*range(0, 72, 2), 73, *range(74, 96, 2))), False),                       # MO24 네 흉내(♥125)
+    "land2": (*_b("wobble", range(0, 89, 2)), False),     # MO26 한 발로 통통 → 비틀비틀 → 섬(바둥바둥하다 놓았을 때)
     "drag_in2": (*_b("droop", range(0, 36, 2)), False),   # MO22 바둥대다 포기(♥150) 한 번 → 늘어짐 왕복
     "drag2": (*_b("droop", _r2(36, 94)), True),
 }
@@ -873,7 +875,7 @@ MONA = Profile(MONA_ANIMS,
                 "boo": "stand", "cheer": "stand", "mimic": "stand"},
                ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="hips",
                idle_variants=("stretch", "snack", "boo", "caught", "cheer", "mimic"),
-               stage_idle=(("caught", 50), ("cheer", 100), ("mimic", 125)), alt_sit_stage=75, alt_drag_stage=150,
+               stage_idle=(("caught", 50), ("cheer", 100), ("mimic", 125)), alt_sit_stage=75, alt_drag_stage=150, land2_say=31,
                # 말풍선 때(원본 장 / 2): 허리 손 18·팔 내리고 쳐다봄 66·손가락질 52·오물오물 48·엄지 콕 24·깃발 30·한쪽 눈 54
                idle_say={"hips": (9, "hips"), "stretch": (33, "stretch"), "caught": (26, "caught"), "snack": (24, "snack"),
                          "boo": (12, "boo"), "cheer": (15, "cheer"), "mimic": (27, "mimic")},
@@ -979,6 +981,8 @@ class Brain:
     lean_half: float = 70.0           # 기대는 그림의 발 → 화면 끝 쪽 끝(논리 px — 창이 frames.json leanRight로 채움)
     _sit_alt: bool = False            # 이번 구석은 두 번째 앉는 자세(아리아 옆으로 앉기 — anims crouch2·sit_loop2·sit_notice2·rise2)
     _drag_alt: bool = False           # 이번 끌기는 두 번째 그림(모나 늘어짐 — anims drag_in2·drag2), 잡는 순간 정해 놓을 때까지 그대로
+    _land_alt: bool = False           # 이번 떨어지기·착지는 두 번째 그림(모나 — 바둥바둥하다 놓으면 land2, 늘어져 있다 놓거나 끌지 않은 떨어짐은 land)
+    _land_say: bool = False           # land2가 다 선 뒤 할 말이 남음(다시 잡거나 누르면 없던 일)
     _bubble_until: float = 0.0        # 지금 말풍선이 사라지는 시각(창 say가 알려 줌 — 타이핑 + 떠 있는 시간)
     _pet_during_at: float = 0.0       # 쓰다듬기 시작 대사를 띄운 시각(0 = 없음) — 그 말풍선이 다 나온 뒤 '쓰다듬는 중' 대사
     _loop_phase: float | None = None  # 그때 반복이 어디까지 왔는지(초)
@@ -1155,6 +1159,8 @@ class Brain:
         if self._warm_wanted is not None and not self._warm_busy(state):
             self.profile, self._warm_wanted = self.profile.warmed(self._warm_wanted), None
         if state != self.state:
+            if state not in ("fall", "land"):
+                self._land_alt = self._land_say = False
             self._idle_said = None   # 새로 들어가는 대기 동작은 대사를 다시 띄울 수 있음
         if self.state == "poof" and state != "poof" and self.pos[1] < self.floor.y:
             # 착지 펑(발이 닿은 그때 장, 놓는 자리는 바닥 위) → 사람은 바닥에 섬, 연기는 그 자리에 남음(smoke_offset)
@@ -1194,11 +1200,25 @@ class Brain:
         """그 상태의 그림 — 이번 구석이 두 번째 자세면 앉기·앉아 있기·알아챔·일어나기는 '2' 짝(기획 11-29 아리아 옆으로 앉기)."""
         if self._sit_alt and state in SIT_ALT and state + "2" in self.profile.anims:
             return self.profile.anims[state + "2"]
+        if self._land_alt and state == "land":
+            return self.profile.anims["land2"]
         if self._drag_alt and state == "drag":
             return self.profile.anims["drag2"]
         if state == "eggpet" and self.egg_pet_loop != EGG_PET_LOOP:   # 알 단계 세트마다 쓰다듬는 구간이 다름
             return (tuple(f"eggpet_{i}" for i in egg_pet_indices(*self.egg_pet_loop)), egg_pet_times(*self.egg_pet_loop), False)
         return self.profile.anims[state]
+
+    def tumbling(self, now: float) -> bool:
+        """떨어지는 중이거나 두 번째 착지에서 아직 비틀거리는 중(두 발로 서기 전)."""
+        return self.state == "fall" or (self.state == "land" and self._land_alt
+                                        and now - self._t0 < sum(self._anim("land")[1][:self.profile.land2_say]))
+
+    def _say_dropped(self, events: list) -> None:
+        """놓았을 때 말 — 닿는 순간, 두 번째 착지는 다 선 뒤(land2_say)로 미룸."""
+        if self._land_alt:
+            self._land_say = True
+        else:
+            events.append(("say", "dropped"))
 
     def _drag_in(self):
         """이번 끌기의 시작 장면(한 번) — 없으면 None."""
@@ -1597,7 +1617,7 @@ class Brain:
             if y >= self.floor.y:
                 self._go("land", now)
                 if not self._front and not self._tp_fall:   # 게임 중엔 대사 없음(게임 중 놓기는 예전처럼 조용히)·순간이동
-                    events.append(("say", "dropped"))       # 공중 등장으로 떨어진 착지도 없음(나타날 때 teleport_air — 12-08)
+                    self._say_dropped(events)               # 공중 등장으로 떨어진 착지도 없음(나타날 때 teleport_air — 12-08)
                 self._tp_fall = False
             return events
         if self.state in TELEPORTING:
@@ -1655,6 +1675,10 @@ class Brain:
                 events.append(("say", "pet_during"))
                 self._pet_during_at = 0.0
 
+        if self._land_say and self._press is None and not self.tumbling(now):
+            self._land_say = False
+            if not self._front:
+                events.append(("say", "dropped"))
         said = (self.profile.idle_say or {}).get(self.state)
         if said and self._idle_said != self.state and self.frame(now) == self.profile.anims[self.state][0][said[0]]:
             self._idle_said = self.state
@@ -1922,6 +1946,7 @@ class Brain:
         if self._dragging:
             self._dragging = False
             self._target = None
+            self._land_alt = "land2" in self.profile.anims and not self._drag_alt   # 끌던 자세가 착지까지 이어짐
             if "fly" in self.profile.anims:   # 베르타: 놓은 자리에서 용으로 변신해 날갯짓하며 내려옴(공중·바닥 모두)
                 if self._front:
                     self.corner = None
@@ -1953,11 +1978,12 @@ class Brain:
             else:
                 self.pos = (self.pos[0], self.floor.y)
                 self._go("land", now)
-                events.append(("say", "dropped"))
+                self._say_dropped(events)
             return events
         if self.quest_talking:   # 퀘스트 대화 중 — 다음 줄만(클릭 반응 그림·대사·클릭 셈 없음, 사용자 12-04 '누르면 클릭 모션이 나옴')
             return [("quest_click",)]
         events.append(("click",))
+        self._land_say = False   # 비틀거리는 중 누르면 착지 말은 안 함
         if self.state in UPRIGHT:
             stroking = self.profile.idle_extra is not None and self.state == self.profile.idle_extra
             self._target = None

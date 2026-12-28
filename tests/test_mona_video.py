@@ -360,11 +360,122 @@ def test_drooping_waits_for_its_stage_and_stays_for_the_whole_drag():
     assert seen == {(0, "drag"), (125, "drag"), (150, "drag"), (150, "droop")}
 
 
+def drop(b, t, x=700, y=400, front=False):
+    """끌어서 (x, y)에 놓음 → (잡은 그림, [(시각, 상태, 장, 사건)])."""
+    drag(b, t)
+    b.tick(t + .1, front)
+    b.move(t + .1, x, y)
+    kind = b.frame(t + .1).split("_")[0]
+    seen = [(t + .2, b.state, b.frame(t + .2), b.release(t + .2))]
+    return kind, t + .2, seen
+
+
+def land_through(b, t, seen, front=False, until=8.0):
+    end = t + until
+    while t < end and (b.state in ("fall", "land")):
+        t += .02
+        events = b.tick(t, front)
+        seen.append((t, b.state, b.frame(t), events))
+    return seen
+
+
+@pytest.mark.parametrize("y", [400, FLOOR])   # 공중에서 놓기 · 바닥에서 놓기
+def test_landing_follows_how_it_was_held(y):
+    """바둥바둥하다 놓으면 비틀비틀 착지(한 발로 닿은 장부터 — 앞에 웅크린 장 없음), 늘어져 있다 놓으면 원래 착지."""
+    pairs = set()
+    for stage in (0, 150):
+        for seed in range(24):
+            b = standing(stage, seed)
+            kind, t, seen = drop(b, 1.0, y=y)
+            seen = land_through(b, t, seen)
+            falls = {f for _t, s, f, _e in seen if s == "fall"}
+            lands = list(dict.fromkeys(f for _t, s, f, _e in seen if s == "land"))
+            assert falls <= {"fall_14"}
+            pairs.add((stage, kind, lands[0].split("_")[0]))
+            if kind == "drag":
+                assert lands == [f"wobble_{i}" for i in range(0, 89, 2)]
+            else:
+                assert lands == [f"land_{i}" for i in range(18, 90, 2)]
+            assert b.state in ("stand", "walk") and not b._land_alt and b.pos[1] == FLOOR
+            said = [(f, s) for _t, s, f, e in seen for x in e if x == ("say", "dropped")]
+            assert len(said) == 1
+            if kind == "drag":   # 두 발로 선 뒤에야(원본 61번 장 다음 짝수 장)
+                assert said[0][0] == "wobble_62"
+            else:
+                assert said[0][0] in ("land_18", "land_20", "fall_14") or said[0][0].startswith("droop")   # 닿는 순간(바닥에서 놓으면 놓는 순간)
+    assert pairs == {(0, "drag", "wobble"), (150, "drag", "wobble"), (150, "droop", "land")}
+
+
+@pytest.mark.parametrize("how", ["grab", "click", "game"])
+def test_landing_words_are_dropped_when_interrupted(how):
+    b = standing(0)
+    _kind, t, seen = drop(b, 1.0)
+    while b.state != "land" or int(b.frame(t).split("_")[1]) < 30:
+        t += .02
+        seen.append((t, b.state, b.frame(t), b.tick(t, False)))
+    if how == "grab":
+        assert ("say", "drag") in drag(b, t) and b.state == "drag"
+        for _ in range(200):
+            seen.append((t, b.state, b.frame(t), b.tick(t := t + .02, False)))
+    else:
+        if how == "click":
+            b.press(t, *b.pos)
+            assert ("click",) in b.release(t)
+        land_through(b, t, seen, front=how == "game")
+    assert not [e for *_x, e in seen if ("say", "dropped") in e]
+
+
+def test_fall_without_a_drag_keeps_the_old_landing():
+    b = standing(0)
+    assert b.preview("fall", 1.0) and b.state == "fall"
+    seen = land_through(b, 1.0, [])
+    assert "land_18" in {f for *_x, f, _e in seen} and not any(f.startswith("wobble") for *_x, f, _e in seen)
+
+
+def test_wobble_stands_where_standing_does():
+    """양옆을 넓힌 영상(가로 1104)이어도 발 자리는 서 있기와 같음 — 끝 장과 서 있기 첫 장의 두 발이 겹침, 바닥도 같음."""
+    def feet(name):
+        im = image(name)
+        foot = im.shape[0] - ANCHORS[name][1]
+        xs = np.flatnonzero((im[foot - 40:foot, :, 3] > 128).any(0)) - im.shape[1] / 2 + ANCHORS[name][0]
+        return xs[0], xs[-1]
+    assert np.allclose(feet("wobble_88"), feet("stand_0"), atol=4)
+    assert abs((image("wobble_62").shape[0] - ANCHORS["wobble_62"][1]) - (image("stand_0").shape[0] - ANCHORS["stand_0"][1])) <= 12   # 말풍선 높이
+    for i in range(34, 89, 2):   # 통통 튀는 앞부분(~32) 말고는 발이 바닥
+        assert abs(span(f"wobble_{i}")[1]) <= 5, i
+
+
+@pytest.mark.parametrize("x", [30, RIGHT - 30])
+def test_wobble_is_not_cut_by_the_window_near_the_edge(frames, x):
+    """화면 끝 가까이 놓아도 크게 기운 양갈래가 창 안에 다 들어옴(옆 모니터로 넘어가 보임), 다 서면 창은 다시 화면 안."""
+    clock = [1.0]
+    b = standing(0)
+    w = pw.PetWindow(b, frames, "#E8478F", game_front=lambda: False, clock=lambda: clock[0], outline="#2A1830")
+    w._timer.stop()
+    drop(b, 1.0, x=x)
+    b.pos = (x, b.pos[1])
+    clock[0], wide, stood = 1.2, 0, False
+    while b.state in ("fall", "land"):
+        clock[0] += .04
+        w.step()
+        name = b.frame(clock[0])
+        if name.startswith("wobble"):
+            rect = w._rect(name)
+            if b.tumbling(clock[0]):
+                assert rect.left() >= 0 and rect.right() <= w.width(), name
+                wide += 1
+            elif int(name.split("_")[1]) > 74:
+                stood = True
+                assert w.x() >= -1 and w.x() + w.width() <= RIGHT + 1
+    assert wide > 20 and stood
+    w.close()
+
+
 def test_other_companions_keep_one_corner_and_one_drag():
     for name, profile in br.PROFILES.items():
         if name == "모나":
             continue
-        assert not {"drag2", "drag_in2", "crouch2"} & set(profile.anims) and (profile.alt_sit_stage, profile.alt_drag_stage) == (0, 0)
+        assert not {"drag2", "drag_in2", "crouch2", "land2"} & set(profile.anims) and (profile.alt_sit_stage, profile.alt_drag_stage) == (0, 0)
     assert not any(175 in aff.stages_for(c.key) for c in roster.ROSTER)
 
 
@@ -372,9 +483,10 @@ def test_preview_plays_the_named_pose(frames):
     """제작자 '모션 보기' — 두 번째 구석·끌기도 따로 볼 수 있고, 마지막에 고른 자세에 흔들리지 않음."""
     from mabinogi_addon.character import motion_catalog as mc
     keys = {k for _g, k, _t in mc.entries("모나", br.MONA, (), lambda n: n in frames)}
-    assert {"boo", "cheer", "mimic", "caught", "drag", "drag2", "crouch", "crouch2", "rise", "rise2"} <= keys
+    assert {"boo", "cheer", "mimic", "caught", "drag", "drag2", "crouch", "crouch2", "rise", "rise2", "fall", "land2"} <= keys
     for alt in (False, True):
-        for key, prefix in (("drag", "drag"), ("drag2", "droop"), ("crouch", "crouch"), ("crouch2", "lean"), ("rise", "rise"), ("rise2", "leave")):
+        for key, prefix in (("drag", "drag"), ("drag2", "droop"), ("crouch", "crouch"), ("crouch2", "lean"), ("rise", "rise"), ("rise2", "leave"),
+                            ("land2", "wobble")):
             b = standing(150)
             b._sit_alt = b._drag_alt = alt
             assert b.preview(key, 1.0) and b.frame(1.0).startswith(prefix + "_"), (alt, key)

@@ -38,7 +38,7 @@ HEAD_LIMIT = 0.05       # 머리 배율 ±5%
 HAT_OUTFITS = {("아리아", "summer_dress")}
 SOLE_ROWS = 12           # 발바닥 띠(맨 아래 줄 수, 저장 px) — 발만 들어가는 높이(soles_steady)
 STAND_LIMIT = 0.03      # 서기로 들어가고 나오는 장의 키 차 ±3%(사용자 11-28 '착지 다음 서기로 바뀔 때 작아짐' — 머리 0.96·키 1.066을 놓침)
-MOVING = {"walk", "drag", "fall", "land", "fly", "fly_loop", "poof"}   # 발이 원래 움직이는 동작(가로 튐만 느슨히, 세로는 안 봄)
+MOVING = {"walk", "drag", "fall", "land", "land2", "fly", "fly_loop", "poof"}   # 발이 원래 움직이는 동작(가로 튐만 느슨히, 세로는 안 봄)
 # 베르타 따라다니는 알(egg_*): 펫과 따로 바닥에 그리는 그림 — 뜀은 원래 위아래로 움직임
 # 베르타 변신(12-06): 펑 연기(smoke — 상태 아님, 캐릭터 위에 얹는 그림)가 가장 짙을 때 바뀌는 이음은 연기에 덮여 안 보임 → 검사 밖
 SMOKE_SWAPS = {("fly", "fly_loop"), ("poof", "stand")}
