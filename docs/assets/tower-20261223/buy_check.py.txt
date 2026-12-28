@@ -1,0 +1,30 @@
+# 사용자 12-28 안: 포인트로는 스탯을 1씩만 삼. budget_check의 거친 모형으로 한 판(최대 30층)을 끝까지 오름. 층 사이 HP 회복 비율은 +0일 때 10층 언저리에서 멈추게 맞춤
+import random,sys,re,pathlib
+src=pathlib.Path(__file__).with_name('budget_check.py.txt').read_text() if '__file__' in globals() else ''
+exec(src[:src.index("f=lambda x")])
+import statistics as st
+cap=lambda f:(10 if f%10 in(1,2,3,4) else 15)+(f-1)//10*10      # 보통 층 10·15 / 20·25 / 30·35, 엘리트(5층) 한도 15, 보스 +5
+def enemy(f):
+    c=cap(f)
+    if f%10==0: return [c+0+(5 if c%10==5 else 0)]
+    if f%10==5: return [c]
+    r=random.random(); return [c] if r<.5 else [round(c*.52)]*2 if r<.75 else [max(2,round(c*.27))]*3
+def fight2(p,ms,h):   # 남은 HP 비율 h로 시작
+    loss=1-fight(p,ms); return h-loss
+def climb(buy,heal,follow=False):
+    n=10+buy; p=me(n); h=1
+    for f in range(1,31):
+        ms=enemy(f)
+        if follow: ms=[round(m*(n/(n-buy))) for m in ms]
+        h-=1-fight(p,[dist(m,True) for m in ms])
+        if h<=0: return f-1
+        if f%5==0: n+=5; q=me(5); p=[a+b for a,b in zip(p,q)]
+        h=min(1,h+heal)
+    return 30
+N=1500
+if __name__=='__main__':
+    for heal in (.34,.38):
+        print('층마다 회복',heal)
+        for b in (0,1,2,3,5,7,10,15):
+            r=sorted(climb(b,heal) for _ in range(N)); print(f"  +{b:<2} 가운데 {r[N//2]:>2}층 · 평균 {st.mean(r):.1f} · 10층 보스 넘음 {sum(x>=10 for x in r)/N:.0%} · 20층 {sum(x>=20 for x in r)/N:.0%} · 30층 {sum(x>=30 for x in r)/N:.0%}")
+    r=sorted(climb(10,.34,True) for _ in range(N)); print('적이 내 총합을 따라오면 +10도 평균',round(st.mean(r),1))
