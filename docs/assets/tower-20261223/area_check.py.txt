@@ -1,0 +1,21 @@
+# 물리 하나 2칸(1.8배) · 물리 범위 3칸(한 명당 a배) · 보통 마법 3칸(2.7배) · 마법 범위 4칸(한 명당 b배). 5칸 시작, 기본 공격 +2칸
+# 살아 있는 적이 차례마다 1씩 때림 → 맞는 양이 가장 적게 두었을 때의 값(작을수록 좋음). 막기는 뺌. 물리 특성은 물리 ×1.3, 마법 특성은 마법 ×1.3
+from functools import lru_cache
+def play(es,have,a,b,ph,mg):
+    A=[('기본',10,0,0)]+[x for x in (('물리',round(18*ph),2,0),('물범',round(10*a*ph),3,1),('마법',round(27*mg),3,0),('마범',round(10*b*mg),4,1)) if x[0] in have]
+    @lru_cache(None)
+    def f(e,g):
+        r=(99,())
+        for n,d,c,al in A:
+            if g<c: continue
+            opts=[tuple(x-d for x in e)] if al else [e[:i]+(e[i]-d,)+e[i+1:] for i in range(len(e)) if i==0 or e[i]!=e[i-1]]
+            for o in opts:
+                o=tuple(sorted(x for x in o if x>0)); v,w=f(o,min(5,g-c+(2 if n=='기본' else 0))) if o else (0,())
+                if v+len(o)<r[0]: r=(v+len(o),(n,)+w)
+        return r
+    return f(tuple(sorted(es)),5)
+G={'적 1':(90,),'적 2':(45,45),'적 3':(32,32,32)}
+print('물리 특성: 하나짜리만 / 범위만 / 둘 다'); 
+for a in (1.0,1.2,1.4,1.6): print(' 한 명당',a,'|',' | '.join(f"{k} "+' / '.join(str(play(e,h,a,0,1.3,1)[0]) for h in (('물리',),('물범',),('물리','물범'))) for k,e in G.items()),'| 적 3 순서',' '.join(play(G['적 3'],('물리','물범'),a,0,1.3,1)[1]))
+print('마법 특성: 하나짜리만 / 범위만 / 둘 다')
+for b in (1.4,1.6,1.8,2.0): print(' 한 명당',b,'|',' | '.join(f"{k} "+' / '.join(str(play(e,h,0,b,1,1.3)[0]) for h in (('마법',),('마범',),('마법','마범'))) for k,e in G.items()),'| 적 3 순서',' '.join(play(G['적 3'],('마법','마범'),0,b,1,1.3)[1]))
