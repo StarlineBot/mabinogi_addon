@@ -1,0 +1,7 @@
+# 한계돌파 확률 후보: 한 판에 한 번이라도 / 두 번 이상 볼 확률(10층에 능력치 2번 + 스킬 5번 = 7번 고른다고 가정), 시작 스킬이 ★이 되는 판
+import pathlib
+exec(pathlib.Path(__file__).with_name('limit_crack_check.py.txt').read_text().split("for luck in")[0])
+for name,fn in (('1마다 10%, 최대 50%',lambda l:min(.5,.1*l)),('3% + 1마다 1%, 최대 10%',lambda l:min(.1,.03+.01*l)),('4% + 1마다 1%, 최대 12%',lambda l:min(.12,.04+.01*l)),('5% + 1마다 2%, 최대 15%',lambda l:min(.15,.05+.02*l))):
+    print(name)
+    for l in (1,3,5,10):
+        q=fn(l); print(f'  행운 {l}: {q:.0%} | '+' · '.join(f"{f}층 한 번 이상 {1-(1-q)**n:.0%} 두 번 이상 {1-(1-q)**n-n*q*(1-q)**(n-1):.0%}" for f,n in ((10,7),(20,14)))+f" | ★ 20층 {sum(run(1,q,10) for _ in range(N))/N:.0%} 30층 {sum(run(1,q,15) for _ in range(N))/N:.0%}")
