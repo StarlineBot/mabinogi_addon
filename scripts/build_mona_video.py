@@ -47,7 +47,7 @@ def swap(ids, table: dict[int, int]) -> tuple[int, ...]:
 CLIPS = {
     "stand": ("MO1_서있기", EVEN),
     "walk": ("MO3_걷기", laps(0, WALK_N - 1)),
-    "surprise": ("MO7_딱콩", EVEN),
+    "surprise": ("MO7_딱콩", (6, 8, *range(16, 88, 2))),   # 6 = 맞는 장(앞은 멀쩡히 서 있음), 10~14·88~ = 다시 멀쩡한 얼굴
     "pet": ("MO8_쓰다듬기", (*range(0, 44, 2), *laps(*PET_LOOP), *range(56, 96, 2))),
     "drag": ("MO9_끌기", range(0, 85, 2)),            # 84 → 0은 한 장 차(이음 2.85 < 이웃 5.67)
     "fall": ("MO10_착지", (FALL,)),

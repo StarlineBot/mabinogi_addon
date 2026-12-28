@@ -274,7 +274,7 @@ def test_three_talk_sets_are_random_and_no_sleep():
         seen.add(re.match(r"talk_(\w)_", b.frame(.4)).group(1))
     assert seen == set("abc")
     assert br.MONA.doze_state is None and not {"sleep_down", "sit_doze", "sit_drowsy"} & set(br.MONA.anims)
-    assert br.MONA.anims["surprise"][0][0] == "surprise_0" and not br.MONA.pet_shake
+    assert br.MONA.anims["surprise"][0][0] == "surprise_6" and not br.MONA.pet_shake
 
 
 # ---- 등록·호감도 ---------------------------------------------------------------------------------
@@ -625,6 +625,25 @@ def test_preview_plays_the_named_pose(frames):
             b = standing(150)
             b._sit_alt = b._drag_alt = alt
             assert b.preview(key, 1.0) and b.frame(1.0).startswith(prefix + "_"), (alt, key)
+
+
+def test_click_hits_at_once_and_cries_soon():
+    """누른 그 순간 맞는 장, 0.3초 안에 울기 — 말은 누를 때 한 번, 다시 누르면 처음부터, 끝나면 서기."""
+    b = standing(0)
+    b.press(1.0, 800, FLOOR - 60)
+    events = b.release(1.0)
+    assert [e for e in events if e[0] == "say"] == [("say", "click_stand")]
+    assert b.frame(1.0) == "surprise_6" and b.frame(1.3) == "surprise_18"
+    assert not b.talk(1.0, 12) and b.state == "surprise"   # 말풍선은 그림 위에, 동작은 끝까지
+    names, seconds, _loop = br.MONA.anims["surprise"]
+    ids = [int(n.rsplit("_", 1)[1]) for n in names]
+    assert ids[3:] == list(range(18, 88, 2))   # 울기·볼 부풀리기는 한 장도 안 빠짐
+    b._next_walk = b._next_extra = 999
+    t = 1.0
+    while b.state == "surprise":
+        t += .02
+        assert not [e for e in b.tick(t, False) if e[0] == "say"]
+    assert b.state == "stand" and t - 1.0 == pytest.approx(sum(seconds), abs=.05) and sum(seconds) < 3.3
 
 
 def _hop_run(x, floor=None, blocked=(), press=None):

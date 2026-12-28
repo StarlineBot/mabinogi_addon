@@ -1,0 +1,40 @@
+import json, os, random, subprocess
+from dataclasses import replace
+os.environ["QT_QPA_PLATFORM"]="offscreen"
+from pathlib import Path
+import numpy as np
+from PySide6.QtCore import QPointF
+from PySide6.QtGui import QColor, QFont, QImage, QPainter
+from PySide6.QtWidgets import QApplication
+app=QApplication([])
+from mabinogi_addon.character import brain as br
+from mabinogi_addon.ui import pet_window as pw
+D=Path("docs/assets/mona-click-20261228"); W,H,F=760,400,350; FPS=30; N=150; K=1.5
+LINE=json.loads(Path("docs/characters/assets/모나/lines.json").read_text())["lines"]["click_stand"][0]
+def run(anim):
+    c=[0.0]; pr=replace(br.MONA,anims={**br.MONA.anims,"surprise":anim}); b=br.Brain(br.Floor(0,W,F),rng=random.Random(1),profile=pr); b.pos=(200,F)
+    w=pw.PetWindow(b,pw.load_frames("모나",pr),"#E8478F",game_front=lambda:False,clock=lambda:c[0],outline="#2A1830")
+    w._timer.stop(); w.step(); b._go("stand",0.0); b._target=None; out=[]
+    for i in range(N):
+        c[0]=i/FPS+.001
+        if i==15: b.press(c[0],200,F-60); b.release(c[0]); w.say(LINE,c[0])
+        b._next_walk=b._next_extra=999; w.step(); w._timer.stop()
+        im=QImage(round(w.width()*K),round(w.height()*K),QImage.Format.Format_ARGB32_Premultiplied); im.setDevicePixelRatio(K); im.fill(0); w.render(im)
+        out.append((im,w.x(),w.y(),b.frame(c[0])))
+    w.close(); return out
+runs=[("고치기 전",run((*br._b("surprise",range(0,96,2)),False)),0),("고친 뒤",run(br.MONA.anims["surprise"]),360)]
+for n,r,_ in runs: print(n,[r[i][3] for i in (14,15,18,23,33,60,105,110,136)])
+def scene(i):
+    im=QImage(round(W*K),round(H*K),QImage.Format.Format_RGB888); im.setDevicePixelRatio(K); im.fill(QColor("#39424f")); p=QPainter(im)
+    p.fillRect(0,F,W,H-F,QColor("#232a33")); f=QFont("NanumGothic"); f.setPixelSize(16); p.setFont(f); p.setPen(QColor("white"))
+    for n,r,dx in runs:
+        g,x,y,_=r[i]; p.drawImage(QPointF(x+dx,y),g); p.drawText(QPointF(130+dx,F+32),n+("" if i<15 else f"   누른 뒤 {(i-15)/FPS:.1f}초"))
+    p.end(); return im
+ff=subprocess.Popen(["ffmpeg","-y","-loglevel","error","-f","rawvideo","-pix_fmt","rgb24","-s",f"{int(W*K)}x{int(H*K)}","-r",str(FPS),"-i","-","-c:v","libx264","-crf","20","-pix_fmt","yuv420p","-movflags","+faststart",str(D/"딱콩_전후.mp4")],stdin=subprocess.PIPE)
+for _ in range(2):
+    for i in range(N):
+        im=scene(i); a=np.frombuffer(im.constBits(),np.uint8).reshape(im.height(),im.bytesPerLine())[:,:im.width()*3]; ff.stdin.write(a.tobytes())
+ff.stdin.close(); print("ff",ff.wait())
+sheet=QImage(W*2,H*2,QImage.Format.Format_RGB888); p=QPainter(sheet)
+for j,i in enumerate((15,18,23,60)): p.drawImage(QPointF(j%2*W,j//2*H),scene(i).scaled(W,H))
+p.end(); sheet.save(os.environ["SHEET"])

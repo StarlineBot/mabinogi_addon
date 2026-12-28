@@ -841,7 +841,7 @@ def _laps(start: int, end: int) -> tuple[int, ...]:
 MONA_ANIMS = {
     "stand": (*_b("stand", range(0, 96, 2)), True),       # MO1 살랑살랑
     "walk": (*_b("walk", _laps(0, 28)), True),            # MO3 오른쪽 보는 제자리 걸음(한 주기 29장)
-    "surprise": (*_b("surprise", range(0, 96, 2)), False),   # MO7 딱콩 — 서서 클릭
+    "surprise": (*_b("surprise", (6, 8, *range(16, 88, 2))), False),   # MO7 딱콩 — 서서 클릭: 누르자마자 맞는 장(앞·끝의 멀쩡한 장과 중간 10~14는 뺌)
     "pet_in": (*_b("pet", range(0, 44, 2)), False),       # MO8 이 악물기 → 참기 → 머리 정리·발 구르기(떨림은 그림에 있음)
     "pet_loop": (*_b("pet", _laps(44, 54)), True),
     "pet_out": (*_b("pet", range(56, 96, 2)), False),
