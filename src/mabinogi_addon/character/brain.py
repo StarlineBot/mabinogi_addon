@@ -165,7 +165,7 @@ ANIMS.update(_talk_anims(DARE_TALK))
 SITTING = ("crouch", "sit_drowsy", "sit_doze", "sit_half", "sit_notice") + SLEEPING
 STANDING = ("stand", "walk", "hairstroke", "watch", "flame", "laugh", "chin", "rampage", "tidy", "tidy2", "think", "neck", "ahem", "stretch", "nod", "fidget", "candy", "spell", "memo", "papers", "yawn", "behind", "wave", "hum", "magic", "sneeze", "motion",
             "lookup", "bird", "cross", "cross2",
-            "whisper", "lullaby", "knit", "babywave", "handwarm", "holdsneeze", "breath", "rift", "hips", "caught", "snack", "boo", "cheer", "mimic")   # 서서 대기 동작(아리아 머리 쓰다듬기·이안 시계 보기)도 서 있는 것
+            "whisper", "lullaby", "knit", "babywave", "handwarm", "holdsneeze", "breath", "rift", "hips", "caught", "snack", "boo", "cheer", "mimic", "tease_snack")   # 서서 대기 동작(아리아 머리 쓰다듬기·이안 시계 보기)도 서 있는 것
 # 그 동작 동안만 펫 창을 키우는 동작(Starline 차원 균열 — 기획 12-11 S4, 균열이 키의 약 1.7배·발 밑 55px): 평소 창 크기·클릭 자리는
 # 그대로(ui/pet_window._big_size, scripts/frame_below가 below에서 뺌)
 BIG_STATES = ("rift",)
@@ -199,6 +199,7 @@ class Profile:
     rare_extra: str | None = None         # 드문 기본 동작(게임 밖 서 있기에서 3~6분에 한 번, 1바퀴)
     rare_gap: tuple[float, float] = RARE_GAP
     rare_say: tuple[int, str] | None = None   # 드문 동작 그 프레임에서 말풍선 상황(Starline 재채기 4번 '누가 내 욕하나?')
+    idle_say_alt: dict | None = None   # 같은 동작에서 다른 장면에 맞는 말 — (장 번호, 상황, 나올 확률). 한 번 재생에 idle_say와 둘 중 하나만(모나 과자 메롱)
     idle_say: dict | None = None   # 대기 동작 → (그 장 번호, 말풍선 상황) — 한 번 재생에 한 번, 동작은 끊기지 않음(Starline 힘 폭주 11-30)
     idle_sit: tuple[float, float] | None = None   # 바닥에 앉아 쉬는 대기(IDLE_SIT)의 앉아 있는 시간(초, 무작위) — anims에 sidesit 있을 때
     sleep_gap: tuple[float, float] | None = None    # 다래: 구석에 앉아 있는 동안 엎드려 자기 간격(없으면 안 함)
@@ -862,6 +863,7 @@ MONA_ANIMS = {
     "boo": (*_b("boo", range(0, 96, 2)), False),          # MO21 우우 야유
     "cheer": (*_b("cheer", (*range(0, 16, 2), 15, *range(18, 72, 2), 71, *range(74, 96, 2))), False),   # MO23 거꾸로 응원(♥100)
     "mimic": (*_b("mimic", (*range(0, 72, 2), 73, *range(74, 96, 2))), False),                       # MO24 네 흉내(♥125)
+    "tease_snack": (*_b("tease_snack", range(0, 192, 2)), False),   # MO25 줄 듯 말 듯 → 메롱 → 자기가 먹음(♥175)
     "land2": (*_b("wobble", range(0, 89, 2)), False),     # MO26 한 발로 통통 → 비틀비틀 → 섬(바둥바둥하다 놓았을 때)
     "drag_in2": (*_b("droop", range(0, 36, 2)), False),   # MO22 바둥대다 포기(♥150) 한 번 → 늘어짐 왕복
     "drag2": (*_b("droop", _r2(36, 94)), True),
@@ -872,13 +874,14 @@ MONA = Profile(MONA_ANIMS,
                {"surprise": "stand", "alert": "stand", "land": "stand", "pet_in": "pet_loop", "pet_out": "stand",
                 "crouch": "sit_loop", "sit_notice": "sit_loop", "rise": "stand", "talk_end": "stand", "hips": "stand",
                 "stretch": "stand", "caught": "stand", "snack": "stand", "joy": "stand",
-                "boo": "stand", "cheer": "stand", "mimic": "stand"},
+                "boo": "stand", "cheer": "stand", "mimic": "stand", "tease_snack": "stand"},
                ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="hips",
-               idle_variants=("stretch", "snack", "boo", "caught", "cheer", "mimic"),
-               stage_idle=(("caught", 50), ("cheer", 100), ("mimic", 125)), alt_sit_stage=75, alt_drag_stage=150, land2_say=31,
+               idle_variants=("stretch", "snack", "boo", "caught", "cheer", "mimic", "tease_snack"),
+               stage_idle=(("caught", 50), ("cheer", 100), ("mimic", 125), ("tease_snack", 175)), alt_sit_stage=75, alt_drag_stage=150, land2_say=31,
                # 말풍선 때(원본 장 / 2): 허리 손 18·팔 내리고 쳐다봄 66·손가락질 52·오물오물 48·엄지 콕 24·깃발 30·한쪽 눈 54
                idle_say={"hips": (9, "hips"), "stretch": (33, "stretch"), "caught": (26, "caught"), "snack": (24, "snack"),
-                         "boo": (12, "boo"), "cheer": (15, "cheer"), "mimic": (27, "mimic")},
+                         "boo": (12, "boo"), "cheer": (15, "cheer"), "mimic": (27, "mimic"), "tease_snack": (15, "tease_snack")},   # 건네며 기다릴 때(30)
+               idle_say_alt={"tease_snack": (43, "tease_snack2", 1 / 3)},   # 혀를 내미는 순간(86) — 세 줄이 고르게
                idle_laps=(1, 1), walk_speed=MONA_WALK_SPEED, talk_sets=MONA_TALK, notice_holds=True,
                scale=MONA_V_SCALE, edge_lean=True)
 
@@ -970,6 +973,7 @@ class Brain:
     _next_rare: float = 0.0
     _rare_said: bool = False
     _idle_said: str | None = None   # 이번 대기 동작 재생에서 대사를 이미 띄움(그 상태 이름)
+    _idle_alt: bool = False         # 이번 재생은 idle_say_alt 쪽 말
     _motion_quiet: bool = False     # 지금 모션은 말풍선 없이(♥125 이벤트 첫 재생 — 기획 12-14)
     _motion_said: bool = False      # 이번 모션 재생에서 동작 말풍선을 이미 띄움
     _sleep_next: float = 0.0         # 다래: 다음 엎드려 자기 시각(구석에 앉으면 정함)
@@ -1162,6 +1166,8 @@ class Brain:
             if state not in ("fall", "land"):
                 self._land_alt = self._land_say = False
             self._idle_said = None   # 새로 들어가는 대기 동작은 대사를 다시 띄울 수 있음
+            other = (self.profile.idle_say_alt or {}).get(state)
+            self._idle_alt = other is not None and self.rng.random() < other[2]
         if self.state == "poof" and state != "poof" and self.pos[1] < self.floor.y:
             # 착지 펑(발이 닿은 그때 장, 놓는 자리는 바닥 위) → 사람은 바닥에 섬, 연기는 그 자리에 남음(smoke_offset)
             self._smoke_dy += self.floor.y - self.pos[1]
@@ -1679,7 +1685,7 @@ class Brain:
             self._land_say = False
             if not self._front:
                 events.append(("say", "dropped"))
-        said = (self.profile.idle_say or {}).get(self.state)
+        said = ((self.profile.idle_say_alt if self._idle_alt else self.profile.idle_say) or {}).get(self.state)
         if said and self._idle_said != self.state and self.frame(now) == self.profile.anims[self.state][0][said[0]]:
             self._idle_said = self.state
             events.append(("say", said[1]))

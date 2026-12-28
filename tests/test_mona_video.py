@@ -83,7 +83,7 @@ def test_same_ruler_as_dare_and_feet_on_floor():
     top, bottom = span("stand_0")
     assert abs(bottom - top + 1 - 380) <= 4 and META["standH"] == br.MONA_STAND_H
     names = [f"{p}_{i}" for p in ("stand", "walk", "surprise", "pet", "crouch", "game", "rise", "lean", "leave", "hips", "stretch",
-                                  "caught", "snack", "boo", "cheer", "mimic") for i in mv.CLIPS[p][1]]
+                                  "caught", "snack", "boo", "cheer", "mimic", "tease_snack") for i in mv.CLIPS[p][1]]
     names += [f"talk_{x}_{k}_0" for x in "abc" for k in ("base", "m1", "m2", "mid", "emph", "emph2", "end1", "end2")]
     off = {n: v for n in names if abs(v := span(n)[1]) > 5}   # 떠나기 28~36장은 뒤꿈치로 밀며 5 저장 px(화면 약 2px)
     assert not off, off
@@ -223,21 +223,21 @@ def test_lines_alerts_and_voice_pack():
     text = (OUT / "lines.json").read_text(encoding="utf-8")
     raw, data = json.loads(text), ln.parse(text)
     assert text == (paths.resource_dir().parents[2] / "docs/characters/assets/모나/lines.json").read_text(encoding="utf-8")
-    assert data.character == "모나" and sum(map(len, data.lines.values())) == sum(map(len, raw["lines"].values())) == 103
+    assert data.character == "모나" and sum(map(len, data.lines.values())) == sum(map(len, raw["lines"].values())) == 107
     assert "click_sleep" not in data.lines
     sounds = {p.name for p in (paths.resource_dir() / "sounds" / "발랄한 여성").glob("*.mp3")}
     assert len(sounds) == 14 and set(data.alerts) == sounds
     assert "발랄한 여성" in notifier.list_voice_packs() and roster.by_pack("발랄한 여성") is roster.MONA
-    assert {key for _frame, key in br.MONA.idle_say.values()} == {"hips", "stretch", "caught", "snack", "boo", "cheer", "mimic"} <= set(data.lines)
-    assert {"click_sit2", "drag2"} <= set(data.lines)
-    assert {x.stage for x in data.lines["stage_up"]} == set(aff.free_for("모나"))   # 열리는 구간마다 한마디(175는 영상이 온 뒤)
+    assert {key for _frame, key in br.MONA.idle_say.values()} == {"hips", "stretch", "caught", "snack", "boo", "cheer", "mimic", "tease_snack"} <= set(data.lines)
+    assert {"click_sit2", "drag2", "tease_snack2"} <= set(data.lines)
+    assert {x.stage for x in data.lines["stage_up"]} == set(aff.free_for("모나"))   # 열리는 구간마다 한마디
 
 
 def test_idle_motions_and_when_they_speak():
-    assert set(br.MONA.idle_states) == {"hips", "stretch", "caught", "snack", "boo", "cheer", "mimic"}
+    assert set(br.MONA.idle_states) == {"hips", "stretch", "caught", "snack", "boo", "cheer", "mimic", "tease_snack"}
     at = {s: br.MONA.anims[s][0][i] for s, (i, _k) in br.MONA.idle_say.items()}
     assert at == {"hips": "hips_18", "stretch": "stretch_66", "caught": "caught_52", "snack": "snack_48",
-                  "boo": "boo_24", "cheer": "cheer_30", "mimic": "mimic_54"}
+                  "boo": "boo_24", "cheer": "cheer_30", "mimic": "mimic_54", "tease_snack": "tease_snack_30"}
     for s in at:
         assert s in br.STANDING and br.MONA.next_map[s] == "stand" and br.MONA.anims[s][2] is False
 
@@ -277,14 +277,14 @@ def test_affinity_opens_free_stages_and_stops_before_the_outfit():
         for _ in range(10):
             a._add(1)
             assert quests.state(a, "모나") is None
-            assert a.stage == max(s for s in (0, 50, 75, 100, 125, 150) if s <= a.value)
+            assert a.stage == max(s for s in (0, 50, 75, 100, 125, 150, 175) if s <= a.value)
             opened += [a.stage] if a.stage not in opened else []
-    assert opened == [0, 50, 75, 100, 125, 150] and aff.max_for("모나") == 300
+    assert opened == [0, 50, 75, 100, 125, 150, 175] and aff.max_for("모나") == 300
     assert a.value == 199 and a.at_ceiling()
     again = aff.Affinity.load(a.to_dict(), key="모나")
-    assert (again.value, again.stage) == (199, 150)
+    assert (again.value, again.stage) == (199, 175)
     assert [(r.stage, r.mode) for r in memories.test_rows("모나", "모나")] == [
-        (50, "free"), (75, "free"), (100, "free"), (125, "free"), (150, "free"), (200, "locked"), (300, "locked")]
+        (50, "free"), (75, "free"), (100, "free"), (125, "free"), (150, "free"), (175, "free"), (200, "locked"), (300, "locked")]
 
 
 # ---- 호감도로 섞이는 것(기획 12-28 — 교체가 아니라 무작위) ------------------------------------------
@@ -296,7 +296,8 @@ def standing(stage, seed=0):
 
 
 @pytest.mark.parametrize("stage, extra", [(0, set()), (50, {"caught"}), (75, {"caught"}), (100, {"caught", "cheer"}),
-                                          (125, {"caught", "cheer", "mimic"}), (150, {"caught", "cheer", "mimic"})])
+                                          (125, {"caught", "cheer", "mimic"}), (150, {"caught", "cheer", "mimic"}),
+                                          (175, {"caught", "cheer", "mimic", "tease_snack"})])
 def test_idle_pool_grows_with_the_stage(stage, extra):
     want, got = {"hips", "stretch", "snack", "boo"} | extra, set()
     for seed in range(120):
@@ -306,7 +307,7 @@ def test_idle_pool_grows_with_the_stage(stage, extra):
     assert got == want
 
 
-@pytest.mark.parametrize("value", [49, 74, 99, 124, 149])
+@pytest.mark.parametrize("value", [49, 74, 99, 124, 149, 174])
 def test_one_point_opens_the_next_stage(value):
     a = aff.Affinity.load({"rules": 2, "value": value, "clearedStage": aff.Affinity.load({"value": value}, key="모나").stage}, key="모나")
     assert a.stage < value + 1
@@ -471,12 +472,47 @@ def test_wobble_is_not_cut_by_the_window_near_the_edge(frames, x):
     w.close()
 
 
+def test_snack_tease_words_match_the_scene():
+    """과자 메롱 — 한 번 재생에 한마디: 건네며 기다릴 때(30) 또는 혀를 내미는 순간(86). 끝나면 서기, 도중 누르거나 끌면 안 함."""
+    seen = []
+    for seed in range(60):
+        b = standing(175, seed)
+        while b.state != "tease_snack":
+            b._pick_idle(1.0)
+        b._next_walk = b._next_extra = 999
+        t, said = 1.0, []
+        while b.state == "tease_snack" and t < 12:
+            t += .02
+            said += [(b.frame(t), e[1]) for e in b.tick(t, False) if e[0] == "say"]
+        assert b.state == "stand" and 8.0 <= t - 1.0 <= 8.2 and len(said) == 1
+        seen += said
+    assert set(seen) == {("tease_snack_30", "tease_snack"), ("tease_snack_86", "tease_snack2")}
+    assert 10 <= sum(key == "tease_snack2" for _f, key in seen) <= 30   # 세 줄이 고르게(셋 중 하나)
+    for how in ("click", "drag"):
+        for seed in range(12):
+            b = standing(175, seed)
+            while b.state != "tease_snack":
+                b._pick_idle(1.0)
+            b.tick(1.5, False)
+            if how == "click":
+                b.press(1.6, *b.pos)
+                b.release(1.65)
+            else:
+                drag(b, 1.6)
+            t = 1.7
+            while t < 12:
+                t += .02
+                assert not [e for e in b.tick(t, False) if e[0] == "say" and e[1].startswith("tease_snack")] or b.state == "tease_snack"
+                if t < 5:
+                    assert b.state != "tease_snack"
+
+
 def test_other_companions_keep_one_corner_and_one_drag():
     for name, profile in br.PROFILES.items():
         if name == "모나":
             continue
         assert not {"drag2", "drag_in2", "crouch2", "land2"} & set(profile.anims) and (profile.alt_sit_stage, profile.alt_drag_stage) == (0, 0)
-    assert not any(175 in aff.stages_for(c.key) for c in roster.ROSTER)
+    assert [c.key for c in roster.ROSTER if 175 in aff.stages_for(c.key)] == ["모나"]
 
 
 def test_preview_plays_the_named_pose(frames):

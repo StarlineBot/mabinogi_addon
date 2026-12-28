@@ -21,7 +21,7 @@ NAMES = {
     "cross2": "다리 꼬기 2", "think": "생각 잠김", "neck": "목 풀기", "ahem": "헛기침",
     "whisper": "알에게 속삭이기", "lullaby": "자장가", "knit": "뜨개질", "babywave": "새끼 용에게 손 흔들기",
     "hips": "허리 손", "caught": "들킨 기지개", "snack": "과자 먹기", "boo": "우우 야유", "cheer": "거꾸로 응원",
-    "mimic": "네 흉내", "drag2": "끌기 2", "land2": "착지 2", "crouch2": "구석 자세 2", "rise2": "구석 자세 2에서 일어나기",
+    "mimic": "네 흉내", "tease_snack": "과자 메롱", "drag2": "끌기 2", "land2": "착지 2", "crouch2": "구석 자세 2", "rise2": "구석 자세 2에서 일어나기",
     "handwarm": "손난로 몰래", "holdsneeze": "재채기 참기", "breath": "입김 움츠리기", "eggpet": "앉아서 알 쓰다듬기",
     "walk": "걷기", "surprise": "깜짝 놀람", "pet": "쓰다듬기", "talk": "말하기", "talk_happy": "기쁘게 말하기", "talk_think": "생각하며 말하기",
     "alert": "알림 말하기", "joy": "기뻐하기", "drag": "끌기", "fall": "떨어지기 착지",

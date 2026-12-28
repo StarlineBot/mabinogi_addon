@@ -67,17 +67,18 @@ CLIPS = {
     "cheer": ("MO23_거꾸로응원", swap(EVEN, {16: 15, 72: 71})),   # 16 = 깃발 꺼내는 손이 떨어져 보임, 72 = 깃발 끝이 영상 밖
     "mimic": ("MO24_네흉내", swap(EVEN, {72: 73})),              # 72 = 내리는 두 손이 뭉개짐
 }
+CLIPS["tease_snack"] = ("MO25_과자메롱", range(0, 192, 2))   # 줄 듯 말 듯 → 메롱 → 자기가 먹음(♥175, 다른 영상의 두 배 길이)
 CLIPS["wobble"] = ("MO26_착지비틀", range(0, 89, 2))   # 바둥바둥하다 놓은 착지 — 한 발로 통통, 비틀비틀(62부터 두 발)
 WIDER = {"wobble": 192}      # 양옆을 이만큼 넓힌 영상(가로 1104) — 서 있는 자리 x도 그만큼 오른쪽
 SPLIT = {"wobble": 62}       # 이 장부터는 상자를 따로(서 있는 부분) — 통통 튄 높이까지 한 상자면 말풍선이 머리에서 뜸
 HELD = ("drag", "droop")     # 매달린 그림 — 정수리를 서 있기 높이로 내림
-FRAMES = {"MO3_걷기": WALK_N, "MO9_끌기": 85, "MO26_착지비틀": 89}         # 나머지는 96장
+FRAMES = {"MO3_걷기": WALK_N, "MO9_끌기": 85, "MO26_착지비틀": 89, "MO25_과자메롱": 192}         # 나머지는 96장
 # 반복 이음(끝 장 → 첫 장) — 이웃(2장 차) 중앙값의 JOIN_LIMIT배 안이어야 함
 LOOPS = {"stand": (94, 0), "walk": (WALK_N - 1, 0), "pet": (PET_LOOP[1] + 1, PET_LOOP[0]), "drag": (84, 0), "game": (90, 4)}
 # 동작 사이 이음(앞 장 → 뒤 장) — 두 영상 중 큰 이웃 중앙값의 JOIN_LIMIT배 안(게임하기는 거의 멈춰 있음)
 JOINS = {"crouch→game": ("crouch", 94, "game", 4), "game→rise": ("game", 4, "rise", 0), "rise→stand": ("rise", 94, "stand", 0),
          "lean→leave": ("lean", 94, "leave", 0), "leave→stand": ("leave", 94, "stand", 0), "land→stand": ("land", 88, "stand", 0),
-         "wobble→stand": ("wobble", 88, "stand", 0), "boo→stand": ("boo", 94, "stand", 0), "cheer→stand": ("cheer", 94, "stand", 0), "mimic→stand": ("mimic", 94, "stand", 0)}
+         "wobble→stand": ("wobble", 88, "stand", 0), "boo→stand": ("boo", 94, "stand", 0), "cheer→stand": ("cheer", 94, "stand", 0), "tease_snack→stand": ("tease_snack", 190, "stand", 0), "mimic→stand": ("mimic", 94, "stand", 0)}
 LEAN_LOOP = (70, 94)
 # 말하기 세 벌 — 입 다문 몸(base)에 입만 합성(손·머리가 거의 안 움직이는 이웃 장끼리 골라 손과 겹치지 않음), 나머지는 장째
 TALKS = {

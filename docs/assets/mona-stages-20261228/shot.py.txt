@@ -86,6 +86,36 @@ def test_land(cfg):
     for k,j in enumerate(pick_):
         g,ww,foot,y,n=rows[0][j]; p.drawImage(QPoint(95+k*184-ww//2,int(265-foot-(F-y))),g); text(p,60+k*184,290,("떨어짐","한 발로 닿음","통","통","비틀","비틀비틀","균형 잡기","섬")[k])
     p.end(); im.save(str(D/"5_새착지.png"))
+def test_tease(cfg):
+    app=QApplication.instance() or QApplication([]); rows=[]
+    for key,n in (("tease_snack",0),("tease_snack2",0)):
+        w,b,clock=make(); b.stage=175
+        b._pick_idle(0.0)
+        while b.state!="tease_snack": b._pick_idle(0.0)
+        b._idle_alt=key=="tease_snack2"; fr=[]
+        for i in range(102):
+            clock[0]=i*(1/12+.0002)+.001
+            for e in b.tick(clock[0],False):
+                if e[0]=="say": w.say((RAW[e[1]][n]["text"] if isinstance(RAW[e[1]][n],dict) else RAW[e[1]][n]),clock[0])
+            b._next_walk=b._next_extra=999; w.step(); w._timer.stop(); fr.append((grab(w),w.width(),w.height()-w._foot,b.frame(clock[0])))
+        rows.append(fr); w.close()
+    def sheet(j):
+        im=canvas(640,330); p=QPainter(im)
+        for c,fr in enumerate(rows):
+            g,ww,foot,_n=fr[j]; p.drawImage(QPoint(160+c*320-ww//2,300-foot),g)
+        p.end(); return im
+    out=[]
+    for j in range(102):
+        im=sheet(j).convertToFormat(QImage.Format.Format_RGB888)
+        a=np.frombuffer(im.constBits(),np.uint8).reshape(im.height(),im.bytesPerLine())[:,:im.width()*3].reshape(im.height(),im.width(),3)
+        out.append(Image.fromarray(a.copy()).resize((640,330),Image.LANCZOS))
+    out[0].save(D/"6_과자메롱.gif",save_all=True,append_images=out[1:],duration=83,loop=0,optimize=True)
+    im=canvas(1480,320); p=QPainter(im); k=0
+    for c,name,label in ((0,"tease_snack_20","과자 꺼냄"),(0,"tease_snack_44","건네고 기다림"),(0,"tease_snack_66","거둠"),(1,"tease_snack_100","메롱"),(0,"tease_snack_126","입에 쏙"),(0,"tease_snack_150","오물오물"),(0,"tease_snack_186","서기")):
+        g,ww,foot,n=next(f for f in rows[c] if f[3]==name); p.drawImage(QPoint(110+k*208-ww//2,285-foot),g); text(p,80+k*208,312,label); k+=1
+    p.end(); im.save(str(D/"7_과자메롱.png"))
+
+
 def test_bar(cfg):
     from PySide6.QtCore import QRect
     from mabinogi_addon.ui.character_tab import CharacterTab
