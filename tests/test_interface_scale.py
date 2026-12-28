@@ -9,7 +9,7 @@ import cv2
 import numpy as np
 import pytest
 
-from mabinogi_addon import catalog, image_io
+from mabinogi_addon import autofind_regions, catalog, image_io
 from mabinogi_addon.detect import bar_scale, boss_hp_large
 from mabinogi_addon.detect.boss_bar import locate_boss_bar, make_validator, validate_scaled
 from mabinogi_addon.detect.boss_hp_reader import read_percent_frac
@@ -169,6 +169,30 @@ def test_covered_upper_row_does_not_make_the_lower_row_the_boss():
     screen[top + 8:top + 36, left + 560:left + 640] = (0, 200, 230)  # 윗줄 숫자를 가림
     box = locate_boss_bar(screen, make_validator())
     assert box is None or abs(box[1] - top) <= 5
+
+
+def test_upper_row_is_the_boss_at_100_too():
+    """100%에서도 윗줄(1215)이 보스 — 아랫줄(1252)을 잡으면 그 위에서 잘라 낸 디버프 줄이 빗나가 걸린 디버프가 모두 '안 걸림'."""
+    full = shot("스크린샷 2026-11-06 233838.png")
+    diagnostics = {}
+    x, y, w, h = locate_boss_bar(full, make_validator(), diagnostics=diagnostics)
+    assert (w, h) == (521, 37) and abs(x - 1018) <= 2 and abs(y - 1215) <= 1 and diagnostics["rejection"] is None
+    assert boss_hp_large.read(full[y:y + h, x:x + w], 1.0) == (14, "99")
+
+    def debuffs(top):
+        region = autofind_regions._debuff_from_boss({"x": x, "y": top, "w": w, "h": h})
+        engine = DebuffEngine(catalog.build_templates(list(entries().values())), list(entries()))
+        return _detected(engine, full[region["y"]:region["y"] + region["h"], x:x + w])
+    assert len(debuffs(y)) >= 10 and len(debuffs(1252)) == 0
+
+
+def test_covered_upper_row_at_100_does_not_make_the_lower_row_the_boss():
+    screen = shot("스크린샷 2026-11-06 233618.png").copy()
+    x, y, w, h = locate_boss_bar(screen, make_validator())
+    screen[y + 6:y + 29, x + 440:x + 515] = (0, 200, 230)  # 윗줄 숫자를 가림
+    diagnostics = {}
+    assert locate_boss_bar(screen, make_validator(), diagnostics=diagnostics) is None
+    assert diagnostics["rejection"] == "upper_row_unreadable"
 
 
 def test_experience_bar_is_not_a_boss():

@@ -249,6 +249,26 @@ _ROW_STEPS = (34, 37, 39)  # 두 줄 보스바의 줄 간격(100% px): 펠롬 �
 _LARGE_BOTTOM_FRAC = 0.55  # 인터페이스를 키우면 바가 그만큼 위로 올라간다(1080 화면 125%에서 0.70)
 
 
+def _is_row_above(middle: float, other, scale: float = 1.0) -> bool:
+    """other가 세로 중심이 middle인 바의 한 줄 위(두 줄 보스바의 윗줄 자리)인가."""
+    return _ROW_STEPS[0] - 4 <= (middle - other[1] - other[3] / 2) / scale <= _ROW_STEPS[-1] + 3
+
+
+def _boss_row(frame, box, rows, validate) -> tuple[int, int, int, int] | None:
+    """100% 보스바를 찾은 뒤: 두 줄이면 윗줄이 보스(키운 화면의 pick과 같은 규칙). 체력이 적은 윗줄은 띠로 안 잡히므로 직접 읽어 본다.
+    윗줄 띠가 보이는데 못 읽으면(가려짐) None — 아랫줄을 보스로 잡으면 디버프가 모두 '안 걸림'이 된다."""
+    from . import bar_scale
+    x, y, w, h = box
+    if bar_scale.of_width(w) != 1.0:
+        return box  # 폭이 다른 바는 locate_boss_bar가 큰 쪽으로 본다
+    middle, height = y + h / 2, bar_scale.BAR_H
+    tops = [top for step in _ROW_STEPS if (top := round(middle - step - height / 2)) >= 0
+            and validate(frame[top:top + height, x:x + w])]
+    if tops:
+        return (int(x), int(tops[len(tops) // 2]), int(w), int(height))
+    return None if any(abs(o[0] - x) <= 5 and abs(o[2] - w) <= 5 and _is_row_above(middle, o) for o in rows) else box
+
+
 def read_large_bar(crop: np.ndarray, scale: float) -> tuple[int, str] | None:
     """키운 인터페이스의 보스바 조각(그려진 크기 그대로)이 보스바면 (정수 %, 소수 두 자리), 아니면 None — make_validator와 같은 기준(이름 글자 + %)."""
     from . import bar_scale, boss_hp_large
@@ -292,8 +312,7 @@ def _locate_large(frame, diagnostics) -> tuple[int, int, int, int] | None:
         """두 줄이면 윗줄이 보스 — 체력이 적은 윗줄은 띠로 안 잡히므로 한 줄 위부터 읽어 본다."""
         for (x, y, w, h), scale in found:
             height, middle = round(bar_scale.BAR_H * scale), y + h / 2
-            if any(other == scale and _ROW_STEPS[0] - 4 <= (middle - oy - oh / 2) / scale <= _ROW_STEPS[-1] + 3
-                   for (_, oy, _, oh), other in rows):
+            if any(other == scale and _is_row_above(middle, (0, oy, w, oh), scale) for (_, oy, _, oh), other in rows):
                 continue  # 윗줄이 보이는데 못 읽었다(가려짐) — 아랫줄을 보스로 잡으면 디버프가 모두 '안 걸림'이 된다
             for step in (*_ROW_STEPS, 0):
                 top = min(round(middle - step * scale - height / 2), H - height)
@@ -386,6 +405,7 @@ def _locate_native(
     min_run = int(min(W, ui * _REF_W / _REF_H) * _MIN_W_FRAC)
     min_h, max_h = int(ui * _MIN_H_FRAC), int(ui * _MAX_H_FRAC)
     cands = _band_candidates(sat[y_off:, :], y_off, H, min_run, min_h, max_h, diagnostics)
+    split = not cands
     if not cands:
         # 채도 높은 바닥(파란 얼음 등)이 바와 한 덩어리가 되면 기하 조건에서 떨어진다(0.30.1 QA, 213520).
         # 색조별로 나눠 다시 찾는다 — 바 채움(초록·빨강 등)은 다른 색조의 바닥과 갈라진다.
@@ -418,7 +438,10 @@ def _locate_native(
                 diagnostics["candidates"].append({"box": [bx, by, bw, bh], "rejection": None if accepted else "percent_or_name_validation"})
                 diagnostics["rejection"] = None if accepted else "all_candidates_failed_validation"
             if accepted:
-                return (bx, by, bw, bh)
+                box = _boss_row(frame, (bx, by, bw, bh), () if split else cands, validate)
+                if box is None and diagnostics is not None:
+                    diagnostics["rejection"] = "upper_row_unreadable"
+                return box
         return None  # 판독 검증을 통과한 후보가 없음
     return cands[0] if cands else None
 

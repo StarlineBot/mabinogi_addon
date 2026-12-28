@@ -1,5 +1,5 @@
 {
-  "version": "0.78.2",
+  "version": "0.79.0",
   "tests": [
     "tests/test_favorites_covered.py",
     "tests/test_favorites_hold.py",

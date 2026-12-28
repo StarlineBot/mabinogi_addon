@@ -19,9 +19,12 @@ from mabinogi_addon.catalog import build_templates, load_catalog
 from mabinogi_addon.detect.favorites import widen_to_favorites
 from mabinogi_addon.detect.status_panel import anchor_template, locate_status_region
 from mabinogi_addon.tracker import BuffEngine
+from mabinogi_addon.tracker import engine as engine_module
+from same_input import once_per_input
 
 SHOT_2560 = "tests/data/스크린샷 2026-11-04 014744.png"
 SHOT_4K = "tests/data/mabinogi_2026_11_04_010804.png"
+DETECT_BUFFS = once_per_input(engine_module.detect_buffs, skip=(1,))
 STEP = 0.2  # 버프 판독 틱 간격(초)
 
 
@@ -29,6 +32,12 @@ def _region(path):
     frame = image_io.imread(path, cv2.IMREAD_COLOR)
     x, y, w, h = widen_to_favorites(frame, locate_status_region(frame, anchor_template()))
     return frame[y:y + h, x:x + w].copy()
+
+
+@pytest.fixture(autouse=True)
+def _one_search_per_frame(monkeypatch):
+    """두세 장을 수백 번 넣는다 — 아이콘 찾기는 같은 입력마다 한 번만."""
+    monkeypatch.setattr(engine_module, "detect_buffs", DETECT_BUFFS)
 
 
 def _engine():
