@@ -7,6 +7,7 @@
 
 오버레이마다 다른 것은 훅으로만 바꾼다:
 - GRID_SNAP = False — 격자 맞춤 없이 1px 단위(요리 바, 11-19 결정).
+- CLICK_THROUGH = False — 잠겨도 클릭을 받음(눌러야 하는 단추가 있는 카드).
 - _can_drag() — 끌 수 있는 때(묶음 안 체력바는 묶음 창이 끌림).
 - _drag_anchor() / _drag_move(target) — 기준 자리·옮기는 방법(체력바 받침 자리, 쿨다운 썸네일 따라오기).
 
@@ -62,6 +63,7 @@ class MovableOverlay(QWidget):
 
     moved = Signal()          # 끌어서 놓음 → 위치 저장
     GRID_SNAP = True          # 끌 때 격자 맞춤(설정 gridSnap)을 따름
+    CLICK_THROUGH = True      # 잠그면 클릭이 게임으로 통과
 
     def __init__(self, parent: QWidget | None = None, flags=None) -> None:
         if flags is None:
@@ -103,7 +105,7 @@ class MovableOverlay(QWidget):
         overlay_unlocked.apply_cursor(self, locked if cursor_locked is None else cursor_locked)
         if block_mouse:
             self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, bool(locked))
-        if click_through:
+        if click_through and self.CLICK_THROUGH:
             from ..system.clickthrough import set_click_through
             set_click_through(self, bool(locked))
 

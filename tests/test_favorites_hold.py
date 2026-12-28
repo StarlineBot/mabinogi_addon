@@ -158,7 +158,7 @@ def test_top_row_cut_by_region_warns_and_shows_notice(cut, caplog):
         text, color, icon = mw.MainWindow._buff_status(fake)
     finally:
         mw.config.load_capture_region = original
-    assert text == "즐겨찾기 맨 위 줄이 잘려요 · 자동 찾기를 다시 해 주세요"
+    assert text == "자리를 다시 찾으면 나와요"
     assert (color, icon) == ("warn", "region")
 
 

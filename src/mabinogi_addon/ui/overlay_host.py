@@ -128,6 +128,7 @@ class Slot:
     set_ok: Callable[[], bool] | None = None       # 그 값을 지금 바꿀 수 있나(자동 찾기 비상 꺼짐이면 사용 값이 없음)
     edit_hint: str | Callable[[], str] = ""        # 편집 목록 이름 아래 한 줄 — 언제 보이나
     edit_sample: Callable[[], bool] | None = None  # 켜져 있어도 띄울 창이 없는 상태(소리로만 알림)면 False
+    in_edit: bool = True                           # False: 화면 편집 목록에 줄이 없는 창(옮기지 않는 안내 카드)
     listed: Callable[[], bool] | None = None       # 만들어 둔 것이 있나(메모 자리·스킬) — 없으면 줄도 없음
     # 부품 상태
     _widget: Any = field(default=None, repr=False)
@@ -324,7 +325,7 @@ class OverlayHost:
                 widget.show()
             from . import overlay_capture
             overlay_capture.raise_overlay(widget)
-            if widget.locked:
+            if widget.locked and widget.CLICK_THROUGH:
                 from ..system.clickthrough import set_click_through
                 set_click_through(widget, True)  # 게임 조작 막지 않게(처음 뜰 때 창 핸들이 생김)
             if slot.on_show is not None:
@@ -406,7 +407,7 @@ class OverlayHost:
         targets, seen = [], set()
         for slot in self._slots.values():
             group = slot.edit_group
-            if group in seen:
+            if group in seen or not slot.in_edit:
                 continue
             seen.add(group)
             members = self._group(group)

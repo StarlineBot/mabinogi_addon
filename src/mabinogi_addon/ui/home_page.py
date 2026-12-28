@@ -104,7 +104,7 @@ class StateIcon(QLabel):
         if kind == self.kind:
             return
         self.kind = kind
-        color = {"ok": _D["accent"], "waiting": _D["sub"], "inactive": _D["danger"]}[kind]  # 일시정지 = 위험 색(상단 '● 전투 보조: 일시정지'와 같음)
+        color = {"ok": _D["accent"], "waiting": _D["sub"], "inactive": _D["danger"], "blocked": _D["warn"]}[kind]  # 일시정지 = 위험 색(상단 '● 전투 보조: 일시정지'와 같음)
         pixmap = QPixmap(76, 76)
         pixmap.fill(Qt.GlobalColor.transparent)
         pixmap.setDevicePixelRatio(2)
@@ -112,7 +112,7 @@ class StateIcon(QLabel):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setPen(Qt.PenStyle.NoPen)
         fill = QColor(color)
-        fill.setAlpha(46)
+        fill.setAlpha(255 if kind == "blocked" else 46)
         p.setBrush(fill)
         p.drawEllipse(QRectF(0, 0, 38, 38))
         if kind == "ok":  # 원 안에 굵은 체크만(원 테두리 아이콘 대신)
@@ -124,6 +124,10 @@ class StateIcon(QLabel):
             path.lineTo(17, 24.5)
             path.lineTo(26.5, 14)
             p.drawPath(path)
+        elif kind == "blocked":  # 주황 원 안에 흰 느낌표
+            p.setBrush(QColor("#ffffff"))
+            p.drawRoundedRect(QRectF(17.2, 9.5, 3.6, 12), 1.8, 1.8)
+            p.drawEllipse(QRectF(16.8, 24.3, 4.4, 4.4))
         else:
             p.drawPixmap(QRectF(9, 9, 20, 20), paint_icon(kind, color, size=20), QRectF(0, 0, 40, 40))
         p.end()
@@ -219,6 +223,7 @@ class HomePage(QWidget):
     switch_toggled = Signal(str, bool)  # 스위치(기능 키, 켬)
     combat_toggled = Signal(bool)  # 전투 보조 켜짐(True)/일시정지(False)
     channel_refresh = Signal()  # 0.42.0: 가장 빠른 채널 새로고침(1회 측정)
+    blocked_pressed = Signal()  # 막혔을 때 카드의 단추(명세 4부)
     refind_requested = Signal()  # 0.45.0: 위치 다시 찾기(처음 찾기 한 번 더 — first-use-v3 4.1)
 
     def __init__(self, parent=None, extra_switches=()):
@@ -319,6 +324,29 @@ class HomePage(QWidget):
         self.menu_btn.clicked.connect(self.menu_requested.emit)
         top.addWidget(self.menu_btn)
         v.addLayout(top)
+
+        # 1-2. 켜 둔 버프가 막힌 동안만 — 게임 위 카드와 같은 문구·단추(명세 4부). ✕ 없음(막힌 동안 계속)
+        self.blocked_box = _box("homeBlocked")
+        row = QHBoxLayout(self.blocked_box)
+        row.setContentsMargins(16, 9, 14, 9)
+        row.setSpacing(12)
+        self.blocked_icon = StateIcon()
+        self.blocked_icon.set_kind("blocked")
+        row.addWidget(self.blocked_icon)
+        text = QVBoxLayout()
+        text.setSpacing(2)
+        self.blocked_title = _label("", 14, "title", bold=True)
+        self.blocked_todo = _label("", 12, "warn_sub")
+        text.addWidget(self.blocked_title)
+        text.addWidget(self.blocked_todo)
+        row.addLayout(text, 1)
+        self.blocked_btn = QPushButton()
+        self.blocked_btn.setObjectName("homeBlockedBtn")
+        self.blocked_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.blocked_btn.clicked.connect(self.blocked_pressed.emit)
+        row.addWidget(self.blocked_btn)
+        self.blocked_box.hide()
+        v.addWidget(self.blocked_box)
 
         # 2. 상태 카드
         card = _box()
@@ -433,6 +461,9 @@ class HomePage(QWidget):
         self.setStyleSheet(f"""
             #homeBox {{ background:{d['box']}; border:1px solid {d['border']}; border-radius:10px; }}
             #homeWarn {{ background:{d['warn_bg']}; border:1px solid {d['warn_border']}; border-radius:10px; }}
+            #homeBlocked {{ background:{d['warn_bg']}; border:1px solid {d['warn']}; border-radius:10px; }}
+            QPushButton#homeBlockedBtn {{ color:#ffffff; background:{d['warn']}; border:none; border-radius:6px;
+                                          padding:7px 14px; font-size:12px; font-weight:700; }}
             #homeRow {{ background:transparent; border:none; border-top:1px solid {d['border']}; }}
             #homeWarnRow {{ background:transparent; border:none; border-top:1px solid {d['warn_line']}; }}
             QLabel#h_text {{ color:{d['text']}; }} QLabel#h_title {{ color:{d['title']}; }} QLabel#h_sub {{ color:{d['sub']}; }}
@@ -541,6 +572,7 @@ class HomePage(QWidget):
             self.combat_switch.blockSignals(False)
             self.combat_switch.update()
         self._set_needs(needs)
+        self._set_blocked(state.get("blocked"))
         if "channel" in state:
             self.set_channel(*state["channel"])
         for key, value in state.get("rows", {}).items():
@@ -565,6 +597,14 @@ class HomePage(QWidget):
         if self.channel_label.text() != html:
             self.channel_label.setText(html)
         self.channel_btn.setEnabled(not busy)
+
+    def _set_blocked(self, reason) -> None:
+        """막힌 까닭(blocked.Reason) 또는 None."""
+        if reason is not None:
+            self.blocked_title.setText(reason.title)
+            self.blocked_todo.setText(reason.todo)
+            self.blocked_btn.setText(reason.button)
+        self.blocked_box.setVisible(reason is not None)
 
     def _set_needs(self, needs):
         if [w.property("key") for w in self._warn_widgets()] != [k for k, _ in needs]:

@@ -2090,6 +2090,16 @@ def save_dialogue_tip_day(day: str, path: Path = LOCAL_CONFIG_PATH) -> None:
     _write_local_config(data, path)
 
 
+def load_blocked_closed(path: Path = LOCAL_CONFIG_PATH) -> dict:
+    """막혔을 때 카드를 ✕로 닫은 날 {이유: 'YYYY-MM-DD'} — 같은 이유는 그날 다시 안 띄움(이 PC 것)."""
+    value = (_read_local_config(path).get("general") or {}).get("blockedClosed")
+    return {k: v for k, v in value.items() if isinstance(v, str)} if isinstance(value, dict) else {}
+
+
+def save_blocked_closed(reason: str, day: str, path: Path = LOCAL_CONFIG_PATH) -> None:
+    save_general_value("blockedClosed", {**load_blocked_closed(path), reason: day}, path)
+
+
 def load_failing_asked(path: Path = LOCAL_CONFIG_PATH) -> dict:
     """잡담 콕 집어 묻기(17.7)를 기능별로 마지막에 물은 날 {기능: 'YYYY-MM-DD'} — 같은 기능은 하루 1번까지."""
     value = _read_local_config(path).get("dialogueTips")

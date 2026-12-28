@@ -216,7 +216,7 @@ def test_status_says_size_not_missing(monkeypatch):
         window._engine = SimpleNamespace(**{"favorites": None, "anchor_seen": True, "time_unreadable": False, "scale": 1.0,
                                             "size_unreadable": False, **state})
         return mw.MainWindow._buff_status(window)[0]
-    assert "자리는 찾았지만 이 인터페이스 크기에서는 읽지" in status(anchor_seen=False, size_unreadable=True)
+    unread = "자리는 찾았는데 내용을 읽지 못해요. 화면을 보내 주시면 고칠게요"   # 까닭을 추측하거나 게임 설정을 바꾸라고 하지 않음(명세 4부)
+    assert status(anchor_seen=False, size_unreadable=True) == unread
     assert "기준 버프 미검출" in status(anchor_seen=False)
-    assert "인터페이스 크기에서는 시간을" in status(time_unreadable=True, scale=1.25)
-    assert "게임 글꼴" in status(time_unreadable=True)
+    assert status(time_unreadable=True, scale=1.25) == status(time_unreadable=True) == unread

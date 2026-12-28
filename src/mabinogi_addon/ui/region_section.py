@@ -44,6 +44,9 @@ def unplaced_text(key: str, legacy: str) -> str:
         return "켜면 위치를 찾아요"
     if state in ("wait", "hidden"):
         return "위치 — 게임 화면에 보이면 찾아요"
+    if state == "missing" and key == "buff":
+        from ..blocked import MISSING, REASONS
+        return REASONS[MISSING].todo   # 홈·게임 위 카드와 같은 말(명세 4부)
     if state == "missing":
         return "위치를 못 찾았어요 — '영역 다시 지정'에서 직접 맞추면 고정돼요"
     return "위치 찾는 중이에요"

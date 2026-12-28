@@ -30,7 +30,7 @@ USAGE_KEY = "optimizationUsage"
 USAGE_BOOLS = ("cpu", "priority", "tcp", "rss", "auto", "advanced", "graphics")
 EXCLUDE_TOP = ("installId", "discordUser", "discordAccount", SYNC_KEY, USAGE_KEY)
 EXCLUDE_NESTED = {"general": ("lastSeenVersion", "firstUse", "firstUseGuideShown", "tourShown",
-                              "nonKoreanNoticeShown"),  # 해외 클라이언트 안내를 본 기록 — 이 PC 것(11-18)
+                              "nonKoreanNoticeShown", "blockedClosed"),  # 해외 클라이언트 안내를 본 기록 — 이 PC 것(11-18)
                   "autofindV2": ("last",),
                   "character": ("stickerFolder",)}   # 스티커를 저장한 폴더 — PC마다 다른 경로
 # 해상도가 다르면 이 PC 것을 유지하는 값 — 좌표 dict({x, y}·{x, y, w, h}) 전부 + 직접 지정 고정 목록(영역과 한 묶음)

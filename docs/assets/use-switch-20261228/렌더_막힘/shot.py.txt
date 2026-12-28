@@ -1,0 +1,32 @@
+import pytest
+from PySide6.QtCore import QPoint, QRect
+from PySide6.QtGui import QImage, QPainter, QColor
+from types import SimpleNamespace as NS
+from mabinogi_addon.blocked import UNREAD, MISSING, REFIND
+from mabinogi_addon.ui.blocked_card import BlockedCard, HowToDialog
+from mabinogi_addon.ui.overlay_host import host
+from mabinogi_addon import autofind_regions, config
+from overlay_rig import OWN_PAGE, open_page
+from test_navigation import window  # noqa
+from test_blocked_card import app_state  # noqa
+from zz_shot59 import side, snap
+from test_screen_edit import set_creator
+pytestmark = pytest.mark.autofind_default
+D="../ui60/"
+def test_all(app_state, monkeypatch):
+    s=app_state; w=s.w; set_creator(monkeypatch,w,False)
+    cards=[]
+    for r in (UNREAD,MISSING,REFIND):
+        c=BlockedCard(); c.set_reason(r); c.show(); s.app.processEvents(); cards.append(snap(c)); c.close()
+    game=QImage("tests/data/스크린샷 2026-10-25 233749.png").copy(0,0,1500,760)
+    game=game.convertToFormat(QImage.Format.Format_RGB32); g=QImage(1500*2,760*2,QImage.Format.Format_RGB32); g.setDevicePixelRatio(2); p=QPainter(g); p.drawImage(QRect(0,0,1500,760),game); p.drawImage(QPoint(1050,300),cards[0]); p.end()
+    g.copy(500*2,80*2,1000*2,560*2).save(D+"1_게임위카드.png")
+    side(cards,["못 읽음","자리를 못 찾음","즐겨찾기 칸 놓침"],D+"2_카드3가지.png")
+    s.run(31); s.rig.front=OWN_PAGE; s.run(1)
+    monkeypatch.setattr(type(w),"_autofind_place",lambda self,k:"위치 찾음")
+    w.resize(790,800); w.show(); w._show_home(); w.home_page.update_state(w._home_state()); s.app.processEvents(); a=snap(w)
+    print("SCROLL", w.home_page.scroll.verticalScrollBar().maximum())
+    side([a],["홈"],D+"3_홈.png")
+    w.buff_controller=NS(item_count=0); config.save_capture_region(10,20,300,80,'buffTracker'); w.buff_tab.region_section.set_registered(True); w._hide_home(); open_page(w.buff_tab); w.resize(980,800); w.buff_tab.set_status(*w._buff_status()); [s.app.processEvents() for _ in range(6)]; print("W",w.buff_tab.status_label.width(),w.buff_tab.status_label.sizeHint().width(),w.buff_tab.status_label.toolTip()); b=snap(w).copy(0,0,980*2,420*2); b.setDevicePixelRatio(2); w.buff_controller=None
+    h=HowToDialog(); h.show(); s.app.processEvents(); c=snap(h); h.close()
+    side([b],["버프 화면"],D+"4_버프화면.png"); side([c],["방법 보기"],D+"5_방법보기.png")

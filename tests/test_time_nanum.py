@@ -115,7 +115,7 @@ def test_buff_tab_status_shows_the_notice():
     mw.config.load_capture_region = lambda *a, **k: {"x": 0, "y": 0, "w": 1, "h": 1}
     try:
         text, color, icon = mw.MainWindow._buff_status(fake)
-        assert text == "시간 글자를 읽지 못하고 있어요 (게임 글꼴 설정을 확인해 주세요)" and color == "warn"
+        assert text == "자리는 찾았는데 내용을 읽지 못해요. 화면을 보내 주시면 고칠게요" and color == "warn"
         fake._engine.time_unreadable = False
         assert mw.MainWindow._buff_status(fake)[0] == "추적 중 — 버프 3개 표시"
     finally:

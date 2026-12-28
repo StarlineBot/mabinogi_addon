@@ -63,7 +63,7 @@ def test_recognition_line_and_lost_status(window, monkeypatch):
         monkeypatch.setattr(config, "load_capture_region", lambda *a: {"x": 0, "y": 0, "w": 10, "h": 10})
         monkeypatch.setattr(w._watcher, "is_game_active", lambda: True)
         w.buff_controller = SimpleNamespace(item_count=0)
-        assert w._buff_status()[0] == "즐겨찾기 칸을 찾지 못했어요 · 영역을 다시 지정해 주세요"
+        assert w._buff_status()[0] == "자리를 다시 찾으면 나와요"
     finally:
         w._engine = None
         w.buff_controller = None

@@ -352,6 +352,7 @@ class MainWindow(QMainWindow):
             lambda: self.stat_bars_tab.has_active_alert()
             or bool(getattr(getattr(self, "blackbox_tools", None), "wants_boss_presence", lambda: False)())
             or self._debuff_gate_wants_presence()
+            or getattr(self, "_blocked", None) is not None and self._blocked.confirmed is not None  # 막힘 카드: 보스전 중엔 안 띄움
             or bool(getattr(getattr(self, "_debuff_engine", None), "wants_presence", False))  # 디버프 '사라짐 경고'(12-23)
             or self.buff_tab.party_alert.wants_boss_presence()  # 파티원 빠짐 알림: 보스바 보일 때만(12-17)
             or self.debuff_tab.cooldown.wants_boss_presence()  # 쿨다운 알림: 체력바 안 보인 동안은 빈틈 아님(12-17)
@@ -509,6 +510,8 @@ class MainWindow(QMainWindow):
         self.optimization_tools.refresh_access()
         self.optimization_tools.apply_theme()
         self.optimization_tools.tick_hooks.append(self.alarm_tab.tick)
+        from ..blocked import BlockedWatch
+        self._blocked = BlockedWatch()  # 켜 둔 버프가 막혔나(명세 4부)
         self._failing_since: dict[str, float] = {}  # 잡담 콕 집어 묻기(17.7): 켜 둔 기능이 못 찾음·못 읽음이 된 시각
         self._failing_sampled = 0.0
         self.optimization_tools.tick_hooks.append(self._sample_failing)
@@ -575,6 +578,7 @@ class MainWindow(QMainWindow):
         self.home_page.switch_toggled.connect(self._home_switch)
         self.home_page.combat_toggled.connect(lambda on: self._set_paused(not on))
         self.home_page.refind_requested.connect(self._home_refind)
+        self.home_page.blocked_pressed.connect(lambda: self._blocked_action(self._blocked.reason))
         self.home_page.channel_refresh.connect(self._home_refresh_channels)
         self.harp_tab.summary_changed.connect(self._home_channel_changed)
         self._refresh_cursor_access()
@@ -634,6 +638,7 @@ class MainWindow(QMainWindow):
         self.buff_tab.opacity_changed.connect(self.buff_overlay.set_opacity)
         self.debuff_tab.opacity_changed.connect(self.debuff_overlay.set_opacity)
         self._register_buff_overlays()
+        self._register_blocked_card()
         # 오버레이 창 보이기(0.32.0): 끄면 창만 숨김(추적·알림 계속).
         self.buff_tab.window_visible_changed.connect(lambda _on: self._refresh_buff_overlay("buff"))
         self.debuff_tab.window_visible_changed.connect(lambda _on: self._refresh_buff_overlay("debuff"))
@@ -820,7 +825,7 @@ class MainWindow(QMainWindow):
                       "dorcha": "dorcha", "tuarim": "dorcha", "skillbar": "autofind"}
 
     def _failing_now(self) -> set:
-        """지금 '못 찾음·못 읽음'인 켜 둔 기능(게임이 앞에 있을 때만 판단). 자동 찾기 '못 찾음' + 버프 시간 못 읽음."""
+        """지금 '못 찾음·못 읽음'인 켜 둔 기능(게임이 앞에 있을 때만 판단). 자동 찾기 '못 찾음' + 버프가 막힘(blocked)."""
         failing = set()
         if autofind_regions.active():
             for home_key, key in self._HOME_PLACE_KEYS.items():
@@ -830,10 +835,116 @@ class MainWindow(QMainWindow):
                     on = False
                 if on and autofind_regions.place(key) == "missing":
                     failing.add(home_key)
-        engine = getattr(self, "_engine", None)
-        if engine is not None and getattr(engine, "time_unreadable", False):
+        if self._buff_blocked() is not None:
             failing.add("buff")
         return failing
+
+    # ---- 켰는데 안 나올 때(명세 docs/screen-edit-mode-spec.md 4부) ----
+    def _buff_blocked(self) -> str | None:
+        """지금 막힌 이유(blocked.UNREAD·MISSING·REFIND) — 상태 줄·홈·카드·콕 집어 묻기가 함께 쓴다."""
+        from .. import blocked
+        place = autofind_regions.place("buff")
+        return blocked.buff_reason(missing=place == "missing" and autofind_regions.wanted("buff"),
+                                   auto=autofind_regions.source("buff") == "auto",
+                                   engine=self._engine if _feature_region("buff") else None)
+
+    def _buff_used(self) -> bool:
+        from .. import setup_state
+        if self._paused:
+            return False
+        return self._home_feature_on("buff") if autofind_regions.active() else setup_state.enabled("buff")
+
+    def _game_ui_hidden(self) -> bool:
+        """로딩·접속 전처럼 게임 UI가 통째로 안 보임(자동 찾기가 앎)."""
+        controller = getattr(self, "_autofind_v2", None)
+        return bool(controller is not None and controller.engine.ui_hidden)
+
+    def _update_blocked(self, now: float | None = None) -> None:
+        """상태 타이머(0.7초)마다. 게임을 안 보는 동안은 마지막 판단을 둔다."""
+        import time
+        now = time.monotonic() if now is None else now
+        if not self._buff_used():
+            self._blocked.clear()
+        elif not self._watcher.is_game_active() or self._game_ui_hidden():
+            self._blocked.hold()
+        else:
+            self._blocked.update(now, self._buff_blocked())
+        self._update_blocked_gate(now)
+        from .overlay_host import host
+        host().refresh("blocked")
+
+    def _update_blocked_gate(self, now: float) -> None:
+        """보스바가 보이는 동안은 안 띄움 — 판단은 공용 게이트(보스바 자리를 모르면 안 보이는 것으로)."""
+        from ..debuff_gate import DebuffOverlayGate
+        gate = self.__dict__.setdefault("_blocked_gate", DebuffOverlayGate())
+        known = self.boss_tab.has_region()
+        present = bool(self.boss_tab.is_boss_present()) if self._watcher.is_game_active() else None
+        visible = gate.update(now, enabled=True, registered=known, present=present)
+        self._blocked_boss = known and visible
+
+    def _blocked_card_reason(self) -> str | None:
+        """게임 위 카드로 보여 줄 이유(오늘 ✕를 누른 이유는 빼고)."""
+        import datetime
+        reason = self._blocked.confirmed
+        if reason is None or self._game_ui_hidden() or self._blocked_closed.get(reason) == datetime.date.today().isoformat():
+            return None
+        return reason
+
+    def _close_blocked(self, reason: str) -> None:
+        import datetime
+        day = datetime.date.today().isoformat()
+        self._blocked_closed[reason] = day
+        config.save_blocked_closed(reason, day)
+        self._refresh_buff_overlay("blocked")
+
+    def _register_blocked_card(self) -> None:
+        from .blocked_card import BlockedCard, card_pos
+        from .overlay_host import COMBAT, LockStore, Slot, host
+        self._blocked_closed = config.load_blocked_closed()
+        self._blocked_boss = False
+
+        def make():
+            card = BlockedCard()
+            card.closed.connect(self._close_blocked)
+            card.pressed.connect(self._blocked_card_pressed)
+            return card
+
+        def place(card):
+            buff = host().overlay("buff")
+            host().follow_default("buff")
+            return card_pos(card.size(), buff.geometry(), buff.isVisible(), host().game_area())
+
+        host().register(Slot(
+            "blocked", "버프를 읽지 못함", COMBAT, overlay=make, lock=LockStore(lambda: True, lambda _v: None), default_pos=place,
+            content=lambda: self._blocked_card_reason() is not None, boss_gate=lambda: not self._blocked_boss,
+            fill=lambda card: card.set_reason(self._blocked_card_reason()), in_edit=False))
+
+    def _blocked_card_pressed(self, reason: str) -> None:
+        from .. import blocked
+        if reason == blocked.UNREAD:
+            self._close_blocked(reason)  # 보내기로 했으니 오늘은 게임 위에서 그만(홈에는 남음)
+        self._blocked_action(reason)
+
+    def _blocked_action(self, reason) -> None:
+        """카드·홈 단추 — 이유마다 하나."""
+        from .. import blocked
+        if reason == blocked.UNREAD:
+            self.open_inquiry_for("buff")
+        elif reason == blocked.MISSING:
+            from .blocked_card import HowToDialog
+            dialog = self._how_to = HowToDialog()
+            dialog.inquiry.connect(lambda: self.open_inquiry_for("buff"))
+            dialog.show()
+            dialog.raise_()
+            dialog.activateWindow()
+        elif reason == blocked.REFIND:
+            if not autofind_regions.active():   # 자동 찾기 비상 꺼짐: 영역을 다시 잡는 화면으로
+                self._home_open_region("buff")
+                return
+            autofind_regions.auto_return("buff")  # 직접 지정해 둔 자리가 막힌 것 — 자동으로 찾은 자리로
+            self._home_refind()
+            self._blocked.clear()                 # 카드를 접고 다시 30초 본다
+            self._refresh_buff_overlay("blocked")
 
     def _sample_failing(self) -> None:
         import time as _time
@@ -1049,6 +1160,10 @@ class MainWindow(QMainWindow):
         if autofind_regions.active():
             self._home_v2_rows(rows, paused, game)
             locations = self._home_locations()
+        used = self._buff_used()
+        if used and self._blocked.reason is not None:  # '위치 찾음'으로 덮지 않는다(명세 4부)
+            from ..blocked import HOME_ROW
+            rows["buff"] = (HOME_ROW, "warn", *rows["buff"][2:])
         rows["opt"] = self.optimization_tools.home_state()
         frames = self.optimization_tools.panel.frames_toggle.isChecked()
         rows["fps"] = ("표시 중" if frames else "꺼짐", "ok" if frames else "muted", frames)
@@ -1065,6 +1180,9 @@ class MainWindow(QMainWindow):
         title = "paused" if paused else "running" if game else "waiting"
         state = {"title": title, "combat_on": not paused, "working": working, "needs": needs, "rows": rows,
                  "channel": self.harp_tab.home_summary()}
+        if used and self._blocked.confirmed is not None:
+            from ..blocked import REASONS
+            state["blocked"] = REASONS[self._blocked.confirmed]
         if locations is not None:
             state["locations"] = locations
         return state
@@ -1542,6 +1660,7 @@ class MainWindow(QMainWindow):
         오버레이를 숨긴다. 영역·설정은 그대로이며 새 게임에서 보이면 처음부터 읽는다(2026-10-25 사용자 결정 A)."""
         _cap_log.info("게임 %s 감지 · 추적 상태를 초기화해요", "종료" if reason == "exit" else "재시작")
         # 엔진·컨트롤러를 새로 만든다(설정 변경 때와 같은 경로) → 상태 ABSENT·앵커 기록 초기화
+        self._blocked.clear()
         self._start_buff_tracking()
         self._start_debuff_tracking()
         for overlay in (self.buff_overlay, self.debuff_overlay):
@@ -1660,6 +1779,7 @@ class MainWindow(QMainWindow):
         self._note_feature_usage()
         self._check_overseas_client()
         self._update_tray_tooltip()
+        self._update_blocked()
         self.buff_tab.set_status(*self._buff_status())
         self.buff_tab.set_favorites_info(*self._favorites_info())
         self._remember_favorites_separator()
@@ -1701,32 +1821,22 @@ class MainWindow(QMainWindow):
     _INACTIVE_TEXT = "게임 비활성 — 마비노기 창을 맨 앞으로 두면 추적해요"
 
     def _buff_status(self) -> tuple[str, str, str]:
+        from .. import blocked
+        front = self._watcher.is_game_active()
+        # 앱을 보고 있는 동안에도 마지막으로 본 이유를 그대로(게임이 뒤라고 '게임 비활성'으로 덮지 않음)
+        reason = MainWindow._buff_blocked(self) if front or not getattr(self, "_blocked", None) else self._blocked.reason
+        if reason is not None and (reason == blocked.MISSING or self.buff_controller is not None):
+            return (blocked.REASONS[reason].todo, self._STATUS_WARN, "region")
         if not _feature_region("buff"):
             from .region_section import unplaced_text
             text = unplaced_text("buff", "영역 미지정 — 버프 판독 영역의 '직접 지정'을 먼저 하세요")
             return (text, self._STATUS_WARN if autofind_regions.place("buff") in (None, "missing") else self._STATUS_MUTED, "region")
         if self.buff_controller is None:
             return (self._WAITING_TEXT, self._STATUS_MUTED, "waiting")
-        if not self._watcher.is_game_active():
+        if not front:
             return (self._INACTIVE_TEXT, self._STATUS_MUTED, "inactive")
-        reader = getattr(self._engine, "favorites", None)
-        if reader is not None and reader.lost:
-            return ("즐겨찾기 칸을 찾지 못했어요 · 영역을 다시 지정해 주세요", self._STATUS_WARN, "region")
-        if reader is not None and getattr(reader, "top_cut", False):
-            # 0.40.0: 예전 자동 찾기 영역은 즐겨찾기 맨 위 줄이 영역 위 끝에 걸려 아이콘이 잘리고 다른 버프로 오인됐다
-            return ("즐겨찾기 맨 위 줄이 잘려요 · 자동 찾기를 다시 해 주세요", self._STATUS_WARN, "region")
         if self._engine is not None and not self._engine.anchor_seen:
-            if autofind_regions.source("buff") == "auto" and getattr(self._engine, "size_unreadable", False):
-                # 12-28: 자리는 찾았는데 지원하는 어느 크기로도 아이콘이 안 읽힘 — '못 찾음'과 구분
-                return ("버프 자리는 찾았지만 이 인터페이스 크기에서는 읽지 못해요 (게임 인터페이스 크기를 100%로 바꿔 주세요)",
-                        self._STATUS_WARN, "region")
             return ("기준 버프 미검출 — 영역에 ⚓ 프리미엄 배틀 멤버십이 보이나요?", self._STATUS_WARN, "anchor")
-        if self._engine is not None and getattr(self._engine, "time_unreadable", False):
-            if getattr(self._engine, "scale", 1.0) != 1.0:
-                return ("버프 자리는 찾았지만 이 인터페이스 크기에서는 시간을 읽지 못해요 (게임 인터페이스 크기를 100%로 바꿔 주세요)",
-                        self._STATUS_WARN, "region")
-            # 0.40.0: 버프는 보이는데 남은 시간 글자를 계속 못 읽음(지원하지 않는 게임 글꼴 등) — 알림이 늦게 울릴 수 있음
-            return ("시간 글자를 읽지 못하고 있어요 (게임 글꼴 설정을 확인해 주세요)", self._STATUS_WARN, "region")
         n = self.buff_controller.item_count
         if n:
             return (f"추적 중 — 버프 {n}개 표시", self._STATUS_OK, "ok")
