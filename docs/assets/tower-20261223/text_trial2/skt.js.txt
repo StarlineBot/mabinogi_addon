@@ -1,0 +1,11 @@
+// 갈래 규칙을 손으로 확인: node skt.js
+const E=require('./engine.js');let rv=.5;E.setRnd(()=>rv);
+const mk=(sk,n=2)=>{const R=E.newRun();R.f=1;R.sk=sk.map(k=>({k,g:1}));E.battle(R,'fight');R.B.e=Array.from({length:n},(_,i)=>({...R.B.e[0],id:i,hp:500,mx:500,dg:0,p:'n',at:20,boss:0}));return R};
+const S=ev=>ev.map(e=>e.e+(e.id??'')+(e.n!=null?':'+e.n:'')+(e.k?'/'+e.k:'')).join(' ');const go=(R,k,i=0)=>{const c=E.cost(R,k);console.log(' ',k,'기력',c,'|',S(E.act(R,k,i)),'| 남은 기력',R.B.en)},f=R=>console.log('  적:',S(E.foes(R)));
+let R=mk(['ice','breath','crack']);console.log('얼음');go(R,'ice');f(R);R.B.en=5;go(R,'breath');console.log('  방어',E.can(R,'guard')||'가능');f(R);console.log('  다음 방어',E.can(R,'guard')||'가능');R.B.en=5;go(R,'crack');f(R);
+R=mk(['ice','breath']);console.log('안 깨면');go(R,'ice');f(R);R.B.en=5;go(R,'breath');f(R);f(R);f(R);
+R=mk(['lance','ember']);console.log('화염');rv=.01;go(R,'lance');console.log('  다음 화염',E.cost(R,'ember'));rv=.5;go(R,'ember');console.log('  그다음',E.cost(R,'lance'));
+R=mk(['spark','surge']);console.log('번개');go(R,'spark');f(R);go(R,'surge');f(R);go(R,'hit');f(R);go(R,'hit');
+R=mk(['wound','dig']);console.log('베기');go(R,'wound');f(R);R.B.en=5;go(R,'dig');f(R);
+R=mk(['smash','head']);console.log('타격');go(R,'guard');f(R);console.log('  강타 기력',E.cost(R,'smash'));go(R,'smash');f(R);console.log('  다시',E.cost(R,'smash'));go(R,'head');
+let bad=0;E.setRnd(Math.random);const cn={};for(let i=0;i<4000;i++){const R=E.newRun();R.sk=[{k:'lance',g:1},{k:'smash',g:2}];const q=E.skills(R),p=q.o.filter(c=>E.SK[c.k]?.s=='p').length;cn[q.o.length+'/'+p]=(cn[q.o.length+'/'+p]||0)+1}console.log('카드 수/물리',cn);

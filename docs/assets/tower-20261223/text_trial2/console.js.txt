@@ -1,6 +1,6 @@
 // 탑 오르기 글자 시험판: 새 규칙(engine.js)을 콘솔처럼 글자로
 const $=s=>document.querySelector(s),KEY='tower-text-2',load=(k,d)=>{try{return JSON.parse(localStorage.getItem(KEY+k))||d}catch{return d}},store=(k,v)=>{try{v==null?localStorage.removeItem(KEY+k):localStorage.setItem(KEY+k,JSON.stringify(v))}catch{}};
-const M0=()=>({pts:0,best:0,com:{},open:[],both:0,runs:0});let meta=load('m',M0()),R=load('r',null);
+const M0=()=>({pts:0,best:0,com:{},open:[],str:0,runs:0});let meta=load('m',M0()),R=load('r',null);if(R&&R.v!==3)R=null;meta.open=meta.open.filter(k=>SK[k]?.lock);
 const saveM=()=>store('m',meta),saveR=()=>store('r',R?{...R,B:null}:null);
 const ROOM={fight:'보통 층',strong:'강한 적',mid:'엘리트',boss:'보스',camp:'캠핑',meet:'만남'};
 const MN={slime:'슬라임',ghost:'유령',shroom:'버섯',bat:'박쥐',golem:'골렘',mini:'작은 호박',baby:'새끼 버섯',...BOSS};
@@ -9,7 +9,7 @@ const WILL={n:'보통 공격',b:'강한 공격!',B:'모은 힘을 터뜨림! 꼭
 const SD={a:'물리 공격력 +3',i:'마법 공격력 +3',v:'HP +20',g:'회피 +3% (최대 30%)',l:'치명타 +3% (최대 30%), 천운 +2% (최대 20%), 한계돌파 +1% (최대 12%)'};
 const DN={HP:['HP',0],P:['물리 공격력',0],M:['마법 공격력',0],dg:['회피',1],cr:['치명타',1],lucky:['천운',1],brk:['한계돌파',1]};
 const josa=(w,a,b)=>{const c=(w.charCodeAt(w.length-1)-44032)%28;return w+(c>0?a:b)},pc=x=>Math.round(x*100)+'%';
-const costT=k=>'기력 '+cost(k);
+const shockOf=m=>stat(R).M*T.SHOCK*m.sh;const costT=k=>'기력 '+(R?cost(R,k):SK[k].c),kind=k=>{const q=SK[k];return(q.s=='p'?'물리':'마법')+(q.f?'·'+FAM[q.f].n:'')+(q.k=='s'?'·보조':'')},famT=k=>SK[k].f?`<br><i>${FAM[SK[k].f].n}: ${FAM[SK[k].f].t}</i>`:'';
 const log=$('#log');let keys=null;
 const say=(t='',c='')=>{const d=document.createElement('div');if(c)d.className=c;d.innerHTML=t||'&nbsp;';log.append(d);while(log.childElementCount>900)log.firstElementChild.remove();log.scrollTop=log.scrollHeight};
 const head=t=>{say();say(`── ${t} `+'─'.repeat(12),'hd')};
@@ -19,18 +19,18 @@ function ask(o){return new Promise(res=>{const box=document.createElement('div')
 addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;const f=keys?.[e.key];if(f){e.preventDefault();f()}});
 // 상태
 const sumT=s=>`힘 ${s.a} · 지능 ${s.i} · 체력 ${s.v} · 민첩 ${s.g}`;
-function mine(){const s=stat(R),B=R.B,t=[];if(B){if(B.cn)t.push(`다음 마법 +${pc(B.chant)}${B.cn>1?' (두 번)':''}`);if(B.fn)t.push(`다음 공격 치명타 ${B.focus}배${B.fn>1?' (두 번)':''}`);if(B.bonus)t.push('다음 공격 +50%');if(B.ward)t.push(`방벽 ${B.ward}차례`);if(B.th)t.push('되갚기');if(B.me)t.push(`독 ${B.me}차례`)}if(R.auto)t.push('차례마다 기력 +1');if(R.revive)t.push('아리아의 꽃');
+function mine(){const s=stat(R),B=R.B,t=[];if(B){if(B.cn)t.push(`다음 마법 +${pc(B.chant)}${B.cn>1?' (두 번)':''}`);if(B.fn)t.push(`다음 공격 치명타 ${B.focus}배${B.fn>1?' (두 번)':''}`);if(B.bonus)t.push('다음 공격 +50%');if(B.ff)t.push('다음 화염 공격 기력 0!');if(B.gd)t.push('타격 기력 -2');if(B.hot)t.push(`불붙은 마음 ${B.hot}차례`);if(B.whet)t.push(`숫돌 ${B.whet}차례`);if(B.ng==1)t.push('방어 못 함');if(B.ne==1)t.push('이번엔 기력 안 참');if(B.ward)t.push(`${B.fa?'서리 갑옷':'방벽'} ${B.ward}차례`);if(B.th)t.push('되갚기');if(B.me)t.push(`독 ${B.me}차례`)}if(R.auto)t.push('차례마다 기력 +1');if(R.revive)t.push('아리아의 꽃');
  say(`<span>레나  HP ${bar(R.hp,s.HP)}</span>${B?`  <span>기력 ${'●'.repeat(B.en)}${'○'.repeat(B.mx-B.en)}</span>`:''}`,'st');if(t.length)say('      '+t.join(' · '),'ok')}
-const sheet=()=>{const s=stat(R);say(`${sumT(s)} · 행운 ${s.l} (총합 ${s.sum})`);say(`  물리 공격력 ${s.P} · 마법 공격력 ${s.M} · 회피 ${pc(s.dg)} · 치명타 ${pc(s.cr)} · 천운 ${pc(s.lucky)} · 한계돌파 ${pc(s.brk)}`,'dim')};
+const sheet=()=>{const s=stat(R);say(`${sumT(s)} · 행운 ${s.l} (총합 ${s.sum})`);say(`  물리 공격력 ${R.both?Math.max(s.P,s.M):s.P} · 마법 공격력 ${s.M} · 회피 ${pc(s.dg)} · 치명타 ${pc(s.cr)} · 천운 ${pc(s.lucky)} · 한계돌파 ${pc(s.brk)}`,'dim')};
 const have=()=>say('가진 스킬: '+R.sk.map(s=>`${SK[s.k].n}(${LV[s.g]})`).join(', ')+(R.auto?', 자동 회복':''),'dim');
 let NM={};function names(B){const all=B.e;for(const m of all)if(!NM[m.id]){const n=(m.big&&!m.boss?'큰 ':'')+MN[m.k];const same=all.filter(x=>x.k==m.k).length>1||Object.values(NM).some(x=>x.startsWith(n));let i=0;while(same&&Object.values(NM).includes(n+' '+'ABCDEFGHIJ'[i]))i++;NM[m.id]=same?n+' '+'ABCDEFGHIJ'[i%10]:n}}
-const foeLine=m=>{const t=[];if(m.vt)t.push('약점');if(m.pt)t.push(`독 ${m.pt}`);if(m.wk)t.push('약해짐');if(m.st)t.push(`씨앗 ${m.st}`);const w=m.see?WILL[m.p]:'? (안 보임)',h=hurtOf(R,m),n=m.see&&h?` → ${h} (막으면 ${Math.max(1,hurtOf(R,m,1))})`:'',bad=m.see&&m.dead;
+const foeLine=m=>{const t=[];if(m.vt)t.push('약점');if(m.iz)t.push(`얼어붙음 ${m.iz}차례`);else if(m.fr)t.push(`서리 ${m.fr}`);if(m.sh)t.push(`감전 ${m.sh}`);if(m.bl)t.push(`출혈 ${m.bl}`);if(m.wk)t.push('약해짐');if(m.st)t.push(`씨앗 ${m.st}`);const w=m.iz&&!m.boss?'얼어서 못 움직임':m.see?WILL[m.p]:'? (안 보임)',h=hurtOf(R,m),n=m.see&&h?` → ${h} (막으면 ${Math.max(1,hurtOf(R,m,1))})`:'',bad=m.see&&m.dead;
  say(`${NM[m.id]}  HP ${bar(m.hp,m.mx)}${t.length?' {'+t.join(', ')+'}':''}`,'fo');say(`   다음 행동: ${w}${n}${bad?' ← 안 막으면 쓰러져요!':''}`,bad||m.see&&'bB'.includes(m.p)?'bad':'dim')};
 // 일어난 일을 글로
 function tell(ev){const n=e=>NM[e.id]||'적';for(const e of ev){
- if(e.e=='dmg')say(`  ${n(e)}에게 ${e.n}${e.cr?' 치명타!':''}${{venom:' (독)',bloom:' (꽃이 핌!)',thorn:' (되갚음)'}[e.k]||''}${e.hp>0?`  (남은 HP ${e.hp})`:''}`,e.cr?'cr':'dm');
+ if(e.e=='dmg')say(`  ${n(e)}에게 ${e.n}${e.cr?' 치명타!':''}${{bleed:' (출혈)',shard:' (얼음 조각)',shock:' (감전)',bloom:' (꽃이 핌!)',thorn:' (되갚음)'}[e.k]||''}${e.hp>0?`  (남은 HP ${e.hp})`:''}`,e.cr?'cr':'dm');
  else if(e.e=='miss')say(`  ${josa(n(e),'이','가')} 피했어요`,'dim');else if(e.e=='die')say(`  ${n(e)} 쓰러짐`,'ok');
- else if(e.e=='en')say(`  기력 +${e.n}${e.auto?' (자동 회복)':''}`,'dim');else if(e.e=='heal')say(`  HP +${e.n}`,'ok');else if(e.e=='vul')say(`  ${n(e)}의 약점이 드러났어요`,'ok');else if(e.e=='psn')say(`  ${n(e)}에게 독이 퍼졌어요`,'ok');
+ else if(e.e=='en')say(`  기력 +${e.n}${e.auto?' (자동 회복)':''}`,'dim');else if(e.e=='heal')say(`  HP +${e.n}`,'ok');else if(e.e=='vul')say(`  ${n(e)}의 약점이 드러났어요`,'ok');else if(e.e=='bl')say(`  ${n(e)}: 출혈 ${e.n}`,'dim');else if(e.e=='sh')say(`  ${n(e)}: 감전 ${e.n}`,'dim');else if(e.e=='fr')say(`  ${n(e)}: 서리 ${e.n}`,'dim');else if(e.e=='stun')say(`  ${josa(n(e),'이','가')} 꽁꽁 얼어붙었어요!${e.boss?' 공격이 절반으로 약해져요':''}`,'cr');else if(e.e=='break')say('  얼음이 와장창 깨졌어요!','cr');else if(e.e=='skip')say(`  ${n(e)}: 얼어서 못 움직여요`,'ok');else if(e.e=='thaw')say(`  ${n(e)}의 얼음이 녹았어요`,'dim');else if(e.e=='ff')say('  불길이 이어져요! 다음 화염 공격은 기력 0','cr');else if(e.e=='self')say(`  대신 HP ${e.n} 잃음`,'hu');
  else if(e.e=='sow')say(`  ${n(e)}에게 씨앗을 심었어요`,'ok');else if(e.e=='move')say(`  씨앗이 ${n(e)}에게 옮겨 갔어요`,'ok');
  else if(e.e=='wk')say(`  ${n(e)}의 다음 공격이 약해져요`,'ok');
  else if(e.e=='hurt'){if(e.lucky)say(`  ${n(e)}의 ${e.strong?'강한 공격!':'공격.'} 천운! 1만 받았어요`,'cr');else say(e.psn?`  독 때문에 레나가 ${e.n} 받음`:`  ${n(e)}의 ${e.strong?'강한 공격!':'공격.'} 레나가 ${e.n} 받음${e.g?' (막음)':''}`,e.strong&&!e.g?'bad':'hu')}
@@ -44,12 +44,12 @@ const top_=r=>head(`${R.f}층 · ${r} (${'·'.repeat((R.f-1)%10)}@${'·'.repeat(
 async function fight(kind){top_(ROOM[kind]);NM={};battle(R,kind);const B=R.B;names(B);say(`${josa(B.e.map(m=>NM[m.id]).join(', '),'이','가')} 나타났어요.`);
  for(const m of B.e)if(m.s)say(`  ${NM[m.id]} — ${sumT(m.s)} (총합 ${m.sum})`,'dim');for(const k of new Set(B.e.map(m=>m.k)))if(TIP[k])say(`  ${MN[k]}: ${TIP[k]}`,'dim');
  while(!B.over){names(B);say();say(`[${B.t+1}번째 차례]`,'dim');B.e.forEach(foeLine);mine();
-  const exp=(k,g,i)=>Math.round(dmg(R,k,g,B.e[i],B.fn>0)),one=B.e.length==1,rng=(k,g,j)=>{const x=exp(k,g,j),q=SK[k];return q?.lo?`${Math.round(x*q.lo)}~${Math.round(x*q.hi)}`:x},show=(k,g,i)=>' → '+hits(R,k,i).map(j=>rng(k,g,j)).join(', ');
-  const o=[{t:`공격 — 기력 +2${one?show('hit',0,0):''}`,s:'공격',v:'hit'},{t:'방어 — 받는 피해 85% 막음. 강한 공격을 막으면 다음 공격 +50%',s:'방어',v:'guard'},...R.sk.map(s=>{const q=SK[s.k];return{t:`${q.n} [${LV[s.g]}] ${costT(s.k)} — ${desc(s.k,s.g)}${q.m&&(q.t!='one'||one)?show(s.k,s.g,0)+(q.psn?'씩':''):''}`,s:q.n,v:s.k,off:can(R,s.k,s.g)}}),{t:'그만하기',v:'quit',zero:1}];
+  const exp=(k,g,i,z=i)=>Math.round(dmg(R,k,g,B.e[i],B.fn>0)*(SK[k]?.side&&i!=z?SK[k].side:1)),one=B.e.length==1,rng=(k,g,j,z=j)=>{const x=exp(k,g,j,z),q=SK[k];return q?.lo?`${Math.round(x*q.lo)}~${Math.round(x*q.hi)}`:x},show=(k,g,i)=>' → '+hits(R,k,i).map(j=>rng(k,g,j,i)).join(', ');
+  const o=[{t:`공격 — 기력 +2${one?show('hit',0,0):''}`,s:'공격',v:'hit'},{t:'방어 — 받는 피해 85% 막음. 강한 공격을 막으면 다음 공격 +50%',s:'방어',v:'guard',off:can(R,'guard')},...R.sk.map(s=>{const q=SK[s.k];return{t:`${q.n} [${LV[s.g]}] ${costT(s.k)} — ${desc(s.k,s.g)}${q.m&&(q.t!='one'||one)?show(s.k,s.g,0)+(q.n4?' 가운데 네 번':''):''}`,s:q.n,v:s.k,off:can(R,s.k,s.g)}}),{t:'그만하기',v:'quit',zero:1}];
   const k=await ask(o);if(k=='quit'){if(await sure())return'quit';continue}
   let i=0;const q=SK[k]||{t:'one'},g=R.sk.find(x=>x.k==k)?.g||0;if(k!='guard'&&q.t=='one'&&!one){say('누구에게?');
-   i=await ask([...B.e.map((m,j)=>({t:`${NM[m.id]} (HP ${m.hp}) → ${exp(k,g,j)}${q.psn?'씩':''}`,s:NM[m.id],v:j})),{t:'뒤로',v:-1,zero:1}]);if(i<0)continue}
-  say(k=='guard'?'레나는 방어 자세를 잡았어요.':`레나의 ${SK[k]?.n||'공격'}!`,'hi');tell(act(R,k,i));if(k=='chant')say('  마법의 힘이 모였어요','ok');if(k=='focus')say('  정신을 모았어요','ok');if(k=='ward')say('  방벽을 둘렀어요','ok');if(k=='thorn')say('  되갚을 준비를 했어요','ok');if(B.over==1)break;if(B.free)continue;tell(foes(R));if(B.over==2)return'lost'}
+   i=await ask([...B.e.map((m,j)=>({t:`${NM[m.id]} (HP ${m.hp}) → ${rng(k,g,j)}${q.f=='bolt'&&m.sh?` + 감전 ${Math.round(shockOf(m))}`:''}`,s:NM[m.id],v:j})),{t:'뒤로',v:-1,zero:1}]);if(i<0)continue}
+  say(k=='guard'?'레나는 방어 자세를 잡았어요.':`레나의 ${SK[k]?.n||'공격'}!`,'hi');tell(act(R,k,i));if(k=='chant')say('  마법의 힘이 모였어요','ok');if(k=='focus')say('  정신을 모았어요','ok');if(k=='ward')say('  방벽을 둘렀어요','ok');if(k=='thorn')say('  되갚을 준비를 했어요','ok');if(k=='heart')say('  마음에 불이 붙었어요','ok');if(k=='frost')say('  서리를 둘렀어요','ok');if(k=='whet')say('  날을 세웠어요','ok');if(B.over==1)break;if(B.free)continue;tell(foes(R));if(B.over==2)return'lost'}
  const p=gain(R.f);cleared(p);say(`${R.f}층을 지났어요. 점수 +${p}`,'hi');R.B=null;
  if(kind=='strong'){if(R.bj){R.bj=0;addStat(R,{v:2});say('비요른이 고개를 끄덕여요. “쓸 만하군.” 체력이 2 올랐어요.','ok')}if(R.reward){R.q.push(skills(R,2));R.reward=0}}}
 // 캠핑·만남
@@ -76,9 +76,9 @@ async function rewards(){while(R.q.length){const q=R.q[0];saveR();
   if(q.brk){await burst();const k=main(b);say(`${STN[k]} ${b[k]} → ${b[k]+1}`,'cr');b[k]++}say(`${T_(b)} 올랐어요. ${statT(b)}`,'ok');addStat(R,b);R.q.shift();saveR();continue}
  if(q.t=='give'){head('베르타에게 줄 스킬을 고르세요');say('고른 스킬은 사라지고, 3레벨 스킬 셋 중 하나를 받아요.','dim');const i=await ask(R.sk.map((s,i)=>({t:`${SK[s.k].n} [${LV[s.g]}]`,v:i})));R.sk.splice(i,1);R.q.shift();R.q.unshift(skills(R,3));continue}
  if(!q.o.length){R.q.shift();continue}
- head('스킬을 하나 고르세요');have();const i=await ask([...q.o.map((c,i)=>{if(c.k=='auto')return{t:'자동 회복 [귀한 카드] — 차례마다 기력이 1칸씩 참',s:'자동 회복',v:i};const s=SK[c.k];return{t:`${s.n} [${lvT(c)}] ${costT(c.k)} — ${desc(c.k,c.g)}${c.was==3&&c.g==4?'<br><i>한계에 금이 가요. 한 번 더 고르면 반드시 ★</i>':c.was==4?'<br><i>금 간 한계가 깨져요</i>':''}`,s:s.n,v:i}}),{t:'고르지 않고 지나가기',v:-1,zero:1}]);
+ head('스킬을 하나 고르세요');have();const i=await ask([...q.o.map((c,i)=>{if(c.k=='auto')return{t:'자동 회복 [귀한 카드] — 차례마다 기력이 1칸씩 참',s:'자동 회복',v:i};const s=SK[c.k];return{t:`[${kind(c.k)}] ${s.n} [${lvT(c)}] ${costT(c.k)} — ${desc(c.k,c.g)}${famT(c.k)}${c.was==3&&c.g==4?'<br><i>한계에 금이 가요. 한 번 더 고르면 반드시 ★</i>':c.was==4?'<br><i>금 간 한계가 깨져요</i>':''}`,s:s.n,v:i}}),{t:'고르지 않고 지나가기',v:-1,zero:1}]);
  if(i<0){R.q.shift();continue}const c=q.o[i];if(c.k=='auto'){take(R,c);R.q.shift();saveR();say('이제 차례마다 기력이 1칸씩 차요.','ok');continue}
- let d=null;if(!c.was&&R.sk.length>=4){say(`${josa(SK[c.k].n,'과','와')} 바꿀 스킬을 고르세요. 고른 스킬은 사라져요.`);d=await ask([...R.sk.map((s,i)=>({t:`${SK[s.k].n} [${LV[s.g]}] ${costT(s.k)} — ${desc(s.k,s.g)}`,s:SK[s.k].n,v:i})),{t:'돌아가기',v:-1,zero:1}]);if(d<0)continue}
+ let d=null;if(!c.was&&R.sk.length>=T.SLOT){say(`${josa(SK[c.k].n,'과','와')} 바꿀 스킬을 고르세요. 고른 스킬은 사라져요.`);d=await ask([...R.sk.map((s,i)=>({t:`${SK[s.k].n} [${LV[s.g]}] ${costT(s.k)} — ${desc(s.k,s.g)}`,s:SK[s.k].n,v:i})),{t:'돌아가기',v:-1,zero:1}]);if(d<0)continue}
  const b=q.brk&&c.gb>c.g;if(b)await burst();const g=take(R,c,b,d);R.q.shift();saveR();const n=SK[c.k].n;
  say(b?`${n} ${LV[c.g]} → ${LV[g]}`:c.was?g==4?`${n}의 한계에 금이 갔어요! 한 번 더 고르면 깨져요.`:g==5?`금이 간 한계가 깨졌어요! ${n} ★`:`${josa(n,'이','가')} ${josa(LV[g],'이','가')} 됐어요.`:`${josa(n,'을','를')} 배웠어요.`,b||g==5?'cr':'ok');say(`  ${desc(c.k,g)}`,'dim')}}
 // 오르기
@@ -87,14 +87,14 @@ async function climb(){for(;;){if(R.ph!='reward'){const r=R.rooms[R.f],x=await(r
  await rewards();if(R.f>=T.maxF)return over(1);next()}}
 function over(w){head(w==1?'시험판을 끝까지 올랐어요':w==2?'여기까지 올랐어요':'쓰러졌어요');say(`${w==1?R.f:R.paid||0}층까지 올랐어요. 최고 ${meta.best}층`);say(`이번에 얻은 점수 ${R.pts} · 가진 점수 ${meta.pts.toLocaleString()}`);sheet();have();R=null;saveR()}
 const LOCK=Object.keys(SK).filter(k=>SK[k].lock);
-async function shop(){for(;;){head('점수 쓰기');say(`가진 점수 ${meta.pts.toLocaleString()} · 다음에 오를 때부터 적용돼요.`);const m=await ask([{t:'스킬 해금 — 카드에 나오기 시작해요',s:'스킬 해금',v:1},{t:'능력치 +1 — 능력치마다 한 번씩',s:'능력치',v:2},{t:`물리 규칙 바꿔 보기 — 지금: ${meta.both?'힘과 지능 중 높은 쪽':'힘만'}`,s:'물리 규칙',v:3},{t:'시험용으로 1,000점 받기',v:4},{t:'기록 모두 지우기',v:5},{t:'처음으로',v:0,zero:1}]);if(!m)return;
+async function shop(){for(;;){head('점수 쓰기');say(`가진 점수 ${meta.pts.toLocaleString()} · 다음에 오를 때부터 적용돼요.`);const m=await ask([{t:'스킬 해금 — 카드에 나오기 시작해요',s:'스킬 해금',v:1},{t:'능력치 +1 — 능력치마다 한 번씩',s:'능력치',v:2},{t:`물리 규칙 바꿔 보기 — 지금: ${meta.str?'힘만':'힘과 지능 중 높은 쪽'}`,s:'물리 규칙',v:3},{t:'시험용으로 1,000점 받기',v:4},{t:'기록 모두 지우기',v:5},{t:'처음으로',v:0,zero:1}]);if(!m)return;
  const no=p=>meta.pts<p?'(점수가 모자라요)':'',pay=p=>{meta.pts-=p};
- if(m==1)for(;;){say(`가진 점수 ${meta.pts.toLocaleString()}`,'dim');const k=await ask([...LOCK.map(k=>({t:`${SK[k].n} · ${costT(k)} — ${desc(k,1)} · ${SK[k].lock}점`,s:SK[k].n,v:k,off:meta.open.includes(k)?'(열림)':no(SK[k].lock)})),{t:'뒤로',v:0,zero:1}]);if(!k)break;pay(SK[k].lock);meta.open.push(k);saveM();say(`${josa(SK[k].n,'을','를')} 열었어요.`,'ok')}
+ if(m==1)for(;;){say(`가진 점수 ${meta.pts.toLocaleString()}`,'dim');const k=await ask([...LOCK.map(k=>({t:`[${kind(k)}] ${SK[k].n} · 기력 ${SK[k].c} — ${desc(k,1)} · ${SK[k].lock}점`,s:SK[k].n,v:k,off:meta.open.includes(k)?'(열림)':no(SK[k].lock)})),{t:'뒤로',v:0,zero:1}]);if(!k)break;pay(SK[k].lock);meta.open.push(k);saveM();say(`${josa(SK[k].n,'을','를')} 열었어요.`,'ok')}
  if(m==2)for(;;){const n=Object.keys(meta.com).length,p=PRICE(n);say(`가진 점수 ${meta.pts.toLocaleString()} · 이번 값 ${p.toLocaleString()} · 살 때마다 1.5배`,'dim');const k=await ask([...Object.keys(STN).map(k=>({t:`${STN[k]} +1 — ${SD[k]}`,s:STN[k],v:k,off:meta.com[k]?'(샀어요)':no(p)})),{t:'뒤로',v:0,zero:1}]);if(!k)break;pay(p);meta.com[k]=1;saveM();say(`${STN[k]} +1`,'ok')}
- if(m==3){say('물리 스킬을 무엇으로 셈할지 바꿔 볼 수 있어요. 레나는 힘이 낮아 차이가 커요.');const v=await ask([{t:'힘만 (정한 식 그대로)',v:0},{t:'힘과 지능 중 높은 쪽',v:1}]);meta.both=v;saveM();say('다음에 오를 때부터 적용돼요.','ok')}
+ if(m==3){say('물리 스킬을 무엇으로 셈할지 바꿔 볼 수 있어요. 레나는 힘이 낮아 차이가 커요.');const v=await ask([{t:'힘과 지능 중 높은 쪽',v:0},{t:'힘만',v:1}]);meta.str=v;saveM();say('다음에 오를 때부터 적용돼요.','ok')}
  if(m==4){meta.pts+=1000;saveM();say('1,000점을 받았어요.','ok')}
  if(m==5&&await ask([{t:'정말 모두 지우기',v:1},{t:'뒤로',v:0,zero:1}])){meta=M0();R=null;saveM();saveR();say('모두 지웠어요.')}}}
-async function help(){head('규칙');for(const t of ['첫 차례는 늘 레나예요. 기력은 5칸으로 시작하고, 때려야만 2칸씩 차요.','힘은 물리, 지능은 마법 피해, 체력은 HP, 민첩은 회피(1마다 3%, 최대 30%)예요.','층을 지나도 HP는 그대로예요. 캠핑과 만남, 응급 치료로 채우세요.','행운은 치명타(피해 2배), 맞아도 1만 받는 천운, 보상을 고른 순간 터지는 한계돌파에 쓰여요.','레나의 특성: 마법 스킬 피해 +30%.','적은 층마다 정해진 능력치 총합 안에서 무작위로 만들어져요. 1~4층 10, 5~9층 15, 10층 보스 20, 그 뒤로 10층마다 +10이에요.','엘리트(5층)와 보스(10층)를 이기면 능력치 5점, 1·3·6·8·10층을 지나면 스킬을 골라요.','스킬은 3레벨 다음에 금이 가고, 한 번 더 고르면 ★이 돼요. 한계돌파가 터지면 1레벨은 3레벨로, 2레벨부터는 바로 ★이 돼요.'])say('· '+t)}
+async function help(){head('규칙');for(const t of ['첫 차례는 늘 레나예요. 기력은 5칸으로 시작하고, 때려야만 2칸씩 차요.','힘은 물리, 지능은 마법 피해(물리 스킬은 힘과 지능 중 높은 쪽), 체력은 HP, 민첩은 회피(1마다 3%, 최대 30%)예요.','층을 지나도 HP는 그대로예요. 캠핑과 만남, 응급 치료로 채우세요.','행운은 치명타(피해 2배), 맞아도 1만 받는 천운, 보상을 고른 순간 터지는 한계돌파에 쓰여요.','레나의 특성: 마법 스킬 피해 +30%.','적은 층마다 정해진 능력치 총합 안에서 무작위로 만들어져요. 1~4층 10, 5~9층 15, 10층 보스 20, 그 뒤로 10층마다 +10이에요.','엘리트(5층)와 보스(10층)를 이기면 능력치 5점, 1·3·6·8·10층을 지나면 스킬을 골라요. 물리 둘과 마법 둘이 나오고, 다섯 개까지 가질 수 있어요.','같은 갈래를 모으면 이득이 나요.',...Object.values(FAM).map(f=>`${f.n} — ${f.r}`),'스킬은 3레벨 다음에 금이 가고, 한 번 더 고르면 ★이 돼요. 한계돌파가 터지면 1레벨은 3레벨로, 2레벨부터는 바로 ★이 돼요.'])say('· '+t)}
 async function main_(){say('탑 오르기 — 글자 시험판 (새 규칙)','hi');say('레나로 30층까지. 번호를 누르면 돼요(숫자 키도 돼요).','dim');say('적의 다음 행동을 보고 막을 때와 칠 때를 고르세요. 쓰러지면 1층부터 다시, 점수는 남아요.','dim');
  for(;;){say();say(`최고 ${meta.best}층 · 점수 ${meta.pts.toLocaleString()}`);const v=await ask([...(R?[{t:`${R.f}층부터 이어서 하기`,v:'go'}]:[]),{t:R?'새로 오르기':'1층부터 오르기',v:'new'},{t:'점수 쓰기',v:'shop'},{t:'규칙 보기',v:'help'}]);if(v=='shop'){await shop();continue}if(v=='help'){await help();continue}if(v=='new'){R=newRun(meta);meta.runs++;saveM();sheet();next()}await climb()}}
 main_();
