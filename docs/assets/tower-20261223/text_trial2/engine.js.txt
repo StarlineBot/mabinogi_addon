@@ -1,5 +1,5 @@
 // 탑 오르기 새 규칙(명세 17-12, 12-28). 화면과 떼어 둠: 함수마다 무슨 일이 있었는지 목록(ev)을 돌려줌
-const T={maxF:30,CAP:5,HIT:2,N:.6,S:2.4,GUARD:.15,TR:{lena:.3,star:.7,aria:.03,darae:1.4,zz:1,zzB:2,ian:.6,ciel:.4,berta:.3,bjorn:.1,bjornD:.05},VUL:.3,CNT:.5,AUTO:.07,OWN:3,WOWN:1.5,WFAM:4,SLOT:5,BLEED:.2,SHOCK:.3,BRK:1.5,COLD:.3,FRZ:2,BURN:.3,WEAK:.5,BUN:3,SET:{fire:.1,bolt:.2,ice:.1,cut:.7,blow:.5,stab:.5},STAB:.3,FCD:.5,CMAX:.7,EV:.03,EVX:.3,DE:0,REST:0,CAMP:.5,G2:[.45,.65],G3:[.32,.46],BH:1.5,BA:1};
+const T={maxF:30,CAP:5,HIT:2,N:.6,S:2.4,GUARD:.15,TR:{lena:.3,star:.7,aria:.03,darae:1.4,zz:1,zzB:2,ian:.6,ciel:.4,berta:.3,bjorn:.1,bjornD:.05},VUL:.3,CNT:.5,AUTO:.07,OWN:3,WOWN:1.5,WFAM:4,SLOT:5,BLEED:.2,SHOCK:.3,BRK:1.5,COLD:.3,FRZ:2,BURN:.3,WEAK:.5,BUN:3,SET:{fire:.1,bolt:.2,ice:.1,cut:.7,blow:.5,stab:.5},STAB:.3,PK:{heavy:1,glass:1.2,stone:.45,bare:.7,fang:.12,rush:.9,slow:.7,gamble:2,few:.8,mix:.35,edge:1,fist:3},MT:{pow:.4,rage:.25,shl:.15,n:3},FCD:.5,CMAX:.8,EV:.03,EVX:.3,DE:0,REST:0,CAMP:.5,G2:[.45,.65],G3:[.32,.46],BH:1.5,BA:1};
 let rnd=Math.random; const setRnd=f=>rnd=f;
 const pick=a=>a[Math.floor(rnd()*a.length)],shuf=a=>{a=a.slice();for(let i=a.length;i>1;){const j=Math.floor(rnd()*i--);[a[i],a[j]]=[a[j],a[i]]}return a};
 const wpick=o=>{let r=rnd()*Object.values(o).reduce((a,b)=>a+b);for(const k in o)if((r-=o[k])<0)return k};
@@ -95,7 +95,7 @@ const BOSS={pumpkin:'먹보 호박',king:'대왕 버섯',bear:'눈덩이 곰'},B
 const MULT={n:T.N,b:T.S,r:0,c:0,eat:0,call:0,p:.35,B:3};
 const cap=(x,m)=>Math.min(x,m);
 function stat(R){const s={};for(const k in BASE)s[k]=CH[who(R)].b[k]+(R.com[k]||0)+(R.st[k]||0);
- return{...s,sum:s.a+s.i+s.g+s.v+s.l,HP:100+20*s.v,P:12+3*s.a,M:12+3*s.i,dg:cap(T.EV*s.g,T.EVX),cr:cap(.03*s.l,.3),lucky:cap(.02*s.l,.2),brk:cap(.04+.01*s.l,.12)}}
+ return{...s,sum:s.a+s.i+s.g+s.v+s.l,HP:Math.round((100+20*s.v)*(has(R,'glass')?.75:1)),P:12+3*s.a,M:12+3*s.i,dg:cap(T.EV*s.g,T.EVX),cr:cap(.03*s.l,.3)+(has(R,'gamble')?.4:0),lucky:cap(.02*s.l,.2),brk:cap(.04+.01*s.l,.12)}}
 const limit=f=>{const b=10+10*Math.floor((f-1)/10),p=(f-1)%10+1;return p<5?b:p<10?b+5:b+10}; // 층마다 능력치 총합 한도
 function newRun(meta={}){const c=CH[meta.c]?meta.c:'lena',R={v:3,c,f:0,st:{},com:{...meta.com},open:[...(meta.open||[])],sk:[{k:meta.start||CH[c].st[0],g:1}],auto:0,boss:[],rooms:{},revive:0,next:{},pts:0,ph:'room',q:[]};R.hp=stat(R).HP;roll(R,1);return R}
 function roll(R,a){for(let f=a;f<a+10;f++){const w={fight:62,camp:16,meet:22},b=R.rooms[f-1];if(b=='camp'||b=='meet')delete w[b];R.rooms[f]=f==1?'fight':f%10==5?'mid':f%10==0?'boss':wpick(w)}
@@ -109,21 +109,39 @@ function battle(R,kind){const f=R.f,L=limit(f);let e=[];const ks=f<3?['slime']:f
   if(b=='pumpkin'){const s=()=>({...mk('mini',4),hp:Math.round(B.mx*.09),mx:Math.round(B.mx*.09),at:B.at*.25,s:null,dg:0});e=[s(),B,s(),s()]}else e=[B]}
  else if(kind=='mid'||kind=='strong')e=[mk(pick(ks.filter(k=>k!='bat')),L+(kind=='strong'?3:0),[1,1],{big:1})];
  else{const n=f==1?1:+wpick(f<5?{1:60,2:40}:{1:40,2:35,3:25}),[sh,bs]=n==1?[1,1]:n==2?T.G2:T.G3;for(let i=0;i<n;i++)e.push(mk(pick(ks),Math.max(4,Math.round(L*sh)),[bs,bs]))}
- e.forEach((m,i)=>m.id=i);const B={kind,L,e,t:0,en:T.CAP,mx:T.CAP,guard:0,bonus:0,chant:0,cn:0,focus:0,fn:0,ward:0,wv:0,th:0,tv:0,ff:0,gd:0,hot:0,hv:0,fa:0,whet:0,wb:1,fld:0,fb:1,dr:0,ex:0,ng:0,ne:0,me:0,sl:0,rg:0,ct:null,cc:0,ls:'x',used:{},nid:e.length,over:0,blind:R.next.blind};R.next.blind=0;if(who(R)=='darae')for(const m of e)m.zz=m.boss?T.TR.zzB:T.TR.zz;R.B=B;plan(R);
+ e.forEach((m,i)=>m.id=i);const B={kind,L,e,t:0,en:T.CAP-(has(R,'heavy')?1:0),mx:T.CAP-(has(R,'heavy')?1:0),guard:0,bonus:0,chant:0,cn:0,focus:0,fn:0,ward:0,wv:0,th:0,tv:0,ff:0,gd:0,hot:0,hv:0,fa:0,whet:0,wb:1,fld:0,fb:1,dr:0,ex:0,ng:0,ne:0,me:0,sl:0,rg:0,ct:null,cc:0,ls:'x',used:{},nid:e.length,over:0,blind:R.next.blind};R.next.blind=0;if(who(R)=='darae')for(const m of e)m.zz=m.boss?T.TR.zzB:T.TR.zz;B.fx={};for(const k of['pow','rage','see','shl','zz'])if(R.next[k]>0){R.next[k]--;B.fx[k]=1}if(R.next.en!=null){B.en=Math.min(B.mx,R.next.en);delete R.next.en}if(B.fx.shl)B.sl=Math.round(stat(R).HP*T.MT.shl);if(B.fx.zz)for(const m of e)m.zz=m.boss?T.TR.zzB:T.TR.zz;R.B=B;plan(R);
  if(R.next.help){const x=B.e[0];x.hp-=Math.round(x.mx*.25);R.next.help=0}return B}
 function plan(R){const B=R.B;for(const m of B.e){const d=MOB[m.k];let p;
  if(m.k=='golem')p=m.ch?'b':'c';else if(m.k=='mini'||m.k=='baby')p='n';
  else if(m.k=='pumpkin')p=B.t>0&&B.e.some(x=>x.k=='mini')?'eat':wpick({n:65,b:22,r:13});
  else if(m.k=='king')p=B.t%3==0&&B.e.length<3?'call':wpick({n:67,b:23,r:10});
  else if(m.k=='bear')p=m.ch>=2?'B':'p';else p=wpick(d.act);
- m.p=p;m.see=who(R)=='ian'||!B.blind&&!d?.hide&&(!!m.boss||m.ch>0||m.k=='golem'||rnd()<.7);m.dead=hurtOf(R,m)>=R.hp+(B.sl||0)}}
-function hurtOf(R,m,g){const B=R.B;if((m.iz||m.zz||m.sn)&&!m.boss)return 0;return Math.round(m.at*(m.zz?1/3:1)*(1-T.TR.bjornD*(B.rg||0))*(m.iz?.3:1-T.COLD*(m.fr||0))*(1+B.ex)*(B.dr||1)*(MULT[m.p]||0)*(m.wk||1)*(B.ward?1-B.wv:1)*(B.th?.5:1)*(g?T.GUARD:1))}
+ m.p=p;m.see=who(R)=='ian'||!!B.fx.see||!B.blind&&!d?.hide&&(!!m.boss||m.ch>0||m.k=='golem'||rnd()<.7);m.dead=hurtOf(R,m)>=R.hp+(B.sl||0)}}
+function hurtOf(R,m,g){const B=R.B;if((m.iz||m.zz||m.sn)&&!m.boss)return 0;return Math.round(m.at*(has(R,'stone')?1-T.PK.stone:1)*(has(R,'bare')?.75:1)*(has(R,'gamble')?1.15:1)*(B.fx.rage?1+T.MT.rage:1)*(m.zz?1/3:1)*(1-T.TR.bjornD*(B.rg||0))*(m.iz?.3:1-T.COLD*(m.fr||0))*(1+B.ex)*(B.dr||1)*(MULT[m.p]||0)*(m.wk||1)*(B.ward?1-B.wv:1)*(B.th?.5:1)*(g?T.GUARD:1))}
+// 특성: 엘리트·보스 뒤에 능력치 묶음과 함께 나옴. 하나씩만, 얻는 것과 잃는 것이 함께
+const PERK={
+heavy:{n:'무거운 손',t:()=>`모든 피해 +${pct(T.PK.heavy)}%. 대신 기력 상한 -1`},
+glass:{n:'종잇장',t:()=>`모든 피해 +${pct(T.PK.glass)}%. 대신 HP 최대치 -25%`},
+stone:{n:'돌덩이',t:()=>`받는 피해 -${pct(T.PK.stone)}%. 대신 모든 피해 -10%`},
+bare:{n:'배수진',t:()=>`모든 피해 +${pct(T.PK.bare)}%, 받는 피해 -25%. 대신 방어를 쓸 수 없음`},
+fang:{n:'송곳니',t:()=>`준 피해의 ${pct(T.PK.fang)}%만큼 HP 회복. 대신 모닥불과 만남의 회복이 절반`},
+rush:{n:'급한 성격',t:()=>`처음 세 차례 피해 +${pct(T.PK.rush)}%. 대신 그 뒤로 -20%`},
+slow:{n:'늦은 시동',t:()=>`차례마다 피해 +${pct(T.PK.slow)}%(최대 ${pct(T.PK.slow*5)}%). 대신 첫 차례 피해 -30%`},
+gamble:{n:'한탕',t:()=>`치명타 피해 +${T.PK.gamble}배, 치명타 확률 +40%. 대신 받는 피해 +15%`},
+few:{n:'외골수',t:()=>`가진 스킬이 셋 이하면 모든 피해 +${pct(T.PK.few)}%`},
+fist:{n:'맨주먹',t:()=>`기본 공격 피해 +${pct(T.PK.fist)}%. 대신 스킬 피해 -20%`},
+mix:{n:'잡식',t:()=>`가진 스킬의 계열이 하나 늘 때마다 모든 피해 +${pct(T.PK.mix)}% (계열 없음은 빼고 셈)`},
+edge:{n:'벼랑 끝',t:()=>`HP가 절반 아래면 모든 피해 +${pct(T.PK.edge)}%`}};
+const has=(R,k)=>!!R.tr&&R.tr.includes(k);
+// 늘 붙는 것(perk0)과 싸움 중에만 바뀌는 것(perkB)
+const perk0=(R,k)=>{const P=T.PK;if(!R.tr?.length)return 0;let x=0;if(has(R,'heavy'))x+=P.heavy;if(has(R,'glass'))x+=P.glass;if(has(R,'stone'))x-=.1;if(has(R,'bare'))x+=P.bare;if(has(R,'few')&&R.sk.length<=3)x+=P.few;if(has(R,'fist'))x+=k=='hit'?P.fist:-.2;if(has(R,'mix'))x+=P.mix*new Set(R.sk.map(y=>SK[y.k].f).filter(Boolean)).size;return x};
+const perkB=(R,k,m)=>{const B=R.B,P=T.PK;let x=perk0(R,k);if(has(R,'rush'))x+=B.t<3?P.rush:-.2;if(has(R,'slow'))x+=B.t<1?-.3:Math.min(P.slow*5,P.slow*B.t);if(has(R,'edge')&&R.hp<stat(R).HP/2)x+=P.edge;return x};
 const uses=g=>g==5?2:1;
 // 모음: 3개부터 모은 하나마다 — 화염 치명타 확률(치명타 피해도 2.5배), 번개 피해, 얼음 얼릴 확률과 언 적이 받는 피해, 베기 출혈 피해, 타격 약화 효과, 찌르기 치명타 피해
 const cost=(R,k)=>{const q=SK[k],B=R.B;if(!q)return 0;const c=q.c;if(!B)return c;if(q.f=='fire'&&q.m&&B.ff)return 0;return q.f=='blow'&&B.gd?Math.max(0,c-2):c};
 const setB=(R,f)=>{const n=famN(R,f);return n>=3?n*T.SET[f]:0};
 const setD=(R,f)=>f=='bolt'?setB(R,f):0;
-function can(R,k,g){const B=R.B;if(k=='guard')return B.ng==1?'이번 차례에는 방어할 수 없어요':'';if(!SK[k])return'';if(SK[k].once&&(B.used[k]||0)>=uses(g))return'이번 층에서 이미 썼어요';if(cost(R,k)>B.en)return'기력이 모자라요';if(k=='charge'&&B.en>=B.mx)return'기력이 가득해요';
+function can(R,k,g){const B=R.B;if(k=='guard')return has(R,'bare')?'배수진: 방어를 쓸 수 없어요':B.ng==1?'이번 차례에는 방어할 수 없어요':'';if(!SK[k])return'';if(SK[k].once&&(B.used[k]||0)>=uses(g))return'이번 층에서 이미 썼어요';if(cost(R,k)>B.en)return'기력이 모자라요';if(k=='charge'&&B.en>=B.mx)return'기력이 가득해요';
  if((k=='focus'&&B.fn)||(k=='chant'&&B.cn)||((k=='ward'||k=='frost')&&B.ward)||(k=='thorn'&&B.th)||(k=='heart'&&B.hot)||(k=='whet'&&B.whet)||(k=='field'&&B.fld))return'이미 걸려 있어요';return''}
 // 피해 = 공격력 × 배율 × (1 + 보너스 합) × 치명타
 const atkOf=(R,k)=>{const s=stat(R),q=SK[k];return!q?Math.max(s.M,s.P):q.s=='m'?s.M:s.P};
@@ -132,8 +150,8 @@ const critOf=(R,k,m)=>R.B.fn>0?1:Math.min(T.CMAX,stat(R).cr+(SK[k]?.cr||0)+(SK[k
 // 구분: 공격 스킬은 [단일] 아니면 [범위](여럿·무작위·튕김·주변까지)
 const multi=q=>!!q&&(q.t!='one'||!!q.side)&&!!q.m;
 const trait=(R,q,m)=>{const B=R.B,c=who(R),X=T.TR;return c=='lena'?(q?.s=='m'?X.lena:0):c=='star'?(multi(q)?X.star:0):c=='ciel'?(B.ct===m.id&&!multi(q)?X.ciel*B.cc:0):c=='berta'?(q?.m&&B.ls&&B.ls!=q.s?X.berta:0):c=='bjorn'?X.bjorn*(B.rg||0):0};
-function dmg(R,k,g,m,cr){const B=R.B,q=SK[k],mag=q?.s=='m';const bon=B.bonus+(m.vt?T.VUL:0)+(mag&&B.cn?B.chant:0)+trait(R,q,m);
- return atkOf(R,k)*(q?mul(k,g)+(q.per?q.per*LM[g]*(m.bl||0):0)+(q.ps?q.ps*LM[g]*(m.sh||0):0):1)*(1+bon)*(1+setD(R,q?.f))*(q?.bx&&m.bu?q.bx:1)*(q?.bb&&m.bl?q.bb:1)*(q?.f=='blow'&&m.bw?1+T.WEAK+setB(R,'blow'):1)*(m.zz&&!m.boss?T.TR.darae:1)*(q?.low&&m.hp<m.mx*.3?q.low:1)*(q?.first&&!B.t?q.first:1)*(m.iz&&brks(q)?q.br||T.BRK:1)*(m.iz?1+setB(R,'ice'):1)*(cr?(B.fn?B.focus:2)+(q?.f=='fire'&&setB(R,'fire')?T.FCD:0)+(q?.f=='stab'?setB(R,'stab'):0):1)}
+function dmg(R,k,g,m,cr){const B=R.B,q=SK[k],mag=q?.s=='m';const bon=B.bonus+(m.vt?T.VUL:0)+(mag&&B.cn?B.chant:0)+(B.fx.pow?T.MT.pow:0)+(B.fx.rage?T.MT.rage:0)+trait(R,q,m);
+ return atkOf(R,k)*Math.max(.1,1+perkB(R,k,m))*(has(R,'gamble')&&cr?1+T.PK.gamble/2:1)*(q?mul(k,g)+(q.per?q.per*LM[g]*(m.bl||0):0)+(q.ps?q.ps*LM[g]*(m.sh||0):0):1)*(1+bon)*(1+setD(R,q?.f))*(q?.bx&&m.bu?q.bx:1)*(q?.bb&&m.bl?q.bb:1)*(q?.f=='blow'&&m.bw?1+T.WEAK+setB(R,'blow'):1)*(m.zz&&!m.boss?T.TR.darae:1)*(q?.low&&m.hp<m.mx*.3?q.low:1)*(q?.first&&!B.t?q.first:1)*(m.iz&&brks(q)?q.br||T.BRK:1)*(m.iz?1+setB(R,'ice'):1)*(cr?(B.fn?B.focus:2)+(q?.f=='fire'&&setB(R,'fire')?T.FCD:0)+(q?.f=='stab'?setB(R,'stab'):0):1)}
 const hits=(R,k,i)=>{const e=R.B.e,q=SK[k],t=q?.t||'one';return q?.rep?Array(q.rep).fill(e.map((_,j)=>j)).flat():q?.two?[i,i]:q?.side?[i,...e.map((_,j)=>j).filter(j=>j!=i)]:t=='all'||t=='rand'?e.map((_,j)=>j):t=='bounce'?(e.length<2?[0]:[0,1,2].map(j=>j%e.length)):t=='one'?[i]:e.slice(0,t=='two'?2:3).map((_,j)=>j)};
 const brks=q=>!!q&&!!(q.br||q.f=='blow'&&q.m);
 const chill=(R,m,n,ev)=>{if(m.iz)return;m.fr=(m.fr||0)+n;if(m.fr>=2){m.fr=0;m.iz=T.FRZ+(m.boss?1:0);ev.push({e:'stun',id:m.id,boss:m.boss})}else ev.push({e:'fr',id:m.id,n:m.fr})};
@@ -151,7 +169,7 @@ function act(R,k,i=0){const B=R.B,ev=[],s=stat(R),g=R.sk.find(x=>x.k==k)?.g||0,q
   const w0=who(R);if(w0=='ciel'){if(multi(q)){B.ct=null;B.cc=0}else{const id=last?.id;B.cc=B.ct===id?Math.min(3,B.cc+1):1;B.ct=id}}if(q?.m)B.ls=q.s;
   if(w0=='aria'){const n=Math.round(s.HP*T.TR.aria)-B.sl;if(n>0){B.sl+=n;ev.push({e:'sl',n,all:B.sl})}}
   if(k=='hit'){const n=B.ne==1?0:Math.min(B.mx-B.en,T.HIT);B.en+=n;if(n)ev.push({e:'en',n})}B.bonus=0;if(B.fn)B.fn--;if(q?.s=='m'&&B.cn)B.cn--;if(q?.f=='fire'&&crit){B.ff=1;ev.push({e:'ff'})}}
- if(q?.ne)B.ne=2;bury(R,ev);return ev}
+ if(q?.ne)B.ne=2;if(has(R,'fang')){const n=ev.reduce((t,e)=>t+(e.e=='dmg'?e.n+Math.min(0,e.hp):0),0);if(n>0)heal(R,s,ev,n*T.PK.fang)}bury(R,ev);return ev}
 function heal(R,s,ev,n){n=Math.round(Math.min(s.HP-R.hp,n));if(n>0){R.hp+=n;ev.push({e:'heal',n})}}
 function bury(R,ev){const B=R.B,dead=B.e.filter(m=>m.hp<=0);for(const m of dead)ev.push({e:'die',id:m.id});B.e=B.e.filter(m=>m.hp>0);
  for(const m of dead)if(m.st&&B.e[0]){const x=B.e[0];x.sd=(x.st?x.sd:0)+m.sd;x.st=x.st?Math.min(x.st,m.st):m.st;ev.push({e:'move',id:x.id})}
@@ -174,16 +192,56 @@ function revive(R,s,ev){if(!R.revive){R.B.over=2;R.hp=0;ev.push({e:'down'});retu
 // 보상. 한계돌파는 선택지를 만들 때 미리 정해 저장(brk), 고른 뒤에 보여 줌
 const gain=f=>f%5==0?50:10,brk=R=>rnd()<stat(R).brk?1:0;
 const up=(was,b)=>was==null?(b?2:1):was==1?(b?3:2):was==2?(b?5:3):was==3?(b?5:4):5;
-const pool=R=>Object.keys(SK).filter(k=>!SK[k].lock||R.open.includes(k));
+const pool=R=>Object.keys(SK).filter(k=>!(has(R,'heavy')&&SK[k].c>4)&&(!SK[k].lock||R.open.includes(k)));
 function draw(R,a){const lv=k=>R.sk.find(x=>x.k==k)?.g||0,fam=R.sk.map(x=>SK[x.k].f).filter(Boolean),o={};a.forEach(k=>o[k]=lv(k)?T.WOWN:fam.includes(SK[k].f)?T.WFAM:1);return wpick(o)}
 // 첫 선택(시작 스킬 하나뿐)은 새 스킬만 고르게. 가진 스킬 한 장 보장은 셋을 가진 뒤부터
-function skills(R,min=0){const first=R.sk.length==1&&R.sk[0].g==1&&!min;const lv=k=>R.sk.find(x=>x.k==k)?.g||0,ok=pool(R).filter(k=>first?!lv(k):lv(k)<5),out=[],put=k=>{if(k&&!out.includes(k))out.push(k)},left=s=>ok.filter(k=>SK[k].s==s&&!out.includes(k));put(R.sk.length>=T.OWN&&shuf(ok).find(lv));
- for(const s of'pm')while(out.filter(k=>SK[k].s==s).length<2&&left(s).length)put(first?pick(left(s)):draw(R,left(s)));out.sort((a,b)=>'pm'.indexOf(SK[a].s)-'pm'.indexOf(SK[b].s));
+function skills(R,min=0,only=''){const first=R.sk.length==1&&R.sk[0].g==1&&!min;const lv=k=>R.sk.find(x=>x.k==k)?.g||0,ok=pool(R).filter(k=>(!only||SK[k].s==only)&&(first?!lv(k):lv(k)<5)),out=[],put=k=>{if(k&&!out.includes(k))out.push(k)},left=s=>ok.filter(k=>SK[k].s==s&&!out.includes(k));put(R.sk.length>=T.OWN&&shuf(ok).find(lv));
+ for(const s of only||'pm')while(out.filter(k=>SK[k].s==s).length<(only?4:2)&&left(s).length)put(first?pick(left(s)):draw(R,left(s)));out.sort((a,b)=>'pm'.indexOf(SK[a].s)-'pm'.indexOf(SK[b].s));
  const o=out.map(k=>{const was=lv(k)||undefined;return{k,was,g:Math.max(min,up(was,0)),gb:Math.max(min,up(was,1),min==3?5:0)}});if(!R.auto&&!min&&rnd()<T.AUTO){const i=o.findIndex(c=>!c.was);if(i>=0)o[i]={k:'auto'}}return{t:'skill',o,min,brk:brk(R)}}
 function take(R,c,b,drop){if(c.k=='auto'){R.auto=1;return}const g=b?c.gb:c.g,h=R.sk.find(x=>x.k==c.k);if(h)h.g=g;else if(drop!=null)R.sk[drop]={k:c.k,g};else R.sk.push({k:c.k,g});return g}
 function bundles(R,p=5){const o=[],seen={};const ks=Object.keys(BASE);while(o.length<3){const[x,y]=shuf(ks),k=rnd()<.5?4:3,b={[x]:k,[y]:p-k},q=x+k+y;if(!seen[q]){seen[q]=1;o.push(b)}}return{t:'stat',o,brk:brk(R)}}
+// 엘리트·보스 뒤: 능력치 묶음 셋 + 아직 없는 특성 둘
+function level(R){const q=bundles(R);q.o.push(...shuf(Object.keys(PERK).filter(k=>!has(R,k))).slice(0,2).map(p=>({p})));return q}
+function addPerk(R,p){const o=stat(R).HP;R.tr=[...(R.tr||[]),p];const n=stat(R).HP;if(n<o)R.hp=Math.max(1,Math.round(R.hp*n/o))}
 const main=b=>Object.keys(b).reduce((x,y)=>b[y]>b[x]?y:x);
 function addStat(R,b){const o=stat(R).HP;for(const k in b)R.st[k]=(R.st[k]||0)+b[k];R.hp+=stat(R).HP-o}
-const rewardsOf=(R,f)=>{const q=[];if(f%5==0)q.push(bundles(R));if([1,3,6,8,0].includes(f%10))q.push(skills(R));return q};
+const rewardsOf=(R,f)=>{const q=[];if(f%5==0)q.push(level(R));if([1,3,6,8,0].includes(f%10))q.push(skills(R));return q};
+// 만남: 동행마다 문항 셋 가운데 하나가 무작위로 나옴. c = 바로 잃는 HP 비율, risk = 잃을 수도 있는 비율, ok = 나올 수 있는 때, a = 글, d = 고르면 하는 일(글을 돌려줌, 'fight'면 바로 싸움)
+const AN=R=>atS(R)=='a'?'힘':'지능',MY=R=>atS(R)=='a'?'p':'m',low=R=>R.sk.some(x=>x.g<3),T3='다음 세 번의 싸움 동안';
+const OFFER={
+Starline:{b:.05,o:[
+ {s:'이 탑에 네가 올 줄은 몰랐는데? 재미있는 거 하나 줄까. 공짜는 아니고.',c:.35,a:()=>'내 HP 35%를 잃고, 3레벨 스킬 넷 중 하나 얻기',d:R=>{R.q.push(skills(R,3))}},
+ {s:'심심한데 내기 하나 하자. 동전 앞면이면 네가 이기는 거야. 설마 겁나는 건 아니지?',risk:.25,a:R=>`동전 던지기. 앞면이면 ${AN(R)} +3 얻기, 뒷면이면 내 HP 25% 잃기`,d:R=>{if(rnd()<.5){addStat(R,{[atS(R)]:3});return['앞면! “…쳇, 운은 좋네.” 능력치가 3 올랐어요.','ok']}R.hp-=Math.round(stat(R).HP*.25);return['뒷면! “하하, 그럴 줄 알았어.” HP를 25% 잃었어요.','bad']}},
+ {s:'힘 좀 빌려줄까? 아주 잠깐만이야. 물론 네 기운을 조금 받아야겠지만.',c:.1,a:()=>`내 HP 10%를 잃고, ${T3} 피해 +${pct(T.MT.pow)}%`,d:R=>{R.next.pow=T.MT.n;return['몸에 붉은 기운이 돌아요.','ok']}}]},
+베르타:{b:.1,o:[
+ {s:'어머, 여기까지 올라왔네요. 스킬 하나를 지우면, 더 좋은 걸로 새로 줄게요~',ok:R=>R.sk.length>1,a:()=>'내 스킬 하나를 지우고, 3레벨 스킬 넷 중 하나 얻기',d:R=>{R.q.push({t:'give'})}},
+ {s:'그 스킬, 조금만 다듬으면 훨씬 좋아질 텐데. 제가 봐 드릴까요? 조금 힘들 거예요~',ok:low,c:.15,a:()=>'내 HP 15%를 잃고, 내 스킬 하나를 골라 1레벨 올리기',d:R=>{R.q.push({t:'up'})}},
+ {s:'몸이 무거워 보여요. 가볍게 만들면 훨씬 날카로워질걸요? 후후.',ok:R=>stat(R).v>1&&R.hp>20,a:R=>`내 체력 1을 잃고, ${AN(R)} +3 얻기`,d:R=>{addStat(R,{v:-1,[atS(R)]:3});R.hp=Math.max(1,R.hp);return['몸이 가벼워졌어요.','ok']}}]},
+이안:{info:1,o:[
+ {s:'다음 층 정보를 드릴 수 있습니다. 위험한 길과 아는 길, 어느 쪽으로 하시겠습니까?',a:()=>'다음 층에 강한 적이 나오고, 이기면 3레벨 스킬 얻기',d:R=>{const n=R.rooms[R.f+1];R.next.strong=1;return[n=='boss'||n=='mid'?'다음 층이 고정된 층이라, 그다음 층에 강한 적이 기다려요.':'다음 층에 강한 적이 기다려요.','hu']}},
+ {s:'지금 방식은 낭비가 많습니다. 맞는 기술만 추려서 훈련하시죠.',c:.15,a:R=>`내 HP 15%를 잃고, 2레벨 이상 ${MY(R)=='p'?'물리':'마법'} 스킬 넷 중 하나 얻기`,d:R=>{R.q.push(skills(R,2,MY(R)))}},
+ {s:'적의 움직임에는 순서가 있습니다. 읽는 법을 알려 드리겠습니다. 집중하십시오.',a:()=>`${T3} 적의 다음 행동이 늘 보임`,d:R=>{R.next.see=T.MT.n;return['적의 움직임을 읽는 법을 배웠어요.','ok']}}]},
+시엘:{b:.1,o:[
+ {s:'저… 괜찮으시면, 저랑 한 번 겨뤄 보실래요? 조금 아플 수도 있어요.',c:.2,a:R=>`내 HP 20%를 잃고, ${AN(R)}이나 민첩 +2 얻기`,d:R=>{R.q.push({t:'stat',o:[{[atS(R)]:2},{g:2}],h:'시엘과 겨루며 배웠어요. 하나를 고르세요'})}},
+ {s:'앗, 저쪽에 적이 있어요! 제가 먼저 갈게요. 같이 가 주실 거죠…?',a:()=>'바로 보통 적과 싸움(시엘이 먼저 한 대), 이기면 민첩 +3 얻기',d:R=>{R.next.help=1;R.win={g:3,w:'시엘이 활짝 웃어요. “우리, 호흡이 잘 맞네요!”'};R.rooms[R.f]='fight';return'fight'}},
+ {s:'저는 매일 천 번씩 휘둘러요. 같이 하실래요…? 팔이 좀 아프실 거예요.',a:R=>`${AN(R)} +1 얻기. 대신 다음 싸움을 기력 2칸으로 시작`,d:R=>{addStat(R,{[atS(R)]:1});R.next.en=2;return['팔이 후들거리지만 조금 강해졌어요.','ok']}}]},
+비요른:{b:.1,o:[
+ {s:'마침 잘 왔다. 저 앞에 센 놈이 있다. 같이 치지.',a:()=>'바로 강한 적과 싸움(비요른이 먼저 한 대), 이기면 체력 +2 얻기',d:R=>{R.next.help=1;R.win={v:2,w:'비요른이 고개를 끄덕여요. “쓸 만하군.”'};R.rooms[R.f]='strong';return'fight'}},
+ {s:'몸이 약하군. 맞으면서 단단해지는 거다. 버텨 봐라.',c:.3,a:()=>'내 HP 30%를 잃고, 체력 +3 얻기',d:R=>{addStat(R,{v:3});return['“잘 버텼다.” 몸이 단단해졌어요.','ok']}},
+ {s:'막는 건 나중이다. 먼저 쓰러뜨리면 된다.',a:()=>`${T3} 내가 주는 피해와 받는 피해가 모두 +${pct(T.MT.rage)}%`,d:R=>{R.next.rage=T.MT.n;return['피가 끓어올라요.','hu']}}]},
+아리아:{b:.1,o:[
+ {s:'많이 힘들었지~? 이 꽃 가져갈래? 조금 아프겠지만, 꼭 도움이 될 거야!',ok:R=>!R.revive,c:.3,a:()=>'내 HP 30%를 잃고, 쓰러질 때 한 번 일어나는 꽃 얻기',d:R=>{R.revive=1;return['아리아의 꽃을 받았어요.','ok']}},
+ {s:'꽃잎으로 감싸 줄게! 조금 따끔할 수도 있어~',c:.1,a:()=>`내 HP 10%를 잃고, ${T3} 보호막(HP의 ${pct(T.MT.shl)}%)을 두르고 시작`,d:R=>{R.next.shl=T.MT.n;return['꽃잎이 몸을 감쌌어요.','ok']}},
+ {s:'네 잎 클로버를 찾았어! 그런데 가시덤불 안에 있네… 같이 꺼내 볼까?',c:.15,a:()=>'내 HP 15%를 잃고, 행운 +3 얻기',d:R=>{addStat(R,{l:3});return['네 잎 클로버를 얻었어요. 행운이 3 올랐어요.','ok']}}]},
+다래:{b:.05,o:[
+ {s:'…여기서 조금 자고 가. 푹 자면 다 나아… 대신, 잠이 덜 깰지도 몰라.',a:()=>'HP를 절반 채우고, 다음 싸움은 적의 행동이 안 보임',d:R=>{heal_(R,.5);R.next.blind=1}},
+ {s:'…아주 푹 재워 줄까? 일어나면… 몸이 말을 안 들을 거야…',a:()=>'HP를 70% 채우고, 다음 싸움을 기력 0으로, 적의 행동이 안 보인 채 시작',d:R=>{heal_(R,.7);R.next.en=0;R.next.blind=1}},
+ {s:'…자장가 가르쳐 줄게. 적한테 불러 줘… 하암. 너도 졸릴 거야.',a:()=>`${T3} 적이 잠든 채 시작(깨우는 첫 공격 ${T.TR.darae}배)`,d:R=>{R.next.zz=T.MT.n;return['자장가를 배웠어요.','ok']}}]}};
+const heal_=(R,h)=>{const s=stat(R);R.hp=Math.min(s.HP,Math.round(R.hp+s.HP*h*(has(R,'fang')&&h<1?.5:1)))};
+// 나올 동행과 문항 고르기: 요즘 만난 동행은 빼고, 이번 판에 본 문항도 되도록 뺌
+function meetOf(R){const me=CH[who(R)].n,can_=n=>OFFER[n].o.map((x,i)=>i).filter(i=>!OFFER[n].o[i].ok||OFFER[n].o[i].ok(R)),l=Object.keys(OFFER).filter(n=>n!=me&&can_(n).length),f=l.filter(n=>!(R.met||[]).includes(n)),n=pick(f.length?f:l),a=can_(n),b=a.filter(i=>!(R.saw||[]).includes(n+i)),i=pick(b.length?b:a);
+ R.npc=n;R.npcV=i;R.npcF=R.f;R.met=(R.met||[]).concat(n).slice(-5);R.saw=(R.saw||[]).concat(n+i)}
+// 모닥불의 행운: 한계돌파와 같은 확률(행운 1마다 1%, 최대 12%)로 셋 중 하나
+function dream(R){if(rnd()>=stat(R).brk)return null;const l=['full','stat'];if(low(R))l.push('skill');const k=pick(l);if(k=='full'){heal_(R,1);return{k}}if(k=='stat'){const x=pick(Object.keys(BASE));addStat(R,{[x]:2});return{k,x}}const x=pick(R.sk.filter(x=>x.g<3));x.g++;return{k,x:x.k,g:x.g}}
 const PRICE=n=>Math.round(1000*1.5**n);
-if(typeof module!='undefined')module.exports={T,CH,who,atS,atkOf,mul,multi,SK,FAM,brks,critOf,famN,setD,setB,LV,MOB,BOSS,STN,BASE,stat,limit,newRun,enter,battle,act,foes,can,cost,dmg,hits,hurtOf,skills,take,bundles,main,addStat,rewardsOf,gain,setRnd,pick,PRICE,pool};
+if(typeof module!='undefined')module.exports={T,CH,who,atS,atkOf,mul,multi,SK,FAM,brks,critOf,famN,setD,setB,LV,MOB,BOSS,STN,BASE,stat,limit,newRun,enter,battle,act,foes,can,cost,dmg,hits,hurtOf,skills,take,bundles,main,addStat,rewardsOf,gain,PERK,perk0,has,level,addPerk,OFFER,meetOf,dream,heal_,setRnd,pick,PRICE,pool};
