@@ -1,0 +1,17 @@
+# 포인트로 스탯 1 사기: 첫 값 base, 다음은 1.5배. 보통 층 10점, 5·10층 50점. 살 수 있으면 바로 삼. 몇 판째에 몇 개째를 사는지(가운데 값)
+import pathlib,statistics as st
+src=pathlib.Path(__file__).with_name('buy_check.py.txt').read_text(); here=__file__
+exec(src[:src.index("N=1500")])
+pt=lambda f:sum(50 if k%5==0 else 10 for k in range(1,f+1))
+for heal in (.38,.46):
+    pool={b:[climb(b,heal) for _ in range(1500)] for b in range(9)}
+    print(f'층마다 회복 {heal} | 산 수별 평균 층',' '.join(f"+{b} {st.mean(pool[b]):.0f}" for b in range(9)),'| 한 판 평균 점수',' '.join(f"+{b} {st.mean(map(pt,pool[b])):.0f}" for b in range(6)))
+    for base in (300,500,1000):
+        A=[]
+        for _ in range(800):
+            b=0;p=0;n=0;a=[]
+            while b<7 and n<400:
+                n+=1;p+=pt(random.choice(pool[b]))
+                while b<7 and p>=round(base*1.5**b): p-=round(base*1.5**b);b+=1;a.append(n)
+            A.append(a+[400]*(7-len(a)))
+        print(f'  첫 값 {base:>4}: 값',[round(base*1.5**k) for k in range(5)],'| 1~7개째를 산 판',[round(st.median(a[k] for a in A)) for k in range(7)])
