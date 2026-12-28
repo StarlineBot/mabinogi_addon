@@ -37,7 +37,19 @@ def _overlay_classes():
     return found
 
 
-OVERLAYS = _overlay_classes()
+# 끌어 옮기지 않는 창 — 잠금 풀림 모양이 없음(이유와 함께)
+NOT_DRAGGABLE = {"BlockedCard": "막혔을 때 카드 — 버프 창 자리를 따라가고 화면 편집 목록에도 없음(화면 편집 명세 4부)"}
+OVERLAYS = {name: found for name, found in _overlay_classes().items() if name not in NOT_DRAGGABLE}
+
+
+def test_not_draggable_overlays_really_cannot_be_dragged():
+    _app()
+    from mabinogi_addon.ui.blocked_card import BlockedCard
+    assert set(NOT_DRAGGABLE) == {"BlockedCard"}
+    card = BlockedCard()
+    for locked in (True, False):
+        card.set_locked(locked)
+        assert not card._can_drag()
 
 
 def test_every_draggable_overlay_listed_here():
