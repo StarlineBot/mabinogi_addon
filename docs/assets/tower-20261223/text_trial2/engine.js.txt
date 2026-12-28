@@ -1,5 +1,5 @@
 // 탑 오르기 새 규칙(명세 17-12, 12-28). 화면과 떼어 둠: 함수마다 무슨 일이 있었는지 목록(ev)을 돌려줌
-const T={maxF:30,CAP:5,HIT:2,N:.6,S:2.4,GUARD:.15,TR:{lena:.3,star:.6,aria:.03,darae:1.4,zz:1,zzB:2,ian:.75,ciel:.35,berta:.3,bjorn:.1,bjornD:.05},VUL:.3,CNT:.5,AUTO:.07,OWN:3,WOWN:1.5,WFAM:4,SLOT:5,BLEED:.2,SHOCK:.3,BRK:1.5,COLD:.3,FRZ:2,BURN:.3,WEAK:.5,BUN:3,SET:{fire:.1,bolt:.2,ice:.1},FCD:.5,SETP:.5,CMAX:.7,EV:.03,EVX:.3,DE:0,REST:0,CAMP:.5,G2:[.45,.65],G3:[.32,.46],BH:1.5,BA:1};
+const T={maxF:30,CAP:5,HIT:2,N:.6,S:2.4,GUARD:.15,TR:{lena:.3,star:.7,aria:.03,darae:1.4,zz:1,zzB:2,ian:.6,ciel:.4,berta:.3,bjorn:.1,bjornD:.05},VUL:.3,CNT:.5,AUTO:.07,OWN:3,WOWN:1.5,WFAM:4,SLOT:5,BLEED:.2,SHOCK:.3,BRK:1.5,COLD:.3,FRZ:2,BURN:.3,WEAK:.5,BUN:3,SET:{fire:.1,bolt:.2,ice:.1},FCD:.5,SETP:.5,CMAX:.7,EV:.03,EVX:.3,DE:0,REST:0,CAMP:.5,G2:[.45,.65],G3:[.32,.46],BH:1.5,BA:1};
 let rnd=Math.random; const setRnd=f=>rnd=f;
 const pick=a=>a[Math.floor(rnd()*a.length)],shuf=a=>{a=a.slice();for(let i=a.length;i>1;){const j=Math.floor(rnd()*i--);[a[i],a[j]]=[a[j],a[i]]}return a};
 const wpick=o=>{let r=rnd()*Object.values(o).reduce((a,b)=>a+b);for(const k in o)if((r-=o[k])<0)return k};
@@ -15,7 +15,7 @@ ian:{n:'이안',b:{a:4,i:1,g:2,v:2,l:1},st:PHY,tn:'간파',t:()=>`적의 다음 
 ciel:{n:'시엘',b:{a:4,i:1,g:2,v:2,l:1},st:PHY,tn:'연속',t:()=>`같은 적을 이어서 칠 때마다 피해 +${pct(T.TR.ciel)}% (세 번까지). 다른 적을 치면 처음부터`},
 berta:{n:'베르타',off:1,b:{a:4,i:1,g:1,v:3,l:1},st:['slash','smash','lance','weak'],tn:'번갈아',t:()=>`물리 다음에 마법, 마법 다음에 물리 스킬을 쓰면 피해 +${pct(T.TR.berta)}% (층의 첫 스킬도)`},
 bjorn:{n:'비요른',b:{a:3,i:1,g:1,v:4,l:1},st:PHY,tn:'분노',t:()=>`맞을 때마다 분노 1(최대 4). 분노 하나마다 피해 +${pct(T.TR.bjorn)}%, 받는 피해 -${pct(T.TR.bjornD)}%. 층마다 새로`}};
-const who=R=>CH[R.c]?R.c:'lena',atS=R=>{const b=CH[who(R)].b;return b.a>b.i?'a':'i'};
+const who=R=>CH[R.c]?R.c:'lena',atS=R=>{const s=stat(R);return s.a>s.i?'a':'i'};
 // 단계: 1·2·3레벨, 4 = 금 간 3레벨, 5 = ★
 const LV=['','1레벨','2레벨','3레벨','3레벨(금)','★'],LM=[0,1,1.2,1.4,1.48,1.6];
 // 갈래: 같은 갈래끼리 모으면 이득이 나는 규칙 하나씩
@@ -64,7 +64,7 @@ sweep:{n:'휩쓸기',s:'p',f:'cut',c:3,m:1.4,t:'all'},
 knife:{n:'단검 던지기',s:'p',f:'cut',c:1,m:1.4,t:'one',ex:.3,d:'대신 이번 차례에 30% 더 아프게 맞음'},
 dig:{n:'상처 후비기',s:'p',f:'cut',c:2,m:1,t:'one',per:.5,lock:200,d:'적의 출혈 하나마다 +0.5배'},
 whet:{n:'숫돌',s:'p',k:'s',f:'cut',c:1,v:[0,3,4,5,6,6],t:'me',lock:150,d:'{v}차례 동안 때릴 때마다 출혈 1',star:'출혈 2씩'},
-smash:{n:'강타',s:'p',f:'blow',c:3,m:2.8,t:'one'},
+smash:{n:'강타',s:'p',f:'blow',c:3,m:2.6,t:'one'},
 shield:{n:'방패 치기',s:'p',f:'blow',c:2,m:1.4,t:'one',wk:.5,bw:1,d:'다음 공격을 절반으로, 약화'},
 push:{n:'밀어붙이기',s:'p',f:'blow',c:3,m:1.5,t:'two',bw:1,d:'약화'},
 head:{n:'박치기',s:'p',f:'blow',c:1,m:1.9,t:'one',hpc:.05,d:'대신 HP를 5% 잃음'},
@@ -92,7 +92,7 @@ const cap=(x,m)=>Math.min(x,m);
 function stat(R){const s={};for(const k in BASE)s[k]=CH[who(R)].b[k]+(R.com[k]||0)+(R.st[k]||0);
  return{...s,sum:s.a+s.i+s.g+s.v+s.l,HP:100+20*s.v,P:12+3*s.a,M:12+3*s.i,dg:cap(T.EV*s.g,T.EVX),cr:cap(.03*s.l,.3),lucky:cap(.02*s.l,.2),brk:cap(.04+.01*s.l,.12)}}
 const limit=f=>{const b=10+10*Math.floor((f-1)/10),p=(f-1)%10+1;return p<5?b:p<10?b+5:b+10}; // 층마다 능력치 총합 한도
-function newRun(meta={}){const c=CH[meta.c]?meta.c:'lena',R={v:3,c,f:0,st:{},com:{...meta.com},open:[...(meta.open||[])],both:meta.str?0:1,sk:[{k:meta.start||CH[c].st[0],g:1}],auto:0,boss:[],rooms:{},revive:0,next:{},pts:0,ph:'room',q:[]};R.hp=stat(R).HP;roll(R,1);return R}
+function newRun(meta={}){const c=CH[meta.c]?meta.c:'lena',R={v:3,c,f:0,st:{},com:{...meta.com},open:[...(meta.open||[])],sk:[{k:meta.start||CH[c].st[0],g:1}],auto:0,boss:[],rooms:{},revive:0,next:{},pts:0,ph:'room',q:[]};R.hp=stat(R).HP;roll(R,1);return R}
 function roll(R,a){for(let f=a;f<a+10;f++){const w={fight:62,camp:16,meet:22},b=R.rooms[f-1];if(b=='camp'||b=='meet')delete w[b];R.rooms[f]=f==1?'fight':f%10==5?'mid':f%10==0?'boss':wpick(w)}
  if(!Object.keys(R.rooms).some(f=>f>=a&&f<a+10&&R.rooms[f]=='camp'))R.rooms[a+8]='camp'}
 function enter(R){R.f++;if(!R.rooms[R.f])roll(R,R.f);let r=R.rooms[R.f];if(R.next.strong&&['fight','camp','meet'].includes(r)){r=R.rooms[R.f]='strong';R.reward=1;R.next.strong=0}return r}
@@ -121,7 +121,7 @@ const setD=(R,f)=>f=='bolt'?setB(R,f):(f=='cut'||f=='blow')&&famN(R,f)>=3?T.SETP
 function can(R,k,g){const B=R.B;if(k=='guard')return B.ng==1?'이번 차례에는 방어할 수 없어요':'';if(!SK[k])return'';if(SK[k].once&&(B.used[k]||0)>=uses(g))return'이번 층에서 이미 썼어요';if(cost(R,k)>B.en)return'기력이 모자라요';if((k=='med'||k=='charge')&&B.en>=B.mx)return'기력이 가득해요';
  if((k=='focus'&&B.fn)||(k=='chant'&&B.cn)||((k=='ward'||k=='frost')&&B.ward)||(k=='thorn'&&B.th)||(k=='heart'&&B.hot)||(k=='whet'&&B.whet)||(k=='field'&&B.fld))return'이미 걸려 있어요';return''}
 // 피해 = 공격력 × 배율 × (1 + 보너스 합) × 치명타
-const atkOf=(R,k)=>{const s=stat(R),q=SK[k];return!q||R.both?Math.max(s.M,s.P):q.s=='m'?s.M:s.P};
+const atkOf=(R,k)=>{const s=stat(R),q=SK[k];return!q?Math.max(s.M,s.P):q.s=='m'?s.M:s.P};
 const famN=(R,f)=>R.sk.filter(x=>SK[x.k].f==f).length;
 const critOf=(R,k,m)=>R.B.fn>0?1:Math.min(T.CMAX,stat(R).cr+(SK[k]?.cr||0)+(R.B.hot?R.B.hv:0)+(SK[k]?.f=='fire'?setB(R,'fire')+(m?.bu?T.BURN:0):0));
 const multi=q=>!!q&&(q.t!='one'||!!q.side)&&!!q.m;
@@ -175,9 +175,9 @@ function skills(R,min=0){const first=R.sk.length==1&&R.sk[0].g==1&&!min;const lv
  for(const s of'pm')while(out.filter(k=>SK[k].s==s).length<2&&left(s).length)put(first?pick(left(s)):draw(R,left(s)));out.sort((a,b)=>'pm'.indexOf(SK[a].s)-'pm'.indexOf(SK[b].s));
  const o=out.map(k=>{const was=lv(k)||undefined;return{k,was,g:Math.max(min,up(was,0)),gb:Math.max(min,up(was,1),min==3?5:0)}});if(!R.auto&&!min&&rnd()<T.AUTO){const i=o.findIndex(c=>!c.was);if(i>=0)o[i]={k:'auto'}}return{t:'skill',o,min,brk:brk(R)}}
 function take(R,c,b,drop){if(c.k=='auto'){R.auto=1;return}const g=b?c.gb:c.g,h=R.sk.find(x=>x.k==c.k);if(h)h.g=g;else if(drop!=null)R.sk[drop]={k:c.k,g};else R.sk.push({k:c.k,g});return g}
-function bundles(R,p=5){const o=[],seen={};const ks=Object.keys(BASE).filter(k=>!(R.both&&k==(atS(R)=='a'?'i':'a')));while(o.length<3){const[x,y]=shuf(ks),k=rnd()<.5?4:3,b={[x]:k,[y]:p-k},q=x+k+y;if(!seen[q]){seen[q]=1;o.push(b)}}return{t:'stat',o,brk:brk(R)}}
+function bundles(R,p=5){const o=[],seen={};const ks=Object.keys(BASE);while(o.length<3){const[x,y]=shuf(ks),k=rnd()<.5?4:3,b={[x]:k,[y]:p-k},q=x+k+y;if(!seen[q]){seen[q]=1;o.push(b)}}return{t:'stat',o,brk:brk(R)}}
 const main=b=>Object.keys(b).reduce((x,y)=>b[y]>b[x]?y:x);
 function addStat(R,b){const o=stat(R).HP;for(const k in b)R.st[k]=(R.st[k]||0)+b[k];R.hp+=stat(R).HP-o}
 const rewardsOf=(R,f)=>{const q=[];if(f%5==0)q.push(bundles(R));if([1,3,6,8,0].includes(f%10))q.push(skills(R));return q};
 const PRICE=n=>Math.round(1000*1.5**n);
-if(typeof module!='undefined')module.exports={T,CH,who,atS,SK,FAM,brks,critOf,famN,setD,setB,LV,MOB,BOSS,STN,BASE,stat,limit,newRun,enter,battle,act,foes,can,cost,dmg,hits,hurtOf,skills,take,bundles,main,addStat,rewardsOf,gain,setRnd,pick,PRICE,pool};
+if(typeof module!='undefined')module.exports={T,CH,who,atS,atkOf,mul,SK,FAM,brks,critOf,famN,setD,setB,LV,MOB,BOSS,STN,BASE,stat,limit,newRun,enter,battle,act,foes,can,cost,dmg,hits,hurtOf,skills,take,bundles,main,addStat,rewardsOf,gain,setRnd,pick,PRICE,pool};
