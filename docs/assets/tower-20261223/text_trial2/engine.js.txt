@@ -8,11 +8,11 @@ const STN={a:'힘',i:'지능',g:'민첩',v:'체력',l:'행운'},BASE={a:1,i:1,g:
 const MAG=['lance','ice','spark','arrow'],PHY=['slash','smash','weak'];
 const CH={
 lena:{n:'레나',b:{a:1,i:4,g:2,v:2,l:1},st:MAG,tn:'강한 마법',t:()=>`마법 스킬 피해 +${pct(T.TR.lena)}%`},
-star:{n:'Starline',b:{a:1,i:4,g:1,v:3,l:1},st:MAG,tn:'한꺼번에',t:()=>`여럿을 치는 스킬 피해 +${pct(T.TR.star)}%`},
+star:{n:'Starline',b:{a:1,i:4,g:1,v:3,l:1},st:MAG,tn:'한꺼번에',t:()=>`[범위] 스킬 피해 +${pct(T.TR.star)}%, 물리든 마법이든`},
 aria:{n:'아리아',off:1,b:{a:1,i:3,g:2,v:2,l:2},st:MAG,tn:'보호막',t:()=>`때리면 HP의 ${pct(T.TR.aria)}%만큼 보호막(쌓이지 않고 새로 참)`},
 darae:{n:'다래',off:1,b:{a:1,i:3,g:2,v:3,l:1},st:MAG,tn:'졸음',t:()=>`적이 모두 잠든 채 시작(한 차례). 때리면 깨지만 그 공격은 ${T.TR.darae}배. 보스는 졸기만 해서 두 차례 동안 공격이 3분의 1`},
 ian:{n:'이안',b:{a:4,i:1,g:2,v:2,l:1},st:PHY,tn:'간파',t:()=>`적의 다음 행동이 늘 보임. 강한 공격을 막으면 다음 공격 +${pct(T.TR.ian)}% (남들은 +50%)`},
-ciel:{n:'시엘',b:{a:4,i:1,g:2,v:2,l:1},st:PHY,tn:'연속',t:()=>`같은 적을 이어서 칠 때마다 피해 +${pct(T.TR.ciel)}% (세 번까지). 다른 적을 치면 처음부터`},
+ciel:{n:'시엘',b:{a:4,i:1,g:2,v:2,l:1},st:PHY,tn:'연속',t:()=>`같은 적을 이어서 칠 때마다 피해 +${pct(T.TR.ciel)}% (세 번까지). 다른 적을 치거나 [범위] 스킬을 쓰면 처음부터`},
 berta:{n:'베르타',off:1,b:{a:4,i:1,g:1,v:3,l:1},st:['slash','smash','lance','weak'],tn:'번갈아',t:()=>`물리 다음에 마법, 마법 다음에 물리 스킬을 쓰면 피해 +${pct(T.TR.berta)}% (층의 첫 스킬도)`},
 bjorn:{n:'비요른',b:{a:3,i:1,g:1,v:4,l:1},st:PHY,tn:'분노',t:()=>`맞을 때마다 분노 1(최대 4). 분노 하나마다 피해 +${pct(T.TR.bjorn)}%, 받는 피해 -${pct(T.TR.bjornD)}%. 층마다 새로`}};
 const who=R=>CH[R.c]?R.c:'lena',atS=R=>{const s=stat(R);return s.a>s.i?'a':'i'};
@@ -22,7 +22,7 @@ const LV=['','1레벨','2레벨','3레벨','3레벨(금)','★'],LM=[0,1,1.2,1.4
 const pct=x=>Math.round(x*100);
 const FAM={fire:{set:n=>`화염 치명타 +${pct(n*T.SET.fire)}%, 치명타 피해 2.5배`,n:'화염',w:'하나를 세게',t:'치명타가 나면 다음 화염 공격은 기력 0',r:'치명타가 나면 다음 화염 공격은 기력 없이 씀. 불꽃 비 같은 범위 공격에 맞은 적은 화상에 걸려, 3차례 동안 화염 치명타 확률 +30%'},ice:{set:n=>`얼음 공격이 바로 결빙시킬 확률 ${pct(n*T.SET.ice)}%, 결빙된 적이 받는 피해 +${pct(n*T.SET.ice)}%`,n:'얼음',w:'약하지만 안전하게',t:'맞으면 동상, 또 맞으면 결빙',r:'얼음에 맞은 적은 동상에 걸려 공격이 30% 약해짐. 동상인 적이 얼음을 또 맞으면 결빙되어 두 차례 못 움직임(보스는 세 차례 동안 공격이 70% 약해짐). 얼음 깨기나 타격 스킬로 치면 얼음이 깨지며 크게 아프고 주변도 다침. 깨면 다시 움직임'},
  bolt:{set:n=>`번개 피해 +${pct(n*T.SET.bolt)}%`,n:'번개',w:'여럿을 한꺼번에',t:'맞은 적은 감전. 감전된 적이 번개를 또 맞으면 추가 피해',r:'번개에 맞은 적은 감전됨(최대 3). 감전된 적이 번개를 또 맞으면 감전 하나마다 0.3배 피해를 더 받음'},
- cut:{set:n=>n>3?'베기 피해 +50%, 기력 1칸 덜':'베기 피해 +50%',n:'베기',t:'출혈을 쌓아 차례마다 피해',r:'깊은 상처와 숫돌이 출혈을 냄. 출혈은 하나마다 차례마다 0.2배 피해(최대 5), 싸움이 끝날 때까지 이어짐. 상처 베기와 상처 후비기는 출혈 중인 적에게 더 아픔'},blow:{set:n=>n>3?'타격 피해 +50%, 기력 1칸 덜':'타격 피해 +50%',n:'타격',t:'방어한 다음 차례에 기력 2칸 덜 듦. 얼음을 깸',r:'방패 치기와 밀어붙이기는 적을 약화시킴. 약화된 적은 다음 타격을 50% 더 아프게 맞음. 방어한 바로 다음 차례에는 기력이 2칸 덜 듦'}};
+ cut:{set:n=>n>3?'베기 피해 +50%, 기력 1칸 덜':'베기 피해 +50%',n:'베기',t:'깊은 상처로 출혈을 내고, 출혈 중인 적을 더 아프게',r:'깊은 상처와 숫돌이 출혈을 냄. 출혈은 하나마다 차례마다 0.2배 피해(최대 5), 싸움이 끝날 때까지 이어짐. 상처 베기와 상처 후비기는 출혈 중인 적에게 더 아픔'},blow:{set:n=>n>3?'타격 피해 +50%, 기력 1칸 덜':'타격 피해 +50%',n:'타격',t:'약화시키고 세게. 방어한 다음 차례에는 기력 2칸 덜 듦',r:'방패 치기와 밀어붙이기는 적을 약화시킴. 약화된 적은 다음 타격을 50% 더 아프게 맞음. 방어한 바로 다음 차례에는 기력이 2칸 덜 듦'}};
 // s 물리p/마법m, k 공격은 s와 같고 도움은 s, f 갈래, c 기력, m 배율, t 대상, cr 치명타 확률 더함, fr 동상, bu 화상, bl 출혈, 대신(벌): hpc HP 잃음 ng 다음 차례 방어 못 함 ex 이번 차례 더 아픔 ne 다음 차례 기력 안 참
 const SK={
 // 마법
@@ -124,6 +124,7 @@ function can(R,k,g){const B=R.B;if(k=='guard')return B.ng==1?'이번 차례에�
 const atkOf=(R,k)=>{const s=stat(R),q=SK[k];return!q?Math.max(s.M,s.P):q.s=='m'?s.M:s.P};
 const famN=(R,f)=>R.sk.filter(x=>SK[x.k].f==f).length;
 const critOf=(R,k,m)=>R.B.fn>0?1:Math.min(T.CMAX,stat(R).cr+(SK[k]?.cr||0)+(R.B.hot?R.B.hv:0)+(SK[k]?.f=='fire'?setB(R,'fire')+(m?.bu?T.BURN:0):0));
+// 구분: 공격 스킬은 [단일] 아니면 [범위](여럿·무작위·튕김·주변까지)
 const multi=q=>!!q&&(q.t!='one'||!!q.side)&&!!q.m;
 const trait=(R,q,m)=>{const B=R.B,c=who(R),X=T.TR;return c=='lena'?(q?.s=='m'?X.lena:0):c=='star'?(multi(q)?X.star:0):c=='ciel'?(B.ct===m.id&&!multi(q)?X.ciel*B.cc:0):c=='berta'?(q?.m&&B.ls&&B.ls!=q.s?X.berta:0):c=='bjorn'?X.bjorn*(B.rg||0):0};
 function dmg(R,k,g,m,cr){const B=R.B,q=SK[k],mag=q?.s=='m';const bon=B.bonus+(m.vt?T.VUL:0)+(mag&&B.cn?B.chant:0)+trait(R,q,m);
@@ -180,4 +181,4 @@ const main=b=>Object.keys(b).reduce((x,y)=>b[y]>b[x]?y:x);
 function addStat(R,b){const o=stat(R).HP;for(const k in b)R.st[k]=(R.st[k]||0)+b[k];R.hp+=stat(R).HP-o}
 const rewardsOf=(R,f)=>{const q=[];if(f%5==0)q.push(bundles(R));if([1,3,6,8,0].includes(f%10))q.push(skills(R));return q};
 const PRICE=n=>Math.round(1000*1.5**n);
-if(typeof module!='undefined')module.exports={T,CH,who,atS,atkOf,mul,SK,FAM,brks,critOf,famN,setD,setB,LV,MOB,BOSS,STN,BASE,stat,limit,newRun,enter,battle,act,foes,can,cost,dmg,hits,hurtOf,skills,take,bundles,main,addStat,rewardsOf,gain,setRnd,pick,PRICE,pool};
+if(typeof module!='undefined')module.exports={T,CH,who,atS,atkOf,mul,multi,SK,FAM,brks,critOf,famN,setD,setB,LV,MOB,BOSS,STN,BASE,stat,limit,newRun,enter,battle,act,foes,can,cost,dmg,hits,hurtOf,skills,take,bundles,main,addStat,rewardsOf,gain,setRnd,pick,PRICE,pool};
