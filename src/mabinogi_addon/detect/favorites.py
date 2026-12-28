@@ -231,9 +231,14 @@ class FavoritesReader:
     # 0.40.0(사용자 실게임·app.log): 종료 직전 깜빡이는 프레임에 다시 맞추면 그 줄이 빠지고, 남은 줄이 멀쩡하면 다시 넣지 않아
     # 그 사이 연장해도 종료 처리됐다. 새로 못 찾은 기억 줄은 이만큼(약 2초) 유지하고, 빈 결과로 전체를 지우지 않는다.
     HOLD_FRAMES = 10
-    # 유지 시간을 넘겨 빠진 줄은 다시 찾으면 넣는다(5프레임마다 다시 맞춤). 이만큼(≈30초) 못 찾으면 포기.
+    # 유지 시간을 넘겨 빠진 줄은 자리를 기억해 두고(_dropped) 그 자리에 아이콘이 다시 보이면 바로 넣는다 — 구분선이 바뀔 때까지.
+    # 줄이 옮겨 갔을 수 있으니 이만큼은 전체도 다시 맞춘다(5프레임마다). 그 뒤엔 게임이 다시 앞에 오거나 기준 버프가 다시 보일 때만
+    # (recheck). 12-28 사용자: 알트탭으로 즐겨찾기 줄이 오래 가려지면 돌아와도 마나 실드가 꺼진 것처럼 보임 — 예전엔 이 프레임 뒤
+    # 빠진 줄을 아예 잊어, 다른 줄이 흔들려 다시 맞출 때까지 안 돌아왔다.
     # 앱이 모르는 버프가 즐겨찾기에 섞여 '기억 줄 < 칸 수'가 늘 참인 경우에는 다시 맞추지 않는다(0.40.0 QA: map_rows 9~13ms 상시 실행).
     GIVE_UP_FRAMES = 150
+    HOME_MARGIN = 0.05  # 원래 자리가 옮겨 간 자리보다 이만큼 더 잘 맞으면 되돌림(제 줄 0.95 이상, 비슷한 줄 0.7~0.81)
+    RECHECK_FRAMES = (0, 10)  # recheck 뒤 전체 다시 맞춤을 할 프레임(돌아온 순간엔 다른 창이 아직 남아 있을 수 있어 한 번 더)
     # 0.42.0(사용자 app.log 0.40.2 21:29~21:31): 같은 자리에서 빠졌다 다시 찾기를 되풀이하는 줄(아이콘이 오래 깜빡임)은
     # 다시 찾을 때 포기 시계가 처음부터라 GIVE_UP_FRAMES가 걸리지 않아, 2분 넘게 '다시 맞춤'이 0.3~0.5초마다 반복됐다
     # (재현: 014744에서 비바체 아이콘 2.4초 주기 깜빡임 2분 → 다시 맞춤 로그 50줄·map_rows 288회).
@@ -257,7 +262,8 @@ class FavoritesReader:
         self._gone = 0
         self._frame = 0
         self._missing: dict[str, int] = {}  # 다시 맞춤에서 못 찾은 기억 줄 → 연속 프레임 수(HOLD_FRAMES까지 유지)
-        self._dropped: dict[str, int] = {}  # 유지 시간을 넘겨 빠진 줄 → 빠진 프레임(다시 찾으면 지움, GIVE_UP_FRAMES 뒤 포기)
+        self._dropped: dict[str, tuple[FavoriteRow, int]] = {}  # 유지 시간을 넘겨 빠진 줄 → (자리, 빠진 프레임). 다시 보이면 지움
+        self._recheck: tuple[int, ...] = ()  # 전체를 다시 맞출 프레임 번호(recheck)
         self._returns: dict[str, tuple[int, int]] = {}  # 빠졌다 같은 자리로 돌아온 줄 → (y, 횟수)
         self._sticky: dict[str, int] = {}  # 깜빡이는 진짜 줄(같은 자리로 STICKY_RETURNS번 돌아옴) → y. 구분선이 바뀌면 비움
         self._logged: dict[str, int] = {}  # 다시 맞춤 로그 결과 → 찍은 프레임(같은 결과 반복 억제)
@@ -273,6 +279,16 @@ class FavoritesReader:
     def lost(self) -> bool:
         """선은 있는데 위에 즐겨찾기 줄이 하나도 안 보임 → 영역을 다시 지정해야 함."""
         return self.separator is not None and self.row_count == 0
+
+    def recheck(self) -> None:
+        """게임이 다시 앞에 왔거나 기준 버프가 다시 보임 — 가려진 동안 줄이 옮겨 갔을 수 있으니 전체를 다시 맞춘다."""
+        self._recheck = tuple(self._frame + 1 + n for n in self.RECHECK_FRAMES)
+
+    def forget(self, bid: str) -> None:
+        """그 버프는 즐겨찾기가 아님(구분선 아래 목록에서 잡힘) — 줄도, 빠진 자리 기억도 지운다."""
+        self.rows.pop(bid, None)
+        self.on.pop(bid, None)
+        self._dropped.pop(bid, None)
 
     def update(self, region: np.ndarray, list_ys: list[int]) -> int | None:
         """list_ys: 이번 프레임 목록에서 찾은 등록 버프 아이콘 y. 선은 그 아래 목록이 있을 때만 받아들인다
@@ -293,12 +309,16 @@ class FavoritesReader:
             self._dropped.clear()  # 구분선이 바뀌면 칸이 새로 맞춰지므로 빠진 줄 기억도 비움
             self._returns.clear()
             self._sticky.clear()
-        self._dropped = {b: f for b, f in self._dropped.items() if self._frame - f < self.GIVE_UP_FRAMES}
-        # 다시 채움: 유지 중인 줄이나 유지 시간을 넘겨 빠진 줄이 있을 때만(앱이 모르는 즐겨찾기 때문에 늘 돌지 않게)
-        refill = self._frame % self.SCAN_EVERY == 0 and (not self.rows or bool(self._missing) or bool(self._dropped))
-        remapped = self.separator != before or self._needs_remap(gray) or refill
+        restored = self._restore(gray)
+        # 다시 채움: 유지 중인 줄이나 유지 시간을 넘겨 빠진 지 얼마 안 된 줄이 있을 때만(앱이 모르는 즐겨찾기 때문에 늘 돌지 않게)
+        refill = self._frame % self.SCAN_EVERY == 0 and (
+            not self.rows or bool(self._missing)
+            or any(self._frame - frame < self.GIVE_UP_FRAMES for _row, frame in self._dropped.values()))
+        recheck = self._frame in self._recheck
+        remapped = self.separator != before or restored or recheck or self._needs_remap(gray) or refill
         if remapped:
-            self._remap(gray, reason="구분선 이동" if before is not None and self.separator != before else "줄 확인")
+            self._remap(gray, reason="구분선 이동" if before is not None and self.separator != before else "줄 확인",
+                        moved=self.separator != before)
         if remapped or self._frame % (self.SCAN_EVERY * 4) == 0:
             self.row_count = count_rows(gray, self.separator, self.rows, self._pitch())
         self.on = {bid: row_is_on(region, row.x, row.y, row.size) and self._row_score(gray, bid, row) >= ON_THRESHOLD
@@ -312,6 +332,38 @@ class FavoritesReader:
         if win.shape[0] < t.shape[0] or win.shape[1] < t.shape[1]:
             return 0.0
         return match_icon(win, t).score
+
+    def _restore(self, gray: np.ndarray) -> bool:
+        """빠진(또는 비슷한 딴 줄로 옮겨 간) 줄의 원래 자리에 그 아이콘이 다시 보이면 되살린다. 보이는 줄 확인(_needs_remap)과 같은 한 자리 비교라 줄이 늘지 않은 것과 비용이 같다.
+        켜짐/꺼짐은 여기서 정하지 않는다 — 되살린 뒤 평소처럼 글자색·점수로 본다(가려진 동안 꺼졌으면 꺼짐)."""
+        back = []
+        for bid, (row, _frame) in self._dropped.items():
+            if row.y >= self.separator or any(o_bid != bid and abs(o.y - row.y) < row.size // 2 for o_bid, o in self.rows.items()):
+                continue
+            score = self._row_score(gray, bid, row)
+            if score < FAV_MATCH_THRESHOLD:
+                continue
+            if bid in self.rows and score <= self._row_score(gray, bid, self.rows[bid]) + self.HOME_MARGIN:
+                continue   # 옮겨 간 자리가 더(비슷하게) 잘 맞음 — 진짜로 순서를 바꾼 것
+            if self._size != 16 and not inner_ok(gray, _gray(self._templates[bid]), row.x, row.y):
+                continue
+            back.append(bid)
+        for bid in back:
+            row, _frame = self._dropped.pop(bid)
+            self.rows[bid] = row
+            self._note_return(bid, row)
+        if back:
+            _log.info("가려졌던 즐겨찾기 줄이 다시 보임: %s", ", ".join(f"{b}@{self.rows[b].y}" for b in back))
+        return bool(back)
+
+    def _note_return(self, bid: str, row: FavoriteRow) -> None:
+        """놓쳤던(유지 중·빠진) 줄이 돌아옴 — 같은 자리면 횟수를 센다. 되풀이하면 깜빡이는 진짜 줄로 붙잡아 둔다."""
+        y, count = self._returns.get(bid, (row.y, 0))
+        count = count + 1 if abs(y - row.y) <= 1 else 1
+        self._returns[bid] = (row.y, count)
+        if count >= self.STICKY_RETURNS and bid not in self._sticky:
+            self._sticky[bid] = row.y
+            _log.info("즐겨찾기 줄 %s@%s가 빠졌다 돌아오기를 반복해 붙잡아 둠(깜빡임)", bid, row.y)
 
     def _track(self, gray: np.ndarray, list_ys: list[int]) -> None:
         state = None
@@ -374,8 +426,21 @@ class FavoritesReader:
                 return True
         return False
 
-    def _remap(self, gray: np.ndarray, *, reason: str) -> None:
+    def _left_home(self, bid: str, row: FavoriteRow, found: dict[str, FavoriteRow]) -> tuple[FavoriteRow, int] | None:
+        """found가 그 버프를 다른 줄에서 찾았고 원래 자리가 비어 있으면 (원래 자리, 떠난 프레임)."""
+        home = self._dropped.get(bid) or ((self.rows[bid], self._frame) if bid in self.rows else None)
+        if home is None or abs(home[0].y - row.y) < row.size // 2:
+            return None
+        if any(other != bid and abs(o.y - home[0].y) < row.size // 2 for other, o in found.items()):
+            return None
+        return home
+
+    def _remap(self, gray: np.ndarray, *, reason: str, moved: bool = False) -> None:
         found = map_rows(gray, self._templates, self._icon_column, self.separator, inner=self._size != 16)
+        # 딴 줄로 옮겨 간 버프는 떠난 자리도 기억한다(_restore) — 제 줄이 가려진 사이 비슷한 다른 줄에 맞은 것일 수 있다.
+        # 12-28(wireweb_2): 기준 버프(544)가 한 번 가려지자 앱이 모르는 꺼진 '야옹의 가호'(568, 0.81)로 옮겨 가 굳어, 다시 보여도
+        # 기준 버프 '안 보임'이 이어졌다. 그 자리에 다른 버프가 왔거나 구분선이 옮겨진 것이면 진짜 이동이라 기억하지 않는다.
+        left = {} if moved else {bid: home for bid, row in found.items() if (home := self._left_home(bid, row, found))}
         rows = dict(found)
         for bid, row in self.rows.items():
             if bid in found:
@@ -393,16 +458,13 @@ class FavoritesReader:
             else:
                 self._missing.pop(bid, None)
                 if not taken and row.y < (self.separator or 0):
-                    self._dropped[bid] = self._frame  # 오래 가려짐 — 아이콘이 돌아오면 다시 채운다
+                    self._dropped[bid] = (row, self._frame)  # 오래 가려짐 — 아이콘이 돌아오면 다시 채운다
         for bid, row in found.items():
             held = self._missing.pop(bid, None) is not None
-            if self._dropped.pop(bid, None) is not None or held:  # 놓쳤던(유지 중·빠진) 줄이 돌아옴 — 같은 자리면 횟수를 센다
-                y, count = self._returns.get(bid, (row.y, 0))
-                count = count + 1 if abs(y - row.y) <= 1 else 1
-                self._returns[bid] = (row.y, count)
-                if count >= self.STICKY_RETURNS and bid not in self._sticky:
-                    self._sticky[bid] = row.y
-                    _log.info("즐겨찾기 줄 %s@%s가 빠졌다 돌아오기를 반복해 붙잡아 둠(깜빡임)", bid, row.y)
+            if bid in left:
+                self._dropped[bid] = left[bid]
+            elif self._dropped.pop(bid, None) is not None or held:
+                self._note_return(bid, row)
         for bid in list(self._sticky):
             if bid in found and found[bid].y != self._sticky[bid]:
                 self._sticky.pop(bid)  # 줄이 다른 자리로 옮겨 감 — 붙잡기 해제

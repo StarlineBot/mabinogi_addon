@@ -130,6 +130,8 @@ class BuffEngine:
         # 선 확인 전 거짓 종료 알림 방지(0.33.0): 마지막 시간 판독이 실패한 버프는 알림을 보류(소비 안 함).
         self._read_ok: dict[str, bool] = {}
 
+        self._was_foreground: bool | None = None
+        self._anchor_away = 0  # 기준 버프가 연속으로 안 보인 틱
         self._anchor_seen = False  # 앵커를 한 번이라도 봤는지(게이팅 안전장치)
         # 시간 템플릿 세트 자동선택: 모니터·스케일링마다 글자 렌더링이 달라 세트가 여럿.
         # 워밍업 동안 세트별 신뢰도를 누적해, 리더가 충분히 앞서면 그 세트로 고정한다.
@@ -259,6 +261,9 @@ class BuffEngine:
             self._use_icon_size(size)
             detections = detect_buffs(region, self._templates, self._icon_column, self._threshold, inner=size != ICON)
         if self.favorites is not None:
+            if foreground and self._was_foreground is False:
+                self.favorites.recheck()   # 알트탭에서 돌아옴
+            self._was_foreground = foreground
             detections = self._split_favorites(region, detections)
         present = {d.buff_id: d for d in detections}
         # 앵커 게이팅: 앵커가 한 번도 안 보였으면(영역에 앵커가 없는 설정 등)
@@ -267,7 +272,11 @@ class BuffEngine:
         # 간주해 상태를 동결(내부 시계로 버팀)하고, 다시 보이면 실제 시간으로 동기화.
         anchor_present = self._anchor is not None and self._anchor in present
         if anchor_present:
-            self._anchor_seen = True
+            if self.favorites is not None and self._anchor_away >= self._ANCHOR_AWAY_TICKS:
+                self.favorites.recheck()   # 상태목록창이 다시 보임(다음 틱에 맞춤)
+            self._anchor_seen, self._anchor_away = True, 0
+        else:
+            self._anchor_away += 1
         frame_valid = (
             self._anchor is None or anchor_present or not self._anchor_seen
         )
@@ -403,6 +412,7 @@ class BuffEngine:
             return None
         return float(match_icon(win, t).score)
 
+    _ANCHOR_AWAY_TICKS = 10  # 기준 버프가 이만큼 안 보이다 돌아오면 즐겨찾기 줄을 다시 맞춤(한두 틱 깜빡임은 무시)
     _ICON_STILL = 0.7  # 그 줄에 아이콘이 그대로 있다고 볼 점수(즐겨찾기 줄 맞춤 기준과 같음)
 
     def _row_taken(self, present: dict, bid: str, y: int) -> bool:
@@ -440,9 +450,8 @@ class BuffEngine:
         # 즐겨찾기 줄 대응은 비슷한 꺼진 아이콘을 잘못 맞춘 것이라 버린다 — 0.33.0 tests/data 80장 점검: 꺼진 '정화의 고동'이
         # 마나 피어스와 0.714로 맞아(줄 기준 0.7) 목록의 진짜 마나 피어스(1.0)가 빠지던 장 40여 개.
         below = {d.buff_id for d in detections if d.y > boundary}
-        for bid in below & set(reader.rows):
-            reader.rows.pop(bid)
-            reader.on.pop(bid, None)
+        for bid in below:
+            reader.forget(bid)
         listed = [d for d in detections if d.y > boundary]
         for bid, row in reader.rows.items():
             if reader.on.get(bid):
