@@ -239,11 +239,10 @@ def test_lazy_frames_memory_like_starline():
         w.close()
 
 
-def test_qa_frame_check_passes():
+@pytest.mark.parametrize("outfit", ["", "lab", "red_dress"])   # 옷마다 따로(셋을 한 번에 하면 막 켜진 컨테이너에서 60초 넘음 — QA 12-28)
+def test_qa_frame_check_passes(outfit):
     from scripts.qa_frame_check import check
-    assert check("레나") == []
-    assert check("레나", "lab") == []
-    assert check("레나", "red_dress") == []   # 걸터앉아 구두 흔들다 내려오기 — 윗몸 그대로면 발 띠 차이는 튐 아님(upper_steady)
+    assert check("레나", outfit) == []   # 빨간 원피스: 걸터앉아 구두 흔들다 내려오기 — 윗몸 그대로면 발 띠 차이는 튐 아님(upper_steady)
 
 
 def test_red_dress_sit_starts_with_body_on_crouch_end():

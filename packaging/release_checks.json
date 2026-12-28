@@ -1611,6 +1611,13 @@
         "tests/test_mona_video.py"
       ],
       "reason": "모나 영상판 빌드 결과(장·이음·발 줄·입 합성·치마 메움)"
+    },
+    "src/mabinogi_addon/ui/distribution_tab.py": {
+      "tests": [
+        "tests/test_calculator_result_state.py",
+        "tests/test_interaction_consistency.py"
+      ],
+      "reason": "분배 계산기 ⭐ 카드를 누르면 1인당 금액 복사(사용자 12-28)"
     }
   }
 }

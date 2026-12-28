@@ -1,6 +1,9 @@
 """No network on input edits; results retain their exact request/input identity."""
 
-from PySide6.QtWidgets import QApplication
+import pytest
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QFrame, QLabel
 
 from mabinogi_addon.market.fee import calc_distribution
 from mabinogi_addon.ui.distribution_tab import DistributionTab
@@ -54,6 +57,102 @@ def test_distribution_edits_and_out_of_order_results(monkeypatch):
         assert tab._result_input is None
     finally:
         tab.close()
+
+
+@pytest.fixture
+def shown():
+    """계산 결과까지 채운 탭 — calc(판매가 만, 인원)로 다시 계산(네트워크 없음)."""
+    app = QApplication.instance() or QApplication([])
+    app.clipboard().setText("원래 것")
+    tab = DistributionTab()
+    tab.resize(560, 520)
+
+    def calc(man, count=4, prices=None):
+        tab.price_spin.setValue(man)
+        tab.count_spin.setValue(count)
+        sale, count, membership = tab._inputs()
+        result = calc_distribution(sale, count, membership, prices or {})
+        tab._request_id += 1
+        tab._show((tab._request_id, result, sale, count, membership, ""))
+        tab.show()
+        app.processEvents()
+        return result["best"]
+
+    def cards():
+        return [w for i in range(tab.grid.count()) if (w := tab.grid.itemAt(i).widget()).objectName() == "card"]
+
+    def best_card():
+        return next(c for c in cards() if c.findChildren(QLabel)[0].text().startswith("⭐"))
+
+    yield tab, calc, cards, best_card, app.clipboard()
+    tab.close()
+
+
+def coupons(cheap):
+    """쿠폰 시세 — cheap이면 50% 쿠폰이 가장 이득."""
+    from mabinogi_addon.market import fee
+    return {c["name"]: (1000 if cheap and c["pct"] == .5 else 500_000_000) for c in fee.COUPONS if c["name"]}
+
+
+@pytest.mark.parametrize("man, cheap", [(10_000, True), (1_000, False)])   # 쿠폰이 ⭐ · '쿠폰 없음'이 ⭐
+def test_best_card_copies_plain_number(shown, man, cheap):
+    tab, calc, _cards, best_card, clipboard = shown
+    best = calc(man, 4, coupons(cheap))
+    assert (best["name"] is not None) == cheap
+    card = best_card()
+    assert card.cursor().shape() == Qt.CursorShape.PointingHandCursor and card.toolTip() == "누르면 1인당 금액을 복사해요"
+    want = str(best["per_person"])
+    assert want.isdigit()
+    spots = [QPoint(3, 3), QPoint(card.width() - 3, card.height() - 3), *(x.geometry().center() for x in card.findChildren(QLabel))]
+    for spot in spots:   # 가장자리도 글자 위도 — 실제 마우스처럼 그 자리에 있는 위젯에 보냄
+        clipboard.setText("원래 것")
+        target = card.childAt(spot) or card
+        QTest.mouseClick(target, Qt.MouseButton.LeftButton, pos=target.mapFrom(card, spot))
+        assert clipboard.text() == want, spot
+    assert tab.result_status.text() == f"1인당 {best['per_person']:,} 복사했어요"
+    clipboard.setText("원래 것")
+    QTest.mouseClick(card, Qt.MouseButton.RightButton)
+    QTest.mousePress(card, Qt.MouseButton.LeftButton)
+    QTest.mouseRelease(card, Qt.MouseButton.LeftButton, pos=QPoint(card.width() + 40, 5))   # 밖에서 떼면 취소
+    assert clipboard.text() == "원래 것"
+
+
+def test_other_cards_are_not_clickable(shown):
+    tab, calc, cards, best_card, clipboard = shown
+    prices = coupons(True)
+    prices[next(iter(prices))] = None   # 매물 없는 쿠폰 표시는 그대로
+    calc(10_000, 4, prices)
+    others = [c for c in cards() if c is not best_card()]
+    assert len(others) == len(cards()) - 1 and any("쿠폰 가격 조회 안됨" in x.text() for c in others for x in c.findChildren(QLabel))
+    for card in others:
+        assert type(card) is QFrame and card.cursor().shape() == Qt.CursorShape.ArrowCursor and not card.toolTip()
+        QTest.mouseClick(card, Qt.MouseButton.LeftButton)
+    assert clipboard.text() == "원래 것" and tab.result_status.text() == "계산 완료"
+
+
+def test_copy_after_edit_says_it_is_the_old_result(shown):
+    tab, calc, _cards, best_card, clipboard = shown
+    old = calc(10_000, 4)["per_person"]
+    tab.count_spin.setValue(5)
+    QTest.mouseClick(best_card(), Qt.MouseButton.LeftButton)
+    assert clipboard.text() == str(old)
+    assert tab.result_status.text() == f"이전 계산 결과 {old:,}을 복사했어요 · 입력 변경됨"
+    tab.count_spin.setValue(6)
+    assert tab.result_status.text() == "입력 변경됨 · 아래는 이전 계산 결과"
+    new = calc(10_000, 6)["per_person"]
+    QTest.mouseClick(best_card(), Qt.MouseButton.LeftButton)
+    assert new != old and clipboard.text() == str(new)
+    tab._copy(24_015_002)
+    tab.count_spin.setValue(7)
+    tab._copy(24_015_002)
+    assert tab.result_status.text() == "이전 계산 결과 24,015,002를 복사했어요 · 입력 변경됨"
+
+
+def test_zero_per_person_is_not_clickable(shown):
+    tab, _calc, _cards, _best, _clipboard = shown
+    row = {"label": "쿠폰 없음", "available": True, "per_person": 0, "fee_after": 0, "pct": 0, "coupon_price": 0}
+    card = tab._card(row, row, str)
+    assert type(card) is QFrame and card.cursor().shape() == Qt.CursorShape.ArrowCursor
 
 
 def test_exchange_failure_is_not_left_as_loading():

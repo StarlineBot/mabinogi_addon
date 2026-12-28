@@ -2,7 +2,8 @@
 
 판매가(만 단위)·분배 인원·수수료율(멤버십 4% / 기본 5%)을 넣으면, 경매장에서 수수료
 할인 쿠폰 현재가를 조회해 쿠폰별 1인당 분배금을 2열 카드로 보여준다. 가장 이득인
-쿠폰 카드는 ⭐+볼드로 강조(별도 추천 줄 없음). 조회는 백그라운드(UI 안 멈춤),
+쿠폰 카드는 ⭐+볼드로 강조(별도 추천 줄 없음)하고, 누르면 1인당 금액을 숫자만 복사한다
+(게임에서 돈을 뽑을 때 그대로 입력하려고). 조회는 백그라운드(UI 안 멈춤),
 키 없으면 '쿠폰 없음' 기준만 계산.
 """
 
@@ -10,7 +11,8 @@ from __future__ import annotations
 
 import threading
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (
     QButtonGroup,
     QFrame,
@@ -31,6 +33,23 @@ from .widgets import NEXON_CREDIT, FeatureHeader, SuffixSpinBox, credit_label, h
 
 def _gray():
     return f"color:{color('muted')}; font-size:12px;"
+
+
+class _CopyCard(QFrame):
+    """누를 수 있는 카드(⭐) — 안의 글자는 마우스를 받지 않아 카드 어디를 눌러도 됨."""
+    clicked = Signal()
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setToolTip("누르면 1인당 금액을 복사해요")
+
+    def mousePressEvent(self, event) -> None:  # noqa: N802
+        event.setAccepted(event.button() == Qt.MouseButton.LeftButton)   # 받아야 떼는 때도 이 카드로 옴
+
+    def mouseReleaseEvent(self, event) -> None:  # noqa: N802
+        if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.position().toPoint()):
+            self.clicked.emit()
 
 
 class DistributionTab(QWidget):
@@ -179,7 +198,11 @@ class DistributionTab(QWidget):
 
     def _card(self, row: dict, best: dict | None, kg) -> QFrame:
         is_best = best is not None and row["label"] == best["label"]
-        f = QFrame()
+        if is_best and row["per_person"] > 0:
+            f = _CopyCard()
+            f.clicked.connect(lambda amount=row["per_person"]: self._copy(amount))
+        else:
+            f = QFrame()
         f.setObjectName("card")
         border = color('accent') if is_best else "#3a3d44"
         f.setStyleSheet(f"#card {{ border:1px solid {border}; border-radius:8px; }}")
@@ -211,6 +234,15 @@ class DistributionTab(QWidget):
         fl.setStyleSheet(_gray())
         cv.addWidget(fl)
         return f
+
+    def _copy(self, amount: int) -> None:
+        """1인당 금액을 숫자만(쉼표·단위 없이) 클립보드에 — 게임에 넣는 것은 사용자가 직접."""
+        QGuiApplication.clipboard().setText(str(amount))
+        if self._inputs() == self._result_input:
+            self.result_status.setText(f"1인당 {amount:,} 복사했어요")
+        else:
+            particle = "를" if amount % 10 in (2, 4, 5, 9) else "을"   # 이·사·오·구만 받침 없음
+            self.result_status.setText(f"이전 계산 결과 {amount:,}{particle} 복사했어요 · 입력 변경됨")
 
     def _show(self, payload) -> None:
         request_id, result, sale, headcount, membership, note = payload
