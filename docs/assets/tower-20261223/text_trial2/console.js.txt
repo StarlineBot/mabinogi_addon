@@ -49,7 +49,7 @@ async function fight(kind){top_(ROOM[kind]);NM={};battle(R,kind);const B=R.B;nam
   const o=[{t:`공격 — 기력 +2${one?show('hit',0,0):''}`,s:'공격',v:'hit'},{t:'방어 — 받는 피해 85% 막음. 강한 공격을 막으면 다음 공격 +50%',s:'방어',v:'guard',off:can(R,'guard')},...R.sk.map(s=>{const q=SK[s.k];return{t:`${q.n} [${LV[s.g]}] ${costT(s.k)} — ${desc(s.k,s.g)}${q.m&&(q.t!='one'||one)?show(s.k,s.g,0)+(q.t=='rand'?` 가운데 ${['','','','세','네'][q.n4]} 번`:''):''}`,s:q.n,v:s.k,off:can(R,s.k,s.g)}}),{t:'그만하기',v:'quit',zero:1}];
   const k=await ask(o);if(k=='quit'){if(await sure())return'quit';continue}
   let i=0;const q=SK[k]||{t:'one'},g=R.sk.find(x=>x.k==k)?.g||0;if(k!='guard'&&q.t=='one'&&!one){say('누구에게?');
-   i=await ask([...B.e.map((m,j)=>({t:`${NM[m.id]} (HP ${m.hp}) → ${rng(k,g,j)}${q.f=='bolt'&&m.sh?` + 감전 ${Math.round(shockOf(m))}`:''}`,s:NM[m.id],v:j})),{t:'뒤로',v:-1,zero:1}]);if(i<0)continue}
+   i=await ask([...B.e.map((m,j)=>({t:`${NM[m.id]} (HP ${m.hp}) → ${rng(k,g,j)}${q.two?' 두 번':''}${q.f=='bolt'&&m.sh?` + 감전 ${Math.round(shockOf(m))}`:''}`,s:NM[m.id],v:j})),{t:'뒤로',v:-1,zero:1}]);if(i<0)continue}
   say(k=='guard'?'레나는 방어 자세를 잡았어요.':`레나의 ${SK[k]?.n||'공격'}!`,'hi');tell(act(R,k,i));if(k=='chant')say('  마법의 힘이 모였어요','ok');if(k=='focus')say('  정신을 모았어요','ok');if(k=='ward')say('  방벽을 둘렀어요','ok');if(k=='thorn')say('  되갚을 준비를 했어요','ok');if(k=='heart')say('  마음에 불이 붙었어요','ok');if(k=='frost')say('  서리를 둘렀어요','ok');if(k=='whet')say('  날을 세웠어요','ok');if(B.over==1)break;if(B.free)continue;tell(foes(R));if(B.over==2)return'lost'}
  const p=gain(R.f);cleared(p);say(`${R.f}층을 지났어요. 점수 +${p}`,'hi');R.B=null;
  if(kind=='strong'){if(R.bj){R.bj=0;addStat(R,{v:2});say('비요른이 고개를 끄덕여요. “쓸 만하군.” 체력이 2 올랐어요.','ok')}if(R.reward){R.q.push(skills(R,2));R.reward=0}}}
