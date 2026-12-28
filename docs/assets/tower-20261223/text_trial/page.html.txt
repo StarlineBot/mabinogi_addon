@@ -1,0 +1,15 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>탑 오르기 글자 시험판</title>
+<meta name="claude:search" content="차례로 싸우며 한 층씩 오르는 로그라이트 게임의 글자 시험판. 그림 없이 콘솔 창처럼 글자만 나오고, 번호를 눌러 공격과 방어, 스킬, 보상을 고른다. 어두운 바탕의 고정폭 글자 화면. text-only turn-based roguelite, terminal game, text adventure.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:#17181c;color:#d6d8dc;font:16px/1.55 "Nanum Gothic Coding",D2Coding,Consolas,monospace}
+#log{height:100%;overflow-y:auto;padding:16px max(16px,calc(50vw - 440px)) 28px;white-space:pre-wrap;overflow-wrap:anywhere}
+.hd{color:#8fc7ff;font-weight:700;overflow:hidden;white-space:nowrap}.hi{color:#fff;font-weight:700}.dim,i{color:#9a9ea8;font-style:normal}.ok{color:#8fd6a0}.hu{color:#f0b08a}.bad{color:#ff8a8a;font-weight:700}.cr{color:#ffe08a;font-weight:700}.dm,.fo,.st{color:#e6e8ec}.me{color:#8fc7ff}
+.st span{display:inline-block}.ask{margin-top:6px}button{display:grid;grid-template-columns:auto 1fr;gap:8px;width:100%;min-height:44px;align-items:center;padding:6px 8px;margin:0 -8px;border:0;background:none;color:inherit;font:inherit;text-align:left;white-space:normal;cursor:pointer}
+button b{color:#8fc7ff}button:hover:enabled{background:#262932}button:focus-visible{outline:2px solid #8fc7ff;outline-offset:-2px}button:disabled{color:#747984;cursor:default}button:disabled b{color:inherit}
+</style></head><body><main id="log" role="log" aria-live="polite" aria-label="게임 기록"></main>
+<script>{
+/*ENGINE*/
+/*UI*/
+}</script></body></html>
