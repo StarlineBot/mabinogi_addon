@@ -152,39 +152,85 @@ def fallback_assets():
             if (image := imread(DEFAULT_ICON_DIR / (name + '.png'))) is not None}
 
 
+_OTHER_SIZES = (20, 24, 18, 22, 14)  # 100%(16px)에서 못 찾을 때만 — 절반 크기에서 거르므로 사이 크기도 걸린다
+
+
 def locate_icon_column(frame, templates=None, diagnostics=None):
-    """Without membership: require three distinct list icons in one 24px-spaced column.
+    """Without membership: require three distinct list icons in one evenly spaced column (24px at 100%).
 
     Large shortcut icons and a single matching effect cannot establish a list.
     Multiple plausible columns are rejected instead of choosing a score winner.
+    100%에서 못 찾으면 다른 인터페이스 크기(아이콘 14~25px)로 한 번 더 본다 — 절반 크기 화면에서 열을 고른 뒤 그 열만 원본으로 확인.
     """
     if frame is None or not frame.size:
         return None
     templates = fallback_assets() if templates is None else templates
+    found = _aligned_column(_icon_hits(frame, templates), 16)
+    size = 16
+    if found is None:
+        found, size = _other_size_column(frame, templates)
+        if found is None:
+            return None
+    x, rows = found
+    top = max(0, rows[0] - size * 34)
+    left = max(0, x - size // 4)
+    result = left, top, min(size * 19, frame.shape[1] - left), frame.shape[0] - top
+    if diagnostics is not None:
+        diagnostics.update(rejection=None, fallback='aligned_distinct_buff_icons', column=x, rows=rows, icon_size=size)
+    return result
+
+
+def _icon_hits(frame, templates, accept=.9):
     hits = []
     for name, template in templates.items():
-        if min(frame.shape[:2]) < max(template.shape[:2]):
+        if frame.shape[0] < template.shape[0] or frame.shape[1] < template.shape[1]:
             continue
+        near = template.shape[0] // 2
         scores = cv2.matchTemplate(frame, template, cv2.TM_CCOEFF_NORMED)
         # Bounded peaks; nearby repeated correlation maxima count only once.
         for _ in range(6):
-            _, score, _, (x,y) = cv2.minMaxLoc(scores)
-            if score < .9:
+            _, score, _, (x, y) = cv2.minMaxLoc(scores)
+            if score < accept:
                 break
-            hits.append((name,x,y))
-            scores[max(0,y-8):y+9,max(0,x-8):x+9] = -1
+            hits.append((name, x, y))
+            scores[max(0, y - near):y + near + 1, max(0, x - near):x + near + 1] = -1
+    return hits
+
+
+def _aligned_column(hits, size):
+    """줄 간격(아이콘 × 1.5)에 맞는 서로 다른 아이콘 3개가 있는 열 (x, [y…]). 없거나 여러 열이면 None."""
+    pitch = size * 1.5
+
+    def on_pitch(d):
+        return abs(d - round(d / pitch) * pitch) <= 1
     columns = {}
-    for _,x,y in hits:
-        aligned = [(name,hy) for name,hx,hy in hits if abs(hx-x)<=1 and
-                   min(abs(hy-y)%24,24-abs(hy-y)%24)<=1]
-        if len({name for name,_ in aligned}) >= 3 and len({hy for _,hy in aligned})>=3:
-            columns[x] = sorted({hy for _,hy in aligned})
-    if not columns or max(columns)-min(columns)>2:
+    for _, x, y in hits:
+        aligned = [(name, hy) for name, hx, hy in hits if abs(hx - x) <= 1 and on_pitch(hy - y)]
+        if len({name for name, _ in aligned}) >= 3 and len({hy for _, hy in aligned}) >= 3:
+            columns[x] = sorted({hy for _, hy in aligned})
+    if not columns or max(columns) - min(columns) > 2:
         return None
     x = min(columns)
-    top = max(0,min(columns[x])-16*34)
-    left = max(0,x-4)
-    result = left,top,min(304,frame.shape[1]-left),frame.shape[0]-top
-    if diagnostics is not None:
-        diagnostics.update(rejection=None, fallback='aligned_distinct_buff_icons', column=x, rows=columns[x])
-    return result
+    return x, columns[x]
+
+
+def _other_size_column(frame, templates):
+    def gray(image):  # 거르기는 회색으로(색은 3배 느림) — 확정은 아래에서 원본 색으로
+        return cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+    half = cv2.resize(gray(frame), (frame.shape[1] // 2, frame.shape[0] // 2), interpolation=cv2.INTER_AREA)
+    for guess in _OTHER_SIZES:
+        small = {n: cv2.resize(gray(t), (guess // 2, guess // 2), interpolation=cv2.INTER_AREA) for n, t in templates.items()}
+        columns = {}
+        for name, x, _y in _icon_hits(half, small, .6):
+            columns.setdefault(x, set()).add(name)
+        for x in columns:
+            if len(set().union(*(columns.get(x + d, set()) for d in (-1, 0, 1)))) < 3:
+                continue
+            left = max(0, x * 2 - guess)
+            strip = frame[:, left:x * 2 + guess * 2 + 4]
+            for size in (guess, guess - 1, guess + 1):
+                exact = {n: cv2.resize(t, (size, size), interpolation=cv2.INTER_LINEAR) for n, t in templates.items()}
+                found = _aligned_column(_icon_hits(strip, exact), size)
+                if found is not None:
+                    return (found[0] + left, found[1]), size
+    return None, 16

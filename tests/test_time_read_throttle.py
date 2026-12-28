@@ -86,6 +86,7 @@ def test_flicker_kept_but_termination_released(monkeypatch):
     class _Det:
         def __init__(self, bid, y=0):
             self.buff_id = bid
+            self.score = 1.0
             self.y = y
 
     region = _region()

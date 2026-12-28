@@ -20,6 +20,8 @@ from ..detect.binarize import binarize
 from ..detect.buff_detector import Detection
 from ..detect.favorites import FavoritesReader
 from ..detect.icon_matcher import DEFAULT_THRESHOLD
+from ..detect.list_scale import ICON, ScaleFinder, text_scales
+from ..detect.time_render import RenderReader
 from .buff_state import BuffStateMachine, Event, State
 
 _log = logging.getLogger(__name__)
@@ -34,37 +36,37 @@ def _fmt(value) -> str:
     return "없음" if value is None else f"{value:.1f}"
 
 
-def _timelike_cluster(part: np.ndarray) -> bool:
+def _timelike_cluster(part: np.ndarray, scale: float = 1.0) -> bool:
     rows = np.flatnonzero(part.any(axis=1))
-    if rows.size == 0 or not 7 <= rows[-1] - rows[0] + 1 <= 14:
+    if rows.size == 0 or not 7 * scale <= rows[-1] - rows[0] + 1 <= 14 * scale:
         return False
     cols = np.concatenate(([False], part.any(axis=0), [False])).astype(np.int8)
     edges = np.flatnonzero(np.diff(cols))
     widths = edges[1::2] - edges[::2]
-    if widths.size < 3 or widths.max() > 12:
+    if widths.size < 3 or widths.max() > 12 * scale:
         return False
     return part[rows[0]:rows[-1] + 1].mean() <= 0.5
 
 
-def looks_like_time_text(binary: np.ndarray, edge: int = 45, gap: int = 10) -> bool:
+def looks_like_time_text(binary: np.ndarray, edge: int = 45, gap: int = 10, scale: float = 1.0) -> bool:
     """이진 시간 칸에 시간 글자 줄처럼 생긴 덩어리가 오른쪽 끝(edge px 안)에 있나(글꼴과 무관한 모양 판정)."""
     import cv2
 
     n, labels, stats, _ = cv2.connectedComponentsWithStats((binary > 0).astype(np.uint8), connectivity=8)
     keep = np.zeros(n, bool)
-    keep[1:] = (stats[1:, cv2.CC_STAT_HEIGHT] <= 13) & (stats[1:, cv2.CC_STAT_WIDTH] <= 14)  # 글자보다 큰 밝은 덩어리 제외
+    keep[1:] = (stats[1:, cv2.CC_STAT_HEIGHT] <= 13 * scale) & (stats[1:, cv2.CC_STAT_WIDTH] <= 14 * scale)  # 글자보다 큰 밝은 덩어리 제외
     mask = keep[labels]
     ink = np.flatnonzero(mask.any(axis=0))
     if ink.size < 6:
         return False
     clusters, start, prev = [], ink[0], ink[0]
     for c in ink[1:]:
-        if c - prev > gap:
+        if c - prev > gap * scale:
             clusters.append((start, prev))
             start = c
         prev = c
     clusters.append((start, prev))
-    return any(end >= binary.shape[1] - edge and _timelike_cluster(mask[:, a:end + 1]) for a, end in clusters)
+    return any(end >= binary.shape[1] - edge * scale and _timelike_cluster(mask[:, a:end + 1], scale) for a, end in clusters)
 
 
 @dataclass
@@ -116,6 +118,12 @@ class BuffEngine:
         self._row_pad_top = row_pad_top
         self._row_height = row_height
         self._threshold = threshold
+        # 게임 인터페이스 크기(12-28): 기본 100%(아이콘 16px). 이 크기로 아이콘이 안 보일 때만 다른 크기를 재고(ScaleFinder),
+        # 바뀌면 _use_icon_size가 아이콘·줄·시간 자리와 시간 판독기를 그 크기로 맞춘다. 100%면 예전과 같은 길.
+        self._base = (templates, tuple(icon_column), time_x0, row_pad_top, row_height, favorites_separator)
+        self._scale_finder = ScaleFinder(templates, tuple(icon_column))
+        self.icon_size = ICON
+        self._render_times: RenderReader | None = None
         # 즐겨찾기 칸 읽기(기획서 3.1.1): 구분선 위 = 즐겨찾기(켜짐/꺼짐), 아래 = 기존 목록. 0.33.0부터 앱은 항상 켠다(전체 공개) —
         # 구분선이 없으면 전체를 목록으로 읽어 예전과 같다. favorites_separator: 지난 실행에서 저장한 구분선 y.
         self.favorites = FavoritesReader(templates, icon_column, favorites_separator) if favorites else None
@@ -160,6 +168,31 @@ class BuffEngine:
         self._onsets: dict[str, float] = {}
         self._onset_streak: dict[str, tuple[int, float]] = {}  # 연속 검출 수, 첫 검출 시각
         self._onset_prev_tick: float | None = None
+
+    @property
+    def scale(self) -> float:
+        """읽고 있는 게임 인터페이스 크기(1.0 = 100%)."""
+        return self.icon_size / ICON
+
+    @property
+    def size_unreadable(self) -> bool:
+        """지원하는 크기를 모두 재 봐도 등록 아이콘이 하나도 없었나(상태 줄 안내용)."""
+        return self._scale_finder.failed_sweeps >= 2
+
+    def _use_icon_size(self, size: int) -> None:
+        """게임 인터페이스 크기가 다름 — 아이콘·줄 간격·시간 자리·글자 크기를 모두 그 크기로(버프 상태·시계는 그대로)."""
+        _templates, _column, time_x0, pad, height, separator = self._base
+        k = size / ICON
+        _log.info("버프 목록 크기 %d%% → %d%% (아이콘 %dpx)", round(self.scale * 100), round(k * 100), size)
+        self.icon_size = size
+        self._templates = self._scale_finder.templates(size)
+        self._icon_column = self._scale_finder.column(size)
+        self._time_x0, self._row_pad_top, self._row_height = round(time_x0 * k), round(pad * k), round(height * k)
+        self._render_times = None if size == ICON else RenderReader(text_scales(size))
+        if self.favorites is not None:
+            self.favorites = FavoritesReader(self._templates, self._icon_column, separator, size)
+        self._present_prev, self._last_y, self._last_read_at = set(), {}, {}  # 예전 크기의 줄 자리
+        self._unread_streak, self.time_unreadable = 0, False
 
     def tracks(self, bid: str) -> bool:
         return bid in self._templates
@@ -219,8 +252,12 @@ class BuffEngine:
         # 제한한다(비포커스 중의 거짓/추정 알림 방지). 복귀하면 아직 임박인 버프는 그때 운다.
         held = {bid: self._last_y[bid] for bid in self._present_prev if bid in self._last_y}
         detections = detect_buffs(
-            region, self._templates, self._icon_column, self._threshold, held=held
+            region, self._templates, self._icon_column, self._threshold, held=held, inner=self.icon_size != ICON
         )
+        size = self._scale_finder.update(region, self.icon_size, detections)
+        if size != self.icon_size:
+            self._use_icon_size(size)
+            detections = detect_buffs(region, self._templates, self._icon_column, self._threshold, inner=size != ICON)
         if self.favorites is not None:
             detections = self._split_favorites(region, detections)
         present = {d.buff_id: d for d in detections}
@@ -373,7 +410,7 @@ class BuffEngine:
         dark_erg↔flame_of_resurrection 0.737, penet↔melee_attack 0.91~1.0이 '같은 아이콘 그대로'로 보여 끝난 버프가 올라온 줄의
         시간을 받아 유령으로 남았다)."""
         template = self._templates.get(bid)
-        half = (template.shape[0] if template is not None else 16) // 2
+        half = (template.shape[0] if template is not None else self.icon_size) // 2
         return any(other != bid and abs(det.y - y) < half for other, det in present.items())
 
     def _icon_still_at(self, region: np.ndarray, bid: str, y: int) -> bool:
@@ -446,13 +483,15 @@ class BuffEngine:
         strip = region[top : icon_y + self._row_height, self._time_x0 :]
         if strip.size == 0:
             return False
-        return looks_like_time_text(binarize(strip))
+        return looks_like_time_text(binarize(strip), scale=self.scale)
 
     def _read_row_time_raw(self, region: np.ndarray, icon_y: int) -> float | None:
         top = max(0, icon_y - self._row_pad_top)
         strip = region[top : icon_y + self._row_height, self._time_x0 :]
         if strip.size == 0:
             return None
+        if self._render_times is not None:  # 100%가 아닌 인터페이스 크기
+            return self._render_times.read(strip)
         if self._time_set is not None:  # 이미 고정됨 → 그 세트만(빠름)
             value = read_time(strip, set_name=self._time_set)
             if value is not None or len(set_names()) <= 1:

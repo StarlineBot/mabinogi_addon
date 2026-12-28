@@ -133,7 +133,7 @@ def _parse(labels: list[str]) -> int | None:
 _CLUSTER_GAP = 14
 
 
-def _time_entries(kept: list) -> list:
+def _time_entries(kept: list, gap: int = _CLUSTER_GAP) -> list:
     """글자들을 x간격으로 덩어리로 묶고, '단위(분/초/시간/일)를 포함한 덩어리'만 남긴다.
 
     시간은 오른쪽 정렬이라 숫자+단위가 한 덩어리로 뭉쳐 있다. 반면 버프 이름이 길어
@@ -145,13 +145,13 @@ def _time_entries(kept: list) -> list:
         return []
     clusters: list[list] = [[kept[0]]]
     for prev, cur in itertools.pairwise(kept):
-        if cur[0] - (prev[0] + prev[3]) > _CLUSTER_GAP:
+        if cur[0] - (prev[0] + prev[3]) > gap:
             clusters.append([cur])
         else:
             clusters[-1].append(cur)
     out: list = []
     for c in clusters:
-        if any(lab in _UNIT_SECONDS for _x, _s, lab, _w in c):
+        if any(e[2] in _UNIT_SECONDS for e in c):
             out.extend(c)
     return out
 
@@ -191,15 +191,15 @@ _LEFT_REACH = _CLUSTER_GAP
 _RIGHT_REACH = 8
 
 
-def _unexplained_ink(strip: np.ndarray, ents: list) -> bool:
+def _unexplained_ink(strip: np.ndarray, ents: list, scale: float = 1.0) -> bool:
     """시간 덩어리 안(과 바로 왼쪽)에 어느 글자 템플릿도 설명하지 못한 잉크 열이 있으면 True.
 
     세트에 없는 숫자(예: '18분'의 8)를 건너뛰면 '1분'처럼 틀린 값이 나오므로, 그런 줄은 읽지 못한 것으로 둔다.
     맞은 글자들의 세로 범위만 본다(위아래 구분선·이름 획 아래 잡티 제외).
     """
-    x0 = max(0, ents[0][0] - _LEFT_REACH)
+    x0 = max(0, ents[0][0] - round(_LEFT_REACH * scale))
     end = max(x + w for x, _s, _l, w in ents)
-    x1 = min(strip.shape[1], end + _RIGHT_REACH)  # 마지막 단위 뒤에 붙은 못 읽은 글자('4분 49초'의 49초)
+    x1 = min(strip.shape[1], end + round(_RIGHT_REACH * scale))  # 마지막 단위 뒤에 붙은 못 읽은 글자('4분 49초'의 49초)
     covered = np.zeros(x1 - x0, bool)
     for x, _s, _l, w in ents:
         covered[x - x0:x + w - x0] = True

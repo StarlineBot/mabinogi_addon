@@ -23,6 +23,7 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
+from .buff_detector import inner_ok
 from .icon_matcher import match_icon
 
 _log = logging.getLogger("mabinogi_addon.favorites")
@@ -147,7 +148,7 @@ def row_is_on(region: np.ndarray, x: int, y: int, size: int) -> bool:
     """아이콘(x,y,크기) 오른쪽 이름 글자가 흰색이면 켜짐."""
     if region.ndim != 3:
         return False
-    text = region[max(0, y):y + size, x + size + 2:x + size + 2 + _TEXT_WIDTH]
+    text = region[max(0, y):y + size, x + size + 2:x + size + 2 + round(_TEXT_WIDTH * size / 16)]
     if text.size == 0:
         return False
     return int(np.count_nonzero(text.max(axis=2) >= _ON_LEVEL)) >= _ON_MIN_PIXELS
@@ -184,7 +185,7 @@ def _on_grid(lines: list[int], y: int, size: int) -> bool:
 
 
 def map_rows(gray: np.ndarray, templates: dict[str, np.ndarray], icon_column: tuple[int, int],
-             bottom: int, threshold: float = FAV_MATCH_THRESHOLD) -> dict[str, FavoriteRow]:
+             bottom: int, threshold: float = FAV_MATCH_THRESHOLD, inner: bool = False) -> dict[str, FavoriteRow]:
     """구분선 위 즐겨찾기 칸의 줄을 등록 버프 아이콘과 맞춘다. 등록 안 된 줄은 무시, 한 줄에 버프 하나.
 
     0.49.2(사용자 거짓 '사라짐' 경고·안 건 피닉스 표시): 구분선 위 띠 전체를 훑으면 상태목록창 위 게임 장면의 아이콘까지
@@ -206,7 +207,8 @@ def map_rows(gray: np.ndarray, templates: dict[str, np.ndarray], icon_column: tu
             continue
         result = match_icon(strip, t)
         y = lo + result.y
-        if result.score >= threshold and _on_grid(lines, y, size):
+        if result.score >= threshold and _on_grid(lines, y, size) and (
+                not inner or inner_ok(gray, t, x0 + result.x, y)):
             found.append((result.score, bid, x0 + result.x, y, size))
     if found:
         pitch = max(8, round(found[0][4] * 1.5))
@@ -239,9 +241,10 @@ class FavoritesReader:
     STICKY_RETURNS = 2
 
     def __init__(self, templates: dict[str, np.ndarray], icon_column: tuple[int, int],
-                 separator: int | None = None) -> None:
+                 separator: int | None = None, icon_size: int = 16) -> None:
         self._templates = templates
         self._icon_column = icon_column
+        self._size = icon_size  # 게임이 그리는 아이콘 크기(16 = 인터페이스 100%) — 줄을 아직 모를 때의 줄 간격·안쪽 확인
         # separator: 지난 실행에서 확인해 영역 기준으로 저장한 구분선 y(0.33.0). 첫 프레임부터 쓴다 —
         # 아주 어두운 맵에서 켜면 선을 못 찾아 전체를 목록으로 읽고 꺼진 즐겨찾기를 '있음'으로 보던 한계 대비.
         # 그 자리에 선이 계속 안 보이면 평소처럼 잊는다(FORGET_FRAMES).
@@ -358,7 +361,7 @@ class FavoritesReader:
         return False
 
     def _pitch(self) -> int:
-        size = next((row.size for row in self.rows.values()), 16)
+        size = next((row.size for row in self.rows.values()), self._size)
         return max(8, round(size * 1.5))  # 16px 아이콘 = 24px 줄 간격(실측)
 
     def _needs_remap(self, gray: np.ndarray) -> bool:
@@ -372,7 +375,7 @@ class FavoritesReader:
         return False
 
     def _remap(self, gray: np.ndarray, *, reason: str) -> None:
-        found = map_rows(gray, self._templates, self._icon_column, self.separator)
+        found = map_rows(gray, self._templates, self._icon_column, self.separator, inner=self._size != 16)
         rows = dict(found)
         for bid, row in self.rows.items():
             if bid in found:

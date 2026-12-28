@@ -44,6 +44,25 @@ COLOR_CHECK_BELOW = 0.95
 COLOR_MIN = 0.72
 
 
+# 인터페이스 크기가 100%가 아니면(아이콘 16px 아님) 늘어난 그림이 뭉개져, 모든 아이콘이 같이 쓰는 갈색 테두리가 점수를 채운다
+# (125%: '마법 공격력 증가'에 자아의 현신이 0.82). 테두리를 뺀 안쪽만 한 번 더 — 125% 화면 실측 진짜 0.92 이상, 가짜 0.72 이하(12-28).
+INNER_MIN = 0.75
+
+
+def inner_ok(image: np.ndarray, template: np.ndarray, x: int, y: int) -> bool:
+    """(x, y)에 놓인 아이콘의 테두리 안쪽도 맞나."""
+    size = template.shape[0]
+    if image.ndim != template.ndim:
+        image, template = _gray(image), _gray(template)
+    edge = max(2, round(size * 0.17))
+    inner = template[edge:-edge, edge:-edge]
+    window = image[y + edge - 1:y + size - edge + 1, max(0, x + edge - 1):x + template.shape[1] - edge + 1]
+    if window.shape[0] < inner.shape[0] or window.shape[1] < inner.shape[1]:
+        return False
+    return float(cv2.matchTemplate(np.ascontiguousarray(window), np.ascontiguousarray(inner),
+                                   cv2.TM_CCOEFF_NORMED).max()) >= INNER_MIN
+
+
 def _soft(img: np.ndarray) -> np.ndarray:
     return cv2.GaussianBlur(img, (3, 3), 0.6)
 
@@ -54,11 +73,13 @@ def detect_buffs(
     icon_column: tuple[int, int],
     threshold: float = DEFAULT_THRESHOLD,
     held: dict[str, int] | None = None,
+    inner: bool = False,
 ) -> list[Detection]:
     """영역 안에서 등록 아이콘들을 찾아 present인 것만 y 오름차순으로 반환.
 
     icon_column: 영역 기준 (x0, x1) — 아이콘이 있는 세로 띠. 이 폭 안에서만 검색.
     held: 직전 프레임에 있던 버프 {id: 아이콘 y} — 그 줄에서는 유지 이력 기준(HOLD_THRESHOLD)으로 본다.
+    inner: 테두리 안쪽도 확인(인터페이스 크기가 100%가 아닐 때만 — 100%는 예전과 같은 판정).
     """
     x0, x1 = icon_column
     # 아이콘 '존재' 판정엔 색이 거의 불필요하고, 그레이스케일 매칭이 BGR 3채널보다
@@ -70,6 +91,8 @@ def detect_buffs(
     detections: list[Detection] = []
 
     def color_ok(template, x, y) -> bool:
+        if inner and not inner_ok(region, template, x0 + x, y):
+            return False
         if template.ndim != 3 or region.ndim != 3:
             return True
         t3 = template[:, :, :3]
@@ -87,7 +110,7 @@ def detect_buffs(
         _lo, score, _lo_at, at = cv2.minMaxLoc(scores)
         y = int(at[1])
         sure = score >= COLOR_CHECK_BELOW
-        if score >= threshold and (sure or color_ok(template, at[0], y)):
+        if score >= threshold and ((sure and not inner) or color_ok(template, at[0], y)):
             detections.append(Detection(buff_id, float(score), y))
             continue
         if threshold > score >= RESCUE_MIN:

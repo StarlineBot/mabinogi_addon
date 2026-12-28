@@ -102,6 +102,7 @@ def test_anchor_gates_after_first_seen(monkeypatch):
     class _Det:
         def __init__(self, buff_id):
             self.buff_id = buff_id
+            self.score = 1.0
             self.y = 0
 
     monkeypatch.setattr(

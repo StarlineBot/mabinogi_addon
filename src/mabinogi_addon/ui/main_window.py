@@ -1681,8 +1681,15 @@ class MainWindow(QMainWindow):
             # 0.40.0: 예전 자동 찾기 영역은 즐겨찾기 맨 위 줄이 영역 위 끝에 걸려 아이콘이 잘리고 다른 버프로 오인됐다
             return ("즐겨찾기 맨 위 줄이 잘려요 · 자동 찾기를 다시 해 주세요", self._STATUS_WARN, "region")
         if self._engine is not None and not self._engine.anchor_seen:
+            if autofind_regions.source("buff") == "auto" and getattr(self._engine, "size_unreadable", False):
+                # 12-28: 자리는 찾았는데 지원하는 어느 크기로도 아이콘이 안 읽힘 — '못 찾음'과 구분
+                return ("버프 자리는 찾았지만 이 인터페이스 크기에서는 읽지 못해요 (게임 인터페이스 크기를 100%로 바꿔 주세요)",
+                        self._STATUS_WARN, "region")
             return ("기준 버프 미검출 — 영역에 ⚓ 프리미엄 배틀 멤버십이 보이나요?", self._STATUS_WARN, "anchor")
         if self._engine is not None and getattr(self._engine, "time_unreadable", False):
+            if getattr(self._engine, "scale", 1.0) != 1.0:
+                return ("버프 자리는 찾았지만 이 인터페이스 크기에서는 시간을 읽지 못해요 (게임 인터페이스 크기를 100%로 바꿔 주세요)",
+                        self._STATUS_WARN, "region")
             # 0.40.0: 버프는 보이는데 남은 시간 글자를 계속 못 읽음(지원하지 않는 게임 글꼴 등) — 알림이 늦게 울릴 수 있음
             return ("시간 글자를 읽지 못하고 있어요 (게임 글꼴 설정을 확인해 주세요)", self._STATUS_WARN, "region")
         n = self.buff_controller.item_count
