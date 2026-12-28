@@ -1,7 +1,8 @@
 """화면 편집 모드(docs/screen-edit-mode-spec.md 2부, 12-19 — 0.75.0부터 모두에게 공개).
 
 켜면: 게임 모니터 전체에 반투명 막·격자·가운데 십자선(클릭은 막이 받음 — 게임으로 안 넘어감) + 떠 있는 패널.
-패널에서 체크한 오버레이는 잠금을 풀어 견본을 띄우고(공용 부품의 편집용 풀기 — 탭 버튼은 그대로), 끝내기(Esc)에서 다시 잠근다.
+사용 중인 오버레이는 모두 잠금을 풀어 띄우고(공용 부품의 편집용 풀기 — 탭 버튼은 그대로), 끝내기(Esc)에서 다시 잠근다.
+줄마다 스위치 = 기능 사용 값(홈·기능 화면 제목 옆과 같은 값, 3부 12-28). 꺼진 기능은 '다른 기능 켜기'를 펼쳐 켠다.
 편집 중에는 끌기가 격자에 붙고(설정과 상관없이), 판독·알림은 멈춘다(전투 보조 일시정지와 같은 경로, 견본은 보임).
 
 목록은 공용 부품(overlay_host)에 등록된 창에서 나온다 — 차례만 screen_edit_targets.py.
@@ -13,9 +14,8 @@ from dataclasses import dataclass
 from typing import Callable
 
 from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QGuiApplication, QPainter, QPen, QPixmap
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout,
-                               QWidget)
+from PySide6.QtGui import QColor, QGuiApplication, QPainter, QPalette, QPen, QPixmap
+from PySide6.QtWidgets import QComboBox, QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 COMBAT, CONVENIENCE = "전투 보조", "편의 기능"
 GROUPS = (COMBAT, CONVENIENCE)
@@ -23,8 +23,7 @@ DIM_ALPHA = 70  # 막 어둡기(검정 알파)
 GRID_COLOR = QColor(255, 255, 255, 38)
 CROSS_COLOR = QColor(0, 209, 167, 120)  # 민트
 HOLD_MS = 700  # 새로 뜬 견본을 막 위로 올리는 주기
-RESET_TEXT = "체크한 창 기본 자리로"
-RESET_MARK = "↺"
+RESET_TEXT = "기본 자리로"
 NOTICE_MS = 3000  # 패널 안내 글이 떠 있는 시간
 
 _active = False
@@ -41,30 +40,14 @@ class Target:
     key: str
     label: str
     group: str
-    enabled: Callable[[], bool]  # 기능이 켜져 있나(처음 목록은 켠 것만)
+    enabled: Callable[[], bool]  # 기능 사용 값(스위치) — 처음 목록은 켠 것만
     unlocked: Callable[[], bool]  # 지금 잠금이 풀려 견본이 떠 있나
     set_unlocked: Callable[[bool], None]  # 탭 '위치 잠금'과 같은 경로로 풀기/잠그기(잠글 때 저장)
     allowed: Callable[[], bool] = lambda: True  # 제작자 전용 기능은 제작자만
     reset: Callable[[], None] | None = None  # 기본 자리로(없으면 그 줄은 건너뜀)
-
-
-def grid_icon(color: str, size: int = 14) -> QPixmap:
-    """'화면 편집' 버튼의 격자 모양(이모지 금지 — 직접 그림, 홈 집 아이콘과 같은 굵기)."""
-    pixmap = QPixmap(size * 2, size * 2)
-    pixmap.fill(Qt.GlobalColor.transparent)
-    pixmap.setDevicePixelRatio(2)
-    p = QPainter(pixmap)
-    p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    pen = QPen(QColor(color), 1.5)
-    pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
-    p.setPen(pen)
-    s = float(size)
-    p.drawRoundedRect(QRectF(1.5, 1.5, s - 3, s - 3), 1.5, 1.5)
-    for t in (s / 3 + 0.5, 2 * s / 3 - 0.5):
-        p.drawLine(QPointF(t, 1.5), QPointF(t, s - 1.5))
-        p.drawLine(QPointF(1.5, t), QPointF(s - 1.5, t))
-    p.end()
-    return pixmap
+    set_used: Callable[[bool], object] | None = None  # 기능 사용 값 바꾸기(없으면 스위치를 누를 수 없음)
+    hint: Callable[[], str] = lambda: ""  # 이름 아래 한 줄 — 언제 보이나
+    sample: Callable[[], bool] = lambda: True  # 켜져 있을 때 띄울 창이 있나(소리로만 알림이면 False)
 
 
 class EditBackdrop(QWidget):
@@ -124,10 +107,8 @@ QLabel { color: #F2E8CB; font-size: 13px; background: transparent; }
 QLabel#title { font-size: 17px; font-weight: bold; }
 QLabel#group { color: #8FE3CF; font-size: 13px; font-weight: bold; padding-top: 6px; }
 QLabel#hint { color: #A8A3B5; font-size: 12px; }
-QCheckBox { color: #F2E8CB; font-size: 13px; spacing: 6px; background: transparent; }
-QCheckBox#off { color: #8C879A; }
-QCheckBox::indicator { width: 13px; height: 13px; border: 1px solid #8C879A; border-radius: 3px; background: #1C1A24; }
-QCheckBox::indicator:checked { background: #00D1A7; border-color: #8FE3CF; }
+QLabel#off { color: #A8A3B5; }
+QLabel#when { color: #8FE3CF; font-size: 11px; }
 QPushButton { color: #F2E8CB; background: #2E2A3A; border: 1px solid #4A4458; border-radius: 6px;
               padding: 5px 10px; font-size: 13px; }
 QPushButton:hover { border-color: #00D1A7; }
@@ -140,13 +121,54 @@ QPushButton#done { background: #00A884; border-color: #00D1A7; color: white; fon
 """
 
 
-class EditPanel(QFrame):
-    """떠 있는 '화면 편집' 패널(제목 줄을 끌어 옮김). 목록은 controller가 채운다."""
+class EditRow(QWidget):
+    """이름 + 언제 보이나 | 스위치. 꺼진 줄은 흐린 이름만."""
 
     toggled = Signal(str, bool)
-    show_off_changed = Signal(bool)
-    show_all = Signal()
-    hide_all = Signal()
+
+    def __init__(self, key: str, name: str, hint: str, on: bool, usable: bool) -> None:
+        super().__init__()
+        from .widgets import switch
+        self.key = key
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 3, 0, 3)
+        row.setSpacing(24)
+        text = QVBoxLayout()
+        text.setSpacing(0)
+        self.name = QLabel(name)
+        self.when = QLabel("")
+        self.when.setObjectName("when")
+        text.addWidget(self.name)
+        text.addWidget(self.when)
+        row.addLayout(text, 1)
+        self.switch = switch()
+        self.switch.setAccessibleName(f"{name} 사용")
+        self.switch.setToolTip(f"{name} 사용" if usable else "이 기능은 기능 화면에서 켜고 꺼 주세요.")
+        palette = self.switch.palette()   # 어두운 패널에서도 보이는 꺼짐 색(앱 테마와 상관없이)
+        palette.setColor(QPalette.ColorRole.Mid, QColor("#3E4757"))
+        self.switch.setPalette(palette)
+        self.switch.setEnabled(usable)
+        self.switch.toggled.connect(lambda value: self.toggled.emit(self.key, value))
+        row.addWidget(self.switch, 0, Qt.AlignmentFlag.AlignVCenter)
+        self.set_state(on, hint)
+
+    def set_state(self, on: bool, hint: str) -> None:
+        if self.switch.isChecked() != on:
+            self.switch.blockSignals(True)
+            self.switch.setChecked(on)
+            self.switch.blockSignals(False)
+            self.switch.update()
+        self.name.setObjectName("" if on else "off")
+        self.name.setStyleSheet("" if on else "color:#A8A3B5;")
+        self.when.setText(hint)
+        self.when.setVisible(bool(on and hint))
+
+
+class EditPanel(QFrame):
+    """떠 있는 '화면 편집' 패널(제목 줄을 끌어 옮김). 목록은 controller가 채운다(시안 use-switch-20261228/화면편집.png)."""
+
+    toggled = Signal(str, bool)
+    fold_toggled = Signal()
     reset_checked = Signal()
     grid_size_changed = Signal(int)
     finish = Signal()
@@ -157,7 +179,7 @@ class EditPanel(QFrame):
         self.setObjectName("screenEditPanel")
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setStyleSheet(PANEL_STYLE)
-        self.boxes: dict[str, QCheckBox] = {}
+        self.rows: dict[str, EditRow] = {}
         self._drag: QPoint | None = None
         v = QVBoxLayout(self)
         v.setContentsMargins(14, 12, 14, 12)
@@ -166,16 +188,22 @@ class EditPanel(QFrame):
         self.title.setObjectName("title")
         self.title.setCursor(Qt.CursorShape.SizeAllCursor)
         v.addWidget(self.title)
-        hint = QLabel("체크하면 견본이 떠요. 끌어서 옮기면 격자에 맞춰 붙어요.")
-        hint.setObjectName("hint")
-        v.addWidget(hint)
-        self._list = QVBoxLayout()
-        self._list.setSpacing(4)
-        v.addLayout(self._list)
-        self.show_off = QCheckBox("끈 기능도 목록에 보이기")
-        self.show_off.toggled.connect(self.show_off_changed)
-        v.addSpacing(6)
-        v.addWidget(self.show_off)
+        self.hint = QLabel("사용 중인 창을 끌어서 원하는 곳에 두세요.")
+        self.hint.setObjectName("hint")
+        v.addWidget(self.hint)
+        self.used_title = QLabel("사용 중")
+        self.used_title.setObjectName("group")
+        v.addWidget(self.used_title)
+        self._used = QVBoxLayout()
+        self._used.setSpacing(0)
+        v.addLayout(self._used)
+        v.addSpacing(4)
+        self.fold_btn = QPushButton("")   # 꺼진 기능 펼치기·접기
+        self.fold_btn.clicked.connect(self.fold_toggled)
+        v.addWidget(self.fold_btn)
+        self._others = QVBoxLayout()
+        self._others.setSpacing(0)
+        v.addLayout(self._others)
         from .. import config
         size_row = QHBoxLayout()  # 격자 크기 — 설정의 격자 크기와 같은 값(QA 반려 12-19)
         size_row.setSpacing(6)
@@ -188,24 +216,16 @@ class EditPanel(QFrame):
             lambda _i: self.grid_size_changed.emit(int(self.grid_size.currentData())))
         size_row.addWidget(self.grid_size)
         size_row.addStretch(1)
-        v.addSpacing(2)
-        v.addLayout(size_row)
-        row = QHBoxLayout()
-        row.setSpacing(6)
-        self.all_btn = QPushButton("모두 보기")
-        self.none_btn = QPushButton("모두 숨기기")
-        for btn, sig in ((self.all_btn, self.show_all), (self.none_btn, self.hide_all)):
-            btn.clicked.connect(sig)
-            row.addWidget(btn)
         v.addSpacing(4)
-        v.addLayout(row)
-        self.reset_btn = QPushButton(RESET_TEXT)  # 동작 그대로 쓴 글자(QA 반려 12-19 '무슨 뜻인지 알기 어려움')
+        v.addLayout(size_row)
+        self.reset_btn = QPushButton(RESET_TEXT)
         self.reset_btn.clicked.connect(self.reset_checked)
-        self.set_reset_enabled(False)
+        self.set_reset_names([])
+        v.addSpacing(4)
         v.addWidget(self.reset_btn)
-        self.done_btn = QPushButton("끝내기 (위치 저장)")
+        self.done_btn = QPushButton("끝내기 (저장)")
         self.done_btn.setObjectName("done")
-        self.done_btn.setToolTip("체크한 창을 모두 잠그고 위치를 저장해요. Esc도 같아요.")
+        self.done_btn.setToolTip("창을 모두 잠그고 자리를 저장해요. Esc도 같아요.")
         self.done_btn.clicked.connect(self.finish)
         v.addSpacing(2)
         v.addWidget(self.done_btn)
@@ -230,54 +250,48 @@ class EditPanel(QFrame):
             self.grid_size.setCurrentIndex(idx)
             self.grid_size.blockSignals(False)
 
-    def set_reset_enabled(self, on: bool) -> None:
-        self.reset_btn.setEnabled(on)
-        self.reset_btn.setToolTip(
-            f"{RESET_MARK} 표시가 있는 창 중 체크한 것을 처음 자리로 옮겨요. 저장은 끝낼 때 해요." if on
-            else f"기본 자리가 있는 창({RESET_MARK} 표시)을 체크하세요.")
+    def set_reset_names(self, names: list[str]) -> None:
+        """기본 자리가 있는 켠 창들 — 누르기 전에 무엇이 옮겨지는지 툴팁으로."""
+        self.reset_btn.setEnabled(bool(names))
+        self.reset_btn.setToolTip(f"처음 자리로 옮겨요: {' · '.join(names)}" if names
+                                  else "켠 창 중에 정해진 기본 자리가 있는 창이 없어요.")
 
     def show_notice(self, text: str, ms: int = NOTICE_MS) -> None:
         self.notice.setText(text)
         self.notice.show()
-        self.adjustSize()
+        self.refit()
         self._notice_timer.start(ms)
 
     def _hide_notice(self) -> None:
         self.notice.hide()
         self.adjustSize()
 
-    def set_rows(self, rows: list[tuple]) -> None:
-        """rows: (key, label, group, checked, enabled[, has_reset]). 묶음마다 두 칸 격자. 끈 기능은 흐린 글자.
-        기본 자리가 있는 창은 이름 뒤 ↺ 표시·툴팁(QA 반려 12-19)."""
-        _clear(self._list)
-        self.boxes = {}
-        for group in GROUPS:
-            mine = [r for r in rows if r[2] == group]
-            if not mine:
-                continue
-            label = QLabel(group)
-            label.setObjectName("group")
-            self._list.addWidget(label)
-            grid = QGridLayout()
-            grid.setHorizontalSpacing(18)
-            grid.setVerticalSpacing(3)
-            for i, (key, text, _g, checked, on, *rest) in enumerate(mine):
-                has_reset = bool(rest and rest[0])
-                box = QCheckBox(f"{text} {RESET_MARK}" if has_reset else text)
-                box.setChecked(checked)
-                tips = []
-                if has_reset:
-                    tips.append(f"'{RESET_TEXT}'로 처음 자리에 돌아가는 창이에요.")
-                if not on:
-                    box.setObjectName("off")
-                    tips.append("꺼진 기능이에요. 자리만 미리 잡을 수 있어요(기능은 켜지지 않아요).")
-                if tips:
-                    box.setToolTip("\n".join(tips))
-                box.toggled.connect(lambda on_, k=key: self.toggled.emit(k, on_))
-                grid.addWidget(box, i // 2, i % 2)
-                self.boxes[key] = box
-            self._list.addLayout(grid)
+    def set_rows(self, used: list[tuple], others: list[tuple], *, expanded: bool) -> None:
+        """used·others: (key, 이름, 언제 보이나, 켬, 누를 수 있음). others는 펼쳤을 때만 보인다."""
+        for layout in (self._used, self._others):
+            _clear(layout)
+        self.rows = {}
+        for layout, rows in ((self._used, used), (self._others, others if expanded else [])):
+            for data in rows:
+                row = EditRow(*data)
+                row.toggled.connect(self.toggled)
+                layout.addWidget(row)
+                self.rows[row.key] = row
+        self.used_title.setVisible(bool(used))
+        self.hint.setText("사용 중인 창을 끌어서 원하는 곳에 두세요." if used else "아직 켠 기능이 없어요. 아래에서 켜면 바로 나와요.")
+        self.fold_btn.setText("다른 기능 켜기  ▲" if expanded else f"다른 기능 켜기 ({len(others)})  ▼")
+        self.fold_btn.setVisible(bool(others))
+        self.refit()
+
+    def refit(self) -> None:
+        self.layout().activate()
         self.adjustSize()
+        screen = self.screen()
+        if screen is not None and self.isVisible():   # 펼치면 길어져 화면 아래로 나가지 않게
+            area = screen.availableGeometry()
+            y = max(area.top() + 8, min(self.y(), area.bottom() - self.height() - 8))
+            if y != self.y():
+                self.move(self.x(), y)
 
     def paintEvent(self, event) -> None:  # 반투명 둥근 배경(스타일시트 배경은 WA_TranslucentBackground에서 안 칠해짐)
         p = QPainter(self)
@@ -350,7 +364,9 @@ class ScreenEdit:
         self.backdrop: EditBackdrop | None = None
         self.panel: EditPanel | None = None
         self._raised: set[int] = set()
-        self.checked: set[str] = set()
+        self.checked: set[str] = set()   # 지금 떠 있는 창(= 켜져 있고 띄울 창이 있음)
+        self._listed: list[str] = []     # '사용 중' 줄 — 이번 편집에서 꺼도 끝날 때까지 남는다
+        self.expanded = False
         self._was_paused = False
         self._targets: dict[str, Target] = {}
         self._hold_timer = None
@@ -373,8 +389,9 @@ class ScreenEdit:
         if not self._was_paused:
             self._pause(True)
         self._targets = self.targets()
-        # 처음 체크 = 이미 풀어 둔 것 + 켠 기능(사용자 12-19 '사용하는 건 기본이 노출되는 게 나을 듯')
-        self.checked = {k for k, t in self._targets.items() if t.unlocked() or t.enabled()}
+        self._listed = [k for k, t in self._targets.items() if t.enabled()]
+        self.expanded = not self._listed   # 켠 것이 하나도 없으면 처음부터 펼침
+        self.checked = {k for k in self._listed if self._targets[k].sample()}
         geo = self._screen_fn()
         self.backdrop = EditBackdrop(geo, self._cell_fn())
         self.backdrop.escape.connect(self.finish)
@@ -382,9 +399,7 @@ class ScreenEdit:
         self.backdrop.show()
         self.panel = EditPanel()
         self.panel.toggled.connect(self.toggle)
-        self.panel.show_off_changed.connect(lambda _on: self._fill())
-        self.panel.show_all.connect(self.show_all)
-        self.panel.hide_all.connect(self.hide_all)
+        self.panel.fold_toggled.connect(self.toggle_fold)
         self.panel.reset_checked.connect(self.reset_checked)
         self.panel.grid_size_changed.connect(self._set_grid_size)
         from . import grid
@@ -408,21 +423,29 @@ class ScreenEdit:
         if self._on_change:
             self._on_change(True)
 
-    def visible_rows(self) -> list[Target]:
-        show_off = self.panel is not None and self.panel.show_off.isChecked()
-        return [t for k, t in self._targets.items() if show_off or k in self.checked or t.enabled()]
+    def _row(self, target: Target) -> tuple:
+        on = target.enabled()
+        return target.key, target.label, target.hint(), on, target.set_used is not None
 
     def _fill(self) -> None:
         if self.panel is None:
             return
-        self.panel.set_rows([(t.key, t.label, t.group, t.key in self.checked, t.enabled(), t.reset is not None)
-                             for t in self.visible_rows()])
+        used = [self._row(self._targets[k]) for k in self._targets if k in self._listed]
+        others = [self._row(t) for k, t in self._targets.items() if k not in self._listed]
+        self.panel.set_rows(used, others, expanded=self.expanded)
         self._sync_reset()
+
+    def toggle_fold(self) -> None:
+        """'다른 기능 켜기' 펼치기·접기. 접을 때 그 안에서 켠 것은 '사용 중'으로 올라간다(접혀서 안 보이지 않게)."""
+        self.expanded = not self.expanded
+        if not self.expanded:
+            self._listed += [k for k, t in self._targets.items() if k not in self._listed and t.enabled()]
+        self._fill()
 
     def _sync_reset(self) -> None:
         if self.panel is not None:
-            self.panel.set_reset_enabled(any(
-                k in self.checked and t.reset is not None for k, t in self._targets.items()))
+            self.panel.set_reset_names([t.label for k, t in self._targets.items()
+                                        if k in self.checked and t.reset is not None])
 
     def _set_grid_size(self, px: int) -> None:
         from . import grid
@@ -436,34 +459,34 @@ class ScreenEdit:
             self.panel.set_grid_size(px)
 
     def toggle(self, key: str, on: bool) -> None:
+        """줄 스위치 — 기능 사용 값을 정말 바꾸고(홈과 같은 값), 켰으면 바로 화면에 띄워 자리를 잡게 한다."""
         target = self._targets.get(key)
         if target is None:
             return
-        if on:
+        if target.set_used is not None:
+            try:
+                target.set_used(on)
+            except Exception:  # noqa: BLE001 — 한 기능이 실패해도 편집은 계속
+                import logging
+                logging.getLogger(__name__).warning("화면 편집에서 켜고 끄기 실패: %s", key, exc_info=True)
+        now = bool(target.enabled())
+        shown = now and target.sample()
+        if shown:
             self.checked.add(key)
         else:
             self.checked.discard(key)
-        target.set_unlocked(on)  # 같은 값이면 아무것도 안 함
+        target.set_unlocked(shown)
+        row = self.panel.rows.get(key) if self.panel is not None else None
+        if row is not None:
+            row.set_state(now, target.hint())
+            self.panel.refit()
+        if now != on and self.panel is not None:
+            self.panel.show_notice(f"{target.label}: 바꾸지 못했어요. 그 기능 화면에서 확인해 주세요.")
         self._sync_reset()
-        if on:
+        if shown:
             self._raise_samples()
             from PySide6.QtCore import QTimer
             QTimer.singleShot(150, self._raise_samples)  # 탭이 견본을 한 박자 늦게 띄워도 막 위로
-
-    def _set_box(self, key: str, on: bool) -> None:
-        box = self.panel.boxes.get(key) if self.panel else None
-        if box is not None and box.isChecked() != on:
-            box.setChecked(on)  # toggled → toggle()
-        else:
-            self.toggle(key, on)
-
-    def show_all(self) -> None:
-        for t in self.visible_rows():
-            self._set_box(t.key, True)
-
-    def hide_all(self) -> None:
-        for key in list(self.checked):
-            self._set_box(key, False)
 
     def reset_checked(self) -> None:
         moved = []
@@ -493,7 +516,7 @@ class ScreenEdit:
         return samples + self._other_windows(samples)
 
     def _raise_samples(self) -> None:
-        """막 위로: 견본 창들 → 패널(막 누름·체크·모두 보기·기본 자리 때)."""
+        """막 위로: 견본 창들 → 패널(막 누름·켜기·기본 자리 때)."""
         shown = self._above_backdrop()
         for w in shown:
             w.raise_()
@@ -515,7 +538,7 @@ class ScreenEdit:
             self.panel.raise_()
 
     def finish(self) -> None:
-        """체크한 창 모두 잠그고 저장(각 탭 경로) → 막·패널 닫기 → 판독 원래대로."""
+        """떠 있는 창 모두 잠그고 저장(각 탭 경로) → 막·패널 닫기 → 판독 원래대로."""
         global _active
         if not self.running:
             return

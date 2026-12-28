@@ -299,8 +299,8 @@ def test_debuff_tab_tone_matches_buff_tab(app):
     try:
         assert tab.debuff_list.iconSize().width() == buff.buff_list.iconSize().width() == 32
         lock_checks = [c for c in tab.controls_row.findChildren(QCheckBox)]
-        assert lock_checks == [tab.window_check]  # 체크박스 1개 → 줄바꿈으로 잠금 세 칸이 늘어나지 않음
-        assert [type(c) for c in buff.controls_row.findChildren(QCheckBox)] == [type(tab.window_check)]
+        assert lock_checks == [tab.sound_only]  # 체크박스 1개 → 줄바꿈으로 잠금 세 칸이 늘어나지 않음
+        assert [type(c) for c in buff.controls_row.findChildren(QCheckBox)] == [type(tab.sound_only)]
         assert tab.boss_only_check.parentWidget() is tab.display_row and tab.display_segments.parentWidget() is tab.display_row
         top = tab.top_area.layout()
         order = [top.itemAt(i).widget() for i in range(top.count())]

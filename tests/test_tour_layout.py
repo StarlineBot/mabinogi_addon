@@ -20,12 +20,11 @@ def settle(app):
         app.processEvents()
 
 
-@pytest.mark.parametrize('from_guide', [False, True])
 @pytest.mark.parametrize('font_profile', ['default', 'korean', 'large'])
 def test_tour_text_and_buttons_fit_through_real_forward_and_back_clicks(
-        window, from_guide, font_profile):
+        window, font_profile):
     w, app = window
-    w._run_tour(from_guide=from_guide)
+    w._run_tour()
     tour = w._tour
     original_font, original_style = QFont(tour.font()), tour.styleSheet()
     if font_profile != 'default':

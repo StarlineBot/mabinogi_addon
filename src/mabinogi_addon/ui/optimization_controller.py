@@ -226,12 +226,19 @@ class OptimizationController(QObject):
                     watcher is not None and watcher.is_self_active())
 
         self._slot = host().register(Slot(
-            self.OVERLAY_KEY, 'FPS 표시', CONVENIENCE, overlay=lambda: FrameOverlay(self._scale),
+            self.OVERLAY_KEY, 'FPS', CONVENIENCE, overlay=lambda: FrameOverlay(self._scale),
             lock=LockStore(lambda: self._overlay_state['locked'], lambda locked: self.panel.lock.setChecked(locked)),
             pos=PosStore(load, save), default_pos=default, resettable=False,
             active=lambda: self.frames and not self._collect_only, content=lambda: bool(self._overlay_items),
             front=front, fill=self._fill_overlay,
-            edit_enabled=lambda: self.panel is not None and self.panel.frames_toggle.isChecked()))
+            edit_enabled=lambda: self.panel is not None and self.panel.frames_toggle.isChecked(),
+            set_used=self.set_frames_used))
+
+    def set_frames_used(self, on):
+        """홈·화면 편집 스위치 — FPS 측정 화면 제목 옆 스위치를 누른 것과 같은 경로."""
+        toggle = self.panel.frames_toggle if self.panel is not None else None
+        if toggle is not None and toggle.isEnabled() and toggle.isChecked() != bool(on):
+            toggle.click()
 
     @property
     def _overlay(self):

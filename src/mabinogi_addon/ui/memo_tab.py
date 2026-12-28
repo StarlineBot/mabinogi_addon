@@ -25,6 +25,7 @@ from .palette import color
 from .settings_layout import set_lock_text
 from .. import config
 from .markdown_highlighter import MarkdownHighlighter
+from .use_switch import UseSwitch, dim_when_off
 from .widgets import FeatureHeader, hint_label, section_label
 
 # 마크다운 툴바 아이콘 버튼 스타일(hover 시 민트).
@@ -43,6 +44,7 @@ class MemoTab(QWidget):
     lock_toggled = Signal(bool)  # 고정(클릭 통과) 토글
     region_changed = Signal()  # 메모 영역(위치·크기) 변경
     font_changed = Signal(int)  # 글자 크기 변경
+    use_changed = Signal(bool)  # 제목 옆 사용 스위치(홈·화면 편집과 같은 값) — 저장은 main_window
     text_changed = Signal(str)  # 메모(마크다운) 내용 변경 → 오버레이 렌더·저장
 
     def __init__(self) -> None:
@@ -52,7 +54,10 @@ class MemoTab(QWidget):
         v = QVBoxLayout(self)
         v.setContentsMargins(12, 12, 12, 12)
         v.setSpacing(10)
-        v.addWidget(FeatureHeader("메모", "게임 위에 표시할 메모를 작성해요."))  # 0.25.0: 도움말 없음(앱 문구 명세 10절)
+        from .. import setup_state
+        self.use_switch = UseSwitch("memo", "메모", get=lambda: setup_state.memo_used(config._read_local_config()),
+                                    set=self.use_changed.emit)
+        v.addWidget(FeatureHeader("메모", "게임 위에 표시할 메모를 작성해요.", switches=(self.use_switch,)))  # 0.25.0: 도움말 없음(앱 문구 명세 10절)
 
         # 표시 위치 묶음(명세 13.5): 판독이 아니라 띄울 자리라 지정 후 '✓ 표시 위치 지정됨' + '표시 위치 다시 지정 ▸'
         v.addWidget(section_label("표시 위치 · 메모 위치·너비"))
@@ -101,6 +106,7 @@ class MemoTab(QWidget):
         self.font_spin.valueChanged.connect(self.font_changed.emit)
         font_row.addWidget(self.font_spin)
         font_row.addStretch(1)
+        dim_when_off(self.use_switch, self.font_spin, self.lock_btn)
         font_row.addWidget(self.lock_btn)  # 잠금 설명 줄은 없앰(툴팁·도움말, 명세 13.5)
 
         # ---- 메모 입력(마크다운): 아이콘 툴바 + 하이라이팅 편집 + 미리보기 토글 ----

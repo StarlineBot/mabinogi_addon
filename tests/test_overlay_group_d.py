@@ -13,7 +13,7 @@ from mabinogi_addon import config
 from mabinogi_addon.ui.overlay_host import host
 from overlay_rig import GAME, OTHER, OWN_OTHER, OWN_PAGE, Rig, open_page
 from test_navigation import window  # noqa: F401
-from test_screen_edit import lock_all, set_creator, start
+from test_screen_edit import expand, lock_all, put, set_creator, start
 
 GROUPS = ("memo", "alarm", "part_time", "cooking", "custom", "fps")
 
@@ -88,8 +88,8 @@ def test_edit_check_shows_and_finish_locks(window, monkeypatch, group, tab_locke
     rig.front = OTHER
     ed = start(w, rig.app)
     try:
-        ed.panel.show_off.setChecked(True)
-        ed.panel.boxes[group].setChecked(True)
+        expand(ed)
+        put(ed, group)
         shown = _windows(group)
         assert shown and all(ov.isVisible() and not ov.locked for ov in shown)
         assert _saved_locked(w, group) is tab_locked
@@ -103,9 +103,9 @@ def test_edit_row_order_unchanged(window, monkeypatch):
     from mabinogi_addon.ui.screen_edit_targets import build
     Rig(*window, monkeypatch)
     rows = build(window[0])
-    assert [t.label for t in rows][-6:] == ["메모", "알람 목록", "알바 메모", "요리 게이지", "사용자 오버레이", "FPS 표시"]
+    assert [t.label for t in rows][-6:] == ["메모", "알람 목록", "알바 메모", "요리 게이지", "커스텀 오버레이", "FPS"]
     assert {t.group for t in rows[-6:]} == {"편의 기능"}
-    assert {t.key for t in rows if t.reset is not None} == {"boss_bar", "boss_warn", "halo", "cooldown"}
+    assert {t.key for t in rows if t.reset is not None} == {"boss_bar", "boss", "halo", "cooldown"}
 
 
 def test_no_window_means_no_edit_row(window):
@@ -249,8 +249,8 @@ def test_cooking_found_spot_is_never_reset_saved_or_unlocked(window, monkeypatch
     lock_all(w)
     ed = start(w, rig.app)
     try:
-        ed.panel.show_off.setChecked(True)
-        ed.panel.boxes["cooking"].setChecked(True)
+        expand(ed)
+        put(ed, "cooking")
         assert ov.isVisible() and ov.locked and ov.pos() == QPoint(77, 88)
     finally:
         ed.finish()

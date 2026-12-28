@@ -200,19 +200,18 @@ class CursorTab(QWidget):
         v = QVBoxLayout(self)
         v.setContentsMargins(12, 12, 12, 12)
         v.setSpacing(8)
+        from .use_switch import name_switch
+        self.switch = name_switch(switch(), "마우스 커서 표시")
         v.addWidget(FeatureHeader(
             "마우스 커서 표시",
             "전투 중 커서를 놓치지 않게 커서 둘레에 모양이나 꼬리를 그려요. 클릭은 그대로 통과해요.",
-            help_button("마우스 커서 표시 사용법", HELP_HTML, self)))
+            help_button("마우스 커서 표시 사용법", HELP_HTML, self), switches=(self.switch,)))
 
         box = QGroupBox("표시")
         g = QVBoxLayout(box)
         g.setSpacing(10)
         top = QHBoxLayout()
-        self.switch = switch("커서 표시")
         self.switch.toggled.connect(self._on_switch)
-        top.addWidget(self.switch)
-        top.addSpacing(10)
         self.status = QLabel()
         self.status.setWordWrap(True)
         top.addWidget(self.status, 1)
@@ -317,7 +316,7 @@ class CursorTab(QWidget):
         self.length.setEnabled(s["tail"] != "none")
         on = s["enabled"]
         dot = color("ok") if on else color("muted")
-        self.status.setText(f"<span style='color:{dot}'>● {'켜짐 — 게임이 앞에 있을 때 보여요' if on else '꺼짐'}</span>")
+        self.status.setText(f"<span style='color:{dot}'>● {'게임이 앞에 있을 때 보여요' if on else '켜면 게임 중에 커서 둘레에 그려요'}</span>")
         self.preview.update()
 
     def _on_switch(self, on: bool) -> None:

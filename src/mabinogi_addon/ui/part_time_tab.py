@@ -408,7 +408,7 @@ class PartTimeTab(QWidget):
             active=lambda: self._cfg["overlay"]["show"], content=lambda: True,
             front=lambda: (self._watcher is not None and self._safe(self._watcher.is_game_active),
                            self._watcher is not None and self._safe(self._watcher.is_self_active)),
-            fill=fill))
+            fill=fill, set_used=self.show_btn.setChecked))
 
     @property
     def _overlay(self):

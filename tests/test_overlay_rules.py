@@ -14,6 +14,7 @@ from mabinogi_addon.ui.overlay_base import MovableOverlay
 from mabinogi_addon.ui.overlay_host import COMBAT, CONVENIENCE, LockStore, PosStore, Slot, host
 from overlay_rig import GAME, OTHER, Rig
 from test_navigation import window  # noqa: F401
+from test_screen_edit import put, put_all
 
 SRC = Path(__file__).resolve().parents[1] / "src/mabinogi_addon"
 UI = SRC / "ui"
@@ -99,12 +100,12 @@ def test_new_overlay_needs_only_registration(window, monkeypatch):
     assert not ov.isVisible()                      # 보여 줄 것이 없음
 
     keys = [t.key for t in screen_edit_targets.build(w)]
-    assert keys.index("new_thing") == max(keys.index(k) for k in keys if k in screen_edit_targets.ORDER[:11]) + 1  # 전투 보조 끝
+    assert keys.index("new_thing") == max(keys.index(k) for k in keys if k in screen_edit_targets.ORDER[:10]) + 1  # 전투 보조 끝
     w.start_screen_edit()
     ed = w.screen_edit
     app.processEvents()
     try:
-        ed.panel.boxes["new_thing"].setChecked(True)
+        put(ed, "new_thing")
         ed.toggle("new_thing", True)
         assert ov.isVisible() and not ov.locked and state["locked"]    # 편집 풀기는 탭 잠금 값과 따로
         assert ov in ed._sample_windows()
@@ -275,8 +276,7 @@ def test_every_overlay_class_is_registered_and_app_never_breaks_the_rule(window,
     rig.settle(300)
     w._set_paused(False, quiet=True)
     w.start_screen_edit()
-    w.screen_edit.panel.show_off.setChecked(True)
-    w.screen_edit.show_all()
+    put_all(w.screen_edit)
     app.processEvents()
     shown = host().visible_windows()
     assert len(shown) >= 15

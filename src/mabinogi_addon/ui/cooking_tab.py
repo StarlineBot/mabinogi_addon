@@ -627,7 +627,15 @@ class CookingTab(QWidget):
             content=lambda: self.auto_state != "closed",   # 요리창이 꺼지면 숨김(자동 찾기)
             pinned=lambda: self.auto_state == "found",     # 찾은 자리는 클릭 통과(끌어서 저장 위치를 덮지 않게)
             own_front=lambda: self.isVisible() or self.overlay.isActiveWindow(),
-            front=self._front, edit_enabled=lambda: self._overlay_on))
+            front=self._front, edit_enabled=lambda: self._overlay_on, set_used=self._set_overlay_used))
+
+    def _set_overlay_used(self, on: bool) -> None:
+        """화면 편집 스위치 — 요리 화면이 만들어져 있으면 그 단추로(글자·상태 같이), 아니면 값만."""
+        button = getattr(self, "overlay_btn", None)
+        if button is not None and button.isChecked() != bool(on):
+            button.setChecked(bool(on))
+        if self._overlay_on != bool(on):
+            self.set_overlay(on)
 
     def _front(self) -> tuple:
         if self._watcher is None:

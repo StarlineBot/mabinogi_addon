@@ -494,7 +494,8 @@ def callout(text: str, icon: str = "⚠") -> QLabel:
 class FeatureHeader(QWidget):
     """Shared feature title, muted summary and divider; settings keep their own header."""
 
-    def __init__(self, title, description, help_widget=None, parent=None):
+    def __init__(self, title, description, help_widget=None, parent=None, *, switches=()):
+        """switches: 제목 바로 옆 '사용' 스위치(ui/use_switch — 모든 기능 화면이 같은 자리, 화면 편집 명세 3부 4번)."""
         super().__init__(parent)
         self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
         layout = QVBoxLayout(self)
@@ -503,8 +504,13 @@ class FeatureHeader(QWidget):
         row = QHBoxLayout()
         row.setContentsMargins(0, 0, 0, 0)
         self.title = QLabel(title)
-        self.title.setWordWrap(True)
-        row.addWidget(self.title, 1)
+        self.title.setWordWrap(not switches)  # 스위치가 있으면 제목은 한 줄(줄바꿈하면 스위치 자리 때문에 일찍 꺾임)
+        row.addWidget(self.title, 0 if switches else 1)
+        for button in switches:
+            row.addSpacing(12)
+            row.addWidget(button, 0, Qt.AlignmentFlag.AlignVCenter)
+        if switches:
+            row.addStretch(1)
         if help_widget is not None:
             row.addWidget(help_widget, 0, Qt.AlignmentFlag.AlignTop)
         layout.addLayout(row)

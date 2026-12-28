@@ -187,9 +187,10 @@ def test_new_user_initialization_uses_supplied_path_only(tmp_path):
     path = tmp_path / "한글 새 설정" / "설정.json"
     state.initialize_new_user(path)
     raw = config._read_local_config(path)
-    assert set(raw) == {feature.section for feature in state.FEATURES} | {"general"}
+    assert set(raw) == {feature.section for feature in state.FEATURES} | {"general", "autofindV2"}
     assert raw["general"] == {"firstUse": "pending"} and state.needs_start_screen(raw)  # 첫 사용 안내 v3는 새 설치에만
     assert all(not state.enabled(feature.key, raw) for feature in state.FEATURES)
+    assert {k for k, on in raw["autofindV2"]["use"].items() if on} == set(state.START_ON)  # 처음부터 켤 세 가지(12-28)
 
 
 @pytest.mark.parametrize("backup_only", [False, True])

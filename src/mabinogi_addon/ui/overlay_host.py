@@ -123,7 +123,12 @@ class Slot:
     fill: Callable[[Any], None] | None = None      # 띄우기 직전 내용 넣기(창이 처음 만들어질 때도)
     edit_key: str | None = None                    # 화면 편집 한 줄로 묶음(쿨다운 목록·경고 = 'cooldown')
     resettable: bool = True                        # '체크한 창 기본 자리로' 대상인가(default_pos가 있을 때)
-    edit_enabled: Callable[[], bool] | None = None  # 편집 목록 '켠 기능' 판단(없으면 active)
+    edit_enabled: Callable[[], bool] | None = None  # 편집 목록 '사용 중' 판단 = 스위치 값(없으면 active)
+    set_used: Callable[[bool], Any] | None = None  # 편집 목록 스위치가 바꾸는 값(홈·기능 화면과 같은 경로, 명세 3부)
+    set_ok: Callable[[], bool] | None = None       # 그 값을 지금 바꿀 수 있나(자동 찾기 비상 꺼짐이면 사용 값이 없음)
+    edit_hint: str | Callable[[], str] = ""        # 편집 목록 이름 아래 한 줄 — 언제 보이나
+    edit_sample: Callable[[], bool] | None = None  # 켜져 있어도 띄울 창이 없는 상태(소리로만 알림)면 False
+    listed: Callable[[], bool] | None = None       # 만들어 둔 것이 있나(메모 자리·스킬) — 없으면 줄도 없음
     # 부품 상태
     _widget: Any = field(default=None, repr=False)
     _saved: bool = field(default=False, repr=False)
@@ -143,6 +148,12 @@ def _safe(fn, default=False):
         return fn()
     except Exception:  # noqa: BLE001 — 한 기능 상태 읽기 실패가 다른 창 판단을 막지 않게
         return default
+
+
+def _hint(slot: Slot) -> str:
+    text = _safe(slot.edit_hint, "") if callable(slot.edit_hint) else slot.edit_hint
+    from .screen_edit_targets import HINTS
+    return text or HINTS.get(slot.edit_group, "")
 
 
 class OverlayHost:
@@ -406,7 +417,7 @@ class OverlayHost:
                 return bool(_safe(fn))
 
             def allowed(members=members):
-                return any(_safe(s.allowed) for s in members)
+                return any(_safe(s.allowed) and (s.listed is None or _safe(s.listed)) for s in members)
 
             def unlocked(members=members, group=group):
                 # 편집에서 풀었거나 탭에서 이미 풀어 둔 창(편집 시작 때 처음 체크 — 화면 편집은 체크마다 set_unlocked를 부름)
@@ -419,7 +430,9 @@ class OverlayHost:
                     self.reset_position(s.key)
             targets.append(Target(group, first.label, first.group, enabled, unlocked,
                                   lambda on, group=group: self.set_edit_unlocked(group, on),
-                                  allowed=allowed, reset=reset if resettable else None))
+                                  allowed=allowed, reset=reset if resettable else None, set_used=first.set_used if first.set_ok is None or _safe(first.set_ok) else None,
+                                  hint=lambda first=first: _hint(first),
+                                  sample=lambda first=first: first.edit_sample is None or bool(_safe(first.edit_sample))))
         return targets
 
     # ---- 일시정지·종료 ----

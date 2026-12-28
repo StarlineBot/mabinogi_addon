@@ -108,20 +108,17 @@ def test_selection_drives_only_the_visible_editing_feature(window, monkeypatch):
     assert not any(tab._active() for tab in tabs.values())
 
 
-@pytest.mark.parametrize('from_guide', [False, True])
 @pytest.mark.parametrize('finish', ['complete', 'skip'])
-def test_tour_both_directions_and_approved_return(window, from_guide, finish):
+def test_tour_both_directions_and_approved_return(window, finish):
     w, app = window
     w._open_setup_feature('dorcha')
     w._convenience_tabs.setCurrentIndex(1)  # 0.35.0 편의기능 B안(마우스 커서 명세 1절): 2단 계산기·그림대화 — 예전 3번째 계산기 탭 대신 그림대화(1)
     w._tabs.setCurrentIndex(2)
     before = deepcopy(config._read_local_config())
     paused = w._paused
-    w._run_tour(from_guide=from_guide)
+    w._run_tour()
     tour = w._tour
     assert len(tour._steps) == 8  # 둘러보기 8단계(first-use-v3 3절)
-    from mabinogi_addon.ui.first_use import TOUR
-    assert [step.title for step in tour._steps] == [title for title, _ in TOUR]  # 첫 사용 3단계 목록과 같은 순서·같은 말
     assert tour._section_title == ''
     home, tracker, settings = 'home', w._tracker_tabs, w._settings_scroll
     expected = [home, home, tracker, tracker, tracker, tracker, tracker, settings]
@@ -148,13 +145,9 @@ def test_tour_both_directions_and_approved_return(window, from_guide, finish):
         tour._skip.click()
     app.processEvents()
     assert w._tour is None and not tour.isVisible()
-    if from_guide:
-        assert w._tabs.currentWidget() is w._tracker_tabs
-        assert w._tracker_tabs.currentWidget() is w._combat_pages['buff']
-    else:
-        assert w._tabs.currentWidget() is w._convenience_tabs
-        assert w._convenience_tabs.currentIndex() == 1  # 0.35.0 편의기능 B안(마우스 커서 명세 1절): 2단 계산기·그림대화 — 예전 3번째 계산기 탭 대신 그림대화(1)
-        assert w._tracker_tabs.currentWidget() is w._combat_pages['dorcha']
+    assert w._tabs.currentWidget() is w._convenience_tabs
+    assert w._convenience_tabs.currentIndex() == 1  # 0.35.0 편의기능 B안(마우스 커서 명세 1절): 2단 계산기·그림대화 — 예전 3번째 계산기 탭 대신 그림대화(1)
+    assert w._tracker_tabs.currentWidget() is w._combat_pages['dorcha']
     after = config._read_local_config()
     before.setdefault('general', {})['tourShown'] = True
     assert after == before and w._paused == paused
@@ -182,7 +175,7 @@ def test_logged_out_dorcha_and_tour_settings_keep_access_rules(window, monkeypat
     w._open_setup_feature('dorcha')
     assert w.dorcha_tab.enable.isEnabled()
     assert w.dorcha_tab.auto_find_btn.isEnabled()  # 일반 자동 찾기는 로그아웃 상태에서도 제공
-    w._run_tour(from_guide=True)
+    w._run_tour()
     assert getattr(w,'_tour',None) is not None
     w._run_tour()
     tour = w._tour

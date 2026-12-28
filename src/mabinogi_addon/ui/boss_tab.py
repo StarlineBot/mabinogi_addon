@@ -44,6 +44,7 @@ from ..tracker.boss_catalog import load_bosses, make_tracker
 from ..tracker.debuff_engine import PresenceSignal
 from .pattern_overlay import PatternWarningOverlay
 from .upcoming_overlay import UpcomingPatternsOverlay
+from .use_switch import UseSwitch, dim_when_off, save_use, switchable
 from .widgets import FeatureHeader, CapturePathLabel, checkbox, hint_label, wrapping_row
 
 _SOUND_DIR = paths.resource_dir() / "sounds"
@@ -127,7 +128,9 @@ class BossTab(QWidget):
 
         from .feature_copy import HELP
         from .help_dialog import help_button
-        v.addWidget(FeatureHeader("보스 패턴 알림", "보스 체력이 패턴 기준에 가까워지면 화면과 소리로 알려요. 보스 체력바가 보이는 상태에서 자동 찾기를 실행하세요.", help_button("보스 패턴 알림 사용법", HELP["보스 패턴 알림"], self)))
+        self.use_switch = UseSwitch("boss", "보스 패턴 알림")  # 홈·화면 편집과 같은 값
+        v.addWidget(FeatureHeader("보스 패턴 알림", "보스 체력이 패턴 기준에 가까워지면 화면과 소리로 알려요. 보스 체력바가 보이는 상태에서 자동 찾기를 실행하세요.", help_button("보스 패턴 알림 사용법", HELP["보스 패턴 알림"], self),
+                                  switches=(self.use_switch,)))
 
         prev_btn = QPushButton("알림 미리보기")
         prev_btn.setToolTip("경고가 화면 어디에 어떻게 뜨는지 한 번 띄워 봐요")
@@ -222,6 +225,7 @@ class BossTab(QWidget):
         up_row.addStretch()
         display_layout.addLayout(up_row)
         controls.addWidget(display)
+        dim_when_off(self.use_switch, self.warn_lock_btn, self.upcoming_lock_btn)
         self._sync_upcoming_btn()
         v.addWidget(self._controls)
         self._register()  # 체력 바 구역·헤일로보다 먼저(헤일로 기본 자리가 이 경고 아래)
@@ -409,19 +413,20 @@ class BossTab(QWidget):
             return PosStore(load, lambda point: config.save_boss_pattern({key: {"x": point.x(), "y": point.y()}}))
 
         # 우리 앱이 앞일 때도 판독·경고가 이어지므로(보스 탭에서 맞추는 중) 잠긴 내용도 보인다 — own_front
-        common = dict(front=self._front, own_front=lambda: True)
+        # 화면 편집에서는 경고와 다음 패턴 목록이 한 줄(명세 3부) — 목록은 '표시'를 켰을 때만 같이 뜬다
+        common = dict(front=self._front, own_front=lambda: True, edit_key="boss", edit_enabled=self._feature_on,
+                      set_used=lambda on: save_use("boss", on), set_ok=lambda: switchable("boss"))
         host().register(Slot(
-            WARN_KEY, "보스 패턴 경고", COMBAT, overlay=self._overlay,
+            WARN_KEY, "보스 패턴 알림", COMBAT, overlay=self._overlay,
             lock=LockStore(lambda: self._warn_locked, self._save_warn_locked), pos=pos_store("warnPos"),
             default_pos=self._warn_default, active=self._feature_on, content=self._overlay.has_message,
             preview=self._overlay.previewing, **common))
         host().register(Slot(
-            UPCOMING_KEY, "다음 패턴 목록", COMBAT, overlay=self._upcoming,
+            UPCOMING_KEY, "보스 패턴 알림", COMBAT, overlay=self._upcoming,
             lock=LockStore(lambda: self._upcoming_locked, self._save_upcoming_locked), pos=pos_store("upcomingPos"),
-            default_pos=self._upcoming_default, resettable=False,
+            default_pos=self._upcoming_default, resettable=False, used=self.show_upcoming.isChecked,
             active=lambda: self._feature_on() and self._region is not None and self.show_upcoming.isChecked(),
-            content=lambda: bool(self._upcoming.items),
-            edit_enabled=lambda: self._feature_on() and self.show_upcoming.isChecked(), **common))
+            content=lambda: bool(self._upcoming.items), **common))
 
     def _feature_on(self) -> bool:
         """보스 패턴 알림을 켰나 — 화면 편집 목록 '켠 기능'과 같은 값(setup_state.enabled("boss"))."""

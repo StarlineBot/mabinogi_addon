@@ -41,12 +41,18 @@ FEATURES = (
 BY_KEY = {feature.key: feature for feature in FEATURES}
 
 
+START_ON = ("buff", "debuff", "boss")  # 새 설치에서 켜진 채 시작
+
+
 def initialize_new_user(path=None):
     path = config.LOCAL_CONFIG_PATH if path is None else path
     # 누락된 enabled 값이나 손상된 본 파일을 신규 사용자로 해석하지 않는다.
     if path.exists() or path.with_name(path.name + ".bak").exists() or config._read_local_config(path):
         return
     data = {feature.section: {"enabled": False} for feature in FEATURES}
+    # 처음부터 켜 둘 것(사용자 확정 12-28, 화면 편집 명세 3부 3번): 안내에서 '다음'만 눌러도 뭔가 나오게. 나머지는 꺼짐.
+    from .autofind_regions import USE_KEYS
+    data["autofindV2"] = {"use": {key: key in START_ON for key in USE_KEYS}}
     data["general"] = {"firstUse": "pending"}  # 첫 사용 안내 v3는 새 설치에만(first-use-v3 4절)
     config._write_local_config(data, path)
 
@@ -83,7 +89,7 @@ def region_enabled(key, raw):
     """지금(v2 꺼짐) 규칙: 버프·디버프·보스 패턴·1분 헤일로·단축바는 영역이 있으면 켜짐."""
     feature = BY_KEY[key]
     if key == "memo":
-        return valid_box(section(raw,"memoTracker").get("captureRegion"))
+        return memo_used(raw) and valid_box(section(raw, "memoTracker").get("captureRegion"))
     if key in ("buff", "debuff", "boss", "halo_timer", "stat_bars", "skillbar"):
         target = section(raw, feature.section)
         if key == "skillbar":
@@ -91,6 +97,13 @@ def region_enabled(key, raw):
             return isinstance(anchor, dict) and all(type(anchor.get(k)) is int for k in ("x", "y"))
         return valid_box(target.get("captureRegion" if key in ("buff", "debuff") else "box"))
     return bool(section(raw, feature.section).get("enabled", feature.default_enabled))
+
+
+def memo_used(raw) -> bool:
+    """메모 사용 값(memoTracker.use). 저장된 적이 없으면 예전 규칙 — 표시 자리가 있으면 켜짐(이미 쓰던 사람은 켜진 채)."""
+    target = section(raw, "memoTracker")
+    use = target.get("use")
+    return use if isinstance(use, bool) else valid_box(target.get("captureRegion"))
 
 
 def selected(key, raw=None):
@@ -123,6 +136,10 @@ def save_enabled(key, value):
         autofind_regions.set_use(key, value)
         return
     raw = config._read_local_config()
+    if key == "memo":
+        raw["memoTracker"] = {**section(raw, "memoTracker"), "use": bool(value)}
+        config._write_local_config(raw)
+        return
     feature = BY_KEY[key]
     target = dict(section(raw, feature.section))
     target["enabled"] = bool(value)

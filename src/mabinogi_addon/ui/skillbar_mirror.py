@@ -100,6 +100,7 @@ class ChunkOverlay(MovableOverlay):
         self._cells: list[QPixmap | None] = [None] * CELLS  # 각 칸 아이콘(없으면 빈 칸)
         self._hidden: list[bool] = [False] * CELLS  # 숨긴 칸(0.49.0: 잠금 해제면 흐린 자리로 그려 우클릭이 먹게)
         self._locked = False
+        self._relayout()  # 원본을 한 번도 못 읽었어도(화면 편집의 빈 틀) 묶음 크기로
 
     @property
     def gdef(self) -> GroupDef:

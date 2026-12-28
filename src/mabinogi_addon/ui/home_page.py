@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap
+from PySide6.QtGui import QColor, QIcon, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import (QAbstractButton, QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton,
                                QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
 
@@ -53,7 +53,7 @@ COMBAT_ROWS = (("buff", "버프", False), ("debuff", "디버프", False),
                ("boss", "보스 패턴 알림", False), ("halo", "1분 헤일로", False),
                ("stat_bars", "체력바", True), ("dorcha", "도르카 표시", True),
                ("tuarim", "투아림 알림", True), ("custom", "커스텀 오버레이", True),
-               ("skillbar", "단축바", False), ("memo", "메모", False))
+               ("skillbar", "단축바", False), ("memo", "메모", True))
 # 아래 한 줄 3칸(중요도·자주 보는 순): (묶음 제목, [(키, 이름, 스위치 있음)])
 BOTTOM_BOXES = (("최적화", (("opt", "게임 최적화", True), ("fps", "게임 위 정보", True),
                            ("cursor", "마우스 커서", True))),  # 0.37.0: 커서는 최적화 › 마우스 커서
@@ -211,6 +211,7 @@ class FeatureRow(QFrame):
 
 
 class HomePage(QWidget):
+    edit_requested = Signal()  # 화면 편집(명세 3부: 홈이 위쪽 막대를 덮어 그 단추가 안 보이므로 홈에도)
     menu_requested = Signal()  # 전체 메뉴 › — 홈을 닫고 마지막 탭으로
     open_feature = Signal(str)  # 줄·› 누름 → 그 화면
     open_region = Signal(str)  # 설정 필요 상자의 영역 지정 → 그 화면의 영역 지정 상자
@@ -303,6 +304,15 @@ class HomePage(QWidget):
         self.channel_box.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
         top.addWidget(self.channel_box, 0, Qt.AlignmentFlag.AlignVCenter)
         top.addSpacing(10)
+        from .grid import grid_icon
+        self.edit_btn = QPushButton(" 화면 편집")
+        self.edit_btn.setObjectName("homeEdit")   # '전체 메뉴'와 같은 모양
+        self.edit_btn.setIcon(QIcon(grid_icon(_D["accent"])))
+        self.edit_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.edit_btn.setToolTip("화면 편집: 게임 위 창들을 한 번에 띄워 자리를 옮겨요")
+        self.edit_btn.clicked.connect(self.edit_requested.emit)
+        top.addWidget(self.edit_btn)
+        top.addSpacing(8)
         self.menu_btn = QPushButton("전체 메뉴  ›")
         self.menu_btn.setObjectName("homeMenu")
         self.menu_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -428,9 +438,9 @@ class HomePage(QWidget):
             QLabel#h_text {{ color:{d['text']}; }} QLabel#h_title {{ color:{d['title']}; }} QLabel#h_sub {{ color:{d['sub']}; }}
             QLabel#h_muted {{ color:{d['muted']}; }} QLabel#h_warn {{ color:{d['warn']}; }}
             QLabel#h_warn_text {{ color:{d['warn_text']}; }} QLabel#h_warn_sub {{ color:{d['warn_sub']}; }}
-            QPushButton#homeMenu {{ color:{d['text']}; background:{d['menu_bg']}; border:1px solid {d['menu_border']}; border-radius:8px;
+            QPushButton#homeMenu, QPushButton#homeEdit {{ color:{d['text']}; background:{d['menu_bg']}; border:1px solid {d['menu_border']}; border-radius:8px;
                                     padding:8px 14px; font-size:12px; }}
-            QPushButton#homeMenu:hover {{ border-color:{d['accent']}; }}
+            QPushButton#homeMenu:hover, QPushButton#homeEdit:hover {{ border-color:{d['accent']}; }}
             #homeChannel {{ background:{d['box']}; border:1px solid {d['border']}; border-radius:8px; }}
             QLabel#homeChannelText {{ background:transparent; font-size:12px; }}
             QPushButton#homeChannelRefresh {{ color:{d['text']}; background:transparent; border:1px solid {d['border']}; border-radius:6px;
@@ -473,6 +483,8 @@ class HomePage(QWidget):
         KIND_COLORS.update(ok=_D["ok"], muted=_D["muted"], warn=_D["warn"])
         self._apply_style()
         self._triangle.setPixmap(paint_icon("region", _D["warn"]))
+        from .grid import grid_icon
+        self.edit_btn.setIcon(QIcon(grid_icon(_D["accent"])))
         kind, self.state_icon.kind = self.state_icon.kind, None
         if kind is not None:
             self.state_icon.set_kind(kind)

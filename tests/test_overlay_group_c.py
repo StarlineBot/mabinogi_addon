@@ -6,11 +6,11 @@
 import pytest
 from PySide6.QtCore import QPoint, QRect
 
-from mabinogi_addon import config
+from mabinogi_addon import config, setup_state
 from mabinogi_addon.ui.overlay_host import host
 from overlay_rig import GAME, OTHER, Rig
 from test_navigation import window  # noqa: F401
-from test_screen_edit import lock_all, set_creator, start
+from test_screen_edit import expand, lock_all, put, set_creator, start
 
 GROUPS = ("dorcha", "stat_bars", "skillbar", "skill_cooldown")
 ONE = {"dorcha": "dorcha", "stat_bars": "stat_hp", "skillbar": "skillbar_b0r0c0", "skill_cooldown": "skill_cooldown_1"}
@@ -70,6 +70,7 @@ def test_unlocked_while_hidden_saves_unlocked(window, monkeypatch, group):
     assert not _saved_locked(group) and not host().locked(ONE[group])
 
 
+@pytest.mark.autofind_default
 @pytest.mark.parametrize("group", GROUPS)
 def test_edit_check_shows_without_touching_tab_lock(window, monkeypatch, group):
     rig = Rig(*window, monkeypatch)
@@ -79,8 +80,8 @@ def test_edit_check_shows_without_touching_tab_lock(window, monkeypatch, group):
     rig.lock_all(True)
     ed = start(w, rig.app)
     try:
-        ed.panel.show_off.setChecked(True)
-        ed.panel.boxes[group].setChecked(True)
+        expand(ed)
+        put(ed, group)
         shown = _windows(group)
         assert shown and all(ov.isVisible() and not ov.locked for ov in shown)
         assert _button(w, group).isChecked() and _saved_locked(group)
@@ -90,22 +91,26 @@ def test_edit_check_shows_without_touching_tab_lock(window, monkeypatch, group):
     assert _button(w, group).isChecked() and _saved_locked(group)
 
 
+@pytest.mark.autofind_default
 @pytest.mark.parametrize("group", GROUPS)
 def test_edit_finish_locks_window_left_unlocked_in_tab(window, monkeypatch, group):
     rig = Rig(*window, monkeypatch)
     w = rig.w
     set_creator(monkeypatch, w)
     lock_all(w)
+    if group in ("stat_bars", "skillbar"):
+        setup_state.save_enabled(group, True)   # 꺼진 동안은 잠금 버튼이 흐림
     rig.lock_all(True)
     _button(w, group).click()
     assert not _saved_locked(group)
     ed = start(w, rig.app)
-    ed.panel.show_off.setChecked(True)
-    ed.panel.boxes[group].setChecked(True)
+    expand(ed)
+    put(ed, group)
     ed.finish()
     assert _button(w, group).isChecked() and _saved_locked(group)
 
 
+@pytest.mark.autofind_default
 def test_edit_does_not_show_bars_or_chunks_turned_off(window, monkeypatch):
     rig = Rig(*window, monkeypatch)
     w = rig.w
@@ -115,9 +120,9 @@ def test_edit_does_not_show_bars_or_chunks_turned_off(window, monkeypatch):
     w.skillbar_tab._chunks_cfg.setdefault("b0r1c1", {})["show"] = False
     ed = start(w, rig.app)
     try:
-        ed.panel.show_off.setChecked(True)
+        expand(ed)
         for group in ("stat_bars", "skillbar"):
-            ed.panel.boxes[group].setChecked(True)
+            put(ed, group)
         assert {s for s, ov in w.stat_bars_tab._overlays.items() if ov.isVisible()} == {"hp", "sta"}
         shown = {k for k, ov in w.skillbar_tab._overlays.items() if ov.isVisible()}
         assert len(shown) == 11 and "b0r1c1" not in shown
@@ -131,7 +136,7 @@ def test_reset_button_targets_unchanged(window, monkeypatch):
     set_creator(monkeypatch, window[0])
     targets = host().edit_targets()
     assert set(GROUPS) <= {t.key for t in targets}
-    assert {t.key for t in targets if t.reset is not None} == {"boss_bar", "boss_warn", "halo", "cooldown"}
+    assert {t.key for t in targets if t.reset is not None} == {"boss_bar", "boss", "halo", "cooldown"}
 
 
 # ---- 자리 ----

@@ -156,6 +156,17 @@ class DorchaTab(QWidget):
         """로그인 변경(login_changed): 표시 조건을 다시 적용한다(투아림 %는 2026-10-28부터 모든 사용자)."""
         self._apply_gate()
 
+    def used(self):
+        """이 창을 쓰나 — 도르카 표시 또는 투아림 % 표시(같은 창)."""
+        return bool(self._cfg["enabled"] or (self._cfg["showTuarim"] and self._percent_control is not None))
+
+    def set_used(self, on):
+        """화면 편집 스위치 — 끄면 창에 그리는 둘 다 끈다."""
+        if self.enable.isChecked() != bool(on):
+            self.enable.setChecked(bool(on))
+        if not on and self._percent_control is not None and self._percent_control.isChecked():
+            self._percent_control.setChecked(False)
+
     def percent_requested(self):
         return (self._cfg["showTuarim"] and self._tuarim_source is not None
                 and self._alpha_ready
@@ -175,6 +186,7 @@ class DorchaTab(QWidget):
                 self._percent_control.setChecked(self._cfg["showTuarim"])
             return
         self._cfg["showTuarim"] = checked
+        self._apply_gate()
         self._set_percent(None)
         self._update_value_label()
         self._update_elements()
@@ -203,8 +215,10 @@ class DorchaTab(QWidget):
     def _apply_gate(self):
         logged = self._logged_in()
         self.clear_region_btn.setEnabled(self._region is not None and not self._shutting_down)
-        for control in (self.enable,self.scale_spin,self.lock_chk,self.region_btn):
+        for control in (self.enable,self.region_btn):
             control.setEnabled(not self._shutting_down and not self._autofind_busy)
+        for control in (self.scale_spin,self.lock_chk):  # 꺼진 동안 흐리게(화면 편집 명세 3부)
+            control.setEnabled(not self._shutting_down and not self._autofind_busy and self.used())
         self.auto_find_btn.setEnabled(not self._shutting_down and not self._autofind_busy)
         if self._percent_control is not None:
             self._percent_control.setVisible(self._alpha_ready)
@@ -303,7 +317,7 @@ class DorchaTab(QWidget):
             content=lambda: (self._cfg["enabled"] and self._region is not None) or self.percent_requested(),
             own_front=lambda: self._view.isVisible(),
             front=lambda: (self._watcher.is_game_active(), self._watcher.is_self_active()),
-            fill=self._fill_overlay, edit_enabled=self.enable.isChecked))
+            fill=self._fill_overlay, edit_enabled=self.used, set_used=self.set_used))
 
     @staticmethod
     def _default_spot(overlay):
@@ -753,6 +767,7 @@ class DorchaTab(QWidget):
 
     def _on_enabled(self, checked):
         self._cfg["enabled"] = checked
+        self._apply_gate()
         self._invalidate_search()
         self._set_value(None)
         self._update_elements()

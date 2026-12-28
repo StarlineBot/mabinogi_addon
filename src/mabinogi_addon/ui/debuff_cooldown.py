@@ -330,13 +330,44 @@ class DebuffCooldown(QObject):
         # 잠금은 디버프 탭 '위치 잠금'을 따름(사용자 12-18), 쓰는 창만(12-21): 목록 창 켬 → 목록만, 끔 → 가운데 경고만
         common = dict(lock=LockFollows(lambda: self._tab_locked), allowed=self._allowed,
                       active=lambda: bool(self._last_access) and bool(self.board.ids), front=self._front,
-                      boss_gate=lambda: self._gate.visible, edit_key=EDIT_KEY)
+                      boss_gate=lambda: self._gate.visible, edit_key=EDIT_KEY,
+                      edit_enabled=lambda: bool(self.board.ids), set_used=self.set_used)
         host().register(Slot(LIST_KEY, "쿨다운 추적", COMBAT, overlay=self._list, pos=pos_store('listPos'),
                              default_pos=self._list_default, used=self._listed, content=self._list.has_rows,
                              **common))
         host().register(Slot(WARN_KEY, "쿨다운 추적", COMBAT, overlay=self._warning, pos=pos_store('warnPos'),
                              default_pos=self._warning_default, used=lambda: not self._listed(),
                              content=self._warning.has_message, **common))
+
+    def set_used(self, on):
+        """화면 편집 스위치 — 항목 설정의 '쿨다운 추적'과 같은 값. 끄면 켜 둔 항목을 기억했다가, 켜면 그 항목을 다시 켠다
+        (기억이 없으면 붕괴의 파동)."""
+        section = read_section()
+        ids = [did for did in self._ids() if self._tracked(did)]
+        if on:
+            saved = section.get('lastOn')
+            wanted = [did for did in saved if did in ids] if isinstance(saved, list) else []
+            wanted = wanted or [did for did in ids if did == COLLAPSE]
+        else:
+            wanted = [did for did in ids if load_item(section, did, self._label(did)).on]
+        if not wanted:
+            return
+
+        def update(section):
+            items = dict(section['items']) if isinstance(section.get('items'), dict) else {}
+            for did in wanted:
+                item = load_item(section, did, self._label(did))
+                items[did] = {**dict(cooldown=item.cooldown, lead=item.lead, offset=item.offset, sound=item.sound),
+                              **(items[did] if isinstance(items.get(did), dict) else {}), 'on': bool(on)}
+            section['items'] = items
+            if not on:
+                section['lastOn'] = wanted
+        if self._write(update):
+            for kind, box in self._boxes.items():
+                if box.current is not None:
+                    self.select(box.current, kind)
+            self.refresh_items()
+            self.items_changed.emit()
 
     def _refresh(self, *keys):
         from .overlay_host import host

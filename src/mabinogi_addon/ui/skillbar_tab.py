@@ -37,6 +37,7 @@ from .skillbar_mirror import (
     slice_group_np,
 )
 MIRROR_INTERVAL = 0.12  # 기존 120ms 그대로(표시용) — 캡처는 공유 작업 스레드
+from .use_switch import UseSwitch, dim_when_off, save_use, switchable
 from .widgets import checkbox, hint_label
 
 ANCHOR_BOX = (40, 40)  # 첫 아이콘(1칸) 크기 — 이 박스를 첫 아이콘에 맞춰 클릭
@@ -87,8 +88,9 @@ class SkillbarTab(QWidget):
         v = QVBoxLayout(self)
         v.setContentsMargins(12, 12, 12, 12)
         v.setSpacing(10)
+        self.use_switch = UseSwitch("skillbar", "단축바")  # 홈·화면 편집과 같은 값
         v.addWidget(tab_header(
-            "게임 원본 단축바를 그룹별로 복제해 원하는 위치에 표시해요.", HELP_TITLE, HELP_HTML, self
+            "게임 원본 단축바를 그룹별로 복제해 원하는 위치에 표시해요.", HELP_TITLE, HELP_HTML, self, switches=(self.use_switch,)
         ))
         self._beta_notice = hint_label("")
         self._beta_notice.hide()
@@ -144,6 +146,7 @@ class SkillbarTab(QWidget):
         self.lock_all_btn.clicked.connect(self._set_locked_all)
         ctl.addWidget(self.lock_all_btn)
         display_layout.addLayout(ctl)
+        dim_when_off(self.use_switch, self.scale_spin, self.lock_all_btn)
 
         pr = QHBoxLayout()
         pr.addWidget(QLabel("기본 배치"))
@@ -198,6 +201,8 @@ class SkillbarTab(QWidget):
         self._beta_notice.hide()
         for w in self._gated:
             w.setEnabled(not self._shutting_down)
+        if not self._shutting_down:
+            self.use_switch.dim()  # 꺼져 있으면 잠금·배율은 계속 흐리게
         self.auto_find_btn.setEnabled(not self._autofind_busy)
         self.view_region_btn.setEnabled(self._anchor is not None and not self._shutting_down)
 
@@ -217,16 +222,24 @@ class SkillbarTab(QWidget):
             ov.set_hidden(self._cells_on(key))
             self._overlays[key] = ov
             host().register(Slot(
-                self._slot_key(key), "단축바 조각", COMBAT, overlay=ov, edit_key="skillbar",
+                self._slot_key(key), "단축바", COMBAT, overlay=ov, edit_key="skillbar",
                 lock=LockStore(lambda k=key: bool(self._chunks_cfg.get(k, {}).get("locked", False)),
                                lambda locked, k=key: self._set_lock(k, locked)),
                 pos=PosStore(lambda k=key: load(k), lambda _point: self._save(moved=True)),
                 default_pos=lambda _ov, k=key: QPoint(*self._default_layout()[0][k]), resettable=False,
                 unlocked_sample=False, allowed=lambda: not self._shutting_down,
-                used=lambda k=key: self._anchor is not None and self._chunks_cfg.get(k, {}).get("show", True),
+                used=lambda k=key: self._chunk_used(k),
                 active=lambda: not self._paused, content=lambda: True, own_front=self.isVisible,
                 front=lambda: (self._watcher.is_game_active(), self._watcher.is_self_active()),
-                edit_enabled=lambda: setup_state.enabled("skillbar")))
+                edit_enabled=lambda: setup_state.enabled("skillbar"), set_used=lambda on: save_use("skillbar", on),
+                set_ok=lambda: switchable("skillbar")))
+
+    def _chunk_used(self, key: str) -> bool:
+        """'표시'로 고른 묶음이고 원본 자리를 앎. 화면 편집에서는 켜기만 했으면 자리를 찾기 전에도 빈 틀을 띄워 바로 놓을 수 있게."""
+        from .overlay_host import host
+        if not self._chunks_cfg.get(key, {}).get("show", True):
+            return False
+        return self._anchor is not None or (host().editing() and self._afr.active() and self._afr.use_on("skillbar"))
 
     @staticmethod
     def _slot_key(key: str) -> str:

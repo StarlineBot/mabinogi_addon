@@ -180,7 +180,8 @@ def test_rows_layout_and_painted_switch_only_where_settings_exist():
     page = HomePage()
     with_switch = {key for key, row in page.rows.items() if row.switch is not None}
     # 0.36.0: 아래 줄 4번째 칸 `편의기능 › 마우스 커서` 스위치(마우스 커서 명세 5절)
-    assert with_switch == {"stat_bars", "dorcha", "tuarim", "custom", "opt", "fps", "blackbox", "cursor"}
+    assert with_switch == {"stat_bars", "dorcha", "tuarim", "custom", "opt", "fps", "blackbox", "cursor",
+                           "memo"}  # 0.79.0: 메모도 사용 스위치
     assert [key for key, *_ in COMBAT_ROWS] == ["buff", "debuff", "boss", "halo", "stat_bars", "dorcha",
                                                 "tuarim", "custom", "skillbar", "memo"]
     page.resize(790, 800)

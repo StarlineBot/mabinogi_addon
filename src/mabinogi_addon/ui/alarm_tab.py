@@ -180,19 +180,17 @@ class AlarmTab(QWidget):
             self._save_items()  # 앱이 꺼져 있던 동안 끝난 타이머는 빠짐(울리지 않음)
 
         v = QVBoxLayout(self)
-        v.addWidget(FeatureHeader("알람", DESCRIPTION))
+        from .use_switch import name_switch
+        self.enable = name_switch(switch(), "알람")
+        v.addWidget(FeatureHeader("알람", DESCRIPTION, switches=(self.enable,)))
         box = QGroupBox("알람")
         bv = QVBoxLayout(box)
-        self.enable = switch("알람 사용")
         self.enable.setChecked(self._cfg["enabled"])
         self.enable.toggled.connect(self._on_enable)
         self.status = QLabel("")
         self.status.setWordWrap(True)
         self.status.setMinimumWidth(0)
-        top = QHBoxLayout()
-        top.addWidget(self.enable)
-        top.addWidget(self.status, 1)
-        bv.addLayout(top)
+        bv.addWidget(self.status)
         bv.addWidget(self._erinn_row())
 
         mode = QHBoxLayout()
@@ -531,7 +529,7 @@ class AlarmTab(QWidget):
 
     def _refresh_status(self, force: bool = False) -> None:
         now = self._now()
-        text = model.status_text(self.clock, now) if self.enable.isChecked() else "꺼짐"
+        text = model.status_text(self.clock, now) if self.enable.isChecked() else "켜면 정한 시각에 알려줘요"
         if text == self._status_cache and not force:
             return
         self._status_cache = text
@@ -599,7 +597,13 @@ class AlarmTab(QWidget):
             content=lambda: bool(self._lines),
             front=lambda: (self._watcher is not None and self._safe(self._watcher.is_game_active),
                            self._watcher is not None and self._safe(self._watcher.is_self_active)),
-            fill=lambda overlay: overlay.set_lines(self._lines)))
+            fill=lambda overlay: overlay.set_lines(self._lines), set_used=self._set_list_used))
+
+    def _set_list_used(self, on: bool) -> None:
+        """화면 편집 스위치 = '게임 위에 다가오는 알람 보이기'. 알람을 꺼 둔 채 켜면 띄울 것이 없으니 알람도 켠다(끌 때는 목록만)."""
+        if on and not self.enable.isChecked():
+            self.enable.setChecked(True)
+        self.show_check.setChecked(bool(on))
 
     @property
     def _overlay(self):

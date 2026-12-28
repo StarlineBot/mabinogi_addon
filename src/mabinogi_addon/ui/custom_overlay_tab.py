@@ -113,6 +113,7 @@ class CustomOverlayTab(QWidget):
             # 항상 캡처(mss)로 그린다.
             force_capture=config.load_mirror_force_capture(),
             edit_enabled=lambda: self.enable.isChecked(),
+            set_used=lambda on: self.enable.setChecked(bool(on)),
             parent=self,
         )
         self._active_preset: str | None = None
@@ -137,15 +138,15 @@ class CustomOverlayTab(QWidget):
         # 스크롤바가 생겼다. 위젯 간격을 살짝 줄여 그만큼의 여유를 확보한다.
         v.setSpacing(8)
 
-        v.addWidget(tab_header(
-            "게임 화면의 일부를 복제해 원하는 위치에 표시해요.",
-            HELP_TITLE, HELP_HTML, self
-        ))
+        from .use_switch import name_switch
         from .widgets import feature_switch
         self._paused = False
-        self.enable = feature_switch("custom", "커스텀 오버레이 사용")  # 기능 켜기 = 스위치(명세 14.5)
+        self.enable = name_switch(feature_switch("custom", ""), "커스텀 오버레이")  # 기능 켜기 = 스위치(명세 14.5), 제목 옆
+        v.addWidget(tab_header(
+            "게임 화면의 일부를 복제해 원하는 위치에 표시해요.",
+            HELP_TITLE, HELP_HTML, self, switches=(self.enable,)
+        ))
         self.enable.toggled.connect(self._on_enable)
-        v.addWidget(self.enable)
         self._mgr.set_paused(not self.enable.isChecked())
         # 프리셋(명세 11.2): 1줄 선택·불러오기·관리, 2줄 현재 프리셋 · 자동 저장 + 다른 이름으로 저장(안내 2줄 삭제)
         preset_box = QGroupBox("프리셋")

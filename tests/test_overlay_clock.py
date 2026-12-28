@@ -73,7 +73,7 @@ def test_panel_names_and_clock_options(app):
     host = QWidget()
     panel = OptimizationPanel(host)
     try:
-        assert panel.frames_toggle.text() == '정보 표시'
+        assert panel.frames_toggle.accessibleName() == '게임 위 정보 사용'
         assert panel.metric_boxes['clock'].text() == '현재 시각'
         assert [panel.clock_format.itemText(i) for i in range(2)] == ['24시간 (21:41)', '12시간 (PM 9:41)']
         assert panel.clock_seconds.text() == '초 표시' and panel.clock_seconds.isChecked()

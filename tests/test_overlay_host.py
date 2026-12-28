@@ -207,7 +207,7 @@ def test_edit_targets_group_one_row_per_edit_key():
 
 # ---- 앱 연결(보스 체력 바·쿨다운) -------------------------------------------------------------------
 from test_navigation import window  # noqa: E402,F401
-from test_screen_edit import lock_all, set_creator, start  # noqa: E402
+from test_screen_edit import expand, lock_all, put, set_creator, start  # noqa: E402
 
 
 def test_shutdown_saves_edit_lock_for_boss_bar(window, monkeypatch):
@@ -217,8 +217,8 @@ def test_shutdown_saves_edit_lock_for_boss_bar(window, monkeypatch):
     lock_all(w)
     bar = w.boss_tab.bar_section
     ed = start(w, app)
-    ed.panel.show_off.setChecked(True)
-    ed.panel.boxes["boss_bar"].setChecked(True)
+    expand(ed)
+    put(ed, "boss_bar")
     assert bar._cfg["locked"] and bar.lock_btn.isChecked() and config.load_boss_bar_overlay()["locked"]
     assert bar._overlay.isVisible() and not bar._overlay.locked
     ed.finish()
@@ -259,6 +259,7 @@ def test_game_window_maps_to_its_monitor_with_mixed_scaling():
     assert window_logical((9000, 0, 9100, 100), screens) == (None, None)
 
 
+@pytest.mark.autofind_default
 def test_reset_on_secondary_game_monitor_keeps_all_six_windows_there(window, monkeypatch):
     """고칠 것 1: 게임이 보조 모니터(왼쪽 -1920)면 '체크한 창 기본 자리로' 뒤 여섯 창 모두 그 모니터 안(예전엔 넷이 기본 모니터로)."""
     w, app = window
@@ -270,9 +271,9 @@ def test_reset_on_secondary_game_monitor_keeps_all_six_windows_there(window, mon
     boss, halo, cd = w.boss_tab, w.boss_tab.halo_capture, w.debuff_tab.cooldown
     ed = start(w, app)
     try:
-        ed.panel.show_off.setChecked(True)
+        expand(ed)
         for key in ("boss_bar", "boss_warn", "halo", "cooldown"):
-            ed.panel.boxes[key].setChecked(True)
+            put(ed, key)
         ed.panel.reset_btn.click()
         windows = {"보스 체력 바": boss.bar_section._overlay, "보스 패턴 경고": boss._overlay,
                    "헤일로 카운트다운": halo._countdown, "헤일로 경고": halo._warning,

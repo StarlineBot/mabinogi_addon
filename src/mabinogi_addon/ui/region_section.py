@@ -41,7 +41,7 @@ def unplaced_text(key: str, legacy: str) -> str:
     if state is None:
         return legacy
     if not autofind_regions.wanted(key):
-        return "꺼짐 — 홈에서 켜면 위치를 찾아요"
+        return "켜면 위치를 찾아요"
     if state in ("wait", "hidden"):
         return "위치 — 게임 화면에 보이면 찾아요"
     if state == "missing":
@@ -57,7 +57,7 @@ def autofind_text(key: str | None) -> str | None:
     if autofind_regions.is_fixed(key):
         return "직접 지정 · 자동으로 찾지 않아요"
     if not autofind_regions.wanted(key):
-        return "자동으로 찾기 · 꺼짐 — 읽지 않아요"
+        return "자동으로 찾기"  # 꺼진 것은 제목 옆 스위치가 보여 줌
     state = autofind_regions.place(key)
     if state == "found":
         return "자동으로 찾은 자리로 읽어요"
@@ -75,12 +75,9 @@ def autofind_combined(keys: dict) -> str | None:
         return None
     parts = []
     for key, name in keys.items():
-        if not autofind_regions.wanted(key):
-            state = "꺼짐"
-        else:
-            state = PLACE_TEXT[autofind_regions.place(key)]
-        parts.append(f"{name} {state}")
-    return "자동으로 찾기 · " + " · ".join(parts)
+        if autofind_regions.wanted(key):   # 꺼진 것은 제목 옆 스위치가 보여 줌
+            parts.append(f"{name} {PLACE_TEXT[autofind_regions.place(key)]}")
+    return " · ".join(["자동으로 찾기", *parts])
 
 
 def refresh_autofind(key: str | None = None) -> None:
@@ -327,6 +324,6 @@ def _short(key: str | None) -> str:
     if autofind_regions.is_fixed(key):
         return "직접 지정 ·"
     if not autofind_regions.wanted(key):
-        return "꺼짐"
+        return ""   # 꺼진 것은 제목 옆 스위치가 보여 줌
     state = autofind_regions.place(key)
     return {"found": "자동", "v1": "저장된 영역", "user": "직접 지정"}.get(state, PLACE_TEXT.get(state, ""))

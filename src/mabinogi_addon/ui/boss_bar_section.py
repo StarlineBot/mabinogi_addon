@@ -95,7 +95,7 @@ class BossBarSection(QGroupBox):
             # 우리 앱이 앞이어도 이 구역이 보이는 동안은 표시(보스 탭에서 값을 보며 맞출 때) — 지금 동작 그대로
             own_front=self.isVisible,
             front=self._front, fill=self._fill,
-            edit_enabled=lambda: self._cfg["enabled"],
+            edit_enabled=lambda: self._cfg["enabled"], set_used=self.enable.setChecked,
         ))
 
     @property

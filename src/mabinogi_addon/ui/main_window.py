@@ -548,8 +548,8 @@ class MainWindow(QMainWindow):
         cv.addWidget(self._pages)
         self.first_use.feature_toggled.connect(self._home_switch)  # 홈 스위치와 같은 값·같은 경로
         self.first_use.game_connected.connect(self._first_use_game)
-        self.first_use.later.connect(lambda: self._finish_first_use("later", tour=False))
-        self.first_use.finished.connect(lambda tour: self._finish_first_use("done", tour=tour))
+        self.first_use.later.connect(lambda: self._finish_first_use("later"))
+        self.first_use.finished.connect(lambda: self._finish_first_use("done"))
         self.settings_tab.reopen_setup.connect(self._open_guide)
         self.settings_tab.reopen_guide.connect(self._open_guide)
         self.settings_tab.login_changed.connect(self.dorcha_tab.login_refresh)
@@ -568,6 +568,7 @@ class MainWindow(QMainWindow):
         self.home_page.hide()
         central.installEventFilter(self)
         self.home_page.menu_requested.connect(self._hide_home)
+        self.home_page.edit_requested.connect(self.start_screen_edit)
         self.home_page.open_feature.connect(self._home_open_feature)
         self.home_page.open_region.connect(self._home_open_region)
         self.home_page.open_combat_tab.connect(self._home_open_combat_tab)
@@ -606,10 +607,13 @@ class MainWindow(QMainWindow):
         self.memo_overlay = MemoOverlay(font_size=int(memo.get("fontSize", 16)))
         self.memo_overlay.set_markdown(str(memo.get("text", "")))
         self.memo_tab.lock_toggled.connect(self._on_memo_lock)
-        self.memo_tab.region_changed.connect(self._apply_memo_region)
+        self.memo_tab.region_changed.connect(self._on_memo_region_picked)
+        self.memo_tab.use_changed.connect(self._set_memo_use)
         self.memo_tab.font_changed.connect(self._on_memo_font)
         self.memo_tab.text_changed.connect(self._on_memo_text)
         self._memo_locked = bool(memo.get("locked", False))
+        from .. import setup_state
+        self._memo_use = setup_state.memo_used(config._read_local_config())
         self._memo_region = config.load_capture_region("memoTracker")  # 표시 판단용(0.25초 판단이 설정 파일을 읽지 않게)
         self._register_memo_overlay()
 
@@ -919,8 +923,10 @@ class MainWindow(QMainWindow):
 
     def _home_switch(self, key, on) -> None:
         """홈 스위치 = 해당 화면의 기존 설정(양쪽 동기화). 새 켜기/끄기 기능은 만들지 않는다(명세 12.3)."""
-        if key == "stat_bars" and not autofind_regions.active():
-            self.stat_bars_tab.set_all_shown(on)
+        if key == "stat_bars":
+            self.stat_bars_tab.set_used(on)  # 켰는데 표시할 바가 하나도 없으면 세 바 모두(바별 선택은 체력바 화면에서)
+        elif key == "memo":
+            self._set_memo_use(on)
         elif key in ("dorcha", "tuarim", "custom"):
             check = {"dorcha": self.dorcha_tab, "tuarim": self.tuarim_tab, "custom": self.custom_overlay_tab}[key].enable
             if check.isChecked() != on:
@@ -928,21 +934,14 @@ class MainWindow(QMainWindow):
         elif key == "opt":
             self.optimization_tools.set_home_enabled(on)
         elif key == "fps":
-            toggle = self.optimization_tools.panel.frames_toggle
-            if toggle.isEnabled() and toggle.isChecked() != on:
-                toggle.click()  # 최적화 탭 'FPS 표시'와 같은 경로
+            self.optimization_tools.set_frames_used(on)
         elif key == "blackbox":
             self.blackbox_tools.set_home_enabled(on)
         elif key == "cursor":
             self.cursor_tab.set_enabled(on)  # 마우스 커서 화면 '커서 표시'와 같은 값
         elif key in self._HOME_V2_SWITCHES and autofind_regions.active():
-            from .. import setup_state
-            try:
-                setup_state.save_enabled(self._HOME_FEATURES[key], on)  # v2 사용 값(영역은 그대로) → 해당 기능 다시 시작
-            except OSError:
-                logging.getLogger(__name__).warning("자동 찾기 v2 사용 값 저장 실패", exc_info=True)
-            if key == "stat_bars" and on and not self.stat_bars_tab.any_shown():
-                self.stat_bars_tab.set_all_shown(True)  # 켰는데 표시할 바가 하나도 없으면 세 바 모두(바별 선택은 체력바 화면에서)
+            from .use_switch import save_use
+            save_use(self._HOME_FEATURES[key], on)  # v2 사용 값(영역은 그대로) → 해당 기능 다시 시작
         self.home_page.update_state(self._home_state())
 
     def _refresh_harp_access(self, *_args) -> None:
@@ -1044,7 +1043,8 @@ class MainWindow(QMainWindow):
             on = tab.enable.isChecked()
             rows[key] = (*shown(key, on, active), on)
         rows["skillbar"] = shown("skillbar")
-        rows["memo"] = shown("memo")
+        memo_on = setup_state.memo_used(raw)
+        rows["memo"] = (*(shown("memo") if memo_on else ("꺼짐", "muted")), memo_on)
         locations = None
         if autofind_regions.active():
             self._home_v2_rows(rows, paused, game)
@@ -1228,7 +1228,7 @@ class MainWindow(QMainWindow):
         self._watcher.set_game_exe(exe)
         self.settings_tab.refresh_game_label()
 
-    def _finish_first_use(self, outcome: str, *, tour: bool) -> None:
+    def _finish_first_use(self, outcome: str) -> None:
         """나중에 하기(later)·준비 끝(done) — 다시 저절로 뜨지 않는다(설정 › 일반 '안내 다시 보기'로 다시)."""
         self.first_use.stop()
         try:
@@ -1237,10 +1237,27 @@ class MainWindow(QMainWindow):
         except OSError:
             _log.warning("첫 사용 안내 기록을 저장하지 못했습니다")
         self._leave_setup()
-        if tour:
-            self._run_tour(from_guide=True)
-        else:
-            self._show_home()
+        self._show_home()
+        if outcome == "done":
+            self._show_edit_tip()
+
+    def _show_edit_tip(self) -> None:
+        """첫 안내를 마치고 홈이 열렸을 때 한 번 — 어둡게 하고 '화면 편집' 단추만 강조(화면 편집 명세 3부 2번)."""
+        if config.load_general_flag("editTipShown", False) or not self.isVisible():
+            return
+        from .tour_overlay import TourOverlay, TourStep
+
+        def done():
+            self._tour = None
+
+        try:
+            config.save_general_flag("editTipShown", True)
+        except OSError:
+            _log.warning("화면 편집 안내 기록을 저장하지 못했습니다")
+        self._tour = TourOverlay(
+            self, [TourStep(self.home_page.edit_btn, "나온 창의 자리를 옮기려면 여기를 누르세요", "처음 한 번만 알려 드려요.")],
+            on_done=done, done_text="알겠어요", on_target=self.start_screen_edit)
+        self._tour.start()
 
     # ---- 상단 업데이트 배너(새 버전 있을 때만) ----
     def _build_update_banner(self) -> QWidget:
@@ -1310,7 +1327,7 @@ class MainWindow(QMainWindow):
         self._home_btn.clicked.connect(self._show_home)
         h.addWidget(self._home_btn)
         # 화면 편집(docs/screen-edit-mode-spec.md 2부): 홈 바로 옆, 같은 모양·직접 그린 격자 아이콘. 0.75.0부터 모두에게 보임.
-        from .screen_edit import grid_icon
+        from .grid import grid_icon
         self._edit_btn = QPushButton(" 화면 편집")
         self._edit_btn.setObjectName("screenEditButton")
         self._edit_btn.setIcon(QIcon(grid_icon(color('accent'))))
@@ -1344,7 +1361,7 @@ class MainWindow(QMainWindow):
         self._combat_status.setCursor(Qt.CursorShape.PointingHandCursor)
         self._combat_status.setToolTip(self._COMBAT_TIPS[False])
         self._combat_status.setStyleSheet(self.status_style(self._STATUS_OK))
-        self._combat_status.clicked.connect(lambda: self._set_paused(not self._paused))
+        self._combat_status.clicked.connect(self._on_combat_status)
         h.addWidget(self._combat_status)
         bar.setStyleSheet(
             "#statusBar { border-bottom:1px solid rgba(128,128,128,0.25); }"
@@ -1370,13 +1387,31 @@ class MainWindow(QMainWindow):
             # 정지중은 빨간 ●로(동작중 초록 ●과 대비). 앞 글리프는 ⏸ 이모지가 아니라
             # 일반 원(●)이라 OS 이모지 폰트의 네모 박스 artifact가 없다.
             return ("● 전투 보조: 일시정지", self._STATUS_STOP)
+        if not self._any_combat_used():   # 켠 것이 없는데 '켜짐'이라고 하지 않게(명세 3부 6번)
+            return ("● 전투 보조: 켠 기능 없음", self._STATUS_MUTED)
         return ("● 전투 보조: 켜짐", self._STATUS_OK)
+
+    def _any_combat_used(self) -> bool:
+        """전투 보조에서 켜 둔 기능이 하나라도 있나(0.7초마다 — 화면이 가진 값만, 설정 파일은 읽지 않는다)."""
+        if any(self._home_feature_on(key) for key in self._HOME_PLACE_KEYS):
+            return True
+        custom = self.custom_overlay_tab
+        return bool((custom.enable.isChecked() and custom._mgr._overlays) or (self._memo_use and self._memo_region is not None)
+                    or self.boss_tab.bar_section.enable.isChecked() or self.skillbar_tab.cooldown.enable.isChecked())
+
+    def _on_combat_status(self) -> None:
+        """일시정지·재개. 켠 기능이 없으면 켤 수 있는 홈으로."""
+        if self._paused or self._any_combat_used():
+            self._set_paused(not self._paused)
+        else:
+            self._show_home()
 
     def _update_header_status(self) -> None:
         text, color = self._overlay_status()
         self._combat_status.setText(text)  # 앞의 ● 가 상태 표시('상태:' 접두어 없음)
         self._combat_status.setStyleSheet(self.status_style(color))
-        self._combat_status.setToolTip(self._COMBAT_TIPS[bool(self._paused)])
+        self._combat_status.setToolTip(self._COMBAT_TIPS[bool(self._paused)] if self._paused or self._any_combat_used()
+                                       else "켠 기능이 없어요. 누르면 홈에서 켤 수 있어요.")
 
     # ---- 진단 상태 한 줄 ----
     # 색 이름(명세 14.6): 테마에 따라 값이 달라 쓰는 순간 고른다
@@ -1786,7 +1821,7 @@ class MainWindow(QMainWindow):
             return
         self._run_tour()
 
-    def _run_tour(self, *, from_guide=False) -> None:
+    def _run_tour(self) -> None:
         """단계별 설정과 구별되는 앱 둘러보기."""
         if self._setup_busy() or self._config_pending_restart:
             return
@@ -1864,21 +1899,15 @@ class MainWindow(QMainWindow):
 
         def done():
             self._tour = None
-            self._tour_from_guide = False
             config.save_general_flag("tourShown", True)
             if self._closing or self._config_pending_restart or not self.isVisible():
                 return
-            if from_guide:
-                self._open_setup_feature("buff")
-                self._show_home()  # 안내를 마치면 홈(명세 12.1)
-            else:
-                self._hide_home()  # 1·2단계는 홈을 가리킨다 — 둘러보기 전 화면으로
-                self._pages.setCurrentWidget(self._tabs)
-                self._tracker_tabs.setCurrentWidget(entry[1])
-                self._convenience_tabs.setCurrentWidget(entry[2])
-                self._tabs.setCurrentWidget(entry[0])
+            self._hide_home()  # 1·2단계는 홈을 가리킨다 — 둘러보기 전 화면으로
+            self._pages.setCurrentWidget(self._tabs)
+            self._tracker_tabs.setCurrentWidget(entry[1])
+            self._convenience_tabs.setCurrentWidget(entry[2])
+            self._tabs.setCurrentWidget(entry[0])
 
-        self._tour_from_guide = from_guide
         self._tour = TourOverlay(self, steps, on_done=done)
         self._tour.start()
 
@@ -2093,6 +2122,8 @@ class MainWindow(QMainWindow):
         # 켜짐 판단용 저장 영역 — 추적을 (다시) 시작할 때마다 다시 읽음(0.25초 판단이 설정 파일을 읽지 않게)
         self._buff_regions = {key: config.load_capture_region(s) for key, s in self._BUFF_SECTIONS.items()}
 
+        from .use_switch import switchable
+
         def slot(key, label, overlay, tab, **kw):
             section = self._BUFF_SECTIONS[key]
 
@@ -2111,9 +2142,11 @@ class MainWindow(QMainWindow):
                 key, label, COMBAT, overlay=overlay,
                 lock=LockStore(lambda: self._buff_locks[key], lambda locked: self._save_buff_lock(key, tab, locked)),
                 pos=PosStore(load, lambda _point: self._save_overlay(key)),
-                active=lambda: setup_state.enabled_now(key, self._buff_regions[key]) and tab.window_check.isChecked(),
+                active=lambda: setup_state.enabled_now(key, self._buff_regions[key]) and tab.window_on(),
                 content=lambda: controller() is not None and controller().item_count > 0,
-                edit_enabled=lambda: setup_state.enabled(key), front=front, **kw))
+                edit_enabled=lambda: setup_state.enabled(key), set_used=tab.set_used_in_edit,
+                set_ok=lambda: switchable(key), edit_hint=tab.edit_hint,
+                edit_sample=tab.window_on, front=front, **kw))
 
         slot("buff", "버프 목록", self.buff_overlay, self.buff_tab)
         slot("debuff", "디버프 목록", self.debuff_overlay, self.debuff_tab,
@@ -2564,7 +2597,7 @@ class MainWindow(QMainWindow):
     def _debuff_gate_wants_presence(self) -> bool:
         """보스 존재 판정이 필요한가 — 디버프 오버레이가 켜져 있고 '보스바가 보일 때만'이 켜졌을 때."""
         return (bool(getattr(self, "_debuff_boss_only", False)) and getattr(self, "debuff_controller", None) is not None
-                and self.debuff_tab.window_check.isChecked())
+                and self.debuff_tab.window_on())
 
     def _boss_life(self) -> tuple:
         """동행의 보스 처치 판단(기획 12-23): (보스바 보임, 확정 HP). 영역 없음·정지·게임이 앞이 아니면(보스 탭이 판정을 쉼) 모름."""
@@ -2650,6 +2683,9 @@ class MainWindow(QMainWindow):
         """저장된 메모 영역에서 위치·너비를 적용. 높이는 내용에 맞춰 자동."""
         region = config.load_capture_region("memoTracker")
         self._memo_region = region
+        from ..setup_state import memo_used
+        self._memo_use = memo_used(config._read_local_config())
+        self.memo_tab.use_switch.refresh()
         from .overlay_host import host
         if region:
             self.memo_overlay.resize(region["w"], region["h"])
@@ -2658,6 +2694,25 @@ class MainWindow(QMainWindow):
             self.memo_overlay.autosize()  # 높이는 내용에 맞춰(드래그 높이 무시)
         self.memo_tab._update_region_hint()
         host().refresh("memo")
+
+    def _on_memo_region_picked(self) -> None:
+        """메모 화면에서 자리를 지정함 = 쓰려는 것 → 사용도 켠다(다른 기능의 '직접 지정'과 같은 규칙)."""
+        self._apply_memo_region()
+        if self._memo_region is not None and not self._memo_use:
+            self._set_memo_use(True)
+        else:
+            self.memo_tab.use_switch.refresh()
+
+    def _set_memo_use(self, on: bool) -> None:
+        """메모 사용 값(memoTracker.use) — 홈·메모 화면 제목 옆·화면 편집이 모두 여기로."""
+        from .overlay_host import host
+        from .use_switch import save_use
+        if save_use("memo", on):
+            self._memo_use = bool(on)
+        self.memo_tab.use_switch.refresh()
+        host().refresh("memo")
+        if self.home_visible():
+            self.home_page.update_state(self._home_state())
 
     def _on_memo_moved(self, _point=None) -> bool:
         """드래그로 옮긴 메모 위치를 저장(크기는 유지). 저장하지 않았으면 False."""
@@ -2713,9 +2768,10 @@ class MainWindow(QMainWindow):
             lock=LockStore(lambda: self._memo_locked, self.memo_tab.set_lock_state),
             pos=PosStore(load, self._on_memo_moved),
             allowed=lambda: not self._closing and not self._config_pending_restart,
-            active=lambda: self._memo_region is not None, content=lambda: True,
+            active=lambda: self._memo_use and self._memo_region is not None, content=lambda: True,
             front=lambda: (self._watcher.is_game_active(), self._watcher.is_self_active()),
-            edit_enabled=lambda: setup_state.enabled("memo")))
+            edit_enabled=lambda: self._memo_use, set_used=self._set_memo_use,
+            listed=lambda: self._memo_region is not None))   # 자리를 정한 적이 없으면 줄도 없음
 
     def _restore_memo(self) -> None:
         self._restoring = True
@@ -3165,7 +3221,6 @@ class MainWindow(QMainWindow):
         tour = getattr(self, "_tour", None)
         if tour is not None:
             self._tour = None
-            self._tour_from_guide = False
             tour.dismiss()
         super().hideEvent(event)
 
@@ -3200,6 +3255,8 @@ class MainWindow(QMainWindow):
             self.stat_bars_tab.has_active_alert()
             or bool(getattr(getattr(self, "blackbox_tools", None), "wants_boss_presence", lambda: False)())))
         autofind_regions.subscribe(self._on_autofind_region)
+        from .use_switch import refresh_use
+        refresh_use()  # 화면은 자동 찾기보다 먼저 만들어짐 — 사용 값이 정해진 지금 제목 옆 스위치를 띄움
         for key, tab in (("buff", self.buff_tab), ("debuff", self.debuff_tab), ("boss", self.boss_tab),
                          ("halo_timer", self.boss_tab.halo_capture), ("skillbar", self.skillbar_tab),
                          ("stat_bars", self.stat_bars_tab)):
@@ -3234,6 +3291,11 @@ class MainWindow(QMainWindow):
             return
         from .region_section import refresh_autofind
         refresh_autofind(key)
+        from .use_switch import refresh_use
+        refresh_use(key)
+        if self.home_visible():
+            self.home_page.update_state(self._home_state())  # 화면 편집·기능 화면에서 켜고 끈 것도 홈 스위치에 바로
+        self._update_header_status()
         if key == "buff":
             self._start_buff_tracking()
         elif key == "skillbar":

@@ -79,7 +79,7 @@ def test_layout_order_and_advanced_is_outside_and_collapsed(window, monkeypatch)
     assert titles.index('환경 확인') < titles.index('추천 최적화') < titles.index('CPU 배치') < titles.index('네트워크')
     assert '적용 · 복구' not in titles
     recommend = next(box for box in d.findChildren(QGroupBox) if box.title() == '추천 최적화')
-    assert d.toggle.parent() is recommend and d.auto.parent() is recommend and d.details_toggle.parent() is recommend
+    assert d.toggle.parent() is recommend and not recommend.isAncestorOf(d.auto) and d.details_toggle.parent() is recommend
     assert not recommend.isAncestorOf(d.advanced_toggle)  # 구역 밖 바로 아래
     assert d.advanced_toggle.text() == '상세 설정 ▸' and not d.advanced.isVisibleTo(d)
     d.advanced_toggle.click()

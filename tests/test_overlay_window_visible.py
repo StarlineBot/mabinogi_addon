@@ -60,8 +60,8 @@ def test_overlay_window_off_hides_but_keeps_tracking_and_alerts(live):
     alerts = []
     w._on_buff_alert = alerts.append
     w.buff_controller._on_alert = alerts.append
-    w.buff_tab.window_check.setChecked(False)
-    w.debuff_tab.window_check.setChecked(False)
+    w.buff_tab.sound_only.setChecked(True)
+    w.debuff_tab.sound_only.setChecked(True)
     assert config.load_overlay_windows() == (False, False)
     for controller, overlay in ((w.buff_controller, w.buff_overlay), (w.debuff_controller, w.debuff_overlay)):
         controller._items = [object()]
@@ -77,7 +77,7 @@ def test_overlay_window_off_hides_but_keeps_tracking_and_alerts(live):
         controller._items = [object()]
         controller._on_foreground_changed(True, False)
         assert not overlay.isVisible()
-    w.buff_tab.window_check.setChecked(True)
+    w.buff_tab.sound_only.setChecked(False)
     assert w.buff_overlay.isVisible()
     w.buff_overlay.hide()
 

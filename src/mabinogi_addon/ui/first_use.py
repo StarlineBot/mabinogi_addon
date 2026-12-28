@@ -1,4 +1,7 @@
-"""첫 사용 안내 v3(docs/first-use-v3-spec.md 2절) — 1 시작 · 2 쓸 기능 켜기 · 3 준비 끝.
+"""첫 사용 안내 v3(docs/first-use-v3-spec.md 2절) — 1 시작 · 2 쓸 기능 켜기.
+
+0.79.0(화면 편집 명세 3부 2번): 3단계 '준비 끝'과 8단계 둘러보기 대신, 2단계의 '시작하기'가 홈을 열고 '화면 편집' 단추만 한 번
+알려 준다(main_window._show_edit_tip). 8단계 둘러보기는 설정 › 일반에서만.
 
 위치는 앱이 알아서 찾으므로(자동 찾기 — 모든 사용자 항상 켬) 영역 지정 단계가 없다. 2단계 스위치는 **홈과 같은 값**이고,
 화면을 읽는 8개 줄은 스위치 왼쪽에 찾기 상태를 보인다(D5). 새 설치에만 처음 한 번 띄운다(4절).
@@ -18,7 +21,7 @@ from .palette import color
 from .widgets import switch
 
 GAME_HINTS = ("마비노기", "mabinogi")
-STEPS = ("시작", "쓸 기능 켜기", "둘러보기")
+STEPS = ("시작", "쓸 기능 켜기")
 
 # (홈 줄 키, 이름, 한 줄 설명) — 2.2절 표
 COMBAT = (("buff", "버프", "버프가 끝나기 전에 알려줘요"),
@@ -33,17 +36,7 @@ OTHERS = (("opt", "게임 최적화", "게임 우선순위·CPU 배치로 끊김
           ("fps", "게임 위 정보", "FPS·현재 시각을 게임 위에"),
           ("cursor", "마우스 커서", "커서를 잘 보이게 표시"),
           ("blackbox", "최근 영상 보관", "방금 장면을 저장할 수 있게 보관"))
-# 둘러보기 8단계(명세 3절) — 3단계 '둘러보기에서 알려 드릴 것'과 둘러보기 카드 제목이 같은 순서·같은 말을 쓴다(main_window._run_tour)
-TOUR = (("기능 켜고 끄기", "홈에서 기능을 켜고 끄고, 줄마다 지금 상태를 봐요"),
-        ("세부 설정", "줄을 누르면 알림 시간·소리·오버레이 크기를 바꾸는 화면으로 가요"),
-        ("위치가 틀릴 때", "기능 화면 '영역 다시 지정'에서 다시 찾거나 직접 맞춰요"),
-        ("오버레이 위치 잠금", "오버레이를 옮긴 뒤 잠그면 클릭이 게임으로 통과해요"),
-        ("직접 고르는 기능", "커스텀 오버레이·메모는 원하는 곳을 직접 골라 써요"),
-        ("그 밖의 기능", "파티 모집·편의기능·최적화·블랙박스"),
-        ("잠깐 쉬기", "상단 '전투 보조: 켜짐'으로 오버레이·소리만 잠시 멈춰요"),
-        ("다시 열기", "설정 › 일반 '안내 다시 보기'"))
 READ_KEYS = tuple(k for k, *_ in COMBAT + SCREEN)  # 화면을 읽는 8개 — 찾기 상태 표시
-NAMES = {k: n for k, n, _ in COMBAT + SCREEN + OTHERS}
 
 WELCOME = ("이 앱은 게임 화면을 읽기만 해요. 버프 목록·단축바·체력바 같은 위치는 앱이 알아서 찾아요.\n"
            "영역을 직접 지정할 필요 없이, 다음 화면에서 쓰고 싶은 기능만 켜면 끝이에요.")
@@ -126,7 +119,7 @@ class FirstUseGuide(QWidget):
     feature_toggled = Signal(str, bool)  # 홈 줄 키, 켬 — 홈 스위치와 같은 경로로 저장
     game_connected = Signal(str)         # 고른·자동 연결한 마비노기 창 exe
     later = Signal()                     # 1단계 '나중에 하기'
-    finished = Signal(bool)              # 3단계: True = 앱 둘러보기 시작
+    finished = Signal()                  # 2단계 '시작하기'
 
     def __init__(self, *, state_fn=None, windows_fn=None, game_fn=None, size_fn=None, parent=None):
         """state_fn() → {홈 줄 키: (켬, place)} (place = autofind_regions.place 값 또는 None),
@@ -147,7 +140,6 @@ class FirstUseGuide(QWidget):
         outer.addWidget(self.stack, 1)
         self.stack.addWidget(self._start_page())
         self.stack.addWidget(self._features_page())
-        self.stack.addWidget(self._ready_page())
         footer = QHBoxLayout()
         self.back_btn = QPushButton("이전")
         self.back_btn.clicked.connect(lambda: self.go(self.page - 1))
@@ -156,9 +148,6 @@ class FirstUseGuide(QWidget):
         footer.addWidget(self.back_btn)
         footer.addWidget(self.later_btn)
         footer.addStretch(1)
-        self.skip_tour_btn = QPushButton("둘러보기 없이 시작")
-        self.skip_tour_btn.clicked.connect(lambda: self.finished.emit(False))
-        footer.addWidget(self.skip_tour_btn)
         self.next_btn = QPushButton("다음")
         self.next_btn.setDefault(True)
         self.next_btn.setObjectName("firstUseNext")
@@ -238,30 +227,8 @@ class FirstUseGuide(QWidget):
         column((("전투 보조", COMBAT),))
         column((("화면에 띄우기", SCREEN), ("그 밖에", OTHERS)))
         v.addLayout(cols)
-        v.addWidget(_label("커스텀 오버레이·메모처럼 직접 고르는 기능은 다음 둘러보기에서 소개해요.", size=12, role="muted"))
+        v.addWidget(_label("커스텀 오버레이·메모처럼 직접 고르는 기능은 ‘전투 보조’ 탭에 있어요.", size=12, role="muted"))
         v.addStretch(1)
-        return page
-
-    # ---- 3 준비 끝 -----------------------------------------------------------------------------
-    def _ready_page(self) -> QWidget:
-        page = QWidget()
-        v = QVBoxLayout(page)
-        v.setContentsMargins(0, 0, 0, 0)
-        v.setSpacing(10)
-        v.addWidget(_label("준비 끝!", size=22, bold=True))
-        self.ready_list = _label("")
-        v.addWidget(self.ready_list)
-        v.addWidget(_label("게임 화면에 보이면 앱이 위치를 찾고 바로 동작해요.", role="muted"))
-        v.addSpacing(6)
-        v.addWidget(_label("둘러보기에서 알려 드릴 것", bold=True))
-        self.tour_list = QLabel("<br>".join(
-            f'<span style="color:{color("accent")}"><b>{i}</b></span>&nbsp; <b>{escape(title)}</b>'
-            f'<span style="color:{color("muted")}"> — {escape(text)}</span>' for i, (title, text) in enumerate(TOUR, 1)))
-        self.tour_list.setTextFormat(Qt.TextFormat.RichText)
-        self.tour_list.setWordWrap(True)
-        v.addWidget(self.tour_list)
-        v.addStretch(1)
-        v.addWidget(_label("둘러보기는 설정 › 일반에서 언제든 다시 볼 수 있어요.", size=12, role="muted"))
         return page
 
     # ---- 진행 -------------------------------------------------------------------------------------
@@ -274,7 +241,7 @@ class FirstUseGuide(QWidget):
         self._timer.stop()
 
     def go(self, page: int) -> None:
-        self.page = max(0, min(2, page))
+        self.page = max(0, min(len(STEPS) - 1, page))
         self.stack.setCurrentIndex(self.page)
         parts = []
         for i, name in enumerate(STEPS):
@@ -287,13 +254,12 @@ class FirstUseGuide(QWidget):
         self.trail.setText(f'&nbsp;<span style="color:{color("muted")}">—</span>&nbsp; '.join(parts))
         self.back_btn.setVisible(self.page > 0)
         self.later_btn.setVisible(self.page == 0)
-        self.skip_tour_btn.setVisible(self.page == 2)
-        self.next_btn.setText("앱 둘러보기 시작" if self.page == 2 else "다음")
+        self.next_btn.setText("시작하기" if self.page == len(STEPS) - 1 else "다음")
         self.refresh()
 
     def _next(self) -> None:
-        if self.page == 2:
-            self.finished.emit(True)
+        if self.page == len(STEPS) - 1:
+            self.finished.emit()
         else:
             self.go(self.page + 1)
 
@@ -306,9 +272,6 @@ class FirstUseGuide(QWidget):
         for key, row in self.rows.items():
             on, place = state.get(key, (False, None))
             row.set_state(on, status_text(key, place) if key in READ_KEYS else None)
-        chosen = [NAMES[k] for k in self.rows if state.get(k, (False,))[0]]
-        self.ready_list.setText(("켠 기능: " + " · ".join(chosen)) if chosen
-                                else "아직 켠 기능이 없어요 — 홈에서 언제든 켤 수 있어요")
 
     # ---- 게임 창(D6) ----------------------------------------------------------------------------
     def _matches(self):

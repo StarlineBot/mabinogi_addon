@@ -72,8 +72,11 @@ class OptimizationPanel(QWidget):
         page=QWidget();body=QVBoxLayout(page);body.setContentsMargins(12,12,12,12)  # 다른 탭과 같은 여백(앱 문구 명세 10절)
         from .feature_copy import HELP
         from .help_dialog import help_button
+        from .use_switch import name_switch
+        from .widgets import switch
+        self.auto=name_switch(switch(),'게임 최적화')  # 명세 14.5 '최적화 사용'(홈과 같은 C안) — 제목 옆(화면 편집 명세 3부)
         body.addWidget(FeatureHeader('게임 최적화','선택한 CPU 배치와 네트워크 설정을 적용하고, 변경 전 값으로 되돌릴 수 있어요.',
-                                     help_button('게임 최적화 사용법',HELP['게임 최적화'],self)))
+                                     help_button('게임 최적화 사용법',HELP['게임 최적화'],self),switches=(self.auto,)))
         group=_group('환경 확인',body)
         self.cpu_info=_label('최적화 탭을 열면 CPU 구조와 네트워크 어댑터를 자동으로 읽어요. 읽기만 하고 설정은 바꾸지 않아요.')
         group.addWidget(self.cpu_info)
@@ -87,10 +90,8 @@ class OptimizationPanel(QWidget):
         self.toggle=style_toggle(QPushButton('추천 설정으로 최적화'))
         group.addWidget(self.toggle,0,Qt.AlignmentFlag.AlignLeft)
         # 13.10 자동 적용(기본 꺼짐): 우선순위·CPU 배치만. 네트워크는 자동으로 바꾸지 않는다.
-        # 명세 14.5: 기능 켜기는 스위치 — '최적화 사용'(홈과 같은 C안: 켜면 자동 적용, 끄면 자동 적용 끄기 + 지금 적용분 원복)
-        from .widgets import switch
-        self.auto=switch('최적화 사용');group.addWidget(self.auto)
-        self.auto_note=hint_label('켜 두면 앱을 켤 때부터 게임을 기다렸다가 우선순위·CPU 배치를 걸고, 게임을 끄면 그 게임에 건 값만 되돌려요. '
+        # 켜기 스위치는 제목 옆(켜면 자동 적용, 끄면 자동 적용 끄기 + 지금 적용분 원복)
+        self.auto_note=hint_label('제목 옆 스위치를 켜 두면 앱을 켤 때부터 게임을 기다렸다가 우선순위·CPU 배치를 걸고, 게임을 끄면 그 게임에 건 값만 되돌려요. '
                               '끄면 지금 적용한 것도 바로 되돌려요.\n패스트핑(네트워크)은 자동으로 바꾸지 않아요.')
         group.addWidget(self.auto_note)
         # 13.13 결과 요약: 지금 상태 한 줄(굵게·색) + 항목마다 한 줄. 상세(세션 기록)는 접힌 '자세히 보기'와 app.log.
@@ -152,15 +153,12 @@ class OptimizationPanel(QWidget):
         body.addStretch()
         self.tabs.addTab(_scrolled(page),'최적화')
         page=QWidget();body=QVBoxLayout(page);body.setContentsMargins(12,12,12,12)  # 다른 탭과 같은 여백(앱 문구 명세 10절)
+        self.frames_toggle=name_switch(switch(),'게임 위 정보')  # 홈 '게임 위 정보'와 같은 값(명세 14.5·16절), 제목 옆
         body.addWidget(FeatureHeader('FPS 측정','마비노기의 프레임을 측정해 현재 FPS를 보여줘요.',
-                                     help_button('FPS 측정 사용법',HELP['FPS 측정'],self)))
+                                     help_button('FPS 측정 사용법',HELP['FPS 측정'],self),switches=(self.frames_toggle,)))
         # 명세 14.4: 위 세 구역(게임에 FPS 표시/오버레이/상태)을 '게임에 FPS 표시' 하나로. 항목 설명·유지·일시정지 안내는 도움말로.
         group=_group('게임 위 정보 표시',body)  # 명세 16절: 시각만 보는 사람도 있어 'FPS' 대신 '정보'(2단 탭 'FPS 측정'은 그대로)
-        from .widgets import switch
         row=QHBoxLayout()
-        self.frames_toggle=switch('정보 표시')  # 기능 켜기 = 스위치(명세 14.5), 이름은 명세 16절
-        row.addWidget(self.frames_toggle)
-        row.addSpacing(12)
         self.frames_status=QLabel();self.frames_status.setTextFormat(Qt.TextFormat.RichText);self.frames_status.setWordWrap(True)
         row.addWidget(self.frames_status,1);group.addLayout(row)
         self.show_frames_status('꺼짐 · 표시 안 함', False)
@@ -227,11 +225,11 @@ class OptimizationPanel(QWidget):
             control.setEnabled(bool(on))
 
     def show_frames_status(self, text, running):
-        """FPS 상태 한 줄(명세 14.4: 상태 구역 흡수). 꺼짐이면 '● 꺼짐 — 켜면 게임 화면에 정보를 보여줘요'."""
+        """FPS 상태 한 줄(명세 14.4: 상태 구역 흡수). 꺼짐이면 '● 켜면 게임 화면에 정보를 보여줘요'."""
         from html import escape
         from .palette import color
         if text == '꺼짐 · 표시 안 함':
-            text = '꺼짐 — 켜면 게임 화면에 정보를 보여줘요'
+            text = '켜면 게임 화면에 정보를 보여줘요'
         tint = color('ok') if running else color('muted')
         self.frames_status.setText(f'<span style="color:{tint}">● {escape(text).replace(chr(10), "<br>")}</span>')
         self.frames_status.setProperty('plainText', text)

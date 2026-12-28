@@ -158,7 +158,7 @@ def test_resource_both_displays_off_keeps_independent_alert(window):
     w.tuarim_tab.enable.setChecked(True)
     settle(app)
     assert not w.dorcha_tab.preview_scroll.isVisible()
-    assert w.tuarim_tab.enable.parentWidget() is w.resource_tab.tuarim_alert_box
+    assert not w.resource_tab.tuarim_alert_box.isAncestorOf(w.tuarim_tab.enable)  # 0.79.0: 제목 옆 '투아림' 스위치
     assert w.tuarim_tab.enable.isVisible()
     assert config.load_tuarim()["enabled"]
     assert not w.dorcha_tab.enable.isChecked()

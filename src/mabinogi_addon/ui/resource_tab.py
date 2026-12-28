@@ -45,7 +45,9 @@ class ResourceTab(QWidget):
         layout.setSpacing(10)
         from .feature_copy import resource_help
         from .help_dialog import help_button
-        layout.addWidget(FeatureHeader("도르카·투아림", "도르카와 투아림을 오버레이로 표시하고 투아림 충전 상태를 알려줘요.", help_button("도르카·투아림 사용법", lambda: resource_help(self.dorcha._percent_control is not None and self.dorcha._percent_control.isVisibleTo(self)), self)))
+        from .use_switch import name_switch
+        switches = (name_switch(dorcha.enable, "도르카 표시", "도르카"), name_switch(tuarim.enable, "투아림 알림", "투아림"))
+        layout.addWidget(FeatureHeader("도르카·투아림", "도르카와 투아림을 오버레이로 표시하고 투아림 충전 상태를 알려줘요.", help_button("도르카·투아림 사용법", lambda: resource_help(self.dorcha._percent_control is not None and self.dorcha._percent_control.isVisibleTo(self)), self), switches=switches))
         layout.addWidget(QLabel("판독 영역 · 도르카 / 투아림"))
         # 영역 묶음(안내·도움말 명세 11절): 버튼·안내 한 줄·개별 영역 조정·판독 확인은 지정 후 '영역 다시 지정 · 판독 확인 ▸' 안으로
         outer = layout
@@ -101,15 +103,14 @@ class ResourceTab(QWidget):
         self.region_section.set_guide(self.region_guide, '도르카·투아림 위치는 앱이 알아서 찾아요. 틀리면 보라색 원과 투아림 숫자·%가 함께 들어오게 직접 지정하면 고정돼요.')  # 자동 찾기 켜짐: v3 안내(QA 0429c66 4)
         layout = outer
         layout.addWidget(self.region_section)
-        # 화면 표시(명세 11.2): 1줄 표시 체크 + 잠금, 2줄 배율. 표시 미리보기는 없앰.
+        # 화면 표시(명세 11.2): 1줄 투아림 % 체크 + 잠금(켜기 스위치는 제목 옆), 2줄 배율. 표시 미리보기는 없앰.
         display = QGroupBox("화면 표시")
         box = QVBoxLayout(display)
         row = QHBoxLayout()
-        dorcha.enable.setText("도르카 표시")
         self.percent_chk = checkbox("투아림 % 표시")
         self.percent_chk.setChecked(dorcha._cfg["showTuarim"])
         dorcha.bind_tuarim(tuarim,self.percent_chk)
-        for control in (dorcha.enable,self.percent_chk): row.addWidget(control)
+        row.addWidget(self.percent_chk)
         row.addStretch()
         row.addWidget(dorcha.lock_chk)
         box.addLayout(row)
@@ -118,10 +119,9 @@ class ResourceTab(QWidget):
         row.addStretch()
         box.addLayout(row)
         layout.addWidget(display)
-        # 투아림 알림(명세 11.2): 사용 체크(표시 구역에서 옮김) + 첫 알림 %·소리 · 추가 알림 %·소리
+        # 투아림 알림(명세 11.2): 첫 알림 %·소리 · 추가 알림 %·소리
         self.tuarim_alert_box = QGroupBox("투아림 알림")
         alert = QVBoxLayout(self.tuarim_alert_box)
-        alert.addWidget(tuarim.enable)
         tuarim.threshold_box.setTitle("")
         tuarim.threshold_box.setFlat(True)
         tuarim.threshold_box.setStyleSheet("QGroupBox { border: 0; margin: 0; padding: 0; }")

@@ -11,7 +11,7 @@ from mabinogi_addon.ui.overlay_host import host
 from overlay_rig import GAME, OTHER, OWN_OTHER, Rig
 from test_navigation import window  # noqa: F401
 from test_overlay_host import _Screen, game_on
-from test_screen_edit import lock_all, set_creator, start
+from test_screen_edit import expand, lock_all, put, set_creator, start
 
 GROUP_A = ("boss_warn", "boss_upcoming", "halo_countdown", "halo_warning")
 
@@ -88,12 +88,16 @@ def test_preview_works_when_off_and_unlocked_in_tab(window, monkeypatch):
     assert not boss._overlay.isVisible() and not halo._warning.isVisible()
 
 
+@pytest.mark.autofind_default
 @pytest.mark.parametrize("enabled", [True, False])
 def test_tab_unlock_and_edit_check_show_same_windows(window, monkeypatch, enabled):
     """켠 기능: 탭에서 푼 창 = 편집에서 체크한 창. 꺼진 기능: 탭은 0개, 편집('끈 기능도')은 그대로 뜸. 끝나면 남는 창 0개."""
     rig = Rig(*window, monkeypatch, enabled=enabled)
     w, app = rig.w, rig.app
     set_creator(monkeypatch, w)
+    if not enabled:
+        setup_state.save_enabled("boss", False)   # 새 설치에서는 켜진 채 시작
+    w.boss_tab.show_upcoming.setChecked(True)   # 목록은 '표시'를 켰을 때만 경고와 같이
     rig.content = False
     rig.front = OWN_OTHER
     lock_all(w)
@@ -107,9 +111,9 @@ def test_tab_unlock_and_edit_check_show_same_windows(window, monkeypatch, enable
     assert not any(ov.isVisible() for ov in _widgets(w).values())   # 다시 잠금 = 0개
     ed = start(w, app)
     try:
-        ed.panel.show_off.setChecked(True)
-        for key in ("boss_warn", "boss_upcoming", "halo"):
-            ed.panel.boxes[key].setChecked(True)
+        expand(ed)
+        for key in ("boss", "halo"):
+            put(ed, key)
         from_edit = {k for k, ov in _widgets(w).items() if ov.isVisible()}
     finally:
         ed.finish()
@@ -212,7 +216,7 @@ def test_upcoming_default_spot_unchanged_on_one_monitor(window, monkeypatch):
 def test_reset_button_targets_unchanged(window, monkeypatch):
     """'체크한 창 기본 자리로' 대상 = 보스 체력 바·보스 패턴 경고·헤일로·쿨다운 추적(다음 패턴 목록은 아님)."""
     set_creator(monkeypatch, window[0])
-    assert {t.key for t in host().edit_targets() if t.reset is not None} == {"boss_bar", "boss_warn", "halo", "cooldown"}
+    assert {t.key for t in host().edit_targets() if t.reset is not None} == {"boss_bar", "boss", "halo", "cooldown"}
 
 
 # ---- 미리듣기 ----

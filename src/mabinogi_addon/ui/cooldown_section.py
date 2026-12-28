@@ -555,7 +555,8 @@ class CooldownSection(QGroupBox):
             allowed=lambda: not self._shutting_down, used=lambda: self._cfg["enabled"],
             active=lambda: not self._paused, content=lambda: bool(ov.items()),
             own_front=self.isVisible, front=self._front, on_show=self._attach_game,
-            edit_enabled=lambda: self._cfg["enabled"] and bool(self.slots)))
+            edit_enabled=lambda: self._cfg["enabled"], set_used=self.enable.setChecked,
+            listed=lambda: bool(self.slots)))   # 추가한 스킬이 없으면 줄도 없음
 
     def _tick(self) -> None:
         from .skillbar_capture import shared

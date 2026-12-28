@@ -111,10 +111,10 @@ def test_blackbox_toggle_button_text(app):
     from mabinogi_addon.ui.blackbox_tab import BlackboxTab
     tab = BlackboxTab()
     tab.enabled.setEnabled(True)
-    assert tab.enabled.isCheckable() and tab.enabled.text() == '블랙박스 사용'
+    assert tab.enabled.isCheckable() and tab.enabled.accessibleName() == '블랙박스 사용'
     tab.enabled.setChecked(True)
     # 0.29.0(명세 14.5): 기능 켜기는 스위치 — 켜짐은 스위치·상태 줄이 보여 주고 글자는 그대로
-    assert tab.enabled.isChecked() and tab.enabled.text() == '블랙박스 사용'
+    assert tab.enabled.isChecked() and tab.enabled.accessibleName() == '블랙박스 사용'
 
 
 def test_blackbox_badge_states():

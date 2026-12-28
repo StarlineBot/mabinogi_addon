@@ -4,9 +4,11 @@ import pytest
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QKeyEvent
 
-from mabinogi_addon import config, feature_access
+from mabinogi_addon import config, feature_access, setup_state
 from mabinogi_addon.ui import grid, screen_edit, screen_edit_targets
 from test_navigation import window
+
+pytestmark = pytest.mark.autofind_default  # 줄 스위치 = 기능 사용 값(기본 실행 그대로)
 
 
 def set_creator(monkeypatch, w, on=True):
@@ -22,6 +24,26 @@ def start(w, app):
     w.start_screen_edit()
     app.processEvents()
     return w.screen_edit
+
+
+def expand(ed):
+    """'다른 기능 켜기'를 펼친다(꺼진 기능 줄까지)."""
+    if not ed.expanded:
+        ed.toggle_fold()
+
+
+def put(ed, key, on=True):
+    """줄 스위치를 누른 것과 같게."""
+    key = {'boss_warn': 'boss'}.get(key, key)
+    if key not in ed.panel.rows:
+        expand(ed)
+    ed.panel.rows[key].switch.setChecked(on)
+
+
+def put_all(ed):
+    expand(ed)
+    for key in list(ed.panel.rows):
+        put(ed, key)
 
 
 def toasts(monkeypatch):
@@ -42,9 +64,9 @@ def test_non_creator_sees_button_menu_and_edits(window, monkeypatch):
     ed = start(w, app)
     try:
         assert screen_edit.active()
-        ed.panel.show_off.setChecked(True)
+        expand(ed)
         app.processEvents()
-        assert 'cooldown' in ed.panel.boxes and 'dorcha' in ed.panel.boxes
+        assert 'cooldown' in ed.panel.rows and 'dorcha' in ed.panel.rows
     finally:
         ed.finish()
     assert not screen_edit.active()
@@ -97,6 +119,20 @@ def test_esc_on_panel_or_backdrop_finishes(window, monkeypatch):
         assert not ed.running and not w._paused
 
 
+def with_memo(w):
+    """메모 표시 자리를 정해 둠(자리가 없으면 목록에 줄이 없다)."""
+    config.save_capture_region(100, 120, 300, 200, 'memoTracker')
+    w._apply_memo_region()
+
+
+def with_fps(w, monkeypatch):
+    """프레임 측정은 Windows 전용 — 켜기 스위치만 켜지게."""
+    tools = w.optimization_tools
+    monkeypatch.setattr(tools, 'start_frames', lambda: setattr(tools, 'frames', True))
+    monkeypatch.setattr(tools, 'stop_frames', lambda message=None: setattr(tools, 'frames', False))
+    tools.panel.frames_toggle.setEnabled(True)
+
+
 def lock_all(w):
     """버튼 경로로 다 잠근 상태에서 시작(기본 설정은 일부가 풀림)."""
     for t in screen_edit_targets.build(w):
@@ -109,10 +145,11 @@ def test_check_unlocks_like_tab_button_and_finish_locks_and_saves(window, monkey
     w, app = window
     set_creator(monkeypatch, w)
     lock_all(w)
+    setup_state.save_enabled('debuff', False)
     ed = start(w, app)
-    ed.panel.show_off.setChecked(True)
+    expand(ed)
     for key in ('boss_warn', 'buff', 'boss_bar', 'halo'):
-        ed.panel.boxes[key].setChecked(True)
+        put(ed, key, True)
     app.processEvents()
     assert w.buff_tab.lock_btn.isChecked() and not w.buff_overlay.locked
     assert config.load_overlay_state('buffTracker')['locked'] is True
@@ -127,7 +164,7 @@ def test_check_unlocks_like_tab_button_and_finish_locks_and_saves(window, monkey
     assert w.boss_tab.bar_section._overlay.isVisible()
     # 안 고른 창(디버프)은 잠긴 채 숨김
     assert w.debuff_overlay.locked and not w.debuff_overlay.isVisible()
-    ed.panel.boxes['buff'].setChecked(False)  # 해제 = 다시 숨김(잠금)
+    put(ed, 'buff', False)  # 해제 = 다시 숨김(잠금)
     assert w.buff_tab.lock_btn.isChecked() and not w.buff_overlay.isVisible()
     ed.finish()
     assert w.boss_tab.warn_lock_btn.isChecked() and w.boss_tab._overlay.locked
@@ -140,24 +177,25 @@ def test_already_unlocked_starts_checked_and_finish_locks(window, monkeypatch):
     w, app = window
     set_creator(monkeypatch, w)
     lock_all(w)
+    with_memo(w)
     w.memo_tab.lock_btn.click()  # 탭에서 미리 풀어 둠
     ed = start(w, app)
     assert 'memo' in ed.checked
-    ed.panel.show_off.setChecked(True)
-    assert ed.panel.boxes['memo'].isChecked()
+    expand(ed)
+    assert ed.panel.rows['memo'].switch.isChecked()
     ed.finish()
     assert w.memo_tab.lock_btn.isChecked() and w.memo_overlay.locked
 
 
-def test_list_shows_enabled_only_until_show_off(window, monkeypatch):
+def test_list_shows_used_only_until_unfolded(window, monkeypatch):
     w, app = window
     set_creator(monkeypatch, w)
     lock_all(w)
     ed = start(w, app)
     enabled = {k for k, t in ed._targets.items() if t.enabled()}
-    assert set(ed.panel.boxes) == enabled
-    ed.panel.show_off.setChecked(True)
-    assert set(ed.panel.boxes) == set(ed._targets)
+    assert set(ed.panel.rows) == enabled
+    expand(ed)
+    assert set(ed.panel.rows) == set(ed._targets)
     groups = {t.group for t in ed._targets.values()}
     assert groups == {screen_edit.COMBAT, screen_edit.CONVENIENCE}
     ed.finish()
@@ -177,10 +215,10 @@ def test_cooldown_unlocks_alone_without_tab_lock(window, monkeypatch):
     set_creator(monkeypatch, w)
     lock_all(w)
     ed = start(w, app)
-    ed.panel.show_off.setChecked(True)
+    expand(ed)
     cd = w.debuff_tab.cooldown
     cd.list_check.setChecked(True)
-    ed.panel.boxes['cooldown'].setChecked(True)
+    put(ed, 'cooldown', True)
     assert w.debuff_tab.lock_btn.isChecked()
     assert not cd._list.locked and cd._warning.locked  # 목록 창을 켠 사람은 목록만
     assert cd._list.isVisible()
@@ -195,24 +233,9 @@ def test_cooldown_list_off_unlocks_center_warning_instead(window, monkeypatch):
     cd = w.debuff_tab.cooldown
     cd.list_check.setChecked(False)
     ed = start(w, app)
-    ed.panel.show_off.setChecked(True)
-    ed.panel.boxes['cooldown'].setChecked(True)
+    expand(ed)
+    put(ed, 'cooldown', True)
     assert cd._list.locked and not cd._warning.locked and cd._warning.isVisible()
-    ed.finish()
-
-
-def test_show_all_hide_all(window, monkeypatch):
-    w, app = window
-    set_creator(monkeypatch, w)
-    lock_all(w)
-    ed = start(w, app)
-    ed.panel.show_off.setChecked(True)
-    ed.panel.all_btn.click()
-    assert ed.checked == set(ed.panel.boxes)
-    assert all(box.isChecked() for box in ed.panel.boxes.values())
-    ed.panel.none_btn.click()
-    assert ed.checked == set() and not any(box.isChecked() for box in ed.panel.boxes.values())
-    assert w.buff_tab.lock_btn.isChecked() and w.boss_tab.warn_lock_btn.isChecked()
     ed.finish()
 
 
@@ -225,9 +248,9 @@ def test_reset_moves_only_checked_to_part1_defaults_stacked(window, monkeypatch)
     for ov in (bar, boss._overlay, halo._countdown, halo._warning, w.buff_overlay):
         ov.move(5, 5)
     ed = start(w, app)
-    ed.panel.show_off.setChecked(True)
+    expand(ed)
     for key in ('boss_bar', 'boss_warn', 'halo'):
-        ed.panel.boxes[key].setChecked(True)
+        put(ed, key, True)
     ed.panel.reset_btn.click()
     rects = [o.frameGeometry() for o in (bar, boss._overlay, halo._countdown, halo._warning)]
     for upper, lower in zip(rects, rects[1:]):
@@ -292,15 +315,16 @@ def test_samples_show_without_game_window(window, monkeypatch):
     w, app = window
     set_creator(monkeypatch, w)
     lock_all(w)
+    with_fps(w, monkeypatch)
     w.cooking_tab.set_overlay(True)
     monkeypatch.setattr(w._watcher, 'is_game_active', lambda: False)
     monkeypatch.setattr(w._watcher, 'is_self_active', lambda: False)
     w.dorcha_tab._region = None
     ed = start(w, app)
     try:
-        ed.panel.show_off.setChecked(True)
+        expand(ed)
         for key in ('dorcha', 'fps', 'cooking'):
-            ed.panel.boxes[key].setChecked(True)
+            put(ed, key, True)
         app.processEvents()
         dorcha = w.dorcha_tab
         dorcha._sync_overlay()
@@ -332,8 +356,8 @@ def test_cooldown_default_place_stays_on_game_monitor(window, monkeypatch):
     cd.list_check.setChecked(True)
     ed = start(w, app)
     try:
-        ed.panel.show_off.setChecked(True)
-        ed.panel.boxes['cooldown'].setChecked(True)
+        expand(ed)
+        put(ed, 'cooldown', True)
         geo = cd._list.frameGeometry()
         assert left.contains(geo.center()) and geo.right() <= left.right()
     finally:
@@ -346,8 +370,8 @@ def test_debuff_sample_movable_above_backdrop(window, monkeypatch):
     lock_all(w)
     ed = start(w, app)
     try:
-        ed.panel.show_off.setChecked(True)
-        ed.panel.boxes['debuff'].setChecked(True)
+        expand(ed)
+        put(ed, 'debuff', True)
         ov = w.debuff_overlay
         assert ov.isVisible() and not ov.locked
         assert not ov.testAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)  # 끌 수 있음
@@ -362,14 +386,15 @@ def test_tab_lock_buttons_keep_look_while_editing(window, monkeypatch):
     w, app = window
     set_creator(monkeypatch, w)
     lock_all(w)
+    with_memo(w)
     buttons = (w.memo_tab.lock_btn, w.alarm_tab.lock_btn, w.part_time_tab.lock_btn,
                w.boss_tab.warn_lock_btn, w.buff_tab.lock_btn, w.debuff_tab.lock_btn)  # 공용 부품 창 — 편집이 탭 버튼을 아예 안 건드리니 얼릴 것도 없음
     before = [b.text() for b in buttons]
     assert all(b.isChecked() for b in buttons) and before[0] == '위치 잠금됨'
     ed = start(w, app)
     try:
-        ed.panel.show_off.setChecked(True)
-        ed.panel.all_btn.click()
+        expand(ed)
+        put_all(ed)
         app.processEvents()
         assert not w.memo_overlay.locked and not w.alarm_tab._overlay.locked and not w.part_time_tab._overlay.locked  # 창은 풀림(견본)
         assert [b.text() for b in buttons] == before  # 보이는 글자는 그대로
@@ -392,9 +417,9 @@ def test_enabled_features_start_checked(window, monkeypatch):
     try:
         enabled = {k for k, t in ed._targets.items() if t.enabled()}
         assert enabled and ed.checked == enabled
-        assert all(ed.panel.boxes[k].isChecked() for k in enabled)
+        assert all(ed.panel.rows[k].switch.isChecked() for k in enabled)
         assert all(ed._targets[k].unlocked() for k in enabled)
-        assert not ed.panel.show_off.isChecked()
+        assert not ed.expanded
     finally:
         ed.finish()
     assert not any(t.unlocked() for t in screen_edit_targets.build(w) if t.key in enabled)
@@ -439,31 +464,6 @@ def test_panel_grid_size_saves_redraws_and_syncs_settings(window, monkeypatch):
     assert config.load_grid_size() == 24
 
 
-def test_reset_button_says_what_it_does_and_dims_without_default(window, monkeypatch):
-    """'체크한 창 기본 자리로' — 기본 자리 있는 창만 ↺, 체크된 것이 없으면 흐림, 누르면 옮긴 창 안내(QA 반려 12-19)."""
-    from mabinogi_addon.ui import screen_edit
-    w, app = window
-    set_creator(monkeypatch, w)
-    lock_all(w)
-    ed = start(w, app)
-    ed.panel.show_off.setChecked(True)
-    btn = ed.panel.reset_btn
-    assert btn.text() == '체크한 창 기본 자리로'
-    for key in list(ed.checked):
-        ed.panel.boxes[key].setChecked(False)
-    ed.panel.boxes['buff'].setChecked(True)  # 기본 자리 없는 창만
-    assert not btn.isEnabled() and '체크하세요' in btn.toolTip()
-    assert screen_edit.RESET_MARK in ed.panel.boxes['boss_bar'].text()
-    assert screen_edit.RESET_MARK not in ed.panel.boxes['buff'].text()
-    ed.panel.boxes['boss_bar'].setChecked(True)
-    ed.panel.boxes['boss_warn'].setChecked(True)
-    assert btn.isEnabled()
-    btn.click()
-    assert not ed.panel.notice.isHidden()
-    assert ed.panel.notice.text() == '보스 체력 바·보스 패턴 경고를 기본 자리로 옮겼어요.'
-    ed.finish()
-
-
 def _drive_timers(w, app, ms=3000, step=50):
     """창·견본의 반복 QTimer를 제 주기대로 timeout.emit() — 편집 중 틱이 견본을 숨기는지(QA 반려 12-19 재현 방식)."""
     from PySide6.QtCore import QTimer
@@ -493,8 +493,8 @@ def _samples_survive_ticks(w, app, monkeypatch, game, own):
     monkeypatch.setattr(w._watcher, 'is_game_active', lambda: game)
     monkeypatch.setattr(w._watcher, 'is_self_active', lambda: own)
     ed = start(w, app)
-    ed.panel.show_off.setChecked(True)
-    ed.show_all()
+    expand(ed)
+    put_all(ed)
     for _ in range(3):
         app.processEvents()
     shown = ed._sample_windows()
@@ -518,6 +518,7 @@ def test_samples_never_hide_on_ticks_default_settings_game_front(window, monkeyp
     w, app = window
     set_creator(monkeypatch, w)
     lock_all(w)
+    w.boss_tab.show_upcoming.setChecked(True)
     _samples_survive_ticks(w, app, monkeypatch, game=True, own=False)
 
 
@@ -526,27 +527,29 @@ def test_samples_never_hide_on_ticks_nothing_front(window, monkeypatch):
     w, app = window
     set_creator(monkeypatch, w)
     lock_all(w)
+    w.boss_tab.show_upcoming.setChecked(True)
     _samples_survive_ticks(w, app, monkeypatch, game=False, own=False)
 
 
 def test_part_time_and_alarm_samples_show_with_float_off(window, monkeypatch):
-    """알바 메모·알람 '게임 위에 띄우기'를 꺼 둬도 편집에서 체크하면 견본이 뜬다(메모와 같게, QA 반려 12-19)."""
+    """알바 메모·알람 '게임 위에 띄우기'를 꺼 둬도 편집에서 켜면 견본이 뜬다(메모와 같게, QA 반려 12-19)."""
     w, app = window
     set_creator(monkeypatch, w)
     lock_all(w)
     w.part_time_tab._cfg['overlay']['show'] = False
     w.alarm_tab._cfg['overlay']['show'] = False
     ed = start(w, app)
-    ed.panel.show_off.setChecked(True)
+    expand(ed)
     for key in ('part_time', 'alarm'):
-        ed.panel.boxes[key].setChecked(True)
+        put(ed, key, True)
     app.processEvents()
     assert w.part_time_tab._overlay is not None and w.part_time_tab._overlay.isVisible()
     assert w.alarm_tab._overlay is not None and w.alarm_tab._overlay.isVisible()
     ed.finish()
     w.part_time_tab._refresh_overlay()
     w.alarm_tab._update_overlay(w.alarm_tab._now())
-    assert not w.part_time_tab._overlay.isVisible() and not w.alarm_tab._overlay.isVisible()
+    # 0.79.0: 편집의 스위치 = 기능 값이라 켠 채로 남는다 — 알바는 바로 보이고, 알람 목록은 다가오는 알람이 있을 때
+    assert w.part_time_tab._cfg['overlay']['show'] and w.alarm_tab._cfg['overlay']['show'] and w.alarm_tab.enable.isChecked()
 
 
 def test_hold_raises_only_newly_shown_samples(window, monkeypatch):
@@ -554,16 +557,17 @@ def test_hold_raises_only_newly_shown_samples(window, monkeypatch):
     w, app = window
     set_creator(monkeypatch, w)
     lock_all(w)
+    with_memo(w)
     ed = start(w, app)
-    ed.panel.show_off.setChecked(True)
-    ed.panel.boxes['buff'].setChecked(True)
+    expand(ed)
+    put(ed, 'buff', True)
     app.processEvents()
     raised = []
     monkeypatch.setattr(type(w.buff_overlay), 'raise_', lambda self: raised.append(self), raising=False)
     for _ in range(5):
         ed._hold()
     assert w.buff_overlay not in raised
-    ed.panel.boxes['memo'].setChecked(False)
+    put(ed, 'memo', False)
     w.memo_overlay.hide()
     app.processEvents()
     ed._hold()
@@ -599,13 +603,14 @@ def test_fps_sample_shows_all_enabled_metrics_with_full_values(window, monkeypat
     w, app = window
     set_creator(monkeypatch, w)
     lock_all(w)
+    with_fps(w, monkeypatch)
     fps = w.optimization_tools
     for key in ('fps', 'cpu', 'gpu', 'memory', 'clock'):
         fps._metrics[key] = True
     ed = start(w, app)
     try:
-        ed.panel.show_off.setChecked(True)
-        ed.panel.boxes['fps'].setChecked(True)
+        expand(ed)
+        put(ed, 'fps', True)
         app.processEvents()
         items = fps.overlay._items
         assert [item[0] for item in items] == ['FPS', '게임 CPU', 'GPU', '게임 메모리', '현재 시각']

@@ -81,7 +81,7 @@ def test_feature_on_off_controls_are_switches(window):
         switches["blackbox"] = w.blackbox_tools.panel.enabled
     for name, control in switches.items():
         assert isinstance(control, SwitchButton), name
-    assert w.optimization_tools.panel.auto.text() == "최적화 사용"
+    assert w.optimization_tools.panel.auto.accessibleName() == "게임 최적화 사용"  # 0.79.0: 제목 옆이라 글자 없이 이름만
     assert not isinstance(w.optimization_tools.panel.toggle, SwitchButton)  # '추천 설정으로 최적화'는 버튼 유지
     assert not isinstance(w.stat_bars_tab.lock_btn, SwitchButton)  # 잠금은 상태 버튼 그대로
 
@@ -125,7 +125,7 @@ def test_fps_is_one_section_with_lock_on_the_right(window):
     app.processEvents()
     assert panel.lock.mapTo(page, panel.lock.rect().topLeft()).x() > panel.scale.mapTo(page, panel.scale.rect().topLeft()).x()
     # 0.41.1: 0.41.0 이름 변경(정보 표시)과 맞춤 — FPS를 → 정보를
-    assert "꺼짐 — 켜면 게임 화면에 정보를 보여줘요" in panel.frames_status.text()
+    assert "켜면 게임 화면에 정보를 보여줘요" in panel.frames_status.text()
     assert panel.collect_toggle.text() == "진단 · 프레임 수집(구간 요약 파일)"
 
 

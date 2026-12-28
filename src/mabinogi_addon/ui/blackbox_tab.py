@@ -62,20 +62,18 @@ class BlackboxTab(QWidget):
         body = QVBoxLayout(self)
         body.setContentsMargins(12, 12, 12, 12)  # 다른 탭과 같은 여백(앱 문구 명세 10절)
         body.setSpacing(12)
-        body.addWidget(FeatureHeader('블랙박스', '최근 게임 영상을 보관하고, 필요한 순간을 저장해요.',
-                                     help_button('블랙박스 사용법', HELP['블랙박스'], self)))
-
-        # 1줄(안내·도움말 명세 11.2): 사용 토글 + 상태 한 줄(예전 '현재 상태' 상자 흡수)
-        # 사용 켜기/끄기는 홈과 같은 스위치(명세 14.5) — 켜짐·꺼짐은 스위치와 옆 상태 줄이 보여 준다.
+        from .use_switch import name_switch
         from .widgets import switch
-        self.enabled = switch('블랙박스 사용')
+        self.enabled = name_switch(switch(), '블랙박스')  # 홈과 같은 스위치(명세 14.5), 제목 옆(화면 편집 명세 3부)
+        body.addWidget(FeatureHeader('블랙박스', '최근 게임 영상을 보관하고, 필요한 순간을 저장해요.',
+                                     help_button('블랙박스 사용법', HELP['블랙박스'], self), switches=(self.enabled,)))
+
+        # 상태 한 줄(안내·도움말 명세 11.2). 켜기 스위치는 제목 옆.
         self.dot = QLabel('●')
         self.status = _label('녹화 연결 전')
         self.status.setWordWrap(False)
         self.available = QLabel('')
         row = QHBoxLayout()
-        row.addWidget(self.enabled)
-        row.addSpacing(6)
         row.addWidget(self.dot)
         row.addWidget(self.status)
         row.addWidget(self.available)
@@ -171,9 +169,9 @@ class BlackboxTab(QWidget):
                                else '평소 녹화: 게임 창이 최소화되지 않았으면 항상 보관해요(뒤에 있어도 보관).')
 
     def paint_state(self, enabled, status):
-        """1줄 상태(명세 11.2): 꺼짐 `● 꺼짐 — 켜면 최근 영상을 계속 보관해요`(회색) / 켜짐 `● 보관 중 3:12 / 5분 · 전투`(초록)."""
+        """1줄 상태(명세 11.2): 꺼짐 `● 켜면 최근 영상을 계속 보관해요`(회색) / 켜짐 `● 보관 중 3:12 / 5분 · 전투`(초록)."""
         if not enabled or status == 'disabled':
-            self.status.setText('꺼짐 — 켜면 최근 영상을 계속 보관해요')
+            self.status.setText('켜면 최근 영상을 계속 보관해요')
             self.available.hide()
             kind = 'muted'
         else:

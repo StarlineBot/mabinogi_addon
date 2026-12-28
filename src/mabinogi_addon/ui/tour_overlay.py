@@ -46,7 +46,10 @@ class TourOverlay(QWidget):
         steps: list[TourStep],
         on_done: Callable[[], None] | None = None,
         section_title: str = "",
+        done_text: str | None = None,
+        on_target: Callable[[], None] | None = None,
     ) -> None:
+        """done_text: 한 장짜리 안내(그 글자 단추 하나만, 번호·건너뛰기 없음). on_target: 강조한 위젯을 눌렀을 때."""
         # 화면 전체를 덮는 최상위 반투명 창. (자식 위젯이면 앱 영역만 덮고, 게다가
         # Clear로 뚫은 구멍이 부모를 비추지 못해 '검게' 나온다.) 최상위라야 바탕화면까지
         # 어두워지고, 구멍이 뒤(앱 버튼)를 원래 밝기로 비춘다.
@@ -60,6 +63,8 @@ class TourOverlay(QWidget):
         self._steps = steps
         self._on_done = on_done
         self._section_title = section_title
+        self._done_text = done_text
+        self._on_target = on_target
         self._i = 0
         self._screen_geo = QRect()
         self._dismissed = False
@@ -202,7 +207,9 @@ class TourOverlay(QWidget):
         self._step_lbl.setText((self._section_title + " · " if self._section_title else "")
                                + f"{self._i + 1} / {len(self._steps)}")
         self._prev.setVisible(self._i > 0)
-        self._next.setText("시작하기" if self._i == len(self._steps) - 1 else "다음")
+        self._next.setText(self._done_text or ("시작하기" if self._i == len(self._steps) - 1 else "다음"))
+        for widget in (self._step_lbl, self._skip):
+            widget.setVisible(self._done_text is None)
         self._size_card()
         self._watch_target()
         self._place_card()
@@ -260,6 +267,16 @@ class TourOverlay(QWidget):
             p.setPen(pen)
             p.drawRoundedRect(r, 8, 8)
         p.end()
+
+    def mousePressEvent(self, event) -> None:
+        rect = self._target_rect()
+        if (self._on_target is not None and event.button() == Qt.MouseButton.LeftButton
+                and rect is not None and rect.contains(event.position().toPoint())):
+            action = self._on_target
+            self._finish()
+            action()
+            return
+        super().mousePressEvent(event)
 
     def _go_next(self) -> None:
         if self._i >= len(self._steps) - 1:

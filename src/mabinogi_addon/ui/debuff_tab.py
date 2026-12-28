@@ -33,6 +33,7 @@ from .. import config
 from ..catalog import USER_DEBUFF_ICON_DIR, BuffDef, available_debuff_catalog
 from .buff_tab import _capture_icon_to, _pixmap
 from .help_dialog import tab_header
+from .use_switch import UseSwitch, dim_when_off, save_use
 from .widgets import TrackerColumns, checkbox, hint_label, icon_slot, section_label
 from .settings_layout import lock_text, style_toggle, danger_style, disclosure
 
@@ -81,7 +82,8 @@ class DebuffTab(QWidget):
         outer = QVBoxLayout(self)
         outer.setContentsMargins(12, 12, 12, 12)
         outer.setSpacing(10)
-        self.header = tab_header("아직 안 걸린 디버프만 오버레이로 표시", HELP_TITLE, HELP_HTML, self)
+        self.use_switch = UseSwitch("debuff", "디버프 트래커")  # 홈·화면 편집과 같은 값
+        self.header = tab_header("아직 안 걸린 디버프만 오버레이로 표시", HELP_TITLE, HELP_HTML, self, switches=(self.use_switch,))
         outer.addWidget(self.header)
         list_panel = self._build_list_panel()
         self.form_panel = self._build_form_panel()
@@ -284,11 +286,12 @@ class DebuffTab(QWidget):
         # 위 전체 폭(명세 17절): 1줄 '판독 영역 · 디버프 줄' 상태 ⓘ [영역 다시 지정] / 2줄 잠금 세 칸 + 체크박스 / 구분선.
         # 그 아래 목록 | 고른 항목 설정이 같은 높이에서 시작한다(바깥 상자 없음).
         # '오버레이 창 보이기'(0.32.0): 끄면 창만 숨기고 탐지·알림은 계속 — 아이콘 없이 소리 알림만 쓰는 사람용.
-        self.window_check = checkbox("오버레이 창 보이기")
-        self.window_check.setChecked(config.load_overlay_windows()[1])
-        self.window_check.setToolTip("끄면 창 없이 알림만 받아요. 디버프 오버레이 창만 숨기고 추적·알림·소리는 그대로예요.\n"
-                                     "일시정지와 달리 알림도 계속 울려요.")
-        self.window_check.toggled.connect(self._on_window_visible)
+        # 0.79.0(화면 편집 명세 3부): 이름을 뒤집음 — 저장값(창 보이기)은 그대로 두고 화면에서만 반대로 읽는다.
+        self.sound_only = checkbox("창 없이 소리로만 알림")
+        self.sound_only.setChecked(not config.load_overlay_windows()[1])
+        self.sound_only.setToolTip("디버프 오버레이 창만 숨기고 추적·알림·소리는 그대로예요.\n"
+                                   "일시정지와 달리 알림도 계속 울려요.")
+        self.sound_only.toggled.connect(lambda on: self._on_window_visible(not on))
         # 보스바가 보일 때만 표시(2026-11-06): 마을 등 보스가 없을 때 디버프 목록이 뜨지 않게. 보스바 영역이 없으면 항상 표시.
         self.boss_only_check = checkbox("보스바가 보일 때만 표시")
         self.boss_only_check.setChecked(config.load_debuff_boss_only())
@@ -301,7 +304,8 @@ class DebuffTab(QWidget):
         from .widgets import WrapRow, divider
         # 버프 탭과 같은 구성·같은 칸 폭(사용자 확정 11-10): [위치 잠금][배율][불투명도] ☑ 오버레이 창 보이기 —
         # 체크박스 2개였을 땐 줄바꿈돼 잠금 세 칸이 전체 폭으로 늘어났다. '보스바가 보일 때만 표시'는 아래 '표시' 줄로.
-        self.controls_row = WrapRow(lock_trio, self.window_check)  # 좁으면 체크박스만 다음 줄로(잠금 세 칸은 한 줄)
+        self.controls_row = WrapRow(lock_trio, self.sound_only)  # 좁으면 체크박스만 다음 줄로(잠금 세 칸은 한 줄)
+        dim_when_off(self.use_switch, self.controls_row)
         self._bar_gating_notice = hint_label("")
         self._bar_gating_notice.setStyleSheet(f"color:{color('warn')}; font-size:12px;")
         self.top_area = QWidget()
@@ -397,6 +401,18 @@ class DebuffTab(QWidget):
     def _on_boss_only(self, on: bool) -> None:
         config.set_debuff_boss_only(on)
         self.boss_only_changed.emit(on)
+
+    def window_on(self) -> bool:
+        """오버레이 창을 띄우나('창 없이 소리로만 알림'이 꺼짐)."""
+        return not self.sound_only.isChecked()
+
+    def set_used_in_edit(self, on: bool) -> None:
+        """화면 편집의 스위치 — 켤 때는 창도 켠다(소리로만 쓰던 사람도 편집에서 켜면 창이 나오게, 명세 3부 표)."""
+        if save_use("debuff", on) and on:
+            self.sound_only.setChecked(False)
+
+    def edit_hint(self) -> str:
+        return "소리로만 알려요" if not self.window_on() else ("보스가 나오면 보여요" if self.boss_only_check.isChecked() else "늘 보여요")
 
     def _on_window_visible(self, visible: bool) -> None:
         config.set_debuff_window_visible(visible)

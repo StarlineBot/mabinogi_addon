@@ -11,7 +11,7 @@ from mabinogi_addon.ui.buff_controller import BuffController
 from mabinogi_addon.ui.overlay_host import host
 from overlay_rig import GAME, OTHER, Rig
 from test_navigation import window  # noqa: F401
-from test_screen_edit import lock_all, set_creator, start
+from test_screen_edit import expand, lock_all, put, set_creator, start
 
 NAMES = {"buff": "buffTracker", "debuff": "debuffTracker"}
 
@@ -64,7 +64,7 @@ def test_unlocked_while_hidden_saves_and_restarts_unlocked(window, monkeypatch, 
     overlay, tab, _ = _parts(w, key)
     rig.lock_all(False)
     rig.front = OTHER
-    tab.window_check.setChecked(False)  # 켜 둔 창을 숨김 → 잠금 모양
+    tab.sound_only.setChecked(True)  # 켜 둔 창을 숨김 → 잠금 모양
     rig.settle()
     assert not overlay.isVisible() and overlay.locked
     w._save_overlay_state()
@@ -111,6 +111,7 @@ def test_old_config_keeps_position_and_lock_and_drag_saves_same_format(window, k
     assert config.load_overlay_state(NAMES[key]) == {"x": 33, "y": 44, "locked": True}
 
 
+@pytest.mark.autofind_default
 @pytest.mark.parametrize("key", NAMES)
 def test_edit_check_shows_without_touching_tab_lock(window, monkeypatch, key):
     w, app = window
@@ -119,8 +120,8 @@ def test_edit_check_shows_without_touching_tab_lock(window, monkeypatch, key):
     overlay, tab, _ = _parts(w, key)
     ed = start(w, app)
     try:
-        ed.panel.show_off.setChecked(True)
-        ed.panel.boxes[key].setChecked(True)
+        expand(ed)
+        put(ed, key)
         assert overlay.isVisible() and not overlay.locked and tab.lock_btn.isChecked()
     finally:
         ed.finish()
@@ -128,6 +129,7 @@ def test_edit_check_shows_without_touching_tab_lock(window, monkeypatch, key):
     assert config.load_overlay_state(NAMES[key])["locked"] is True
 
 
+@pytest.mark.autofind_default
 def test_edit_finish_locks_window_left_unlocked_in_tab(window, monkeypatch):
     """탭에서 풀어 둔 채 편집 → 끝내면 잠금으로 저장하고 버튼도 맞춤(예전과 같음)."""
     w, app = window
@@ -135,7 +137,7 @@ def test_edit_finish_locks_window_left_unlocked_in_tab(window, monkeypatch):
     lock_all(w)
     w.buff_tab.lock_btn.click()
     ed = start(w, app)
-    ed.panel.show_off.setChecked(True)
-    ed.panel.boxes["buff"].setChecked(True)
+    expand(ed)
+    put(ed, "buff")
     ed.finish()
     assert w.buff_tab.lock_btn.isChecked() and config.load_overlay_state("buffTracker")["locked"] is True

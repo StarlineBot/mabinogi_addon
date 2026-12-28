@@ -19,6 +19,7 @@ from ..tracker.halo import HaloTracker
 from .dpi import to_physical
 from .region_registration import connect_selection
 from .settings_layout import disclosure
+from .use_switch import UseSwitch, dim_when_off, save_use, switchable
 from .widgets import FeatureHeader, CapturePathLabel, checkbox, wrapping_row, hint_label
 
 COUNTDOWN_KEY, WARNING_KEY, EDIT_KEY = "halo_countdown", "halo_warning", "halo"  # 공용 부품(overlay_host) 창 키·화면 편집 한 줄
@@ -65,8 +66,10 @@ class HaloCaptureSection(QWidget):
         v.setContentsMargins(0, 0, 0, 0)
         from .feature_copy import HELP
         from .help_dialog import help_button
+        self.use_switch = UseSwitch("halo_timer", "1분 헤일로 알림")  # 홈·화면 편집과 같은 값
         v.addWidget(FeatureHeader("믿음의 균열의 1분 헤일로 알림", "게임의 남은 시간을 기준으로 다음 헤일로까지 표시하고, 발생 5초 전에 알려요.",
-                                  help_button("1분 헤일로 사용법", HELP['1분 헤일로'], self)))
+                                  help_button("1분 헤일로 사용법", HELP['1분 헤일로'], self),
+                                  switches=(self.use_switch,)))
         self.state = QLabel("레넨의 미이르 : 회한 식별 대기")
         self.state.setWordWrap(True)
         # 화면 표시와 경고(명세 11.2): 1줄 다음 헤일로 잠금, 2줄 헤일로 경고 잠금·미리보기·소리
@@ -93,6 +96,7 @@ class HaloCaptureSection(QWidget):
         self.countdown_lock.clicked.connect(lambda: self._toggle_lock(COUNTDOWN_KEY))
         countdown_options.addWidget(self.countdown_lock)
         countdown_options.addStretch()
+        dim_when_off(self.use_switch, self.warn_lock, self.countdown_lock)
         display_layout.addLayout(countdown_options)
         display_layout.addLayout(options)
         v.addWidget(QLabel("판독 영역 · 전투 제한 시간"))
@@ -190,11 +194,12 @@ class HaloCaptureSection(QWidget):
 
         common = dict(active=lambda: self._feature_on() and not self._busy(), allowed=lambda: self._allowed(),
                       front=lambda: (bool(self._watcher.is_game_active()), bool(self._watcher.is_self_active())),
-                      edit_key=EDIT_KEY, edit_enabled=self._feature_on)
-        host().register(Slot(COUNTDOWN_KEY, '헤일로', COMBAT, overlay=self._countdown, lock=lock(COUNTDOWN_KEY),
+                      edit_key=EDIT_KEY, edit_enabled=self._feature_on,
+                      set_used=lambda on: save_use('halo_timer', on), set_ok=lambda: switchable('halo_timer'))
+        host().register(Slot(COUNTDOWN_KEY, '1분 헤일로', COMBAT, overlay=self._countdown, lock=lock(COUNTDOWN_KEY),
                              pos=pos_store('countdownPos'), default_pos=self._countdown_default,
                              content=self._countdown.has_message, **common))
-        host().register(Slot(WARNING_KEY, '헤일로', COMBAT, overlay=self._warning, lock=lock(WARNING_KEY),
+        host().register(Slot(WARNING_KEY, '1분 헤일로', COMBAT, overlay=self._warning, lock=lock(WARNING_KEY),
                              pos=pos_store('warnPos'), default_pos=self._warning_default,
                              content=self._warning.has_message, preview=self._warning.previewing, **common))
 

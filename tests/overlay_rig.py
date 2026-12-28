@@ -105,6 +105,8 @@ class Rig:
                                         on_change=lambda name=name: w._refresh_buff_overlay(name))
             overlay.paintEvent = lambda _e: None   # 내용 그림은 이 표와 무관
             setattr(w, name + "_controller", controller)
+        for name in ("_start_buff_tracking", "_start_debuff_tracking"):   # 켜고 끌 때 진짜 캡처를 열지 않게(위 컨트롤러를 그대로 씀)
+            self.mp.setattr(w, name, lambda: None)
         w._debuff_boss_only = True
         self.mp.setattr(w.boss_tab, "is_boss_present", lambda: self.content)
 
@@ -152,7 +154,9 @@ class Rig:
         mp.setattr(cooking.overlay, "isActiveWindow", lambda: False)   # offscreen은 뜬 창을 활성 창으로 친다
 
     def _fps(self):
-        fps = self.w.optimization_tools   # 프레임 측정(PresentMon)은 Windows 전용 — 표시 부분만
+        fps = self.w.optimization_tools
+        self.mp.setattr(fps, "start_frames", lambda: setattr(fps, "frames", True))   # 켜기 스위치(화면 편집·홈)용
+        # 프레임 측정(PresentMon)은 Windows 전용 — 표시 부분만
         self.fps_tick = lambda: self._fps_tick(fps)
 
     def _fps_tick(self, fps):

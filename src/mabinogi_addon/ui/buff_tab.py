@@ -35,6 +35,7 @@ from .. import config
 from ..catalog import DEFAULT_DURATION_BUFFS, DEFAULT_HIDDEN_BUFFS, BuffDef, available_catalog
 from .dpi import to_logical
 from .screen_grab import capture_for_autofind
+from .use_switch import UseSwitch, dim_when_off, save_use
 from .widgets import TrackerColumns, callout, checkbox, hint_label, icon_slot, section_label
 from .settings_layout import lock_text, style_toggle, danger_style
 
@@ -183,8 +184,9 @@ class BuffTab(QWidget):
         outer = QVBoxLayout(self)
         outer.setContentsMargins(12, 12, 12, 12)
         outer.setSpacing(10)
+        self.use_switch = UseSwitch("buff", "버프 트래커")  # 홈·화면 편집과 같은 값
         outer.addWidget(tab_header(
-            "등록한 버프의 남은 시간을 오버레이로 표시", HELP_TITLE, HELP_HTML, self
+            "등록한 버프의 남은 시간을 오버레이로 표시", HELP_TITLE, HELP_HTML, self, switches=(self.use_switch,)
         ))
         list_panel = self._build_list_panel()
         outer.addWidget(self.top_area)  # 공통 설정은 위 전체 폭(명세 17절)
@@ -359,16 +361,18 @@ class BuffTab(QWidget):
         self.region_section.set_guide(self.region_guide, "위치는 앱이 알아서 찾아요. 틀리면 '직접 지정'으로 상태목록창을 맨 위(즐겨찾기 칸 포함)부터 잡으면 고정돼요. 즐겨찾기 칸은 구분선을 찾아 따로 읽어요.")  # 자동 찾기 켜짐: v3 안내(QA 0429c66 4)
         # 위 전체 폭(명세 17절): 1줄 '판독 영역 · 버프 목록' 상태 ⓘ [영역 다시 지정] / 2줄 잠금 세 칸 + 체크박스 / 구분선.
         # '오버레이 창 보이기'(0.32.0): 끄면 창만 숨기고 탐지·알림은 계속 — 아이콘 없이 소리 알림만 쓰는 사람용.
-        self.window_check = checkbox("오버레이 창 보이기")
-        self.window_check.setChecked(config.load_overlay_windows()[0])
-        self.window_check.setToolTip("끄면 창 없이 알림만 받아요. 버프 오버레이 창만 숨기고 추적·알림·소리는 그대로예요.\n"
-                                     "일시정지와 달리 알림도 계속 울려요.")
-        self.window_check.toggled.connect(self._on_window_visible)
+        # 0.79.0(화면 편집 명세 3부): 이름을 뒤집음 — 저장값(창 보이기)은 그대로 두고 화면에서만 반대로 읽는다.
+        self.sound_only = checkbox("창 없이 소리로만 알림")
+        self.sound_only.setChecked(not config.load_overlay_windows()[0])
+        self.sound_only.setToolTip("버프 오버레이 창만 숨기고 추적·알림·소리는 그대로예요.\n"
+                                   "일시정지와 달리 알림도 계속 울려요.")
+        self.sound_only.toggled.connect(lambda on: self._on_window_visible(not on))
         from .widgets import EqualRow
         # 위 2줄에서는 세 칸 모두 같은 제 글자 폭(가장 넓은 칸 × 3) — 왼쪽 칸처럼 늘어나지 않아 '불투명도 100 %'가 잘렸다
         lock_trio = EqualRow(top, (self.lock_btn, self.scale_spin, self.opacity_spin))
         from .widgets import WrapRow, divider
-        self.controls_row = WrapRow(lock_trio, self.window_check)  # 좁으면 체크박스만 다음 줄로(잠금 세 칸은 한 줄)
+        self.controls_row = WrapRow(lock_trio, self.sound_only)  # 좁으면 체크박스만 다음 줄로(잠금 세 칸은 한 줄)
+        dim_when_off(self.use_switch, self.controls_row)
         self.top_area = QWidget()
         top_area = QVBoxLayout(self.top_area)
         top_area.setContentsMargins(0, 0, 0, 0)
@@ -422,6 +426,18 @@ class BuffTab(QWidget):
     def _on_scale(self, pct: int) -> None:
         config.set_buff_scale(pct)
         self.scale_changed.emit(pct)
+
+    def window_on(self) -> bool:
+        """오버레이 창을 띄우나('창 없이 소리로만 알림'이 꺼짐)."""
+        return not self.sound_only.isChecked()
+
+    def set_used_in_edit(self, on: bool) -> None:
+        """화면 편집의 스위치 — 켤 때는 창도 켠다(소리로만 쓰던 사람도 편집에서 켜면 창이 나오게, 명세 3부 표)."""
+        if save_use("buff", on) and on:
+            self.sound_only.setChecked(False)
+
+    def edit_hint(self) -> str:
+        return "소리로만 알려요" if not self.window_on() else "버프가 있으면 보여요"
 
     def _on_window_visible(self, visible: bool) -> None:
         config.set_buff_window_visible(visible)

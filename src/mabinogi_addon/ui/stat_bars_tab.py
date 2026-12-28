@@ -37,7 +37,8 @@ from .dpi import to_logical
 from .help_dialog import tab_header
 from .screen_grab import capture_for_autofind
 from .stat_overlay import WARNING_SAMPLE_MAX_AGE, StatBarOverlay
-from .widgets import checkbox, hint_label, wrapping_row, switch
+from .use_switch import UseSwitch, dim_when_off, save_use, switchable
+from .widgets import checkbox, hint_label, wrapping_row
 from .settings_layout import lock_button, set_lock_text
 
 STAT_LABELS = {"hp": "생명력", "mp": "마나", "sta": "스태미나"}
@@ -100,8 +101,10 @@ class StatBarsTab(QWidget):
         v = QVBoxLayout(self)
         v.setContentsMargins(12, 12, 12, 12)
         v.setSpacing(10)
+        self._show_checks: dict[str, QWidget] = {}
+        self.show_switch = UseSwitch("stat_bars", "체력바", get=self.used, set=self.set_used)  # 홈·화면 편집과 같은 값
         v.addWidget(tab_header(
-            "생명력·마나·스태미나를 별도 오버레이로 표시해요.", HELP_TITLE, HELP_HTML, self
+            "생명력·마나·스태미나를 별도 오버레이로 표시해요.", HELP_TITLE, HELP_HTML, self, switches=(self.show_switch,)
         ))
         self._beta_notice = hint_label("")
         self._beta_notice.hide()
@@ -165,16 +168,9 @@ class StatBarsTab(QWidget):
         display_group = QGroupBox("표시")
         display_layout = QVBoxLayout(display_group)
         v.addWidget(display_group)
-        # 1줄: 체력바 표시 스위치(홈 체력바 스위치와 같은 값, 명세 14.5) + 전체 위치 잠금
-        top_row = QHBoxLayout()
-        self.show_switch = switch("체력바 표시")
-        self.show_switch.toggled.connect(self.set_all_shown)
-        top_row.addWidget(self.show_switch)
-        top_row.addStretch(1)
-        display_layout.addLayout(top_row)
+        # 1줄: 표시할 바 + 전체 위치 잠금(켜기 스위치는 제목 옆)
         show_row = QHBoxLayout()
         show_row.addWidget(QLabel("표시할 바"))
-        self._show_checks: dict[str, QWidget] = {}
         for sid in ("hp", "mp", "sta"):
             chk = checkbox(STAT_LABELS[sid])
             chk.setChecked(self._bars_cfg[sid]["show"])
@@ -184,8 +180,8 @@ class StatBarsTab(QWidget):
         show_row.addStretch(1)
         self.lock_btn = lock_button(every=True)  # 세 바 모두(명세 13.3)
         self.lock_btn.clicked.connect(lambda checked: self._set_locked_all(checked))
-        top_row.addWidget(self.lock_btn)
-        self.show_switch.setChecked(self.any_shown())
+        show_row.addWidget(self.lock_btn)
+        self.show_switch.refresh()
         display_layout.addLayout(show_row)
 
         ctl_row = QHBoxLayout()
@@ -224,6 +220,7 @@ class StatBarsTab(QWidget):
         from .settings_layout import disclosure
         self.per_bar_toggle = disclosure("생명력·마나·스태미나 따로 잠그기", per_bar, display_layout)
         self._sync_bar_locks()
+        dim_when_off(self.show_switch, self.lock_btn, self.scale_spin, self.align_combo, per_bar)
 
         # 저값 경고(생/마/스 각각 임계 이하면 알림).
         v.addWidget(self._alert_group())
@@ -507,6 +504,8 @@ class StatBarsTab(QWidget):
         self._beta_notice.hide()
         for w in self._gated_widgets:
             w.setEnabled(not self._shutting_down)
+        if not self._shutting_down:
+            self.show_switch.dim()  # 꺼져 있으면 잠금·배율은 계속 흐리게
         self.auto_find_btn.setEnabled(not self._shutting_down)
         for w in (self.snap_btn, self.open_dir_btn, self.collect_chk):
             w.setEnabled(ok and not self._shutting_down)
@@ -533,7 +532,7 @@ class StatBarsTab(QWidget):
                 active=lambda: not self._paused and bool(self._region), content=lambda: self._display_valid,
                 own_front=self.isVisible,
                 front=lambda: (self._watcher.is_game_active(), self._watcher.is_self_active()),
-                edit_enabled=self.any_shown))
+                edit_enabled=self.used, set_used=self.set_used))
 
     @staticmethod
     def _slot_key(sid: str) -> str:
@@ -759,14 +758,20 @@ class StatBarsTab(QWidget):
     def _on_show_toggle(self) -> None:
         for sid, chk in self._show_checks.items():
             self._bars_cfg[sid]["show"] = chk.isChecked()
-        switch_ = getattr(self, "show_switch", None)
-        if switch_ is not None and switch_.isChecked() != self.any_shown():
-            switch_.blockSignals(True)
-            switch_.setChecked(self.any_shown())
-            switch_.blockSignals(False)
-            switch_.update()
+        self.show_switch.refresh()
         self._apply_visibility()
         self._save()
+
+    def used(self) -> bool:
+        """체력바를 쓰나 = 홈·제목 옆·화면 편집 스위치(자동 찾기 꺼짐이면 예전처럼 바 표시 여부)."""
+        from .. import setup_state
+        return setup_state.enabled("stat_bars") if switchable("stat_bars") else self.any_shown()
+
+    def set_used(self, on: bool) -> None:
+        if not switchable("stat_bars"):
+            self.set_all_shown(on)
+        elif save_use("stat_bars", on) and on and not self.any_shown():
+            self.set_all_shown(True)  # 켰는데 표시할 바가 하나도 없으면 세 바 모두
 
     def any_shown(self) -> bool:
         """홈 '체력바' 스위치(탐색 구조 명세 12.3): 표시할 바가 하나라도 켜져 있으면 켬."""

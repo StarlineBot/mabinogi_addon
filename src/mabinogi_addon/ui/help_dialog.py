@@ -120,13 +120,13 @@ def help_button(title: str, html: str, parent=None) -> QPushButton:
 
 
 def tab_header(
-    desc_text: str, help_title: str, html: str, parent=None
+    desc_text: str, help_title: str, html: str, parent=None, *, switches=()
 ) -> QWidget:
     """Feature title, muted summary, divider and the existing help action."""
     from .widgets import FeatureHeader
 
     return FeatureHeader(help_title.removesuffix(" 사용법"), desc_text,
-                         help_button(help_title, html, parent))
+                         help_button(help_title, html, parent), switches=switches)
 
 
 def help_title_row(

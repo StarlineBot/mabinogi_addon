@@ -60,6 +60,7 @@ class MirrorManager(QObject):
         source_hwnd=None,
         force_capture: bool = False,
         edit_enabled=None,
+        set_used=None,
         parent: QObject | None = None,
     ) -> None:
         super().__init__(parent)
@@ -84,7 +85,8 @@ class MirrorManager(QObject):
         self._dwm = self._dwm_cap
         self._mode_pending = 0  # 모드 전환 히스테리시스(원하는 모드가 몇 틱 지속됐나)
         self._attached_hwnd = 0  # 현재 썸네일이 물린 게임 창(바뀌면 재연결)
-        self._edit_enabled = edit_enabled   # 화면 편집 목록의 '켠 기능' 판단
+        self._edit_enabled = edit_enabled   # 화면 편집 목록의 '사용 중' 판단
+        self._set_used = set_used           # 화면 편집 목록 스위치
         self._wanted: bool | None = None   # 지난 틱의 표시 조건(바뀔 때만 부품에 바로 알림)
         self._paused = False  # 사용자 일시정지 → 미러 숨김·캡처 쉼
         self._sct = None
@@ -174,14 +176,14 @@ class MirrorManager(QObject):
             self.changed.emit()
 
         host().register(Slot(
-            overlay.host_key, "사용자 오버레이", CONVENIENCE, overlay=overlay, edit_key="custom",
+            overlay.host_key, "커스텀 오버레이", CONVENIENCE, overlay=overlay, edit_key="custom",
             lock=LockStore(lambda: bool(overlay.source.get("locked", False)), lock),
             pos=PosStore(lambda: QPoint(overlay.pos()), lambda _point: self.overlay_moved.emit()),
             unlocked_sample=False,   # 잠금 기본값이 풀림 — 풀려 있어도 게임·이 탭에서만
             active=lambda: not self._paused, content=lambda: True,
             front=lambda: (self._is_active(), False),   # is_active = 게임이 앞, 또는 이 탭을 보고 있을 때
             on_show=lambda o: self._attach(o) if self._dwm else None,   # 창이 떠야 winId가 유효 → 바로 썸네일 연결
-            edit_enabled=self._edit_enabled))
+            edit_enabled=self._edit_enabled, set_used=self._set_used))
         self._refresh()
         host().refresh(overlay.host_key)
         return overlay

@@ -1,11 +1,12 @@
-"""첫 사용 안내 v3(docs/first-use-v3-spec.md 2·4절) — 3장, 홈과 같은 스위치 값, 찾기 상태, 게임 창 자동 연결, 새 설치에만."""
+"""첫 사용 안내 v3(docs/first-use-v3-spec.md 2·4절) — 2장(0.79.0), 홈과 같은 스위치 값, 찾기 상태, 게임 창 자동 연결, 새 설치에만."""
 import os
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
-from PySide6.QtCore import QRect, QTimer
-from PySide6.QtWidgets import QApplication
+from PySide6.QtCore import QRect, Qt, QTimer
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QLabel
 
 from mabinogi_addon import autofind_regions, config
 from mabinogi_addon.ui.first_use import FirstUseGuide, game_windows, status_text
@@ -25,7 +26,7 @@ def _guide(state=None, windows=(), game=None):
     return g, store
 
 
-def test_three_pages_copy_and_buttons(app):
+def test_two_pages_copy_and_buttons(app):
     g, _ = _guide()
     g.go(0)
     assert not g.later_btn.isHidden() and g.back_btn.isHidden() and g.next_btn.text() == "다음"
@@ -33,14 +34,11 @@ def test_three_pages_copy_and_buttons(app):
     assert set(g.rows) == {"buff", "debuff", "boss", "halo", "tuarim", "stat_bars", "dorcha", "skillbar",
                            "opt", "fps", "cursor", "blackbox"}  # 12개(D4 '그 밖에' 4개 포함)
     assert not g.rows["buff"].status.isHidden() and g.rows["opt"].status.isHidden()  # 찾기 상태는 화면을 읽는 8개만
-    g.go(2)
-    assert g.next_btn.text() == "앱 둘러보기 시작" and not g.skip_tour_btn.isHidden()
-    assert g.ready_list.text() == "아직 켠 기능이 없어요 — 홈에서 언제든 켤 수 있어요"
+    assert g.next_btn.text() == "시작하기" and "둘러보기" not in "".join(l.text() for l in g.findChildren(QLabel))
     done = []
-    g.finished.connect(done.append)
-    g.skip_tour_btn.click()
+    g.finished.connect(lambda: done.append(True))
     g.next_btn.click()
-    assert done == [False, True]
+    assert done == [True]
 
 
 def test_switches_follow_home_values_and_report_toggles(app):
@@ -54,8 +52,6 @@ def test_switches_follow_home_values_and_report_toggles(app):
     assert "전투 시간 보이면 찾아요" in g.rows["halo"].status.text() and "게임에 접속하면 찾아요" in g.rows["tuarim"].status.text()
     g.rows["boss"].switch.click()
     assert toggles == [("boss", True)]
-    g.go(2)
-    assert g.ready_list.text() == "켠 기능: 버프 · 게임 최적화"
 
 
 def test_status_text_never_says_missing_while_ui_hidden():
@@ -105,24 +101,34 @@ def test_new_install_shows_first_use_and_finishing_marks_done(app, monkeypatch):
         assert w._pages.currentWidget() is w.first_use
         w._open_guide()
         w.first_use.go(1)
-        assert not w.first_use.rows["buff"].switch.isChecked()  # 새 사용자 기본 꺼짐
-        w.first_use.rows["buff"].switch.click()
-        assert autofind_regions.use_on("buff") and config._read_local_config()["autofindV2"]["use"]["buff"] is True
-        w.first_use.go(2)
-        w.first_use.skip_tour_btn.click()
+        assert {k for k, row in w.first_use.rows.items() if row.switch.isChecked()} == {"buff", "debuff", "boss"}  # 처음부터 켜짐
+        w.first_use.rows["stat_bars"].switch.click()
+        assert autofind_regions.use_on("stat_bars") and config._read_local_config()["autofindV2"]["use"]["stat_bars"] is True
+        w.show()
+        w.move(0, 0)  # 시험 화면(800×800) 안에 단추가 들어오게
+        w.first_use.next_btn.click()
         assert config._read_local_config()["general"]["firstUse"] == "done"
         assert w._pages.currentWidget() is w._tabs and w.home_visible()
         from mabinogi_addon import setup_state
         assert not setup_state.needs_start_screen()
+        # 홈이 열리고 '화면 편집' 단추만 강조하는 안내가 한 번 — 단추 하나, 번호·건너뛰기 없음
+        tip = w._tour
+        assert tip is not None and tip._title.text() == "나온 창의 자리를 옮기려면 여기를 누르세요"
+        assert tip._next.text() == "알겠어요" and tip._skip.isHidden() and tip._step_lbl.isHidden()
+        QTest.mouseClick(tip, Qt.MouseButton.LeftButton, pos=tip._target_rect().center())  # 강조한 단추 = 화면 편집 시작
+        assert w._tour is None and w.screen_edit.running
+        w.screen_edit.finish()
+        w._show_edit_tip()
+        assert w._tour is None  # 한 번만
     finally:
         w._force_quit = True
         w.close()
         app.processEvents()
 
 
-@pytest.mark.parametrize("page", [0, 1, 2])
+@pytest.mark.parametrize("page", [0, 1])
 def test_pages_fit_default_window_without_scroll(app, page):
-    """790×864 기본 창(머리 줄 제외 안내 영역 약 790×744)에 세 장 모두 넘치지 않는다 — CI 글꼴(Noto CJK + DejaVu)로도 확인."""
+    """790×864 기본 창(머리 줄 제외 안내 영역 약 790×744)에 두 장 모두 넘치지 않는다 — CI 글꼴(Noto CJK + DejaVu)로도 확인."""
     state = {k: (True, "found") for k in ("buff", "debuff", "boss", "halo", "tuarim", "stat_bars", "dorcha", "skillbar")}
     g, _ = _guide(state, windows=[GAME, ("Mabinogi 2", "Mabinogi2.exe")])
     g.resize(790, 744)
@@ -135,16 +141,6 @@ def test_pages_fit_default_window_without_scroll(app, page):
     assert g.layout().sizeHint().height() <= 744 - 8
     g.stop()
     g.close()
-
-
-def test_ready_page_lists_tour_in_same_order(app):
-    """3단계 '둘러보기에서 알려 드릴 것'(명세 2.3) = 둘러보기 8단계(3절) 순서."""
-    from mabinogi_addon.ui.first_use import TOUR
-    g, _ = _guide()
-    g.go(2)
-    text = g.tour_list.text()
-    positions = [text.index(title) for title, _ in TOUR]
-    assert len(TOUR) == 8 and positions == sorted(positions)
 
 
 def test_game_box_shows_window_title_and_resolution(app):

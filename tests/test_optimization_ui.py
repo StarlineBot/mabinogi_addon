@@ -302,7 +302,7 @@ def test_start_from_app_preserves_collector_header_before_game_focus(window, mon
     assert c.frames, c.frame_status
     assert c.overlay.isVisible()
     assert c.panel.frames_toggle.isEnabled() and c.panel.frames_toggle.isChecked()
-    assert c.panel.frames_toggle.isChecked() and c.panel.frames_toggle.text() == '정보 표시' and c.frame_status.startswith('표시 중 · ')
+    assert c.panel.frames_toggle.isChecked() and c.frame_status.startswith('표시 중 · ')
     assert c.stream.snapshot(now[0])['fps'] == pytest.approx(50)
     c.stop_frames()
 
@@ -537,15 +537,15 @@ def test_fps_display_toggle_starts_and_stops_measurement(window, monkeypatch):
     monkeypatch.setattr(c, 'start_frames', lambda: calls.append('start') or setattr(c, 'frames', True))
     monkeypatch.setattr(c, 'stop_frames', lambda message=None: calls.append('stop') or setattr(c, 'frames', False))
     toggle = c.panel.frames_toggle
-    assert toggle.text() == '정보 표시' and not toggle.isChecked()
+    assert toggle.accessibleName() == '게임 위 정보 사용' and not toggle.isChecked()
     toggle.click()
-    assert calls == ['start'] and toggle.isChecked() and toggle.text() == '정보 표시'  # 0.29.0(명세 14.5): 스위치 — 글자는 그대로
+    assert calls == ['start'] and toggle.isChecked() and toggle.accessibleName() == '게임 위 정보 사용'  # 0.29.0(명세 14.5): 스위치 — 글자는 그대로
     toggle.click()
-    assert calls == ['start', 'stop'] and not toggle.isChecked() and toggle.text() == '정보 표시'
+    assert calls == ['start', 'stop'] and not toggle.isChecked() and toggle.accessibleName() == '게임 위 정보 사용'
     # 시작이 실패하면(게임 미등록 등) 토글은 다시 꺼짐으로 돌아간다.
     monkeypatch.setattr(c, 'start_frames', lambda: calls.append('start-failed'))
     toggle.click()
-    assert not toggle.isChecked() and toggle.text() == '정보 표시'
+    assert not toggle.isChecked() and toggle.accessibleName() == '게임 위 정보 사용'
 
 
 def test_collection_mode_measures_without_display_and_stops_when_both_off(window, monkeypatch, tmp_path):

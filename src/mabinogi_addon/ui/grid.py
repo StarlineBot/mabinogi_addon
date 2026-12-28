@@ -7,11 +7,30 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, QObject, QPoint, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QGuiApplication, QPainter, QPen
+from PySide6.QtCore import QEvent, QObject, QPoint, QPointF, QRectF, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QGuiApplication, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QWidget
 
 _DEFAULT_SIZE = 32  # 격자 한 칸(px) 기본값. 설정에서 조절 가능.
+
+
+def grid_icon(color: str, size: int = 14) -> QPixmap:
+    """'화면 편집' 버튼의 격자 모양(이모지 금지 — 직접 그림, 홈 집 아이콘과 같은 굵기)."""
+    pixmap = QPixmap(size * 2, size * 2)
+    pixmap.fill(Qt.GlobalColor.transparent)
+    pixmap.setDevicePixelRatio(2)
+    p = QPainter(pixmap)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    pen = QPen(QColor(color), 1.5)
+    pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+    p.setPen(pen)
+    s = float(size)
+    p.drawRoundedRect(QRectF(1.5, 1.5, s - 3, s - 3), 1.5, 1.5)
+    for t in (s / 3 + 0.5, 2 * s / 3 - 0.5):
+        p.drawLine(QPointF(t, 1.5), QPointF(t, s - 1.5))
+        p.drawLine(QPointF(1.5, t), QPointF(s - 1.5, t))
+    p.end()
+    return pixmap
 
 
 def enabled() -> bool:

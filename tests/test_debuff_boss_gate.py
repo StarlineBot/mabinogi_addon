@@ -108,7 +108,7 @@ def test_main_window_wiring_uses_boss_presence_and_feeds_controller():
         boss_tab=SimpleNamespace(is_boss_present=lambda: state["present"], has_region=lambda: True),
         _watcher=SimpleNamespace(is_game_active=lambda: state["active"]),
         debuff_controller=object(), _refresh_buff_overlay=refreshed.append,
-        debuff_tab=SimpleNamespace(window_check=SimpleNamespace(isChecked=lambda: True)),
+        debuff_tab=SimpleNamespace(window_on=lambda: True),
         _debuff_boss_only=True)
     MainWindow._update_debuff_gate(me)
     assert me._debuff_gate.visible is True and refreshed == []  # 그대로면 다시 반영하지 않음
