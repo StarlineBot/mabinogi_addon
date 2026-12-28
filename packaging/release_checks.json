@@ -1,6 +1,10 @@
 {
-  "version": "0.78.1",
+  "version": "0.78.2",
   "tests": [
+    "tests/test_favorites_covered.py",
+    "tests/test_favorites_hold.py",
+    "tests/test_favorites_misread.py",
+    "tests/test_favorites_windowed.py",
     "tests/test_home_page.py",
     "tests/test_craft_calculator.py",
     "tests/test_calculator_result_state.py",
@@ -973,7 +977,8 @@
         "tests/test_buff_cooldown.py",
         "tests/test_engine.py",
         "tests/test_debuff_cooldown.py",
-        "tests/test_buff_interface_scale.py"
+        "tests/test_buff_interface_scale.py",
+        "tests/test_favorites_covered.py"
       ],
       "reason": "버프 '새로 나타남'(onset) — 쿨다운 알림 수호의 축복(디버프 엔진과 같은 3초·2초 기준, 판정 불가 프레임은 빈틈 아님, 12-19) · QA 반려(12-21): 켜질 때 이미 떠 있던 것은 새로 나타남 아님(공용 tracker/onset.py)"
     },
@@ -1657,9 +1662,13 @@
     },
     "src/mabinogi_addon/detect/favorites.py": {
       "tests": [
-        "tests/test_buff_interface_scale.py"
+        "tests/test_buff_interface_scale.py",
+        "tests/test_favorites_covered.py",
+        "tests/test_favorites_hold.py",
+        "tests/test_favorites_misread.py",
+        "tests/test_favorites_windowed.py"
       ],
-      "reason": "버프 목록 인터페이스 크기 100% 아님(4K 125% 테스터, 12-28)"
+      "reason": "가려진 즐겨찾기 줄 되살리기·비슷한 줄로 굳지 않기(0.78.2) · 버프 목록 인터페이스 크기 100% 아님(4K 125% 테스터, 12-28)"
     },
     "src/mabinogi_addon/detect/status_panel.py": {
       "tests": [
