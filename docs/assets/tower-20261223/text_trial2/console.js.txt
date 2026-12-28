@@ -57,13 +57,13 @@ async function fight(kind){top_(ROOM[kind]);NM={};battle(R,kind);const B=R.B;nam
 const hm=h=>{const s=stat(R),a=R.hp;R.hp=Math.min(s.HP,Math.round(R.hp+s.HP*h));say(`HP +${R.hp-a}`,'ok')};
 async function camp(){top_('캠핑');R.B=null;say('모닥불이 있어요.');mine();if(await ask([{t:'쉬고 다음 층으로 — HP를 절반 채움',s:'쉬기',v:0},{t:'그만하기',v:1,zero:1}])){if(await sure())return'quit';return camp()}hm(T.CAMP);cleared(gain(R.f))}
 const NPC={
-Starline:{s:'이 탑에 네가 올 줄은 몰랐는데? 재미있는 거 하나 줄까. 공짜는 아니고.',a:['HP 절반을 내고 3레벨 스킬 셋 중 하나',.5,()=>{R.q.push(skills(R,3))}],b:['HP를 5% 채운다',()=>hm(.05)]},
-베르타:{s:'어머, 여기까지 올라왔네요. 스킬을 하나 주면 더 좋은 걸로 돌려줄게요~',a:['스킬 하나를 주고 3레벨 스킬 셋 중 하나',0,()=>{R.q.push({t:'give'})}],b:['HP를 10% 채운다',()=>hm(.1)]},
-이안:{s:'다음 층 정보를 드릴 수 있습니다. 위험한 길과 아는 길, 어느 쪽으로 하시겠습니까?',a:['다음 층이 강한 적으로, 이기면 2레벨 이상 스킬',0,()=>{const n=R.rooms[R.f+1];R.next.strong=1;say(n=='boss'||n=='mid'?'다음 층이 고정된 층이라, 그다음 층에 강한 적이 기다려요.':'다음 층에 강한 적이 기다려요.','hu')}],b:['다음 세 층에 무엇이 있는지 듣는다',()=>{if(!R.rooms[R.f+3])roll(R,Math.floor((R.f+2)/10)*10+1);say([1,2,3].map(i=>`${R.f+i}층 ${ROOM[R.rooms[R.f+i]]}`).join(' · '),'ok')}]},
-시엘:{s:'저… 괜찮으시면, 저랑 한 번 겨뤄 보실래요? 조금 아플 수도 있어요.',a:['HP 30%를 잃고 힘·지능 중 높은 쪽이나 민첩 +2',.3,()=>{R.q.push({t:'stat',o:[{[atS(R)]:2},{g:2}],h:'시엘과 겨루며 배웠어요. 하나를 고르세요'})}],b:['HP를 10% 채운다',()=>hm(.1)]},
-비요른:{s:'마침 잘 왔다. 저 앞에 센 놈이 있다. 같이 치지.',a:['바로 강한 적과 싸움, 비요른이 먼저 한 대. 이기면 체력 +2',0,()=>{R.next.help=1;R.bj=1;R.rooms[R.f]='strong';saveR();return'fight'}],b:['HP를 10% 채운다',()=>hm(.1)]},
-아리아:{s:'많이 힘들었지~? 이 꽃 가져갈래? 조금 아프겠지만, 꼭 도움이 될 거야!',a:['HP 30%를 잃고, 쓰러질 때 한 번 일어나는 꽃',.3,()=>{R.revive=1;say('아리아의 꽃을 받았어요.','ok')}],b:['HP를 10% 채운다',()=>hm(.1)]},
-다래:{s:'…여기서 조금 자고 가. 푹 자면 다 나아… 대신, 잠이 덜 깰지도 몰라.',a:['HP를 절반 채움. 다음 싸움은 적의 행동이 안 보임',0,()=>{hm(.5);R.next.blind=1}],b:['HP를 5% 채운다',()=>hm(.05)]}};
+Starline:{s:'이 탑에 네가 올 줄은 몰랐는데? 재미있는 거 하나 줄까. 공짜는 아니고.',a:['내 HP 절반을 잃고, 3레벨 스킬 넷 중 하나 얻기',.5,()=>{R.q.push(skills(R,3))}],b:['HP를 5% 채운다',()=>hm(.05)]},
+베르타:{s:'어머, 여기까지 올라왔네요. 스킬 하나를 지우면, 더 좋은 걸로 새로 줄게요~',a:['내 스킬 하나를 지우고, 3레벨 스킬 넷 중 하나 얻기',0,()=>{R.q.push({t:'give'})}],b:['HP를 10% 채운다',()=>hm(.1)]},
+이안:{s:'다음 층 정보를 드릴 수 있습니다. 위험한 길과 아는 길, 어느 쪽으로 하시겠습니까?',a:['다음 층에 강한 적이 나오고, 이기면 2레벨 이상 스킬 얻기',0,()=>{const n=R.rooms[R.f+1];R.next.strong=1;say(n=='boss'||n=='mid'?'다음 층이 고정된 층이라, 그다음 층에 강한 적이 기다려요.':'다음 층에 강한 적이 기다려요.','hu')}],b:['다음 세 층에 무엇이 있는지 듣는다',()=>{if(!R.rooms[R.f+3])roll(R,Math.floor((R.f+2)/10)*10+1);say([1,2,3].map(i=>`${R.f+i}층 ${ROOM[R.rooms[R.f+i]]}`).join(' · '),'ok')}]},
+시엘:{s:'저… 괜찮으시면, 저랑 한 번 겨뤄 보실래요? 조금 아플 수도 있어요.',a:['내 HP 30%를 잃고, 힘·지능 중 높은 쪽이나 민첩 +2 얻기',.3,()=>{R.q.push({t:'stat',o:[{[atS(R)]:2},{g:2}],h:'시엘과 겨루며 배웠어요. 하나를 고르세요'})}],b:['HP를 10% 채운다',()=>hm(.1)]},
+비요른:{s:'마침 잘 왔다. 저 앞에 센 놈이 있다. 같이 치지.',a:['바로 강한 적과 싸움(비요른이 먼저 한 대), 이기면 체력 +2 얻기',0,()=>{R.next.help=1;R.bj=1;R.rooms[R.f]='strong';saveR();return'fight'}],b:['HP를 10% 채운다',()=>hm(.1)]},
+아리아:{s:'많이 힘들었지~? 이 꽃 가져갈래? 조금 아프겠지만, 꼭 도움이 될 거야!',a:['내 HP 30%를 잃고, 쓰러질 때 한 번 일어나는 꽃 얻기',.3,()=>{R.revive=1;say('아리아의 꽃을 받았어요.','ok')}],b:['HP를 10% 채운다',()=>hm(.1)]},
+다래:{s:'…여기서 조금 자고 가. 푹 자면 다 나아… 대신, 잠이 덜 깰지도 몰라.',a:['HP를 절반 채우고, 다음 싸움은 적의 행동이 안 보임',0,()=>{hm(.5);R.next.blind=1}],b:['HP를 5% 채운다',()=>hm(.05)]}};
 async function meet(){top_('만남');R.B=null;if(!R.npc||R.npcF!=R.f){const l=Object.keys(NPC).filter(n=>n!=ME()&&!(R.met||[]).includes(n)&&!(n=='아리아'&&R.revive)&&!(n=='베르타'&&R.sk.length<2));R.npc=pick(l.length?l:['Starline','다래','시엘'].filter(n=>n!=ME()));R.npcF=R.f;R.met=(R.met||[]).concat(R.npc).slice(-5);saveR()}
  const n=R.npc,c=NPC[n],need=Math.round(stat(R).HP*c.a[1]);say(`${n}: “${c.s}”`,'hi');mine();const v=await ask([{t:`위험하지만 강한 것 — ${c.a[0]}`,s:c.a[0],v:1,off:need&&R.hp<=need?'(HP가 모자라요)':''},{t:`안전하지만 약한 것 — ${c.b[0]}`,s:c.b[0],v:2},{t:'그만하기',v:0,zero:1}]);
  if(!v){if(await sure())return'quit';return meet()}if(v==1){R.hp-=need;if(need)say(`HP -${need}`,'hu');if(c.a[2]()=='fight')return fight('strong')}else c.b[1]();cleared(gain(R.f))}
@@ -75,7 +75,7 @@ const lvT=c=>c.was?`${LV[c.was]} → ${LV[c.g]}`:c.g>1?`새 스킬, ${LV[c.g]}`:
 async function rewards(){while(R.q.length){const q=R.q[0];saveR();
  if(q.t=='stat'){head(q.h||'강해졌어요. 능력치를 고르세요');sheet();const T_=b=>Object.entries(b).map(([k,v])=>`${STN[k]} ${v}`).join(' · '),i=await ask(q.o.map((b,i)=>({t:`${T_(b)} — ${statT(b)}`,s:T_(b),v:i})));const b={...q.o[i]};
   if(q.brk){await burst();const k=main(b);say(`${STN[k]} ${b[k]} → ${b[k]+1}`,'cr');b[k]++}say(`${T_(b)} 올랐어요. ${statT(b)}`,'ok');addStat(R,b);R.q.shift();saveR();continue}
- if(q.t=='give'){head('베르타에게 줄 스킬을 고르세요');say('고른 스킬은 사라지고, 3레벨 스킬 셋 중 하나를 받아요.','dim');const i=await ask(R.sk.map((s,i)=>({t:`${SK[s.k].n} [${LV[s.g]}]`,v:i})));R.sk.splice(i,1);R.q.shift();R.q.unshift(skills(R,3));continue}
+ if(q.t=='give'){head('지울 스킬을 고르세요');say('고른 스킬은 사라져요. 그다음 3레벨 스킬 넷 중 하나를 얻어요.','dim');const i=await ask(R.sk.map((s,i)=>({t:`${SK[s.k].n} [${LV[s.g]}]`,v:i})));R.sk.splice(i,1);R.q.shift();R.q.unshift(skills(R,3));continue}
  if(!q.o.length){R.q.shift();continue}
  head('스킬을 하나 고르세요');say(`힘 ${stat(R).a} · 지능 ${stat(R).i} — 물리 공격력 ${stat(R).P} · 마법 공격력 ${stat(R).M}`,'dim');have();sets();const i=await ask([...q.o.map((c,i)=>{if(c.k=='auto')return{t:'자동 회복 [귀한 카드] — 차례마다 기력이 1칸씩 참',s:'자동 회복',v:i};const s=SK[c.k];return{t:`[${kind(c.k)}] ${s.n} [${lvT(c)}] ${costT(c.k)} — ${desc(c.k,c.g)}${nowT(c.k,c.g)}${famT(c.k,c.was)}${c.was==3&&c.g==4?'<br><i>한계에 금이 가요. 한 번 더 고르면 반드시 ★</i>':c.was==4?'<br><i>금 간 한계가 깨져요</i>':''}`,s:s.n,v:i}}),{t:'고르지 않고 지나가기',v:-1,zero:1}]);
  if(i<0){R.q.shift();continue}const c=q.o[i];if(c.k=='auto'){take(R,c);R.q.shift();saveR();say('이제 차례마다 기력이 1칸씩 차요.','ok');continue}
