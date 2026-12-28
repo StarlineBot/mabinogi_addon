@@ -1,0 +1,30 @@
+# 새 규칙 식 초안: 공격력 = 12+3×(힘/지능), HP = 100+20×체력, 회피 = 6%×민첩(최대 40), 치명타(1.5배) = 10%×행운(플레이어만), 방어력 없음
+# 내 기본 공격 ×1(기력 +2), 물리 2칸 1.8, 마법 3칸 2.7. 적: 보통(65%) ×n, 강한(20%) ×b, 쉼(15%). 막기 = 85% 줄임. 적의 다음 행동은 70% 보임. 플레이어가 먼저
+import random,statistics as st,sys
+random.seed(11)
+atk=lambda s:12+3*s; HP=lambda v:100+20*v
+def mob(n):
+    s=[1]*4
+    for _ in range(n-4): s[random.randrange(4)]+=1
+    return s
+def fight(p,m,cost,mul,n,b,h=1,read=True):
+    f,i,v,g,l=p; A=atk(max(f,i)); H=HP(v); hp=H*h; e=HP(m[2]); E=atk(max(m[0],m[1])); en=5; t=0; ev=min(.4,.06*g); me=min(.4,.06*m[3]); hits=[]
+    while t<60:
+        w=random.choices((n,b,0),(65,20,15))[0]; see=random.random()<.7; best=A*(mul if en>=cost else 1); guard=read and (see and w==b or hp<E*n*1.05 and (not see or w)) and best<e
+        if not guard:
+            if en>=cost: en-=cost; k=mul
+            else: en=min(5,en+2); k=1
+            if random.random()>=me: e-=A*k*(1.5 if random.random()<.1*l else 1)
+            if e<=0: return max(0,hp)/H,t+1
+        if random.random()>=ev: hp-=E*w*(.15 if guard else 1)
+        if hp<=0: return 0,t+1
+        t+=1
+    return 0,t
+C={'레나':((1,4,2,2,1),3,2.7*1.3),'아리아':((1,3,3,2,1),3,2.7),'시엘':((3,1,2,3,1),2,1.8),'비요른':((3,1,4,1,1),2,1.8)}
+if __name__=='__main__':
+    for n,b in ((.5,1.5),(.6,1.8),(.6,2.4),(.7,2.4)):
+        print(f'적 보통 ×{n} 강한 ×{b}'); 
+        for k,(p,c,mu) in C.items():
+            r=[fight(p,mob(10),c,mu,n,b) for _ in range(6000)]; q=[fight(p,mob(10),c,mu,n,b,read=False) for _ in range(6000)]
+            P=list(p); P[max(0,1,key=lambda i:p[i])]+=3; P[2]+=2; B=[fight(P,mob(20),c,mu*1.2,n,b) for _ in range(6000)]
+            print(f"  {k:<4} 1층 잃는 HP {1-st.mean(x[0] for x in r):.0%}(안 보고 치면 {1-st.mean(x[0] for x in q):.0%}) · {st.mean(x[1] for x in r):.1f}차례 | 10층 보스(총합 15, 스킬 한 번 강화) 잃는 HP {1-st.mean(x[0] for x in B):.0%} 이김 {sum(x[0]>0 for x in B)/6000:.0%} · {st.mean(x[1] for x in B):.1f}차례")
