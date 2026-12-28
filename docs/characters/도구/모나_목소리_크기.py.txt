@@ -1,22 +1,36 @@
-"""9b8ccfaf6 원본(인사는 6ee5867ec 때 것과 같음) → 크기만 바꿔 한 번 인코딩. python snd.py [적용]"""
-import re,subprocess,sys,json
+"""모나 목소리 14개 크기 맞추기(12-28). 저장소 맨 위에서:
+  python 모나_목소리_크기.py 맞추기 [파일 이름 ...]   원본(9b8ccfaf6)에서 크기만 바꿔 한 번 인코딩해 앱 폴더에 바로 씀(이름 없으면 14개 모두)
+  python 모나_목소리_크기.py 기록                     앱 폴더에 있는 파일을 다시 재서 tests/data/mona_voice_loudness.json에 적음
+기록은 늘 앱 폴더의 최종 파일을 잰 값(12-28 QA 반려: 작업 폴더 값을 적어 6개가 안 바뀐 걸 놓침)."""
+import hashlib, json, re, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from concurrent.futures import ThreadPoolExecutor as P
-D=Path("src/mabinogi_addon/assets/sounds/발랄한 여성"); T=Path("../mona3/snd"); GOAL=-20.0
-def run(*a): return subprocess.run(a,capture_output=True)
-def meas(p):
-    e=run("ffmpeg","-hide_banner","-nostats","-i",str(p),"-af","ebur128=peak=true","-f","null","-").stderr.decode()
-    s=e[e.rindex("Summary:"):]
-    return float(re.search(r"I:\s+(-?[\d.]+) LUFS",s)[1]),float(re.search(r"Peak:\s+(-?[\d.]+) dBFS",s)[1])
-def probe(p): return run("ffprobe","-v","error","-show_entries","stream=codec_name,sample_rate,channels,bit_rate:format=duration:format_tags","-of","json",str(p)).stdout.decode()
-def one(name):
-    src=T/("원본_"+name); src.write_bytes(run("git","show",f"9b8ccfaf6:{D}/{name}").stdout)
-    a=meas(src); gain=GOAL-a[0]+0.45; out=T/name
-    r=run("ffmpeg","-y","-v","error","-i",str(src),"-map","0:a","-map_metadata","0","-af",f"volume={gain:.2f}dB","-ar","44100","-ac","1","-c:a","libmp3lame","-b:a","128k",str(out)); assert r.returncode==0,r.stderr
-    return name,a,gain,meas(out),src,out
-names=sorted(p.name for p in D.glob("*.mp3"))
-with P(4) as ex: R=list(ex.map(one,names))
-for n,a,g,b,s,o in R:
-    ds,do=(float(json.loads(probe(x))["format"]["duration"]) for x in (s,o))
-    print(f"{n:24s} {a[0]:6.1f} → {b[0]:6.1f} LUFS | 최고 {a[1]:5.1f} → {b[1]:5.1f} dBTP | {g:+.2f} dB | {ds:.3f} → {do:.3f}s")
-print(probe(R[0][4])); print(probe(R[0][5]))
+APP = Path("src/mabinogi_addon/assets/sounds/발랄한 여성")
+RECORD = Path("tests/data/mona_voice_loudness.json")
+SOURCE, GOAL, LAME = "9b8ccfaf6", -20.0, 0.45   # LAME이 일정하게 깎는 0.45 dB를 보탬
+
+def run(*a):
+    r = subprocess.run(a, capture_output=True); assert r.returncode == 0, r.stderr; return r
+def measure(path):
+    e = run("ffmpeg", "-hide_banner", "-nostats", "-i", str(path), "-af", "ebur128=peak=true", "-f", "null", "-").stderr.decode()
+    e = e[e.rindex("Summary:"):]
+    return float(re.search(r"I:\s+(-?[\d.]+) LUFS", e)[1]), float(re.search(r"Peak:\s+(-?[\d.]+) dBFS", e)[1])
+def original(name):
+    return run("git", "show", f"{SOURCE}:{APP}/{name}").stdout
+def level(name):
+    with tempfile.TemporaryDirectory() as d:
+        src = Path(d) / "src.mp3"; src.write_bytes(original(name))
+        run("ffmpeg", "-y", "-v", "error", "-i", str(src), "-map", "0:a", "-af", f"volume={GOAL - measure(src)[0] + LAME:.2f}dB",
+            "-ar", "44100", "-ac", "1", "-c:a", "libmp3lame", "-b:a", "128k", str(APP / name))
+def record(name):
+    lufs, peak = measure(APP / name)
+    return name, {"lufs": lufs, "peak": peak, "sha256": hashlib.sha256((APP / name).read_bytes()).hexdigest(),
+                  "source_sha256": hashlib.sha256(original(name)).hexdigest()}
+names = sorted(p.name for p in APP.glob("*.mp3"))
+with ThreadPoolExecutor(4) as pool:
+    if sys.argv[1] == "맞추기":
+        list(pool.map(level, sys.argv[2:] or names))
+    else:
+        rows = dict(pool.map(record, names))
+        RECORD.write_text(json.dumps(rows, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        for n, r in rows.items(): print(n, r["lufs"], r["peak"], "바뀜" if r["sha256"] != r["source_sha256"] else "원본 그대로!")

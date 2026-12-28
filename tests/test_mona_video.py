@@ -345,15 +345,26 @@ def test_wardrobe_shows_two_locked_outfits_and_the_body_stays_base(app, frames, 
 
 
 def test_voice_files_are_level_with_the_other_companions():
-    """소리 14개 크기 −20 LUFS ±0.5, 최고값 0 dB 아래(사용자 12-28 '다른 동행이랑 맞추고'). ffmpeg가 없는 곳도 있어
-    잰 값을 파일 지문과 함께 적어 둠 — 파일을 바꾸면 다시 재야 함(docs/characters/도구/모나_목소리_크기.py.txt)."""
+    """소리 14개 크기 −20 LUFS ±0.5, 최고값 0 dB 아래(사용자 12-28 '다른 동행이랑 맞추고'), 14개 모두 원본에서 바뀜.
+    ffmpeg가 있으면 실제 파일을 재서 기록과 견주고, 없으면 파일 지문이 기록과 같은지만 봄
+    (기록 만들기: docs/characters/도구/모나_목소리_크기.py.txt)."""
     import hashlib
+    import shutil
+    import subprocess
     from pathlib import Path
     record = json.loads((Path(__file__).parent / "data/mona_voice_loudness.json").read_text(encoding="utf-8"))
-    files = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
-             for p in (paths.resource_dir() / "sounds" / "발랄한 여성").glob("*.mp3")}
-    assert len(files) == 14 and files == {n: r["sha256"] for n, r in record.items()}
-    assert all(abs(r["lufs"] + 20) <= .5 and r["peak"] < 0 for r in record.values())
+    files = {p.name: p for p in (paths.resource_dir() / "sounds" / "발랄한 여성").glob("*.mp3")}
+    assert len(files) == 14 and set(files) == set(record)
+    for name, path in files.items():
+        want = record[name]
+        assert hashlib.sha256(path.read_bytes()).hexdigest() == want["sha256"] != want["source_sha256"], name
+        assert abs(want["lufs"] + 20) <= .5 and want["peak"] < 0, name
+        if shutil.which("ffmpeg"):
+            out = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(path), "-af", "ebur128=peak=true", "-f", "null", "-"],
+                                 capture_output=True, check=True).stderr.decode("utf-8", "replace")
+            out = out[out.rindex("Summary:"):]
+            lufs, peak = (float(re.search(p, out)[1]) for p in (r"I:\s+(-?[\d.]+) LUFS", r"Peak:\s+(-?[\d.]+) dBFS"))
+            assert abs(lufs - want["lufs"]) <= .2 and abs(peak - want["peak"]) <= .2, (name, lufs, peak)
 
 
 def test_affinity_opens_free_stages_and_stops_before_the_outfit():
