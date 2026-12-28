@@ -1,0 +1,52 @@
+import pytest
+from PySide6.QtCore import QPoint, QRect
+from PySide6.QtGui import QColor, QFont, QImage, QPainter
+from mabinogi_addon import config, setup_state
+from overlay_rig import GAME, OWN_PAGE, Rig, open_page
+from test_navigation import window  # noqa
+from test_screen_edit import set_creator, start, put
+pytestmark = pytest.mark.autofind_default
+D = "../ui59/"
+def snap(w):
+    im = QImage(w.width()*2, w.height()*2, QImage.Format.Format_ARGB32_Premultiplied); im.setDevicePixelRatio(2); im.fill(0); w.render(im); return im
+def side(ims, names, path, bg="#39424f", cols=None):
+    k=2; f=QFont("NanumGothic"); f.setPixelSize(16); f.setBold(True)
+    cols = cols or len(ims); rows=[list(zip(ims,names))[i:i+cols] for i in range(0,len(ims),cols)]
+    W=max(sum(i.width()//k+24 for i,_ in r) for r in rows)+24; hs=[max(i.height()//k for i,_ in r)+50 for r in rows]
+    out=QImage(W*k,(sum(hs)+16)*k,QImage.Format.Format_RGB32); out.setDevicePixelRatio(k); out.fill(QColor(bg)); p=QPainter(out); p.setFont(f); p.setPen(QColor("white")); y=0
+    for r,h in zip(rows,hs):
+        x=24
+        for im,n in r: p.drawText(x,y+28,n); p.drawImage(x,y+42,im); x+=im.width()//k+24
+        y+=h
+    p.end(); out.save(path)
+
+@pytest.fixture
+def rig(window, monkeypatch):
+    r = Rig(*window, monkeypatch, enabled=False); set_creator(monkeypatch, r.w, False); r.w.resize(980, 800); r.front = OWN_PAGE; r.settle(300); return r
+
+def test_edit(rig):
+    w=rig.w; config.save_capture_region(100,120,300,200,"memoTracker"); w._apply_memo_region(); w._set_memo_use(False)
+    e=start(w,rig.app); rig.app.processEvents(); a=snap(e.panel); e.toggle_fold(); rig.app.processEvents(); b=snap(e.panel)
+    put(e,"stat_bars"); put(e,"alarm"); put(e,"buff",False); rig.app.processEvents(); c=snap(e.panel); e.toggle_fold(); rig.app.processEvents(); d=snap(e.panel); e.finish()
+    side([a,b,c,d],["1. 열었을 때","2. '다른 기능 켜기' 펼침","3. 체력바·알람 켬, 버프 끔","4. 다시 접음"],D+"1_화면편집.png")
+
+def test_headers(rig):
+    w=rig.w; w._hide_home(); ims=[];names=[]
+    pages=[("buff",w.buff_tab,"버프"),("debuff",w.debuff_tab,"디버프"),("boss",w.boss_tab,"보스 패턴"),("stat",w.stat_bars_tab,"체력바(꺼짐)"),("res",w.resource_tab,"도르카·투아림"),("skill",w.skillbar_tab,"단축바(꺼짐)"),("custom",w.custom_overlay_tab,"커스텀"),("memo",w.memo_tab,"메모"),("alarm",w.alarm_tab,"알람"),("cursor",w.cursor_tab,"커서"),("bb",w.blackbox_tools.panel,"블랙박스"),("opt",w.optimization_tools.panel,"최적화")]
+    for k,p,n in pages:
+        if p is None: continue
+        open_page(p)
+        if k=="opt": p.tabs.setCurrentIndex(0); w._tabs.setCurrentWidget(p) if w._tabs.indexOf(p)>=0 else None
+        rig.settle(200); rig.app.processEvents(); im=snap(w).copy(QRect(0,0,980*2,520*2)); im.setDevicePixelRatio(2); ims.append(im);names.append(n)
+    side(ims[:6],names[:6],D+"2_기능화면A.png",cols=2); side(ims[6:],names[6:],D+"3_기능화면B.png",cols=2)
+    w.boss_tab.pattern_tabs.setCurrentIndex(1); open_page(w.boss_tab); a=snap(w); w.optimization_tools.panel.tabs.setCurrentIndex(1); open_page(w.optimization_tools.panel); b=snap(w); side([a,b],["1분 헤일로","FPS 측정"],D+"4_기능화면C.png")
+
+def test_home_first(rig):
+    w=rig.w; w.resize(790,800); w.move(0,0); w.show(); w._show_home(); rig.app.processEvents(); h=snap(w)
+    config.save_general_flag("editTipShown",False); w._show_edit_tip(); rig.app.processEvents(); t=w._tour
+    base=QImage(t.width()*2,1600,QImage.Format.Format_ARGB32_Premultiplied); base.setDevicePixelRatio(2); base.fill(QColor("#39424f")); p=QPainter(base); p.drawImage(0,0,h); p.drawImage(0,0,snap(t)); p.end(); t.dismiss(); w._tour=None
+    for k in ("buff","debuff","boss"): setup_state.save_enabled(k,False)
+    w._hide_home(); rig.app.processEvents(); n=snap(w).copy(QRect(0,0,790*2,120*2)); n.setDevicePixelRatio(2)
+    side([h,base,n],["홈","첫 안내 뒤 한 번","켠 기능 없음 상태"],D+"5_홈.png")
+    for k in ("buff","debuff","boss"): setup_state.save_enabled(k,True)
+    g=w.first_use; w._open_guide(); g.go(0); rig.app.processEvents(); a=snap(w); g.go(1); rig.app.processEvents(); b=snap(w); side([a,b],["첫 안내 1","첫 안내 2"],D+"6_첫안내.png")
