@@ -1,4 +1,4 @@
-"""캐릭터 스티커 96장(docs/characters/assets/<캐릭터>/요청/T1_스티커*/스티커/*.png) → 앱 그림(WebP 품질 95, 투명도 100).
+"""캐릭터 스티커 108장(docs/characters/assets/<캐릭터>/요청/T1_스티커*/스티커/*.png) → 앱 그림(WebP 품질 95, 투명도 100).
 
 실행: uv run python -m scripts.build_stickers   (docs/minigame-spec.md 16-1절)
 """

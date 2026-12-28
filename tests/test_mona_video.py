@@ -288,7 +288,7 @@ def test_roster_card_and_empty_menus(app):
     pixmap, rect = ct.card_frame(mona)
     assert rect.x() == -9.6 and abs(pixmap.width() / 2 - rect.width()) <= 1
     assert [(o.key, o.level) for o in outfits.of("모나")] == [("", 0), ("hoodie", 200), ("white_gothic", 300)]   # 12-28 카드만
-    assert stickers.names(mona) == ()
+    assert stickers.names(mona) == ("인사", "놀림", "인정", "고마움", "사과", "떼쓰기")   # 12-28
     assert "모나" not in quests.QUESTS
 
 
