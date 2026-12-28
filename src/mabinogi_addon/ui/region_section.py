@@ -40,7 +40,7 @@ def unplaced_text(key: str, legacy: str) -> str:
     state = autofind_regions.place(key)
     if state is None:
         return legacy
-    if not autofind_regions.wanted(key):
+    if not autofind_regions.switched_on(key):
         return "켜면 위치를 찾아요"
     if state in ("wait", "hidden"):
         return "위치 — 게임 화면에 보이면 찾아요"
@@ -59,7 +59,7 @@ def autofind_text(key: str | None) -> str | None:
         return None
     if autofind_regions.is_fixed(key):
         return "직접 지정 · 자동으로 찾지 않아요"
-    if not autofind_regions.wanted(key):
+    if not autofind_regions.switched_on(key):
         return "자동으로 찾기"  # 꺼진 것은 제목 옆 스위치가 보여 줌
     state = autofind_regions.place(key)
     if state == "found":
@@ -78,7 +78,7 @@ def autofind_combined(keys: dict) -> str | None:
         return None
     parts = []
     for key, name in keys.items():
-        if autofind_regions.wanted(key):   # 꺼진 것은 제목 옆 스위치가 보여 줌
+        if autofind_regions.switched_on(key):   # 꺼진 것은 제목 옆 스위치가 보여 줌
             parts.append(f"{name} {PLACE_TEXT[autofind_regions.place(key)]}")
     return " · ".join(["자동으로 찾기", *parts])
 
@@ -256,10 +256,11 @@ class RegionSection(QWidget):
                  if k and autofind_regions.is_fixed(k)]
         self.auto_return.setVisible(bool(fixed))
         self._fixed_keys = fixed
-        key = self.autofind_key or next(iter(self.autofind_keys or {}), None)
+        keys = list(self.autofind_keys or {})
+        key = self.autofind_key or next((k for k in keys if autofind_regions.switched_on(k)), keys[0] if keys else None)  # 켠 쪽의 상태
         if key is not None and autofind_regions.active():
             state = autofind_regions.place(key)
-            warn = state == "missing" and autofind_regions.wanted(key)
+            warn = state == "missing" and autofind_regions.switched_on(key)
             tone = color('warn') if warn else color('muted')
             self.unset_label.setText(f'<span style="color:{tone}">●</span> {unplaced_text(key, "")}')
             self.unset_label.setStyleSheet(f"color:{tone};")
@@ -326,7 +327,7 @@ def _short(key: str | None) -> str:
         return ""
     if autofind_regions.is_fixed(key):
         return "직접 지정 ·"
-    if not autofind_regions.wanted(key):
+    if not autofind_regions.switched_on(key):
         return ""   # 꺼진 것은 제목 옆 스위치가 보여 줌
     state = autofind_regions.place(key)
     return {"found": "자동", "v1": "저장된 영역", "user": "직접 지정"}.get(state, PLACE_TEXT.get(state, ""))

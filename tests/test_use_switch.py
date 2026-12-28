@@ -321,6 +321,23 @@ def test_memo_of_existing_users_stays_on(window):
     assert setup_state.memo_used(config._read_local_config()) and setup_state.enabled("memo")
 
 
+@pytest.mark.parametrize("dorcha", (False, True))
+@pytest.mark.parametrize("tuarim", (False, True))
+def test_dorcha_and_tuarim_place_words_follow_their_switches(fresh, dorcha, tuarim):
+    """꺼진 쪽은 '화면에 보이면 찾아요'라고 하지 않는다(QA 12-28). 둘 다 끄면 체력바처럼 '켜면 위치를 찾아요'."""
+    w = fresh.w
+    for key, on in (("dorcha", not dorcha), ("tuarim", not tuarim), ("dorcha", dorcha), ("tuarim", tuarim)):
+        w._home_switch(key, on)
+    section = w.resource_tab.region_section
+    line, waiting = section.auto_badge.text(), section.unset_label.text()
+    assert line.startswith("자동으로 찾기") and ("도르카" in line, "투아림" in line) == (dorcha, tuarim)
+    assert ("켜면 위치를 찾아요" in waiting) is not (dorcha or tuarim)
+    for tab, on in ((w.dorcha_tab, dorcha), (w.tuarim_tab, tuarim)):
+        assert (tab.region_label.text() == "켜면 위치를 찾아요") is not on
+    assert (w._autofind_wanted("dorcha"), w._autofind_wanted("tuarim")) == (dorcha, tuarim)   # 찾기 대상은 예전 그대로
+    assert autofind_regions.wanted("dorcha") and autofind_regions.wanted("tuarim")
+
+
 def test_home_edit_button_starts_edit(fresh):
     w = fresh.w
     w._show_home()

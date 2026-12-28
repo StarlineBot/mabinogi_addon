@@ -3371,6 +3371,11 @@ class MainWindow(QMainWindow):
                          ("halo_timer", self.boss_tab.halo_capture), ("skillbar", self.skillbar_tab),
                          ("stat_bars", self.stat_bars_tab)):
             tab.region_section.set_autofind_key(key)  # 탭 표시 '자동(v2)'
+        resources = {"dorcha": self.dorcha_tab, "tuarim": self.tuarim_tab}
+        autofind_regions.set_tab_use({key: tab.enable.isChecked for key, tab in resources.items()})
+        for key, tab in resources.items():
+            tab.enable.toggled.connect(lambda _on, key=key: self._on_resource_switch(key))
+            tab._update_region_label()
         self.resource_tab.region_section.set_autofind_keys({"dorcha": "도르카", "tuarim": "투아림"})  # 맨 위 한 줄(접어도 보임)
         self._autofind_v2 = AutofindV2Controller(self._watcher, self._autofind_wanted, parent=self)
         if creator:  # 진단 구역은 제작자만(맨 아래 접힘)
@@ -3378,6 +3383,12 @@ class MainWindow(QMainWindow):
             self.settings_tab.attach_autofind_v2(AutofindV2Section(self._autofind_v2))
         self._autofind_v2.changed.connect(self._on_autofind_changed)
         self._autofind_v2.start()
+
+    def _on_resource_switch(self, key: str) -> None:
+        """도르카·투아림 스위치 → 위치 문구만 다시(찾기 엔진은 다음 확인 때 스위치를 읽음)."""
+        from .region_section import refresh_autofind
+        {"dorcha": self.dorcha_tab, "tuarim": self.tuarim_tab}[key]._update_region_label()
+        refresh_autofind(key)
 
     def _on_autofind_changed(self) -> None:
         """찾기 상태가 바뀜 → 탭 '자동(v2)' 줄·홈 위치 상태 갱신(가벼운 화면 일만)."""
@@ -3392,7 +3403,7 @@ class MainWindow(QMainWindow):
         if key == "stat_bars":
             return autofind_regions.wanted(key) and self.stat_bars_tab.any_shown()
         if key in ("dorcha", "tuarim"):
-            return {"dorcha": self.dorcha_tab, "tuarim": self.tuarim_tab}[key].enable.isChecked()
+            return autofind_regions.switched_on(key)
         return autofind_regions.wanted(key)
 
     def _on_autofind_region(self, key: str, user: bool) -> None:

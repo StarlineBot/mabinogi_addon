@@ -31,6 +31,7 @@ _fixed_saver = None  # 직접 지정 고정 목록 저장(config autofindV2.fixe
 _use_saver = None    # 사용 값 저장(config autofindV2.use) — 직접 지정으로 사용을 켤 때
 _state_fn = None     # 찾기 엔진 항목 상태(컨트롤러) — place() 문구용
 _detail_fn = None    # 찾기 엔진 항목 자세히(컨트롤러) — 문의 info.json용
+_tab_use: dict = {}  # USE_KEYS 밖(도르카·투아림) — 각 탭의 켜기 스위치를 읽는 함수(앱이 연결)
 _size_fn = None      # 기능이 잰 게임 인터페이스 크기 받기(컨트롤러)
 
 
@@ -129,6 +130,18 @@ def set_use_values(values: dict, boss_extra=None) -> None:
     _use.clear()
     _use.update({k: bool(values.get(k)) for k in USE_KEYS})
     _boss_extra = boss_extra
+
+
+def set_tab_use(readers: dict) -> None:
+    """사용 값을 자기 탭이 갖는 기능(도르카·투아림)의 스위치 읽기 — 위치 문구와 '다시 찾기 대상'이 같은 값을 보게."""
+    _tab_use.clear()
+    _tab_use.update(readers)
+
+
+def switched_on(key: str) -> bool:
+    """그 기능의 스위치까지 본 '켜짐'. wanted는 영역을 줄지 정하므로 그대로 둔다(투아림은 꺼도 도르카 % 표시·쿨다운이 읽음)."""
+    reader = _tab_use.get(key)
+    return wanted(key) and (not _active or reader is None or bool(reader()))
 
 
 def use_on(key: str) -> bool:
@@ -355,5 +368,6 @@ def reset_for_tests() -> None:
     activate(False)
     _fixed_saver = _use_saver = _state_fn = _detail_fn = _size_fn = None
     _listeners.clear()
+    _tab_use.clear()
     _reporter = None
     _boss_extra = None
