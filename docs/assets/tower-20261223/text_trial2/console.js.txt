@@ -6,7 +6,7 @@ const ROOM={fight:'보통 층',strong:'강한 적',mid:'엘리트',boss:'보스'
 const MN={slime:'슬라임',ghost:'유령',shroom:'버섯',bat:'박쥐',golem:'골렘',mini:'작은 호박',baby:'새끼 버섯',...BOSS};
 const TIP={ghost:'다음 행동을 안 보여 줘요.',shroom:'그냥 맞으면 독에 걸려요.',bat:'민첩이 높아 잘 피해요.',golem:'한 번 모으고 크게 쳐요.',pumpkin:'작은 호박을 먹고 커져요.',king:'새끼 버섯을 불러요.',bear:'두 번 모으고 터뜨려요.'};
 const WILL={n:'보통 공격',b:'강한 공격!',B:'모은 힘을 터뜨림! 꼭 막으세요',r:'쉼',c:'힘을 모음 (다음에 크게 침)',p:'힘을 모으며 침',eat:'작은 호박을 먹고 커짐',call:'새끼 버섯을 부름'};
-const SD={a:'물리 공격력 +3',i:'마법 공격력 +3',v:'HP +20',g:'회피 +6% (최대 40%)',l:'치명타 +3% (최대 30%), 천운 +2% (최대 20%), 한계돌파 +1% (최대 12%)'};
+const SD={a:'물리 공격력 +3',i:'마법 공격력 +3',v:'HP +20',g:'회피 +3% (최대 30%)',l:'치명타 +3% (최대 30%), 천운 +2% (최대 20%), 한계돌파 +1% (최대 12%)'};
 const DN={HP:['HP',0],P:['물리 공격력',0],M:['마법 공격력',0],dg:['회피',1],cr:['치명타',1],lucky:['천운',1],brk:['한계돌파',1]};
 const josa=(w,a,b)=>{const c=(w.charCodeAt(w.length-1)-44032)%28;return w+(c>0?a:b)},pc=x=>Math.round(x*100)+'%';
 const costT=k=>'기력 '+cost(k);
@@ -80,9 +80,9 @@ async function rewards(){while(R.q.length){const q=R.q[0];saveR();
  let d=null;if(!c.was&&R.sk.length>=4){say(`${josa(SK[c.k].n,'과','와')} 바꿀 스킬을 고르세요. 고른 스킬은 사라져요.`);d=await ask([...R.sk.map((s,i)=>({t:`${SK[s.k].n} [${LV[s.g]}] ${costT(s.k)} — ${desc(s.k,s.g)}`,s:SK[s.k].n,v:i})),{t:'돌아가기',v:-1,zero:1}]);if(d<0)continue}
  const b=q.brk&&c.gb>c.g;if(b)await burst();const g=take(R,c,b,d);R.q.shift();saveR();const n=SK[c.k].n;
  say(b?`${n} ${LV[c.g]} → ${LV[g]}`:c.was?g==4?`${n}의 한계에 금이 갔어요! 한 번 더 고르면 깨져요.`:g==5?`금이 간 한계가 깨졌어요! ${n} ★`:`${josa(n,'이','가')} ${josa(LV[g],'이','가')} 됐어요.`:`${josa(n,'을','를')} 배웠어요.`,b||g==5?'cr':'ok');say(`  ${desc(c.k,g)}`,'dim')}}
-// 오르기. 층을 지나면 HP가 조금 참
+// 오르기
 const next=()=>{enter(R);R.ph='room';R.q=[];saveR()};
-async function climb(){for(;;){if(R.ph!='reward'){const r=R.rooms[R.f],x=await(r=='camp'?camp():r=='meet'?meet():fight(r));if(x)return over(x=='quit'?2:0);R.q.push(...rewardsOf(R,R.f));R.ph='reward';hm(T.REST)}
+async function climb(){for(;;){if(R.ph!='reward'){const r=R.rooms[R.f],x=await(r=='camp'?camp():r=='meet'?meet():fight(r));if(x)return over(x=='quit'?2:0);R.q.push(...rewardsOf(R,R.f));R.ph='reward';if(T.REST)hm(T.REST)}
  await rewards();if(R.f>=T.maxF)return over(1);next()}}
 function over(w){head(w==1?'시험판을 끝까지 올랐어요':w==2?'여기까지 올랐어요':'쓰러졌어요');say(`${w==1?R.f:R.paid||0}층까지 올랐어요. 최고 ${meta.best}층`);say(`이번에 얻은 점수 ${R.pts} · 가진 점수 ${meta.pts.toLocaleString()}`);sheet();have();R=null;saveR()}
 const LOCK=Object.keys(SK).filter(k=>SK[k].lock);
@@ -93,7 +93,7 @@ async function shop(){for(;;){head('점수 쓰기');say(`가진 점수 ${meta.pt
  if(m==3){say('물리 스킬을 무엇으로 셈할지 바꿔 볼 수 있어요. 레나는 힘이 낮아 차이가 커요.');const v=await ask([{t:'힘만 (정한 식 그대로)',v:0},{t:'힘과 지능 중 높은 쪽',v:1}]);meta.both=v;saveM();say('다음에 오를 때부터 적용돼요.','ok')}
  if(m==4){meta.pts+=1000;saveM();say('1,000점을 받았어요.','ok')}
  if(m==5&&await ask([{t:'정말 모두 지우기',v:1},{t:'뒤로',v:0,zero:1}])){meta=M0();R=null;saveM();saveR();say('모두 지웠어요.')}}}
-async function help(){head('규칙');for(const t of ['첫 차례는 늘 레나예요. 기력은 5칸으로 시작하고, 때려야만 2칸씩 차요.','힘은 물리, 지능은 마법 피해, 체력은 HP, 민첩은 회피예요.','행운은 치명타(피해 2배), 맞아도 1만 받는 천운, 보상을 고른 순간 터지는 한계돌파에 쓰여요.','레나의 특성: 마법 스킬 피해 +30%.','적은 층마다 정해진 능력치 총합 안에서 무작위로 만들어져요. 1~4층 10, 5~9층 15, 10층 보스 20, 그 뒤로 10층마다 +10이에요.','엘리트(5층)와 보스(10층)를 이기면 능력치 5점, 1·3·6·8·10층을 지나면 스킬을 골라요.','스킬은 3레벨 다음에 금이 가고, 한 번 더 고르면 ★이 돼요. 한계돌파가 터지면 1레벨은 3레벨로, 2레벨부터는 바로 ★이 돼요.'])say('· '+t)}
+async function help(){head('규칙');for(const t of ['첫 차례는 늘 레나예요. 기력은 5칸으로 시작하고, 때려야만 2칸씩 차요.','힘은 물리, 지능은 마법 피해, 체력은 HP, 민첩은 회피(1마다 3%, 최대 30%)예요.','층을 지나도 HP는 그대로예요. 캠핑과 만남, 응급 치료로 채우세요.','행운은 치명타(피해 2배), 맞아도 1만 받는 천운, 보상을 고른 순간 터지는 한계돌파에 쓰여요.','레나의 특성: 마법 스킬 피해 +30%.','적은 층마다 정해진 능력치 총합 안에서 무작위로 만들어져요. 1~4층 10, 5~9층 15, 10층 보스 20, 그 뒤로 10층마다 +10이에요.','엘리트(5층)와 보스(10층)를 이기면 능력치 5점, 1·3·6·8·10층을 지나면 스킬을 골라요.','스킬은 3레벨 다음에 금이 가고, 한 번 더 고르면 ★이 돼요. 한계돌파가 터지면 1레벨은 3레벨로, 2레벨부터는 바로 ★이 돼요.'])say('· '+t)}
 async function main_(){say('탑 오르기 — 글자 시험판 (새 규칙)','hi');say('레나로 30층까지. 번호를 누르면 돼요(숫자 키도 돼요).','dim');say('적의 다음 행동을 보고 막을 때와 칠 때를 고르세요. 쓰러지면 1층부터 다시, 점수는 남아요.','dim');
  for(;;){say();say(`최고 ${meta.best}층 · 점수 ${meta.pts.toLocaleString()}`);const v=await ask([...(R?[{t:`${R.f}층부터 이어서 하기`,v:'go'}]:[]),{t:R?'새로 오르기':'1층부터 오르기',v:'new'},{t:'점수 쓰기',v:'shop'},{t:'규칙 보기',v:'help'}]);if(v=='shop'){await shop();continue}if(v=='help'){await help();continue}if(v=='new'){R=newRun(meta);meta.runs++;saveM();sheet();next()}await climb()}}
 main_();

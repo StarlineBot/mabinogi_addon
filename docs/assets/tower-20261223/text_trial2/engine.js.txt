@@ -1,5 +1,5 @@
 // 탑 오르기 새 규칙(명세 17-12, 12-28). 화면과 떼어 둠: 함수마다 무슨 일이 있었는지 목록(ev)을 돌려줌
-const T={maxF:30,CAP:5,HIT:2,N:.6,S:2.4,GUARD:.15,TRAIT:.3,VUL:.3,CNT:.5,AUTO:.07,OWN:1,REST:.05,CAMP:.5,G2:[.5,.7],G3:[.35,.5],BH:1.5,BA:1};
+const T={maxF:30,CAP:5,HIT:2,N:.6,S:2.4,GUARD:.15,TRAIT:.3,VUL:.3,CNT:.5,AUTO:.07,OWN:1,EV:.03,EVX:.3,DE:0,REST:0,CAMP:.5,G2:[.5,.7],G3:[.35,.5],BH:1.5,BA:1};
 let rnd=Math.random; const setRnd=f=>rnd=f;
 const pick=a=>a[Math.floor(rnd()*a.length)],shuf=a=>{a=a.slice();for(let i=a.length;i>1;){const j=Math.floor(rnd()*i--);[a[i],a[j]]=[a[j],a[i]]}return a};
 const wpick=o=>{let r=rnd()*Object.values(o).reduce((a,b)=>a+b);for(const k in o)if((r-=o[k])<0)return k};
@@ -31,7 +31,7 @@ const BOSS={pumpkin:'먹보 호박',king:'대왕 버섯',bear:'눈덩이 곰'},B
 const MULT={n:T.N,b:T.S,r:0,c:0,eat:0,call:0,p:.35,B:3};
 const cap=(x,m)=>Math.min(x,m);
 function stat(R){const s={};for(const k in BASE)s[k]=BASE[k]+(R.com[k]||0)+(R.st[k]||0);
- return{...s,sum:s.a+s.i+s.g+s.v+s.l,HP:100+20*s.v,P:12+3*s.a,M:12+3*s.i,dg:cap(.06*s.g,.4),cr:cap(.03*s.l,.3),lucky:cap(.02*s.l,.2),brk:cap(.04+.01*s.l,.12)}}
+ return{...s,sum:s.a+s.i+s.g+s.v+s.l,HP:100+20*s.v,P:12+3*s.a,M:12+3*s.i,dg:cap(T.EV*s.g,T.EVX),cr:cap(.03*s.l,.3),lucky:cap(.02*s.l,.2),brk:cap(.04+.01*s.l,.12)}}
 const limit=f=>{const b=10+10*Math.floor((f-1)/10),p=(f-1)%10+1;return p<5?b:p<10?b+5:b+10}; // 층마다 능력치 총합 한도
 function newRun(meta={}){const R={v:2,f:0,st:{},com:{...meta.com},open:[...(meta.open||[])],both:meta.both?1:0,sk:[{k:'fire',g:1}],auto:0,boss:[],rooms:{},revive:0,next:{},pts:0,ph:'room',q:[]};R.hp=stat(R).HP;roll(R,1);return R}
 function roll(R,a){for(let f=a;f<a+10;f++){const w={fight:62,camp:16,meet:22},b=R.rooms[f-1];if(b=='camp'||b=='meet')delete w[b];R.rooms[f]=f==1?'fight':f%10==5?'mid':f%10==0?'boss':wpick(w)}
@@ -39,7 +39,7 @@ function roll(R,a){for(let f=a;f<a+10;f++){const w={fight:62,camp:16,meet:22},b=
 function enter(R){R.f++;if(!R.rooms[R.f])roll(R,R.f);let r=R.rooms[R.f];if(R.next.strong&&['fight','camp','meet'].includes(r)){r=R.rooms[R.f]='strong';R.reward=1;R.next.strong=0}return r}
 // 총합 n을 힘·지능·체력·민첩에 무작위로(적어도 1씩). 박쥐는 민첩이 절반쯤
 function roll4(n,k){const s={a:1,i:1,v:1,g:1};if(MOB[k]?.quick)s.g=Math.max(1,Math.floor(n*.45));let r=Math.max(0,n-s.a-s.i-s.v-s.g);while(r--)s[pick(['a','i','v','g'])]++;return s}
-function mk(k,n,[hs,as]=[1,1],o={}){const s=roll4(n,k),hp=Math.round((100*hs+20*s.v)*(o.hm||1));return{k,s,sum:s.a+s.i+s.v+s.g,hp,mx:hp,at:(12*as+3*Math.max(s.a,s.i))*(o.am||1),dg:cap(.06*s.g,.4),wk:0,vt:0,psn:0,pt:0,ch:0,...o}}
+function mk(k,n,[hs,as]=[1,1],o={}){const s=roll4(n,k),hp=Math.round((100*hs+20*s.v)*(o.hm||1));return{k,s,sum:s.a+s.i+s.v+s.g,hp,mx:hp,at:(12*as+3*Math.max(s.a,s.i))*(o.am||1),dg:cap(T.EV*s.g,T.EVX),wk:0,vt:0,psn:0,pt:0,ch:0,...o}}
 function battle(R,kind){const f=R.f,L=limit(f);let e=[];const ks=f<3?['slime']:f<6?['slime','ghost','bat']:Object.keys(MOB);
  if(kind=='boss'){const l=Object.keys(BOSS).filter(x=>!R.boss.includes(x)),b=pick(l.length?l:Object.keys(BOSS));R.boss.push(b);const B=mk(b,L,[1,1],{boss:1,big:1,hm:T.BH*BM[b][0],am:T.BA*BM[b][1]});
   if(b=='pumpkin'){const s=()=>({...mk('mini',4),hp:Math.round(B.mx*.09),mx:Math.round(B.mx*.09),at:B.at*.25,s:null,dg:0});e=[s(),B,s(),s()]}else e=[B]}
@@ -76,7 +76,7 @@ function foes(R){const B=R.B,ev=[],s=stat(R);let bigHit=0;
   if(p=='eat'){const x=B.e.find(x=>x.k=='mini');if(x){B.e=B.e.filter(y=>y!=x);const h=Math.round(m.mx*.1);m.hp+=h;m.mx=Math.max(m.mx,m.hp);m.at*=1.15;ev.push({e:'eat',id:m.id,x:x.id,n:h})}continue}
   if(p=='call'){const h=Math.round(m.mx*.12),b={...mk('baby',4),hp:h,mx:h,at:m.at*.3,s:null,dg:0,id:B.nid++};B.e.push(b);ev.push({e:'call',id:m.id,x:b.id});continue}
   if(m.k=='bear')m.ch=p=='B'?0:m.ch+1;if(m.k=='golem')m.ch=0;const strong=p=='b'||p=='B',raw=hurtOf(R,m,B.guard);if(B.guard&&strong)bigHit=1;m.wk=0;
-  if(rnd()<s.dg){ev.push({e:'dodge',id:m.id,strong});continue}let d=Math.max(1,raw),lucky=0;if(d>1&&rnd()<s.lucky){d=1;lucky=1}
+  if(rnd()<s.dg){ev.push({e:'dodge',id:m.id,strong});if(T.DE&&B.en<B.mx){const n=Math.min(T.DE,B.mx-B.en);B.en+=n;ev.push({e:'en',n})}continue}let d=Math.max(1,raw),lucky=0;if(d>1&&rnd()<s.lucky){d=1;lucky=1}
   R.hp-=d;ev.push({e:'hurt',id:m.id,n:d,strong,g:B.guard,lucky,hp:R.hp});if(MOB[m.k]?.psn&&!B.guard&&!lucky){B.me=3;B.mv=Math.max(1,Math.round(m.at*.12));ev.push({e:'mepsn'})}
   if(R.hp<=0)if(revive(R,s,ev))continue;else return ev}
  if(B.me){B.me--;R.hp-=B.mv;ev.push({e:'hurt',n:B.mv,psn:1,hp:R.hp});if(R.hp<=0&&!revive(R,s,ev))return ev}
