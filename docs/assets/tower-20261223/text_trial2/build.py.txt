@@ -1,0 +1,3 @@
+r=lambda f:open(f,encoding='utf-8').read()
+e=r('engine.js');e=e[:e.index("if(typeof module")]
+h=r('page.html').replace('/*ENGINE*/',e).replace('/*UI*/',r('console.js'));open('index.html','w',encoding='utf-8').write(h);print(len(h)//1024,'KB')
