@@ -1,0 +1,30 @@
+# 레나(마법 +30%)가 4칸을 어떻게 채우면 센지: 3차례에 한 번은 막느라 공격 못 함. N차례 동안 넣는 피해 합(가장 잘 썼을 때)
+# 가: 0부터, 기본 공격·물리 +1, 마법은 3칸 / 나: 3칸으로 시작, 차례마다 저절로 +1(최대 5), 마법 mc칸·물리 1칸 / 다: 자원 없이 스킬마다 쉬는 차례(마법 cm, 물리 cp)
+from functools import lru_cache
+M,P,B=2.7*1.3,1.8,1.0
+def gauge(m,p,N,start,auto,mc,pc,gain):
+    @lru_cache(None)
+    def f(t,g,lm,lp):   # 같은 스킬은 바로 다음 차례에 못 씀: lm/lp = 직전에 쓴 종류
+        if t==N: return 0
+        n=min(5,g+auto)
+        if t%3==2: return f(t+1,n,0,0)
+        r=B+f(t+1,min(5,n+gain),0,0)
+        if m-lm>0 and g>=mc: r=max(r,M+f(t+1,min(5,g-mc+auto),1,0))
+        if p-lp>0 and g>=pc: r=max(r,P+f(t+1,min(5,g-pc+auto+(gain if pc==0 else 0)),0,1))
+        return r
+    return f(0,start,0,0)
+def cool(m,p,N,cm,cp):
+    @lru_cache(None)
+    def f(t,a,b):
+        if t==N: return 0
+        d=lambda s:tuple(sorted(max(0,x-1) for x in s))
+        if t%3==2: return f(t+1,d(a),d(b))
+        r=B+f(t+1,d(a),d(b))
+        if a and a[0]==0: r=max(r,M+f(t+1,tuple(sorted(d(a[1:])+(cm,))),d(b)))
+        if b and b[0]==0: r=max(r,P+f(t+1,d(a),tuple(sorted(d(b[1:])+(cp,)))))
+        return r
+    return f(0,(0,)*m,(0,)*p)
+for N in (6,9,12):
+    print(N,'차례 | 마법 칸 수  4 / 3 / 2 / 1 / 0')
+    for name,fn in (('가 0부터 모으기',lambda m,p:gauge(m,p,N,0,0,3,0,1)),('나 3칸 시작 저절로 +1, 마법 2칸',lambda m,p:gauge(m,p,N,3,1,2,1,0)),('나 3칸 시작 저절로 +1, 마법 3칸',lambda m,p:gauge(m,p,N,3,1,3,1,0)),('다 마법 3차례 쉼·물리 1',lambda m,p:cool(m,p,N,3,1)),('다 마법 5차례 쉼·물리 2',lambda m,p:cool(m,p,N,5,2)),('다 마법 7차례 쉼·물리 2',lambda m,p:cool(m,p,N,7,2))):
+        print('  ',name,*[f"{fn(m,4-m):.1f}" for m in (4,3,2,1,0)])
