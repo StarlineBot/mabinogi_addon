@@ -1,0 +1,16 @@
+# 스킬 카드 3장 중 하나, 주력(시작 스킬)이 나오면 늘 고름, 아니면 이미 가진 것, 그것도 없으면 새것. 만렙 3, 한계돌파 = +2레벨, 만렙을 넘으면 돌파 단계(4). 층은 10층에 5번 고른다고 가정
+import random
+random.seed(8); N=20000
+for luck in (1,3,5):
+    q=min(.5,.1*luck)
+    for picks,f in ((5,10),(10,20),(15,30)):
+        mx=over=lost=any4=0
+        for _ in range(N):
+            L={0:1}; o=l=0
+            for _ in range(picks):
+                pool=[k for k in range(15) if L.get(k,0)<3]; c=random.sample(pool,min(3,len(pool)))
+                k=0 if 0 in c else max(c,key=lambda x:L.get(x,0)); b=random.random()<q; v=L.get(k,0)
+                if b and v==2: o+=1
+                L[k]=min(4 if b else 3,v+(2 if b else 1))
+            mx+=L[0]>=3; any4+=o>0
+        print(f'행운 {luck} · {f}층까지 {picks}번 | 주력이 만렙 이상 {mx/N:.0%} · 만렙 직전에 한계돌파가 터진 적 있음 {any4/N:.0%}')
