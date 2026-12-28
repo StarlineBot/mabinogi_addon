@@ -1,0 +1,51 @@
+# '기세 하나' 규칙: 공격(피해 2, 기세+1) / 방어(피해 1/4, 기세 유지) / 기술(기세를 다 써서 크게). 안 막고 맞으면 기세 -L. 적의 이번 행동은 보임
+import random,sys
+random.seed(3); DM=[0,4,8,13,19,26]; INT=[('약',3,.5),('강',9,.25),('쉼',0,.25)]
+HV=0;TWO=0;RC=[0,6,12,19,27,36]
+def step(e,g,i,a,L):
+    d=INT[i][1]
+    if a=='공': e-=3; g=min(5,g+1)
+    elif a=='기': e-=DM[g]; g=0
+    elif a=='받': e-=RC[g] if i==1 else 0; g=0
+    if e<=0: return 0,0,0
+    if a=='받' and i==1: return e,0,0
+    if a=='방': return e,g,d*.25
+    return e,(max(0,g-L) if d and (i==1 or not HV) else g),d
+def acts(g): return ['공','방']+(['기'] if g else [])+(['받'] if g and TWO else [])
+def solve(H,L):
+    V={}
+    for e in range(1,H+1):
+        W={(g,i):50. for g in range(6) for i in range(3)}
+        for _ in range(200):
+            m=0
+            for (g,i),o in list(W.items()):
+                b=1e9
+                for a in acts(g):
+                    e2,g2,d=step(e,g,i,a,L); f=0 if e2<=0 else sum(p*((W if e2==e else V[e2])[(g2,j)]) for j,(_,_,p) in enumerate(INT)); b=min(b,d+f+.15)
+                W[(g,i)]=b; m=max(m,abs(b-o))
+            if m<1e-4: break
+        V[e]=W
+    return V
+def best(V,e,g,i,L):
+    r=[]
+    for a in acts(g):
+        e2,g2,d=step(e,g,i,a,L); r.append((d+.15+(0 if e2<=0 else sum(p*V[e2][(g2,j)] for j,(_,_,p) in enumerate(INT))),a))
+    return sorted(r)
+def run(pol,H,L,N=6000):
+    t=0;c={};n=0;close=0
+    for _ in range(N):
+        e,g=H,0
+        while e>0 and n<10**7:
+            i=random.choices(range(3),[x[2] for x in INT])[0]; a=pol(e,g,i); c[a]=c.get(a,0)+1; n+=1; e,g,d=step(e,g,i,a,L); t+=d
+    return round(t/N,1),{k:f"{v/n:.0%}" for k,v in sorted(c.items())},round(n/N,1)
+
+H=40
+for name,L,hv,tw in (('늘 -1',1,0,0),('강한 것에만 -3',3,1,0),('늘 -1 + 받아치기',1,0,1),('강한 것에만 -3 + 받아치기',3,1,1)):
+    HV,TWO=hv,tw; V=solve(H,L); R={}
+    for s in range(1,6):
+        R[f'강한 것 막고 {s}에서 씀']=lambda e,g,i,s=s:'방' if i==1 else '기' if g>=s else '공'
+        if tw: R[f'{s}이상이면 받아치기, 아니면 막기']=lambda e,g,i,s=s:('받' if g>=s else '방') if i==1 else '기' if g==5 else '공'
+    q=sorted((run(p,H,L,3000)[0],k) for k,p in R.items()); o=run(lambda e,g,i:best(V,e,g,i,L)[0][1],H,L)
+    near=sum(1 for e in range(1,41) for g in range(6) for i in range(3) if (b:=best(V,e,g,i,L)) and b[1][0]-b[0][0]<.8)/720
+    print(name,'| 외운 규칙 중 최고',q[0],'| 가장 잘 둠',*o,'| 두 선택이 비등한 상황',f"{near:.0%}")
+    print('   정답표 약/강/쉼 (적 40)',*[''.join(best(V,40,g,i,L)[0][1] for g in range(6)) for i in range(3)],'(적 25)',*[''.join(best(V,25,g,i,L)[0][1] for g in range(6)) for i in range(3)],'(적 12)',*[''.join(best(V,12,g,i,L)[0][1] for g in range(6)) for i in range(3)])
