@@ -1,0 +1,52 @@
+# 사용자 12-28 안: 층마다 스탯 총합 한도 안에서 몬스터를 무작위로 만듦. 아주 거친 싸움 모형(스킬 평균 1.6배, 적 셋이면 전체 1.0배, 세 차례에 한 번 막음 = 피해 1/4)
+# 공격 = 4+max(힘,지능), HP = 30+6×체력, 회피 = 민첩 2%씩, 치명타(1.5배) = 행운 3%씩, 민첩 높은 쪽이 먼저. 레나는 지능·체력 쪽으로 찍음
+import random,statistics as st
+random.seed(7)
+def dist(n,rule):
+    if not rule:
+        s=[0]*5
+        for _ in range(n): s[random.randrange(5)]+=1
+        return s
+    s=[0]*5; a=random.choice((0,1)); idx=[a,2,3,4]          # 물리형/마법형을 먼저 정하고, 한 스탯은 절반까지, 공격·체력은 총합의 1/5 이상
+    s[a]=s[3]=n//5
+    while sum(s)<n:
+        i=random.choice(idx)
+        if s[i]<(n+1)//2: s[i]+=1
+    return s
+def me(n):
+    s=[0]*5
+    for _ in range(n): s[random.choices(range(5),(0,4,2,3,1))[0]]+=1
+    return s
+at=lambda s:4+max(s[0],s[1])
+def fight(p,ms):
+    hp=H=30+6*p[3]; e=[[30+6*m[3],m] for m in ms]; t=0
+    foe=max(m[2] for m in ms)>p[2]
+    while hp>0 and e and t<80:
+        g=t%3==2
+        if not foe or t>0 or True:
+            if foe and t==0: pass
+            elif not g:
+                c=1.5 if random.random()<.03*p[4] else 1
+                for x in (e[:] if len(e)>2 else [min(e,key=lambda x:x[0])]):
+                    if random.random()>.02*x[1][2]: x[0]-=at(p)*c*(1.0 if len(e)>2 else 1.6)
+                e=[x for x in e if x[0]>0]
+        for x in e:
+            if random.random()>.02*p[2]: hp-=at(x[1])*(1.5 if random.random()<.03*x[1][4] else 1)*(.25 if g else 1)*.6
+        t+=1
+    return max(0,hp)/H
+def trial(pn,ns,rule,N=4000):
+    r=[fight(me(pn),[dist(n,rule) for n in ns]) for _ in range(N)]
+    return sum(x>0 for x in r)/N, st.mean(1-x for x in r)
+f=lambda x:f"이김 {x[0]:.0%} HP {x[1]:.0%} 잃음"
+print('1) 말씀하신 숫자 그대로(엘리트 +5, 보스 +5)'); 
+for name,p,m in (('1~4층',10,15),('10층 보스',15,20),('11~14층',20,20),('20층 보스',25,25),('21~24층',30,25),('30층 보스',35,30)): print('  ',name,f'나 {p} 적 {m}',f(trial(p,[m],True)))
+print('2) 한도도 10층마다 +10'); 
+for name,p,m in (('1~4층',10,10),('6~9층',15,15),('10층 보스',15,20),('11~14층',20,20),('16~19층',25,25),('20층 보스',25,30),('30층 보스',35,40)): print('  ',name,f'나 {p} 적 {m}',f(trial(p,[m],True)))
+print('3) 여러 마리: 나 15, 한도 15'); 
+for ns in ([15],[10,10],[8,8],[7,7,7],[5,5,5],[4,4,4],[3,3,3]): print('  ',ns,f(trial(15,ns,True)))
+print('4) 같은 총합 20 보스가 얼마나 다른가(보스 하나마다 레나가 잃는 HP)')
+for rule in (False,True):
+    w=[]
+    for _ in range(300):
+        b=dist(20,rule); w.append(1-sum(fight(me(15),[b]) for _ in range(60))/60)
+    w.sort(); print('  ','규칙 있음' if rule else '아무렇게나',f'쉬운 쪽 10% {w[30]:.0%} · 가운데 {w[150]:.0%} · 어려운 쪽 10% {w[270]:.0%}')
