@@ -1,0 +1,93 @@
+# (기획 12-29) 모나 후드티 동작 23개: 받은것/NN_*.mp4 → 결과/NN_*.mp4 (장 번호를 기본 옷과 되도록 같게 다시 늘어놓음, 순초록, 발끝 1101).
+# 팔 옆 ↔ 손 모음 잇기 = 06의 0~5, 10의 76~88. 15의 앉은 처음은 13의 마지막 장 + 15 윗몸을 내린 두 단계.
+# 실행: 저장소 루트에서 uv run --no-project --with numpy --with opencv-python-headless python -I 이파일.py
+import cv2,numpy as np,subprocess,glob,os,sys
+from concurrent.futures import ProcessPoolExecutor
+cv2.setNumThreads(1)
+O='docs/characters/assets/모나/요청/MO31_후드티_동작/'; NM={}
+def rd(f):
+    c=cv2.VideoCapture(f); o=[]
+    while 1:
+        k,i=c.read()
+        if not k: return o
+        o.append(i)
+def key(a,star=False):
+    f=a.astype(np.float32); b,g,r=f[...,0],f[...,1],f[...,2]; al=np.clip(1-((g-np.maximum(r,b))-25)/70,0,1)
+    n,l,s,_=cv2.connectedComponentsWithStats((al>.5).astype(np.uint8)); k=1+int(np.argmax(s[1:,4])); keep=l==k
+    if star:
+        for j in range(1,n):
+            if j!=k and s[j,4]>30 and s[j,1]<620:
+                m=l==j
+                if r[m].mean()>190 and b[m].mean()<150: keep|=m
+    al=al*cv2.dilate(keep.astype(np.uint8),np.ones((3,3),np.uint8)); return np.dstack([b,np.minimum(g,np.maximum(r,b)+8),r,np.full_like(b,255)])*al[...,None]
+def tips(c,al,L=62):   # 화면 끝에서 잘린 머리카락 끝을 붓끝처럼 뾰족하게 + 검은 테두리
+    c=c.copy(); al=al.copy()
+    for side in (0,1):
+        C=c[:,::-1] if side==0 else c; M=al[:,::-1] if side==0 else al   # 늘 오른쪽 끝(719)에서 잘린 것으로 다룸(보기라 원본이 바뀜)
+        if (M[:,716]>.5).sum()<6: continue
+        lab=cv2.connectedComponents((M[:,719-L:]>.5).astype(np.uint8))[1]
+        on=[i for i in np.unique(lab[:,-4]) if i and (lab[:,-4]==i).sum()>=6]; keep=np.zeros((1280,L+1),np.float32); cut=cv2.dilate(np.isin(lab,on).astype(np.uint8),np.ones((9,9),np.uint8))>0; cut&=(lab==0)|np.isin(lab,on)
+        for i in on:
+            for x in range(L+1):
+                y=np.where(lab[:,x]==i)[0]
+                if len(y)<2: continue
+                f=max(0.,1-(x/(L-3))**1.7) if x<L-3 else 0.; m=(y.min()+y.max())/2; h=(y.max()-y.min()+1)/2*f; keep[y,x]=np.clip(h-np.abs(y-m)+.5,0,1)
+        k=cv2.GaussianBlur(keep,(0,0),.8); k[:,:3]=1; W=M[:,719-L:]; W*=np.where(cut,k,1); a=(W>.5).astype(np.uint8)
+        rim=cut&(a>0)&(cv2.erode(np.pad(a,((0,0),(5,5)),mode='edge'),np.ones((5,5),np.uint8))[:,5:-5]==0); rim[:,-4:]|=cut[:,-4:]&(a[:,-4:]>0); w=cv2.GaussianBlur(rim.astype(np.float32),(0,0),.7)[...,None]; Q=C[:,719-L:]
+        Q[...]=(Q*(1-w)+np.float32([48,24,42])*.55*w)*np.where(cut,k,1)[...,None]
+    return c,al
+put=lambda q:(q[...,:3]+np.float32([0,255,0])*(1-q[...,3:]/255)+.5).clip(0,255).astype(np.uint8)
+foot=lambda q:int(np.where((q[...,3]>128).any(1))[0].max())+1
+def write(p,F):
+    h,w=F[0].shape[:2]; q=subprocess.Popen(['ffmpeg','-y','-v','error','-threads','1','-f','rawvideo','-pix_fmt','bgr24','-s',f'{w}x{h}','-r','24','-i','-','-c:v','libx264','-crf','12','-pix_fmt','yuv420p',p],stdin=subprocess.PIPE)
+    for f in F: q.stdin.write(f.tobytes())
+    q.stdin.close(); assert q.wait()==0
+R=lambda a,b:list(range(a,b+1)) if b>=a else list(range(a,b-1,-1))
+F2S=[(6,i) for i in R(0,5)]; S2F=[(10,i) for i in R(76,88)]; END=[(6,i) for i in R(4,0)]
+P={4:R(0,95),5:R(0,95),6:R(0,47)+R(33,0)+[0]*14,7:F2S+R(24,95)+[95]*18,8:R(0,11)+R(23,43)+[41,40,39,38,37,36,35,34,33,32,33]+R(33,43)+R(44,84),
+9:R(0,83),10:R(2,19)+R(24,95)+[95]*6,11:F2S+R(3,92),12:R(0,95),13:R(0,95),14:R(0,95),15:None,16:R(0,62)+R(33,1),17:R(0,95),18:R(0,95),19:F2S+R(3,92),20:F2S+R(3,92),21:R(0,95),22:R(0,95),
+23:F2S+R(2,15)+R(19,56)+[20,19]+R(15,2)+S2F+END+[(6,0)]*4,24:F2S+R(3,79)+S2F,25:R(0,96)+R(95,87)+R(88,96)+[95,94,95]+R(97,100)+R(118,187),26:None}
+def src(n): return glob.glob(O+f'받은것/{n:02d}_*.mp4')[0]
+def job(n):
+    C={}
+    def g(m,i):
+        if m not in C: C[m]=(rd(src(m)),{})
+        F,K=C[m]
+        if i not in K:
+            q=key(F[i],m==7)
+            if m==10: c,al=tips(q[...,:3],q[...,3]/255); q=np.dstack([c,al*255]).astype(np.float32)
+            if m not in (9,10,22,26):
+                d=1101-foot(q)
+                if m!=20 or abs(d)<8:   # 기쁨은 뛰는 장이 있음
+                    q=np.roll(q,d,0) if d and abs(d)<40 else q
+            K[i]=q
+        return K[i]
+    if n==15:
+        a,b=g(13,95),g(15,16); f=b.max(2)*0+b[...,3]; leg=np.zeros(b.shape[:2],np.float32); sat=b[...,:3].max(2)-b[...,:3].min(2)
+        m=((b[...,3]>128)&(sat<45)).astype(np.uint8); m[:905]=0; m[:,:280]=0; m[:,440:]=0
+        k,l,s,_=cv2.connectedComponentsWithStats(m); keep=np.isin(l,[j for j in range(1,k) if s[j,4]>800]); keep=cv2.morphologyEx(keep.astype(np.uint8),cv2.MORPH_CLOSE,np.ones((9,9),np.uint8)); leg=cv2.GaussianBlur(keep.astype(np.float32),(0,0),.7)
+        L=b*leg[...,None]; Q=[]; up=b*(1-cv2.dilate(keep,np.ones((3,3),np.uint8)))[...,None]; up[940:,265:455]=0
+        hole=np.zeros(b.shape[:2],np.uint8); body=(up[...,3]>128)&(np.arange(1280)[:,None]>860)   # 다리를 뺀 자리를 후드티 안쪽 색으로 메움(밑단 양 끝을 잇는 곡선까지)
+        xs=[x for x in range(270,452) if body[860:940,x].any()]; x0,x1=min(xs),max(xs); y0=[int(np.where(body[:,x])[0].max()) for x in (x0+14,x1-14)]
+        cv2.fillPoly(hole,[np.int32([(x0+14,870),(x1-14,870)]+[(x,int(y0[1]*(x-x0)/(x1-x0)+y0[0]*(x1-x)/(x1-x0)+10*np.sin(np.pi*(x-x0)/(x1-x0)))) for x in range(x1-14,x0+13,-6)])],1)
+        h=cv2.GaussianBlur((hole>0).astype(np.float32),(0,0),.8)[...,None]*(1-up[...,3:]/255); up=up+h*np.float32([52,30,92,255])
+        for d in (62,30): u=np.roll(up,d,0); Q+=[L+u*(1-L[...,3:]/255)]*2
+        S=[a]*12+Q+[g(15,i) for i in R(16,95)]
+    elif n==26:
+        W,H,OX,Z=1104,1280,192,1/.65; hang=rd(src(26)); ft=max(foot(key(hang[i])) for i in (30,39,95))
+        def pl(i):
+            w=cv2.warpAffine(key(hang[i]),np.float32([[Z,0,OX+360-360*Z],[0,Z,1101-ft*Z]]),(W,H),flags=cv2.INTER_CUBIC).clip(0,255); s=w+.5*(w-cv2.GaussianBlur(w,(0,0),1.6)); s[...,3]=w[...,3]; return np.minimum(s.clip(0,255),w[...,3:])
+        def wide(m,i): z=np.zeros((H,W,4),np.float32); z[:,OX:OX+720]=g(m,i); return z
+        S=[pl(i) for i in R(4,24)+R(42,86)]+[wide(10,i) for i in R(76,88)]+[wide(6,i) for i in R(4,0)]+[wide(6,0)]*5
+    else: S=[g(*(x if isinstance(x,tuple) else (n,x))) for x in P[n]]
+    if n==9: S=[np.roll(q,1040-max(foot(x) for x in S)*1,0) if 0 else q for q in S]
+    D=lambda a,b:float(np.abs(a-b)[...,:3].mean()); d=[D(S[i],S[i+1]) for i in range(len(S)-1)]; big=sorted(((round(v,1),i) for i,v in enumerate(d)),reverse=True)[:4]
+    st=g(6,0); e=S[-1] if n!=26 else S[-1][:,192:912]; b=S[0] if n!=26 else S[0][:,192:912]
+    nm=os.path.basename(src(n)); os.makedirs(O+'결과',exist_ok=True); V=[put(q) for q in S]; write(O+'결과/'+nm,V)
+    ft=[foot(q) for q in S]; edge=[i for i,q in enumerate(S) if (q[:,:2,3]>128).any() or (q[:,-2:,3]>128).any() or (q[:2,:,3]>128).any()]
+    ix=np.linspace(0,len(V)-1,16).astype(int); sh=np.concatenate([cv2.putText(cv2.resize(V[i][300:1130] if n!=10 else V[i][100:1130],(150 if n!=26 else 230,172 if n!=10 else 214),interpolation=cv2.INTER_AREA),f'{n}:{i}',(3,14),0,.45,(0,0,255),1) for i in ix],1); cv2.imwrite(SC+f'fin_{n:02d}.png',sh)
+    return f'{n:02d} {len(V)}장 이웃중앙 {np.median(d):.1f} 큰 이음 {big} 처음↔서기 {D(b,st):.1f} 끝↔서기 {D(e,st):.1f} 발끝 {min(ft)}~{max(ft)} 화면끝 {edge[:12]}'
+SC=sys.argv[1]
+if __name__=='__main__':
+    with ProcessPoolExecutor(4) as e:
+        for r in e.map(job,[int(x) for x in sys.argv[2].split(',')] if len(sys.argv)>2 else sorted(P,reverse=True)): print(r,flush=True)
