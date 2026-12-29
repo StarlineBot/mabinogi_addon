@@ -7377,3 +7377,4 @@
   → `tests/test_mona_hoodie.py`(새). 그림 `docs/assets/mona-hoodie-20261229/`(사용자에게 보냄, 답은 기다리지 않음). 9361fa5d8: 배포 검사 0.78.3 3999 passed·8 skipped, 목록 밖 메인 창 487 passed. main 반영 뒤 QA(session_01QCaG6uqY7nLBoMh5YcDzD4)에 넘김. Windows 실행은 안 함.
 - 12-29 사용자(QA 세션) '레깅스까지 올라오면 후보' → 모나 후드티와 레깅스(옷·퀘스트·대사)가 main에 올라오면 QA 확인 뒤 0.78.3 후보를 만듦(미니게임 공개·플레이 기록 포함). DEV(session_01SbFuD9LBQUw7gFTz2Mmv9g)에 알림.
 - 12-29 사용자 지시 '개발에 한번더 확인해달라 금지 적어서 보내' → DEV에 덧붙여 보냄(렌더는 보여 주기만, 답을 기다리지 않고 main → QA, 막히면 기획에 물음). CLAUDE.md 넘기기 규칙에도 적음.
+- 12-29 DEV가 모나 후드티·♥200 퀘스트·대사를 main 981ac6940(0.78.3)에 반영하고 QA에 넘김. 고스로리 영상 받을 때 13·14·15 앉은 키를 맞춰 볼 것(MO32 요청.md에 적음).
