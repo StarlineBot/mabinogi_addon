@@ -1,0 +1,45 @@
+const { chromium } = require('playwright');
+(async () => {
+  const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 380, height: 860 } });
+  p.on('pageerror', e => console.log('오류', e.message));
+  await p.goto('file://' + process.cwd() + '/index.html#fast');
+  const click = async t => {
+    const x = await p.$(`.ask button:has-text("${t}"):enabled`);
+    if (!x) { console.log('없음', t); return; }
+    await x.click(); await p.waitForTimeout(400);
+  };
+  const ask = async () => (await p.innerText('.ask')).replace(/\n+/g, '\n');
+  const log = async () => (await p.innerText('#log')).split('\n');
+  // 난이도가 생기기 전의 저장
+  await p.evaluate(() => localStorage.setItem('tower-text-2m', JSON.stringify({ pts: 30, best: 7, com: {}, open: [], str: 0, runs: 2, bc: { lena: 7 } })));
+  await p.reload(); await p.waitForTimeout(400);
+  console.log((await log()).filter(x => /최고/.test(x)).join());
+  for (const d of ['쉬움', '보통', '어려움']) {
+    await click(await p.$('.ask button:has-text("새로 오르기")') ? '새로 오르기' : '1층부터');
+    if (d == '쉬움') console.log(await ask());
+    await click(d); console.log('--', d, (await ask()).slice(0, 110));
+    await click('레나'); await click('화염창'); await p.waitForTimeout(500);
+    let done = 0;
+    for (let i = 0; i < 60 && !done; i++) {
+      const l = (await log()).slice(-25).join('\n');
+      if (/층을 지났어요/.test(l)) done = 1;
+      else if (/쓰러졌어요/.test(l)) done = 2;
+      else {
+        const bs = await p.$$('.ask button:enabled');
+        if (!bs.length) { await p.waitForTimeout(150); continue; }
+        const names = await Promise.all(bs.map(x => x.innerText()));
+        const k = names.findIndex(x => /화염창/.test(x));
+        await bs[k < 0 ? 0 : k].click(); await p.waitForTimeout(260);
+      }
+    }
+    console.log(done, (await log()).filter(x => /1층 ·|지났어요/.test(x)).slice(-2).join(' | '));
+    console.log(JSON.stringify(await p.evaluate(() => {
+      const m = JSON.parse(localStorage.getItem('tower-text-2m')), r = JSON.parse(localStorage.getItem('tower-text-2r') || 'null');
+      return { pts: m.pts, best: m.best, bd: m.bd, bc: m.bc, df: r && r.df };
+    })));
+    await p.reload(); await p.waitForTimeout(400);
+  }
+  console.log((await log()).filter(x => /최고/.test(x)).join());
+  console.log('넘침', await p.evaluate(() => document.documentElement.scrollWidth - innerWidth));
+  await b.close();
+})();
