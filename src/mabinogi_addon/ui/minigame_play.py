@@ -35,6 +35,7 @@ from ..minigame import fence, number_fill, seats
 from ..minigame.common import EASY, LEVELS, NORMAL, SHORT, Cancelled, clock, josa
 from ..minigame.games import GAMES, practice_total
 from ..minigame.light import LIGHT
+from ..minigame.plays import Tally
 from ..minigame.store import Store
 from .companion_joy import CompanionJoy, companion
 from .minigame_boards import BoardView, Look, draw_face, ring_color
@@ -323,6 +324,7 @@ class MinigamePlay(QObject):
         self.level = EASY
         self._after: int | None = EASY   # 규칙·연습이 끝나면 시작할 난이도(None = 풀던 판으로)
         self._solved = False
+        self._tally: Tally | None = None   # 얼마나 했는지(15-4절)
         self.requested = False         # 동행의 부탁으로 열었는지
         self._kept: dict | None = None  # 부탁 판 — 저장하지 않고 여기만(규칙을 보고 돌아올 때)
         self.board = self.state = self.shown = None
@@ -337,6 +339,7 @@ class MinigamePlay(QObject):
         self.light = LightPlay(front=self._front, game_area=self._game_area, home_area=self._home_area, parent=self,
                                clock_fn=clock_fn, seed=seed)
         self.light.finished.connect(self.finished)
+        self.light.finished.connect(lambda *_a: self.changed.emit())
         self._poll = QTimer(self)
         self._poll.setInterval(30)
         self._poll.timeout.connect(self._receive)
@@ -363,26 +366,29 @@ class MinigamePlay(QObject):
         self._after = None
         self.show_rule()
 
-    def open_request(self, key: str, cover) -> None:
-        """동행의 부탁 — 짧은 판(처음인 게임은 규칙·연습부터). cover = 게임 창이 없을 때 덮을 모니터."""
+    def open_request(self, key: str, cover, trial: bool = False) -> None:
+        """동행의 부탁 — 짧은 판(처음인 게임은 규칙·연습부터). cover = 게임 창이 없을 때 덮을 모니터.
+        trial = 제작자 시험 — 얼마나 했는지 안 셈."""
         if key in LIGHT:
             self.close()
-            self.light.open(key, cover)
+            self.light.open(key, cover, trial)
             return
-        self._begin(key, cover)
+        self._begin(key, cover, trial)
         if self.store.known(key):
             self._start(SHORT)
         else:
             self._after = SHORT
             self.show_rule()
 
-    def _begin(self, key: str, cover=None) -> None:
+    def _begin(self, key: str, cover=None, trial: bool = False) -> None:
         self.light.close()
         if self.requested:
             self.close()   # 부탁 판을 두고 다른 판을 엶 — 그 부탁은 거기서 끝
         self._stop_job()
         if self.view:
             self.save()
+            self._tally.write()
+        self._tally = Tally(key, asked=cover is not None, counted=not trial)
         if self.window is None:
             self.panel = PlayPanel(self)
             self.window = PlayWindow(self.panel, front=self._front, game_area=self._game_area, home_area=self._home_area)
@@ -407,6 +413,7 @@ class MinigamePlay(QObject):
             return
         self._stop_job()
         self.save()
+        self._tally.write()
         self.view, key, solved = "", self.game.key, self._solved
         self.board = self.state = self.shown = self._kept = None
         self.requested, self.window.cover = False, None
@@ -435,7 +442,9 @@ class MinigamePlay(QObject):
                 self.save()
             return
         if before is not None:
-            self.time += max(0.0, min(2.0, now - before))   # PC가 잠들었다 깨어난 시간은 안 셈
+            passed = max(0.0, min(2.0, now - before))   # PC가 잠들었다 깨어난 시간은 안 셈
+            self.time += passed
+            self._tally.play(passed)
         self.panel.right.setText(clock(self.time))
         if now - self._saved_at >= SAVE_EVERY:
             self.save()
@@ -552,6 +561,7 @@ class MinigamePlay(QObject):
         if board is None:
             self.close()
             return
+        self._tally.start()   # 이어서 풀기는 여기를 안 거침 — 같은 한 판
         self._enter(self.level, board, self.game.rules.init(board), 0.0)
 
     def _enter(self, level, board, state, seconds) -> None:
@@ -623,6 +633,8 @@ class MinigamePlay(QObject):
 
     def _clear(self) -> None:
         self._solved = True
+        self._tally.done()
+        self._tally.write()
         record, opened = self.store.finish(self.game.key, self.level, self.time, keep_save=self.requested)
         self.view, self._selected = "clear", -1
         self.panel.stats.setText(f"{LEVELS[self.level]} · 걸린 시간 {clock(self.time)}" + ("\n가장 빠른 기록이에요." if record else ""))

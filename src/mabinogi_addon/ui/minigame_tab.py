@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QPushButton, QSc
 from ..minigame.common import EASY, LEVELS, NORMAL, clock
 from ..minigame.games import GAMES, TITLE, preview_state
 from ..minigame.light import LIGHT, H, W
+from ..minigame.plays import text as plays_text
 from .minigame_boards import BoardView
 from .minigame_light import preview_pixmap
 from .widgets import FeatureHeader, hint_label, section_label
@@ -65,6 +66,8 @@ class GamePage(QWidget):
         rule_line.addWidget(self.rule)
         rule_line.addStretch(1)
         right.addLayout(rule_line)
+        self.plays = hint_label("")
+        right.addWidget(self.plays)
         self.ask, self.ask_note = ask_row(right, request, game.key)
         right.addStretch(1)
         self.refresh()
@@ -81,6 +84,7 @@ class GamePage(QWidget):
         self.resume_note.setVisible(saved is not None)
         if saved is not None:
             self.resume_note.setText(f"{LEVELS[saved['level']]} · {clock(saved['time'])}까지 풀었어요")
+        show_plays(self)
         show_ready(self)
 
 
@@ -103,6 +107,13 @@ def ask_row(right: QVBoxLayout, request, key: str) -> tuple:
     line.addWidget(note, 1)
     right.addLayout(line)
     return ask, note
+
+
+def show_plays(page) -> None:
+    """얼마나 했는지 한 줄(15-4절) — 한 번도 안 했으면 없음."""
+    said = plays_text(page._game.key)
+    page.plays.setText(said)
+    page.plays.setVisible(bool(said))
 
 
 def show_ready(page) -> None:
@@ -141,6 +152,8 @@ class LightPage(QWidget):
         line.addWidget(self.start)
         line.addWidget(hint_label(game.length), 1)
         right.addLayout(line)
+        self.plays = hint_label("")
+        right.addWidget(self.plays)
         self.ask, self.ask_note = ask_row(right, request, game.key)
         right.addStretch(1)
         self.refresh()
@@ -151,6 +164,7 @@ class LightPage(QWidget):
         super().showEvent(event)
 
     def refresh(self) -> None:
+        show_plays(self)
         show_ready(self)
 
 

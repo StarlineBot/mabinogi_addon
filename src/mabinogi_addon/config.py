@@ -2443,6 +2443,12 @@ def load_minigame_ask_day(path: Path = LOCAL_CONFIG_PATH) -> dict:
     return raw if isinstance(raw, dict) else {}
 
 
+def load_minigame_plays(path: Path = LOCAL_CONFIG_PATH) -> dict:
+    """게임마다 얼마나 했는지(minigame/plays.py) — 없으면 {}."""
+    raw = _character(path).get("minigamePlays")
+    return raw if isinstance(raw, dict) else {}
+
+
 def load_outfit(key: str, path: Path = LOCAL_CONFIG_PATH) -> str:
     """그 캐릭터가 입은 옷 key(착장 — 기획 11-25). 없으면 ""(기본 옷)."""
     raw = _character(path).get("outfit")

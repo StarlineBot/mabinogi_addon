@@ -20,6 +20,7 @@ from .. import paths
 from ..character import roster
 from ..minigame import seats
 from ..minigame.light import BASKET_Y, GROUND, ITEMS, LIGHT, POPUP, RULES, STAND, H, W
+from ..minigame.plays import Tally
 from .companion_joy import current, fit, joy_state
 from .minigame_boards import draw_face, ring_color
 from .minigame_style import button, dress, label
@@ -443,18 +444,22 @@ class LightPlay(QObject):
         self.end = -1.0          # 끝난 뒤 지난 시간(-1 = 하는 중)
         self.requested, self._solved = False, False
         self._last: float | None = None
+        self._tally: Tally | None = None   # 얼마나 했는지(15-4절)
+        self._seen: float | None = None    # 보이는 채 지난번에 시간을 잰 때
         self.timer = QTimer(self)
         self.timer.setInterval(FRAME_MS)
         self.timer.setTimerType(Qt.TimerType.PreciseTimer)
         self.timer.timeout.connect(self.frame)
 
     # ---- 여닫기 ----
-    def open(self, key: str, cover=None) -> None:
-        """게임 위에 띄움. cover = 동행의 부탁으로 열 때 게임 창이 없으면 덮을 모니터."""
+    def open(self, key: str, cover=None, trial: bool = False) -> None:
+        """게임 위에 띄움. cover = 동행의 부탁으로 열 때 게임 창이 없으면 덮을 모니터. trial = 제작자 시험(안 셈)."""
         self.close()
         if self.window is None:
             self.panel = LightPanel(self)
             self.window = PlayWindow(self.panel, front=self._front, game_area=self._game_area, home_area=self._home_area)
+            self.window.ticked.connect(self._measure)
+        self._tally, self._seen = Tally(key, asked=cover is not None, counted=not trial), None
         try:
             self.companion = Companion()
         except Exception:  # noqa: BLE001 — 그림이 없어도 놀이는 됨
@@ -469,7 +474,15 @@ class LightPlay(QObject):
         self.again()
         self.window.open()
 
+    def _measure(self, visible: bool) -> None:
+        """한 시간 — 판이 보이고 끝나기 전까지. 짝 맞추기는 누를 때까지 그림 타이머가 쉬므로 창의 0.25초 확인으로 잰다."""
+        now = self._clock()
+        before, self._seen = self._seen, now if visible else None
+        if visible and before is not None and self.rules is not None and self.end < 0:
+            self._tally.play(max(0.0, min(2.0, now - before)))   # PC가 잠들었다 깨어난 시간은 안 셈
+
     def again(self) -> None:
+        self._tally.start()
         self.rules, self.end, self._last = RULES[self.key](random.Random(self._seed)), -1.0, None
         p = self.panel
         p.result.hide()
@@ -483,6 +496,8 @@ class LightPlay(QObject):
         if self.rules is None:
             return
         self.timer.stop()
+        self._measure(self.window.isVisible())
+        self._tally.write()
         key, solved, self.rules, self.companion = self.key, self._solved, None, None
         self.requested, self.window.cover = False, None
         self.window.dismiss()
@@ -526,6 +541,9 @@ class LightPlay(QObject):
             self.timer.stop()   # 누를 때까지 그릴 것이 없음
 
     def _finish(self) -> None:
+        self._measure(self.window.isVisible())
+        self._tally.done()
+        self._tally.write()
         self._solved, self.end = True, 0.0
         p = self.panel
         p.request_skip.hide()

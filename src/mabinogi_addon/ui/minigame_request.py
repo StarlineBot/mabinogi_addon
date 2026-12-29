@@ -145,7 +145,7 @@ class MinigameRequest(QObject):
         if key != "later":
             self._end_day()   # 건너뛰기 = 끝. 게임을 연 것도 여기서 끝으로 — 연 채 앱이 꺼져도 그날은 다시 안 뜸
         if key == "help":
-            self.play.open_request(self.game, self._monitor(window))   # 탭에서 열어 둔 판이 있으면 여기서 닫힘
+            self.play.open_request(self.game, self._monitor(window), trial=self.trial)   # 탭에서 열어 둔 판이 있으면 여기서 닫힘
             self.state, self._open = "play", True
         else:
             self.state = "mark" if key == "later" else ""

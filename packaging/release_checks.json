@@ -138,7 +138,8 @@
     "tests/test_autofind_v2_controller.py",
     "tests/test_autofind_v2_engine.py",
     "tests/test_cooldown_tracker_off.py",
-    "tests/test_minigame_daily.py"
+    "tests/test_minigame_daily.py",
+    "tests/test_minigame_plays.py"
   ],
   "coverage": {
     "src/mabinogi_addon/character/affinity.py": {
@@ -264,9 +265,10 @@
         "tests/test_pause_hotkey.py",
         "tests/test_stickers.py",
         "tests/test_blocked_card.py",
-        "tests/test_minigame_daily.py"
+        "tests/test_minigame_daily.py",
+        "tests/test_minigame_plays.py"
       ],
-      "reason": "testBackup — 시험 전 호감도·옷 저장(껐다 켜도 되돌리기) · 없앤 목소리 팩(자연스러운 남성) 저장값 → 기본(빈 값) 한 번 옮김(12-07) · 제작자 전용 에린 알람·에린 시각 표시·보정(alarm-spec 6절, 12-12) · 에린 기본 보정 0초·밤 19~7·저장 보정 한 번 0(12-12) · 알바 탭 설정 partTimeJob(코스·게임 위 표시, 12-18) · 동행 캐릭터는 그대로·알림만 기본 목소리 — '캐릭터 목소리로 알림' 스위치(alertCharacterVoice, 끄면 sound_path flat·호감도 그대로·voice_alert 안 셈, 12-20) · 오버레이 정지 단축키(사용자 결정 12-21) — 기본 Ctrl+Alt+P·블랙박스 규칙·변경 창 공용·블랙박스 조합 겹침 거부·게임/앱 앞일 때만 Space와 같은 정지·화면 위 가운데 알약 · 켜 둔 버프가 안 나올 때 이유 보여 주기(화면 편집 명세 4부, 12-28) · 미니게임·스티커 전체 공개와 저절로 뜨는 동행 부탁(minigame-spec 15-3절, 12-29)"
+      "reason": "testBackup — 시험 전 호감도·옷 저장(껐다 켜도 되돌리기) · 없앤 목소리 팩(자연스러운 남성) 저장값 → 기본(빈 값) 한 번 옮김(12-07) · 제작자 전용 에린 알람·에린 시각 표시·보정(alarm-spec 6절, 12-12) · 에린 기본 보정 0초·밤 19~7·저장 보정 한 번 0(12-12) · 알바 탭 설정 partTimeJob(코스·게임 위 표시, 12-18) · 동행 캐릭터는 그대로·알림만 기본 목소리 — '캐릭터 목소리로 알림' 스위치(alertCharacterVoice, 끄면 sound_path flat·호감도 그대로·voice_alert 안 셈, 12-20) · 오버레이 정지 단축키(사용자 결정 12-21) — 기본 Ctrl+Alt+P·블랙박스 규칙·변경 창 공용·블랙박스 조합 겹침 거부·게임/앱 앞일 때만 Space와 같은 정지·화면 위 가운데 알약 · 켜 둔 버프가 안 나올 때 이유 보여 주기(화면 편집 명세 4부, 12-28) · 미니게임·스티커 전체 공개와 저절로 뜨는 동행 부탁(minigame-spec 15-3절, 12-29) · 미니게임을 얼마나 했는지 저장·한 줄(minigame-spec 15-4절, 12-29)"
     },
     "src/mabinogi_addon/ui/quest_marks.py": {
       "tests": [
@@ -1567,9 +1569,10 @@
         "tests/test_minigame_request.py",
         "tests/test_minigame_light.py",
         "tests/test_stickers.py",
-        "tests/test_minigame_daily.py"
+        "tests/test_minigame_daily.py",
+        "tests/test_minigame_plays.py"
       ],
-      "reason": "미니게임(제작자 전용, 12-22) — 게임 위 창·판 그리기·탭·완료 동행 · 미니게임 동행 부탁으로 해 보기(제작자 시험, minigame-spec 15-2절, 12-23) · 가벼운 미니게임 셋(제작자 전용, minigame-spec 15절, 12-23) · 미니게임·스티커 전체 공개와 저절로 뜨는 동행 부탁(minigame-spec 15-3절, 12-29)"
+      "reason": "미니게임(제작자 전용, 12-22) — 게임 위 창·판 그리기·탭·완료 동행 · 미니게임 동행 부탁으로 해 보기(제작자 시험, minigame-spec 15-2절, 12-23) · 가벼운 미니게임 셋(제작자 전용, minigame-spec 15절, 12-23) · 미니게임·스티커 전체 공개와 저절로 뜨는 동행 부탁(minigame-spec 15-3절, 12-29) · 미니게임을 얼마나 했는지 저장·한 줄(minigame-spec 15-4절, 12-29)"
     },
     "src/mabinogi_addon/ui/minigame_boards.py": {
       "tests": [
@@ -1583,9 +1586,10 @@
         "tests/test_minigame_window.py",
         "tests/test_minigame_request.py",
         "tests/test_minigame_light.py",
-        "tests/test_minigame_daily.py"
+        "tests/test_minigame_daily.py",
+        "tests/test_minigame_plays.py"
       ],
-      "reason": "미니게임(제작자 전용, 12-22) — 게임 위 창·판 그리기·탭·완료 동행 · 미니게임 동행 부탁으로 해 보기(제작자 시험, minigame-spec 15-2절, 12-23) · 가벼운 미니게임 셋(제작자 전용, minigame-spec 15절, 12-23) · 미니게임·스티커 전체 공개와 저절로 뜨는 동행 부탁(minigame-spec 15-3절, 12-29)"
+      "reason": "미니게임(제작자 전용, 12-22) — 게임 위 창·판 그리기·탭·완료 동행 · 미니게임 동행 부탁으로 해 보기(제작자 시험, minigame-spec 15-2절, 12-23) · 가벼운 미니게임 셋(제작자 전용, minigame-spec 15절, 12-23) · 미니게임·스티커 전체 공개와 저절로 뜨는 동행 부탁(minigame-spec 15-3절, 12-29) · 미니게임을 얼마나 했는지 저장·한 줄(minigame-spec 15-4절, 12-29)"
     },
     "src/mabinogi_addon/ui/companion_joy.py": {
       "tests": [
@@ -1626,9 +1630,10 @@
       "tests": [
         "tests/test_minigame_request.py",
         "tests/test_minigame_light.py",
-        "tests/test_minigame_daily.py"
+        "tests/test_minigame_daily.py",
+        "tests/test_minigame_plays.py"
       ],
-      "reason": "미니게임 동행 부탁으로 해 보기(제작자 시험, minigame-spec 15-2절, 12-23) · 가벼운 미니게임 셋(제작자 전용, minigame-spec 15절, 12-23) · 미니게임·스티커 전체 공개와 저절로 뜨는 동행 부탁(minigame-spec 15-3절, 12-29)"
+      "reason": "미니게임 동행 부탁으로 해 보기(제작자 시험, minigame-spec 15-2절, 12-23) · 가벼운 미니게임 셋(제작자 전용, minigame-spec 15절, 12-23) · 미니게임·스티커 전체 공개와 저절로 뜨는 동행 부탁(minigame-spec 15-3절, 12-29) · 미니게임을 얼마나 했는지 저장·한 줄(minigame-spec 15-4절, 12-29)"
     },
     "src/mabinogi_addon/minigame/light.py": {
       "tests": [
@@ -1640,9 +1645,10 @@
     "src/mabinogi_addon/ui/minigame_light.py": {
       "tests": [
         "tests/test_minigame_light.py",
-        "tests/test_mona_video.py"
+        "tests/test_mona_video.py",
+        "tests/test_minigame_plays.py"
       ],
-      "reason": "가벼운 미니게임 셋(제작자 전용, minigame-spec 15절, 12-23) — 창·그리기·타이머 · 짝 맞추기 아홉 명 얼굴"
+      "reason": "가벼운 미니게임 셋(제작자 전용, minigame-spec 15절, 12-23) — 창·그리기·타이머 · 짝 맞추기 아홉 명 얼굴 · 미니게임을 얼마나 했는지 저장·한 줄(minigame-spec 15-4절, 12-29)"
     },
     "src/mabinogi_addon/ui/minigame_style.py": {
       "tests": [
@@ -1932,6 +1938,12 @@
         "tests/test_minigame_daily.py"
       ],
       "reason": "미니게임·스티커 전체 공개와 저절로 뜨는 동행 부탁(minigame-spec 15-3절, 12-29) — 때·고르기·하루 상태"
+    },
+    "src/mabinogi_addon/minigame/plays.py": {
+      "tests": [
+        "tests/test_minigame_plays.py"
+      ],
+      "reason": "미니게임을 얼마나 했는지 저장·한 줄(minigame-spec 15-4절, 12-29)"
     }
   }
 }
