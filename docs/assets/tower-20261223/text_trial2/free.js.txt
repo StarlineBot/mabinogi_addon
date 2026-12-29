@@ -1,0 +1,2 @@
+// 무소속을 고르고 계열 없는 스킬을 노리면: node free.js 판수 캐릭터 특성
+const fs=require('fs');const[,,N,c,p,start]=process.argv;let s=fs.readFileSync('sim.js','utf8').replace("(at(c.k)?5:0)","(at(c.k)?5:0)+(PF&&R.tr?.includes('free')&&!E.SK[c.k].f?4:0)");process.argv=['','','5',N,'rule',JSON.stringify({c,pick:'stat',pf:5,perk:p,start})];new Function('require','process','module','PF',s)(require,process,{},1)
