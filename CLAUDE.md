@@ -88,7 +88,9 @@ docs/
 - 탐지 로직을 바꾸면 `tests/data` 기반 회귀 테스트를 추가하거나 갱신한다.
 - `tests/data`에 가로 1200px 이상 스크린샷을 올리는 커밋은 `tests/test_skillbar_testers.py` CASES에 그 파일의 단축바 위치 기대값도 같이 넣는다(빠지면 `test_case_list_covers_all_large_screenshots` 실패).
 
-## 화면(UI) 개발 — 반드시 사용자 피드백을 받을 것
+## 화면(UI) 개발 — 렌더를 보여 주되 기다리지 않는다
+
+**렌더를 보낸 뒤 답을 기다리지 않는다(12-29, [AGENTS.md](AGENTS.md) 맨 위).** 검사가 통과하면 main에 올리고, 피드백은 받는 대로 고친다. 아래의 '피드백을 받는다'도 이 뜻이다.
 
 화면 규칙(조작 모양·버튼 크기·탭 틀·글자·색)은 [`docs/ui-rules.md`](docs/ui-rules.md)에 모아 두었다. 새 화면·변경 전에 먼저 보고, **0절 표에서 기준 화면부터 고른다**.
 
