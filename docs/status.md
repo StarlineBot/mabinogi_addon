@@ -7354,3 +7354,4 @@
 - 12-29 DEV 미니게임을 얼마나 했는지 저장(명세 15-4절, 0.78.3): 설정 `character.minigamePlays.<게임>` = start·done·seconds·asked(`minigame/plays.py`), 한 판을 끝내거나 창을 닫을 때만 씀. 연습·제작자 시험은 안 셈, 이어서 풀기는 같은 한 판. 미니게임 탭에 `12판 했어요 · 모두 48분`.
   기준 화면: 미니게임 탭 `이어서 풀기` 옆 안내 글 / 같게 할 것: `hint_label` 글자·줄 간격·`play.changed`로 새로 고침 / 다르게 할 것과 이유: 저장이 설정(다른 PC와 !현황에서 보여야 해서).
   → `tests/test_minigame_plays.py`(새). 렌더 `docs/assets/minigame-plays-20261229/`. 사용자 화면 확인 대기.
+- 12-29 사용자 '둘 다 보이게 하고 0.78.3에 넣어서 개발에 보내줘' → 미니게임 플레이 기록(명세 15-4절) 확정. 기획이 DEV(session_01SbFuD9LBQUw7gFTz2Mmv9g, 앱 저장·탭 한 줄)와 봇 DEV(session_01R3AWN43b3yw3h5TNfWuuAs, 서버 저장·!현황 요약)에 보냄, QA(session_01QCaG6uqY7nLBoMh5YcDzD4)에 0.78.3 변경이 하나 더 온다고 알림.
