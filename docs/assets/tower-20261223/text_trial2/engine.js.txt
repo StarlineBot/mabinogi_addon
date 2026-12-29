@@ -1,5 +1,5 @@
 // 탑 오르기 새 규칙(명세 17-12, 12-28). 화면과 떼어 둠: 함수마다 무슨 일이 있었는지 목록(ev)을 돌려줌
-const T={maxF:30,CAP:5,HIT:2,N:.6,S:2.4,GUARD:.15,TR:{lena:.3,star:.7,aria:.03,darae:1.4,zz:1,zzB:2,ian:.6,ciel:.4,berta:.3,bjorn:.1,bjornD:.05},VUL:.3,CNT:.5,AUTO:.07,OWN:3,WOWN:1.5,WFAM:4,SLOT:5,BLEED:.2,SHOCK:.3,BRK:1.5,COLD:.3,FRZ:2,BURN:.3,WEAK:.5,BUN:3,SET:{fire:.1,bolt:.2,ice:.1,cut:.7,blow:.5,stab:.5},STAB:.3,PK:{heavy:1,glass:1.2,stone:.45,bare:.7,fang:.12,rush:.9,slow:.7,gamble:2,few:.8,mix:.35,edge:1,fist:3},MT:{pow:.4,rage:.25,shl:.15,n:3},FCD:.5,CMAX:.8,EV:.03,EVX:.3,DE:0,REST:0,CAMP:.5,G2:[.45,.65],G3:[.32,.46],BH:1.5,BA:1};
+const T={maxF:30,CAP:5,HIT:2,N:.6,S:2.4,GUARD:.15,TR:{lena:.3,star:.7,aria:.03,darae:1.4,zz:1,zzB:2,ian:.6,ciel:.4,berta:.3,bjorn:.1,bjornD:.05},VUL:.3,CNT:.5,AUTO:.07,OWN:3,WOWN:1.5,WFAM:4,SLOT:5,BLEED:.2,SHOCK:.3,BRK:1.5,COLD:.3,FRZ:2,BURN:.3,WEAK:.5,BUN:3,BLD:{cap:.5,n:3,bl:.03,x:2},SET:{blood:.25,fire:.1,bolt:.2,ice:.1,cut:.7,blow:.5,stab:.5},STAB:.3,PK:{free:1,freeB:.2,turn:1,turnB:.2,one:.05,heavy:1,glass:1.2,stone:.45,bare:.7,fang:.12,rush:.9,slow:.7,gamble:2,few:.8,mix:.35,edge:1,fist:3,skin:.25},MT:{pow:.4,rage:.25,shl:.15,n:3},FCD:.5,CMAX:.8,EV:.03,EVX:.3,DE:0,REST:0,CAMP:.5,G2:[.45,.65],G3:[.32,.46],BH:1.5,BA:1};
 let rnd=Math.random; const setRnd=f=>rnd=f;
 const pick=a=>a[Math.floor(rnd()*a.length)],shuf=a=>{a=a.slice();for(let i=a.length;i>1;){const j=Math.floor(rnd()*i--);[a[i],a[j]]=[a[j],a[i]]}return a};
 const wpick=o=>{let r=rnd()*Object.values(o).reduce((a,b)=>a+b);for(const k in o)if((r-=o[k])<0)return k};
@@ -20,7 +20,7 @@ const who=R=>CH[R.c]?R.c:'lena',atS=R=>{const s=stat(R);return s.a>s.i?'a':'i'};
 const LV=['','1레벨','2레벨','3레벨','3레벨(금)','★'],LM=[0,1,1.2,1.4,1.48,1.6];
 // 갈래: 같은 갈래끼리 모으면 이득이 나는 규칙 하나씩
 const pct=x=>Math.round(x*100);
-const FAM={fire:{set:n=>`화염 치명타 +${pct(n*T.SET.fire)}%, 치명타 피해 2.5배`,n:'화염',w:'하나를 세게',t:'치명타가 나면 다음 화염 공격은 기력 0',r:'치명타가 나면 다음 화염 공격은 기력 없이 씀. 불꽃 비 같은 범위 공격에 맞은 적은 화상에 걸려, 3차례 동안 화염 치명타 확률 +30%'},ice:{set:n=>`얼음 공격이 바로 결빙시킬 확률 ${pct(n*T.SET.ice)}%, 결빙된 적이 받는 피해 +${pct(n*T.SET.ice)}%`,n:'얼음',w:'약하지만 안전하게',t:'맞으면 동상, 또 맞으면 결빙',r:'얼음에 맞은 적은 동상에 걸려 공격이 30% 약해짐. 동상인 적이 얼음을 또 맞으면 결빙되어 두 차례 못 움직임(보스는 세 차례 동안 공격이 70% 약해짐). 얼음 깨기나 타격 스킬로 치면 얼음이 깨지며 크게 아프고 주변도 다침. 깨면 다시 움직임'},
+const FAM={blood:{set:n=>`HP를 잃는 스킬을 쓸 때마다 잃은 HP의 ${pct(n*T.SET.blood)}%만큼 보호막을 더 얻음`,n:'희생',w:'깎아서 두르고, 두른 만큼 세게',t:'HP를 잃고 보호막을 얻음. 보호막이 두꺼울수록 공격이 셈',r:'HP를 스스로 잃고 그보다 큰 보호막을 얻음. 보호막은 HP보다 먼저 깎이고, HP 최대치의 50%까지 쌓이며, 싸움이 끝나면 사라짐. 스스로 잃는 HP로는 쓰러지지 않음'},fire:{set:n=>`화염 치명타 +${pct(n*T.SET.fire)}%, 치명타 피해 2.5배`,n:'화염',w:'하나를 세게',t:'치명타가 나면 다음 화염 공격은 기력 0',r:'치명타가 나면 다음 화염 공격은 기력 없이 씀. 불꽃 비 같은 범위 공격에 맞은 적은 화상에 걸려, 3차례 동안 화염 치명타 확률 +30%'},ice:{set:n=>`얼음 공격이 바로 결빙시킬 확률 ${pct(n*T.SET.ice)}%, 결빙된 적이 받는 피해 +${pct(n*T.SET.ice)}%`,n:'얼음',w:'약하지만 안전하게',t:'맞으면 동상, 또 맞으면 결빙',r:'얼음에 맞은 적은 동상에 걸려 공격이 30% 약해짐. 동상인 적이 얼음을 또 맞으면 결빙되어 두 차례 못 움직임(보스는 세 차례 동안 공격이 70% 약해짐). 얼음 깨기나 타격 스킬로 치면 얼음이 깨지며 크게 아프고 주변도 다침. 깨면 다시 움직임'},
  bolt:{set:n=>`번개 피해 +${pct(n*T.SET.bolt)}%`,n:'번개',w:'여럿을 한꺼번에',t:'맞은 적은 감전. 감전된 적이 번개를 또 맞으면 추가 피해',r:'번개에 맞은 적은 감전됨(최대 3). 감전된 적이 번개를 또 맞으면 감전 하나마다 0.3배 피해를 더 받음'},
  cut:{set:n=>`출혈 하나마다 차례마다 ${T.BLEED}배 → ${+(T.BLEED*(1+n*T.SET.cut)).toFixed(2)}배`,n:'베기',t:'깊은 상처로 출혈을 내고, 출혈 중인 적을 더 아프게',r:'깊은 상처와 숫돌이 출혈을 냄. 출혈은 하나마다 차례마다 0.2배 피해(최대 5), 싸움이 끝날 때까지 이어짐. 상처 베기는 출혈 중인 적에게 더 아프고, 상처 후비기는 출혈을 모두 터뜨림'},blow:{set:n=>`약화된 적이 다음 타격에 더 받는 피해 ${pct(T.WEAK)}% → ${pct(T.WEAK+n*T.SET.blow)}%`,n:'타격',t:'약화시키고 세게. 방어한 다음 차례에는 기력 2칸 덜 듦',r:'방패 치기, 밀어붙이기, 땅울리기는 적을 약화시킴. 약화된 적은 다음 타격을 50% 더 아프게 맞음. 방어한 바로 다음 차례에는 기력이 2칸 덜 듦'},
  stab:{set:n=>`찌르기 치명타 피해 2배 → ${+(2+n*T.SET.stab).toFixed(1)}배`,n:'찌르기',t:'치명타가 잘 터짐(확률 +30%)',r:'찌르기 공격은 모두 치명타 확률 +30%. 집중을 쓰면 다음 공격이 반드시 치명타'}};
@@ -57,7 +57,14 @@ seed:{n:'씨앗 심기',s:'m',c:3,m:1,t:'one',grow:2.4,lock:100,d:'두 차례 �
 meteor:{n:'운석',s:'m',c:4,m:3.6,t:'one',lock:300},
 chant:{n:'영창',s:'m',k:'s',c:1,v:[0,100,125,150,160,160],t:'me',d:'다음 마법 공격 +{v}%',star:'다음 마법 두 번에'},
 ward:{n:'마력 방벽',s:'m',k:'s',c:2,v:[0,40,45,50,52,52],t:'me',d:'3차례 동안 받는 피해 {v}% 줄임',star:'다섯 차례 동안'},
+// 희생(마법 쪽)
+drip:{n:'피 흘리기',s:'m',k:'s',f:'blood',c:1,v:[0,6,7,8,9,9],t:'me',d:'3차례 동안 내 차례가 끝날 때마다 HP를 3% 잃고 보호막 {v}% 얻음',star:'다섯 차례 동안'},
+rbolt:{n:'핏빛 화살',s:'m',f:'blood',c:1,m:1.6,t:'one',hpc:.04,sv:.06,d:'HP를 4% 잃고 보호막 6% 얻음'},
+rwave:{n:'핏빛 파도',s:'m',f:'blood',c:3,m:.8,t:'all',sp:.6,d:'보호막이 HP의 10%일 때마다 +{q}배(30%까지)'},
 // 물리
+offer:{n:'제물',s:'p',k:'s',f:'blood',c:1,v:[0,20,23,26,28,30],t:'me',free:1,hpc:.1,d:'HP를 10% 잃고 보호막 {v}% 얻음. 차례를 쓰지 않음, 한 차례에 한 번',star:'기력도 안 듦'},
+rcut:{n:'핏빛 일격',s:'p',f:'blood',c:2,m:1.4,t:'one',sp:1,d:'보호막이 HP의 10%일 때마다 +{q}배(30%까지)'},
+rend:{n:'쏟아붓기',s:'p',f:'blood',c:3,m:1.6,t:'one',sp:1.4,sm:5,eat:1,d:'보호막을 모두 써서 HP의 10%마다 +{q}배(50%까지)'},
 slash:{n:'베기',s:'p',f:'cut',c:2,m:2,t:'one'},
 wound:{n:'깊은 상처',s:'p',f:'cut',c:2,m:1,t:'one',bl:3,d:'출혈 3'},
 cut2:{n:'상처 베기',s:'p',f:'cut',c:2,m:1.2,t:'one',bb:2.5,d:'출혈 중인 적이면 {b}배'},
@@ -88,7 +95,7 @@ aid:{n:'응급 치료',s:'p',k:'s',c:2,v:[0,20,24,28,30,30],t:'me',once:1,d:'HP 
 shout:{n:'함성',s:'p',k:'s',c:2,v:[0,50,55,60,65,65],t:'me',lock:150,d:'적 전체의 다음 공격을 {v}% 약하게',star:'다음 공격 두 번'}};
 const TN={rand:'무작위 적',bounce:'튕긴 적',one:'적 하나',two:'앞의 둘',three:'앞의 셋',all:'적 전체',me:'나'};
 const mul=(k,g)=>SK[k].m*LM[g];
-const desc=(k,g)=>{const q=SK[k];return(q.m?`${q.tn||TN[q.t]}에게 ${q.lo?+(mul(k,g)*q.lo).toFixed(2)+'~':''}${+(mul(k,g)*(q.hi||1)).toFixed(2)}배${q.d?', ':''}`:'')+(q.d||'').replace('{v}',q.v?.[g]).replace('{e}',q.per&&+(q.per*LM[g]).toFixed(2)).replace('{x}',+(mul(k,g)*(q.bx||q.br||1)).toFixed(2)).replace('{b}',q.bb&&+(mul(k,g)*q.bb).toFixed(2)).replace('{p}',q.ps&&+(q.ps*LM[g]).toFixed(2)).replace('{g}',q.grow&&+(q.grow*LM[g]).toFixed(2))+(g==5&&q.star?` → ${q.star}`:'')};
+const desc=(k,g)=>{const q=SK[k];return(q.m?`${q.tn||TN[q.t]}에게 ${q.lo?+(mul(k,g)*q.lo).toFixed(2)+'~':''}${+(mul(k,g)*(q.hi||1)).toFixed(2)}배${q.d?', ':''}`:'')+(q.d||'').replace('{v}',q.v?.[g]).replace('{e}',q.per&&+(q.per*LM[g]).toFixed(2)).replace('{x}',+(mul(k,g)*(q.bx||q.br||1)).toFixed(2)).replace('{b}',q.bb&&+(mul(k,g)*q.bb).toFixed(2)).replace('{p}',q.ps&&+(q.ps*LM[g]).toFixed(2)).replace('{q}',q.sp&&+(q.sp*LM[g]).toFixed(2)).replace('{g}',q.grow&&+(q.grow*LM[g]).toFixed(2))+(g==5&&q.star?` → ${q.star}`:'')};
 const MOB={ // 확률: 보통 65 강한 20 쉼 15가 기본, 몹마다 하나씩 다름. 세기는 능력치 총합으로만 정함
 slime:{act:{n:65,b:20,r:15}},ghost:{hide:1,act:{n:65,b:20,r:15}},shroom:{psn:1,act:{n:80,r:20}},bat:{quick:1,act:{n:100}},golem:{}};
 const BOSS={pumpkin:'먹보 호박',king:'대왕 버섯',bear:'눈덩이 곰'},BM={pumpkin:[.8,.8],king:[.9,.9],bear:[1,1]};
@@ -109,7 +116,7 @@ function battle(R,kind){const f=R.f,L=limit(f);let e=[];const ks=f<3?['slime']:f
   if(b=='pumpkin'){const s=()=>({...mk('mini',4),hp:Math.round(B.mx*.09),mx:Math.round(B.mx*.09),at:B.at*.25,s:null,dg:0});e=[s(),B,s(),s()]}else e=[B]}
  else if(kind=='mid'||kind=='strong')e=[mk(pick(ks.filter(k=>k!='bat')),L+(kind=='strong'?3:0),[1,1],{big:1})];
  else{const n=f==1?1:+wpick(f<5?{1:60,2:40}:{1:40,2:35,3:25}),[sh,bs]=n==1?[1,1]:n==2?T.G2:T.G3;for(let i=0;i<n;i++)e.push(mk(pick(ks),Math.max(4,Math.round(L*sh)),[bs,bs]))}
- e.forEach((m,i)=>m.id=i);const B={kind,L,e,t:0,en:T.CAP-(has(R,'heavy')?1:0),mx:T.CAP-(has(R,'heavy')?1:0),guard:0,bonus:0,chant:0,cn:0,focus:0,fn:0,ward:0,wv:0,th:0,tv:0,ff:0,gd:0,hot:0,hv:0,fa:0,whet:0,wb:1,fld:0,fb:1,dr:0,ex:0,ng:0,ne:0,me:0,sl:0,rg:0,ct:null,cc:0,ls:'x',used:{},nid:e.length,over:0,blind:R.next.blind};R.next.blind=0;if(who(R)=='darae')for(const m of e)m.zz=m.boss?T.TR.zzB:T.TR.zz;B.fx={};for(const k of['pow','rage','see','shl','zz'])if(R.next[k]>0){R.next[k]--;B.fx[k]=1}if(R.next.en!=null){B.en=Math.min(B.mx,R.next.en);delete R.next.en}if(B.fx.shl)B.sl=Math.round(stat(R).HP*T.MT.shl);if(B.fx.zz)for(const m of e)m.zz=m.boss?T.TR.zzB:T.TR.zz;R.B=B;plan(R);
+ e.forEach((m,i)=>m.id=i);const B={kind,L,e,t:0,en:T.CAP-(has(R,'heavy')?1:0),mx:T.CAP-(has(R,'heavy')?1:0),guard:0,bonus:0,chant:0,cn:0,focus:0,fn:0,ward:0,wv:0,th:0,tv:0,ff:0,gd:0,hot:0,hv:0,fa:0,whet:0,wb:1,fld:0,fb:1,dr:0,ex:0,ng:0,ne:0,me:0,sl:0,rg:0,ct:null,cc:0,ls:'x',used:{},nid:e.length,over:0,blind:R.next.blind};R.next.blind=0;if(who(R)=='darae')for(const m of e)m.zz=m.boss?T.TR.zzB:T.TR.zz;B.fx={};for(const k of['pow','rage','see','shl','zz'])if(R.next[k]>0){R.next[k]--;B.fx[k]=1}if(R.next.en!=null){B.en=Math.min(B.mx,R.next.en);delete R.next.en}if(B.fx.shl)B.sl=Math.round(stat(R).HP*T.MT.shl);if(B.fx.zz)for(const m of e)m.zz=m.boss?T.TR.zzB:T.TR.zz;R.B=B;if(has(R,'skin')){R.hp=Math.max(1,R.hp-Math.round(stat(R).HP*.05));B.sl+=Math.round(stat(R).HP*.2)}plan(R);
  if(R.next.help){const x=B.e[0];x.hp-=Math.round(x.mx*.25);R.next.help=0}return B}
 function plan(R){const B=R.B;for(const m of B.e){const d=MOB[m.k];let p;
  if(m.k=='golem')p=m.ch?'b':'c';else if(m.k=='mini'||m.k=='baby')p='n';
@@ -131,18 +138,26 @@ gamble:{n:'한탕',t:()=>`치명타 피해 +${T.PK.gamble}배, 치명타 확률 
 few:{n:'외골수',t:()=>`가진 스킬이 셋 이하면 모든 피해 +${pct(T.PK.few)}%`},
 fist:{n:'맨주먹',t:()=>`기본 공격 피해 +${pct(T.PK.fist)}%. 대신 스킬 피해 -20%`},
 mix:{n:'잡식',t:()=>`가진 스킬의 계열이 하나 늘 때마다 모든 피해 +${pct(T.PK.mix)}% (계열 없음은 빼고 셈)`},
+skin:{n:'피 껍질',t:()=>`보호막이 HP의 10%일 때마다 모든 피해 +${pct(T.PK.skin)}%(최대 ${pct(T.PK.skin*5)}%). 대신 싸움을 시작할 때 HP를 5% 잃음(보호막 20% 얻음)`},
+free:{n:'무소속',t:()=>`기본 공격과 계열 없는 스킬 피해 +${pct(T.PK.free)}%, 카드에도 더 자주 나옴. 대신 계열 있는 스킬 피해 -${pct(T.PK.freeB)}%`},
+turn:{n:'돌려 쓰기',t:()=>`바로 앞에 쓴 스킬과 다른 계열의 스킬이면 피해 +${pct(T.PK.turn)}%(층의 첫 스킬도). 대신 같은 계열을 이어 쓰면 -${pct(T.PK.turnB)}%`},
+one:{n:'한 우물',t:()=>`모든 스킬 기력 -1(최소 1칸), 가진 스킬 레벨 하나마다 모든 피해 +${pct(T.PK.one)}%. 대신 새 스킬을 더 배울 수 없고, 가진 스킬의 레벨만 오름`},
 edge:{n:'벼랑 끝',t:()=>`HP가 절반 아래면 모든 피해 +${pct(T.PK.edge)}%`}};
 const has=(R,k)=>!!R.tr&&R.tr.includes(k);
+const lvSum=R=>R.sk.reduce((t,x)=>t+[0,1,2,3,3,4][x.g],0); // 스킬 레벨 합(금 간 3레벨은 3, ★은 4)
 // 늘 붙는 것(perk0)과 싸움 중에만 바뀌는 것(perkB)
-const perk0=(R,k)=>{const P=T.PK;if(!R.tr?.length)return 0;let x=0;if(has(R,'heavy'))x+=P.heavy;if(has(R,'glass'))x+=P.glass;if(has(R,'stone'))x-=.1;if(has(R,'bare'))x+=P.bare;if(has(R,'few')&&R.sk.length<=3)x+=P.few;if(has(R,'fist'))x+=k=='hit'?P.fist:-.2;if(has(R,'mix'))x+=P.mix*new Set(R.sk.map(y=>SK[y.k].f).filter(Boolean)).size;return x};
-const perkB=(R,k,m)=>{const B=R.B,P=T.PK;let x=perk0(R,k);if(has(R,'rush'))x+=B.t<3?P.rush:-.2;if(has(R,'slow'))x+=B.t<1?-.3:Math.min(P.slow*5,P.slow*B.t);if(has(R,'edge')&&R.hp<stat(R).HP/2)x+=P.edge;return x};
+const perk0=(R,k)=>{const P=T.PK;if(!R.tr?.length)return 0;let x=0;if(has(R,'heavy'))x+=P.heavy;if(has(R,'glass'))x+=P.glass;if(has(R,'stone'))x-=.1;if(has(R,'bare'))x+=P.bare;if(has(R,'few')&&R.sk.length<=3)x+=P.few;if(has(R,'one'))x+=P.one*lvSum(R);if(has(R,'free'))x+=SK[k]?.f?-P.freeB:P.free;if(has(R,'fist'))x+=k=='hit'?P.fist:-.2;if(has(R,'mix'))x+=P.mix*new Set(R.sk.map(y=>SK[y.k].f).filter(Boolean)).size;return x};
+const thick=(R,m)=>Math.min(m,(R.B?.sl||0)/(stat(R).HP*.1));
+const shell=(R,ev,n,set)=>{const B=R.B,x=Math.max(0,Math.min(Math.round(stat(R).HP*T.BLD.cap)-B.sl,Math.round(n)));B.sl+=x;if(x)ev.push({e:'sl',n:x,all:B.sl,set})};
+const bleedMe=(R,ev,p)=>{const H=stat(R).HP,n=Math.min(R.hp-1,Math.round(H*p));if(n<=0)return;R.hp-=n;ev.push({e:'self',n});if(setB(R,'blood'))shell(R,ev,n*setB(R,'blood'),1)};
+const perkB=(R,k,m)=>{const B=R.B,P=T.PK;let x=perk0(R,k);if(has(R,'rush'))x+=B.t<3?P.rush:-.2;if(has(R,'slow'))x+=B.t<1?-.3:Math.min(P.slow*5,P.slow*B.t);if(has(R,'turn')&&SK[k]?.f)x+=R.B.lf==SK[k].f?-P.turnB:P.turn;if(has(R,'skin'))x+=P.skin*thick(R,5);if(has(R,'edge')&&R.hp<stat(R).HP/2)x+=P.edge;return x};
 const uses=g=>g==5?2:1;
 // 모음: 3개부터 모은 하나마다 — 화염 치명타 확률(치명타 피해도 2.5배), 번개 피해, 얼음 얼릴 확률과 언 적이 받는 피해, 베기 출혈 피해, 타격 약화 효과, 찌르기 치명타 피해
-const cost=(R,k)=>{const q=SK[k],B=R.B;if(!q)return 0;const c=q.c;if(!B)return c;if(q.f=='fire'&&q.m&&B.ff)return 0;return q.f=='blow'&&B.gd?Math.max(0,c-2):c};
+const cost=(R,k)=>{const q=SK[k],B=R.B;if(!q)return 0;let c=k=='offer'&&R.sk.some(x=>x.k==k&&x.g==5)?0:q.c;if(has(R,'one')&&c>1)c--;if(!B)return c;if(q.f=='fire'&&q.m&&B.ff)return 0;return q.f=='blow'&&B.gd?Math.max(0,c-2):c};
 const setB=(R,f)=>{const n=famN(R,f);return n>=3?n*T.SET[f]:0};
 const setD=(R,f)=>f=='bolt'?setB(R,f):0;
 function can(R,k,g){const B=R.B;if(k=='guard')return has(R,'bare')?'배수진: 방어를 쓸 수 없어요':B.ng==1?'이번 차례에는 방어할 수 없어요':'';if(!SK[k])return'';if(SK[k].once&&(B.used[k]||0)>=uses(g))return'이번 층에서 이미 썼어요';if(cost(R,k)>B.en)return'기력이 모자라요';if(k=='charge'&&B.en>=B.mx)return'기력이 가득해요';
- if((k=='focus'&&B.fn)||(k=='chant'&&B.cn)||((k=='ward'||k=='frost')&&B.ward)||(k=='thorn'&&B.th)||(k=='heart'&&B.hot)||(k=='whet'&&B.whet)||(k=='field'&&B.fld))return'이미 걸려 있어요';return''}
+ if((k=='focus'&&B.fn)||(k=='chant'&&B.cn)||((k=='ward'||k=='frost')&&B.ward)||(k=='thorn'&&B.th)||(k=='heart'&&B.hot)||(k=='whet'&&B.whet)||(k=='field'&&B.fld)||(k=='drip'&&B.dp)||(k=='offer'&&B.of))return'이미 걸려 있어요';return''}
 // 피해 = 공격력 × 배율 × (1 + 보너스 합) × 치명타
 const atkOf=(R,k)=>{const s=stat(R),q=SK[k];return!q?Math.max(s.M,s.P):q.s=='m'?s.M:s.P};
 const famN=(R,f)=>R.sk.filter(x=>SK[x.k].f==f).length;
@@ -151,14 +166,15 @@ const critOf=(R,k,m)=>R.B.fn>0?1:Math.min(T.CMAX,stat(R).cr+(SK[k]?.cr||0)+(SK[k
 const multi=q=>!!q&&(q.t!='one'||!!q.side)&&!!q.m;
 const trait=(R,q,m)=>{const B=R.B,c=who(R),X=T.TR;return c=='lena'?(q?.s=='m'?X.lena:0):c=='star'?(multi(q)?X.star:0):c=='ciel'?(B.ct===m.id&&!multi(q)?X.ciel*B.cc:0):c=='berta'?(q?.m&&B.ls&&B.ls!=q.s?X.berta:0):c=='bjorn'?X.bjorn*(B.rg||0):0};
 function dmg(R,k,g,m,cr){const B=R.B,q=SK[k],mag=q?.s=='m';const bon=B.bonus+(m.vt?T.VUL:0)+(mag&&B.cn?B.chant:0)+(B.fx.pow?T.MT.pow:0)+(B.fx.rage?T.MT.rage:0)+trait(R,q,m);
- return atkOf(R,k)*Math.max(.1,1+perkB(R,k,m))*(has(R,'gamble')&&cr?1+T.PK.gamble/2:1)*(q?mul(k,g)+(q.per?q.per*LM[g]*(m.bl||0):0)+(q.ps?q.ps*LM[g]*(m.sh||0):0):1)*(1+bon)*(1+setD(R,q?.f))*(q?.bx&&m.bu?q.bx:1)*(q?.bb&&m.bl?q.bb:1)*(q?.f=='blow'&&m.bw?1+T.WEAK+setB(R,'blow'):1)*(m.zz&&!m.boss?T.TR.darae:1)*(q?.low&&m.hp<m.mx*.3?q.low:1)*(q?.first&&!B.t?q.first:1)*(m.iz&&brks(q)?q.br||T.BRK:1)*(m.iz?1+setB(R,'ice'):1)*(cr?(B.fn?B.focus:2)+(q?.f=='fire'&&setB(R,'fire')?T.FCD:0)+(q?.f=='stab'?setB(R,'stab'):0):1)}
+ return atkOf(R,k)*Math.max(.1,1+perkB(R,k,m))*(has(R,'gamble')&&cr?1+T.PK.gamble/2:1)*(q?mul(k,g)+(q.per?q.per*LM[g]*(m.bl||0):0)+(q.ps?q.ps*LM[g]*(m.sh||0):0)+(q.sp?q.sp*LM[g]*thick(R,q.sm||3):0):1)*(1+bon)*(1+setD(R,q?.f))*(q?.bx&&m.bu?q.bx:1)*(q?.bb&&m.bl?q.bb:1)*(q?.f=='blow'&&m.bw?1+T.WEAK+setB(R,'blow'):1)*(m.zz&&!m.boss?T.TR.darae:1)*(q?.low&&m.hp<m.mx*.3?q.low:1)*(q?.first&&!B.t?q.first:1)*(m.iz&&brks(q)?q.br||T.BRK:1)*(m.iz?1+setB(R,'ice'):1)*(cr?(B.fn?B.focus:2)+(q?.f=='fire'&&setB(R,'fire')?T.FCD:0)+(q?.f=='stab'?setB(R,'stab'):0):1)}
 const hits=(R,k,i)=>{const e=R.B.e,q=SK[k],t=q?.t||'one';return q?.rep?Array(q.rep).fill(e.map((_,j)=>j)).flat():q?.two?[i,i]:q?.side?[i,...e.map((_,j)=>j).filter(j=>j!=i)]:t=='all'||t=='rand'?e.map((_,j)=>j):t=='bounce'?(e.length<2?[0]:[0,1,2].map(j=>j%e.length)):t=='one'?[i]:e.slice(0,t=='two'?2:3).map((_,j)=>j)};
 const brks=q=>!!q&&!!(q.br||q.f=='blow'&&q.m);
 const chill=(R,m,n,ev)=>{if(m.iz)return;m.fr=(m.fr||0)+n;if(m.fr>=2){m.fr=0;m.iz=T.FRZ+(m.boss?1:0);ev.push({e:'stun',id:m.id,boss:m.boss})}else ev.push({e:'fr',id:m.id,n:m.fr})};
 function act(R,k,i=0){const B=R.B,ev=[],s=stat(R),g=R.sk.find(x=>x.k==k)?.g||0,q=SK[k],val=q?.v?.[g];B.free=!!q?.free;
  if(q){const c=cost(R,k);if(q.f=='fire'&&q.m)B.ff=0;B.en-=c;if(q.once)B.used[k]=(B.used[k]||0)+1}
- if(q?.hpc){const n=Math.min(R.hp-1,Math.round(s.HP*q.hpc));R.hp-=n;ev.push({e:'self',n})}if(q?.ng)B.ng=2;if(q?.ex)B.ex=q.ex;
+ if(q?.hpc)bleedMe(R,ev,q.hpc);if(q?.ng)B.ng=2;if(q?.ex)B.ex=q.ex;
  if(k=='guard'){B.guard=1;B.gn=1}else if(k=='chant'){B.chant=val/100;B.cn=uses(g)}else if(k=='focus'){B.focus=val;B.fn=uses(g)}else if(k=='heart'){B.hot=g==5?6:4;B.hv=val/100}
+ else if(k=='drip'){B.dp=g==5?5:3;B.dv=val/100}else if(k=='offer'){shell(R,ev,s.HP*val/100);B.of=1}
  else if(k=='grit'){B.mx+=val;B.en+=val;ev.push({e:'cap',n:val})}else if(k=='charge'){const n=Math.min(B.mx-B.en,val);B.en+=n;ev.push({e:'en',n});if(q.dr)B.dr=q.dr[g]}else if(k=='thorn'){B.th=uses(g);B.tv=val;B.gn=1}else if(k=='whet'){B.whet=val+1;B.wb=uses(g)}else if(k=='field'){B.fld=val;B.fb=uses(g)}
  else if(k=='shout')for(const m of B.e){m.wk=Math.min(m.wk||1,1-val/100);m.wn=uses(g);ev.push({e:'wk',id:m.id})}
  else if(k=='ward'||k=='frost'){B.ward=g==5?5:3;B.wv=val/100;B.fa=k=='frost'}else if(k=='aid')heal(R,s,ev,s.HP*val/100);
@@ -166,15 +182,15 @@ function act(R,k,i=0){const B=R.B,ev=[],s=stat(R),g=R.sk.find(x=>x.k==k)?.g||0,q
    const cr=rnd()<critOf(R,k,m),w=(q?.lo?q.lo+rnd()*(q.hi-q.lo):1)*(q?.side&&z?q.side:1)*(q?.fall?q.fall**z:1),d=Math.round(dmg(R,k,g,m,cr)*w),sd=q?.grow?Math.round(dmg(R,k,g,m,0)*q.grow):0;crit=crit||cr;if(m.zz&&!m.boss){m.zz=0;ev.push({e:'wake',id:m.id})}const ib=m.iz&&brks(q);m.hp-=d;ev.push({e:'dmg',id:m.id,n:d,cr,k,hp:m.hp});if(q?.f=='blow')m.bw=0;if(q?.bw&&m.hp>0){m.bw=1;ev.push({e:'bw',id:m.id})}if(ib){m.iz=0;ev.push({e:'break',id:m.id});const x=Math.round(d/2);for(const o of B.e)if(o!=m&&o.hp>0){o.hp-=x;ev.push({e:'dmg',id:o.id,n:x,k:'shard',hp:o.hp})}}
    if(q?.con)m.bl=0;if(q?.sn&&m.hp>0){if(m.boss){m.wk=Math.min(m.wk||1,.5);m.wn=Math.max(1,m.wn||0);ev.push({e:'wk',id:m.id})}else{m.sn=1;ev.push({e:'sn',id:m.id})}}if(sd){m.sd=(m.st?m.sd:0)+sd;m.st=3;ev.push({e:'sow',id:m.id})}if(q?.ps)m.sh=0;else if(q?.f=='bolt'&&m.hp>0){if(m.sh){const x=Math.round(atkOf(R,k)*T.SHOCK*m.sh*(1+setD(R,'bolt')));m.hp-=x;ev.push({e:'dmg',id:m.id,n:x,k:'shock',hp:m.hp})}if((m.sh||0)<3&&m.hp>0){m.sh=(m.sh||0)+1;ev.push({e:'sh',id:m.id,n:m.sh})}}if(m.hp<=0)return;if(q?.bu&&(q.bu==1||rnd()<q.bu)){if(!m.bu)ev.push({e:'burn',id:m.id});m.bu=T.BUN+1}const bl=(q?.bl||0)+(B.whet?B.wb:0);if(bl){m.bl=Math.min(5,(m.bl||0)+bl);m.bd=atkOf(R,'slash')*T.BLEED*(1+setB(R,'cut'));ev.push({e:'bl',id:m.id,n:m.bl})}
    if(q?.f=='ice'&&!m.iz&&!m.fr&&rnd()<setB(R,'ice'))chill(R,m,2,ev);else if(q?.fr)chill(R,m,q.fr,ev);if(q?.wk){m.wk=Math.min(m.wk||1,q.wk);m.wn=Math.max(1,m.wn||0);ev.push({e:'wk',id:m.id})}if(q?.vul){m.vt=q.vul+1;ev.push({e:'vul',id:m.id})}});
-  const w0=who(R);if(w0=='ciel'){if(multi(q)){B.ct=null;B.cc=0}else{const id=last?.id;B.cc=B.ct===id?Math.min(3,B.cc+1):1;B.ct=id}}if(q?.m)B.ls=q.s;
+ if(q?.sv)shell(R,ev,s.HP*q.sv);if(q?.eat)B.sl=0;const w0=who(R);if(w0=='ciel'){if(multi(q)){B.ct=null;B.cc=0}else{const id=last?.id;B.cc=B.ct===id?Math.min(3,B.cc+1):1;B.ct=id}}if(q?.m)B.ls=q.s;
   if(w0=='aria'){const n=Math.round(s.HP*T.TR.aria)-B.sl;if(n>0){B.sl+=n;ev.push({e:'sl',n,all:B.sl})}}
   if(k=='hit'){const n=B.ne==1?0:Math.min(B.mx-B.en,T.HIT);B.en+=n;if(n)ev.push({e:'en',n})}B.bonus=0;if(B.fn)B.fn--;if(q?.s=='m'&&B.cn)B.cn--;if(q?.f=='fire'&&crit){B.ff=1;ev.push({e:'ff'})}}
- if(q?.ne)B.ne=2;if(has(R,'fang')){const n=ev.reduce((t,e)=>t+(e.e=='dmg'?e.n+Math.min(0,e.hp):0),0);if(n>0)heal(R,s,ev,n*T.PK.fang)}bury(R,ev);return ev}
+ if(q?.f)B.lf=q.f;if(q?.ne)B.ne=2;if(has(R,'fang')){const n=ev.reduce((t,e)=>t+(e.e=='dmg'?e.n+Math.min(0,e.hp):0),0);if(n>0)heal(R,s,ev,n*T.PK.fang)}bury(R,ev);return ev}
 function heal(R,s,ev,n){n=Math.round(Math.min(s.HP-R.hp,n));if(n>0){R.hp+=n;ev.push({e:'heal',n})}}
 function bury(R,ev){const B=R.B,dead=B.e.filter(m=>m.hp<=0);for(const m of dead)ev.push({e:'die',id:m.id});B.e=B.e.filter(m=>m.hp>0);
  for(const m of dead)if(m.st&&B.e[0]){const x=B.e[0];x.sd=(x.st?x.sd:0)+m.sd;x.st=x.st?Math.min(x.st,m.st):m.st;ev.push({e:'move',id:x.id})}
  if(B.kind=='boss'&&!B.e.some(m=>m.boss)){for(const m of B.e)ev.push({e:'die',id:m.id});B.e=[]}if(!B.e.length)B.over=1}
-function foes(R){const B=R.B,ev=[],s=stat(R);let bigHit=0;
+function foes(R){const B=R.B,ev=[],s=stat(R);let bigHit=0;if(B.dp){B.dp--;bleedMe(R,ev,T.BLD.bl);shell(R,ev,s.HP*B.dv)}
  for(const m of B.e)if(m.bl){const d=Math.max(1,Math.round(m.bl*m.bd*(m.vt?1+T.VUL:1)));m.hp-=d;ev.push({e:'dmg',id:m.id,n:d,k:'bleed',hp:m.hp})}for(const m of B.e)if(m.st&&!--m.st){const d=m.sd;m.sd=0;m.hp-=d;ev.push({e:'dmg',id:m.id,n:d,k:'bloom',hp:m.hp})}bury(R,ev);if(B.over)return ev;
  if(B.fld){B.fld--;let c=0;for(const m of B.e)if((m.sh||0)<3){m.sh=Math.min(3,(m.sh||0)+B.fb);c=1}if(c)ev.push({e:'fld'})}
  for(const m of[...B.e]){if(!B.e.includes(m))continue;const p=m.p;if(m.iz){m.iz--;if(!m.boss){ev.push({e:'skip',id:m.id});if(!m.iz)ev.push({e:'thaw',id:m.id});continue}}if(m.sn){m.sn=0;ev.push({e:'snz',id:m.id});continue}if(m.zz){m.zz--;if(!m.boss){ev.push({e:'zz',id:m.id});continue}}if(p=='r'){ev.push({e:'rest',id:m.id});continue}if(p=='c'){m.ch=1;ev.push({e:'charge',id:m.id});continue}
@@ -187,22 +203,22 @@ function foes(R){const B=R.B,ev=[],s=stat(R);let bigHit=0;
  bury(R,ev);if(B.over)return ev;
  if(B.me){B.me--;R.hp-=B.mv;ev.push({e:'hurt',n:B.mv,psn:1,hp:R.hp});if(R.hp<=0&&!revive(R,s,ev))return ev}
  if(B.ward)B.ward--;if(B.th)B.th--;for(const m of B.e){if(m.vt)m.vt--;if(m.bu)m.bu--}if(B.guard&&bigHit){B.bonus=who(R)=='ian'?T.TR.ian:T.CNT;ev.push({e:'counter'})}
- if(R.auto&&B.en<B.mx){B.en++;ev.push({e:'en',n:1,auto:1})}B.guard=0;B.gd=B.gn?1:0;B.gn=0;B.dr=0;B.ex=0;if(B.hot)B.hot--;if(B.whet)B.whet--;if(B.ng)B.ng--;if(B.ne)B.ne--;B.t++;plan(R);return ev}
+ if(R.auto&&B.en<B.mx){B.en++;ev.push({e:'en',n:1,auto:1})}B.guard=0;B.gd=B.gn?1:0;B.gn=0;B.dr=0;B.ex=0;if(B.hot)B.hot--;if(B.whet)B.whet--;if(B.ng)B.ng--;if(B.ne)B.ne--;B.of=0;B.t++;plan(R);return ev}
 function revive(R,s,ev){if(!R.revive){R.B.over=2;R.hp=0;ev.push({e:'down'});return 0}R.revive=0;R.hp=Math.round(s.HP*.4);ev.push({e:'revive'});return 1}
 // 보상. 한계돌파는 선택지를 만들 때 미리 정해 저장(brk), 고른 뒤에 보여 줌
 const gain=f=>f%5==0?50:10,brk=R=>rnd()<stat(R).brk?1:0;
 const up=(was,b)=>was==null?(b?2:1):was==1?(b?3:2):was==2?(b?5:3):was==3?(b?5:4):5;
 const pool=R=>Object.keys(SK).filter(k=>!(has(R,'heavy')&&SK[k].c>4)&&(!SK[k].lock||R.open.includes(k)));
-function draw(R,a){const lv=k=>R.sk.find(x=>x.k==k)?.g||0,fam=R.sk.map(x=>SK[x.k].f).filter(Boolean),o={};a.forEach(k=>o[k]=lv(k)?T.WOWN:fam.includes(SK[k].f)?T.WFAM:1);return wpick(o)}
+function draw(R,a){const lv=k=>R.sk.find(x=>x.k==k)?.g||0,fam=R.sk.map(x=>SK[x.k].f).filter(Boolean),o={};a.forEach(k=>o[k]=lv(k)?T.WOWN:SK[k].f?fam.includes(SK[k].f)?T.WFAM:1:has(R,'free')?T.WFAM:1);return wpick(o)}
 // 첫 선택(시작 스킬 하나뿐)은 새 스킬만 고르게. 가진 스킬 한 장 보장은 셋을 가진 뒤부터
-function skills(R,min=0,only=''){const first=R.sk.length==1&&R.sk[0].g==1&&!min;const lv=k=>R.sk.find(x=>x.k==k)?.g||0,ok=pool(R).filter(k=>(!only||SK[k].s==only)&&(first?!lv(k):lv(k)<5)),out=[],put=k=>{if(k&&!out.includes(k))out.push(k)},left=s=>ok.filter(k=>SK[k].s==s&&!out.includes(k));put(R.sk.length>=T.OWN&&shuf(ok).find(lv));
+function skills(R,min=0,only=''){const first=R.sk.length==1&&R.sk[0].g==1&&!min&&!has(R,'one');const lv=k=>R.sk.find(x=>x.k==k)?.g||0,ok=pool(R).filter(k=>(!only||SK[k].s==only)&&(has(R,'one')?lv(k)&&lv(k)<5:first?!lv(k):lv(k)<5)),out=[],put=k=>{if(k&&!out.includes(k))out.push(k)},left=s=>ok.filter(k=>SK[k].s==s&&!out.includes(k));if(has(R,'one'))ok.forEach(put);else put(R.sk.length>=T.OWN&&shuf(ok).find(lv));
  for(const s of only||'pm')while(out.filter(k=>SK[k].s==s).length<(only?4:2)&&left(s).length)put(first?pick(left(s)):draw(R,left(s)));out.sort((a,b)=>'pm'.indexOf(SK[a].s)-'pm'.indexOf(SK[b].s));
- const o=out.map(k=>{const was=lv(k)||undefined;return{k,was,g:Math.max(min,up(was,0)),gb:Math.max(min,up(was,1),min==3?5:0)}});if(!R.auto&&!min&&rnd()<T.AUTO){const i=o.findIndex(c=>!c.was);if(i>=0)o[i]={k:'auto'}}return{t:'skill',o,min,brk:brk(R)}}
+ const o=out.map(k=>{const was=lv(k)||undefined;return{k,was,g:Math.max(min,up(was,0)),gb:Math.max(min,up(was,1),min==3?5:0)}});if(has(R,'one')&&!o.length)return{t:'stat',o:shuf(Object.keys(BASE)).slice(0,3).map(k=>({[k]:2})),h:'더 올릴 스킬이 없어요. 대신 능력치를 하나 고르세요',brk:brk(R)};if(!R.auto&&!min&&rnd()<T.AUTO){const i=o.findIndex(c=>!c.was);if(i>=0)o[i]={k:'auto'}}return{t:'skill',o,min,brk:brk(R)}}
 function take(R,c,b,drop){if(c.k=='auto'){R.auto=1;return}const g=b?c.gb:c.g,h=R.sk.find(x=>x.k==c.k);if(h)h.g=g;else if(drop!=null)R.sk[drop]={k:c.k,g};else R.sk.push({k:c.k,g});return g}
 function bundles(R,p=5){const o=[],seen={};const ks=Object.keys(BASE);while(o.length<3){const[x,y]=shuf(ks),k=rnd()<.5?4:3,b={[x]:k,[y]:p-k},q=x+k+y;if(!seen[q]){seen[q]=1;o.push(b)}}return{t:'stat',o,brk:brk(R)}}
 // 엘리트·보스 뒤: 능력치 묶음 셋 + 아직 없는 특성 둘
 function level(R){const q=bundles(R);q.o.push(...shuf(Object.keys(PERK).filter(k=>!has(R,k))).slice(0,2).map(p=>({p})));return q}
-function addPerk(R,p){const o=stat(R).HP;R.tr=[...(R.tr||[]),p];const n=stat(R).HP;if(n<o)R.hp=Math.max(1,Math.round(R.hp*n/o))}
+function addPerk(R,p,Q){const o=stat(R).HP;R.tr=[...(R.tr||[]),p];const n=stat(R).HP;if(n<o)R.hp=Math.max(1,Math.round(R.hp*n/o));if(p=='one')for(const l of[R.q||[],Q||[]])l.forEach((q,i)=>{if(q.t=='skill')l[i]=skills(R,q.min)})}
 const main=b=>Object.keys(b).reduce((x,y)=>b[y]>b[x]?y:x);
 function addStat(R,b){const o=stat(R).HP;for(const k in b)R.st[k]=(R.st[k]||0)+b[k];R.hp+=stat(R).HP-o}
 const rewardsOf=(R,f)=>{const q=[];if(f%5==0)q.push(level(R));if([1,3,6,8,0].includes(f%10))q.push(skills(R));return q};
@@ -214,7 +230,7 @@ Starline:{b:.05,o:[
  {s:'심심한데 내기 하나 하자. 동전 앞면이면 네가 이기는 거야. 설마 겁나는 건 아니지?',risk:.25,a:R=>`동전 던지기. 앞면이면 ${AN(R)} +3 얻기, 뒷면이면 내 HP 25% 잃기`,d:R=>{if(rnd()<.5){addStat(R,{[atS(R)]:3});return['앞면! “…쳇, 운은 좋네.” 능력치가 3 올랐어요.','ok']}R.hp-=Math.round(stat(R).HP*.25);return['뒷면! “하하, 그럴 줄 알았어.” HP를 25% 잃었어요.','bad']}},
  {s:'힘 좀 빌려줄까? 아주 잠깐만이야. 물론 네 기운을 조금 받아야겠지만.',c:.1,a:()=>`내 HP 10%를 잃고, ${T3} 피해 +${pct(T.MT.pow)}%`,d:R=>{R.next.pow=T.MT.n;return['몸에 붉은 기운이 돌아요.','ok']}}]},
 베르타:{b:.1,o:[
- {s:'어머, 여기까지 올라왔네요. 스킬 하나를 지우면, 더 좋은 걸로 새로 줄게요~',ok:R=>R.sk.length>1,a:()=>'내 스킬 하나를 지우고, 3레벨 스킬 넷 중 하나 얻기',d:R=>{R.q.push({t:'give'})}},
+ {s:'어머, 여기까지 올라왔네요. 스킬 하나를 지우면, 더 좋은 걸로 새로 줄게요~',ok:R=>R.sk.length>1&&!has(R,'one'),a:()=>'내 스킬 하나를 지우고, 3레벨 스킬 넷 중 하나 얻기',d:R=>{R.q.push({t:'give'})}},
  {s:'그 스킬, 조금만 다듬으면 훨씬 좋아질 텐데. 제가 봐 드릴까요? 조금 힘들 거예요~',ok:low,c:.15,a:()=>'내 HP 15%를 잃고, 내 스킬 하나를 골라 1레벨 올리기',d:R=>{R.q.push({t:'up'})}},
  {s:'몸이 무거워 보여요. 가볍게 만들면 훨씬 날카로워질걸요? 후후.',ok:R=>stat(R).v>1&&R.hp>20,a:R=>`내 체력 1을 잃고, ${AN(R)} +3 얻기`,d:R=>{addStat(R,{v:-1,[atS(R)]:3});R.hp=Math.max(1,R.hp);return['몸이 가벼워졌어요.','ok']}}]},
 이안:{info:1,o:[
@@ -244,4 +260,4 @@ function meetOf(R){const me=CH[who(R)].n,can_=n=>OFFER[n].o.map((x,i)=>i).filter
 // 모닥불의 행운: 한계돌파와 같은 확률(행운 1마다 1%, 최대 12%)로 셋 중 하나
 function dream(R){if(rnd()>=stat(R).brk)return null;const l=['full','stat'];if(low(R))l.push('skill');const k=pick(l);if(k=='full'){heal_(R,1);return{k}}if(k=='stat'){const x=pick(Object.keys(BASE));addStat(R,{[x]:2});return{k,x}}const x=pick(R.sk.filter(x=>x.g<3));x.g++;return{k,x:x.k,g:x.g}}
 const PRICE=n=>Math.round(1000*1.5**n);
-if(typeof module!='undefined')module.exports={T,CH,who,atS,atkOf,mul,multi,SK,FAM,brks,critOf,famN,setD,setB,LV,MOB,BOSS,STN,BASE,stat,limit,newRun,enter,battle,act,foes,can,cost,dmg,hits,hurtOf,skills,take,bundles,main,addStat,rewardsOf,gain,PERK,perk0,has,level,addPerk,OFFER,meetOf,dream,heal_,setRnd,pick,PRICE,pool};
+if(typeof module!='undefined')module.exports={lvSum,T,CH,who,atS,atkOf,mul,multi,SK,FAM,brks,critOf,famN,setD,setB,LV,MOB,BOSS,STN,BASE,stat,limit,newRun,enter,battle,act,foes,can,cost,dmg,hits,hurtOf,skills,take,bundles,main,addStat,rewardsOf,gain,PERK,perk0,has,level,addPerk,OFFER,meetOf,dream,heal_,setRnd,pick,PRICE,pool};
