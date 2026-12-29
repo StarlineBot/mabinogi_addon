@@ -363,7 +363,7 @@ class CharacterController(QObject):
             elif state != "stand":
                 self.window.hold_talk(joy)
 
-        self.window.say(line, buttons=buttons, on_show=show)
+        self.window.say(line, buttons=buttons, on_show=show, quest=True)
 
     # MinigameRequest가 묻는 것(minigame-spec 15-3절)
     @staticmethod
@@ -391,9 +391,9 @@ class CharacterController(QObject):
         self._check_stage()
         self._refresh_quest()
 
-    def _say(self, line, more: bool = False, note: str = "") -> None:
+    def _say(self, line, more: bool = False, note: str = "", quest: bool = False) -> None:
         """말풍선 + (줄에 목소리가 있고 그 팩에 파일이 있으면) 대사 목소리 — 글자가 나오기 시작할 때 함께.
-        more = 끝에 ▼(누르면 다음 줄), note = 아래 작은 회색 진행 글(퀘스트)."""
+        more = 끝에 ▼(누르면 다음 줄), note = 아래 작은 회색 진행 글, quest = 퀘스트·이벤트 말."""
         if self.window is None or not line:
             return
 
@@ -408,8 +408,8 @@ class CharacterController(QObject):
             if path is not None:
                 self.voice.play(path)
 
-        if more or note:
-            self.window.say(line, more=more, note=note, on_show=speak)
+        if quest:
+            self.window.say(line, more=more, note=note, on_show=speak, quest=True)
         else:
             self.window.say(line, on_show=speak)
         if self.affinity is not None and self.affinity.spoke(self._clock(), today()):   # 말풍선 대사 — 행동 점수(25%)
@@ -584,6 +584,8 @@ class CharacterController(QObject):
                 self._corner_quest_minute()
             elif kind == "say_text" and self.window is not None:   # 호감도 모션 말풍선(기획 12-14 — 녹음 없음)
                 self._say(Line(event[1]))
+            elif kind == "bubble_closed":   # 퀘스트 말풍선을 눌러 닫음
+                self.voice.stop()
             elif kind == "drag_start":   # 잡힘 — 하던 말 목소리 멈춤(말풍선은 창이 지움, 사용자 11-28)
                 self.voice.stop()
             elif kind == "bubble_button":
@@ -658,7 +660,7 @@ class CharacterController(QObject):
         self._save_affinity()
 
     def talk_say(self, line, more: bool, note: str) -> None:
-        self._say(line, more=more, note=note)
+        self._say(line, more=more, note=note, quest=True)
 
     def talk_wear(self, key: str) -> None:
         """완료 순서 가운데 — 옷 해금 + 바로 입기(펫 창은 그 옷으로 다시)."""
@@ -726,12 +728,14 @@ class CharacterController(QObject):
         if self.request is not None and self.request.active():
             window.set_mark(self.request.mark())
             window.brain.quest_click, window.brain.quest_talking = True, False
+            window.brain.quest_start = self.request.mark() is not None
             return
         state = self.quest_state()
         busy = self.talk.busy()
         window.set_mark(None if busy else state)
         window.brain.quest_click = busy or state is not None
         window.brain.quest_talking = busy
+        window.brain.quest_start = state not in (None, "progress")   # 회색 ?는 며칠씩 떠 있어 평소 클릭 반응 그대로
         if not self.talk.motion_wait:
             window.brain.quest_motion = None
 

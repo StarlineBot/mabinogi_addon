@@ -946,6 +946,7 @@ class Brain:
     _spans: tuple | None = None      # 빈 바닥(보이는 게임 화면을 뺀 x 구간) — None이면 바닥 전체
     quest_click: bool = False        # 누름 = 퀘스트(컨트롤러가 켜고 끔, 8절)
     quest_talking: bool = False      # 퀘스트 대화 중(남은 줄·완료 그림) — 누름은 다음 줄만, 클릭 반응 그림 없음(QA 12-04)
+    quest_start: bool = False        # 노란 ! ?가 떠 있음 — 누름은 대화 시작만, 클릭 반응 그림 없음(사용자 12-29, 끌기는 그대로)
     quest_motion: str | None = None  # 퀘스트 대화가 끝나기를 기다리는 모션(사용자 12-15) — 끝나면 ("quest_motion_done",)
     _press: tuple[float, float] | None = None
     _grab: tuple[float, float] = (0.0, 0.0)
@@ -2094,7 +2095,7 @@ class Brain:
                 self._go("land", now)
                 self._say_dropped(events)
             return events
-        if self.quest_talking:   # 퀘스트 대화 중 — 다음 줄만(클릭 반응 그림·대사·클릭 셈 없음, 사용자 12-04 '누르면 클릭 모션이 나옴')
+        if self.quest_talking or self.quest_start:   # 퀘스트 대화 중·노란 ! ? — 다음 줄(대화 시작)만(클릭 반응 그림·대사·클릭 셈 없음, 사용자 12-04 '누르면 클릭 모션이 나옴')
             return [("quest_click",)]
         events.append(("click",))
         self._land_say = False   # 비틀거리는 중 누르면 착지 말은 안 함

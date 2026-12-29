@@ -435,6 +435,7 @@ class PetWindow(QWidget):
         self._more = False            # 말풍선 끝 ▼(여러 줄 대사가 남음 — 누르면 다음 줄)
         self._note = ""               # 말풍선 아래 작은 회색 진행 글(퀘스트)
         self._buttons: tuple = ()     # 말풍선 안 버튼((키, 글자, 강조), …) — 고르는 부탁(미니게임 15-2절)
+        self._quest = False           # 지금 말풍선이 퀘스트·이벤트·미니게임 부탁 말(몸을 눌러도 말풍선 누름과 같음, 사용자 12-29)
         self._button_rects: list[tuple[str, QRectF]] = []
         self._button_over: str | None = None
         from .quest_marks import QuestMarks
@@ -693,21 +694,23 @@ class PetWindow(QWidget):
             self._warm_pool = None
         super().closeEvent(event)
 
-    def say(self, line, mood: str = "normal", more: bool = False, note: str = "", on_show=None, buttons=()) -> bool:
+    def say(self, line, mood: str = "normal", more: bool = False, note: str = "", on_show=None, buttons=(),
+            quest: bool = False) -> bool:
         """말풍선 — 글자가 한 자씩 나오고(TYPE_SECONDS), 서 있으면 그동안 말하기 그림(분위기별).
         line은 글(str) 또는 character.lines.Line. more = 끝에 ▼(다음 줄이 남음), note = 아래 작은 회색 진행 글.
         서서 하는 대기 동작·호감도 모션 중이면 동작이 끝나 서기로 돌아올 때까지 미룸(사용자 12-10 — 여러 개면 온 순서대로,
         반복 긴 모션은 이번 바퀴에서 마무리). on_show = 말풍선이 실제로 뜰 때 부를 것(대사 목소리). 바로 떴으면 True.
-        buttons = 글 아래 버튼 — 누르면 ("bubble_button", 키) 사건."""
+        buttons = 글 아래 버튼 — 누르면 ("bubble_button", 키) 사건. quest = 퀘스트·이벤트·미니게임 부탁 말."""
         if not line or (self.asking() and not buttons):
             return False   # 고르는 부탁이 떠 있으면 혼잣말·쓰다듬기 대사로 덮지 않음
         now = self._clock()
         if self.brain.talk_waits():
-            self._waiting.append((line, mood, more, note, on_show, tuple(buttons)))
+            self._waiting.append((line, mood, more, note, on_show, tuple(buttons), quest))
             self.brain.hurry(now)
             return False
         text, mood = (line, mood) if isinstance(line, str) else (line.text, line.mood)
         self._more, self._note, self._buttons, self._button_rects = bool(more), note or "", tuple(buttons), []
+        self._quest = quest
         self._bubble = (text, now, now + len(text) * brain_mod.TYPE_SECONDS + (MORE_SECONDS if more or buttons else BUBBLE_SECONDS))
         self.brain.bubble_until(self._bubble[2])   # 말풍선이 사라지는 시각(타이핑 + 떠 있는 시간)
         self.brain.talk(now, len(text), mood)
@@ -723,12 +726,27 @@ class PetWindow(QWidget):
     def _say_waiting(self) -> None:
         """기다리던 말풍선 — 동작이 끝나 서기로 돌아왔고 떠 있는 말풍선이 없으면 다음 것(온 순서)."""
         if self._waiting and not self._bubble and not self.brain.talk_waits():
-            line, mood, more, note, on_show, buttons = self._waiting.pop(0)
-            self.say(line, mood, more, note, on_show, buttons)
+            self.say(*self._waiting.pop(0))
 
     def asking(self) -> bool:
         """버튼 말풍선이 떠 있거나 동작이 끝나길 기다리는 중."""
         return bool(self._bubble and self._buttons) or any(w[5] for w in self._waiting)
+
+    def quest_up(self) -> bool:
+        """퀘스트·이벤트·미니게임 부탁 말풍선이 떠 있거나 동작이 끝나길 기다리는 중."""
+        return bool(self._bubble and self._quest) or any(w[6] for w in self._waiting)
+
+    def _press_quest(self) -> None:
+        """퀘스트 말풍선(또는 그동안의 몸) 누름 — 남은 줄이 있으면 다음 줄(기다리는 모션이 있으면 컨트롤러가 무시), 마지막 줄이면
+        닫음, 버튼 말풍선이면 고를 때까지 그대로(사용자 12-29)."""
+        if self.brain.quest_talking:
+            self.events.emit([("quest_click", "bubble")])
+        elif self._bubble and self._quest and not self._buttons:
+            self._bubble = None
+            self._more, self._note = False, ""
+            self.brain.bubble_until(self._clock())
+            self.update()
+            self.events.emit([("bubble_closed",)])
 
     def drop_buttons(self) -> None:
         """버튼 말풍선만 거둠(골랐거나 부탁이 없어짐) — 다른 말은 그대로."""
@@ -1418,12 +1436,13 @@ class PetWindow(QWidget):
                 and self.marks.kind is not None and not self._bubble):
             self.events.emit([("quest_click",)])   # 머리 위 ! ?를 눌러도 캐릭터를 누른 것과 같이(퀘스트)
             return
-        if (event.button() == Qt.MouseButton.LeftButton and self.brain.quest_talking
-                and ((self._bubble and (self._bubble_rect.contains(event.position()) or self._on_figure(event.position())))
+        if (event.button() == Qt.MouseButton.LeftButton and (self.brain.quest_talking or self.quest_up())
+                and (((self._bubble or self.quest_up())
+                      and (self._bubble_rect.contains(event.position()) or self._on_figure(event.position())))
                      or (self.brain.quest_motion is not None and self._on_figure(event.position())))):
-            # 퀘스트 대화 중 말풍선·캐릭터 누름 → 다음 줄(클릭 모션·찔러 보기·끌기 없음, 12-04·사용자 12-15). 보여 주는 모션을
-            # 기다리는 동안은 컨트롤러가 아무 일 없이 받음
-            self.events.emit([("quest_click", "bubble")])
+            # 퀘스트 대화 중 말풍선·캐릭터 누름 → 다음 줄·닫기(클릭 모션·찔러 보기·끌기 없음, 12-04·사용자 12-15·12-29). 보여 주는
+            # 모션을 기다리는 동안은 컨트롤러가 아무 일 없이 받음
+            self._press_quest()
             return
         if event.button() == Qt.MouseButton.LeftButton and not self._on_figure(event.position()) \
                 and self._on_egg(event.position()):

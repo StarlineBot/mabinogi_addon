@@ -164,7 +164,7 @@ class _Window:
         self.said, self.more, self.notes, self.marks = [], [], [], []
         self.brain = br.Brain(br.Floor(0, 1000, 700))
 
-    def say(self, line, mood="normal", more=False, note="", on_show=None):
+    def say(self, line, mood="normal", more=False, note="", on_show=None, quest=False):
         self.said.append(line.text if not isinstance(line, str) else line)
         self.more.append(more)
         self.notes.append(note)
@@ -346,7 +346,10 @@ def test_brain_quest_talking_press_only_advances_without_click_motion_but_drag_s
     b.state, b.quest_click, b.quest_talking = "stand", True, True
     b.press(0, 500, 600)
     assert b.release(0.1) == [("quest_click",)] and b.state == "stand"   # 클릭 반응 그림(surprise) 없음
-    b.quest_talking = False                                              # ! ? 만 떠 있을 땐 예전처럼 그림 반응
+    b.quest_talking, b.quest_start = False, True                         # 노란 ! ?만 떠 있어도 대화 시작만(사용자 12-29)
+    b.press(1, 500, 600)
+    assert b.release(1.05) == [("quest_click",)] and b.state == "stand"
+    b.quest_start = False                                                # 회색 ?만 떠 있을 땐 예전처럼 그림 반응
     b.press(1, 500, 600)
     assert b.release(1.1) == [("quest_click",)] and b.state == "surprise"
     b.state, b.quest_click, b.quest_talking = "stand", True, True
