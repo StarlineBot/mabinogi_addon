@@ -877,8 +877,9 @@ class BuffTab(QWidget):
 
     def _apply_tracked(self, tracked: bool) -> None:
         """추적을 끈 동안 지속시간·사라짐 경고·알림·파티원 빠짐 알림·쿨다운 알림은 흐리게(값은 그대로 보존 — 다시 켜면 그대로)."""
-        for widget in (self.show_duration, self.warn_gone_check, self._alert_box, self.party_alert.item_box):
+        for widget in (self.show_duration, self.warn_gone_check, self._alert_box):
             widget.setEnabled(tracked)
+        self.party_alert.set_tracked(tracked)  # 버프 트래커를 꺼도 흐려짐
         if self._cooldown is not None:
             self._cooldown.set_tracked(tracked, 'buff')
 

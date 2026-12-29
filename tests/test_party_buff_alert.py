@@ -1155,3 +1155,83 @@ def test_inquiry_buff_card_attaches_party_drop(tmp_path):
     assert "party_drop_20261221_100000_000000_2번_march_drop.png" in names
     item = next(x for x in s.attachments if x.name == "buff_gone_log.txt")
     assert item.path.read_text(encoding="utf-8") == "10:00 INFO a: [파티 빠짐] 2번 행진곡\n"
+
+
+# ---- 버프 트래커를 끄면 함께 멈춤(사용자 12-29) ----
+
+def by_header(w, app, on):
+    w.buff_tab.use_switch.setChecked(on)
+
+
+def by_home(w, app, on):
+    w._home_switch("buff", on)
+
+
+def by_edit(w, app, on):
+    from test_screen_edit import put, start
+    edit = start(w, app)
+    put(edit, "buff", on)
+    edit.finish()
+
+
+@pytest.mark.autofind_default
+@pytest.mark.parametrize("switch", (by_header, by_home, by_edit))
+def test_turning_buffs_off_stops_party_alert_too(window, monkeypatch, switch):
+    from mabinogi_addon import setup_state
+    area, rows = party_area()
+    w, app, a, feed, calls = alert(window, monkeypatch, frames=[area], found=True)
+    setup_state.save_enabled("buff", True)
+    plays, scans = [], []
+    monkeypatch.setattr(a, "_play", lambda **k: plays.append(k))
+    a._screen_fn = lambda fx, fy: scans.append(1) or (None, 0, 0)
+    select(w, MARCH)
+    step(a, 8)
+    feed[0] = erase(area, rows, 2, MARCH)
+    step(a, STEADY_N)
+    assert shown(a) == {2: "행진곡 빠짐!"} and len(plays) == 1 and a.wants_boss_presence()
+    assert a.item_box.isEnabled() and not a.off_note.isVisibleTo(a.item_box) and a.status_label.isVisibleTo(w.buff_tab)
+
+    switch(w, app, False)
+    assert not setup_state.enabled("buff") and shown(a) == {} and not a.wants_boss_presence()   # 다음 틱을 기다리지 않음
+    assert not a.item_box.isEnabled() and a.off_note.isVisibleTo(a.item_box) and a.on_check.isChecked()
+    assert a.off_note.text() == "버프 트래커를 켜면 알려요" and not a.status_label.isVisibleTo(w.buff_tab)
+    select(w, OVERTURE)   # 다른 버프를 골라도 흐린 채
+    assert not a.item_box.isEnabled()
+    select(w, MARCH)
+    calls.clear(), scans.clear()
+    feed[0] = area
+    step(a, 20)
+    feed[0] = erase(area, rows, 3, MARCH)   # 꺼 둔 사이 빠짐
+    step(a, 20)
+    assert calls == [] and scans == [] and shown(a) == {} and len(plays) == 1
+
+    switch(w, app, True)
+    assert a.item_box.isEnabled() and not a.off_note.isVisibleTo(a.item_box) and a.on_check.isChecked()
+    a._region, a._found_rows = FOUND, 5   # 자리를 다시 찾음
+    step(a, 20)
+    assert calls and shown(a) == {} and len(plays) == 1   # 꺼 둔 사이 빠진 것은 울리지 않음
+    feed[0] = erase(area, rows, 2, MARCH)
+    step(a, STEADY_N)
+    assert shown(a) == {2: "행진곡 빠짐!"} and len(plays) == 2
+
+
+@pytest.mark.autofind_default
+def test_sound_only_and_untracked_with_the_buff_switch(window, monkeypatch):
+    """창 없이 소리로만 알림 = 켜진 상태라 그대로 울림. '이 버프 추적'을 끈 버프는 트래커를 다시 켜도 흐린 채."""
+    from mabinogi_addon import setup_state
+    area, rows = party_area()
+    w, app, a, feed, calls = alert(window, monkeypatch, frames=[area], found=True)
+    setup_state.save_enabled("buff", True)
+    plays = []
+    monkeypatch.setattr(a, "_play", lambda **k: plays.append(k))
+    w.buff_tab.sound_only.setChecked(True)
+    step(a, 8)
+    feed[0] = erase(area, rows, 2, MARCH)
+    step(a, STEADY_N)
+    assert shown(a) == {2: "행진곡 빠짐!"} and len(plays) == 1
+    select(w, MARCH)
+    w.buff_tab.display_check.setChecked(False)
+    assert not a.item_box.isEnabled() and not a.off_note.isVisibleTo(a.item_box)
+    setup_state.save_enabled("buff", False)
+    setup_state.save_enabled("buff", True)
+    assert not a.item_box.isEnabled() and not a.off_note.isVisibleTo(a.item_box)

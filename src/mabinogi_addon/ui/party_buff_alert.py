@@ -5,6 +5,7 @@
 화면(사용자 12-18 — 공용 줄 0개): 버프 탭 '영역 지정' 상태 줄 아래 파티 목록 상태 한 줄(status_label),
 경고 위치는 버프 탭 '위치 잠금' 하나로(풀면 견본), 버프 설정 맨 아래 '파티원 빠짐 알림' 상자(알림·소리 + 안내).
 파티 목록은 앱이 늘 게임 창 왼쪽 위에서 스스로 찾는다 — 영역 지정·저장 없음.
+버프 트래커를 끄면 함께 멈춘다(사용자 12-29 — 화면 편집 명세 3부). '창 없이 소리로만 알림'은 켜진 상태라 그대로 울린다.
 켠 버프가 없으면 상태 줄·캡처·찾기·보스 존재 확인이 모두 없다. 진단 PNG(다른 사람 캐릭터 이름이 찍힘)만 제작자 전용.
 """
 
@@ -41,6 +42,7 @@ _diag_log = logging.getLogger("mabinogi_addon.party_drop")
 GUIDE = ("└ 파티 목록에서 있던 버프가 사라지면 그 줄에 빨간 테두리와 '행진곡 빠짐!'을 띄워요(다시 받을 때까지).\n"
          "   전장의 서곡과 비바체를 둘 다 켜면 하나만 있어도 받은 것으로 봐요. 보스 체력바가 보일 때만 알려요.\n"
          "   파티창이 양쪽으로 나뉘는 던전에서는 알리지 않아요.")
+OFF_NOTE = "버프 트래커를 켜면 알려요"  # 흐려진 까닭 — '이 버프 추적'은 바로 위에 있어 없어도 되지만 이 스위치는 화면 맨 위라서
 
 
 def read_section() -> dict:
@@ -81,6 +83,8 @@ class PartyBuffAlert(QObject):
         self._icons: dict = {}
         self._last_access = None
         self._status = None
+        self._tracking = True  # 고른 버프의 '이 버프 추적'
+        self._last_used = None
         self.watch = PartyWatch()
         self.drop_png_dir = None  # 테스트: 진단 PNG 폴더(없으면 logs/party-drop)
         self._scores = deque(maxlen=DROP_HISTORY)  # 직전 판독의 줄마다 버프별 판독(점수·남은 픽셀)
@@ -107,6 +111,9 @@ class PartyBuffAlert(QObject):
         self.item_box = QGroupBox("파티원 빠짐 알림")
         box = QVBoxLayout(self.item_box)
         box.setSpacing(6)
+        self.off_note = hint_label(OFF_NOTE)
+        self.off_note.hide()
+        box.addWidget(self.off_note)
         self.on_check = checkbox("파티원에게서 이 버프가 빠지면 알림")
         self.on_check.toggled.connect(self._on_toggled)
         box.addWidget(self.on_check)
@@ -117,6 +124,7 @@ class PartyBuffAlert(QObject):
 
         self.refresh_items()
         self._show_status()
+        tab.use_switch.toggled.connect(self._apply_used)  # 홈·화면 편집에서 바꿔도 이 스위치가 따라 움직임
         self._timer = QTimer(self)
         self._timer.setInterval(TICK_MS)
         self._timer.timeout.connect(self._tick)
@@ -197,7 +205,7 @@ class PartyBuffAlert(QObject):
 
     def _show_status(self):
         """파티 목록 상태 한 줄: N명 보는 중 / 안 보임 / 보스 체력바 기다림. 켠 칸이 있을 때만."""
-        visible = bool(self._last_access) and bool(self.watch.slots)
+        visible = bool(self._last_access) and bool(self.watch.slots) and self._used()
         rows = self.watch.rows
         if not visible:
             status = None
@@ -269,6 +277,31 @@ class PartyBuffAlert(QObject):
                 self._marks.set_marks(None, [])
             self._show_status()
         return allowed
+
+    # ---- 버프 트래커 스위치 ----
+    def _used(self):
+        """버프 트래커가 켜져 있나 — 홈·제목 옆·화면 편집과 같은 값 하나."""
+        from .. import autofind_regions
+        return autofind_regions.use_on("buff")
+
+    def _apply_used(self, _on=None):
+        """꺼지면 표시·소리·판독·찾기를 바로 멈추고 기억도 비운다(다시 켜자마자 울리지 않게). 체크 값은 그대로."""
+        used = self._used()
+        if used != self._last_used:
+            self._last_used = used
+            self.off_note.setVisible(not used)
+            self._apply_box_enabled()
+            if not used:
+                self._stop()
+            self._show_status()
+        return used
+
+    def set_tracked(self, tracked):
+        self._tracking = bool(tracked)
+        self._apply_box_enabled()
+
+    def _apply_box_enabled(self):
+        self.item_box.setEnabled(self._tracking and self._used())
 
     # ---- 경고·소리 ----
     def _on_sound_toggled(self, on):
@@ -483,11 +516,13 @@ class PartyBuffAlert(QObject):
 
     def wants_boss_presence(self):
         """보스 존재 판정이 필요한가 — 영역·켠 칸이 있을 때(main_window가 보스 탭에 알림)."""
-        return bool(self.watch.slots) and self._region is not None and self._allowed()
+        return bool(self.watch.slots) and self._region is not None and self._allowed() and self._used()
 
     def _tick_once(self):
         if not self._apply_access():
             self._stop()
+            return
+        if not self._apply_used():
             return
         paused = getattr(self._tab.window(), "_paused", False)
         if not self.watch.slots or paused:
