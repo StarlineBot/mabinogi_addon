@@ -8,14 +8,14 @@ const STN={a:'힘',i:'지능',g:'민첩',v:'체력',l:'행운'},BASE={a:1,i:1,g:
 const MAG=['lance','ice','spark','arrow'],PHY=['slash','clash','weak','smash'];
 const CH={
 lena:{n:'레나',b:{a:1,i:4,g:2,v:2,l:1},st:MAG,tn:'강한 마법',t:()=>`마법 스킬 피해 +${pct(T.TR.lena)}%`},
-star:{n:'Starline',b:{a:1,i:4,g:1,v:3,l:1},st:MAG,tn:'한꺼번에',t:()=>`[범위] 스킬 피해 +${pct(T.TR.star)}%, 물리든 마법이든`},
+star:{n:'Starline',b:{a:2,i:2,g:1,v:3,l:2},st:['push','thunder'],tn:'한꺼번에',t:()=>`[범위] 스킬 피해 +${pct(T.TR.star)}%, 물리든 마법이든`},
 aria:{n:'아리아',off:1,b:{a:1,i:3,g:2,v:2,l:2},st:MAG,tn:'보호막',t:()=>`때리면 HP의 ${pct(T.TR.aria)}%만큼 보호막(쌓이지 않고 새로 참)`},
 darae:{n:'다래',off:1,b:{a:1,i:3,g:2,v:3,l:1},st:MAG,tn:'졸음',t:()=>`적이 모두 잠든 채 시작(한 차례). 때리면 깨지만 그 공격은 ${T.TR.darae}배. 보스는 졸기만 해서 두 차례 동안 공격이 3분의 1`},
 ian:{n:'이안',b:{a:4,i:1,g:2,v:2,l:1},st:PHY,tn:'간파',t:()=>`적의 다음 행동이 늘 보임. 강한 공격을 막으면 다음 공격 +${pct(T.TR.ian)}% (남들은 +50%)`},
-ciel:{n:'시엘',b:{a:4,i:1,g:2,v:2,l:1},st:PHY,tn:'연속',t:()=>`같은 적을 이어서 칠 때마다 피해 +${pct(T.TR.ciel)}% (세 번까지). 다른 적을 치거나 [범위] 스킬을 쓰면 처음부터`},
+ciel:{n:'시엘',b:{a:3,i:1,g:3,v:2,l:1},st:PHY,tn:'연속',t:()=>`같은 적을 이어서 칠 때마다 피해 +${pct(T.TR.ciel)}% (세 번까지). 다른 적을 치거나 [범위] 스킬을 쓰면 처음부터`},
 berta:{n:'베르타',off:1,b:{a:4,i:1,g:1,v:3,l:1},st:['slash','clash','lance','weak'],tn:'번갈아',t:()=>`물리 다음에 마법, 마법 다음에 물리 스킬을 쓰면 피해 +${pct(T.TR.berta)}% (층의 첫 스킬도)`},
 bjorn:{n:'비요른',b:{a:3,i:1,g:1,v:4,l:1},st:PHY,tn:'분노',t:()=>`맞을 때마다 분노 1(최대 4). 분노 하나마다 피해 +${pct(T.TR.bjorn)}%, 받는 피해 -${pct(T.TR.bjornD)}%. 층마다 새로`}};
-const who=R=>CH[R.c]?R.c:'lena',atS=R=>{const s=stat(R);return s.a>s.i?'a':'i'};
+const who=R=>CH[R.c]?R.c:'lena',atS=R=>{const s=stat(R),n=t=>(R.sk||[]).reduce((x,y)=>x+(SK[y.k].s==t?y.g:0),0);return s.a>s.i||s.a==s.i&&n('p')>n('m')?'a':'i'};
 // 단계: 1·2·3레벨, 4 = 금 간 3레벨, 5 = ★
 const LV=['','1레벨','2레벨','3레벨','3레벨(금)','★'],LM=[0,1,1.2,1.4,1.48,1.6];
 // 갈래: 같은 갈래끼리 모으면 이득이 나는 규칙 하나씩
@@ -86,7 +86,7 @@ smash:{n:'강타',s:'p',c:3,m:2.6,t:'one'},
 curb:{n:'제압',s:'p',c:2,m:1.5,t:'one',so:1.7,d:'강한 공격이 보이는 적이면 {o}배로 치고 그 공격을 절반으로'},
 melee:{n:'난격',s:'p',c:2,m:.6,t:'one',rn:[2,5],d:'한 번에 2~5번'},
 shield:{n:'방패 치기',s:'p',f:'blow',c:2,m:1.4,t:'one',wk:.5,bw:1,d:'다음 공격을 절반으로, 약화'},
-push:{n:'밀어붙이기',s:'p',f:'blow',c:3,m:1.5,t:'two',bw:1,d:'약화'},
+push:{n:'밀어붙이기',s:'p',f:'blow',c:3,m:1.8,t:'two',bw:1,d:'약화'},
 crash:{n:'충돌',s:'p',f:'blow',c:2,m:1.3,t:'all',fall:.7,tn:'맨 앞 적',d:'밀려나며 뒤의 적들도 차례로 다침(뒤로 갈수록 30%씩 약하게)'},
 shock:{n:'압도',s:'p',c:3,m:1.1,t:'all',wk:.7,d:'다음 공격을 30% 약하게'},
 rumble:{n:'땅울리기',s:'p',f:'blow',c:2,m:.6,t:'all',bw:1,d:'모두 약화'},
