@@ -1,0 +1,23 @@
+const { chromium } = require('playwright'), E = require('./engine.js');
+(async () => {
+  const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 380, height: 1400 } });
+  p.on('pageerror', e => console.log('오류', e.message));
+  await p.goto('file://' + process.cwd() + '/index.html#fast');
+  const play = async (sk, seq, kind, f) => {
+    const R = E.newRun({ c: 'star' }); R.f = f; R.rooms[f] = kind; R.sk = sk.map(k => ({ k, g: 1 })); R.st = { v: 40 }; R.hp = E.stat(R).HP;
+    R.ph = 'room';
+    await p.evaluate(r => localStorage.setItem('tower-text-2r', JSON.stringify(r)), R); await p.reload(); await p.waitForTimeout(400);
+    await (await p.$('.ask button:has-text("이어서")')).click(); await p.waitForTimeout(700);
+    console.log('=====', sk.join()); console.log((await p.innerText('.ask')).split('\n').filter(x => /기력 \d/.test(x)).join('\n'));
+    for (const t of seq) {
+      const x = await p.$(`.ask button:has-text("${t}"):enabled`); if (!x) { console.log('못 누름', t); continue; }
+      await x.click(); await p.waitForTimeout(700);
+      if ((await p.innerText('#log')).split('\n').slice(-12).some(l => l.includes('누구에게'))) { await (await p.$('.ask button')).click(); await p.waitForTimeout(700); }
+    }
+    console.log((await p.innerText('#log')).split('\n').filter(l => /블랙홀|중력|장난|쉬어요|혜성|에게 \d/.test(l) && !/레벨\]/.test(l)).slice(-26).join('\n'));
+  };
+  await play(['wave', 'hole', 'grav', 'comet', 'press'], ['중력장', '블랙홀', '공격', '혜성', '중력 붕괴'], 'boss', 20);
+  await play(['wave', 'prank', 'nova'], ['별의 장난', '초신성'], 'boss', 20);
+  console.log('넘침', await p.evaluate(() => document.documentElement.scrollWidth - innerWidth));
+  await b.close();
+})();
