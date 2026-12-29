@@ -7353,5 +7353,5 @@
 - 12-29 사용자 '미니게임을 얼마나 플레이 했는지도 저장하면 좋겠는데' → 명세 15-4절에 제안(게임마다 판 수·끝까지·시간·부탁, 탭 한 줄, 제작자는 동기화된 설정으로 봇 !현황). 보이는 곳과 0.78.3에 넣을지 물음, DEV에 안 보냄.
 - 12-29 DEV 미니게임을 얼마나 했는지 저장(명세 15-4절, 0.78.3): 설정 `character.minigamePlays.<게임>` = start·done·seconds·asked(`minigame/plays.py`), 한 판을 끝내거나 창을 닫을 때만 씀. 연습·제작자 시험은 안 셈, 이어서 풀기는 같은 한 판. 미니게임 탭에 `12판 했어요 · 모두 48분`.
   기준 화면: 미니게임 탭 `이어서 풀기` 옆 안내 글 / 같게 할 것: `hint_label` 글자·줄 간격·`play.changed`로 새로 고침 / 다르게 할 것과 이유: 저장이 설정(다른 PC와 !현황에서 보여야 해서).
-  → `tests/test_minigame_plays.py`(새). 렌더 `docs/assets/minigame-plays-20261229/`. 사용자 화면 확인 대기.
+  → `tests/test_minigame_plays.py`(새). 렌더 `docs/assets/minigame-plays-20261229/`을 사용자에게 보여 줌 — 올릴지 다시 묻자 '왜 자꾸 물어보는거야'(12-29), 올리라는 뜻으로 받아 반영. 639cff4b3: 배포 검사 0.78.3 3986 passed·9 skipped. QA(session_01QCaG6uqY7nLBoMh5YcDzD4)에 넘김. Windows 실행은 안 함.
 - 12-29 사용자 '둘 다 보이게 하고 0.78.3에 넣어서 개발에 보내줘' → 미니게임 플레이 기록(명세 15-4절) 확정. 기획이 DEV(session_01SbFuD9LBQUw7gFTz2Mmv9g, 앱 저장·탭 한 줄)와 봇 DEV(session_01R3AWN43b3yw3h5TNfWuuAs, 서버 저장·!현황 요약)에 보냄, QA(session_01QCaG6uqY7nLBoMh5YcDzD4)에 0.78.3 변경이 하나 더 온다고 알림.
