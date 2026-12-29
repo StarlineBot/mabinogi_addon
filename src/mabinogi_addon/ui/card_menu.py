@@ -5,7 +5,7 @@
 - 옷장: 예전 착장 서랍(character_tab.OutfitDrawer).
 - 부탁 말풍선(BubblePanel): 함께하는 캐릭터가 아니거나 펫이 꺼져 있을 때 퀘스트 대사를 카드 옆에서(누르면 다음 줄).
 - 추억(MemoryPanel): 완료 그림 → 25 모션 → 75 모션 칸(112×140). 그림 칸 누르면 그림 3초 + 그 뒤 대사, 모션 칸은 함께하는 캐릭터만.
-- 스티커(StickerPanel, 퍼즐이 보이는 사람만 — 지금은 제작자): 여섯 장, 받기 전에는 잠긴 모양 + 칸 수, 받은 뒤에는 PNG로 저장(minigame-spec 16-1절).
+- 스티커(StickerPanel): 여섯 장, 받기 전에는 잠긴 모양 + 칸 수, 받은 뒤에는 PNG로 저장(minigame-spec 16-1절).
 - 시험(TestPanel, 제작자): 그 캐릭터 구간 전부 × 상태 맞추기(열리기 직전·이벤트 ! 직전 한 칸 줄 포함), 완료 그림 바로 보기, 시험 전으로 되돌리기, 호감도 숫자·구간 버튼, 모션 바로 보기.
 """
 from __future__ import annotations
@@ -24,7 +24,7 @@ from .palette import color
 _log = logging.getLogger(__name__)
 
 MENU = (("ask", "부탁"), ("memory", "추억"), ("wardrobe", "옷장"), ("sticker", "스티커"), ("test", "시험"))
-CREATOR_MENU = ("sticker", "test")   # 스티커는 퍼즐(미니게임 탭)과 같은 사람에게만 — 퍼즐을 공개할 때 여기서 같이 뺌
+CREATOR_MENU = ("test",)
 MENU_H = 28
 MENU_GAP = 4
 MENU_ROW = 4              # 한 줄에 네 개까지 — 액자 띠에 가리지 않게, 넘치면 윗줄

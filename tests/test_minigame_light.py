@@ -290,12 +290,10 @@ def test_starline_boasts_only_about_puzzles():
     assert say_for("레나", "pop") is SAYS["레나"]
 
 
-def test_only_the_creator_gets_it(make_window):  # noqa: F811
+def test_everyone_gets_it(make_window):  # noqa: F811
     window = make_window()
-    assert window.minigame is None and window.minigame_tab is None
-    window._refresh_minigame_access(True)
     assert set(LIGHT) <= set(window.minigame_tab.pages)
     window.minigame.open("catch")
-    panel_window = window.minigame.light.window
-    window._refresh_minigame_access(False)
-    assert window.minigame is None and not panel_window.isVisible()
+    window._refresh_character_access()   # 로그인이 바뀌어도 하던 판은 그대로
+    assert window.minigame.light.rules is not None and window.minigame.light.window.isVisible()
+    window.minigame.close()

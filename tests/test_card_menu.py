@@ -49,7 +49,7 @@ def test_hover_shows_menu_after_300ms_drawer_only_from_wardrobe_one_panel_and_le
     assert not dare.menu_visible()                       # 0.3초 전엔 없음
     tab._hover_timer.timeout.emit()
     assert dare.menu_visible() and tab.open_panel() is None and not tab.drawer.isVisible()
-    assert [b.text() for b in dare.menu if b.isVisible()] == ["부탁", "추억", "옷장"]   # 비제작자는 시험 없음
+    assert [b.text() for b in dare.menu if b.isVisible()] == ["부탁", "추억", "옷장", "스티커"]   # 비제작자는 시험 없음
     assert dare.menu_button("test") is None
     soon = next(c for c in tab.cards if c.character.coming_soon) if any(c.character.coming_soon for c in tab.cards) else None
     if soon is not None:

@@ -278,25 +278,14 @@ def labels(w):
     return [w._tabs.tabText(i) for i in range(w._tabs.count())]
 
 
-def test_tab_only_for_creator_and_rejudged_on_login(make_window, monkeypatch):  # noqa: F811
-    from mabinogi_addon import feature_access
-    creator = [False]
-    monkeypatch.setattr(feature_access, "is_creator", lambda: creator[0])
+def test_tab_for_everyone(make_window):  # noqa: F811
     w = make_window()
-    assert "미니게임" not in labels(w) and w.minigame is None and "min-width: 96px" in w._tabs.styleSheet()
-    creator[0] = True
-    w._refresh_character_access()
     names = labels(w)
     assert names[names.index("동행"):] == ["동행", "미니게임", "설정"] and "min-width: 86px" in w._tabs.styleSheet()
     assert [w.minigame_tab.tabText(i) for i in range(3)] == ["숫자 채우기", "울타리 잇기", "동행 자리 찾기"]
-    creator[0] = False
-    w._refresh_character_access()
-    assert "미니게임" not in labels(w) and w.minigame is None and "min-width: 96px" in w._tabs.styleSheet()
 
 
-def test_eight_tabs_fit_default_window(make_window, monkeypatch):  # noqa: F811
-    from mabinogi_addon import feature_access
-    monkeypatch.setattr(feature_access, "is_creator", lambda: True)
+def test_eight_tabs_fit_default_window(make_window):  # noqa: F811
     w = make_window()
     assert w._tabs.count() == 8 and w._tabs.tabBar().sizeHint().width() <= 790
 

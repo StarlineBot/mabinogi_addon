@@ -183,7 +183,7 @@ class CharacterCard(QWidget):
         return self.character.has_pet and not self.soon
 
     def set_menu(self, creator: bool) -> None:
-        """메뉴 버튼 만들기 — 부탁·추억·옷장(제작자는 스티커·시험 더). 준비 중·그림 없는 카드는 없음."""
+        """메뉴 버튼 만들기 — 부탁·추억·옷장·스티커(제작자는 시험 더). 준비 중·그림 없는 카드는 없음."""
         from .card_menu import make_menu
         for b in self.menu:
             b.deleteLater()
@@ -780,6 +780,7 @@ class CharacterTab(QWidget):
     alert_voice_changed = Signal()   # '캐릭터 목소리로 알림' 켬·끔 — 실행 중 알림 재생기만 갱신(캐릭터·펫은 그대로, 12-20)
     pet_toggled = Signal(bool)
     affinity_edited = Signal()
+    ask_toggled = Signal(bool)     # '미니게임 부탁' 켬·끔
     outfit_changed = Signal(str)   # 캐릭터 key — 그 캐릭터 옷을 갈아입음
     motion_requested = Signal(str)   # 제작자: 호감도 모션 key — 펫이 바로 한 번(Windows 확인용, 기획 11-26)
 
@@ -806,6 +807,12 @@ class CharacterTab(QWidget):
         voice_row.addStretch(1)
         v.addLayout(voice_row)
         v.addWidget(hint_label("캐릭터가 말할 때 녹음된 대사는 목소리로도 들려줘요. 버프 알림 목소리와는 따로예요."))
+        ask_row = QHBoxLayout()
+        self.ask_switch = switch("미니게임 부탁")   # 하루 한 번 저절로 뜨는 부탁(minigame-spec 15-3절)
+        self.ask_switch.setChecked(config.load_minigame_ask())
+        self.ask_switch.toggled.connect(self._on_ask)
+        ask_row.addWidget(self.ask_switch)
+        ask_row.addStretch(1)
         # 캐릭터 목소리로 알림(사용자 12-20 — '기본 목소리로' 버튼 자리, docs/alert-voice-split-spec.md): 끄면 고른 캐릭터·펫은
         # 그대로 두고 알림만 기본 녹음. 캐릭터를 안 골랐으면(팩 "") 흐리게.
         alert_row = QHBoxLayout()
@@ -816,6 +823,8 @@ class CharacterTab(QWidget):
         alert_row.addStretch(1)
         v.addLayout(alert_row)
         v.addWidget(hint_label("끄면 캐릭터는 그대로 두고 알림만 기본 목소리로 들려줘요."))
+        v.addLayout(ask_row)
+        v.addWidget(hint_label("캐릭터가 가끔 미니게임을 같이 하자고 불러요. 꺼도 미니게임 탭에서는 할 수 있어요."))
         v.addSpacing(10)   # 첫 줄 테두리 장식이 위로 넘치는 자리
         grid = QGridLayout()
         grid.setContentsMargins(8, 0, 0, 0)   # 왼쪽 줄 장식(리본·꽃)이 탭 밖으로 안 잘리게
@@ -878,6 +887,10 @@ class CharacterTab(QWidget):
         self.set_creator(False)
         self.refresh()
 
+    def _on_ask(self, on: bool) -> None:
+        config.save_character(minigameAsk=bool(on))
+        self.ask_toggled.emit(bool(on))
+
     def set_creator(self, on: bool) -> None:
         """♥ 바는 모두에게(11-26 게이지 배포), 카드 메뉴 '시험'(호감도 숫자·구간 버튼·모션 바로 보기 포함)은 제작자만(8-2절)."""
         self._creator = bool(on)
@@ -886,8 +899,6 @@ class CharacterTab(QWidget):
             card.set_menu(self._creator)
         if not self._creator and self.test_panel.isVisible():
             self.close_test()
-        if not self._creator and self.sticker_panel.isVisible():
-            self.close_panels()
 
     def motion_keys(self, character: roster.Character) -> list[tuple[str, str, str]]:
         """제작자 '모션 보기'(기획 12-09 8-2절) — 그 캐릭터·입은 옷에 그림이 다 있는 동작 전부 (묶음, 키, 글)."""

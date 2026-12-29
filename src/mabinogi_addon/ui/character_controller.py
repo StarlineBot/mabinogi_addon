@@ -74,7 +74,7 @@ def greeting(last_seen: str, now: datetime.datetime) -> str | None:
 
 class CharacterController(QObject):
     affinity_changed = Signal()
-    request = None   # 미니게임 부탁(ui/minigame_request, 제작자 시험) — 떠 있으면 머리 위 표시·누름은 그쪽이 먼저
+    request = None   # 미니게임 부탁(ui/minigame_request) — 떠 있으면 머리 위 표시·누름은 그쪽이 먼저
 
     def __init__(self, watcher=None, parent: QObject | None = None, clock=time.monotonic) -> None:
         super().__init__(parent)
@@ -365,6 +365,32 @@ class CharacterController(QObject):
 
         self.window.say(line, buttons=buttons, on_show=show)
 
+    # MinigameRequest가 묻는 것(minigame-spec 15-3절)
+    @staticmethod
+    def today() -> str:
+        return today()
+
+    def game_front(self) -> bool:
+        return self._watcher is not None and self._watcher.is_game_active()
+
+    def game_minutes_today(self) -> int:
+        a = self.affinity
+        return a.game_minutes if a is not None and a.day == today() else 0
+
+    def request_reward(self, key: str, amount: int) -> bool:
+        """부탁을 끝까지 도와준 그 동행의 호감도를 올려 바로 저장. 구간이 오른 말·모션은 고마워가 끝난 뒤(request_stage) — 할 게 있으면 True."""
+        mine = self.character is not None and self.character.key == key and self.affinity is not None
+        affinity = self.affinity if mine else Affinity.load(config.load_affinity(key), Rules.from_dict(config.load_affinity_rules()), key=key)
+        if not affinity.reward(amount):
+            return False
+        config.save_character(affinity=(key, affinity.to_dict()))
+        self.affinity_changed.emit()
+        return mine and self._current_stage() != self._stage
+
+    def request_stage(self) -> None:
+        self._check_stage()
+        self._refresh_quest()
+
     def _say(self, line, more: bool = False, note: str = "") -> None:
         """말풍선 + (줄에 목소리가 있고 그 팩에 파일이 있으면) 대사 목소리 — 글자가 나오기 시작할 때 함께.
         more = 끝에 ▼(누르면 다음 줄), note = 아래 작은 회색 진행 글(퀘스트)."""
@@ -478,6 +504,8 @@ class CharacterController(QObject):
             return
         present, hp = self._boss_life()
         now, brain = self._clock(), self.window.brain
+        if self.request is not None:
+            self.request.tick(present, now)
         killed = self._boss_kill.step(present, hp, now)
         if present:
             brain.celebrate(None, now)   # 기다리는 사이 보스가 다시 나타남

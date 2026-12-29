@@ -118,7 +118,7 @@ def _scrolled(widget: QWidget) -> QScrollArea:
     return area
 
 
-TAB_WIDTH, TAB_WIDTH_NARROW = 96, 86   # 1단 탭 최소 폭 — 8개(미니게임이 있을 때, 제작자)면 좁혀 기본 창 790px에 화살표 없이 다 보이게
+TAB_WIDTH = 86   # 1단 탭 최소 폭 — 8개가 기본 창 790px에 화살표 없이 다 보이게
 
 
 def _tab_qss(dark: bool, width: int = TAB_WIDTH) -> str:
@@ -519,7 +519,7 @@ class MainWindow(QMainWindow):
         self.blackbox_tools = BlackboxController(self)
         self.settings_tab.login_changed.connect(self.blackbox_tools.refresh_access)
         self.settings_tab.login_changed.connect(self._refresh_character_access)
-        self.minigame_tab = self.minigame = self.minigame_request = None   # 제작자만(_refresh_minigame_access)
+        self._build_minigame()
         self._refresh_character_access()
         self._apply_tab_styles()  # 테마에 맞는 탭 색 적용(테마 변경 시 재적용)
 
@@ -1538,9 +1538,6 @@ class MainWindow(QMainWindow):
     _STATUS_STOP = property(lambda self: color("danger"))  # 정지중 빨간 ●
     _STATUS_MUTED = property(lambda self: color("muted"))
 
-    def _tab_width(self) -> int:
-        return TAB_WIDTH if self.minigame_tab is None else TAB_WIDTH_NARROW
-
     def _apply_tab_styles(self) -> None:
         """현재 테마(다크/라이트)에 맞춰 상·하위 탭 색을 적용. 테마 변경 시 재호출."""
         from .theme import is_dark
@@ -1554,9 +1551,8 @@ class MainWindow(QMainWindow):
         _set_qss(self.boss_tab.pattern_tabs, _tertiary_qss(dark))  # 3단: 2단 색을 물려받지 않게
         _set_qss(self._calculator_tabs, _tertiary_qss(dark))
         _set_qss(self.optimization_tools.panel.tabs, sub)
-        _set_qss(self._tabs, "" if custom else _tab_qss(dark, self._tab_width()))
-        if self.minigame_tab is not None:
-            _set_qss(self.minigame_tab, sub)
+        _set_qss(self._tabs, "" if custom else _tab_qss(dark))
+        _set_qss(self.minigame_tab, sub)
         self._apply_frame_colors()
         # 파티 현황판은 매칭 행 배경색이 셀에 박혀 있어, 테마가 바뀌면 다시 그려야
         # 새 테마 색으로 갱신된다(안 그러면 호버 전까지 옛 색으로 보임).
@@ -1573,7 +1569,7 @@ class MainWindow(QMainWindow):
         central.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         # 개인화: 틀 색 + 1단 탭을 한 스타일로. 앱 팔레트가 바뀌어도 스타일 아래 위젯은 다시 꾸며야 새 색을 받아서,
         # 화면 전체 다시 꾸미기는 여기 한 번으로 모은다.
-        _set_qss(central, f"#appCentral {{ background:{custom['frame']}; }}" + _custom_tab_qss(custom, self._tab_width())
+        _set_qss(central, f"#appCentral {{ background:{custom['frame']}; }}" + _custom_tab_qss(custom)
                  + _custom_subtab_qss(custom["tone"] == "dark") if custom else "")
         text = custom["frame_text"] if custom else None
         border = f"{text}66" if text else "rgba(128,128,128,0.45)"
@@ -2322,36 +2318,26 @@ class MainWindow(QMainWindow):
         tabs = self._tabs
         if tabs.indexOf(self._character_scroll) < 0:
             tabs.insertTab(tabs.indexOf(self._settings_scroll), self._character_scroll, "동행")
+            tabs.insertTab(tabs.indexOf(self._settings_scroll), self.minigame_tab, "미니게임")
         self.settings_tab.set_voice_visible(False)
         self.character_tab.set_creator(creator)
         self.character_tools.set_enabled(True)
-        self._refresh_minigame_access(creator)
+        self.minigame_tab.set_creator(creator)
+        if not creator:
+            self.minigame_request.end_trial()
 
-    def _refresh_minigame_access(self, creator: bool) -> None:
-        """미니게임 탭(제작자 전용, docs/minigame-spec.md) — 동행과 설정 사이. 제작자가 아니면 탭도 창도 만들지 않는다."""
-        if creator == (self.minigame_tab is not None):
-            return
-        if creator:
-            from .minigame_play import MinigamePlay
-            from .minigame_request import MinigameRequest
-            from .minigame_tab import TITLE, MinigameTab
-            self.minigame = MinigamePlay(
-                front=lambda: (self._watcher.is_game_active(), self._watcher.is_self_active()),
-                game_area=lambda: self._game_window()[1],
-                home_area=lambda: self.screen().availableGeometry(), parent=self)
-            self.minigame_request = MinigameRequest(self.minigame, self.character_tools, self)
-            self.minigame_tab = MinigameTab(self.minigame, self.minigame_request)
-            self._tabs.insertTab(self._tabs.indexOf(self._settings_scroll), self.minigame_tab, TITLE)
-        else:
-            tab, play, request = self.minigame_tab, self.minigame, self.minigame_request
-            self.minigame_tab = self.minigame = self.minigame_request = None
-            request.shutdown()   # 띄워 둔 !·부탁 말풍선부터 거둠
-            request.deleteLater()
-            self._tabs.removeTab(self._tabs.indexOf(tab))
-            play.shutdown()
-            tab.deleteLater()
-            play.deleteLater()
-        self._apply_tab_styles()
+    def _build_minigame(self) -> None:
+        """미니게임 탭과 동행의 부탁(docs/minigame-spec.md) — 모두에게(15-3절). 탭은 동행과 설정 사이(_refresh_character_access)."""
+        from .minigame_play import MinigamePlay
+        from .minigame_request import MinigameRequest
+        from .minigame_tab import MinigameTab
+        self.minigame = MinigamePlay(
+            front=lambda: (self._watcher.is_game_active(), self._watcher.is_self_active()),
+            game_area=lambda: self._game_window()[1],
+            home_area=lambda: self.screen().availableGeometry(), parent=self)
+        self.minigame_request = MinigameRequest(self.minigame, self.character_tools, self)
+        self.character_tab.ask_toggled.connect(self.minigame_request.set_on)
+        self.minigame_tab = MinigameTab(self.minigame, self.minigame_request)
 
     def _tail_anchor(self):
         """최적화·블랙박스 탭을 끼울 자리(그 앞에) — 캐릭터 탭(없으면 설정)."""
@@ -3581,8 +3567,8 @@ class MainWindow(QMainWindow):
             self.boss_tab.shutdown(),
             self.debuff_tab.cooldown.shutdown(),
             self._shutdown_overlay_host(),
-            self.minigame_request.shutdown() if self.minigame_request is not None else None,
-            self.minigame.shutdown() if self.minigame is not None else None,
+            self.minigame_request.shutdown(),
+            self.minigame.shutdown(),
             self.buff_tab.party_alert.shutdown(),
             self.stat_bars_tab.shutdown(),
             self.dorcha_tab.shutdown(),

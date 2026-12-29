@@ -426,6 +426,15 @@ class Affinity:
         self._open_free()
         return room
 
+    def reward(self, amount: int) -> int:
+        """미니게임 부탁을 끝까지 도와줌(minigame-spec 15-3절) — 하루 상한과 별도(오늘 오른 양에 안 셈), 멈추는 값은 그대로."""
+        room = min(amount, self.ceiling() - self.value)
+        if not GROWTH or room <= 0:
+            return 0
+        self.value += room
+        self._open_free()
+        return room
+
     def _lower(self, amount: int) -> None:
         self.value = max(self.value - amount, min(self.value, self.floor()))
 

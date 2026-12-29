@@ -1,4 +1,4 @@
-"""미니게임 탭(제작자 전용, docs/minigame-spec.md 4절) — 2단 탭마다 게임 하나: 판 견본·난이도·이어서 풀기·규칙.
+"""미니게임 탭(docs/minigame-spec.md 4절) — 2단 탭마다 게임 하나: 판 견본·난이도·이어서 풀기·규칙.
 
 여기서는 고르기만 하고, 실제로 푸는 곳은 게임 위 창(`minigame_play.MinigamePlay.open`)이다.
 """
@@ -85,10 +85,15 @@ class GamePage(QWidget):
 
 
 def ask_row(right: QVBoxLayout, request, key: str) -> tuple:
-    """'동행의 부탁' 줄 — 실제처럼 띄워 보기(15-2절). 부탁을 안 쓰는 화면이면 (None, None)."""
+    """'동행의 부탁' 줄 — 실제처럼 띄워 보기(15-2절, 제작자만 보임 — `MinigameTab.set_creator`). 부탁을 안 쓰는 화면이면 (None, None)."""
     if request is None:
         return None, None
-    right.addSpacing(8)
+    box = QWidget()
+    box.hide()
+    right.addWidget(box)
+    right = QVBoxLayout(box)
+    right.setContentsMargins(0, 8, 0, 0)
+    right.setSpacing(8)
     right.addWidget(section_label("동행의 부탁"))
     ask, note = QPushButton("동행 부탁으로 해 보기"), hint_label("")
     ask.clicked.connect(lambda _=False: request.start(key))
@@ -164,6 +169,12 @@ class MinigameTab(QTabWidget):
         play.changed.connect(self.refresh)
         if request is not None:
             request.changed.connect(self.refresh)
+
+    def set_creator(self, on: bool) -> None:
+        """시험 버튼(동행 부탁으로 해 보기)은 제작자만."""
+        for page in self.pages.values():
+            if page.ask is not None:
+                page.ask.parentWidget().setVisible(bool(on))
 
     def refresh(self) -> None:
         for page in self.pages.values():

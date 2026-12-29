@@ -2432,6 +2432,17 @@ def load_voice_lines(path: Path = LOCAL_CONFIG_PATH) -> bool:
     return _character(path).get("voiceLines") is not False
 
 
+def load_minigame_ask(path: Path = LOCAL_CONFIG_PATH) -> bool:
+    """'미니게임 부탁'(기본 켬) — 동행이 하루 한 번 저절로 부탁하는지."""
+    return _character(path).get("minigameAsk") is not False
+
+
+def load_minigame_ask_day(path: Path = LOCAL_CONFIG_PATH) -> dict:
+    """그날 부탁 상태(minigame/daily.Day) — 없으면 {}."""
+    raw = _character(path).get("minigameAskDay")
+    return raw if isinstance(raw, dict) else {}
+
+
 def load_outfit(key: str, path: Path = LOCAL_CONFIG_PATH) -> str:
     """그 캐릭터가 입은 옷 key(착장 — 기획 11-25). 없으면 ""(기본 옷)."""
     raw = _character(path).get("outfit")

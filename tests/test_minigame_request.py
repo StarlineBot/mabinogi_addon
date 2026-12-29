@@ -275,15 +275,25 @@ def test_buttons_stay_on_screen_in_corner(trial):
             assert area.left() <= w.x() + r.left() and w.x() + r.right() <= area.right() + 1
 
 
-def test_only_creator_gets_it(make_window, monkeypatch):  # noqa: F811
+def test_only_creator_sees_the_trial_button(make_window, monkeypatch):  # noqa: F811
     from mabinogi_addon import feature_access
     creator = [False]
     monkeypatch.setattr(feature_access, "is_creator", lambda: creator[0])
     w = make_window()
-    assert w.minigame_request is None and w.character_tools.request is None
+
+    def shown():
+        return {page.ask.isVisibleTo(page) for page in w.minigame_tab.pages.values()}
+
+    assert shown() == {False} and w.character_tools.request is w.minigame_request
     creator[0] = True
     w._refresh_character_access()
-    assert w.character_tools.request is w.minigame_request is not None
+    assert shown() == {True}
+    w.minigame.store.set_known("num")
+    w.minigame.open("num", 0)
+    request, view = w.minigame_request, w.minigame.view
+    request.state, request.trial = "mark", True
     creator[0] = False
     w._refresh_character_access()
-    assert w.minigame_request is None and w.character_tools.request is None
+    assert shown() == {False} and w.minigame_request is request and w.minigame.view == view   # 풀던 창은 그대로
+    assert request.state == ""                                                               # 떠 있던 시험 !는 거둠
+    w.minigame.close()

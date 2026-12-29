@@ -397,6 +397,10 @@ class MinigamePlay(QObject):
         self.panel.auto.blockSignals(False)
         self.window.open()
 
+    def busy(self) -> bool:
+        """게임 창이 열려 있는지(숨어 있어도)."""
+        return bool(self.view) or self.light.rules is not None
+
     def close(self) -> None:
         self.light.close()
         if not self.view:

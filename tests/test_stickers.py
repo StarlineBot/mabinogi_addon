@@ -152,9 +152,11 @@ def _open(cfg, name="다래", creator=True, **stick):  # noqa: F811
     return tab, card
 
 
-def test_only_creator_sees_the_button_and_menu_fits_the_frame(app, cfg):  # noqa: F811
+def test_everyone_sees_the_button_and_menu_fits_the_frame(app, cfg):  # noqa: F811
     tab, card = _open(cfg, creator=False)
-    assert card.menu_button("sticker") is None
+    assert [b.text() for b in card.menu] == ["부탁", "추억", "옷장", "스티커"]
+    card.menu_button("sticker").click()
+    assert tab.open_panel() == "sticker"
     tab.close()
     tab, card = _open(cfg)
     rows = {}
@@ -166,8 +168,8 @@ def test_only_creator_sees_the_button_and_menu_fits_the_frame(app, cfg):  # noqa
     assert not any(a.geometry().intersects(b.geometry()) for a in card.menu for b in card.menu if a is not b)
     card.menu_button("sticker").click()
     assert tab.open_panel() == "sticker"
-    tab.set_creator(False)                                 # 로그아웃하면 칸도 닫힘
-    assert tab.open_panel() is None
+    tab.set_creator(False)                                 # 로그아웃해도 스티커 칸은 그대로
+    assert tab.open_panel() == "sticker" and card.menu_button("test") is None
     tab.close()
 
 

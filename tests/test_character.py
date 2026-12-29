@@ -530,7 +530,7 @@ def test_character_tab_cards_choose_voice_and_toggle_pet(app, cfg, monkeypatch):
 def test_tab_min_width_is_96_for_seven_tabs():
     from mabinogi_addon.ui import main_window
 
-    assert "min-width: 96px" in main_window._tab_qss(True) and "104px" not in main_window._tab_qss(False)
+    assert "min-width: 86px" in main_window._tab_qss(True) and "104px" not in main_window._tab_qss(False)
 
 
 def test_creator_sets_affinity_directly_with_number_and_stage_buttons(app, cfg, monkeypatch):
@@ -2186,7 +2186,7 @@ def test_drawer_opens_after_300ms_hover_and_follows_floating_card(app, cfg):
     tab._hover_card(lena)
     tab._hover_timer.timeout.emit()                    # 0.3초 머묾 → 메뉴 버튼 줄(서랍은 옷장을 눌러야 — 8-2절)
     assert lena.menu_visible() and not tab.drawer.isVisible()
-    assert [b.text() for b in lena.menu if b.isVisible()] == ["부탁", "추억", "옷장"]
+    assert [b.text() for b in lena.menu if b.isVisible()] == ["부탁", "추억", "옷장", "스티커"]
     lena.menu_button("wardrobe").click()
     assert tab.drawer.isVisible() and tab.drawer.card is lena and lena.bright()   # 서랍 열린 카드는 밝게
     assert lena.menu_button("wardrobe").active
