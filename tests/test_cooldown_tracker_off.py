@@ -158,7 +158,7 @@ def test_screen_edit_switch_follows_the_trackers(window, monkeypatch):
     assert slot.edit_enabled()
     rig.use(buff=False, debuff=False)
     assert not slot.edit_enabled() and not slot.active()
-    assert slot.edit_blocked() == "버프나 디버프 트래커를 켜면 보여요"   # 눌러도 안 켜지는 까닭
+    assert slot.edit_blocked() == "버프나 디버프를 켜면 보여요"   # 눌러도 안 켜지는 까닭
     rig.use(debuff=True)
     assert slot.edit_enabled() and slot.edit_blocked() == ""
     slot.set_used(False)   # 디버프만 켜진 채 껐다 켜기 → 버프 쪽 값도 같이 돌아옴
@@ -176,10 +176,12 @@ def edit_state(rig, ed):
     row = ed.panel.rows["cooldown"]
     on, sample = row.switch.isChecked(), rig.c._list.isVisible()
     assert on == bool(rig.c.board.ids) == sample == ("cooldown" in ed.checked)
+    for r in ed.panel.rows.values():   # 글이 잘리지 않음
+        assert not r.when.isVisibleTo(ed.panel) or r.when.width() >= r.when.sizeHint().width()
     return on, row.when.text() if row.when.isVisibleTo(ed.panel) else ""
 
 
-BOSS, BLOCKED = "보스가 나오면 보여요", "버프나 디버프 트래커를 켜면 보여요"
+BOSS, BLOCKED = "보스가 나오면 보여요", "버프나 디버프를 켜면 보여요"
 
 
 @pytest.mark.autofind_default
@@ -188,13 +190,13 @@ def test_edit_row_follows_when_trackers_are_switched_in_edit(window, monkeypatch
     from test_screen_edit import put, start
     rig = Rig(window, monkeypatch)
     ed = start(rig.w, rig.app)
-    order = list(ed.panel.rows)
+    order, width = list(ed.panel.rows), ed.panel.width()
     assert edit_state(rig, ed) == (True, BOSS)
     put(ed, "debuff", False)
     assert edit_state(rig, ed) == (True, BOSS) and rig.c.board.ids == [GUARDIAN]
     put(ed, "buff", False)
     assert edit_state(rig, ed) == (False, BLOCKED)
-    assert list(ed.panel.rows) == order   # 줄은 제자리
+    assert list(ed.panel.rows) == order and ed.panel.width() == width   # 줄·패널 폭은 그대로
     put(ed, "debuff", True)
     assert edit_state(rig, ed) == (True, BOSS) and rig.c.board.ids == [COLLAPSE]
     put(ed, "cooldown", False)   # 정말 끈 것은 보통 꺼진 줄(이름만)

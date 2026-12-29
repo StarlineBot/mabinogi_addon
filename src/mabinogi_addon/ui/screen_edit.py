@@ -286,6 +286,11 @@ class EditPanel(QFrame):
         self.refit()
 
     def refit(self) -> None:
+        for row in self.rows.values():   # 안내 줄이 막 생기거나 사라진 줄의 크기부터 다시 재야 글이 잘리지 않음
+            row.layout().invalidate()
+            row.layout().activate()
+            row.updateGeometry()
+        self.layout().invalidate()
         self.layout().activate()
         self.adjustSize()
         screen = self.screen()

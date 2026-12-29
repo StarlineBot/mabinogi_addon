@@ -280,7 +280,7 @@ class DebuffCooldown(QObject):
         """화면 편집 줄 — 켤 트래커가 없으면 스위치를 눌러도 안 켜지는 까닭."""
         if any(self._tracker_on(kind) for kind in ('buff', 'debuff')):
             return ''
-        return '버프나 디버프 트래커를 켜면 보여요'
+        return '버프나 디버프를 켜면 보여요'
 
     def refresh_items(self):
         """디버프(·버프) 목록 순서·이름에 맞춰 켜진 트래커에서 추적 중이고 켠 항목을 다시 모은다."""
