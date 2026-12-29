@@ -1,5 +1,5 @@
 // 탑 오르기 새 규칙(명세 17-12, 12-28). 화면과 떼어 둠: 함수마다 무슨 일이 있었는지 목록(ev)을 돌려줌
-const T={maxF:30,CAP:5,HIT:2,N:.6,S:2.4,GUARD:.15,TR:{lena:.3,star:.7,aria:.03,darae:1.4,zz:1,zzB:2,ian:.6,ciel:.4,berta:.3,bjorn:.1,bjornD:.05},VUL:.3,CNT:.5,AUTO:.07,OWN:3,WOWN:1.5,WFAM:4,SLOT:5,BLEED:.2,SHOCK:.3,BRK:1.5,COLD:.3,FRZ:2,BURN:.3,WEAK:.5,BUN:3,BLD:{cap:.5,n:3,bl:.03,x:2},SET:{blood:.25,fire:.1,bolt:.2,ice:.1,cut:.7,blow:.5,stab:.5},STAB:.3,PK:{free:1,freeB:.2,turn:1,turnB:.2,one:.05,heavy:1,glass:1.2,stone:.45,bare:.7,fang:.12,rush:.9,slow:.7,gamble:2,few:.8,mix:.35,edge:1,fist:3,skin:.25},MT:{pow:.4,rage:.25,shl:.15,n:3},FCD:.5,CMAX:.8,EV:.03,EVX:.3,DE:0,REST:0,CAMP:.5,G2:[.45,.65],G3:[.32,.46],BH:1.5,BA:1};
+const T={maxF:30,BMAIN:4,BV:5,CAP:5,HIT:2,N:.6,S:2.4,GUARD:.15,TR:{lena:.3,star:.7,aria:.03,darae:1.4,zz:1,zzB:2,ian:.6,ciel:.4,berta:.3,bjorn:.1,bjornD:.05},VUL:.3,CNT:.5,AUTO:.07,OWN:3,WOWN:1.5,WFAM:4,SLOT:5,BLEED:.2,SHOCK:.3,BRK:1.5,COLD:.3,FRZ:2,BURN:.3,WEAK:.5,BUN:3,BLD:{cap:.5,n:3,bl:.03,x:2},SET:{blood:.25,fire:.1,bolt:.2,ice:.1,cut:.7,blow:.5,stab:.5},STAB:.3,PK:{free:1,freeB:.2,turn:1,turnB:.2,one:.05,heavy:1,glass:1.2,stone:.45,bare:.7,fang:.12,rush:.9,slow:.7,gamble:2,few:.8,mix:.35,edge:1,fist:3,skin:.25},MT:{pow:.4,rage:.25,shl:.15,n:3},FCD:.5,CMAX:.8,EV:.03,EVX:.3,DE:0,REST:0,CAMP:.5,G2:[.45,.65],G3:[.32,.46],BH:1.5,BA:1};
 let rnd=Math.random; const setRnd=f=>rnd=f;
 const pick=a=>a[Math.floor(rnd()*a.length)],shuf=a=>{a=a.slice();for(let i=a.length;i>1;){const j=Math.floor(rnd()*i--);[a[i],a[j]]=[a[j],a[i]]}return a};
 const wpick=o=>{let r=rnd()*Object.values(o).reduce((a,b)=>a+b);for(const k in o)if((r-=o[k])<0)return k};
@@ -7,14 +7,14 @@ const STN={a:'힘',i:'지능',g:'민첩',v:'체력',l:'행운'},BASE={a:1,i:1,g:
 // 캐릭터(off = 전용 스킬이 준비될 때까지 고르는 화면에서 숨김): 시작 능력치(총합 10)·특성 한 줄·시작 스킬 후보. 특성 규칙은 명세 17-5에서 옮김
 const MAG=['lance','ice','spark','arrow'],PHY=['slash','clash','weak','smash'];
 const CH={
-lena:{n:'레나',b:{a:1,i:4,g:2,v:2,l:1},st:MAG,tn:'강한 마법',t:()=>`마법 스킬 피해 +${pct(T.TR.lena)}%`},
-star:{n:'Starline',b:{a:2,i:2,g:1,v:3,l:2},st:['push','thunder'],tn:'한꺼번에',t:()=>`[범위] 스킬 피해 +${pct(T.TR.star)}%, 물리든 마법이든`},
-aria:{n:'아리아',off:1,b:{a:1,i:3,g:2,v:2,l:2},st:MAG,tn:'보호막',t:()=>`때리면 HP의 ${pct(T.TR.aria)}%만큼 보호막(쌓이지 않고 새로 참)`},
-darae:{n:'다래',off:1,b:{a:1,i:3,g:2,v:3,l:1},st:MAG,tn:'졸음',t:()=>`적이 모두 잠든 채 시작(한 차례). 때리면 깨지만 그 공격은 ${T.TR.darae}배. 보스는 졸기만 해서 두 차례 동안 공격이 3분의 1`},
-ian:{n:'이안',b:{a:4,i:1,g:2,v:2,l:1},st:PHY,tn:'간파',t:()=>`적의 다음 행동이 늘 보임. 강한 공격을 막으면 다음 공격 +${pct(T.TR.ian)}% (남들은 +50%)`},
-ciel:{n:'시엘',b:{a:3,i:1,g:3,v:2,l:1},st:PHY,tn:'연속',t:()=>`같은 적을 이어서 칠 때마다 피해 +${pct(T.TR.ciel)}% (세 번까지). 다른 적을 치거나 [범위] 스킬을 쓰면 처음부터`},
-berta:{n:'베르타',off:1,b:{a:4,i:1,g:1,v:3,l:1},st:['slash','clash','lance','weak'],tn:'번갈아',t:()=>`물리 다음에 마법, 마법 다음에 물리 스킬을 쓰면 피해 +${pct(T.TR.berta)}% (층의 첫 스킬도)`},
-bjorn:{n:'비요른',b:{a:3,i:1,g:1,v:4,l:1},st:PHY,tn:'분노',t:()=>`맞을 때마다 분노 1(최대 4). 분노 하나마다 피해 +${pct(T.TR.bjorn)}%, 받는 피해 -${pct(T.TR.bjornD)}%. 층마다 새로`}};
+lena:{n:'레나',b:{a:1,i:5,g:2,v:3,l:1},st:MAG,tn:'강한 마법',t:()=>`마법 스킬 피해 +${pct(T.TR.lena)}%`},
+star:{n:'Starline',b:{a:3,i:3,g:1,v:3,l:2},st:['push','thunder'],tn:'한꺼번에',t:()=>`[범위] 스킬 피해 +${pct(T.TR.star)}%, 물리든 마법이든`},
+aria:{n:'아리아',off:1,b:{a:1,i:4,g:2,v:3,l:2},st:MAG,tn:'보호막',t:()=>`때리면 HP의 ${pct(T.TR.aria)}%만큼 보호막(쌓이지 않고 새로 참)`},
+darae:{n:'다래',off:1,b:{a:1,i:4,g:2,v:4,l:1},st:MAG,tn:'졸음',t:()=>`적이 모두 잠든 채 시작(한 차례). 때리면 깨지만 그 공격은 ${T.TR.darae}배. 보스는 졸기만 해서 두 차례 동안 공격이 3분의 1`},
+ian:{n:'이안',b:{a:5,i:1,g:2,v:3,l:1},st:PHY,tn:'간파',t:()=>`적의 다음 행동이 늘 보임. 강한 공격을 막으면 다음 공격 +${pct(T.TR.ian)}% (남들은 +50%)`},
+ciel:{n:'시엘',b:{a:4,i:1,g:3,v:3,l:1},st:PHY,tn:'연속',t:()=>`같은 적을 이어서 칠 때마다 피해 +${pct(T.TR.ciel)}% (세 번까지). 다른 적을 치거나 [범위] 스킬을 쓰면 처음부터`},
+berta:{n:'베르타',off:1,b:{a:5,i:1,g:1,v:4,l:1},st:['slash','clash','lance','weak'],tn:'번갈아',t:()=>`물리 다음에 마법, 마법 다음에 물리 스킬을 쓰면 피해 +${pct(T.TR.berta)}% (층의 첫 스킬도)`},
+bjorn:{n:'비요른',b:{a:4,i:1,g:1,v:5,l:1},st:PHY,tn:'분노',t:()=>`맞을 때마다 분노 1(최대 4). 분노 하나마다 피해 +${pct(T.TR.bjorn)}%, 받는 피해 -${pct(T.TR.bjornD)}%. 층마다 새로`}};
 const who=R=>CH[R.c]?R.c:'lena',atS=R=>{const s=stat(R),n=t=>(R.sk||[]).reduce((x,y)=>x+(SK[y.k].s==t?y.g:0),0);return s.a>s.i||s.a==s.i&&n('p')>n('m')?'a':'i'};
 // 단계: 1·2·3레벨, 4 = 금 간 3레벨, 5 = ★
 const LV=['','1레벨','2레벨','3레벨','3레벨(금)','★'],LM=[0,1,1.2,1.4,1.48,1.6];
@@ -113,7 +113,7 @@ const BOSS={pumpkin:'먹보 호박',king:'대왕 버섯',bear:'눈덩이 곰'},B
 const MULT={n:T.N,b:T.S,r:0,c:0,eat:0,call:0,p:.35,B:3};
 const cap=(x,m)=>Math.min(x,m);
 function stat(R){const s={};for(const k in BASE)s[k]=CH[who(R)].b[k]+(R.com[k]||0)+(R.st[k]||0);
- return{...s,sum:s.a+s.i+s.g+s.v+s.l,HP:Math.round((100+20*s.v)*(has(R,'glass')?.75:1)),P:12+3*s.a,M:12+3*s.i,dg:cap(T.EV*s.g,T.EVX),cr:cap(.03*s.l,.3)+(has(R,'gamble')?.4:0),lucky:cap(.02*s.l,.2),brk:cap(.04+.01*s.l,.12)}}
+ return{...s,sum:s.a+s.i+s.g+s.v+s.l,HP:Math.round((110+15*s.v)*(has(R,'glass')?.75:1)),P:12+3*s.a,M:12+3*s.i,dg:cap(T.EV*s.g,T.EVX),cr:cap(.03*s.l,.3)+(has(R,'gamble')?.4:0),lucky:cap(.02*s.l,.2),brk:cap(.04+.01*s.l,.12)}}
 const limit=f=>{const b=10+10*Math.floor((f-1)/10),p=(f-1)%10+1;return p<5?b:p<10?b+5:b+10}; // 층마다 능력치 총합 한도
 function newRun(meta={}){const c=CH[meta.c]?meta.c:'lena',R={v:3,c,f:0,st:{},com:{...meta.com},open:[...(meta.open||[])],sk:[{k:meta.start||CH[c].st[0],g:1}],auto:0,boss:[],rooms:{},revive:0,next:{},pts:0,ph:'room',q:[]};R.hp=stat(R).HP;roll(R,1);return R}
 function roll(R,a){for(let f=a;f<a+10;f++){const w={fight:62,camp:16,meet:22},b=R.rooms[f-1];if(b=='camp'||b=='meet')delete w[b];R.rooms[f]=f==1?'fight':f%10==5?'mid':f%10==0?'boss':wpick(w)}
@@ -227,7 +227,7 @@ function skills(R,min=0,only=''){const first=R.sk.length==1&&R.sk[0].g==1&&!min&
  for(const s of only||'pm')while(out.filter(k=>SK[k].s==s).length<(only?4:2)&&left(s).length)put(first?pick(left(s)):draw(R,left(s)));out.sort((a,b)=>'pm'.indexOf(SK[a].s)-'pm'.indexOf(SK[b].s));
  const o=out.map(k=>{const was=lv(k)||undefined;return{k,was,g:Math.max(min,up(was,0)),gb:Math.max(min,up(was,1),min==3?5:0)}});if(has(R,'one')&&!o.length)return{t:'stat',o:shuf(Object.keys(BASE)).slice(0,3).map(k=>({[k]:2})),h:'더 올릴 스킬이 없어요. 대신 능력치를 하나 고르세요',brk:brk(R)};if(!R.auto&&!min&&rnd()<T.AUTO){const i=o.findIndex(c=>!c.was);if(i>=0)o[i]={k:'auto'}}return{t:'skill',o,min,brk:brk(R)}}
 function take(R,c,b,drop){if(c.k=='auto'){R.auto=1;return}const g=b?c.gb:c.g,h=R.sk.find(x=>x.k==c.k);if(h)h.g=g;else if(drop!=null)R.sk[drop]={k:c.k,g};else R.sk.push({k:c.k,g});return g}
-function bundles(R,p=5){const o=[],seen={};const ks=Object.keys(BASE);while(o.length<3){const[x,y]=shuf(ks),k=rnd()<.5?4:3,b={[x]:k,[y]:p-k},q=x+k+y;if(!seen[q]){seen[q]=1;o.push(b)}}return{t:'stat',o,brk:brk(R)}}
+function bundles(R,p=5){const o=[],seen={};const ks=Object.keys(BASE);while(o.length<3){const[x,y]=shuf(ks),n=x==atS(R)?T.BMAIN:x=='v'?T.BV:p,k=rnd()<.5?n-1:n-2,b={[x]:k,[y]:n-k},q=x+k+y;if(!seen[q]){seen[q]=1;o.push(b)}}return{t:'stat',o,brk:brk(R)}}
 // 엘리트·보스 뒤: 능력치 묶음 셋 + 아직 없는 특성 둘
 function level(R){const q=bundles(R);q.o.push(...shuf(Object.keys(PERK).filter(k=>!has(R,k))).slice(0,2).map(p=>({p})));return q}
 function addPerk(R,p,Q){const o=stat(R).HP;R.tr=[...(R.tr||[]),p];const n=stat(R).HP;if(n<o)R.hp=Math.max(1,Math.round(R.hp*n/o));if(p=='one')for(const l of[R.q||[],Q||[]])l.forEach((q,i)=>{if(q.t=='skill')l[i]=skills(R,q.min)})}
