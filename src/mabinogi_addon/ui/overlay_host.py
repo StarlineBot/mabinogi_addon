@@ -127,6 +127,7 @@ class Slot:
     set_used: Callable[[bool], Any] | None = None  # 편집 목록 스위치가 바꾸는 값(홈·기능 화면과 같은 경로, 명세 3부)
     set_ok: Callable[[], bool] | None = None       # 그 값을 지금 바꿀 수 있나(자동 찾기 비상 꺼짐이면 사용 값이 없음)
     edit_hint: str | Callable[[], str] = ""        # 편집 목록 이름 아래 한 줄 — 언제 보이나
+    edit_blocked: Callable[[], str] | None = None  # 지금은 편집 스위치로 켤 수 없는 까닭(없으면 "")
     edit_sample: Callable[[], bool] | None = None  # 켜져 있어도 띄울 창이 없는 상태(소리로만 알림)면 False
     in_edit: bool = True                           # False: 화면 편집 목록에 줄이 없는 창(옮기지 않는 안내 카드)
     listed: Callable[[], bool] | None = None       # 만들어 둔 것이 있나(메모 자리·스킬) — 없으면 줄도 없음
@@ -433,6 +434,7 @@ class OverlayHost:
                                   lambda on, group=group: self.set_edit_unlocked(group, on),
                                   allowed=allowed, reset=reset if resettable else None, set_used=first.set_used if first.set_ok is None or _safe(first.set_ok) else None,
                                   hint=lambda first=first: _hint(first),
+                                  blocked=lambda first=first: (_safe(first.edit_blocked, "") or "") if first.edit_blocked else "",
                                   sample=lambda first=first: first.edit_sample is None or bool(_safe(first.edit_sample))))
         return targets
 

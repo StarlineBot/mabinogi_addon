@@ -276,10 +276,10 @@ class DebuffCooldown(QObject):
         if self._apply_used():
             self._tick()  # 줄·경고를 바로 지움
 
-    def _edit_hint(self):
+    def _edit_blocked(self):
         """화면 편집 줄 — 켤 트래커가 없으면 스위치를 눌러도 안 켜지는 까닭."""
         if any(self._tracker_on(kind) for kind in ('buff', 'debuff')):
-            return ''  # 보통 줄(screen_edit_targets.HINTS)
+            return ''
         return '버프나 디버프 트래커를 켜면 보여요'
 
     def refresh_items(self):
@@ -385,7 +385,7 @@ class DebuffCooldown(QObject):
         # 잠금은 디버프 탭 '위치 잠금'을 따름(사용자 12-18), 쓰는 창만(12-21): 목록 창 켬 → 목록만, 끔 → 가운데 경고만
         common = dict(lock=LockFollows(lambda: self._tab_locked), allowed=self._allowed,
                       active=lambda: bool(self._last_access) and bool(self.board.ids), front=self._front,
-                      boss_gate=lambda: self._gate.visible, edit_key=EDIT_KEY, edit_hint=self._edit_hint,
+                      boss_gate=lambda: self._gate.visible, edit_key=EDIT_KEY, edit_blocked=self._edit_blocked,
                       edit_enabled=lambda: bool(self.board.ids), set_used=self.set_used)
         host().register(Slot(LIST_KEY, "쿨다운 추적", COMBAT, overlay=self._list, pos=pos_store('listPos'),
                              default_pos=self._list_default, used=self._listed, content=self._list.has_rows,
@@ -403,6 +403,9 @@ class DebuffCooldown(QObject):
             saved = section.get('lastOn')
             wanted = [did for did in saved if did in ids] if isinstance(saved, list) else []
             wanted = wanted or [did for did in ids if did == COLLAPSE]
+            usable = [did for did in ids if self._tracker_on('buff' if self._is_buff(did) else 'debuff')]
+            if not set(wanted) & set(usable):
+                wanted += usable  # 기억한 것이 모두 꺼진 트래커 쪽이면 켜진 쪽도 — 스위치가 켜지지 않고 되돌아가지 않게
         else:
             wanted = [did for did in ids if load_item(section, did, self._label(did)).on]
         if not wanted:

@@ -47,6 +47,7 @@ class Target:
     reset: Callable[[], None] | None = None  # 기본 자리로(없으면 그 줄은 건너뜀)
     set_used: Callable[[bool], object] | None = None  # 기능 사용 값 바꾸기(없으면 스위치를 누를 수 없음)
     hint: Callable[[], str] = lambda: ""  # 이름 아래 한 줄 — 언제 보이나
+    blocked: Callable[[], str] = lambda: ""  # 지금은 눌러도 켤 수 없는 까닭(없으면 "") — 꺼진 줄에도 보인다
     sample: Callable[[], bool] = lambda: True  # 켜져 있을 때 띄울 창이 있나(소리로만 알림이면 False)
 
 
@@ -122,11 +123,11 @@ QPushButton#done { background: #00A884; border-color: #00D1A7; color: white; fon
 
 
 class EditRow(QWidget):
-    """이름 + 언제 보이나 | 스위치. 꺼진 줄은 흐린 이름만."""
+    """이름 + 언제 보이나 | 스위치. 꺼진 줄은 흐린 이름만(켤 수 없는 까닭이 있으면 그 한 줄도)."""
 
     toggled = Signal(str, bool)
 
-    def __init__(self, key: str, name: str, hint: str, on: bool, usable: bool) -> None:
+    def __init__(self, key: str, name: str, hint: str, on: bool, usable: bool, blocked: str = "") -> None:
         super().__init__()
         from .widgets import switch
         self.key = key
@@ -150,9 +151,9 @@ class EditRow(QWidget):
         self.switch.setEnabled(usable)
         self.switch.toggled.connect(lambda value: self.toggled.emit(self.key, value))
         row.addWidget(self.switch, 0, Qt.AlignmentFlag.AlignVCenter)
-        self.set_state(on, hint)
+        self.set_state(on, hint, blocked)
 
-    def set_state(self, on: bool, hint: str) -> None:
+    def set_state(self, on: bool, hint: str, blocked: str = "") -> None:
         if self.switch.isChecked() != on:
             self.switch.blockSignals(True)
             self.switch.setChecked(on)
@@ -160,8 +161,9 @@ class EditRow(QWidget):
             self.switch.update()
         self.name.setObjectName("" if on else "off")
         self.name.setStyleSheet("" if on else "color:#A8A3B5;")
-        self.when.setText(hint)
-        self.when.setVisible(bool(on and hint))
+        text = hint if on else blocked
+        self.when.setText(text)
+        self.when.setVisible(bool(text))
 
 
 class EditPanel(QFrame):
@@ -425,7 +427,7 @@ class ScreenEdit:
 
     def _row(self, target: Target) -> tuple:
         on = target.enabled()
-        return target.key, target.label, target.hint(), on, target.set_used is not None
+        return target.key, target.label, target.hint(), on, target.set_used is not None, target.blocked()
 
     def _fill(self) -> None:
         if self.panel is None:
@@ -458,30 +460,46 @@ class ScreenEdit:
         if self.panel is not None:
             self.panel.set_grid_size(px)
 
+    def _apply(self, target: Target) -> tuple[bool, bool]:
+        """그 기능의 지금 값으로 줄·견본을 맞춤 → (켜짐, 견본이 떠 있나)."""
+        now = bool(target.enabled())
+        shown = now and bool(target.sample())
+        (self.checked.add if shown else self.checked.discard)(target.key)
+        target.set_unlocked(shown)
+        row = self.panel.rows.get(target.key) if self.panel is not None else None
+        if row is not None:
+            row.set_state(now, target.hint(), target.blocked())
+        return now, shown
+
+    def _stale(self, target: Target) -> bool:
+        """줄이나 견본이 그 기능의 지금 값과 다른가 — 같은 줄은 건드리지 않는다(뜬 견본을 다시 띄우면 깜빡임)."""
+        now = bool(target.enabled())
+        if (target.key in self.checked) != (now and bool(target.sample())):
+            return True
+        row = self.panel.rows.get(target.key) if self.panel is not None else None
+        return row is not None and (row.switch.isChecked() != now
+                                    or row.when.text() != (target.hint() if now else target.blocked()))
+
     def toggle(self, key: str, on: bool) -> None:
         """줄 스위치 — 기능 사용 값을 정말 바꾸고(홈과 같은 값), 켰으면 바로 화면에 띄워 자리를 잡게 한다."""
         target = self._targets.get(key)
         if target is None:
             return
-        if target.set_used is not None:
+        blocked = target.blocked() if on else ""
+        if target.set_used is not None and not blocked:
             try:
                 target.set_used(on)
             except Exception:  # noqa: BLE001 — 한 기능이 실패해도 편집은 계속
                 import logging
                 logging.getLogger(__name__).warning("화면 편집에서 켜고 끄기 실패: %s", key, exc_info=True)
-        now = bool(target.enabled())
-        shown = now and target.sample()
-        if shown:
-            self.checked.add(key)
-        else:
-            self.checked.discard(key)
-        target.set_unlocked(shown)
-        row = self.panel.rows.get(key) if self.panel is not None else None
-        if row is not None:
-            row.set_state(now, target.hint())
+        now, shown = self._apply(target)
+        for other in self._targets.values():  # 이 스위치를 따라 켜짐이 바뀌는 줄(쿨다운 추적 ← 버프·디버프, 12-29)
+            if other is not target and self._stale(other):
+                shown = self._apply(other)[1] or shown
+        if self.panel is not None:
             self.panel.refit()
-        if now != on and self.panel is not None:
-            self.panel.show_notice(f"{target.label}: 바꾸지 못했어요. 그 기능 화면에서 확인해 주세요.")
+            if now != on:
+                self.panel.show_notice(f"{target.label}: {blocked or '바꾸지 못했어요. 그 기능 화면에서 확인해 주세요.'}")
         self._sync_reset()
         if shown:
             self._raise_samples()

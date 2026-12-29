@@ -158,14 +158,95 @@ def test_screen_edit_switch_follows_the_trackers(window, monkeypatch):
     assert slot.edit_enabled()
     rig.use(buff=False, debuff=False)
     assert not slot.edit_enabled() and not slot.active()
-    assert slot.edit_hint() == "버프나 디버프 트래커를 켜면 보여요"   # 눌러도 안 켜지는 까닭
+    assert slot.edit_blocked() == "버프나 디버프 트래커를 켜면 보여요"   # 눌러도 안 켜지는 까닭
     rig.use(debuff=True)
-    assert slot.edit_enabled() and slot.edit_hint() == ""
+    assert slot.edit_enabled() and slot.edit_blocked() == ""
     slot.set_used(False)   # 디버프만 켜진 채 껐다 켜기 → 버프 쪽 값도 같이 돌아옴
     assert not slot.edit_enabled()
     slot.set_used(True)
     rig.use(buff=True)
     assert rig.c.board.ids == [COLLAPSE, GUARDIAN]
+
+
+def edit_state(rig, ed):
+    """편집을 몇 주기 돌린 뒤 (스위치, 안내가 보이면 그 글, 견본 창) — 견본·스위치가 실제 값과 같은지도 본다."""
+    from mabinogi_addon.ui.overlay_host import host
+    for _ in range(4):
+        rig.c._tick(), host().refresh(), ed._hold(), rig.app.processEvents()
+    row = ed.panel.rows["cooldown"]
+    on, sample = row.switch.isChecked(), rig.c._list.isVisible()
+    assert on == bool(rig.c.board.ids) == sample == ("cooldown" in ed.checked)
+    return on, row.when.text() if row.when.isVisibleTo(ed.panel) else ""
+
+
+BOSS, BLOCKED = "보스가 나오면 보여요", "버프나 디버프 트래커를 켜면 보여요"
+
+
+@pytest.mark.autofind_default
+def test_edit_row_follows_when_trackers_are_switched_in_edit(window, monkeypatch):
+    """QA 반려(12-29): 편집에서 버프·디버프를 끄고 켜면 쿨다운 줄의 스위치·안내·견본도 그 자리에서 따라감."""
+    from test_screen_edit import put, start
+    rig = Rig(window, monkeypatch)
+    ed = start(rig.w, rig.app)
+    order = list(ed.panel.rows)
+    assert edit_state(rig, ed) == (True, BOSS)
+    put(ed, "debuff", False)
+    assert edit_state(rig, ed) == (True, BOSS) and rig.c.board.ids == [GUARDIAN]
+    put(ed, "buff", False)
+    assert edit_state(rig, ed) == (False, BLOCKED)
+    assert list(ed.panel.rows) == order   # 줄은 제자리
+    put(ed, "debuff", True)
+    assert edit_state(rig, ed) == (True, BOSS) and rig.c.board.ids == [COLLAPSE]
+    put(ed, "cooldown", False)   # 정말 끈 것은 보통 꺼진 줄(이름만)
+    assert edit_state(rig, ed) == (False, "")
+    ed.finish()
+
+
+@pytest.mark.autofind_default
+def test_edit_row_tells_why_it_cannot_be_switched_on(window, monkeypatch):
+    from test_screen_edit import expand, put, start
+    rig = Rig(window, monkeypatch)
+    rig.use(buff=False, debuff=False)
+    before = config._read_local_config().get("debuffCooldown")
+    ed = start(rig.w, rig.app)
+    expand(ed)
+    assert edit_state(rig, ed) == (False, BLOCKED)
+    put(ed, "cooldown", True)
+    assert edit_state(rig, ed) == (False, BLOCKED)
+    assert BLOCKED in ed.panel.notice.text() and "바꾸지 못했어요" not in ed.panel.notice.text()
+    assert config._read_local_config().get("debuffCooldown") == before   # 켤 수 없으면 값도 그대로
+    put(ed, "debuff", True)
+    assert edit_state(rig, ed) == (True, BOSS)
+    ed.finish()
+
+
+@pytest.mark.autofind_default
+def test_edit_switch_turns_on_the_side_whose_tracker_is_on(window, monkeypatch):
+    """꺼진 디버프 쪽만 기억에 있어도, 켜진 버프 쪽 쿨다운이 켜져 스위치가 되돌아가지 않음."""
+    from test_screen_edit import put, start
+    rig = Rig(window, monkeypatch)
+    select_buff(rig.w, GUARDIAN)
+    rig.c.buff_box.on_check.setChecked(False)
+    rig.use(debuff=False)
+    ed = start(rig.w, rig.app)
+    put(ed, "cooldown", True)
+    assert edit_state(rig, ed) == (True, BOSS) and rig.c.board.ids == [GUARDIAN]
+    ed.finish()
+
+
+@pytest.mark.autofind_default
+def test_unrelated_rows_are_left_alone(window, monkeypatch):
+    from test_screen_edit import put, start
+    rig = Rig(window, monkeypatch)
+    ed = start(rig.w, rig.app)
+    calls = []
+    for key, target in ed._targets.items():
+        monkeypatch.setattr(target, "set_unlocked", lambda on, key=key, real=target.set_unlocked: (calls.append((key, on)), real(on)))
+    put(ed, "debuff", False)
+    assert calls == [("debuff", False)]   # 쿨다운은 버프 쪽이 남아 그대로
+    put(ed, "buff", False)
+    assert calls[1:] == [("buff", False), ("cooldown", False)]
+    ed.finish()
 
 
 def test_emergency_mode_region_removed_is_off(window, monkeypatch):
