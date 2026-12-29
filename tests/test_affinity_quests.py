@@ -135,17 +135,7 @@ def test_multi_line_group_parses_and_long_group_is_dropped():
 
 
 # ---- brain -------------------------------------------------------------------------------------
-def test_brain_quest_click_replaces_click_reaction_and_doze_rub_counts_without_waking():
-    b = br.Brain(br.Floor(0, 1000, 700))
-    b.state = "stand"
-    b.press(0, 500, 600)
-    assert ("click",) in b.release(0.1)
-    b.state = "stand"
-    b.quest_click = True
-    for i in range(8):   # 잇따라 눌러도 클릭 셈(짜증)·클릭 대사 없이 퀘스트만
-        b.press(i, 500, 600)
-        assert b.release(i + 0.1) == [("quest_click",)]
-        b.state = "stand"
+def test_doze_rub_counts_without_waking():
     dozer = br.Brain(br.Floor(0, 1000, 700), profile=br.profile_for("다래", False))
     dozer.state = dozer.profile.doze_state
     assert dozer.zzz()
@@ -207,17 +197,17 @@ def _controller(monkeypatch, value=49, cleared=1, **extra):
 def test_controller_dare_50_offer_pages_with_more_and_counts(app, cfg, monkeypatch):
     ctrl, fake = _controller(monkeypatch)
     try:
-        assert fake.marks[-1] == "offer" and fake.brain.quest_click
+        assert fake.marks[-1] == "offer"
         ctrl._on_events([("quest_click",)])
         assert ctrl.affinity.taken and fake.said == ["…저기, 잠깐 시간 괜찮아?"]
         assert fake.more == [True] and fake.notes == [   # 칸마다 한 줄(8-4절)
             "게임 중 에린의 밤 맞이하기 0/3 (3번 남음)\n밤 10시 넘어 함께 있기(하루 1번) 0/2 (2번 남음)\n"
             "졸 때 쓰다듬기 0/3 (3번 남음)"]
-        assert fake.marks[-1] is None                       # 여러 줄 대사 중엔 표시 숨김
+        assert fake.marks[-1] == "offer"                    # 줄이 남음 — 말풍선이 사라지면 다시 보여 이어 감(12-29)
         for _ in range(4):
             ctrl._on_events([("quest_click",)])
         assert fake.said[-1] == "조금만 더 같이 있어 주면… 그때 갈아입을게." and fake.more[-1] is False
-        assert fake.marks[-1] == "progress" and fake.brain.quest_click
+        assert fake.marks[-1] == "progress"
         ctrl._on_events([("doze_pet",), ("doze_pet",)])     # 1분에 한 번만
         assert ctrl.affinity.progress == {"doze_pet": 1}
         late = datetime.datetime(2026, 12, 3, 22, 30).timestamp()
@@ -260,7 +250,7 @@ def test_controller_dare_50_claim_outfit_picture_then_rest(app, cfg, monkeypatch
             ctrl._on_events([("quest_click",)])
         assert fake.said[-1] == "옷은 편해졌어도… 알림은 안 놓칠게. 걱정 마." and fake.more[-1] is False
         assert "…이 열쇠" not in " ".join(fake.said)       # 50 구간 오름 말은 그림 퀘스트가 대신함
-        assert not ctrl._queue and fake.marks[-1] is None and not fake.brain.quest_click
+        assert not ctrl._queue and fake.marks[-1] is None
     finally:
         ctrl.window = None
         ctrl.shutdown()
@@ -340,82 +330,19 @@ def test_card_shows_mark_and_routes_click(app, cfg, monkeypatch):
     assert asked == ["조용한 여성"]
 
 
-# ---- 퀘스트 대화 중 누름(사용자 12-04 '말풍선을 눌러도 진행이 안 됨, 캐릭터를 누르면 클릭 모션이 나옴') ----------------------
-def test_brain_quest_talking_press_only_advances_without_click_motion_but_drag_stays():
-    b = br.Brain(br.Floor(0, 1000, 700))
-    b.state, b.quest_click, b.quest_talking = "stand", True, True
-    b.press(0, 500, 600)
-    assert b.release(0.1) == [("quest_click",)] and b.state == "stand"   # 클릭 반응 그림(surprise) 없음
-    b.quest_talking, b.quest_start = False, True                         # 노란 ! ?만 떠 있어도 대화 시작만(사용자 12-29)
-    b.press(1, 500, 600)
-    assert b.release(1.05) == [("quest_click",)] and b.state == "stand"
-    b.quest_start = False                                                # 회색 ?만 떠 있을 땐 예전처럼 그림 반응
-    b.press(1, 500, 600)
-    assert b.release(1.1) == [("quest_click",)] and b.state == "surprise"
-    b.state, b.quest_click, b.quest_talking = "stand", True, True
-    b.press(2, 500, 600)
-    b.move(2.1, 560, 540)                                                # 6px 넘게 움직이면 끌기 그대로
-    assert b.dragging()
-    assert ("quest_click",) not in b.release(2.2)
-
-
-def test_controller_quest_talk_bubble_press_advances_without_poke(app, cfg, monkeypatch):
+# ---- 퀘스트 말풍선 누름(사용자 12-04·12-29) — 창 클릭은 test_quest_press_1229 --------------------------------------
+def test_controller_quest_press_advances_without_poke(app, cfg, monkeypatch):
     ctrl, fake = _controller(monkeypatch)
     try:
-        ctrl._on_events([("quest_click",)])                              # ! → 받기 + 첫 줄(▼)
-        assert fake.more[-1] and fake.brain.quest_talking
         poked = []
         monkeypatch.setattr(ctrl.affinity, "poked", lambda *a: poked.append(a))
-        n = len(fake.said)
-        ctrl._on_events([("quest_click", "bubble")])                     # 말풍선 누름 → 다음 줄, 찔러 보기 없음
-        assert len(fake.said) == n + 1 and poked == []
-        fake.brain.state = "stand"
-        fake.brain.press(0, 500, 600)
-        events = fake.brain.release(0.1)                                 # 캐릭터 누름 → 다음 줄만(클릭 모션 없음)
-        assert events == [("quest_click",)] and fake.brain.state == "stand"
-        ctrl._on_events(events)
-        assert len(fake.said) == n + 2 and len(poked) == 1                # 캐릭터 누름은 예전처럼 찔러 보기
-        for _ in range(5):
-            ctrl._on_events([("quest_click", "bubble")])
-        assert not ctrl._queue and not fake.brain.quest_talking          # 대화 끝 → 평소 누름으로
+        for n in range(1, 6):
+            ctrl._on_events([("quest_click",)])                          # ! → 받기 + 첫 줄(▼) → 다음 줄…
+            assert len(fake.said) == n
+        assert poked == [] and not ctrl._queue                           # 표시·말풍선 누름은 찔러 보기 아님
     finally:
         ctrl.window = None
         ctrl.shutdown()
-
-
-def test_pet_window_bubble_press_emits_quest_click_only_during_quest_talk(app):
-    from PySide6.QtCore import QPointF, Qt
-    from PySide6.QtGui import QMouseEvent
-    from mabinogi_addon.ui import pet_window
-
-    clock = [10.0]
-    profile = br.PROFILES["다래"]
-    b = br.Brain(br.Floor(0, 1000, 700), profile=profile)
-    b.pos = (300.0, 700.0)
-    w = pet_window.PetWindow(b, pet_window.load_frames("다래", profile), "#888888", clock=lambda: clock[0])
-    got = []
-    w.events.connect(got.extend)
-
-    def press(pos):
-        glob = QPointF(w.x() + pos.x(), w.y() + pos.y())
-        w.mousePressEvent(QMouseEvent(QMouseEvent.Type.MouseButtonPress, pos, glob, Qt.MouseButton.LeftButton,
-                                      Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier))
-    try:
-        w.grab()
-        w.say("…저기, 잠깐 시간 괜찮아?", more=True)
-        clock[0] += 5.0
-        w.grab()
-        rect = w._bubble_rect
-        assert not rect.isEmpty() and rect.bottom() <= w._sprite.top() + 1
-        b.quest_click = True
-        press(rect.center())                                             # 퀘스트 대화 아님 → 말풍선 누름은 아무 일 없음
-        assert got == [] and b._press is None
-        b.quest_talking = True
-        press(rect.center())
-        assert got == [("quest_click", "bubble")] and b._press is None and b.state != "surprise"
-    finally:
-        w.close()
-
 
 
 def test_controller_idle_extra_click_without_line_says_stand_click(app, cfg, monkeypatch):

@@ -346,7 +346,7 @@ def test_controller_event_click_plays_motion_and_opens_without_stage_up(app, cfg
     try:
         fake.frames = {n for m in mo.of("다래") for n in m.names()}
         fake.brain.pos, fake.brain.state, fake.brain._goal = (500.0, 700.0), "stand", "roam"
-        assert fake.marks[-1] == "event" and fake.brain.quest_click
+        assert fake.marks[-1] == "event"
         for _ in range(2):
             ctrl._on_events([("quest_click",)])
         ctrl._on_events([("quest_click",)])   # ② 뒤 → 모션(말풍선 없이) — ③은 모션이 끝난 뒤(사용자 12-15)

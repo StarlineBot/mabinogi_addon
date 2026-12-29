@@ -25,6 +25,7 @@ class QuestTalk:
         self.host = host
         self.queue: list = []
         self.note = ""
+        self.kind: str | None = None   # 지금 대화를 연 표시 — 줄이 남은 채 말풍선이 사라지면 다시 띄움(사용자 12-29)
         self.picture = None   # 완료 그림 창(떠 있는 동안 누름은 무시)
         self.motion_wait = False   # 구간·이벤트 모션이 끝나기를 기다림(그동안 누름은 무시, 사용자 12-15)
 
@@ -60,6 +61,7 @@ class QuestTalk:
             self.advance()
             return True
         affinity, picker, quest, state = self.host.talk_affinity(), self.host.talk_picker(), self.quest(), self.state()
+        self.kind = state
         if state == "event" and affinity is not None and picker is not None:
             self.play_event(picker)
             return True
@@ -100,7 +102,7 @@ class QuestTalk:
         if not quest.picture or self.picture is not None:
             return False
         rest = self._lines(thanks)[quest.reveal_after:]
-        self.queue, self.note = [lambda q=quest: self.show_picture(q), *rest], ""
+        self.queue, self.note, self.kind = [lambda q=quest: self.show_picture(q), *rest], "", "done"
         self.advance()
         return True
 
@@ -115,7 +117,7 @@ class QuestTalk:
         items.insert(min(2, len(items)), lambda s=stage: self._motion(self.host.talk_event_motion, s))
         if not replay:
             items.append(self._finish_event)
-        self.queue, self.note = items, ""
+        self.queue, self.note, self.kind = items, "", "event"
         self.advance()
         return True
 

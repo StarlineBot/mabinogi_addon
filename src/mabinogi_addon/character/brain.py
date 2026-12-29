@@ -13,9 +13,8 @@
 - 말하기: 서 있을 때 말풍선이 뜨면 글자가 다 나올 때까지 분위기별 그림(보통=입 3단계·설명=손짓·생각=턱에 손·
   기쁨=웃음) → 말 끝 다묾 잠시 → 서 있기. 앉아 있으면 그림 그대로 말풍선만.
 tick·입력은 사건 목록을 돌려준다: ("say", 상황) / ("say_text", 글) / ("click",) / ("pet_done",) /
-("corner_minute",) / ("quest_click",) / ("doze_pet",) — 말풍선·호감도·저장은 창이 처리한다.
-퀘스트(기획 12-03 8절): quest_click이 켜져 있으면(! ? 표시 중·여러 줄 대사가 남음) 누름은 클릭 반응 대사·클릭 셈 대신
-("quest_click",) 하나(그림 반응은 그대로 — 잇따라 눌러 다음 줄을 봐도 짜증 −1 없음). 졸 때(Zzz) 머리를 문지르면 ("doze_pet",)
+("corner_minute",) / ("doze_pet",) — 말풍선·호감도·저장은 창이 처리한다. 몸 누름은 퀘스트 표시가 떠 있어도 언제나 평소 클릭
+(퀘스트는 창이 머리 위 표시·말풍선 누름으로 — 사용자 12-29). 졸 때(Zzz) 머리를 문지르면 ("doze_pet",)
 (깨지 않음 — 다래 50 퀘스트 칸).
 """
 from __future__ import annotations
@@ -944,9 +943,7 @@ class Brain:
     _real_front: bool = False
     _real_since: float = 0.0
     _spans: tuple | None = None      # 빈 바닥(보이는 게임 화면을 뺀 x 구간) — None이면 바닥 전체
-    quest_click: bool = False        # 누름 = 퀘스트(컨트롤러가 켜고 끔, 8절)
-    quest_talking: bool = False      # 퀘스트 대화 중(남은 줄·완료 그림) — 누름은 다음 줄만, 클릭 반응 그림 없음(QA 12-04)
-    quest_start: bool = False        # 노란 ! ?가 떠 있음 — 누름은 대화 시작만, 클릭 반응 그림 없음(사용자 12-29, 끌기는 그대로)
+    quest_hold: bool = False         # 퀘스트 그림·모션을 끝까지 보여 주는 중 — 창이 몸 누름을 받지 않음(사용자 12-15)
     quest_motion: str | None = None  # 퀘스트 대화가 끝나기를 기다리는 모션(사용자 12-15) — 끝나면 ("quest_motion_done",)
     _press: tuple[float, float] | None = None
     _grab: tuple[float, float] = (0.0, 0.0)
@@ -1346,6 +1343,11 @@ class Brain:
         """열린 모션(key → Motion)과 고를 무게. 서 있는 동안 대기 번갈아 후보에 더해짐."""
         self.motions = dict(specs)
         self.motion_weights = {k: w for k, w in weights.items() if k in self.motions}
+
+    def settle(self, now: float) -> None:
+        """클릭 놀람·쓰다듬기·알아챔 그림을 끝내고 바로 서기 — 그 직후 퀘스트 말·모션을 틀 수 있게(사용자 12-29)."""
+        if self.state in ("surprise", "pet_in", "pet_loop", "pet_out", "alert") and not self._dragging:
+            self._go("stand", now)
 
     def show_motion(self, key: str, now: float) -> None:
         """구간이 오른 순간 새 모션 한 번 — 지금 말하는 중이면(구간 오름 대사) 말이 끝나고 서 있게 되면 바로."""
@@ -2095,8 +2097,6 @@ class Brain:
                 self._go("land", now)
                 self._say_dropped(events)
             return events
-        if self.quest_talking or self.quest_start:   # 퀘스트 대화 중·노란 ! ? — 다음 줄(대화 시작)만(클릭 반응 그림·대사·클릭 셈 없음, 사용자 12-04 '누르면 클릭 모션이 나옴')
-            return [("quest_click",)]
         events.append(("click",))
         self._land_say = False   # 비틀거리는 중 누르면 착지 말은 안 함
         if self.state in UPRIGHT:
@@ -2122,8 +2122,6 @@ class Brain:
             if self.state == "sidesit_loop":
                 self._go("sidesit_notice", now)
             events.append(("say", "click_sit"))
-        if self.quest_click:   # 퀘스트 대사로(클릭 반응 대사·클릭 셈 대신 — 그림 반응은 그대로)
-            events = [e for e in events if e[0] not in ("click", "say")] + [("quest_click",)]
         return events
 
     def hover(self, now: float, x: float, on_head: bool) -> list[tuple]:

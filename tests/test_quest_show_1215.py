@@ -7,7 +7,7 @@ import pytest
 from mabinogi_addon import config
 from mabinogi_addon.character import brain as br
 from mabinogi_addon.character import motions as mo
-from mabinogi_addon.character.lines import Line
+
 from tests.test_affinity_deep import KEY, play_out
 from tests.test_affinity_quests import _controller
 
@@ -35,8 +35,8 @@ def _ready(ctrl, fake, frames=True):
 
 def _mash(ctrl, fake, times=5):
     """말풍선·캐릭터·머리 위 표시를 마구 누름(창이 내는 사건 그대로)."""
-    for i in range(times):
-        ctrl._on_events([("quest_click", "bubble")] if i % 2 else [("quest_click",)])
+    for _ in range(times):
+        ctrl._on_events([("quest_click",)])
 
 
 # ---- ♥125 이벤트 ----------------------------------------------------------------------------
@@ -49,7 +49,7 @@ def test_event_motion_plays_to_the_end_before_line_3(app, cfg, monkeypatch):
         said = list(fake.said)
         ctrl._on_events([("quest_click",)])          # ② 뒤 → 모션(말풍선 없이)
         assert fake.brain.state == "motion" and fake.brain.motion_key == "motion_key_door"
-        assert ctrl.talk.motion_wait and ctrl.talk.busy() and fake.brain.quest_talking and fake.brain.quest_motion
+        assert ctrl.talk.motion_wait and ctrl.talk.busy() and fake.brain.quest_hold and fake.brain.quest_motion
         queue, before = list(ctrl.talk.queue), ctrl.affinity.to_dict()
         t0 = fake.brain._t0
         _mash(ctrl, fake)                             # 모션 중 누름 — 아무 일 없음
@@ -58,7 +58,7 @@ def test_event_motion_plays_to_the_end_before_line_3(app, cfg, monkeypatch):
         play_out(ctrl, fake)                          # 모션 끝 → ③
         assert len(fake.said) == len(said) + 1 and not ctrl.talk.motion_wait
         while ctrl.talk.busy():
-            ctrl._on_events([("quest_click", "bubble")])
+            ctrl._on_events([("quest_click",)])
         assert ctrl.affinity.value == 125 and ctrl.affinity.event_seen
     finally:
         ctrl.window = None
@@ -83,9 +83,9 @@ def test_replay_event_waits_for_motion_too(app, cfg, monkeypatch):
         _ready(ctrl, fake)
         monkeypatch.setattr(ctrl, "pet_visible", lambda: True)
         assert ctrl.card_memory(KEY["다래"], None)    # 추억 칸 — 이벤트 다시 보기
-        ctrl._on_events([("quest_click", "bubble")])  # ①에서 ②
+        ctrl._on_events([("quest_click",)])  # ①에서 ②
         assert not ctrl.talk.motion_wait
-        ctrl._on_events([("quest_click", "bubble")])  # ② 뒤 → 모션
+        ctrl._on_events([("quest_click",)])  # ② 뒤 → 모션
         n = len(fake.said)
         assert n == 2
         assert ctrl.talk.motion_wait and fake.brain.state == "motion"
@@ -108,7 +108,6 @@ def test_motion_cut_by_drag_continues_talk(app, cfg, monkeypatch):
         assert ctrl.talk.motion_wait
         b, n = fake.brain, len(fake.said)
         t = ctrl._clock() + 0.1
-        b.quest_talking = False                       # 창 밖에서 들어온 끌기(테스트용 — 실제 창은 퀘스트 대화 중 끌기를 막음)
         b.press(t, 500.0, 650.0)
         b.move(t + 0.05, 600.0, 600.0)
         assert b._dragging
@@ -133,7 +132,7 @@ def test_claim_picture_then_stage_motion_play_to_the_end(app, cfg, monkeypatch):
         ctrl._apply_motions(fake)
         assert fake.marks[-1] == "done"
         ctrl._on_events([("quest_click",)])           # 노란 ? → 첫 줄
-        ctrl._on_events([("quest_click", "bubble")])  # → 옷 + 그림
+        ctrl._on_events([("quest_click",)])  # → 옷 + 그림
         picture = ctrl._picture
         assert picture is not None and ctrl.talk.waiting()
         n = len(fake.said)
@@ -147,7 +146,7 @@ def test_claim_picture_then_stage_motion_play_to_the_end(app, cfg, monkeypatch):
         assert ctrl._picture is None and len(fake.said) == n + 1
         fake.brain.state, fake.brain._goal = "stand", "roam"   # 옷 갈아입기로 창이 다시 서는 것과 같게
         while ctrl.talk.queue:
-            ctrl._on_events([("quest_click", "bubble")])
+            ctrl._on_events([("quest_click",)])
         assert fake.brain.state == "motion" and fake.brain.motion_key == "motion_sunshade"   # 마지막 줄 뒤 구간 모션
         assert ctrl.talk.motion_wait and ctrl.talk.busy() and fake.marks[-1] is None
         t0, before, said = fake.brain._t0, ctrl.affinity.to_dict(), len(fake.said)
@@ -155,7 +154,7 @@ def test_claim_picture_then_stage_motion_play_to_the_end(app, cfg, monkeypatch):
         assert fake.brain.state == "motion" and fake.brain._t0 == t0
         assert ctrl.affinity.to_dict() == before and len(fake.said) == said
         play_out(ctrl, fake)
-        assert not ctrl.talk.busy() and not fake.brain.quest_talking   # 모션이 끝나야 대화 끝
+        assert not ctrl.talk.busy() and not fake.brain.quest_hold   # 모션이 끝나야 대화 끝
     finally:
         ctrl.window = None
         ctrl.shutdown()
@@ -184,53 +183,6 @@ def test_queued_stage_motion_waits_until_talk_ends():
     assert ("quest_motion_done",) in b.tick(1.3, False) and b._queued_motion is None and b.quest_motion is None
 
 
-# ---- 창: 퀘스트 대화 중 캐릭터 누름 = 말풍선 누름 ---------------------------------------------------
-def test_figure_press_during_quest_talk_is_bubble_press(app):
-    from PySide6.QtCore import QPointF, Qt
-    from PySide6.QtGui import QMouseEvent
-
-    from mabinogi_addon.ui import pet_window
-
-    clock = [10.0]
-    profile = br.PROFILES["다래"]
-    b = br.Brain(br.Floor(0, 1000, 700), profile=profile)
-    b.pos = (300.0, 700.0)
-    w = pet_window.PetWindow(b, pet_window.load_frames("다래", profile), "#888888", clock=lambda: clock[0])
-    got = []
-    w.events.connect(got.extend)
-
-    def press(pos):
-        glob = QPointF(w.x() + pos.x(), w.y() + pos.y())
-        w.mousePressEvent(QMouseEvent(QMouseEvent.Type.MouseButtonPress, pos, glob, Qt.MouseButton.LeftButton,
-                                      Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier))
-
-    try:
-        w.grab()
-        body = QPointF(w._sprite.center())
-        assert w._on_figure(body)
-        w.say(Line("…저기, 잠깐 시간 괜찮아?"), more=True)
-        clock[0] += 5.0
-        w.grab()
-        b.quest_click = b.quest_talking = True
-        press(body)                                   # 말풍선이 떠 있는 퀘스트 대화 중 몸 누름 → 말풍선 누름과 같음
-        assert got == [("quest_click", "bubble")] and b._press is None and b.state != "surprise"
-        got.clear()
-        b.quest_talking = False                       # 퀘스트 대화가 아니면 예전대로 brain.press(끌기·클릭 반응)
-        press(body)
-        assert got == [] and b._press is not None
-        b._press = None
-        w._bubble = None
-        b.quest_talking, b.quest_motion = True, "motion_key_door"   # 말풍선 없이 보여 주는 모션을 기다리는 중
-        press(body)
-        assert got == [("quest_click", "bubble")] and b._press is None
-        got.clear()
-        b.quest_motion = None                         # 대화가 끝나 말풍선도 기다림도 없음 → 예전대로
-        press(body)
-        assert got == [] and b._press is not None
-    finally:
-        w.close()
-
-
 # ---- 기다리는 중 창이 새로 만들어지거나 닫힘(QA 12-15 반려) ---------------------------------------------
 @pytest.mark.parametrize("how", ["remake", "close"])
 def test_window_change_during_motion_wait_does_not_freeze(app, cfg, monkeypatch, how):
@@ -257,10 +209,10 @@ def test_window_change_during_motion_wait_does_not_freeze(app, cfg, monkeypatch,
             assert ctrl.window is None
             ctrl.window = new                                          # 다시 켬
             ctrl._refresh_quest()
-            ctrl._on_events([("quest_click", "bubble")])               # 남은 말(③)부터
+            ctrl._on_events([("quest_click",)])               # 남은 말(③)부터
             assert len(new.said) == 1
         while ctrl.talk.busy():
-            ctrl._on_events([("quest_click", "bubble")])
+            ctrl._on_events([("quest_click",)])
         assert ctrl.affinity.value == 125 and ctrl.affinity.event_seen
     finally:
         ctrl.window = None

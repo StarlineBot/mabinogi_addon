@@ -926,7 +926,7 @@ def test_quest_clear_triggers_stage_up_line(growth, app, cfg):
         ctrl.affinity.poked(0, cc.today())
         assert ctrl.affinity.stage == 0 and ctrl.affinity.value == 24 and fake.said == []
         ctrl._refresh_quest()
-        assert fake.marks[-1] == "offer" and fake.brain.quest_click   # 아직 안 받음 → 노란 !
+        assert fake.marks[-1] == "offer"   # 아직 안 받음 → 노란 !
         ctrl._on_events([("quest_click",)])   # ! → 받기 + 퀘스트 대사(이미 다 채웠으니 바로 노란 ?)
         assert ctrl.affinity.taken and fake.notes[-1] == "다 채웠어요 — 2/2일"
         while ctrl._queue:
@@ -938,7 +938,7 @@ def test_quest_clear_triggers_stage_up_line(growth, app, cfg):
         assert fake.said[n] == "매일 와 줘서 고마워! 덕분에 신났어~" and fake.more[n] is True
         ctrl._on_events([("quest_click",)])
         assert fake.said[n + 1] == "우리 꽤 친해진 것 같지? 헤헤" and fake.more[n + 1] is False
-        assert fake.marks[-1] is None and not fake.brain.quest_click   # 50 퀘스트 없는 캐릭터 — 표시 없음
+        assert fake.marks[-1] is None   # 50 퀘스트 없는 캐릭터 — 표시 없음
     finally:
         ctrl.window = None
         ctrl.shutdown()

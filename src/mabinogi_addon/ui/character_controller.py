@@ -592,7 +592,7 @@ class CharacterController(QObject):
                 if self.request is not None:
                     self.request.answer(event[1])
             elif kind == "quest_click":
-                self.quest_click(poke=len(event) < 2 or event[1] != "bubble")
+                self.quest_click()
             elif kind == "quest_motion_done":   # 퀘스트 대화가 기다리던 모션이 끝남 → 다음 말(사용자 12-15)
                 self.talk.motion_done()
             elif kind == "egg_pet_done":
@@ -721,21 +721,18 @@ class CharacterController(QObject):
         return self.talk.state()
 
     def _refresh_quest(self, window=None) -> None:
-        """펫 머리 위 ! ? 와 누름 = 퀘스트 켜고 끄기(여러 줄 대사가 남았거나 그림 창이 떠 있으면 표시는 숨김)."""
+        """펫 머리 위 ! ?(그림·모션을 보여 주는 중이면 숨김)."""
         window = window or self.window
         if window is None:
             return
         if self.request is not None and self.request.active():
             window.set_mark(self.request.mark())
-            window.brain.quest_click, window.brain.quest_talking = True, False
-            window.brain.quest_start = self.request.mark() is not None
+            window.brain.quest_hold = False
             return
-        state = self.quest_state()
-        busy = self.talk.busy()
-        window.set_mark(None if busy else state)
-        window.brain.quest_click = busy or state is not None
-        window.brain.quest_talking = busy
-        window.brain.quest_start = state not in (None, "progress")   # 회색 ?는 며칠씩 떠 있어 평소 클릭 반응 그대로
+        hold = self.talk.waiting()
+        # 남은 줄이 있는데 말풍선이 사라지면(시간·끌기) 연 표시가 다시 보임 → 누르면 이어서(말풍선이 있는 동안은 창이 표시를 숨김)
+        window.set_mark(None if hold else self.talk.kind if self.talk.queue else self.quest_state())
+        window.brain.quest_hold = hold
         if not self.talk.motion_wait:
             window.brain.quest_motion = None
 
@@ -786,7 +783,7 @@ class CharacterController(QObject):
         return self.character is not None and self.character.key == key and self.pet_visible()
 
     def card_quest(self, key: str) -> bool:
-        """동행 탭 카드의 ! ?·부탁 — 함께하는 캐릭터·펫이 보이면 펫을 누른 것과 같이. 했으면 True(아니면 탭이 카드 옆 말풍선)."""
+        """동행 탭 카드의 ! ?·부탁 — 함께하는 캐릭터·펫이 보이면 펫 머리 위 표시를 누른 것과 같이. 했으면 True(아니면 탭이 카드 옆 말풍선)."""
         if not self.companion(key):
             return False
         self.quest_click()
@@ -800,25 +797,16 @@ class CharacterController(QObject):
             return self.talk.replay_event()
         return self.talk.replay(quest)
 
-    def quest_click(self, poke: bool = True) -> None:
-        """! → 받기 + quest_offer(여러 줄) · 회색 ? → quest_progress · 노란 ? → 끝내기(고마워 → 구간 오름) · 남은 줄 → 다음 줄.
-        poke=False — 말풍선을 눌러 넘김(캐릭터를 찌른 게 아니라 '찔러 보기'·행동 점수 없음, QA 12-04)."""
+    def quest_click(self) -> None:
+        """머리 위 표시·말풍선·동행 탭 부탁 — ! → 받기 + quest_offer(여러 줄) · 회색 ? → quest_progress · 노란 ? → 끝내기(고마워 →
+        구간 오름) · 남은 줄 → 다음 줄. 캐릭터를 찌른 게 아니라 '찔러 보기'·행동 점수 없음(몸 누름만 셈, 사용자 12-29)."""
         if self.request is not None and self.request.active():
-            self.request.click()   # 시험 — 찔러 보기·행동 점수 없음
+            self.request.click()
             return
         if self.affinity is None or self.window is None or self.talk.waiting():
             return   # 그림·모션을 끝까지 보여 주는 중 — 누름은 아무 일 없음(사용자 12-15)
-        now = self._clock()
-        before = self.affinity.to_dict()
-        if poke:
-            self.affinity.poked(now, today())   # 누름은 그대로 25 퀘스트 '찔러 보기' + 행동 점수(짜증 셈은 없음)
-        if self.affinity.to_dict() != before:
-            self._save_affinity()
-        if poke:
-            self._count_touch("click")
         if not self.talk.click():
             self._refresh_quest()
-            self._say(self._pick("click_stand"))
 
     def cooking(self) -> None:
         """요리창이 열림 → '요리하는구나?' 한마디. 현실 10분에 한 번, 펫이 보이고 끌리는 중·말하는 중이 아닐 때만(건너뛴 건

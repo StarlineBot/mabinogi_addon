@@ -44,6 +44,7 @@ NOTE_PX = 11                 # 퀘스트 진행 글(말풍선 아래 작은 회�
 NOTE_COLOR = "#8a8f98"
 BUTTON_H = 26                 # 말풍선 안 버튼 높이
 MARK_GAP = 4                 # 퀘스트 표시(! ?) 꼬리 끝 ~ 머리끝
+MARK_PAD = 8                     # 머리 위 표시 누르는 자리 여유(px)
 DX_STEP = 14.0             # 창 안에서 그림 자리가 한 번에 바뀌는 최대(논리 px — 화면 끝에 기대는 캐릭터)
 TICK_MS = 50
 FRONT_CHECK = 0.25           # 게임 앞/뒤 판정 주기(초)
@@ -435,7 +436,7 @@ class PetWindow(QWidget):
         self._more = False            # 말풍선 끝 ▼(여러 줄 대사가 남음 — 누르면 다음 줄)
         self._note = ""               # 말풍선 아래 작은 회색 진행 글(퀘스트)
         self._buttons: tuple = ()     # 말풍선 안 버튼((키, 글자, 강조), …) — 고르는 부탁(미니게임 15-2절)
-        self._quest = False           # 지금 말풍선이 퀘스트·이벤트·미니게임 부탁 말(몸을 눌러도 말풍선 누름과 같음, 사용자 12-29)
+        self._quest = False           # 지금 말풍선이 퀘스트·이벤트·미니게임 부탁 말(누르면 다음 줄·닫힘, 다른 말이 덮지 않음, 사용자 12-29)
         self._button_rects: list[tuple[str, QRectF]] = []
         self._button_over: str | None = None
         from .quest_marks import QuestMarks
@@ -701,8 +702,8 @@ class PetWindow(QWidget):
         서서 하는 대기 동작·호감도 모션 중이면 동작이 끝나 서기로 돌아올 때까지 미룸(사용자 12-10 — 여러 개면 온 순서대로,
         반복 긴 모션은 이번 바퀴에서 마무리). on_show = 말풍선이 실제로 뜰 때 부를 것(대사 목소리). 바로 떴으면 True.
         buttons = 글 아래 버튼 — 누르면 ("bubble_button", 키) 사건. quest = 퀘스트·이벤트·미니게임 부탁 말."""
-        if not line or (self.asking() and not buttons):
-            return False   # 고르는 부탁이 떠 있으면 혼잣말·쓰다듬기 대사로 덮지 않음
+        if not line or (self.asking() and not buttons) or (self.quest_up() and not quest):
+            return False   # 고르는 부탁·퀘스트 말이 떠 있으면 혼잣말·클릭·쓰다듬기 대사로 덮지 않음(사용자 12-29)
         now = self._clock()
         if self.brain.talk_waits():
             self._waiting.append((line, mood, more, note, on_show, tuple(buttons), quest))
@@ -737,16 +738,23 @@ class PetWindow(QWidget):
         return bool(self._bubble and self._quest) or any(w[6] for w in self._waiting)
 
     def _press_quest(self) -> None:
-        """퀘스트 말풍선(또는 그동안의 몸) 누름 — 남은 줄이 있으면 다음 줄(기다리는 모션이 있으면 컨트롤러가 무시), 마지막 줄이면
-        닫음, 버튼 말풍선이면 고를 때까지 그대로(사용자 12-29)."""
-        if self.brain.quest_talking:
-            self.events.emit([("quest_click", "bubble")])
-        elif self._bubble and self._quest and not self._buttons:
-            self._bubble = None
-            self._more, self._note = False, ""
-            self.brain.bubble_until(self._clock())
-            self.update()
-            self.events.emit([("bubble_closed",)])
+        """퀘스트 말풍선 누름 — 남은 줄이 있으면 다음 줄, 마지막 줄이면 닫음, 버튼 말풍선은 고를 때까지 그대로(사용자 12-29).
+        그림·모션을 끝까지 보여 주는 중이면 아무 일 없음(사용자 12-15)."""
+        if self.brain.quest_hold or self._buttons:
+            return
+        if self._more:
+            self.brain.settle(self._clock())
+            self.events.emit([("quest_click",)])
+            return
+        self._bubble = None
+        self._note = ""
+        self.brain.bubble_until(self._clock())
+        self.update()
+        self.events.emit([("bubble_closed",)])
+
+    def _mark_hit(self) -> QRectF:
+        """표시를 누르는 자리 — 그림보다 조금 넓게(캐릭터 몸과 겹치면 몸이 먼저)."""
+        return self._mark_rect.adjusted(-MARK_PAD, -MARK_PAD, MARK_PAD, MARK_PAD) if not self._mark_rect.isEmpty() else QRectF()
 
     def drop_buttons(self) -> None:
         """버튼 말풍선만 거둠(골랐거나 부탁이 없어짐) — 다른 말은 그대로."""
@@ -758,8 +766,8 @@ class PetWindow(QWidget):
 
     def hush(self) -> None:
         """말풍선 지움 — 잡혀서 하던 말이 끊김(사용자 11-28). 대사 목소리는 컨트롤러가 drag_start 사건으로 멈춤.
-        기다리던 말풍선도 버림(끌면 동작이 끊김 — 지난 말을 나중에 꺼내지 않음)."""
-        self._waiting.clear()
+        기다리던 말풍선도 버림(끌면 동작이 끊김 — 지난 말을 나중에 꺼내지 않음). 아직 못 본 퀘스트 말은 남겨 착지한 뒤에."""
+        self._waiting = [w for w in self._waiting if w[6]]
         if self._bubble:
             self._bubble = None
             self._more, self._note, self._buttons = False, "", ()
@@ -1217,6 +1225,8 @@ class PetWindow(QWidget):
             self._paint_bubble(p, self._bubble[0], self.bubble_shown(now))
         elif self.marks.kind is not None and image is not None and not self.brain.teleport_hidden(now):
             self._mark_rect = self.marks.paint(p, self._mark_tail(name), now)
+            # 투명한 자리는 Windows가 뒤 창으로 클릭을 넘김 — 누르는 자리만 안 보일 만큼 칠함
+            p.fillRect(self._mark_hit(), QColor(0, 0, 0, 1))
         p.end()
 
     def _paint_smoke(self, p: QPainter, now: float) -> None:
@@ -1432,18 +1442,18 @@ class PetWindow(QWidget):
         if event.button() == Qt.MouseButton.LeftButton and (key := self._button_at(event.position())) is not None:
             self.events.emit([("bubble_button", key)])
             return
-        if (event.button() == Qt.MouseButton.LeftButton and self._mark_rect.contains(event.position())
-                and self.marks.kind is not None and not self._bubble):
-            self.events.emit([("quest_click",)])   # 머리 위 ! ?를 눌러도 캐릭터를 누른 것과 같이(퀘스트)
-            return
-        if (event.button() == Qt.MouseButton.LeftButton and (self.brain.quest_talking or self.quest_up())
-                and (((self._bubble or self.quest_up())
-                      and (self._bubble_rect.contains(event.position()) or self._on_figure(event.position())))
-                     or (self.brain.quest_motion is not None and self._on_figure(event.position())))):
-            # 퀘스트 대화 중 말풍선·캐릭터 누름 → 다음 줄·닫기(클릭 모션·찔러 보기·끌기 없음, 12-04·사용자 12-15·12-29). 보여 주는
-            # 모션을 기다리는 동안은 컨트롤러가 아무 일 없이 받음
-            self._press_quest()
-            return
+        if event.button() == Qt.MouseButton.LeftButton:
+            pos, body = event.position(), self._on_figure(event.position())
+            if self._mark_rect.contains(pos) or (self._mark_hit().contains(pos) and not body):
+                if not self.quest_up():   # 표시를 눌러 연 말이 동작이 끝나길 기다리는 중이면 또 열지 않음
+                    self.brain.settle(self._clock())
+                    self.events.emit([("quest_click",)])   # 퀘스트는 머리 위 ! ?와 말풍선을 눌러서만(사용자 12-29)
+                return
+            if self._bubble and self._quest and self._bubble_rect.contains(pos):
+                self._press_quest()
+                return
+            if self.brain.quest_hold and body:
+                return   # 퀘스트 그림·모션을 끝까지 보여 주는 중(사용자 12-15)
         if event.button() == Qt.MouseButton.LeftButton and not self._on_figure(event.position()) \
                 and self._on_egg(event.position()):
             self._egg_hold = self.brain.egg.poke(self._clock())   # 알 누르기 → 톡톡(끌기·찔러 보기·점수 없음, 8-6절)
