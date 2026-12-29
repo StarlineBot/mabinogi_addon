@@ -227,6 +227,8 @@ class CooldownBoard:
         self.clocks = clocks
         self._order = [item.debuff for item in items]
         self._queue = [q for q in self._queue if q[0].debuff in clocks]
+        if self._current is not None and self._current[0].debuff not in clocks:
+            self._current = None
 
     @property
     def ids(self) -> list[str]:

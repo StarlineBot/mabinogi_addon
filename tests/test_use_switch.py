@@ -238,6 +238,7 @@ def test_edit_switch_changes_the_real_value_and_shows_at_once(fresh, key):
 def test_cooldown_switch_remembers_which_items_were_on(fresh):
     from mabinogi_addon.tracker.debuff_cooldown import COLLAPSE
     w = fresh.w
+    setup_state.save_enabled("debuff", True)   # 디버프를 끄면 붕괴의 파동도 멈춤(12-29)
     board = w.debuff_tab.cooldown.board
     w.debuff_tab.cooldown.set_used(True)      # 처음 = 붕괴의 파동
     before = list(board.ids)

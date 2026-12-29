@@ -33,6 +33,7 @@ from ..tracker.boss_gone import BOSS_DEAD_HP, BOSS_DEAD_RESET_SEC, BOSS_GONE_RES
 BOSS_NEW_RISE = 20  # 바가 사라졌다 다시 나타났을 때 첫 확정 HP가 이만큼(%p) 넘게 높으면 새 보스(12-23) — 99.99%도 99로 읽혀 100%를 못 볼 수 있음
 BOSS_RETRY_TICKS = 2  # HP가 낮아졌던 보스가 다시 100%로 이만큼 연속 확정되면 재시도(새 전투)로 보고 비운다(사용자 12-18)
 LIST_KEY, WARN_KEY, EDIT_KEY = "cooldown_list", "cooldown_warn", "cooldown"  # 공용 부품(overlay_host) 창 키·화면 편집 한 줄
+OFF_NOTES = {"buff": "버프 트래커를 켜면 알려요", "debuff": "디버프 트래커를 켜면 알려요"}  # 흐려진 까닭(파티원 빠짐 상자와 같은 줄)
 READY_PILL_SEC = 5.0  # 목록 창 옆 '사용 가능!' 알약 — 가능해진 순간부터(docs/screen-edit-mode-spec.md 1-3)
 
 
@@ -89,6 +90,8 @@ class DebuffCooldown(QObject):
         self._held_sound: set[str] = set()  # 숨은 동안 가능해진 항목(소리 켬) — 다시 보일 때 한 번
         self._current = None
         self._icons: dict[str, QPixmap] = {}
+        self._had_region: set[str] = set()
+        self._last_used = None  # 마지막으로 본 (버프, 디버프) 트래커 켜짐
         self._last_access = None
         self.board = CooldownBoard()
         self._migrate_once()
@@ -116,6 +119,7 @@ class DebuffCooldown(QObject):
         self._register()
 
         self.refresh_items()
+        tab.use_switch.toggled.connect(self._on_use_changed)  # 홈·화면 편집에서 바꿔도 이 스위치가 따라 움직임
         self._timer = QTimer(self)
         self._timer.setInterval(250)
         self._timer.timeout.connect(self._tick)
@@ -124,10 +128,13 @@ class DebuffCooldown(QObject):
 
     def _make_box(self, kind, section, hint="└ 경고·목록 창 위치는 위 '위치 잠금'을 풀면 디버프 오버레이와 함께 옮길 수 있어요."):
         from .settings_layout import name_label
-        b = SimpleNamespace(kind=kind, current=None)
+        b = SimpleNamespace(kind=kind, current=None, tracked=True)
         b.item_box = QGroupBox('쿨다운 알림')
         box = QVBoxLayout(b.item_box)
         box.setSpacing(6)
+        b.off_note = hint_label(OFF_NOTES[kind])
+        b.off_note.hide()
+        box.addWidget(b.off_note)
         b.on_check = checkbox('쿨다운 추적 (새로 걸린 순간부터 셈)' if kind == 'debuff' else '쿨다운 추적 (새로 나타난 순간부터 셈)')
         b.on_check.toggled.connect(lambda on, b=b: self._on_toggled(on, b))
         box.addWidget(b.on_check)
@@ -173,6 +180,8 @@ class DebuffCooldown(QObject):
         buff_tab.tracking_changed.connect(self.refresh_items)
         buff_tab.catalog_changed.connect(self.refresh_items)
         buff_tab.attach_cooldown(self)
+        buff_tab.use_switch.toggled.connect(self._on_use_changed)
+        self._apply_boxes()
         self.refresh_items()
         self._last_access = None
         self._apply_access()
@@ -230,13 +239,59 @@ class DebuffCooldown(QObject):
         """추적을 끈 동안 상자 전체를 흐리게(값은 그대로 보존·표시 — 다시 켜면 그대로)."""
         box = self._boxes.get(kind)
         if box is not None:
-            box.item_box.setEnabled(bool(tracked))
+            box.tracked = bool(tracked)
+            self._apply_boxes()
+
+    # ---- 트래커를 끄면 딸린 쿨다운도 멈춤(사용자 12-29): 버프 → 수호의 축복, 디버프 → 붕괴의 파동 ----
+    def _tracker_on(self, kind):
+        """그 트래커의 사용 값(홈·제목 옆·화면 편집과 같은 값 하나). 일시정지·엔진이 다시 짜이는 중은 '켜짐' 그대로.
+        자동 찾기 꺼짐(비상 값)은 사용 값이 없고, 있던 저장 영역을 지운 것이 끈 것(처음부터 없으면 엔진도 셀 것도 없음)."""
+        from .. import autofind_regions
+        if autofind_regions.active():
+            return autofind_regions.use_on(kind)
+        if (getattr(self._tab.window(), '_buff_regions', None) or {}).get(kind):  # 저장 영역(main_window가 메모리에 둠)
+            self._had_region.add(kind)
+            return True
+        return kind not in self._had_region
+
+    def _apply_boxes(self):
+        """상자 흐림·까닭 한 줄. 스위치가 없는 비상 값에서는 흐리지 않는다(use_switch.dim_when_off와 같은 규칙)."""
+        from .. import autofind_regions
+        for kind, b in self._boxes.items():
+            used = autofind_regions.use_on(kind)
+            b.off_note.setHidden(used)
+            b.item_box.setEnabled(b.tracked and used)
+
+    def _apply_used(self):
+        """켜짐이 바뀌었으면 항목을 다시 모음(꺼진 쪽만 빠지고 다른 쪽 시계는 이어짐). 바뀌었으면 True."""
+        used = tuple(self._tracker_on(kind) for kind in ('buff', 'debuff'))
+        if used == self._last_used:
+            return False
+        self._last_used = used
+        self._apply_boxes()
+        self.refresh_items()
+        return True
+
+    def _on_use_changed(self, _on=None):
+        if self._apply_used():
+            self._tick()  # 줄·경고를 바로 지움
+
+    def _edit_hint(self):
+        """화면 편집 줄 — 켤 트래커가 없으면 스위치를 눌러도 안 켜지는 까닭."""
+        if any(self._tracker_on(kind) for kind in ('buff', 'debuff')):
+            return ''  # 보통 줄(screen_edit_targets.HINTS)
+        return '버프나 디버프 트래커를 켜면 보여요'
 
     def refresh_items(self):
-        """디버프(·버프) 목록 순서·이름에 맞춰 추적 중이고 켠 항목을 다시 모은다."""
+        """디버프(·버프) 목록 순서·이름에 맞춰 켜진 트래커에서 추적 중이고 켠 항목을 다시 모은다."""
         section = read_section()
-        items = [load_item(section, did, self._label(did)) for did in self._ids() if self._tracked(did)]
+        items = [load_item(section, did, self._label(did)) for did in self._ids()
+                 if self._tracked(did) and self._tracker_on('buff' if self._is_buff(did) else 'debuff')]
         self.board.set_items([item for item in items if item.on])
+        for did in set(self._ready_since) | self._held_sound:
+            if did not in self.board.ids:  # 뺀 항목의 기다리던 소리·'사용 가능!'
+                self._ready_since.pop(did, None)
+                self._held_sound.discard(did)
         self._icons.clear()
         self._list.set_sample_rows(self._sample_rows())
         if self._last_access is not None:
@@ -330,7 +385,7 @@ class DebuffCooldown(QObject):
         # 잠금은 디버프 탭 '위치 잠금'을 따름(사용자 12-18), 쓰는 창만(12-21): 목록 창 켬 → 목록만, 끔 → 가운데 경고만
         common = dict(lock=LockFollows(lambda: self._tab_locked), allowed=self._allowed,
                       active=lambda: bool(self._last_access) and bool(self.board.ids), front=self._front,
-                      boss_gate=lambda: self._gate.visible, edit_key=EDIT_KEY,
+                      boss_gate=lambda: self._gate.visible, edit_key=EDIT_KEY, edit_hint=self._edit_hint,
                       edit_enabled=lambda: bool(self.board.ids), set_used=self.set_used)
         host().register(Slot(LIST_KEY, "쿨다운 추적", COMBAT, overlay=self._list, pos=pos_store('listPos'),
                              default_pos=self._list_default, used=self._listed, content=self._list.has_rows,
@@ -585,6 +640,7 @@ class DebuffCooldown(QObject):
         if not self._apply_access():
             self._stop()
             return
+        self._apply_used()
         paused = getattr(self._tab.window(), '_paused', False)
         ids = self.board.ids
         debuff_ids = [did for did in ids if not self._is_buff(did)]
