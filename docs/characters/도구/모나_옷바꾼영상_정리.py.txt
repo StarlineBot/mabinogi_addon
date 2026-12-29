@@ -1,0 +1,41 @@
+# (기획 12-29) 모나 옷 바꾼 영상 → 앱 빌드가 읽을 결과.mp4 (720×1280·24fps·순초록). 떠다니는 반짝이·오른쪽 아래 무늬 지움.
+# 걷기: 받은 영상이 크게 만들어져 키 704·발끝 1101로 줄이고, 기본 옷 걷기와 같은 한 걸음 주기(36~64)만 씀.
+# 실행: 저장소 루트에서 uv run --no-project --with numpy --with opencv-python-headless python -I 이파일.py
+import cv2,numpy as np,subprocess
+A='docs/characters/assets/모나/요청/'
+def rd(f):
+    c=cv2.VideoCapture(f); o=[]
+    while 1:
+        k,i=c.read()
+        if not k: return o
+        o.append(i)
+def key(a):
+    f=a.astype(np.float32); b,g,r=f[...,0],f[...,1],f[...,2]; al=np.clip(1-((g-np.maximum(r,b))-25)/70,0,1)
+    n,l,s,_=cv2.connectedComponentsWithStats((al>.5).astype(np.uint8)); k=1+int(np.argmax(s[1:,4]))
+    al=al*cv2.dilate((l==k).astype(np.uint8),np.ones((3,3),np.uint8)); return np.dstack([b,np.minimum(g,np.maximum(r,b)+8),r])*al[...,None],al
+def box(al): y,x=np.where(al>.5); return x.min(),y.min(),x.max()+1,y.max()+1
+def put(c,al): return np.clip(c+(1-al[...,None])*np.float32([0,255,0]),0,255).astype(np.uint8)
+def write(p,F):
+    h,w=F[0].shape[:2]; q=subprocess.Popen(['ffmpeg','-y','-v','error','-f','rawvideo','-pix_fmt','bgr24','-s',f'{w}x{h}','-r','24','-i','-','-c:v','libx264','-crf','12','-pix_fmt','yuv420p',p],stdin=subprocess.PIPE)
+    for f in F: q.stdin.write(f.tobytes())
+    q.stdin.close(); assert q.wait()==0
+def head(al,top,bot): m=al>.5; m=m.copy(); m[:top]=0; m[bot:]=0; return m
+if __name__=='__main__':
+    base=rd(A+'MO1_서있기/결과.mp4')
+    for d in ('MO27_후드티_서있기','MO29_고스로리_서있기'):
+        K=[key(f) for f in rd(A+d+'/받은원본.mp4')]
+        if '고스로리' in d: K=[tuple(np.roll(q,5,0) for q in k) for k in K]   # 신발 밑창이 얇아 발이 5px 떠서 내림
+        O=[put(*k) for k in K]; write(A+d+'/결과.mp4',O)
+        iou=[];foot=[];col=[]
+        for (c,al),b in zip(K,base):
+            cb,ab=key(b); m,n=head(al,440,680),head(ab,440,680); iou.append((m&n).sum()/(m|n).sum()); foot.append(box(al)[3]-box(ab)[3])
+
+        print(d,len(O),'머리 겹침 최소',round(min(iou),3),'발끝 차',min(foot),max(foot),'이음',round(np.abs(O[-1].astype(int)-O[0]).mean(),2))
+    d='MO28_후드티_걷기'; R=rd(A+d+'/받은원본.mp4'); K=[key(f) for f in R]
+    z=704/np.median([box(a)[3]-box(a)[1] for _,a in K[::8]]); P=[]
+    for c,al in K:
+        x0,y0,x1,y1=box(al); M=np.float32([[z,0,360-z*(x0+x1)/2],[0,z,1101-z*y1]]); g=lambda q:cv2.warpAffine(cv2.GaussianBlur(q,(0,0),.35/z),M,(720,1280)); P.append((g(c),g(al)))
+    W=[put(*p) for p in P]; D=lambda i,j:np.abs(W[i].astype(int)-W[j]).mean()
+    best=sorted((D(i,j),i,j) for i in range(20,60) for j in range(i+22,min(i+40,95)))[:4]; print('크기',round(z,3),'원래 주기 36~64 이음',round(D(36,65),2),'이웃',round(np.median([D(i,i+1) for i in range(36,64)]),2),'가장 좋은',best)
+    b=rd(A+'MO3_걷기/결과.mp4'); write(A+d+'/결과.mp4',W[36:65])
+    print('기본 걷기와 머리 겹침',round(min((head(P[36+i][1],400,680)&head(key(b[i])[1],400,680)).sum()/(head(P[36+i][1],400,680)|head(key(b[i])[1],400,680)).sum() for i in range(29)),3))
