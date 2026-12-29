@@ -1,0 +1,28 @@
+const { chromium } = require('playwright'), E = require('./engine.js');
+(async () => {
+  const b = await chromium.launch();
+  const open = async (meta, run) => {
+    const c = await b.newContext({ viewport: { width: 380, height: 860 } }), p = await c.newPage();
+    p.on('pageerror', e => console.log('오류', e.message));
+    await p.goto('file://' + process.cwd() + '/index.html#fast');
+    await p.evaluate(([m, r]) => { localStorage.setItem('tower-text-2m', JSON.stringify(m)); if (r) localStorage.setItem('tower-text-2r', JSON.stringify(r)); }, [meta, run]);
+    await p.reload(); await p.waitForTimeout(400); return p;
+  };
+  const click = async (p, t) => { const x = await p.$(`.ask button:has-text("${t}"):enabled`); if (!x) return console.log('없음', t); await x.click(); await p.waitForTimeout(400); };
+  const hard = async p => { const x = await p.$('.ask button:has-text("어려움")'); return [(await x.innerText()).replace(/\n+/g, ' '), await x.isDisabled() ? '잠김' : '열림']; };
+  const M = (best, bd) => ({ pts: 0, best, com: {}, open: [], str: 0, runs: 0, bc: {}, ...(bd ? { bd } : {}) });
+  for (const [n, m] of [['처음', M(0)], ['보통 29층', M(29, { n: 29 })], ['쉬움만 30층', M(30, { e: 30 })], ['보통 30층', M(30, { n: 30 })], ['예전 기록 30층', M(30)]]) {
+    const p = await open(m); await click(p, '1층부터'); console.log(n, ...await hard(p));
+  }
+  // 시험용으로 열기
+  let p = await open(M(0)); await click(p, '점수 쓰기'); await click(p, '어려움 바로 열기'); await click(p, '처음으로'); await click(p, '1층부터'); console.log('시험용', ...await hard(p));
+  // 보통 30층을 실제로 깨기
+  const R = E.newRun({ c: 'lena', start: 'lance' }); R.f = 30; R.rooms[30] = 'boss'; R.st = { i: 150, v: 200 }; R.hp = E.stat(R).HP; R.ph = 'room';
+  p = await open(M(29, { n: 29 }), R); await click(p, '이어서');
+  for (let i = 0; i < 40; i++) {
+    const l = await p.innerText('#log'); if (/열렸어요/.test(l)) break;
+    const x = await p.$('.ask button:has-text("화염창"):enabled') || await p.$('.ask button:enabled'); if (x) await x.click(); await p.waitForTimeout(250);
+  }
+  console.log((await p.innerText('#log')).split('\n').filter(x => /30층을|열렸어요/.test(x)).join(' | '));
+  await b.close();
+})();
