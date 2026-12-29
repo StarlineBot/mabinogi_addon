@@ -104,6 +104,9 @@ QUESTS: dict[str, dict[int, Quest]] = {
     "비요른": {150: Quest(150, "비요른의 경계 근무", (("voice_alert", 5),), daily=(("voice_alert", 2),), outfit="shirt"),   # 하루 2번(8-5절)
                200: Quest(200, "손을 떼지 마라", (("pet", 5), ("click", 5)), daily=(("pet", 1), ("click", 1))),   # 칸마다 하루 1 → 최소 5일(12-08)
                300: Quest(300, "북부 대공의 예우", (("late_night", 5),), outfit="formal")},
+    # 모나(기획 12-29 docs/characters/모나_의상.md '♥200 퀘스트'): 50~175는 퀘스트 없이 열림. 300은 옷(고스로리) 영상 전이라 퀘스트 없음 → 299에서 멈춤.
+    # 구석에서 게임하기·화면 끝에 기대기 둘 다 corner_30m에 셈.
+    "모나": {200: Quest(200, "모나의 관객 되기", (("corner_30m", 3), ("late_night", 2)), outfit="hoodie")},
 }
 
 

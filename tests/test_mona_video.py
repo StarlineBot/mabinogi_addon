@@ -223,7 +223,7 @@ def test_lines_alerts_and_voice_pack():
     text = (OUT / "lines.json").read_text(encoding="utf-8")
     raw, data = json.loads(text), ln.parse(text)
     assert text == (paths.resource_dir().parents[2] / "docs/characters/assets/모나/lines.json").read_text(encoding="utf-8")
-    assert data.character == "모나" and sum(map(len, data.lines.values())) == sum(map(len, raw["lines"].values())) == 107
+    assert data.character == "모나" and sum(map(len, data.lines.values())) == sum(map(len, raw["lines"].values())) == 109
     assert "click_sleep" not in data.lines
     sounds = {p.name for p in (paths.resource_dir() / "sounds" / "발랄한 여성").glob("*.mp3")}
     assert len(sounds) == 14 and set(data.alerts) == sounds
@@ -287,9 +287,9 @@ def test_roster_card_and_empty_menus(app):
     assert (art.width(), art.height(), frame.width(), frame.height()) == (438, 547, 487, 603)
     pixmap, rect = ct.card_frame(mona)
     assert rect.x() == -9.6 and abs(pixmap.width() / 2 - rect.width()) <= 1
-    assert [(o.key, o.level) for o in outfits.of("모나")] == [("", 0), ("hoodie", 200), ("white_gothic", 300)]   # 12-28 카드만
+    assert [(o.key, o.level) for o in outfits.of("모나")] == [("", 0), ("hoodie", 200), ("white_gothic", 300)]
     assert stickers.names(mona) == ("인사", "놀림", "인정", "고마움", "사과", "떼쓰기")   # 12-28
-    assert "모나" not in quests.QUESTS
+    assert list(quests.QUESTS["모나"]) == [200]   # 12-29 (300은 옷 영상 뒤)
 
 
 def outfit_card(key):
@@ -340,7 +340,7 @@ def test_wardrobe_shows_two_locked_outfits_and_the_body_stays_base(app, frames, 
     cells[0].picked.emit(cells[0].outfit)
     assert config.load_outfit("모나") == "" and tab.drawer.notice == "1차 옷은 더 친해지면 열려요"
     tab.close()
-    dressed = pw.load_frames("모나", br.MONA, "hoodie")
+    dressed = pw.load_frames("모나", br.MONA, "white_gothic")   # 영상 전인 옷(고스로리)은 몸이 기본 그림
     assert set(dressed) == set(frames) and dressed["stand_0"] == frames["stand_0"]
 
 
@@ -368,14 +368,14 @@ def test_voice_files_are_level_with_the_other_companions():
 
 
 def test_affinity_opens_free_stages_and_stops_before_the_outfit():
-    """50~150은 퀘스트 없이 닿으면 바로 열림, 200은 퀘스트·옷이 아직 없어 199에서 조용히 멈춤('!' 없음)."""
+    """50~150은 퀘스트 없이 닿으면 바로 열림, 200은 옷 퀘스트라 199에서 멈추고 '!'(12-29)."""
     a = aff.Affinity.load({}, key="모나")
     opened = []
     for day in range(60):
         a._roll(f"day-{day}")
         for _ in range(10):
             a._add(1)
-            assert quests.state(a, "모나") is None
+            assert quests.state(a, "모나") == ("offer" if a.value == 199 else None)
             assert a.stage == max(s for s in (0, 50, 75, 100, 125, 150, 175) if s <= a.value)
             opened += [a.stage] if a.stage not in opened else []
     assert opened == [0, 50, 75, 100, 125, 150, 175] and aff.max_for("모나") == 300
@@ -383,7 +383,7 @@ def test_affinity_opens_free_stages_and_stops_before_the_outfit():
     again = aff.Affinity.load(a.to_dict(), key="모나")
     assert (again.value, again.stage) == (199, 175)
     assert [(r.stage, r.mode) for r in memories.test_rows("모나", "모나")] == [
-        (50, "free"), (75, "free"), (100, "free"), (125, "free"), (150, "free"), (175, "free"), (200, "locked"), (300, "locked")]
+        (50, "free"), (75, "free"), (100, "free"), (125, "free"), (150, "free"), (175, "free"), (200, "quest"), (300, "locked")]
 
 
 # ---- 호감도로 섞이는 것(기획 12-28 — 교체가 아니라 무작위) ------------------------------------------

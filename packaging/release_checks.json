@@ -139,7 +139,8 @@
     "tests/test_autofind_v2_engine.py",
     "tests/test_cooldown_tracker_off.py",
     "tests/test_minigame_daily.py",
-    "tests/test_minigame_plays.py"
+    "tests/test_minigame_plays.py",
+    "tests/test_mona_hoodie.py"
   ],
   "coverage": {
     "src/mabinogi_addon/character/affinity.py": {
@@ -153,9 +154,10 @@
         "tests/test_affinity_deep.py",
         "tests/test_starline_deep_1215.py",
         "tests/test_mona_video.py",
-        "tests/test_minigame_daily.py"
+        "tests/test_minigame_daily.py",
+        "tests/test_mona_hoodie.py"
       ],
-      "reason": "호감도 A안(최대 150·구간 0·25·50·75·150·끝 24/49/74/149 멈춤) + 퀘스트 받기·셈·끝내기(take/count/claim), 칸 하나짜리 진행 수, 하루 n칸(아리아 2) + 비요른 최대 300·구간 0·50·100·150·300, ♥200 반응 문턱(WARM_BY_KEY·warm — 구간 아님, 12-07) · 베르타 구간 0·50·100·200·300 + 50 퀘스트 뒤 100·200·300은 퀘스트 없이 값만으로 열림·멈춤 없음(AUTO_FROM_BY_KEY, 옛 99 멈춤 이어서, 사용자 12-07) · (12-07 정정) 베르타 '퀘스트 없이 열기' 되돌림 — 구간마다 퀘스트, 비요른 구간 0·150·200·300, warm = 200 구간 깸 · 첫 퀘스트 하루(쓰다듬기+찔러 보기)×서로 다른 날 2일·옛 저장값 옮기기, 75 구간 퀘스트 없이 열림·Starline 퀘스트 없음(free_for, 12-08) · 하루 제한 칸마다 따로(종류@날짜) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선) · 12-15 Starline ♥100(무료)·125 당근 이벤트 · 모나 공개(12-27): 구석 두 자세(화면 끝 기대기·게임하기)·말하기 세 벌·등록 · 미니게임·스티커 전체 공개와 저절로 뜨는 동행 부탁(minigame-spec 15-3절, 12-29)"
+      "reason": "호감도 A안(최대 150·구간 0·25·50·75·150·끝 24/49/74/149 멈춤) + 퀘스트 받기·셈·끝내기(take/count/claim), 칸 하나짜리 진행 수, 하루 n칸(아리아 2) + 비요른 최대 300·구간 0·50·100·150·300, ♥200 반응 문턱(WARM_BY_KEY·warm — 구간 아님, 12-07) · 베르타 구간 0·50·100·200·300 + 50 퀘스트 뒤 100·200·300은 퀘스트 없이 값만으로 열림·멈춤 없음(AUTO_FROM_BY_KEY, 옛 99 멈춤 이어서, 사용자 12-07) · (12-07 정정) 베르타 '퀘스트 없이 열기' 되돌림 — 구간마다 퀘스트, 비요른 구간 0·150·200·300, warm = 200 구간 깸 · 첫 퀘스트 하루(쓰다듬기+찔러 보기)×서로 다른 날 2일·옛 저장값 옮기기, 75 구간 퀘스트 없이 열림·Starline 퀘스트 없음(free_for, 12-08) · 하루 제한 칸마다 따로(종류@날짜) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선) · 12-15 Starline ♥100(무료)·125 당근 이벤트 · 모나 공개(12-27): 구석 두 자세(화면 끝 기대기·게임하기)·말하기 세 벌·등록 · 미니게임·스티커 전체 공개와 저절로 뜨는 동행 부탁(minigame-spec 15-3절, 12-29) · 모나 후드티·관객 퀘스트·대사(12-29)"
     },
     "src/mabinogi_addon/character/quests.py": {
       "tests": [
@@ -171,9 +173,10 @@
         "tests/test_bjorn_video.py",
         "tests/test_berta_bjorn_quests.py",
         "tests/test_affinity_deep.py",
-        "tests/test_alert_voice_split.py"
+        "tests/test_alert_voice_split.py",
+        "tests/test_mona_hoodie.py"
       ],
-      "reason": "구간 퀘스트 데이터 — 다래 50(8-1) + 나머지 9개(8-3), 옷 그림 없는 단계(시엘) 잠김, 진행 글·카드 글 — 완료 그림은 캐릭터 프레임 폴더 밖(영상판 프레임 목록 검사) · 베르타 첫 퀘스트 50(2일 연속) · 비요른 퀘스트 없음(다음 버전) — 49에서 멈춤, 표시 없음(12-07) · 베르타 100·200·300·비요른 150·200·300 퀘스트(옷 SD 전엔 ready가 막음 — 베르타 99·비요른 149 멈춤, 12-07) · 진행 목록(first_lines·goal_lines·daily_label)·퀘스트별 하루 제한(Quest.daily — 비요른 150 하루 2·레나 50 하루 3)·베르타 200 egg_pet(12-08) · 베르타 200 egg_pet 5·300 any_touch 하루 1·비요른 200 쓰다듬기·찔러 보기 각 하루 1, Starline 25만(50·75 바로, 150 막힘) · 에린 기본 보정 0초·밤 19~7·저장 보정 한 번 0(12-12) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선) · 동행 캐릭터는 그대로·알림만 기본 목소리 — '캐릭터 목소리로 알림' 스위치(alertCharacterVoice, 끄면 sound_path flat·호감도 그대로·voice_alert 안 셈, 12-20)"
+      "reason": "구간 퀘스트 데이터 — 다래 50(8-1) + 나머지 9개(8-3), 옷 그림 없는 단계(시엘) 잠김, 진행 글·카드 글 — 완료 그림은 캐릭터 프레임 폴더 밖(영상판 프레임 목록 검사) · 베르타 첫 퀘스트 50(2일 연속) · 비요른 퀘스트 없음(다음 버전) — 49에서 멈춤, 표시 없음(12-07) · 베르타 100·200·300·비요른 150·200·300 퀘스트(옷 SD 전엔 ready가 막음 — 베르타 99·비요른 149 멈춤, 12-07) · 진행 목록(first_lines·goal_lines·daily_label)·퀘스트별 하루 제한(Quest.daily — 비요른 150 하루 2·레나 50 하루 3)·베르타 200 egg_pet(12-08) · 베르타 200 egg_pet 5·300 any_touch 하루 1·비요른 200 쓰다듬기·찔러 보기 각 하루 1, Starline 25만(50·75 바로, 150 막힘) · 에린 기본 보정 0초·밤 19~7·저장 보정 한 번 0(12-12) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선) · 동행 캐릭터는 그대로·알림만 기본 목소리 — '캐릭터 목소리로 알림' 스위치(alertCharacterVoice, 끄면 sound_path flat·호감도 그대로·voice_alert 안 셈, 12-20) · 모나 후드티·관객 퀘스트·대사(12-29)"
     },
     "src/mabinogi_addon/character/memories.py": {
       "tests": [
@@ -203,9 +206,10 @@
         "tests/test_character.py",
         "tests/test_bjorn_video.py",
         "tests/test_coming_soon_card.py",
-        "tests/test_mona_video.py"
+        "tests/test_mona_video.py",
+        "tests/test_mona_hoodie.py"
       ],
-      "reason": "베르타 공개(12-05) — 시엘 다음 카드, 팩 '자연스러운 여성'(실루엣 카드 없앰), DEV_ONLY 비움 · by_key 시험·추억 · 자연스러운 남성(??? 후보) 폐기 — 카드 7장, 끝은 베르타(12-07) · 비요른 공개(12-07) — 베르타 다음 8번째 카드, 팩 '무뚝뚝한 남성', 최대 300 · 모나 준비 중 카드(12-15) — 비요른 다음 9번째, 고를 수 없음 · 모나 공개(12-27): 구석 두 자세(화면 끝 기대기·게임하기)·말하기 세 벌·등록"
+      "reason": "베르타 공개(12-05) — 시엘 다음 카드, 팩 '자연스러운 여성'(실루엣 카드 없앰), DEV_ONLY 비움 · by_key 시험·추억 · 자연스러운 남성(??? 후보) 폐기 — 카드 7장, 끝은 베르타(12-07) · 비요른 공개(12-07) — 베르타 다음 8번째 카드, 팩 '무뚝뚝한 남성', 최대 300 · 모나 준비 중 카드(12-15) — 비요른 다음 9번째, 고를 수 없음 · 모나 공개(12-27): 구석 두 자세(화면 끝 기대기·게임하기)·말하기 세 벌·등록 · 모나 후드티·관객 퀘스트·대사(12-29)"
     },
     "src/mabinogi_addon/character/outfits.py": {
       "tests": [
@@ -214,9 +218,10 @@
         "tests/test_ciel_video.py",
         "tests/test_quests_more.py",
         "tests/test_berta_bjorn_quests.py",
-        "tests/test_mona_video.py"
+        "tests/test_mona_video.py",
+        "tests/test_mona_hoodie.py"
       ],
-      "reason": "100 착장 → 150(A안) + 시엘 착장(기본·흰 후드 코트 50·니트 머플러 150 — 그림 전이라 잠김) · 비요른 착장 걷어 올린 셔츠 100·북부 대공 예복 300(카드만, 12-07) · 베르타 knit 100·gold_gown 300, 비요른 셔츠 100 → 150(12-07) · 모나 200·300 카드만(12-28)"
+      "reason": "100 착장 → 150(A안) + 시엘 착장(기본·흰 후드 코트 50·니트 머플러 150 — 그림 전이라 잠김) · 비요른 착장 걷어 올린 셔츠 100·북부 대공 예복 300(카드만, 12-07) · 베르타 knit 100·gold_gown 300, 비요른 셔츠 100 → 150(12-07) · 모나 200·300 카드만(12-28) · 모나 후드티·관객 퀘스트·대사(12-29)"
     },
     "src/mabinogi_addon/character/lines.py": {
       "tests": [
@@ -1622,9 +1627,10 @@
       "tests": [
         "tests/test_minigame_request.py",
         "tests/test_minigame_light.py",
-        "tests/test_mona_video.py"
+        "tests/test_mona_video.py",
+        "tests/test_mona_hoodie.py"
       ],
-      "reason": "미니게임 동행 부탁으로 해 보기(제작자 시험, minigame-spec 15-2절, 12-23) · 가벼운 미니게임 셋(제작자 전용, minigame-spec 15절, 12-23) · 모나 공개(12-27): 구석 두 자세(화면 끝 기대기·게임하기)·말하기 세 벌·등록"
+      "reason": "미니게임 동행 부탁으로 해 보기(제작자 시험, minigame-spec 15-2절, 12-23) · 가벼운 미니게임 셋(제작자 전용, minigame-spec 15절, 12-23) · 모나 공개(12-27): 구석 두 자세(화면 끝 기대기·게임하기)·말하기 세 벌·등록 · 모나 후드티·관객 퀘스트·대사(12-29)"
     },
     "src/mabinogi_addon/ui/minigame_request.py": {
       "tests": [

@@ -1,6 +1,7 @@
 """모나 영상판 프레임(기획 12-27 — 공개). 비요른(build_bjorn_video)과 같은 방식.
 
-실행: uv run python -m scripts.build_mona_video
+실행: uv run python -m scripts.build_mona_video [옷 key …]   (없으면 기본 옷. 옷은 outfits/<key>/에 한 벌, 카드 card.png는 그대로)
+- 옷(OUTFITS)은 기본 옷 영상에 옷만 바꾼 것 — 장 이름·놓는 자리·크기가 기본과 같고, 때가 다른 장(말하기·끌기)만 따로 고름.
 - 소스: docs/characters/assets/모나/요청/<번호>_<동작>/결과.mp4 — 720×1280, 24fps, 순초록(받은원본*.mp4는 쓰지 않음). 모두 같은 카메라.
 - 장: 24fps → 12fps(짝수 장), 파일 이름 = 원본 장 번호. 한 바퀴가 홀수 장인 반복(걷기 29장·쓰다듬기 44~54)은 두 바퀴를 돌며 홀수 장까지
   씀(0·2…28·1·3…27 — 장 사이가 늘 2장이라 이음에서도 빠르기가 같음).
@@ -13,6 +14,8 @@
 from __future__ import annotations
 
 import json
+import sys
+from dataclasses import dataclass, field
 
 import cv2
 import numpy as np
@@ -86,23 +89,68 @@ TALKS = {
     "b": ("MO5_말하기2", 40, {"m1": 41, "m2": 45}, {"mid": 12, "emph": 60, "emph2": 57, "end1": 76, "end2": 84}, (328, 618, 74, 54)),
     "c": ("MO6_말하기3", 48, {"m1": 54, "m2": 51}, {"mid": 12, "emph": 44, "emph2": 42, "end1": 68, "end2": 76}, (330, 618, 84, 56)),
 }
+
+
+@dataclass(frozen=True)
+class Outfit:
+    folder: dict                                  # 기본 폴더 이름 → 이 옷 영상(REQ 기준)
+    frames: dict = field(default_factory=dict)    # 장 수가 기본과 다른 영상
+    talks: dict = field(default_factory=dict)     # 말하기 장(기본과 말하는 때가 다름)
+    source: dict = field(default_factory=dict)    # 동작 → {장 이름 번호: 영상 장 번호} (기본과 장 수가 다른 동작)
+    lower: dict = field(default_factory=dict)     # 동작 → (내릴 줄 수, 위 끝, 아래 끝): 앞뒤 동작과 키가 다른 영상 맞춤(sink)
+
+
+def _hoodie_folder(name: str) -> str:
+    number, _, action = name.partition("_")
+    n = int(number[2:])
+    own = {1: "MO27_후드티_서있기/결과.mp4", 3: "MO28_후드티_걷기/결과.mp4"}
+    return own.get(n, f"MO31_후드티_동작/결과/{n:02d}_{action}.mp4")
+
+
+OUTFITS = {
+    # 후드티와 레깅스(♥200, 기획 12-29) — 장 번호는 docs/characters/assets/모나/요청/MO31_후드티_동작/요청.md '결과'
+    "hoodie": Outfit(
+        folder={name: _hoodie_folder(name) for name in {*(v[0] for v in CLIPS.values()), *(v[0] for v in TALKS.values())}},
+        frames={"MO9_끌기": 84},
+        talks={
+            "a": ("MO4_말하기1", 50, {"m1": 48, "m2": 52}, {"mid": 20, "emph": 46, "emph2": 44, "end1": 62, "end2": 74}, (332, 626, 60, 46)),
+            "b": ("MO5_말하기2", 40, {"m1": 41, "m2": 45}, {"mid": 14, "emph": 60, "emph2": 57, "end1": 76, "end2": 84}, (328, 618, 74, 54)),
+            "c": ("MO6_말하기3", 38, {"m1": 39, "m2": 41}, {"mid": 12, "emph": 44, "emph2": 42, "end1": 68, "end2": 76}, (330, 618, 84, 56)),
+        },
+        # 끌기 한 바퀴가 84장(기본 85) — 이름 43개를 그대로 쓰도록 가운데 한 번만 1장 건너뜀(기본도 끝 → 처음이 1장 차), 멈칫하는 장 없음
+        source={"drag": {i: i if i <= 42 else i - 1 for i in range(0, 85, 2)}},
+        # 게임하기만 몸통이 20줄 길게 나와 앉기·일어나기와 이어질 때 머리가 튐(이음 10.1 → 2.9)
+        lower={"game": (20, 950, 1060)}),
+}
 EYES_BOX = (290, 565, 150, 40)   # 얼굴 맞춤 기준(눈 줄)
 GRAB = (360.0, 660.0)            # 잡는 자리 = 목 뒤(서 있기 영상 좌표 — 끌기는 이 높이로 내려 맞춤)
 ICON = (222, 402, 276)            # 미니게임 얼굴 아이콘(짝 맞추기) — 서 있기 0번의 얼굴 정사각형(왼쪽·위·변)
 CROWN_X = (340, 381)             # 정수리 찾는 칸(머리핀·양갈래를 피한 가운데)
 
 
-def read_video(folder: str) -> list[np.ndarray]:
-    cap = cv2.VideoCapture(str(REQ / folder / "결과.mp4"))
+def read_video(folder: str, outfit: Outfit | None = None) -> list[np.ndarray]:
+    where = outfit.folder[folder] if outfit else f"{folder}/결과.mp4"
+    want = (outfit.frames if outfit else {}).get(folder, FRAMES.get(folder, 96))
+    cap = cv2.VideoCapture(str(REQ / where))
     out = []
     while True:
         ok, frame = cap.read()
         if not ok:
             break
         out.append(frame)
-    if len(out) != FRAMES.get(folder, 96):
-        raise SystemExit(f"{folder}: 장 수가 달라요({len(out)})")
+    if len(out) != want:
+        raise SystemExit(f"{where}: 장 수가 달라요({len(out)})")
     return out
+
+
+def sink(image: np.ndarray, down: int, top: int, bottom: int) -> np.ndarray:
+    """top 위(머리·몸통)를 down줄 그대로 내리고 top~bottom에서 줄어든 만큼 흡수 — bottom 아래(발)는 그대로."""
+    h, w = image.shape[:2]
+    y = np.arange(h, dtype=np.float32)
+    squeezed = top + (y - top - down) * (bottom - top) / (bottom - top - down)
+    rows = np.where(y < top + down, y - down, np.where(y < bottom, squeezed, y)).astype(np.float32)
+    columns = np.tile(np.arange(w, dtype=np.float32), (h, 1))
+    return cv2.remap(image, columns, np.repeat(rows[:, None], w, 1), cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT)
 
 
 def crown(image: np.ndarray) -> int:
@@ -115,8 +163,9 @@ def walk_step(frames: list[np.ndarray]) -> float:
     return bjorn.walk_step([*frames, frames[0]])
 
 
-def build(out=None) -> dict:
-    dest = out or OUT
+def build(out=None, key_name: str = "") -> dict:
+    outfit = OUTFITS[key_name] if key_name else None
+    dest = out or (OUT / "outfits" / key_name if key_name else OUT)
     dest.mkdir(parents=True, exist_ok=True)
     made: dict[str, np.ndarray] = {}
     anchors: dict[str, tuple[int, int]] = {}
@@ -127,7 +176,12 @@ def build(out=None) -> dict:
     wanted = {(p, i) for pa, ia, pb, ib in JOINS.values() for p, i in ((pa, ia), (pb, ib))}
     lean_right, step, stand_crown, grab = 0.0, 0.0, 0, []
     for prefix, (folder, indices) in CLIPS.items():   # 영상 하나씩만 메모리에(한 영상 약 350MB)
-        frames = [key(f) for f in read_video(folder)]
+        frames = [key(f) for f in read_video(folder, outfit)]
+        source = outfit.source.get(prefix, {}) if outfit else {}
+        if source:   # 이름 번호 자리에 그 장을 놓음(사이 홀수 자리는 안 쓰임)
+            frames = [frames[source.get(i, source.get(i - 1, 0))] for i in range(max(source) + 1)]
+        if outfit and prefix in outfit.lower:
+            frames = [sink(f, *outfit.lower[prefix]) for f in frames]
         near[prefix] = float(np.median([bjorn._diff(frames[i], frames[i + 2]) for i in range(0, len(frames) - 2, 2)]))
         side = WIDER.get(prefix, 0)
         kept.update({(p, i): frames[i][:, side:frames[i].shape[1] - side] for p, i in wanted if p == prefix})
@@ -138,7 +192,7 @@ def build(out=None) -> dict:
             joins[prefix] = [round(join, 2), round(near[prefix], 2)]
         if prefix == "stand":
             stand_crown = crown(frames[0])
-            if out is None:
+            if out is None and outfit is None:
                 x, y, size = ICON
                 icon = cv2.resize(frames[0][y:y + size, x:x + size], (160, 160), interpolation=cv2.INTER_AREA)
                 (APP_ROOT.parent / "minigame" / "모나.png").write_bytes(cv2.imencode(".png", icon)[1].tobytes())
@@ -164,8 +218,8 @@ def build(out=None) -> dict:
         join, base = bjorn._diff(kept[pa, ia], kept[pb, ib]), max(near[pa], near[pb])
         assert join <= JOIN_LIMIT * base, f"{label} 이음 {join:.2f} > 이웃 {base:.2f} × {JOIN_LIMIT}"
         joins[label] = [round(join, 2), round(base, 2)]
-    for letter, (folder, body_i, mouths, picks, mouth_box) in TALKS.items():
-        frames = [key(f) for f in read_video(folder)]
+    for letter, (folder, body_i, mouths, picks, mouth_box) in (outfit.talks if outfit else TALKS).items():
+        frames = [key(f) for f in read_video(folder, outfit)]
         body = frames[body_i]
         pieces = {"base": body, "blink": body}
         pieces.update({k: mouth_on(body, frames[i], mouth_box, EYES_BOX) for k, i in mouths.items()})
@@ -204,9 +258,10 @@ def build(out=None) -> dict:
         "leanRight": round(lean_right * K, 1),
     }
     (dest / "frames.json").write_text(json.dumps(meta, ensure_ascii=False) + "\n", encoding="utf-8")
-    print("모나", len(made), meta)
+    print("모나", key_name, len(made), meta)
     return meta
 
 
 if __name__ == "__main__":
-    build()
+    for name in sys.argv[1:] or [""]:
+        build(key_name=name)
