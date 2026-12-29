@@ -35,7 +35,7 @@ ball:{n:'화염구',s:'m',f:'fire',c:2,m:.8,t:'all',bu:.3,d:'30% 확률로 화�
 burst:{n:'화염작렬',s:'m',f:'fire',c:2,m:1,t:'one',bx:2.5,d:'화상에 걸린 적이면 {x}배'},
 blast:{n:'대폭발',s:'m',f:'fire',c:4,m:3.4,t:'one',side:.3,bu:1,lock:300,d:'나머지 적에게는 그 30%, 모두 화상'},
 heart:{n:'불붙은 마음',s:'m',k:'s',f:'fire',c:1,v:[0,30,35,40,45,45],t:'me',lock:150,d:'3차례 동안 치명타 확률 +{v}%',star:'다섯 차례 동안'},
-ice:{n:'얼음 송곳',s:'m',f:'ice',c:3,m:2,t:'one',fr:1},
+ice:{n:'얼음 송곳',s:'m',f:'ice',c:3,m:2,t:'one',fr:1,fb:1.3,d:'동상 걸린 적이면 {f}배'},
 icicle:{n:'고드름',s:'m',f:'ice',c:2,m:1.2,t:'one',fr:1},
 crack:{n:'얼음 깨기',s:'m',f:'ice',c:2,m:1.2,t:'one',br:3,d:'결빙된 적이면 {x}배로 깨지고, 나머지 적도 그 절반을 받음'},
 breath:{n:'얼음 숨',s:'m',f:'ice',c:2,m:.5,t:'all',fr:1},
@@ -44,6 +44,7 @@ torn:{n:'얼음 회오리',s:'m',f:'ice',c:4,m:.3,t:'all',fr:2,lock:300,d:'모�
 snow:{n:'눈보라',s:'m',f:'ice',c:4,m:1.3,t:'all',fr:1,lock:200},
 frost:{n:'서리 갑옷',s:'m',k:'s',f:'ice',c:2,v:[0,30,35,40,42,42],t:'me',lock:150,d:'3차례 동안 받는 피해 {v}% 줄이고, 때린 적에게 동상',star:'다섯 차례 동안'},
 spark:{n:'번개 화살',s:'m',f:'bolt',c:2,m:1.8,t:'one'},
+bspear:{n:'벼락 창',s:'m',f:'bolt',c:3,m:2,t:'one',sk:.5,d:'적에게 쌓인 감전 하나마다 +{k}배'},
 chain:{n:'연쇄 번개',s:'m',f:'bolt',c:2,m:.5,t:'bounce',n4:3,d:'적 사이를 세 번 튕김(적이 하나면 한 번만)'},
 surge:{n:'방전',s:'m',f:'bolt',c:1,m:.8,t:'all',ne:1,d:'대신 다음 차례에는 기력이 안 참'},
 thunder:{n:'낙뢰',s:'m',f:'bolt',c:3,m:.8,t:'rand',n4:3,d:'세 번, 칠 때마다 무작위 적'},
@@ -52,6 +53,7 @@ static:{n:'정전기',s:'m',f:'bolt',c:3,m:.3,t:'all',ps:1.4,d:'감전을 모두
 field:{n:'자기장',s:'m',k:'s',f:'bolt',c:1,v:[0,3,4,5,6,6],t:'me',d:'{v}차례 동안 차례마다 모든 적에게 감전 1',star:'감전 2씩'},
 charge:{n:'충전',s:'m',k:'s',f:'bolt',c:0,v:[0,3,4,5,5,5],dr:[1,.5,.5,.4,.3,.15],t:'me',lock:100,d:'기력 {v}칸 채움, 이번 차례 받는 피해 절반',star:'피해를 방어만큼 막음'},
 arrow:{n:'마력 화살',s:'m',c:2,m:2,t:'one',sure:1,d:'빗나가지 않음'},
+pulse:{n:'마력 파동',s:'m',c:2,m:.9,t:'all'},
 dice:{n:'주사위 장난',s:'m',c:3,m:1,t:'all',lo:.5,hi:2,d:'적마다 무작위'},
 seed:{n:'씨앗 심기',s:'m',c:3,m:1,t:'one',grow:2.4,lock:100,d:'두 차례 뒤 꽃이 피며 {g}배 더'},
 meteor:{n:'운석',s:'m',c:4,m:3.6,t:'one',lock:300},
@@ -60,6 +62,7 @@ ward:{n:'마력 방벽',s:'m',k:'s',c:2,v:[0,40,45,50,52,52],t:'me',d:'3차례 �
 // 희생(마법 쪽)
 drip:{n:'피 흘리기',s:'m',k:'s',f:'blood',c:1,v:[0,6,7,8,9,9],t:'me',d:'3차례 동안 내 차례가 끝날 때마다 HP를 3% 잃고 보호막 {v}% 얻음',star:'다섯 차례 동안'},
 rbolt:{n:'핏빛 화살',s:'m',f:'blood',c:1,m:1.6,t:'one',hpc:.04,sv:.06,d:'HP를 4% 잃고 보호막 6% 얻음'},
+rmist:{n:'핏빛 안개',s:'m',f:'blood',c:2,m:.6,t:'all',hh:[.02,.05],d:'맞은 적마다 HP를 2% 잃고 보호막 5% 얻음'},
 rwave:{n:'핏빛 파도',s:'m',f:'blood',c:3,m:.8,t:'all',sp:.6,d:'보호막이 HP의 10%일 때마다 +{q}배(30%까지)'},
 reap:{n:'거두기',s:'m',k:'s',f:'blood',c:1,v:[0,50,55,60,65,65],t:'me',free:1,once:1,d:'보호막을 모두 거둬 그 {v}%만큼 HP 회복. 차례를 쓰지 않음, 층마다 한 번',star:'층마다 두 번'},
 // 물리
@@ -103,7 +106,7 @@ aid:{n:'응급 치료',s:'p',k:'s',c:2,v:[0,20,24,28,30,30],t:'me',once:1,d:'HP 
 shout:{n:'함성',s:'p',k:'s',c:2,v:[0,50,55,60,65,65],t:'me',lock:150,d:'적 전체의 다음 공격을 {v}% 약하게',star:'다음 공격 두 번'}};
 const TN={rand:'무작위 적',bounce:'튕긴 적',one:'적 하나',two:'앞의 둘',three:'앞의 셋',all:'적 전체',me:'나'};
 const mul=(k,g)=>SK[k].m*LM[g];
-const desc=(k,g)=>{const q=SK[k];return(q.m?`${q.tn||TN[q.t]}에게 ${q.lo?+(mul(k,g)*q.lo).toFixed(2)+'~':''}${+(mul(k,g)*(q.hi||1)).toFixed(2)}배${q.d?', ':''}`:'')+(q.d||'').replace('{v}',q.v?.[g]).replace('{e}',q.per&&+(q.per*LM[g]).toFixed(2)).replace('{x}',+(mul(k,g)*(q.bx||q.br||1)).toFixed(2)).replace('{b}',q.bb&&+(mul(k,g)*q.bb).toFixed(2)).replace('{p}',q.ps&&+(q.ps*LM[g]).toFixed(2)).replace('{o}',q.so&&+(mul(k,g)*q.so).toFixed(2)).replace('{q}',q.sp&&+(q.sp*LM[g]).toFixed(2)).replace('{g}',q.grow&&+(q.grow*LM[g]).toFixed(2))+(g==5&&q.star?` → ${q.star}`:'')};
+const desc=(k,g)=>{const q=SK[k];return(q.m?`${q.tn||TN[q.t]}에게 ${q.lo?+(mul(k,g)*q.lo).toFixed(2)+'~':''}${+(mul(k,g)*(q.hi||1)).toFixed(2)}배${q.d?', ':''}`:'')+(q.d||'').replace('{v}',q.v?.[g]).replace('{e}',q.per&&+(q.per*LM[g]).toFixed(2)).replace('{x}',+(mul(k,g)*(q.bx||q.br||1)).toFixed(2)).replace('{b}',q.bb&&+(mul(k,g)*q.bb).toFixed(2)).replace('{p}',q.ps&&+(q.ps*LM[g]).toFixed(2)).replace('{f}',q.fb&&+(mul(k,g)*q.fb).toFixed(2)).replace('{k}',q.sk&&+(q.sk*LM[g]).toFixed(2)).replace('{o}',q.so&&+(mul(k,g)*q.so).toFixed(2)).replace('{q}',q.sp&&+(q.sp*LM[g]).toFixed(2)).replace('{g}',q.grow&&+(q.grow*LM[g]).toFixed(2))+(g==5&&q.star?` → ${q.star}`:'')};
 const MOB={ // 확률: 보통 65 강한 20 쉼 15가 기본, 몹마다 하나씩 다름. 세기는 능력치 총합으로만 정함
 slime:{act:{n:65,b:20,r:15}},ghost:{hide:1,act:{n:65,b:20,r:15}},shroom:{psn:1,act:{n:80,r:20}},bat:{quick:1,act:{n:100}},golem:{}};
 const BOSS={pumpkin:'먹보 호박',king:'대왕 버섯',bear:'눈덩이 곰'},BM={pumpkin:[.8,.8],king:[.9,.9],bear:[1,1]};
@@ -174,7 +177,7 @@ const critOf=(R,k,m)=>R.B.fn>0?1:Math.min(T.CMAX,stat(R).cr+(SK[k]?.cr||0)+(SK[k
 const multi=q=>!!q&&(q.t!='one'||!!q.side)&&!!q.m;
 const trait=(R,q,m)=>{const B=R.B,c=who(R),X=T.TR;return c=='lena'?(q?.s=='m'?X.lena:0):c=='star'?(multi(q)?X.star:0):c=='ciel'?(B.ct===m.id&&!multi(q)?X.ciel*B.cc:0):c=='berta'?(q?.m&&B.ls&&B.ls!=q.s?X.berta:0):c=='bjorn'?X.bjorn*(B.rg||0):0};
 function dmg(R,k,g,m,cr){const B=R.B,q=SK[k],mag=q?.s=='m';const bon=B.bonus+(m.vt?T.VUL:0)+(mag&&B.cn?B.chant:0)+(B.fx.pow?T.MT.pow:0)+(B.fx.rage?T.MT.rage:0)+trait(R,q,m);
- return atkOf(R,k)*Math.max(.1,1+perkB(R,k,m))*(has(R,'gamble')&&cr?1+T.PK.gamble/2:1)*(q?mul(k,g)+(q.per?q.per*LM[g]*(m.bl||0):0)+(q.ps?q.ps*LM[g]*(m.sh||0):0)+(q.sp?q.sp*LM[g]*thick(R,q.sm||3):0):1)*(1+bon)*(1+setD(R,q?.f))*(q?.bx&&m.bu?q.bx:1)*(q?.bb&&m.bl?q.bb:1)*(q?.f=='blow'&&m.bw?1+T.WEAK+setB(R,'blow'):1)*(m.zz&&!m.boss?T.TR.darae:1)*(q?.low&&m.hp<m.mx*.3?q.low:1)*(q?.first&&!B.t?q.first:1)*(q?.so&&seeB(m)?q.so:1)*(m.iz&&brks(q)?q.br||T.BRK:1)*(m.iz?1+setB(R,'ice'):1)*(cr?(B.fn?B.focus:2)+(q?.f=='fire'&&setB(R,'fire')?T.FCD:0)+(q?.f=='stab'?setB(R,'stab'):0):1)}
+ return atkOf(R,k)*Math.max(.1,1+perkB(R,k,m))*(has(R,'gamble')&&cr?1+T.PK.gamble/2:1)*(q?mul(k,g)+(q.per?q.per*LM[g]*(m.bl||0):0)+(q.ps?q.ps*LM[g]*(m.sh||0):0)+(q.sk?q.sk*LM[g]*(m.sh||0):0)+(q.sp?q.sp*LM[g]*thick(R,q.sm||3):0):1)*(1+bon)*(1+setD(R,q?.f))*(q?.bx&&m.bu?q.bx:1)*(q?.bb&&m.bl?q.bb:1)*(q?.f=='blow'&&m.bw?1+T.WEAK+setB(R,'blow'):1)*(m.zz&&!m.boss?T.TR.darae:1)*(q?.low&&m.hp<m.mx*.3?q.low:1)*(q?.first&&!B.t?q.first:1)*(q?.so&&seeB(m)?q.so:1)*(q?.fb&&m.fr?q.fb:1)*(m.iz&&brks(q)?q.br||T.BRK:1)*(m.iz?1+setB(R,'ice'):1)*(cr?(B.fn?B.focus:2)+(q?.f=='fire'&&setB(R,'fire')?T.FCD:0)+(q?.f=='stab'?setB(R,'stab'):0):1)}
 const seeB=m=>!!m.see&&'bB'.includes(m.p);
 const hits=(R,k,i)=>{const e=R.B.e,q=SK[k],t=q?.t||'one';return q?.rep?Array(q.rep).fill(e.map((_,j)=>j)).flat():q?.two?[i,i]:q?.side?[i,...e.map((_,j)=>j).filter(j=>j!=i)]:t=='all'||t=='rand'?e.map((_,j)=>j):t=='bounce'?(e.length<2?[0]:[0,1,2].map(j=>j%e.length)):t=='one'?[i]:e.slice(0,t=='two'?2:3).map((_,j)=>j)};
 const brks=q=>!!q&&!!(q.br||q.f=='blow'&&q.m);
