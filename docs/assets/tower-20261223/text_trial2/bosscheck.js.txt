@@ -1,0 +1,30 @@
+const { chromium } = require('playwright');
+(async () => {
+  const b = await chromium.launch(), seen = {};
+  const run = async (who, n) => {
+    const c = await b.newContext({ viewport: { width: 380, height: 1400 } }), p = await c.newPage();
+    p.on('pageerror', e => console.log('오류', e.message));
+    await p.goto('file://' + process.cwd() + '/index.html#fast'); await p.waitForTimeout(300);
+    const click = async t => { const x = await p.$(`.ask button:has-text("${t}"):enabled`); if (x) { await x.click(); await p.waitForTimeout(250); } return !!x; };
+    for (const t of ['Starline 보스와', '보통', who]) await click(t);
+    await (await p.$('.ask button:enabled')).click(); await p.waitForTimeout(500);
+    let i = 0;
+    for (; i < 70; i++) {
+      const l = await p.innerText('#log'); if (/이겼어요!|쓰러졌어요/.test(l)) break;
+      const bs = await p.$$('.ask button:enabled'); if (!bs.length) { await p.waitForTimeout(120); continue; }
+      const T = await Promise.all(bs.map(x => x.innerText()));
+      const big = /초신성! 강한/.test(l.split('\n').slice(-14).join());
+      const k = big ? T.findIndex(x => /방어 —/.test(x)) : T.findIndex(x => /기력 \d/.test(x) && !/공격 —/.test(x));
+      await bs[k < 0 ? 0 : k].click(); await p.waitForTimeout(140);
+    }
+    const L = (await p.innerText('#log')).split('\n');
+    for (const x of L) for (const [k, r] of Object.entries({ 등장: /여기까지|똑같이/, 스킬: /들고 있는/, 파동: /Starline의 별빛 파동/, 별무리: /기력 1을 뺏/, 초신성: /Starline의 초신성!/, 혜성: /Starline의 혜성/, 블랙홀: /블랙홀이 무너졌/, 상태: /상대의 (블랙홀|중력장)/, 붕괴: /Starline의 중력 붕괴/, 중력장: /의 중력장! 네/, 장난: /별의 장난!/, 잠김: /이번 차례에는 스킬을 못/, 예고: /다음 행동: (별빛|별무리|초신성|혜성|블랙홀|중력|별의)/, 끝: /이겼어요!|봐준/ })) if (r.test(x) && !/레벨\]/.test(x) && !seen[k]) seen[k] = x.trim();
+    const m = await p.evaluate(() => [localStorage.getItem('tower-text-2m'), document.documentElement.scrollWidth - innerWidth]);
+    if (!n) console.log('저장', (m[0] || '').slice(0, 120), '넘침', m[1]);
+    await c.close(); return /이겼어요!/.test(L.join()) ? 1 : 0;
+  };
+  let w = 0; const jobs = []; for (let i = 0; i < 12; i++) jobs.push([['레나', '이안', '비요른', 'Starline'][i % 4], i]);
+  for (let i = 0; i < 12; i += 4) w += (await Promise.all(jobs.slice(i, i + 4).map(a => run(...a)))).reduce((a, b) => a + b);
+  for (const k in seen) console.log(k, '|', seen[k]); console.log('이김', w, '/ 12');
+  await b.close();
+})();
