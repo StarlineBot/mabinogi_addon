@@ -1,0 +1,19 @@
+const { chromium } = require('playwright'), E = require('./engine.js');
+(async () => {
+  // 계산 확인
+  const S = (g, l) => { const s = E.stat({ ...E.newRun({ c: 'ian' }), st: { g: g - 2, l: l - 1 } }); return `민첩${g} 회피 ${(s.dg * 100).toFixed(0)}% 기력 ${s.de} / 행운${l} 치명타 ${(s.cr * 100).toFixed(0)}% 한계돌파 ${(s.brk * 100).toFixed(0)}% 천운 ${(s.lucky * 100).toFixed(0)}%`; };
+  for (const n of [4, 5, 9, 10, 11, 14]) console.log(S(n, n));
+  const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 380, height: 1500 } });
+  p.on('pageerror', e => console.log('오류', e.message));
+  await p.goto('file://' + process.cwd() + '/index.html#fast');
+  for (const st of [{ g: 1, l: 2 }, { g: 7, l: 7 }]) {
+    const R = E.newRun({ c: 'ian' }); R.f = 5; R.st = st; R.ph = 'reward'; R.q = [{ t: 'stat', o: [{ g: 2, v: 2 }, { l: 3, g: 2 }, { a: 3, l: 1 }], brk: 0 }];
+    await p.evaluate(r => { localStorage.setItem('tower-text-2r', JSON.stringify(r)); }, R); await p.reload(); await p.waitForTimeout(400);
+    await (await p.$('.ask button:has-text("이어서")')).click(); await p.waitForTimeout(500);
+    console.log((await p.innerText('#log')).split('\n').filter(x => /\[(민첩|행운)|회피 |보너스!|남음/.test(x)).slice(-14).join('\n'));
+    await (await p.$$('.ask button'))[1].click(); await p.waitForTimeout(600);
+    console.log('고른 뒤', (await p.innerText('#log')).split('\n').filter(x => /올랐어요/.test(x)).slice(-1)[0]);
+  }
+  console.log('넘침', await p.evaluate(() => document.documentElement.scrollWidth - innerWidth));
+  await b.close();
+})();
