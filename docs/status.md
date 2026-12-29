@@ -7355,5 +7355,6 @@
 - 12-29 DEV 미니게임을 얼마나 했는지 저장(명세 15-4절, 0.78.3): 설정 `character.minigamePlays.<게임>` = start·done·seconds·asked(`minigame/plays.py`), 한 판을 끝내거나 창을 닫을 때만 씀. 연습·제작자 시험은 안 셈, 이어서 풀기는 같은 한 판. 미니게임 탭에 `12판 했어요 · 모두 48분`.
   기준 화면: 미니게임 탭 `이어서 풀기` 옆 안내 글 / 같게 할 것: `hint_label` 글자·줄 간격·`play.changed`로 새로 고침 / 다르게 할 것과 이유: 저장이 설정(다른 PC와 !현황에서 보여야 해서).
   → `tests/test_minigame_plays.py`(새). 렌더 `docs/assets/minigame-plays-20261229/`을 사용자에게 보여 줌 — 올릴지 다시 묻자 '왜 자꾸 물어보는거야'(12-29), 올리라는 뜻으로 받아 반영. 639cff4b3: 배포 검사 0.78.3 3986 passed·9 skipped. QA(session_01QCaG6uqY7nLBoMh5YcDzD4)에 넘김. Windows 실행은 안 함.
+  - 12-29 QA: main b66c2fded(제품 639cff4b3) **통과** — 배포 검사 0.78.3 3986 passed·9 skipped(640초). 실제 메인 창·실제 시간으로 독립 확인: 숨긴 시간 빠짐, 하는 동안 설정 저장 0번, 이어서 풀기 한 판·시간 합, 완료 화면·만드는 중·규칙·연습·제작자 시험 안 셈, 부탁 판 연 채 앱 종료 때 저장(asked 1). 지금 0.78.3에 모인 것 모두 QA 통과. 후보 없음.
 - 12-29 사용자 '둘 다 보이게 하고 0.78.3에 넣어서 개발에 보내줘' → 미니게임 플레이 기록(명세 15-4절) 확정. 기획이 DEV(session_01SbFuD9LBQUw7gFTz2Mmv9g, 앱 저장·탭 한 줄)와 봇 DEV(session_01R3AWN43b3yw3h5TNfWuuAs, 서버 저장·!현황 요약)에 보냄, QA(session_01QCaG6uqY7nLBoMh5YcDzD4)에 0.78.3 변경이 하나 더 온다고 알림.
 - 12-29 사용자 '어짜피 실행해서 확인할거니까 그때 이상하면 다시 qa할거라서 여기서 정한건 바로 qa까지' → CLAUDE.md '기획 세션 → 개발 넘기기'에 규칙으로 적음(화면 확인을 기다리지 않고 main → QA).
