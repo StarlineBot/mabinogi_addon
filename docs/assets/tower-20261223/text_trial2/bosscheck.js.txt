@@ -18,7 +18,7 @@ const { chromium } = require('playwright');
       await bs[k < 0 ? 0 : k].click(); await p.waitForTimeout(140);
     }
     const L = (await p.innerText('#log')).split('\n');
-    for (const x of L) for (const [k, r] of Object.entries({ 등장: /여기까지|똑같이/, 스킬: /들고 있는/, 파동: /Starline의 별빛 파동/, 별무리: /기력 1을 뺏/, 초신성: /Starline의 초신성!/, 혜성: /Starline의 혜성/, 블랙홀: /블랙홀이 무너졌/, 상태: /상대의 (블랙홀|중력장)/, 붕괴: /Starline의 중력 붕괴/, 중력장: /의 중력장! 네/, 장난: /별의 장난!/, 잠김: /이번 차례에는 스킬을 못/, 예고: /다음 행동: (별빛|별무리|초신성|혜성|블랙홀|중력|별의)/, 끝: /이겼어요!|봐준/ })) if (r.test(x) && !/레벨\]/.test(x) && !seen[k]) seen[k] = x.trim();
+    for (const x of L) for (const [k, r] of Object.entries({ 등장: /여기까지|똑같이/, 스킬: /들고 있는/, 파동: /Starline의 별빛 파동/, 별무리: /기력 1을 뺏/, 초신성: /Starline의 초신성!/, 혜성: /Starline의 혜성/, 블랙홀: /블랙홀이 무너졌/, 상태: /상대의 (블랙홀|중력장)/, 붕괴: /Starline의 중력 붕괴/, 중력장: /의 중력장! 네/, 장난: /별의 장난!/, 잠김: /이번 차례에는 스킬을 못/, 예고: /다음 행동: (별빛|별무리|초신성|혜성|블랙홀|중력|별의)/, 특성: /특성 \[강적\]/, 끝: /이겼어요!|봐준/ })) if (r.test(x) && !/레벨\]/.test(x) && !seen[k]) seen[k] = x.trim();
     const m = await p.evaluate(() => [localStorage.getItem('tower-text-2m'), document.documentElement.scrollWidth - innerWidth]);
     if (!n) console.log('저장', (m[0] || '').slice(0, 120), '넘침', m[1]);
     await c.close(); return /이겼어요!/.test(L.join()) ? 1 : 0;

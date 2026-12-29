@@ -125,6 +125,8 @@ const desc=(k,g)=>{const q=SK[k];return(q.m?`${q.tn||TN[q.t]}에게 ${q.lo?+(mul
 const MOB={ // 확률: 보통 65 강한 20 쉼 15가 기본, 몹마다 하나씩 다름. 세기는 능력치 총합으로만 정함
 slime:{act:{n:65,b:20,r:15}},ghost:{hide:1,act:{n:65,b:20,r:15}},shroom:{psn:1,act:{n:80,r:20}},bat:{quick:1,act:{n:100}},golem:{}};
 const BOSS={pumpkin:'먹보 호박',king:'대왕 버섯',bear:'눈덩이 곰',star:'Starline'},BM={pumpkin:[.8,.8],king:[.9,.9],bear:[1,1],star:[1,1]};
+// 보스용 특성: 계산은 mk 한 곳에서만. 보스에 이름만 붙이면 됨
+const FTR={strong:{n:'강적',d:'능력치 총합 +10, 체력 1마다 HP +5',sum:10,hpv:5}},BOSSTR={star:'strong'};
 const MULT={n:T.N,b:T.S,r:0,c:0,eat:0,call:0,p:.35,B:3,wave:.8,swarm:.5,nova:T.S,comet:1.2,hole:.5,press:.5,grav:0,prank:0};
 // 최종층 보스 Starline이 드는 전용 스킬. 셋을 무작위로 들고, 스킬을 쓴 다음 차례에는 스킬을 안 씀
 const SBS=['wave','swarm','nova','comet','hole','press','grav','prank'],BIG=p=>p=='b'||p=='B'||p=='nova';
@@ -139,9 +141,9 @@ function roll(R,a){for(let f=a;f<a+10;f++){const w={fight:62,camp:16,meet:22},b=
 function enter(R){R.f++;if(!R.rooms[R.f])roll(R,R.f);let r=R.rooms[R.f];if(R.next.strong&&['fight','camp','meet'].includes(r)){r=R.rooms[R.f]='strong';R.reward=1;R.next.strong=0}return r}
 // 총합 n을 힘·지능·체력·민첩에 무작위로(적어도 1씩). 박쥐는 민첩이 절반쯤
 function roll4(n,k){const s={a:1,i:1,v:1,g:1};if(MOB[k]?.quick)s.g=Math.max(1,Math.floor(n*.45));let r=Math.max(0,n-s.a-s.i-s.v-s.g);while(r--)s[pick(['a','i','v','g'])]++;return s}
-function mk(k,n,[hs,as]=[1,1],o={}){const s=roll4(n,k),hp=Math.round((100*hs+20*s.v)*(o.hm||1));return{k,s,sum:s.a+s.i+s.v+s.g,hp,mx:hp,at:(12*as+3*Math.max(s.a,s.i))*(o.am||1),dg:cap(T.EV*s.g,T.EVX),wk:0,vt:0,psn:0,pt:0,ch:0,...o}}
+function mk(k,n,[hs,as]=[1,1],o={}){const t=FTR[o.tr]||{sum:0,hpv:0},s=roll4(n+t.sum,k),hp=Math.round((100*hs+(20+t.hpv)*s.v)*(o.hm||1));return{k,s,sum:s.a+s.i+s.v+s.g,hp,mx:hp,at:(12*as+3*Math.max(s.a,s.i))*(o.am||1),dg:cap(T.EV*s.g,T.EVX),wk:0,vt:0,psn:0,pt:0,ch:0,...o}}
 function battle(R,kind){const f=R.f,L=Math.max(4,Math.round(limit(f)*T.DM*dif(R).m));let e=[];const ks=f<3?['slime']:f<6?['slime','ghost','bat']:Object.keys(MOB);
- if(kind=='boss'){const K=Object.keys(BOSS).filter(x=>x!='star'),l=K.filter(x=>!R.boss.includes(x)),b=T.FB&&f==T.maxF?'star':pick(l.length?l:K);R.boss.push(b);const B=mk(b,L,[1,1],{boss:1,big:1,hm:T.BH*BM[b][0],am:T.BA*BM[b][1]});if(b=='star')B.own=shuf(SBS).slice(0,3);
+ if(kind=='boss'){const K=Object.keys(BOSS).filter(x=>x!='star'),l=K.filter(x=>!R.boss.includes(x)),b=T.FB&&f==T.maxF?'star':pick(l.length?l:K);R.boss.push(b);const B=mk(b,L,[1,1],{boss:1,big:1,tr:BOSSTR[b],hm:T.BH*BM[b][0],am:T.BA*BM[b][1]});if(b=='star')B.own=shuf(SBS).slice(0,3);
   if(b=='pumpkin'){const s=()=>({...mk('mini',4),hp:Math.round(B.mx*.09),mx:Math.round(B.mx*.09),at:B.at*.25,s:null,dg:0});e=[s(),B,s(),s()]}else e=[B]}
  else if(kind=='mid'||kind=='strong')e=[mk(pick(ks.filter(k=>k!='bat')),L+(kind=='strong'?3:0),[1,1],{big:1})];
  else{const n=f==1?1:+wpick(f<5?{1:60,2:40}:{1:40,2:35,3:25}),[sh,bs]=n==1?[1,1]:n==2?T.G2:T.G3;for(let i=0;i<n;i++)e.push(mk(pick(ks),Math.max(4,Math.round(L*sh)),[bs,bs]))}
@@ -295,4 +297,4 @@ function meetOf(R){const me=CH[who(R)].n,can_=n=>OFFER[n].o.map((x,i)=>i).filter
 // 모닥불의 행운: 한계돌파와 같은 확률(행운 1마다 1%, 최대 12%)로 셋 중 하나
 function dream(R){if(rnd()>=stat(R).brk)return null;const l=['full','stat'];if(low(R))l.push('skill');const k=pick(l);if(k=='full'){heal_(R,1);return{k}}if(k=='stat'){const x=pick(Object.keys(BASE));addStat(R,{[x]:2});return{k,x}}const x=pick(R.sk.filter(x=>x.g<3));x.g++;return{k,x:x.k,g:x.g}}
 const PRICE=n=>Math.round(1000*1.5**n);
-if(typeof module!='undefined')module.exports={lvSum,BIG,SBS,pass,dif,T,CH,who,atS,atkOf,mul,multi,SK,FAM,brks,critOf,famN,setD,setB,LV,MOB,BOSS,STN,BASE,stat,limit,newRun,enter,battle,act,foes,can,cost,dmg,hits,hurtOf,skills,take,bundles,main,addStat,rewardsOf,gain,PERK,perk0,has,level,addPerk,OFFER,meetOf,dream,heal_,setRnd,pick,PRICE,pool};
+if(typeof module!='undefined')module.exports={lvSum,FTR,BOSSTR,BIG,SBS,pass,dif,T,CH,who,atS,atkOf,mul,multi,SK,FAM,brks,critOf,famN,setD,setB,LV,MOB,BOSS,STN,BASE,stat,limit,newRun,enter,battle,act,foes,can,cost,dmg,hits,hurtOf,skills,take,bundles,main,addStat,rewardsOf,gain,PERK,perk0,has,level,addPerk,OFFER,meetOf,dream,heal_,setRnd,pick,PRICE,pool};
