@@ -277,15 +277,15 @@ class CharacterController(QObject):
             self._egg_stage_changed()
             self._apply_motions(self.window)
         if stage > before and self.window is not None:
+            for item in motions.reveals(roster.folder(self.character)):   # 원래 동작이 섞이는 구간(모나·베르타·비요른) — 새 동작부터 한 번
+                if item.stage == stage and not self._dressed():   # 둘째 말하기는 바로 아래 구간 오름 말부터
+                    self.window.brain.debut(item.state, self._clock())
             picker = self.picker()
             if picker is not None:
                 self._say(picker.stage_up(stage))
             new = [m.key for m in self._motions() if m.stage == stage]
             if new and new[0] in self.window.brain.motions:   # 구간 오름 — 새 모션을 한 번 바로(말풍선 뒤 서 있으면)
                 self.window.brain.show_motion(new[0], self._clock())
-            for item in motions.reveals(roster.folder(self.character)):   # 원래 동작이 섞이는 구간(모나) — 새 동작부터 한 번
-                if item.stage == stage and not self._dressed():
-                    self.window.brain.debut(item.state, self._clock())
 
     def preview_motion(self, key: str) -> bool:
         """제작자 '모션 보기' — 호감도 모션(motion_*)은 해금과 무관하게 지금 옷에 그림이 있으면 바로 한 번(구석·말하기 중이면 안 함),

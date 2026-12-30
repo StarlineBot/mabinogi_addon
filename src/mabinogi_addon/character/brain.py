@@ -160,6 +160,15 @@ def _talk_anims(sets) -> dict:
             "talk_end": (tuple(n for n, _ in steps), tuple(d for _, d in steps), False)}
 
 
+def _talk_preview(s: dict) -> tuple[tuple[str, ...], tuple[float, ...], bool]:
+    """말하기 한 벌을 한 번 보여 주는 표(추억 칸·모션 보기 'talk2' — 상태 아님): 사이 → 입 두 바퀴 → 강조 → 깜빡 → 끝.
+    둘째 벌 그림을 읽게 하는 자리이기도 함."""
+    steps = [(s["mid"], MID_SECONDS), *((s[k], MOUTH_SECONDS) for k in MOUTH_ORDER * 2), (s["emph"], EMPH_SECONDS[0]),
+             (s["emph2"], EMPH_SECONDS[1]), (s["base"], MOUTH_SECONDS), (s["blink"], BLINK_SECONDS),
+             *((s[k], d) for k, d in _end_steps(s))]
+    return tuple(n for n, _ in steps), tuple(d for _, d in steps), False
+
+
 DARE_TALK = (talk_set(),)
 ANIMS.update(_talk_anims(DARE_TALK))
 SITTING = ("crouch", "sit_drowsy", "sit_doze", "sit_half", "sit_notice") + SLEEPING
@@ -194,6 +203,7 @@ class Profile:
     click_talks: bool = False             # 서서 클릭 = 놀람 그림 없이 바로 말하기(이안, 사용자 11-24)
     walk_speed: float = WALK_SPEED        # 걷는 빠르기(논리 px/초) — 걷기 그림 한 바퀴 거리에 맞춤
     talk_sets: tuple = ()                 # 말하기 그림 벌(아리아는 A·B — 말 한 번마다 무작위)
+    talk2_stage: int = 0                  # 둘째 말하기 벌부터 섞이기 시작하는 호감도 구간(베르타 25·비요른 50) — 그 전엔 첫 벌만
     pet_shake: bool = False               # 쓰다듬기 참는 중 좌우 1px 떨림(레나)
     pet_finish: bool = False              # 쓰다듬기 끝(pet_out = 한 회차 전체)을 지금 반복 장부터 이어 끝까지(베르타 R10-3 — 기획 12-06)
     rare_extra: str | None = None         # 드문 기본 동작(게임 밖 서 있기에서 3~6분에 한 번, 1바퀴)
@@ -704,6 +714,8 @@ def _r2(a: int, b: int) -> tuple[int, ...]:
 BERTA_WALK = (*range(0, 38, 2), *range(56, 96, 2))
 
 
+BERTA_RISE2_TIME = 4.0   # 의자에서 일어나기 61장을 이 시간에 — 바닥 앉기에서 일어나기(R15 4초)보다 길지 않게(기획 12-30)
+
 BERTA_ANIMS = {
     "stand": (*_b("stand", _r2(0, 94)), True),          # R1 왕복(끝 → 처음 2px 차)
     "walk": (*_b("walk", BERTA_WALK), True),            # R3-2 오른쪽 보는 제자리 옆걸음(두 바퀴, 원본 컷 구간 뺌)
@@ -738,14 +750,22 @@ BERTA_ANIMS = {
     "eggpet": (*_b("eggpet", egg_pet_indices(*EGG_PET_LOOP)), False),
     "eggrise": (*_b("eggrise", range(0, 96, 2)), False),
     "joy": (*_b("joy", range(0, 96, 2)), False),   # 기쁨 R31(박수)
+    # 둘째 앉기(♥75 — 기획 12-30 R34): 의자에 앉아 다리를 꼬고 뜨개감을 꺼냄 → 뜨개질 반복(끝 → 처음 이음은 이웃 장 차 수준) → 거꾸로
+    "sit_loop2": (*_b("chair", range(54, 90, 2)), True),
+    "sit_notice2": (("chair_54",), (1.2,), False),           # 그때 장 그대로(notice_holds)
     **egg_mod.ANIMS,
 }
-BERTA_TALK = ({**talk_set(), "end1": "talk_end1_0", "end2": "talk_end2_0"},)
-BERTA_ANIMS.update(_talk_anims(BERTA_TALK))
+for _state, _names, _seconds in (
+        ("crouch2", (*(f"chairsit_{i}" for i in range(0, 68, 2)), *(f"chair_{i}" for i in range(0, 54, 2))), None),
+        ("rise2", (*(f"chair_{i}" for i in range(52, -1, -2)), *(f"chairsit_{i}" for i in range(66, -1, -2))), BERTA_RISE2_TIME)):
+    BERTA_ANIMS[_state] = (_names, (_seconds / len(_names) if _seconds else B,) * len(_names), False)
+BERTA_TALK = tuple({**talk_set(p), "end1": f"{p}end1_0", "end2": f"{p}end2_0"} for p in ("talk_", "talk_b_"))
+BERTA_ANIMS.update(_talk_anims(BERTA_TALK[:1]))
+BERTA_ANIMS["talk2"] = _talk_preview(BERTA_TALK[1])
 BERTA = Profile(BERTA_ANIMS,
                 {"surprise": "stand", "alert": "stand", "pet_in": "pet_loop", "pet_out": "stand", "crouch": "sit_loop",
                  "sit_notice": "sit_loop", "rise": "stand", "talk_end": "stand", "cross": "stand", "cross2": "stand",
-                 "stretch": "stand", "fly": "fly_loop", "poof": "stand", "eggpet": "eggrise", "eggrise": "stand",
+                 "talk2": "stand", "stretch": "stand", "fly": "fly_loop", "poof": "stand", "eggpet": "eggrise", "eggrise": "stand",
                  "sneeze": "stand", "whisper": "stand", "lullaby": "stand", "knit": "stand", "babywave": "stand", "joy": "stand"},
                 ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="cross",
                 idle_variants=("cross2", "stretch", "whisper", "lullaby", "knit", "babywave"),
@@ -753,6 +773,7 @@ BERTA = Profile(BERTA_ANIMS,
                 # 말풍선만(녹음 없음, 기획 12-11 베르타_대사.md): 속삭이기 입 움직이기 시작(원본 28장)·자장가 눈 감고 흥얼(원본 12장)
                 idle_say={"whisper": (14, "whisper"), "lullaby": (6, "lullaby")},
                 idle_laps=(1, 1), walk_speed=BERTA_WALK_SPEED, talk_sets=BERTA_TALK, notice_holds=True,
+                talk2_stage=25, alt_sit_stage=75,   # 기획 12-30
                 scale=BERTA_V_SCALE, egg=True, pet_finish=True, egg_idle=True,
                 rare_extra="sneeze")   # 게임 밖 서 있기에서 3~6분에 한 번 재채기(Starline처럼, 말풍선 없음 — 기획 12-07)
 # ♥300 부화 뒤(기획 12-05 — 새캐릭터_SD.md '알 없는 판 장 번호', stages/300 세트, scripts/build_berta_video HATCHED):
@@ -811,18 +832,25 @@ BJORN_ANIMS = {
     "sit_loop": (*_b("crouch", _r2(48, 68)), True),       # 앉아 있기 왕복(머리 흔들림 ≤ 6 저장 px)
     "sit_notice": (("crouch_58",), (1.2,), False),        # 그때 장 그대로(notice_holds)
     "rise": (*_b("rise", range(0, 96, 2)), False),        # B6(0장 = B5 58장 — 왕복 어느 장에서도 머리 차 작음)
+    # 둘째 앉기 책상다리(♥100 — 기획 12-30 B72): 0~64 앉기 → 66~94 왕복(눈 감고 숨쉬기) → 64~0 거꾸로 일어나기
+    "crouch2": (*_b("legs", range(0, 66, 2)), False),
+    "sit_loop2": (*_b("legs", _r2(66, 94)), True),
+    "sit_notice2": (("legs_66",), (1.2,), False),
+    "rise2": (*_b("legs", range(64, -1, -2)), False),
 }
-BJORN_TALK = ({**talk_set(), "end1": "talk_end1_0", "end2": "talk_end2_0"},)
-BJORN_ANIMS.update(_talk_anims(BJORN_TALK))
+BJORN_TALK = tuple({**talk_set(p), "end1": f"{p}end1_0", "end2": f"{p}end2_0"} for p in ("talk_", "talk_b_"))
+BJORN_ANIMS.update(_talk_anims(BJORN_TALK[:1]))
+BJORN_ANIMS["talk2"] = _talk_preview(BJORN_TALK[1])   # 둘째 말하기(♥50 — 기획 12-30 B70)
 BJORN = Profile(BJORN_ANIMS,
                 {"surprise": "stand", "alert": "stand", "land": "stand", "pet_in": "pet_loop", "pet_out": "stand",
                  "crouch": "sit_loop", "sit_notice": "sit_loop", "rise": "stand", "talk_end": "stand", "cross": "stand",
                  "stretch": "stand", "watch": "stand", "think": "stand", "handwarm": "stand", "holdsneeze": "stand", "breath": "stand",
-                 "neck": "stand", "ahem": "stand", "joy": "stand"},
+                 "neck": "stand", "ahem": "stand", "joy": "stand", "talk2": "stand"},
                 ("crouch", "sit_loop", "sit_notice"), "sit_loop", idle_extra="cross",
                 idle_variants=("stretch", "watch", "think", "neck", "ahem"),
                 idle_say={"neck": (16, "neck"), "ahem": (19, "ahem")},   # 목 풀기 32장·헛기침 38장(짝수 장 16·19번째, 기획 12-15)
                 idle_laps=(1, 1), walk_speed=BJORN_WALK_SPEED, talk_sets=BJORN_TALK, notice_holds=True,
+                talk2_stage=50, alt_sit_stage=100,   # 기획 12-30
                 scale=BJORN_V_SCALE, warm_anims=BJORN_PET_WARM, warm_idle=BJORN_WARM_IDLE)
 
 
@@ -1211,8 +1239,11 @@ class Brain:
             return
         elif state == "sidesit_loop" and self.state == "sidesit" and self.profile.idle_sit:
             self._extra_until = now + self.rng.uniform(*self.profile.idle_sit)   # 앉아 쉬는 시간
-        if state == "crouch" and "crouch2" in self.profile.anims and not self.profile.edge_lean:
-            self._sit_alt = self.rng.random() < 0.5   # 구석에 갈 때마다 두 자세 중 무작위(일어날 때도 같은 쪽)
+        if state == "crouch" and "crouch2" in self.profile.anims and not self.profile.edge_lean and not self._visit:
+            first = self._debut == "crouch2"   # 구석에 갈 때마다 두 자세 중 무작위(일어날 때도 같은 쪽), 막 열렸으면 이번엔 꼭 둘째
+            self._sit_alt = self.stage >= self.profile.alt_sit_stage and (first or self.rng.random() < 0.5)
+            if first and self._sit_alt:
+                self._debut = None
         self.state, self._t0 = state, now
         if state == "land" and self._land_alt:
             self._start_hops()
@@ -1301,6 +1332,10 @@ class Brain:
 
     def _start_talk(self, now: float, until: float, mood: str, chars: int) -> None:
         sets = self.profile.talk_sets
+        if self.stage < self.profile.talk2_stage:
+            sets = sets[:1]
+        elif self._debut == "talk2" and len(sets) > 1:   # 막 열렸으면 구간 오름 말부터 새 자세로
+            sets, self._debut = sets[1:], None
         self._talk_set = self.rng.choice(sets) if sets else None  # 아리아 A/B 무작위(직전과 같아도 됨)
         self._talk_until = until
         mood_state = f"talk_{mood}"
@@ -1362,7 +1397,7 @@ class Brain:
         self._hurry_debut(now)
 
     def _hurry_debut(self, now: float) -> None:
-        if self._debut is not None and self._debut != "drag2":
+        if self._debut is not None and self._debut not in ("drag2", "talk2"):   # 들어 올릴 때·말할 때 나오는 것은 기다림
             self._next_extra = max(now, self._bubble_until)
             self._next_walk = max(self._next_walk, self._next_extra + 0.5)
 
@@ -1388,7 +1423,8 @@ class Brain:
     def _visit_edge(self, now: float) -> bool:
         """게임이 아닐 때 가까운 화면 끝으로 걸어가 기대 있다가 돌아옴. 그 끝이 게임 화면에 가려 있으면 안 함."""
         left = self.pos[0] < (self.floor.left + self.floor.right) / 2
-        x = self.floor.clamp_x(self.floor.left if left else self.floor.right, self.lean_half)
+        x = self.floor.left if left else self.floor.right
+        x = self.floor.clamp_x(x, self.lean_half) if self.profile.edge_lean else self.floor.clamp_x(x)
         if self._front or not self._allowed(x):
             return False
         self._goal, self._visit, self._sit_alt = "corner", True, True

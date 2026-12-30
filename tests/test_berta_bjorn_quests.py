@@ -57,9 +57,10 @@ def test_quest_data_and_lines(folder, stage):
 def test_bjorn_stage_up_lines_and_greetings():
     data = _lines("비요른")
     assert {line.stage: line.text for line in data.lines["stage_up"]} == {
+        50: "할 말이 있으면 해라. 듣고 있다.", 100: "잠깐 눈을 붙인다. 보고는 나중에 듣지.",   # 기획 12-30
         150: "이제 네 얼굴이 익숙하군.", 200: "…네 손길이 싫지 않다. 그뿐이다.", 300: "곁에 있어라. 대공의 명이다."}
     assert data.alerts["인사.mp3"] == ("반갑다. 이 동네는 생각보다 따뜻하군.",) and data.alerts["인사2.mp3"] == ("날 불렀나.",)
-    assert not any(line.stage in (50, 100) for items in data.lines.values() for line in items)
+    assert not any(line.stage in (50, 100) for key, items in data.lines.items() if key != "stage_up" for line in items)
 
 
 def _grow(a, days=40):
@@ -89,7 +90,7 @@ def test_with_fake_sd_quests_open_and_climb(video150):
     assert a.value == 199 and quests.state(a, "베르타") == "offer"   # 200 퀘스트(옷 없음)
     b = aff.Affinity.load({}, key="비요른")
     _grow(b, 20)
-    assert b.value == 149 and b.stage == 0 and quests.state(b, "비요른") == "offer"   # 50·100 없이 바로 150
+    assert b.value == 149 and b.stage == 100 and quests.state(b, "비요른") == "offer"   # 50·100은 닿으면 열리고(12-30) 150은 퀘스트
 
 
 @pytest.mark.parametrize(("folder", "value", "cleared", "goal", "first", "thanks", "after", "outfit"), [
@@ -126,7 +127,7 @@ def test_controller_offer_then_claim_reveals_outfit_after_first_line(app, cfg, m
 def test_voice_alert_daily_limit_per_quest(key, folder, stage, daily, days):
     quest = quests.QUESTS[folder][stage]
     assert quest.daily_limit("voice_alert") == daily and quests.DAILY_GOALS.get("voice_alert") is None
-    a = aff.Affinity.load({"rules": 2, "value": stage - 1, "cleared": aff.stages_for(key).index(stage) - 1}, key=key)
+    a = aff.Affinity.load({"rules": 2, "value": stage - 1, "clearedStage": aff.stages_for(key)[aff.stages_for(key).index(stage) - 1]}, key=key)
     a.take()
     used = []
     for day in ("2026-12-08", "2026-12-09", "2026-12-10"):
@@ -135,7 +136,7 @@ def test_voice_alert_daily_limit_per_quest(key, folder, stage, daily, days):
         if a.quest_complete(quest.goals):
             break
     assert used[0] == daily and len(used) == days and a.quest_complete(quest.goals)   # 같은 날 넘치면 안 셈 → 다음 날 이어서
-    b = aff.Affinity.load({"rules": 2, "value": stage - 1, "cleared": aff.stages_for(key).index(stage) - 1}, key=key)
+    b = aff.Affinity.load({"rules": 2, "value": stage - 1, "clearedStage": aff.stages_for(key)[aff.stages_for(key).index(stage) - 1]}, key=key)
     b.take()
     for _ in range(daily):
         b.count("voice_alert", quest.goals, "2026-12-08", daily=daily)

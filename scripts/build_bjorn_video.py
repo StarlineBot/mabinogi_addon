@@ -27,6 +27,7 @@ from scripts.build_berta_video import (
     key,
     loop_join,
     rel,
+    second_talk,
     union,
 )
 from scripts.build_dare_video import mouth_on
@@ -73,6 +74,7 @@ CLIPS = {
     # 서 있기 이웃 1.83 × 1.5), 가라앉은 68장까지(68 → 서 있기 0 = 1.71)
     "land": ("B13_떨어지기착지", range(16, 69, 2)),
 }
+CLIPS["legs"] = ("B72_책상다리_앉기", EVEN)   # 둘째 앉기(♥100 — 기획 12-30): 0~64 앉기, 66~94 왕복, 일어나기는 64~0 거꾸로
 FLOORED = ("rise", "land")          # 장마다 몸 맨 아래를 바닥(서 있기 발 줄)에 붙이는 동작
 FLOOR_Y = 1095               # 서 있기 몸 맨 아래 줄(영상 px — 알파 칸 3개 이상, STAND 1096은 상자 아래 끝)
 # 동작 사이 이음(앞 동작 장 → 뒤 동작 첫 장)이 뒤 동작 이웃 짝수 장 차 중앙값의 JOIN_LIMIT배 안인지(같은 카메라 영상째 비교)
@@ -99,6 +101,14 @@ MOUTH_BOX = (315, 410, 70, 55)          # (x, y, w, h) 영상 px — 0장 입 �
 EYES_BOX = (280, 355, 160, 40)          # 얼굴 맞춤 기준(눈 줄)
 FACE_BOX = (285, 330, 435, 450)
 FACE_SEARCH = 140            # 얼굴 찾는 범위(틀 둘레, 영상 px) — 0~18 위로 최대 약 104
+# 둘째 말하기(♥50 — 기획 12-30 B70): 한 손을 코트 주머니에. 몸 71장에 입·감은 눈만 합성(35장은 입이 두 줄로 겹쳐 안 씀)
+TALK2 = "B70_말하기_둘째"
+TALK2_BODY = 71
+TALK2_MOUTH = {"m1": 57, "m2": 65, "emph": 43, "emph2": 57}
+TALK2_BLINK = 51
+TALK2_PICK = {"mid": 22, "end1": 84, "end2": 90}
+MOUTH2_BOX = (308, 420, 74, 56)
+BLINK2_BOX = (258, 352, 184, 56)
 GRAB = (360.0, 470.0)        # 잡는 자리 = 털 깃 뒤쪽(머리 바로 아래 목 뒤, FACE_REF 장 영상 좌표)
 
 
@@ -172,6 +182,11 @@ def floor_drops(frames: list[np.ndarray], indices) -> dict[int, float]:
     return {i: max(float(gaps[j]), float(np.median(gaps[max(0, j - 1):j + 2]))) for j, i in enumerate(indices)}
 
 
+def floor_lifts(frames: list[np.ndarray], indices) -> dict[int, float]:
+    """장마다 옮길 양(영상 px, 음수 = 올림) — 몸 맨 아래가 늘 바닥 줄에(책상다리로 앉으면 발끝이 서 있을 때보다 아래로 그려져 있음)."""
+    return {i: float(FLOOR_Y - np.flatnonzero((frames[i][..., 3] > 128).sum(1) >= 3)[-1]) for i in indices}
+
+
 def _diff(a: np.ndarray, b: np.ndarray) -> float:
     def grey(im):
         al = im[..., 3:4].astype(np.float32) / 255
@@ -209,6 +224,8 @@ def build(out=None) -> dict:
         shift = face_shift(frames, indices, keyed["drag"][FACE_REF]) if prefix in FACE_ALIGNED else {}
         if prefix in FLOORED:
             shift = {i: (0, d) for i, d in floor_drops(frames, indices).items()}
+        if prefix == "legs":
+            shift = {i: (0, d) for i, d in floor_lifts(frames, indices).items()}
         box = union([frames[i] for i in indices])
         ax, ay = (-v for v in rel(STAND, box, K))
         for i in indices:
@@ -231,6 +248,13 @@ def build(out=None) -> dict:
     for k, image in pieces.items():
         made[f"talk_{k}_0"] = crop(image, tbox, K)
         anchors[f"talk_{k}_0"] = (round(tax), round(tay))
+    pieces = second_talk([key(f) for f in read_video(TALK2)], TALK2_BODY, TALK2_MOUTH, TALK2_BLINK, TALK2_PICK,
+                         (MOUTH2_BOX, EYES_BOX, BLINK2_BOX))
+    tbox = union(pieces.values())
+    tax, tay = (-v for v in rel(STAND, tbox, K))
+    for k, image in pieces.items():
+        made[f"talk_b_{k}_0"] = crop(image, tbox, K)
+        anchors[f"talk_b_{k}_0"] = (round(tax), round(tay))
     for label, (pa, ia, pb, ib) in JOINS.items():
         frames = keyed[pb]
         near = float(np.median([_diff(frames[i], frames[i + 2]) for i in range(0, 94, 2)]))

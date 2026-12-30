@@ -138,6 +138,9 @@ REVEALS: dict[str, tuple[Reveal, ...]] = {
     "모나": (Reveal(50, "caught", "들킨 기지개", "caught_52"), Reveal(75, "crouch2", "화면 끝에 기대기", "lean_70"),
              Reveal(100, "cheer", "거꾸로 응원", "cheer_30"), Reveal(125, "mimic", "네 흉내", "mimic_54"),
              Reveal(150, "drag2", "늘어지기", "droop_60"), Reveal(175, "tease_snack", "과자 메롱", "tease_snack_86")),
+    # 둘째 말하기·둘째 앉기(기획 12-30 — docs/characters/둘째동작.md)
+    "베르타": (Reveal(25, "talk2", "편한 이야기", "talk_b_m2_0"), Reveal(75, "crouch2", "의자와 뜨개질", "chair_64")),
+    "비요른": (Reveal(50, "talk2", "주머니에 손", "talk_b_m1_0"), Reveal(100, "crouch2", "책상다리", "legs_72")),
 }
 
 

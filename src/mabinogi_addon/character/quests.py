@@ -228,7 +228,7 @@ def card_text(affinity, folder: str, name: str) -> str:
     if affinity is None:
         return ""
     quest = of(folder, affinity.next_stage())
-    if quest is not None and not quest.goals and affinity.cleared == 0 and not affinity.taken:
+    if quest is not None and not quest.goals and not affinity.taken:   # 첫 퀘스트(베르타는 25가 먼저 열린 뒤의 50)
         return affinity.quest_text(name)
     pending = getattr(affinity, "event_pending", None)
     if pending is not None and pending() and not affinity.taken:
