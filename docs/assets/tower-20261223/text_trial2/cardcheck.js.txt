@@ -1,0 +1,7 @@
+// 카드에 무엇이 나오나: 계열 하나를 1·2개 가진 상태에서 카드 넷
+const cfg=[['L0',{}],['L1',{}],['L1',{WFAM:6,WF2:2}],['L1',{WFAM:8,WF2:4}],['L1',{WFAM:12,WF2:6}]];
+for(const[d,o]of cfg){const E=require('./'+d+'/engine.js'),keep={...E.T};Object.assign(E.T,o);const out=[];
+ for(const[c,fam,st]of[['lena','fire','m'],['ian','cut','p'],['star','bolt','m']])for(const n of[1,2,3]){const ks=Object.keys(E.SK).filter(k=>E.SK[k].f==fam&&!E.SK[k].lock&&!E.SK[k].own);let any=0,cards=0,own=0,mn=0,N=6000,tot=0;
+  for(let z=0;z<N;z++){const R=E.newRun({c});R.sk=ks.sort(()=>Math.random()-.5).slice(0,n).map(k=>({k,g:1}));const oth=Object.keys(E.SK).filter(k=>!E.SK[k].lock&&!E.SK[k].own&&E.SK[k].f&&E.SK[k].f!=fam);R.sk.push({k:oth[Math.floor(Math.random()*oth.length)],g:1});const q=E.skills(R).o.filter(x=>x.k!='auto');const f=q.filter(x=>E.SK[x.k].f==fam);any+=f.length>0;cards+=f.length;own+=q.filter(x=>x.was).length;mn+=q.filter(x=>E.SK[x.k].s==st).length;tot+=q.length}
+  out.push(`${c}·${fam}${n} 한장이상 ${Math.round(any/N*100)}% 장수 ${(cards/N).toFixed(2)} 가진것 ${(own/N).toFixed(2)} 주력 ${(mn/N).toFixed(2)}`)}
+ console.log(d,JSON.stringify(o));console.log('  '+out.join('\n  '));for(const k in E.T)E.T[k]=keep[k]}
