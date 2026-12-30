@@ -1,0 +1,59 @@
+import cv2, numpy as np, json, os, subprocess, shutil
+S='/tmp/claude-0/s/280668271024/scratchpad/'; Q=S+'r34/'; shutil.rmtree(Q,ignore_errors=True)
+for d in ('sit','knit','talk','pv'): os.makedirs(Q+d)
+def fr(p):
+    c=cv2.VideoCapture(p); o=[]
+    while True:
+        k,f=c.read()
+        if not k: return o
+        o.append(f)
+def rgba(f):
+    x=f.astype(np.float32); b,g,r=x[...,0],x[...,1],x[...,2]; m=np.maximum(r,b); d=g-m; a=np.clip(1-(d-25)/70,0,1)
+    n,l,s,_=cv2.connectedComponentsWithStats((a>.3).astype('uint8')); a*=cv2.dilate((l==np.argmax(s[1:,4])+1).astype('uint8'),np.ones((5,5)))
+    return np.dstack([b,np.where(d>0,m+np.minimum(d,6)*.6,g),r,a])
+def over(bg,f): return bg*(1-f[...,3:])+f[...,:3]*f[...,3:]
+G=np.zeros((1280,720,3),np.float32); G[...,1]=255; GR=np.full((1280,720,3),(240,232,226),np.float32)
+def sh(f,dy): return cv2.warpAffine(f,np.float32([[1,0,0],[0,1,dy]]),(720,1280))
+A='/home/user/mabinogi_addon/'; an=json.load(open(A+'src/mabinogi_addon/assets/characters/베르타/anchors.json'))
+r15=fr(A+'docs/characters/assets/베르타/요청/R15_일어나기/결과.mp4'); v=fr(S+'zip31/0.mp4'); t=fr(S+'zip31/1.mp4')
+st=cv2.imread(S+'r33/stool.png',-1).astype(np.float32); st[...,3]/=255
+def stool(s):
+    w=round(720*s); o=np.zeros_like(st); x=round(366*(1-s)); p=st.copy(); p[...,:3]*=p[...,3:]; p=cv2.resize(p,(w,1280),interpolation=cv2.INTER_AREA); o[:,x:x+w]=p; o[...,:3]/=np.maximum(o[...,3:],1e-3); return o
+n=0
+def pv(f,dy,rep=1):
+    global n
+    c=over(GR,sh(f,dy))[380:1180,60:680]
+    for _ in range(rep): cv2.imwrite(Q+f'pv/{n:04d}.png',c); n+=1
+seq=[]
+for k,i in enumerate(range(94,27,-2)):
+    f=rgba(r15[i]); dy=max(0,an[f'rise_{i}'][1]-9)
+    if i<=46: 
+        b=sh(stool(.55+.45*(46-i)/18),58-dy); a=f[...,3:]+b[...,3:]*(1-f[...,3:]); f=np.dstack([(f[...,:3]*f[...,3:]+b[...,:3]*b[...,3:]*(1-f[...,3:]))/np.maximum(a,1e-3),a])
+    cv2.imwrite(Q+f'sit/{k:03d}.png',over(G,f)); seq.append((f,dy))
+ids=[*range(0,37,2),42,46,*range(48,95,2)]; kn=[rgba(v[i]) for i in ids]
+for k,f in enumerate(kn): cv2.imwrite(Q+f'knit/{k:03d}.png',over(G,f))
+d=lambda a,b: round(float(np.abs(v[a].astype(int)-v[b]).mean()),2)
+print('장',len(seq),len(kn),'반복 이음 94→48',d(94,48),'이웃 최대',max(d(i,i+2) for i in range(48,94,2)),[ (j,d(94,j)) for j in range(48,72,4)])
+k=702/914; M=np.float32([[k,0,360-360*k],[0,k,1098-1096*k]])
+tk=[]
+for i,f in enumerate(t):
+    g=cv2.warpAffine(rgba(f),M,(720,1280),flags=cv2.INTER_AREA); tk.append(g); cv2.imwrite(Q+f'talk/{i:03d}.png',over(G,g))
+pv(seq[0][0],0,6)
+for f,dy in seq: pv(f,dy)
+for f in kn: pv(f,58)
+for f in kn[27:]: pv(f,58)
+for f in kn[20::-1]: pv(f,58)
+for f,dy in seq[::-1]: pv(f,dy)
+pv(seq[0][0],0,8)
+for i in range(0,96,2): pv(tk[i],0)
+for a,b,r in (('sit','r34/sit.mp4',12),('knit','r34/knit.mp4',12),('talk','r34/talk.mp4',24)): subprocess.run(['ffmpeg','-v','error','-y','-framerate',str(r),'-i',Q+a+'/%03d.png','-c:v','libx264','-crf','10','-pix_fmt','yuv420p',S+b],check=True)
+subprocess.run(['ffmpeg','-v','error','-y','-framerate','12','-i',Q+'pv/%04d.png','-c:v','libx264','-crf','18','-pix_fmt','yuv420p',S+'r34/preview.mp4'],check=True)
+fs=[f'{x:04d}' for x in (6,20,28,34,38,40,46,52,57,58,59,60,61,64,75,84)]
+R=[cv2.resize(cv2.imread(Q+f'pv/{x}.png'),(232,300),interpolation=cv2.INTER_AREA) for x in fs]
+cv2.imwrite(S+'r34/sheet.png',np.vstack([np.hstack(R[:8]),np.hstack(R[8:])]))
+sb=over(GR,rgba(cv2.imread(A+'docs/characters/assets/베르타/베르타_영상시작_정면_여백.png') if False else cv2.imdecode(np.fromfile(A+'docs/characters/assets/베르타/베르타_영상시작_정면_여백.png','uint8'),1)))
+def cut(x): return cv2.resize(x[380:1120,150:570],(255,449),interpolation=cv2.INTER_AREA)
+r1=[cut(sb)]+[cut(over(GR,tk[i])) for i in (0,16,24,34,44,95)]
+r2=[cv2.resize(over(GR,sh(kn[i],58))[640:1120,130:578],(255,273),interpolation=cv2.INTER_AREA) for i in (17,18,19,20,21,27,44)]
+cv2.imwrite(S+'r34/chk.png',np.vstack([np.hstack(r1),np.hstack(r2)]))
+print('서기와 말하기 첫·끝 장 차이',[round(float(np.abs(sb-over(GR,tk[i])).mean()),2) for i in (0,95)], '이음 94→60',d(94,60))
