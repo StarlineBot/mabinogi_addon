@@ -151,3 +151,41 @@ T.append(put(kn,58,1,24))
 W=Image.new('RGB',(len(T)*207,267))
 for i,c in enumerate(T): W.paste(c.resize((207,267),3),(i*207,0))
 W.save(S+'pv.png')
+
+
+# ---- 받은 그림 정리·시작 칸(fin33.py) ----
+from PIL import Image, ImageDraw
+import numpy as np, cv2
+S='/tmp/claude-0/s/280668271024/scratchpad/'; A='/home/user/mabinogi_addon/docs/characters/assets/'
+g=np.asarray(Image.open(S+'zip30/0.png').convert('RGB').resize((720,1280),Image.LANCZOS)).copy()
+s=np.asarray(Image.open(A+'베르타/베르타_영상시작_정면_여백.png').convert('RGB')).astype(int); j=np.asarray(Image.open(S+'zip30/1.jpg').convert('RGB')).astype(int)
+print('둘째 = 서 있는 그림?', np.abs(s-j).mean().round(2))
+c=np.asarray(Image.open(S+'r33/cross.png').convert('RGB'))
+f=lambda a: cv2.GaussianBlur(cv2.cvtColor(a,cv2.COLOR_RGB2GRAY),(5,5),0)[400:780,150:560].astype('float32')
+w=np.eye(2,3,dtype='float32'); cc,w=cv2.findTransformECC(f(c),f(g),w,cv2.MOTION_AFFINE,(3,200,1e-6)); print('머리 맞춤',round(cc,3),w.round(3).tolist())
+al=lambda a:(a[...,1].astype(int)-np.maximum(a[...,0],a[...,2]).astype(int))
+fg=al(g)<60; n,l,st,_=cv2.connectedComponentsWithStats(fg.astype('uint8')); 
+for i in np.argsort(-st[1:,4])[:6]+1: print(st[i].tolist())
+Image.fromarray(g[930:1090,240:500]).resize((1300,800),3).save(S+'z33.png')
+for y in (990,1000,1010,1020,1030): print(y,[ (int(a)) for a in np.where(np.diff(fg[y,240:480].astype(int))!=0)[0]+240])
+Z=3
+lab=(l==(np.argmax(st[1:,4])+1)); lab=cv2.dilate(lab.astype('uint8'),np.ones((5,5)))>0
+x=g.astype(float); r,gg,b=x[...,0],x[...,1],x[...,2]; m=np.maximum(r,b); d=gg-m; a=np.clip(1-(d-25)/70,0,1)*lab
+G2=np.where(d>0,m+np.minimum(d,6)*.6,gg); K=np.dstack([r,G2,b])*a[...,None]+np.array([0,255,0])*(1-a[...,None])
+im=Image.fromarray(K.round().clip(0,255).astype('uint8')).resize((720*Z,1280*Z),Image.LANCZOS); dr=ImageDraw.Draw(im)
+P=lambda p:[(u*Z,v*Z) for u,v in p]
+dr.polygon(P([(403,979.5),(425,976),(425,1013),(403,1013)]),fill=(0,255,0)); dr.line(P([(399,981),(406,979),(415,977),(427,975.5)]),fill=(30,18,14),width=6)
+end=im.resize((720,1280),Image.LANCZOS); end.save(S+'r33/end.png')
+st_=Image.new('RGBA',(720*Z,1280*Z),(0,0,0,0)); sd=ImageDraw.Draw(st_)
+for t0,t1,b0,b1,y,c in ((267,279,264,274,1012,(74,48,38)),(366,379,363,373,1029,(120,94,74)),(447,460,455,465,1022,(120,94,74))):
+    q=P([(t0,950),(t1,950),(b1,y),(b0,y)]); sd.polygon(q,fill=c); 
+    if c[0]>100: ym=998; k=(ym-950)/(y-950); sd.polygon(P([(t0,950),(t1,950),(t1+(b1-t1)*k,ym),(t0+(b0-t0)*k,ym)]),fill=(74,48,38))
+    sd.line(q+[q[0]],fill=(30,18,14),width=6,joint='curve')
+stool=st_.resize((720,1280),Image.LANCZOS); stool.save(S+'r33/stool.png')
+q=np.asarray(Image.open(S+'r33/r28.png').convert('RGB')).astype(float); r,gg,b=q[...,0],q[...,1],q[...,2]; m=np.maximum(r,b); d=gg-m; a=np.clip(1-(d-25)/70,0,1)
+nn,ll,ss,_=cv2.connectedComponentsWithStats((a>0.3).astype('uint8')); a=a*(cv2.dilate((ll==np.argmax(ss[1:,4])+1).astype('uint8'),np.ones((5,5))))
+body=Image.fromarray(np.dstack([r,np.where(d>0,m+np.minimum(d,6)*.6,gg),b,a*255]).clip(0,255).astype('uint8'),'RGBA')
+o=Image.new('RGBA',(720,1280),(0,255,0,255)); o.alpha_composite(stool); o.alpha_composite(body); o.convert('RGB').save(S+'r33/start.png')
+W=Image.new('RGB',(1860,860))
+for i,t in enumerate((Image.fromarray(s.astype('uint8')),o.convert('RGB'),end)): W.paste(t.crop((50,330,670,1190)),(i*620,0))
+W.save(S+'r33/cmp3.png')
