@@ -79,6 +79,22 @@ TALK = "R8_말하기"
 TALK_BODY = 0                # 입 다문 웃음
 TALK_MOUTH = {"m1": 24, "m2": 28}     # 작은 동그란 입·크게 벌린 입
 TALK_PICK = {"mid": 4, "emph": 40, "emph2": 56, "end1": 72, "end2": 84}
+# 둘째 말하기(♥25 — 기획 12-30 R32, docs/characters/둘째동작.md): 팔꿈치 받치고 손끝을 뺨 옆에. 몸 24장에 입·감은 눈만 합성, 사이·끝은
+# 손이 올라오는 앞부분 장(내려가는 뒷부분은 입이 벌어져 있어 안 씀). 영상은 기획이 서 있는 키(702)로 맞춰 둔 판이라 K 그대로.
+TALK2 = "R32_말하기_둘째"
+TALK2_BODY = 24
+TALK2_MOUTH = {"m1": 44, "m2": 34, "emph": 46, "emph2": 56}
+TALK2_BLINK = 70
+TALK2_PICK = {"mid": 10, "end1": 12, "end2": 8}
+MOUTH2_BOX = (312, 618, 56, 52)
+BLINK2_BOX = (270, 575, 130, 42)
+# 둘째 앉기(♥75 — R34): 의자에 앉기 34장 + 다리 꼬기·뜨개질 45장, 둘 다 이미 12fps → 이름은 장 번호 × 2(이웃 장 번호 차 2, frameStep).
+# 앱 장 순서는 brain.BERTA_ANIMS crouch2·sit_loop2·rise2.
+CHAIR = "R34_의자에서_뜨개질"
+CHAIR_CLIPS = {"chairsit": ("앉기.mp4", 34), "chair": ("결과.mp4", 45)}
+# 앉기 장마다 바닥에 딛는 발의 맨 아래 줄(영상 px, 원본을 키워 잰 값 — 사이는 직선). 알파 맨 아래는 꼬리라 못 씀. 서 있기 = 1095.
+CHAIR_SOLE = ((0, 1095), (15, 1095), (16, 1093), (17, 1089), (18, 1085), (19, 1083), (20, 1079), (21, 1077), (22, 1075), (23, 1073),
+              (29, 1073), (30, 1069), (31, 1059), (32, 1051), (33, 1048))
 MOUTH_BOX = (316, 620, 60, 50)   # (x, y, w, h) 영상 px — 0번 입 둘레
 EYES_BOX = (285, 588, 140, 30)   # 얼굴 맞춤 기준(눈 줄)
 GRAB = (300.0, 560.0)        # 끌기 잡는 자리 — R12 95번 알 바로 위(영상 좌표, 기획 12-05)
@@ -111,7 +127,7 @@ DASH_CLIP = ("N4_새끼용_빠른날기", EVEN)   # 가로 1280×720 제자리 �
 BABY_CLIP = ("N3_새끼용_날갯짓", EVEN)   # 가로 1280×720 제자리 날갯짓 0→95 반복(이음 차 2.09 < 이웃 5.56)   # 오른쪽 아래 별 표시(x0, y0, x1, y1) — 그 안의 작은 조각은 버림
 
 
-def read_video(folder: str, name: str = "결과.mp4") -> list[np.ndarray]:
+def read_video(folder: str, name: str = "결과.mp4", count: int = 96) -> list[np.ndarray]:
     cap = cv2.VideoCapture(str(REQ / folder / name))
     out = []
     while True:
@@ -119,8 +135,8 @@ def read_video(folder: str, name: str = "결과.mp4") -> list[np.ndarray]:
         if not ok:
             break
         out.append(frame)
-    if len(out) != 96:
-        raise SystemExit(f"{folder}: 96장이 아니에요({len(out)})")
+    if len(out) != count:
+        raise SystemExit(f"{folder}/{name}: {count}장이 아니에요({len(out)})")
     return out
 
 
@@ -404,6 +420,46 @@ def rise_floor(made: dict, ay: float, span: tuple[int, int]) -> dict[int, float]
     return {i: float(max(0.0, g - stand)) for i, g in zip(EVEN, gaps) if span[0] <= i <= span[1]}
 
 
+def patch_on(base: np.ndarray, src: np.ndarray, box: tuple[int, int, int, int]) -> np.ndarray:
+    """base에 src의 네모 칸만(가장자리 흐리게) — 같은 자세 영상의 감은 눈 옮기기."""
+    x, y, w, h = box
+    mask = np.zeros((h, w), np.float32)
+    mask[6:-6, 6:-6] = 1.0
+    mask = cv2.GaussianBlur(mask, (9, 9), 0)[..., None]
+    out = base.copy()
+    region = out[y:y + h, x:x + w].astype(np.float32)
+    out[y:y + h, x:x + w] = (region * (1 - mask) + src[y:y + h, x:x + w] * mask + 0.5).clip(0, 255).astype(np.uint8)
+    return out
+
+
+def second_talk(frames: list[np.ndarray], body: int, mouths: dict, blink: int, picks: dict, boxes: tuple) -> dict[str, np.ndarray]:
+    """둘째 말하기 한 벌(영상 크기) — 몸 한 장에 입·감은 눈만 합성(boxes = 입, 눈 줄, 감은 눈 칸), 사이·끝은 장째."""
+    base = frames[body]
+    out = {"base": base, "blink": patch_on(base, frames[blink], boxes[2])}
+    out.update({k: mouth_on(base, frames[i], boxes[0], boxes[1]) for k, i in mouths.items()})
+    out.update({k: frames[i] for k, i in picks.items()})
+    return out
+
+
+def second(made: dict, anchors: dict) -> None:
+    """둘째 말하기 talk_b_*(R32)·의자에 앉기 chairsit_*·chair_*(R34) — 같은 카메라라 놓는 자리는 서 있기 발(STAND)."""
+    pieces = second_talk([key(f) for f in read_video(TALK2)], TALK2_BODY, TALK2_MOUTH, TALK2_BLINK, TALK2_PICK,
+                         (MOUTH2_BOX, EYES_BOX, BLINK2_BOX))
+    box = union(pieces.values())
+    a = tuple(-v for v in rel(STAND, box))
+    for k, image in pieces.items():
+        made[f"talk_b_{k}_0"] = crop(image, box, K)
+        anchors[f"talk_b_{k}_0"] = (round(a[0]), round(a[1]))
+    for prefix, (name, count) in CHAIR_CLIPS.items():
+        frames = [key(f) for f in read_video(CHAIR, name, count)]
+        box = union(frames)
+        ax, ay = (-v for v in rel(STAND, box))
+        for i, image in enumerate(frames):
+            sole = np.interp(i, *zip(*CHAIR_SOLE)) if prefix == "chairsit" else CHAIR_SOLE[-1][1]
+            made[f"{prefix}_{i * 2}"] = crop(image, box, K)
+            anchors[f"{prefix}_{i * 2}"] = (round(ax), round(ay + (CHAIR_SOLE[0][1] - sole) * K))
+
+
 def build(out=None) -> dict:
     dest = out or OUT
     dest.mkdir(parents=True, exist_ok=True)
@@ -437,6 +493,7 @@ def build(out=None) -> dict:
     for k, image in pieces.items():
         made[f"talk_{k}_0"] = crop(image, tbox, K)
         anchors[f"talk_{k}_0"] = (round(ta[0]), round(ta[1]))
+    second(made, anchors)   # 둘째 말하기·의자 앉기(♥25·♥75 — 기획 12-30)
     # 알 — 쉬는 장(0번) 알 바닥 가운데가 알 발 밑, 키 EGG_H × K
     egg_extent = 0.0
     for prefix, (folder, indices) in EGG_CLIPS.items():

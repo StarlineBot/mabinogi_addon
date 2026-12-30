@@ -81,7 +81,7 @@ def memories(folder: str, affinity: Affinity | None) -> list[Memory]:
         out.append(Memory("picture", quest.stage, quest.memory or quest.label(folder),
                           "그림·이야기" if done else f"{order}차", done, quest=quest, order=order))
     shown = [m for m in sorted(motions.of(folder), key=lambda m: m.stage) if m.stage < 150]
-    shown += motions.reveals(folder)   # 원래 동작이 호감도로 섞이는 캐릭터(모나 50~175)
+    shown += motions.reveals(folder)   # 원래 동작이 호감도로 섞이는 캐릭터(모나·베르타·비요른)
     for order, m in enumerate(shown, 1):
         event = affinity is not None and affinity.event == m.stage
         out.append(Memory("motion", m.stage, motions.title(m), f"{order}차 모션", stage >= m.stage, motion=m, order=order,
@@ -108,9 +108,11 @@ def arrange(raw, folder: str, stage: int, kind: str, key: str | None = None) -> 
     a.event_seen = a.event_seen or (a.event is not None and a.event < stage)
     a.taken, a.progress, a.progress_day = kind not in ("offer",) + ONE_KINDS, {}, ""
     quest = quests.of(folder, stage)
-    if kind in ONE_KINDS:   # 열리기 직전·이벤트 ! 직전 — 받을 퀘스트 없음(이벤트는 안 본 상태로 남음)
+    if stage < a.first_quest():   # 첫 퀘스트보다 먼저 열리는 구간(베르타 25) — 첫 퀘스트는 아직 하나도 안 한 채로
+        a.quest = {"days": 0, "day": "", "today": []}
+    elif kind in ONE_KINDS:   # 열리기 직전·이벤트 ! 직전 — 받을 퀘스트 없음(이벤트는 안 본 상태로 남음)
         a.quest = {"days": a.rules.quest_days, "day": "", "today": []}
-    elif stage == STAGES[1]:   # 첫 퀘스트 — 하루 할 일을 다 한 날 0·1·2일
+    elif stage == a.first_quest() and (quest is None or not quest.goals):   # 첫 퀘스트 — 하루 할 일을 다 한 날 0·1·2일
         days = {"offer": 0, "progress": 1, "done": a.rules.quest_days}[kind]
         a.quest = {"days": days, "day": "", "today": []}
     else:

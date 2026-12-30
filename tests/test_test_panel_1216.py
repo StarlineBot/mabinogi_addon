@@ -75,7 +75,7 @@ def test_arrange_berta_200_and_bjorn_stages(kind, state):
 
 def test_arrange_rejects_stage_outside_character_table():
     with pytest.raises(ValueError):
-        memories.arrange({"rules": 2}, "베르타", 25, "offer", KEYS["베르타"])   # 베르타 표엔 25 없음
+        memories.arrange({"rules": 2}, "베르타", 125, "offer", KEYS["베르타"])   # 베르타 표엔 125 없음
     with pytest.raises(ValueError):
         memories.arrange({"rules": 2}, "다래", 50, "nope", DARE)
 
@@ -93,18 +93,19 @@ def test_rows_follow_each_character_table():
                                   (150, "locked")]
     # 베르타·비요른: 구간 표 그대로. 옷 그림(영상판 한 벌)이 아직 없는 퀘스트 구간은 잠김(quests.ready — 지금 데이터 기준)
     berta = _modes("베르타")
-    assert [s for s, _ in berta] == [50, 100, 200, 300] and dict(berta)[50] == dict(berta)[200] == "quest"
+    assert [s for s, _ in berta] == [25, 50, 75, 100, 200, 300] and dict(berta)[50] == dict(berta)[200] == "quest"
     bjorn = _modes("비요른")
-    assert [s for s, _ in bjorn] == [150, 200, 300] and dict(bjorn)[200] == "quest"
+    assert [s for s, _ in bjorn] == [50, 100, 150, 200, 300] and dict(bjorn)[200] == "quest"
     for name in ("베르타", "비요른"):
         c = next(c for c in roster.playable() if c.name == name)
         for row in memories.test_rows(roster.folder(c), c.key):
-            want = "quest" if quests.of(roster.folder(c), row.stage) is not None else "locked"
+            want = ("free" if row.stage in aff.free_for(c.key)
+                    else "quest" if quests.of(roster.folder(c), row.stage) is not None else "locked")
             assert row.mode == want and (row.reason == "outfit") == (want == "locked"), (name, row)
 
 
 # ---- B·C. 화면 ----
-@pytest.mark.parametrize("name,count", [("다래", 6), ("Starline", 6), ("베르타", 4), ("비요른", 3)])
+@pytest.mark.parametrize("name,count", [("다래", 6), ("Starline", 6), ("베르타", 6), ("비요른", 5)])
 def test_panel_rows_pictures_and_editor_buttons(app, cfg, name, count):
     tab, cards = _tab(cfg)
     card = cards[name]
@@ -197,8 +198,8 @@ def _labels(name):
 def test_row_labels_order_and_stage():
     assert _labels("다래") == ["퀘스트 1 · ♥25", "퀘스트 2 · ♥50", "♥75 바로 열림", "♥100 바로 열림", "♥125 이벤트",
                               "퀘스트 3 · ♥150"]
-    assert _labels("베르타") == ["퀘스트 1 · ♥50", "퀘스트 2 · ♥100", "퀘스트 3 · ♥200", "퀘스트 4 · ♥300"]
-    assert _labels("비요른") == ["퀘스트 1 · ♥150", "퀘스트 2 · ♥200", "퀘스트 3 · ♥300"]
+    assert _labels("베르타") == ["♥25 바로 열림", "퀘스트 1 · ♥50", "♥75 바로 열림", "퀘스트 2 · ♥100", "퀘스트 3 · ♥200", "퀘스트 4 · ♥300"]
+    assert _labels("비요른") == ["♥50 바로 열림", "♥100 바로 열림", "퀘스트 1 · ♥150", "퀘스트 2 · ♥200", "퀘스트 3 · ♥300"]
     assert _labels("Starline") == ["퀘스트 1 · ♥25", "♥50 바로 열림", "♥75 바로 열림", "♥100 바로 열림", "♥125 이벤트",
                                    "♥150"]
 
@@ -208,5 +209,5 @@ def test_panel_shows_row_labels(app, cfg):
     tab.menu_pressed(cards["비요른"], "test")
     panel = tab.test_panel
     texts = [panel.grid.itemAtPosition(r, 0).widget().text() for r in range(1, len(panel.rows) + 1)]
-    assert texts == ["퀘스트 1 · ♥150", "퀘스트 2 · ♥200", "퀘스트 3 · ♥300"]
+    assert texts == ["♥50 바로 열림", "♥100 바로 열림", "퀘스트 1 · ♥150", "퀘스트 2 · ♥200", "퀘스트 3 · ♥300"]
     tab.close()

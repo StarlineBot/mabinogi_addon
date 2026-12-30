@@ -30,25 +30,30 @@ SEGMENT = 25    # 첫 구간(25 퀘스트 이전 판단용) — 구간 사이 �
 # 캐릭터별 최대(기획 12-05 — character-pet-spec §3-2 첫 사례): 베르타 300, 구간 0·50·100(1차 옷)·150·300(2차 옷, 알 부화).
 # 화면은 비율(값 / 최대)로만 보여 줌 — 숫자는 어디에도 안 보임. 나머지 캐릭터는 그대로 150.
 # 베르타(사용자 12-07): 0·50·100(금 간 알, 1차 옷)·200(빛 새는 알)·300(부화, 2차 옷) — 구간마다 퀘스트(quests.QUESTS).
-# 비요른(사용자 12-07): 0·150(셔츠)·200·300(예복) — 50·100은 일부러 없음(구간·대사·바닥 모두).
+# 비요른(사용자 12-07): 0·150(셔츠)·200·300(예복) — 비워 뒀던 50·100은 12-30에 퀘스트 없이 열리는 구간으로 넣음.
 # 다섯 캐릭터 ♥100·125(사용자 12-14 '해금까지 한 번에', 기획 12-14): 0·25·50·75·100·125·150 — 100은 닿으면 바로 열림,
 # 125는 퀘스트 없이 124에서 멈춤(이벤트가 있는 다래·레나·이안은 머리 위 '!' → 이벤트로 열림, 아리아·시엘은 '!' 없이 멈춤).
 # Starline·베르타·비요른은 그대로(기본 STAGES는 Starline 표로 남음).
 DEEP_STAGES = (0, 25, 50, 75, 100, 125, 150)
 DEEP_KEYS = ("조용한 여성", "부드러운 여성", "화난 여성", "차분한 남성", "시엘",   # 다래·아리아·레나·이안·시엘(roster key)
              "장난스러운 남성")   # Starline(기획 12-15 — 다른 다섯과 같은 구간, 150은 퀘스트 없어 149에서 멈춤 그대로)
-STAGES_BY_KEY = {"베르타": (0, 50, 100, 200, 300), "비요른": (0, 150, 200, 300), "모나": (0, 50, 75, 100, 125, 150, 175, 200, 300),   # 모나(12-28) — 200은 옷 퀘스트(12-29), 300은 퀘스트·옷이 와야 열림(299에서 멈춤)
+# 12-30(docs/characters/둘째동작.md): 베르타 25(둘째 말하기)·75(의자 앉기), 비요른 50(둘째 말하기)·100(책상다리) — 퀘스트 없이 닿으면 열림.
+STAGES_BY_KEY = {"베르타": (0, 25, 50, 75, 100, 200, 300), "비요른": (0, 50, 100, 150, 200, 300), "모나": (0, 50, 75, 100, 125, 150, 175, 200, 300),   # 모나(12-28) — 200은 옷 퀘스트(12-29), 300은 퀘스트·옷이 와야 열림(299에서 멈춤)
                  **{k: DEEP_STAGES for k in DEEP_KEYS}}
 # ♥125 이벤트(기획 12-14): 124에서 '!' → 누르면 이벤트 말풍선 ①② → 125 모션 → ③④ → 125 열림. 125 모션이 있는 캐릭터만.
 EVENT_BY_KEY = {k: 125 for k in DEEP_KEYS}   # 다래·레나·이안(12-14) + 아리아·시엘·Starline(기획 12-15)
 EVENT_OPENS = 125   # 12-14 전 저장에서 값이 이만큼(또는 150 퀘스트를 받은 상태)이면 이 구간까지 열린 것으로(값 유지)
 # 퀘스트 없이 열리는 구간(사용자 12-08, 8-7절): 값이 닿으면 바로 열림(멈춤·! 없음, stage_up·모션·줄·추억은 그대로).
-# 기본 표는 75만, Starline(장난스러운 남성)은 50·75. 베르타·비요른 표엔 없음.
+# 기본 표는 75만, Starline(장난스러운 남성)은 50·75.
 FREE_STAGES = (75,)
 FREE_BY_KEY = {**{k: (75, 100) for k in DEEP_KEYS}, "장난스러운 남성": (50, 75, 100),
-               "모나": (50, 75, 100, 125, 150, 175)}   # Starline: 25 첫 퀘스트는 그대로, 50 퀘스트 없음 → 바로 열림, 150은 퀘스트 없어 149 막힘(사용자 12-08 정정)
+               "모나": (50, 75, 100, 125, 150, 175), "베르타": (25, 75), "비요른": (50, 100)}   # Starline: 25 첫 퀘스트는 그대로, 50 퀘스트 없음 → 바로 열림, 150은 퀘스트 없어 149 막힘(사용자 12-08 정정)
 # 반응 문턱(기획 12-07 비요른 ♥200): 이 구간을 깨면(200 퀘스트 끝 — 값 문턱 아님) 반응이 바뀜 — 쓰다듬기 그림·대기 동작.
 WARM_BY_KEY = {"비요른": 200}
+
+
+# 구간 표 가운데에 칸이 늘어난 캐릭터의 예전 표 — 저장 cleared(표 번호)는 늘 이 표로 읽고 씀(옛 앱과 주고받아도 깬 퀘스트가 안 밀림)
+LEGACY_BY_KEY = {"베르타": (0, 50, 100, 200, 300), "비요른": (0, 150, 200, 300)}
 
 
 def stages_for(key: str | None) -> tuple[int, ...]:
@@ -57,14 +62,16 @@ def stages_for(key: str | None) -> tuple[int, ...]:
 
 
 def free_for(key: str | None) -> tuple[int, ...]:
-    """그 캐릭터의 퀘스트 없이 열리는 구간 — 따로 정한 구간 표(베르타·비요른)는 없음."""
+    """그 캐릭터의 퀘스트 없이 열리는 구간 — FREE_BY_KEY에 없고 구간 표만 따로 정한 캐릭터는 없음."""
     if key in FREE_BY_KEY:
         return FREE_BY_KEY[key]
     return () if key in STAGES_BY_KEY else FREE_STAGES
 
 
 def legacy_stages(key: str | None) -> tuple[int, ...]:
-    """12-14 전 저장의 cleared(구간 표 번호)가 가리키던 표 — 다섯 캐릭터는 예전 기본 0·25·50·75·150."""
+    """저장의 cleared(구간 표 번호)가 가리키던 표 — 다섯 캐릭터는 예전 기본 0·25·50·75·150, 베르타·비요른은 12-30 전 표."""
+    if key in LEGACY_BY_KEY:
+        return LEGACY_BY_KEY[key]
     return STAGES if key in DEEP_KEYS else stages_for(key)
 
 
@@ -82,7 +89,6 @@ def warm(key: str | None, stage: int) -> bool:
     return limit is not None and stage >= limit
 QUEST_KINDS = ("pet", "click")             # 첫 퀘스트(25, 베르타 50) 하루 할 일 두 가지 — 둘 다 한 날 × 서로 다른 날 2일(8-4절)
 ACTIONS = ("launch", "click", "pet", "speech", "alert")   # 확률로 오르는 행동
-AVAILABLE_QUESTS = 1                       # 지금 있는 구간 퀘스트 수(25만) — 그 위 구간은 준비 중
 
 
 @dataclass(frozen=True)
@@ -165,7 +171,7 @@ class Affinity:
     last_penalty: float = -1e18
     rng: random.Random = field(default_factory=random.Random)
     _clicks: deque = field(default_factory=deque)
-    stages: tuple = STAGES                            # 이 캐릭터 구간(stages_for — 베르타 0·50·100·200·300, 비요른 0·150·200·300)
+    stages: tuple = STAGES                            # 이 캐릭터 구간(stages_for)
     free: tuple = FREE_STAGES                         # 퀘스트 없이 열리는 구간(free_for — 8-7절)
     legacy: tuple = STAGES                            # 12-14 전 저장 cleared 번호의 표(legacy_stages) — 옛 앱과 주고받는 cleared
     event: int | None = None                          # ♥125 이벤트 구간(event_for — 다래·레나·이안)
@@ -225,6 +231,9 @@ class Affinity:
                 a.cleared = max(a.cleared, 1)
             if old is not None and a.legacy != a.stages:
                 a._migrate(old, raw.get("taken") is True)
+            if raw.get("taken") is True:   # 퀘스트를 받아 둠 = 그 앞 구간은 다 지나옴 — 그 사이 새로 생긴 퀘스트 없는 구간(12-30 베르타 75)은
+                while a.next_stage() in a.free:   # 먼저 열어, 받은 퀘스트·진행이 지워지지 않게
+                    a.cleared += 1
             a.taken = raw.get("taken") is True and a.cleared < len(a.stages) - 1
             prog = raw.get("questProgress")
             if a.taken and isinstance(prog, dict):
@@ -303,9 +312,13 @@ class Affinity:
         done = self.quest.get("today", [])
         return tuple(k for k in QUEST_KINDS if k in done)
 
+    def first_quest(self) -> int:
+        """첫 퀘스트(쓰다듬기·찔러 보기 2일) 구간 — 퀘스트 없이 열리는 구간을 뺀 첫 구간(대개 25, 베르타 50)."""
+        return next((s for s in self.stages[1:] if s not in self.free), self.max_value)
+
     def quest_text(self, name: str | None = None, today: str = "") -> str:
         """첫 퀘스트 진행 목록(8-4절 — quests.first_lines와 같은 글), 깬 뒤엔 다음 이야기 준비 중."""
-        if self.cleared >= AVAILABLE_QUESTS:
+        if self.stages[self.cleared] >= self.first_quest():
             return "다음 이야기는 준비 중이에요"
         from .quests import first_lines
         return "\n".join(first_lines(self, today))

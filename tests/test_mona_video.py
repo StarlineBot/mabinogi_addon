@@ -767,7 +767,9 @@ def test_other_companions_keep_one_corner_and_one_drag():
     for name, profile in br.PROFILES.items():
         if name == "모나":
             continue
-        assert not {"drag2", "drag_in2", "crouch2", "land2"} & set(profile.anims) and (profile.alt_sit_stage, profile.alt_drag_stage) == (0, 0)
+        assert not {"drag2", "drag_in2", "land2"} & set(profile.anims) and profile.alt_drag_stage == 0
+        want = {"베르타": 75, "비요른": 100}.get(name, 0)   # 둘째 앉기(12-30)
+        assert ("crouch2" in profile.anims) == bool(want) and profile.alt_sit_stage == want and not profile.edge_lean
     assert [c.key for c in roster.ROSTER if 175 in aff.stages_for(c.key)] == ["모나"]
 
 

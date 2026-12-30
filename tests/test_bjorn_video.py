@@ -26,7 +26,7 @@ def _image(path):
 
 EXPECTED = {   # 동작 → 원본 장 번호(기획 12-07 — B8 90장·B12 91장 판, B13 떨어지기 한 장 + 착지 16~68; 12-08 대기 B17·B18)
     **{p: range(0, 96, 2) for p in ("stand", "walk", "cross", "drag", "crouch", "rise", "pet", "petwarm", "alert",
-                                    "watch", "think", "handwarm", "holdsneeze", "breath", "neck", "ahem")},   # 12-15 B61·B62
+                                    "watch", "think", "handwarm", "holdsneeze", "breath", "neck", "ahem", "legs")},   # 12-15 B61·B62, 12-30 B72
     "joy": range(0, 72, 2), "surprise": range(0, 90, 2), "stretch": range(0, 91, 2), "fall": (8,), "land": range(16, 69, 2),
 }
 TALK = {"base", "blink", "m1", "m2", "mid", "emph", "emph2", "end1", "end2"}
@@ -40,7 +40,7 @@ def test_clip_frames_and_anchors(built):
         assert names == {f"{prefix}_{i}" for i in indices}, prefix
         assert names <= set(anchors)
     talk = {p.stem for p in out.glob("talk_*.webp")}
-    assert talk == {f"talk_{k}_0" for k in TALK} and talk <= set(anchors)
+    assert talk == {f"talk_{b}{k}_0" for k in TALK for b in ("", "b_")} and talk <= set(anchors)
     assert {p.stem.rsplit("_", 1)[0] for p in out.glob("*.webp") if not p.stem.startswith("talk_")} == set(EXPECTED)
     assert meta["frameStep"] == 2 and meta == json.loads((out / "frames.json").read_text(encoding="utf-8"))
     assert meta["petLoop"] == [50, 88] and meta["petWarmPingPong"] == [40, 66] and meta["fall"] == 8
@@ -121,7 +121,7 @@ def test_public_app_folder_matches_build_and_profile(built):
 
 
 def test_shirt_quest_waits_for_sd_so_stops_at_149():
-    """사용자 12-07: 비요른 150 퀘스트(셔츠)는 셔츠 SD(frames.json) 전엔 안 뜸 — 149에서 멈추고 표시 없음(50·100 구간 없음)."""
+    """사용자 12-07: 비요른 150 퀘스트(셔츠)는 셔츠 SD(frames.json) 전엔 안 뜸 — 149에서 멈추고 표시 없음."""
     from mabinogi_addon.character import affinity as aff
     from mabinogi_addon.character import quests
 
@@ -129,7 +129,7 @@ def test_shirt_quest_waits_for_sd_so_stops_at_149():
     for day in range(20):
         a._roll(f"2026-12-{day:02d}")
         a._add(10)
-    assert a.value == 149 and a.stage == 0 and a.at_ceiling() and a.next_stage() == 150
+    assert a.value == 149 and a.stage == 100 and a.at_ceiling() and a.next_stage() == 150
     assert quests.QUESTS["비요른"][150].outfit == "shirt" and quests.of("비요른", 150) is None
     assert quests.state(a, "비요른") is None
 

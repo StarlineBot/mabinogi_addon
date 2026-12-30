@@ -60,7 +60,7 @@ def test_tables_five_deep_and_starline_berta_bjorn_unchanged():
     # Starline(기획 12-15): 같은 구간·125 이벤트, 50도 자유(25 첫 퀘스트만), 150은 퀘스트 없어 149 멈춤
     assert aff.stages_for(KEY["Starline"]) == DEEP and aff.free_for(KEY["Starline"]) == (50, 75, 100)
     assert aff.event_for(KEY["Starline"]) == 125
-    assert aff.stages_for("베르타") == (0, 50, 100, 200, 300) and aff.stages_for("비요른") == (0, 150, 200, 300)
+    assert aff.stages_for("베르타") == (0, 25, 50, 75, 100, 200, 300) and aff.stages_for("비요른") == (0, 50, 100, 150, 200, 300)   # 12-30
     assert aff.STAGES == (0, 25, 50, 75, 150) and aff.event_for("베르타") is None and aff.event_for("비요른") is None
     assert 125 in ln.STAGES   # 대사 구간 125(12-14)
 

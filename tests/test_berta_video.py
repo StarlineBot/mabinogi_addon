@@ -182,7 +182,7 @@ def test_berta_lines_follow_dialogue_doc():
     assert data.character == "베르타"
     for key, items in raw["lines"].items():
         assert len(data.lines[key]) == len(items), key          # 30자 넘거나 구간이 틀려 버려진 줄 없음
-    assert {line.stage for line in data.lines["stage_up"]} == {50, 100, 200, 300}
+    assert {line.stage for line in data.lines["stage_up"]} == {25, 50, 75, 100, 200, 300}
     voices = sorted(line.voice for items in data.lines.values() for line in items if line.voice)
     assert len(voices) == 14 and all(v.startswith("대사/") for v in voices)
     assert {"대사/구간_50.mp3", "대사/구간_300.mp3", "대사/켜기_1.mp3", "대사/켜기_2.mp3"} <= set(voices)
@@ -193,8 +193,7 @@ def test_berta_lines_follow_dialogue_doc():
     assert not any(ch.isdigit() for items in data.lines.values() for line in items for ch in line.text + "".join(line.more))
     quest = qs.of("베르타", 50)
     assert quest is not None and quest.goals == () and qs.of("베르타", 25) is None and qs.of("베르타", 100) is None
-    a = af.Affinity.load({}, key="베르타")
-    a.value = a.ceiling()
+    a = af.Affinity.load({"rules": 2, "value": 49}, key="베르타")   # 25는 퀘스트 없이 지나옴(12-30)
     assert a.next_stage() == 50 and qs.state(a, "베르타") == "offer"
 
 
@@ -545,14 +544,14 @@ def test_other_windows_keep_default_size(app):
 # ---- 호감도 최대 -------------------------------------------------------------------------------
 def test_berta_affinity_max_300_ratio_and_stages():
     a = af.Affinity.load({"rules": 2, "value": 280, "cleared": 4}, key="베르타")
-    assert a.stages == (0, 50, 100, 200, 300) and a.max_value == 300 and a.value == 280
+    assert a.stages == (0, 25, 50, 75, 100, 200, 300) and a.max_value == 300 and a.value == 280
     assert a.ratio() == pytest.approx(280 / 300)
     a = af.Affinity.load({"rules": 2, "value": 400, "cleared": 9}, key="베르타")
-    assert a.value == 300 and a.cleared == 4
+    assert a.value == 300 and a.stages[a.cleared] == 300
     a = af.Affinity.load({"rules": 2, "value": 120, "cleared": 2}, key="베르타")
     assert a.stage == 100 and a.ceiling() == 199 and a.next_stage() == 200   # 구간마다 퀘스트(사용자 12-07)
     a.set_value(200)
-    assert a.cleared == 3 and a.stage == 200
+    assert a.stages[a.cleared] == 200 == a.stage
     assert roster.BERTA.max_affinity == af.max_for("베르타") == 300
 
 
@@ -571,9 +570,9 @@ def test_card_bar_shows_ratio_not_number(app):
     editor = AffinityEditor("조용한 여성")
     assert editor.spin.maximum() == 150 and [b.text() for b in editor.buttons] == ["0", "25", "50", "75", "100", "125", "150"]
     editor.set_key("베르타")
-    shown = [b.text() for b in editor.buttons if b.isVisibleTo(editor)]   # 7구간 → 5구간: 남는 버튼은 숨김
-    assert editor.spin.maximum() == 300 and shown == ["0", "50", "100", "200", "300"]
-    editor.buttons[3].click()
+    shown = [b.text() for b in editor.buttons if b.isVisibleTo(editor)]   
+    assert editor.spin.maximum() == 300 and shown == ["0", "25", "50", "75", "100", "200", "300"]
+    editor.buttons[5].click()
     assert editor.spin.value() == 200
 
 

@@ -1,5 +1,5 @@
 {
-  "version": "0.78.3",
+  "version": "0.79.0",
   "tests": [
     "tests/test_favorites_covered.py",
     "tests/test_favorites_hold.py",
@@ -33,6 +33,7 @@
     "tests/test_bjorn_affinity.py",
     "tests/test_bjorn_video.py",
     "tests/test_mona_video.py",
+    "tests/test_second_motions_1230.py",
     "tests/test_card_menu.py",
     "tests/test_character.py",
     "tests/test_character_tab_layout.py",
@@ -156,9 +157,10 @@
         "tests/test_starline_deep_1215.py",
         "tests/test_mona_video.py",
         "tests/test_minigame_daily.py",
-        "tests/test_mona_hoodie.py"
+        "tests/test_mona_hoodie.py",
+        "tests/test_second_motions_1230.py"
       ],
-      "reason": "호감도 A안(최대 150·구간 0·25·50·75·150·끝 24/49/74/149 멈춤) + 퀘스트 받기·셈·끝내기(take/count/claim), 칸 하나짜리 진행 수, 하루 n칸(아리아 2) + 비요른 최대 300·구간 0·50·100·150·300, ♥200 반응 문턱(WARM_BY_KEY·warm — 구간 아님, 12-07) · 베르타 구간 0·50·100·200·300 + 50 퀘스트 뒤 100·200·300은 퀘스트 없이 값만으로 열림·멈춤 없음(AUTO_FROM_BY_KEY, 옛 99 멈춤 이어서, 사용자 12-07) · (12-07 정정) 베르타 '퀘스트 없이 열기' 되돌림 — 구간마다 퀘스트, 비요른 구간 0·150·200·300, warm = 200 구간 깸 · 첫 퀘스트 하루(쓰다듬기+찔러 보기)×서로 다른 날 2일·옛 저장값 옮기기, 75 구간 퀘스트 없이 열림·Starline 퀘스트 없음(free_for, 12-08) · 하루 제한 칸마다 따로(종류@날짜) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선) · 12-15 Starline ♥100(무료)·125 당근 이벤트 · 모나 공개(12-27): 구석 두 자세(화면 끝 기대기·게임하기)·말하기 세 벌·등록 · 미니게임·스티커 전체 공개와 저절로 뜨는 동행 부탁(minigame-spec 15-3절, 12-29) · 모나 후드티·관객 퀘스트·대사(12-29)"
+      "reason": "호감도 A안(최대 150·구간 0·25·50·75·150·끝 24/49/74/149 멈춤) + 퀘스트 받기·셈·끝내기(take/count/claim), 칸 하나짜리 진행 수, 하루 n칸(아리아 2) + 비요른 최대 300·구간 0·50·100·150·300, ♥200 반응 문턱(WARM_BY_KEY·warm — 구간 아님, 12-07) · 베르타 구간 0·50·100·200·300 + 50 퀘스트 뒤 100·200·300은 퀘스트 없이 값만으로 열림·멈춤 없음(AUTO_FROM_BY_KEY, 옛 99 멈춤 이어서, 사용자 12-07) · (12-07 정정) 베르타 '퀘스트 없이 열기' 되돌림 — 구간마다 퀘스트, 비요른 구간 0·150·200·300, warm = 200 구간 깸 · 첫 퀘스트 하루(쓰다듬기+찔러 보기)×서로 다른 날 2일·옛 저장값 옮기기, 75 구간 퀘스트 없이 열림·Starline 퀘스트 없음(free_for, 12-08) · 하루 제한 칸마다 따로(종류@날짜) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선) · 12-15 Starline ♥100(무료)·125 당근 이벤트 · 모나 공개(12-27): 구석 두 자세(화면 끝 기대기·게임하기)·말하기 세 벌·등록 · 미니게임·스티커 전체 공개와 저절로 뜨는 동행 부탁(minigame-spec 15-3절, 12-29) · 모나 후드티·관객 퀘스트·대사(12-29) · 베르타·비요른 둘째 말하기·둘째 앉기 호감도 구간(12-30)"
     },
     "src/mabinogi_addon/character/quests.py": {
       "tests": [
@@ -175,9 +177,10 @@
         "tests/test_berta_bjorn_quests.py",
         "tests/test_affinity_deep.py",
         "tests/test_alert_voice_split.py",
-        "tests/test_mona_hoodie.py"
+        "tests/test_mona_hoodie.py",
+        "tests/test_second_motions_1230.py"
       ],
-      "reason": "구간 퀘스트 데이터 — 다래 50(8-1) + 나머지 9개(8-3), 옷 그림 없는 단계(시엘) 잠김, 진행 글·카드 글 — 완료 그림은 캐릭터 프레임 폴더 밖(영상판 프레임 목록 검사) · 베르타 첫 퀘스트 50(2일 연속) · 비요른 퀘스트 없음(다음 버전) — 49에서 멈춤, 표시 없음(12-07) · 베르타 100·200·300·비요른 150·200·300 퀘스트(옷 SD 전엔 ready가 막음 — 베르타 99·비요른 149 멈춤, 12-07) · 진행 목록(first_lines·goal_lines·daily_label)·퀘스트별 하루 제한(Quest.daily — 비요른 150 하루 2·레나 50 하루 3)·베르타 200 egg_pet(12-08) · 베르타 200 egg_pet 5·300 any_touch 하루 1·비요른 200 쓰다듬기·찔러 보기 각 하루 1, Starline 25만(50·75 바로, 150 막힘) · 에린 기본 보정 0초·밤 19~7·저장 보정 한 번 0(12-12) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선) · 동행 캐릭터는 그대로·알림만 기본 목소리 — '캐릭터 목소리로 알림' 스위치(alertCharacterVoice, 끄면 sound_path flat·호감도 그대로·voice_alert 안 셈, 12-20) · 모나 후드티·관객 퀘스트·대사(12-29)"
+      "reason": "구간 퀘스트 데이터 — 다래 50(8-1) + 나머지 9개(8-3), 옷 그림 없는 단계(시엘) 잠김, 진행 글·카드 글 — 완료 그림은 캐릭터 프레임 폴더 밖(영상판 프레임 목록 검사) · 베르타 첫 퀘스트 50(2일 연속) · 비요른 퀘스트 없음(다음 버전) — 49에서 멈춤, 표시 없음(12-07) · 베르타 100·200·300·비요른 150·200·300 퀘스트(옷 SD 전엔 ready가 막음 — 베르타 99·비요른 149 멈춤, 12-07) · 진행 목록(first_lines·goal_lines·daily_label)·퀘스트별 하루 제한(Quest.daily — 비요른 150 하루 2·레나 50 하루 3)·베르타 200 egg_pet(12-08) · 베르타 200 egg_pet 5·300 any_touch 하루 1·비요른 200 쓰다듬기·찔러 보기 각 하루 1, Starline 25만(50·75 바로, 150 막힘) · 에린 기본 보정 0초·밤 19~7·저장 보정 한 번 0(12-12) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선) · 동행 캐릭터는 그대로·알림만 기본 목소리 — '캐릭터 목소리로 알림' 스위치(alertCharacterVoice, 끄면 sound_path flat·호감도 그대로·voice_alert 안 셈, 12-20) · 모나 후드티·관객 퀘스트·대사(12-29) · 베르타·비요른 둘째 말하기·둘째 앉기 호감도 구간(12-30)"
     },
     "src/mabinogi_addon/character/memories.py": {
       "tests": [
@@ -185,9 +188,10 @@
         "tests/test_quests_more.py",
         "tests/test_affinity_deep.py",
         "tests/test_test_panel_1216.py",
-        "tests/test_mona_video.py"
+        "tests/test_mona_video.py",
+        "tests/test_second_motions_1230.py"
       ],
-      "reason": "추억 칸(그림 50 → 25·75 모션 → 그림 150)·시험 맞추기(칸 하나짜리 진행 1칸) · 첫 퀘스트 저장 형태(days) 맞추기(12-08) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선) · 시험 칸 12-16: 캐릭터 구간 전부(열리기 직전·이벤트 ! 직전 한 칸), 그림 버튼은 그림 있는 구간, X로만 닫힘, 구간 버튼 안 잘림"
+      "reason": "추억 칸(그림 50 → 25·75 모션 → 그림 150)·시험 맞추기(칸 하나짜리 진행 1칸) · 첫 퀘스트 저장 형태(days) 맞추기(12-08) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선) · 시험 칸 12-16: 캐릭터 구간 전부(열리기 직전·이벤트 ! 직전 한 칸), 그림 버튼은 그림 있는 구간, X로만 닫힘, 구간 버튼 안 잘림 · 베르타·비요른 둘째 말하기·둘째 앉기 호감도 구간(12-30)"
     },
     "src/mabinogi_addon/character/motions.py": {
       "tests": [
@@ -195,9 +199,10 @@
         "tests/test_affinity_motions.py",
         "tests/test_affinity_deep.py",
         "tests/test_starline_deep_1215.py",
-        "tests/test_mona_video.py"
+        "tests/test_mona_video.py",
+        "tests/test_second_motions_1230.py"
       ],
-      "reason": "추억 칸 모션 이름·대표 장 · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선)"
+      "reason": "추억 칸 모션 이름·대표 장 · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선) · 베르타·비요른 둘째 말하기·둘째 앉기 호감도 구간(12-30)"
     },
     "src/mabinogi_addon/character/roster.py": {
       "tests": [
@@ -257,9 +262,10 @@
         "tests/test_quest_show_1215.py",
         "tests/test_joy_1223.py",
         "tests/test_mona_video.py",
-        "tests/test_quest_press_1229.py"
+        "tests/test_quest_press_1229.py",
+        "tests/test_second_motions_1230.py"
       ],
-      "reason": "quest_click(펫·머리 위 ! ? 누름)·졸 때 쓰다듬기 doze_pet·쓰다듬는 중 대사는 앞 말풍선이 사라진 뒤(12-06) + 베르타 변신: 그때 장 그대로 + 연기(Brain.smoke) → 12장 섬광(≈0.17초)에 바로 날갯짓·서기, 바닥에 닿자마자 연기(12-06 기획) + 쓰다듬기 앞으로 한 번·72장 멈춤 + 바꾼 뒤 연기 2배속(SMOKE_AFTER_SPEED, 끝 ≈1.5초) + 용 발이 바닥에 닿으면 펑(wing_feet), 펑 뒤 서기는 바닥에·연기는 착지 자리(smoke_offset) + 베르타 쓰다듬기 R10-3: 0→94 앞으로만 반복, 손 떼면 그 회차 94까지 → 서기(pet_finish, 12-06) + 베르타 앉아서 알 쓰다듬기 대기(R18·R18-2, 12-06): eggpet_go(알이 영상 알 자리로) → eggpet(반복 구간 합 6초 이상, egg_pet_loop) → eggrise → 서기 + ♥300 알 없이 앉아 쉬기(R18-0·R18-0-2, 12-07): 알 기다림 없이 바로 eggpet, 새끼 용 그대로 + ♥100 금감 쓰다듬기 반복을 홀수 장까지 한 바퀴 1.75초(eggPetLoop [49,72,1,1.75] — egg_pet_times, QA 12-07) + 베르타 재채기 R19 드문 동작(rare_extra sneeze, ♥300도, 말풍선 없음 — 12-07) + 호감도 문턱 프로필(warm_anims·warm_idle·warmed, Brain.set_warm — 쓰다듬기·대기 중이면 끝난 뒤 바꿈) · 비요른 쓰다듬기 표 B9/B9-2(12-07, 노출 전) · 비요른 영상판 프로필 BJORN(12-07): 팔짱 24~40 두 번·기지개 대기, 끌기 0~62 빠르게 → 64~82, 앉기 48~68 왕복, ♥200 쓰다듬기 B9-2(warm_anims) · 비요른 걷기 반복 18~46(팔 한 주기 — 0~94는 이음에서 팔 두 번, QA 12-07) · Starline 옷매무새 대기 둘(tidy·tidy2, 12-08) · 비요른 대기 경계 살피기·생각 잠기기(watch·think, 기지개와 무작위 — 12-08) · 다래 서 있기 대기 넷(nod·fidget·stretch·candy — 기본·프릴 잠옷, 시트 착장 없음, 12-08) · 레나 tidy·spell·이안 memo·papers·yawn·시엘 behind·wave·아리아 hum 대기(기본·영상판 착장, 시트 착장 없음, 12-08) · 순간이동 뿅(tp_out·tp_in·tp_float, 5~10분, 공중 Starline 둥실·레나 떨어짐 dropped 없음 teleport_air, 12-08 P2) · 제작자 '모션 보기' 고른 동작 바로 재생(Brain.preview — 반복 3번·걷기·떨어짐·순간이동·날기·알 동작, 바쁠 땐 안 함, 12-10) · 대기 동작·모션 중 말풍선은 끝난 뒤(talk_waits·hurry — 반복 모션 이번 바퀴에서 마무리, 알림 알아챔도 안 끊음, 사용자 12-10) · 엎드려 자는 중 클릭은 엎드려 깨기(sleep_up, 엎드리는 중 앞 절반은 깨기, 12-10) · 구간 뒤 대기 동작(Profile.stage_idle·Brain.stage·_idle_ok — 베르타 R20 ♥50·R21 ♥100·R22 ♥200·R23 ♥300, 속삭이기는 알·발치 왼쪽 자리, 손 흔들기는 새끼 용), 비요른 ♥200 대기 B14~B16(BJORN_WARM_IDLE, 12-11) · 베르타 idle_say 속삭이기 28장·자장가 12장(12-11) · Starline rift 대기·idle_say rift·BIG_STATES(12-11) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선) · 기쁨 모션(joy) 일곱 명 + 보스 처치·미니게임 완료 때 한 번(12-23) · 모나 공개(12-27): 구석 두 자세(화면 끝 기대기·게임하기)·말하기 세 벌·등록 · 퀘스트는 표시·말풍선으로만(12-29)"
+      "reason": "quest_click(펫·머리 위 ! ? 누름)·졸 때 쓰다듬기 doze_pet·쓰다듬는 중 대사는 앞 말풍선이 사라진 뒤(12-06) + 베르타 변신: 그때 장 그대로 + 연기(Brain.smoke) → 12장 섬광(≈0.17초)에 바로 날갯짓·서기, 바닥에 닿자마자 연기(12-06 기획) + 쓰다듬기 앞으로 한 번·72장 멈춤 + 바꾼 뒤 연기 2배속(SMOKE_AFTER_SPEED, 끝 ≈1.5초) + 용 발이 바닥에 닿으면 펑(wing_feet), 펑 뒤 서기는 바닥에·연기는 착지 자리(smoke_offset) + 베르타 쓰다듬기 R10-3: 0→94 앞으로만 반복, 손 떼면 그 회차 94까지 → 서기(pet_finish, 12-06) + 베르타 앉아서 알 쓰다듬기 대기(R18·R18-2, 12-06): eggpet_go(알이 영상 알 자리로) → eggpet(반복 구간 합 6초 이상, egg_pet_loop) → eggrise → 서기 + ♥300 알 없이 앉아 쉬기(R18-0·R18-0-2, 12-07): 알 기다림 없이 바로 eggpet, 새끼 용 그대로 + ♥100 금감 쓰다듬기 반복을 홀수 장까지 한 바퀴 1.75초(eggPetLoop [49,72,1,1.75] — egg_pet_times, QA 12-07) + 베르타 재채기 R19 드문 동작(rare_extra sneeze, ♥300도, 말풍선 없음 — 12-07) + 호감도 문턱 프로필(warm_anims·warm_idle·warmed, Brain.set_warm — 쓰다듬기·대기 중이면 끝난 뒤 바꿈) · 비요른 쓰다듬기 표 B9/B9-2(12-07, 노출 전) · 비요른 영상판 프로필 BJORN(12-07): 팔짱 24~40 두 번·기지개 대기, 끌기 0~62 빠르게 → 64~82, 앉기 48~68 왕복, ♥200 쓰다듬기 B9-2(warm_anims) · 비요른 걷기 반복 18~46(팔 한 주기 — 0~94는 이음에서 팔 두 번, QA 12-07) · Starline 옷매무새 대기 둘(tidy·tidy2, 12-08) · 비요른 대기 경계 살피기·생각 잠기기(watch·think, 기지개와 무작위 — 12-08) · 다래 서 있기 대기 넷(nod·fidget·stretch·candy — 기본·프릴 잠옷, 시트 착장 없음, 12-08) · 레나 tidy·spell·이안 memo·papers·yawn·시엘 behind·wave·아리아 hum 대기(기본·영상판 착장, 시트 착장 없음, 12-08) · 순간이동 뿅(tp_out·tp_in·tp_float, 5~10분, 공중 Starline 둥실·레나 떨어짐 dropped 없음 teleport_air, 12-08 P2) · 제작자 '모션 보기' 고른 동작 바로 재생(Brain.preview — 반복 3번·걷기·떨어짐·순간이동·날기·알 동작, 바쁠 땐 안 함, 12-10) · 대기 동작·모션 중 말풍선은 끝난 뒤(talk_waits·hurry — 반복 모션 이번 바퀴에서 마무리, 알림 알아챔도 안 끊음, 사용자 12-10) · 엎드려 자는 중 클릭은 엎드려 깨기(sleep_up, 엎드리는 중 앞 절반은 깨기, 12-10) · 구간 뒤 대기 동작(Profile.stage_idle·Brain.stage·_idle_ok — 베르타 R20 ♥50·R21 ♥100·R22 ♥200·R23 ♥300, 속삭이기는 알·발치 왼쪽 자리, 손 흔들기는 새끼 용), 비요른 ♥200 대기 B14~B16(BJORN_WARM_IDLE, 12-11) · 베르타 idle_say 속삭이기 28장·자장가 12장(12-11) · Starline rift 대기·idle_say rift·BIG_STATES(12-11) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선) · 기쁨 모션(joy) 일곱 명 + 보스 처치·미니게임 완료 때 한 번(12-23) · 모나 공개(12-27): 구석 두 자세(화면 끝 기대기·게임하기)·말하기 세 벌·등록 · 퀘스트는 표시·말풍선으로만(12-29) · 베르타·비요른 둘째 말하기·둘째 앉기 호감도 구간(12-30)"
     },
     "src/mabinogi_addon/config.py": {
       "tests": [
@@ -344,9 +350,10 @@
         "tests/test_joy_1223.py",
         "tests/test_mona_video.py",
         "tests/test_minigame_daily.py",
-        "tests/test_quest_press_1229.py"
+        "tests/test_quest_press_1229.py",
+        "tests/test_second_motions_1230.py"
       ],
-      "reason": "퀘스트 셈 연결 — 에린 밤·밤 10시·졸 때 쓰다듬기·구석 30분(시엘)·앱 켠 날(이안)·쓰다듬기(아리아)·목소리 알림(레나) + 대사 고르기에 호감도 값·♥200 문턱을 펫에(값이 바뀔 때마다, 12-07) · 비요른 ♥200 반응 = 200 구간(값 아님, 12-07) · 퀘스트 하루 제한 퀘스트 값 먼저·egg_pet 칸 셈(12-08) · 대기 동작 클릭 대사(idle_extra_click) 없으면 서서 클릭 대사(다래·레나, 12-08) · _egg_stage_changed도 staged 조건(12-09) · 제작자 '모션 보기' 고른 동작 바로 재생(Brain.preview — 반복 3번·걷기·떨어짐·순간이동·날기·알 동작, 바쁠 땐 안 함, 12-10) · 대사 목소리를 말풍선이 실제로 뜰 때(on_show — 동작 중이면 끝난 뒤, 12-10) · brain.stage = 구간(창 만들 때·구간 바뀔 때, 12-11) · 에린 기본 보정 0초·밤 19~7·저장 보정 한 번 0(12-12) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선) · 동행 캐릭터는 그대로·알림만 기본 목소리 — '캐릭터 목소리로 알림' 스위치(alertCharacterVoice, 끄면 sound_path flat·호감도 그대로·voice_alert 안 셈, 12-20) · 미니게임 동행 부탁으로 해 보기(제작자 시험, minigame-spec 15-2절, 12-23) · 기쁨 모션(joy) 일곱 명 + 보스 처치·미니게임 완료 때 한 번(12-23) · 미니게임·스티커 전체 공개와 저절로 뜨는 동행 부탁(minigame-spec 15-3절, 12-29) · 퀘스트는 표시·말풍선으로만(12-29)"
+      "reason": "퀘스트 셈 연결 — 에린 밤·밤 10시·졸 때 쓰다듬기·구석 30분(시엘)·앱 켠 날(이안)·쓰다듬기(아리아)·목소리 알림(레나) + 대사 고르기에 호감도 값·♥200 문턱을 펫에(값이 바뀔 때마다, 12-07) · 비요른 ♥200 반응 = 200 구간(값 아님, 12-07) · 퀘스트 하루 제한 퀘스트 값 먼저·egg_pet 칸 셈(12-08) · 대기 동작 클릭 대사(idle_extra_click) 없으면 서서 클릭 대사(다래·레나, 12-08) · _egg_stage_changed도 staged 조건(12-09) · 제작자 '모션 보기' 고른 동작 바로 재생(Brain.preview — 반복 3번·걷기·떨어짐·순간이동·날기·알 동작, 바쁠 땐 안 함, 12-10) · 대사 목소리를 말풍선이 실제로 뜰 때(on_show — 동작 중이면 끝난 뒤, 12-10) · brain.stage = 구간(창 만들 때·구간 바뀔 때, 12-11) · 에린 기본 보정 0초·밤 19~7·저장 보정 한 번 0(12-12) · 12-14 다섯 캐릭터 ♥100·125(0·25·50·75·100·125·150, 100 닿으면 열림·125 이벤트 !·옛 저장 cleared 이전·clearedStage) + 호감도 모션 9개(다래·레나·이안, 동작 말풍선) · 동행 캐릭터는 그대로·알림만 기본 목소리 — '캐릭터 목소리로 알림' 스위치(alertCharacterVoice, 끄면 sound_path flat·호감도 그대로·voice_alert 안 셈, 12-20) · 미니게임 동행 부탁으로 해 보기(제작자 시험, minigame-spec 15-2절, 12-23) · 기쁨 모션(joy) 일곱 명 + 보스 처치·미니게임 완료 때 한 번(12-23) · 미니게임·스티커 전체 공개와 저절로 뜨는 동행 부탁(minigame-spec 15-3절, 12-29) · 퀘스트는 표시·말풍선으로만(12-29) · 베르타·비요른 둘째 말하기·둘째 앉기 호감도 구간(12-30)"
     },
     "src/mabinogi_addon/ui/card_menu.py": {
       "tests": [
@@ -605,9 +612,10 @@
       "tests": [
         "tests/test_berta_video.py",
         "tests/test_berta_bjorn_quests.py",
-        "tests/test_berta_stage_idle.py"
+        "tests/test_berta_stage_idle.py",
+        "tests/test_second_motions_1230.py"
       ],
-      "reason": "베르타 대사·알림·퀘스트(베르타_대사.md) — 구간 50·100·150·300, 팩 녹음 14개(알림 12·인사 2) + 알 대사 6줄 until 300, ♥300 새 대사 3줄(12-06) · stage 150 줄 5개 → 200(12-07) · 퀘스트 100·200·300 대사(12-07) · 대기 동작 말풍선 whisper·lullaby(R20·R21, 녹음 없음 — 기획 12-11)"
+      "reason": "베르타 대사·알림·퀘스트(베르타_대사.md) — 구간 50·100·150·300, 팩 녹음 14개(알림 12·인사 2) + 알 대사 6줄 until 300, ♥300 새 대사 3줄(12-06) · stage 150 줄 5개 → 200(12-07) · 퀘스트 100·200·300 대사(12-07) · 대기 동작 말풍선 whisper·lullaby(R20·R21, 녹음 없음 — 기획 12-11) · 베르타·비요른 둘째 말하기·둘째 앉기 호감도 구간(12-30)"
     },
     "scripts/build_card_frames.py": {
       "tests": [
@@ -654,9 +662,10 @@
         "tests/test_bjorn_video.py",
         "tests/test_pet_game_lines.py",
         "tests/test_berta_bjorn_quests.py",
-        "tests/test_starline_deep_1215.py"
+        "tests/test_starline_deep_1215.py",
+        "tests/test_second_motions_1230.py"
       ],
-      "reason": "비요른 대사집 호감도 전 판(12-07 확정) — 26키 70줄, 알림·인사 14개 = 팩 녹음 · 인사 새 녹음 대본·퀘스트 150·200·300·stage_up(12-07)"
+      "reason": "비요른 대사집 호감도 전 판(12-07 확정) — 26키 70줄, 알림·인사 14개 = 팩 녹음 · 인사 새 녹음 대본·퀘스트 150·200·300·stage_up(12-07) · 베르타·비요른 둘째 말하기·둘째 앉기 호감도 구간(12-30)"
     },
     "src/mabinogi_addon/assets/characters/비요른/card.png": {
       "tests": [
@@ -717,9 +726,10 @@
         "tests/test_starline_video.py",
         "tests/test_starline_deep_1215.py",
         "tests/test_joy_1223.py",
-        "tests/test_mona_video.py"
+        "tests/test_mona_video.py",
+        "tests/test_second_motions_1230.py"
       ],
-      "reason": "제작자 '모션 보기' 목록(무리·이름·알 동작, 12-10) · 새 대기 동작 이름 7개(12-11) · rift 이름(12-11) · 기쁨 모션(joy) 일곱 명 + 보스 처치·미니게임 완료 때 한 번(12-23) · 모나 공개(12-27): 구석 두 자세(화면 끝 기대기·게임하기)·말하기 세 벌·등록"
+      "reason": "제작자 '모션 보기' 목록(무리·이름·알 동작, 12-10) · 새 대기 동작 이름 7개(12-11) · rift 이름(12-11) · 기쁨 모션(joy) 일곱 명 + 보스 처치·미니게임 완료 때 한 번(12-23) · 모나 공개(12-27): 구석 두 자세(화면 끝 기대기·게임하기)·말하기 세 벌·등록 · 베르타·비요른 둘째 말하기·둘째 앉기 호감도 구간(12-30)"
     },
     "scripts/build_ciel_video.py": {
       "tests": [

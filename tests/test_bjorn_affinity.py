@@ -14,9 +14,9 @@ from mabinogi_addon.character import lines as ln
 
 
 def test_bjorn_stages_150_200_300_and_warm_is_cleared_200():
-    """사용자 12-07: 비요른 구간 0·150·200·300(50·100 없음), ♥200 반응은 200 퀘스트를 깼을 때(값 문턱 아님)."""
-    assert aff.stages_for("비요른") == (0, 150, 200, 300) and aff.max_for("비요른") == 300
-    assert aff.stages_for("베르타") == (0, 50, 100, 200, 300) and not aff.warm("베르타", 300)
+    """사용자 12-07: 비요른 구간 0·150·200·300(50·100은 12-30부터 퀘스트 없이 열림), ♥200 반응은 200 퀘스트를 깼을 때(값 문턱 아님)."""
+    assert aff.stages_for("비요른") == (0, 50, 100, 150, 200, 300) and aff.max_for("비요른") == 300
+    assert aff.stages_for("베르타") == (0, 25, 50, 75, 100, 200, 300) and not aff.warm("베르타", 300)
     assert aff.stages_for("다래") == aff.STAGES and not aff.warm("다래", 150)
     assert not aff.warm("비요른", 150) and aff.warm("비요른", 200) and aff.warm("비요른", 300)
     a = aff.Affinity.load({"rules": 2, "value": 199, "cleared": 1}, key="비요른")
