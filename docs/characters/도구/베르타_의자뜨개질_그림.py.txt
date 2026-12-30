@@ -1,3 +1,4 @@
+# ---- 합치기(comp.py) ----
 from PIL import Image, ImageDraw, ImageFilter
 import numpy as np
 S='/tmp/claude-0/s/280668271024/scratchpad/r33/'; Z=3
@@ -68,7 +69,7 @@ bd.line(P([(406,842),(417,872),(424,900),(434,919),(450,926)]),fill=OUT,width=7,
 lo=cut(B,mask([low]))
 # --- 세 발 의자(맨 뒤)
 st=Image.new('RGBA',b.size,(0,0,0,0)); sd=ImageDraw.Draw(st)
-for x0,x1,y in ((282,266,1036),(364,364,1032),(446,460,1036)):
+for x0,x1,y in ((376,366,1036),(414,414,1032),(450,462,1036)):
     poly(sd,[(x0-5,950),(x0+5,950),(x1+3.5,y),(x1-3.5,y)],(104,72,52),OUT,2.0)
 def build(top=True):
     c=Image.new('RGBA',b.size,(0,255,0,255)); c.alpha_composite(st)
@@ -84,7 +85,45 @@ for i,g in enumerate((stnd,C,A)): W.paste(g.crop((70,370,670,1130)),(i*600,0))
 W.save(S+'cmp.png'); A.crop((170,700,520,1090)).resize((1050,1170),3).save(S+'zoom.png')
 
 
-# ---- 미리보기(R15 거꾸로 + 의자) ----
+# ---- 다리 꼬기(cross.py) ----
+exec(open('/tmp/claude-0/s/280668271024/scratchpad/comp.py').read().split("def build(top=True)")[0])
+import math
+SKIN=(246,226,203); SH=(222,172,160); DK=(62,58,32)
+shin=[(277,912),(300,900),(326,912),(352,934),(372,952),(388,966),(398,969),(408,970),(428,974),(446,992),(446,1002),(442,1012),(446,1022),(442,1034),(430,1046),(414,1046),(402,1026),(389,1004),(362,991),(334,978),(312,965),(292,956),(280,945),(274,930)]
+leg=cut(b,mask([shin]))
+C2=lo.copy(); cd=ImageDraw.Draw(C2)
+# 떼어 낸 자리: 치마 안쪽 + 버티는 다리
+gone=[(277,922),(300,926),(332,922),(362,936),(392,962),(400,968),(430,970),(448,990),(448,1036),(434,1045),(412,1045),(398,1032),(380,1010),(346,1000),(320,976),(300,968),(284,955),(272,936)]
+cd.polygon(P(gone),fill=(0,0,0,0))
+poly(cd,[(274,925),(330,925),(366,932),(396,962),(420,972),(396,978),(350,984),(322,986),(300,986),(280,960)],DK,None)
+cd.line(P([(322,986),(350,984),(396,978),(424,974)]),fill=OUT,width=6)
+poly(cd,[(286,925),(334,925),(330,950),(325,978),(304,982),(294,960)],SH,None)
+cd.line(P([(334,935),(331,952),(326,976)]),fill=OUT,width=6); cd.line(P([(284,945),(294,962),(303,980)]),fill=OUT,width=6)
+# 신발은 원본 것을 다시 위에
+shoe=cut(b,mask([[(293,980),(302,975),(326,966),(338,980),(346,1018),(336,1020),(326,1002),(326,1024),(318,1040),(290,1048),(285,1034),(296,1012),(298,995)]]))
+C2.alpha_composite(shoe); cd=ImageDraw.Draw(C2)
+# 위 허벅지 아랫선
+poly(cd,[(280,915),(300,900),(330,905),(366,926),(330,940),(300,948),(284,940)],SKIN,None)
+cd.line(P([(300,949),(330,941),(368,928)]),fill=OUT,width=6,joint='curve')
+# 정강이 돌려 붙이기
+def rot(im,cx,cy,deg,s,tx,ty):
+    t=math.radians(deg); co,si=math.cos(t)/s,math.sin(t)/s   # 출력→입력
+    cx,cy,tx,ty=[v*Z for v in (cx,cy,tx,ty)]
+    return im.transform(im.size,Image.AFFINE,(co,si,cx-co*tx-si*ty,-si,co,cy+si*tx-co*ty),Image.BICUBIC)
+ANG,SC=88,0.82
+C2.alpha_composite(rot(leg,303,926,ANG,SC,306,918))
+cd=ImageDraw.Draw(C2); cd.line(P([(318,934),(310,945),(296,962),(281,979),(274,985)]),fill=OUT,width=6,joint='curve')
+lo=C2
+exec("def build(top=True)"+open('/tmp/claude-0/s/280668271024/scratchpad/comp.py').read().split("def build(top=True)")[1].split("A=build()")[0])
+A=build(); A.save(S+'cross.png')
+A.crop((120,700,520,1090)).resize((1200,1170),3).save(S+'zc.png')
+
+W=Image.new('RGB',(3*600,760))
+for i,g in enumerate((Image.open('/home/user/mabinogi_addon/docs/characters/assets/베르타/베르타_영상시작_정면_여백.png').convert('RGB'),Image.open(S+'sit.png'),A)): W.paste(g.crop((70,370,670,1130)),(i*600,0))
+W.save(S+'cmp2.png')
+
+
+# ---- 미리보기(pv.py) ----
 from PIL import Image
 import json,numpy as np
 S='/tmp/claude-0/s/280668271024/scratchpad/r33/'
@@ -92,10 +131,10 @@ a=json.load(open('/home/user/mabinogi_addon/src/mabinogi_addon/assets/characters
 def key(im):
     x=np.asarray(im).astype(float); r,g,b=x[...,0],x[...,1],x[...,2]; m=np.maximum(r,b); d=g-m; al=np.clip(1-(d-25)/70,0,1)
     return Image.fromarray(np.dstack([r,np.minimum(g,m+5),b,al*255]).clip(0,255).astype('uint8'),'RGBA')
-st=Image.open(S+'stool.png').convert('RGBA'); kn=key(Image.open(S+'knit.png').convert('RGB'))
+st=Image.open(S+'stool.png').convert('RGBA'); kn=key(Image.open(S+'cross.png').convert('RGB'))
 n=0; T=[]
 def stool_at(s):
-    w=round(720*s); o=Image.new('RGBA',(720,1280),(0,0,0,0)); o.alpha_composite(st.resize((w,1280),3),(round(362*(1-s)),0)); return o
+    w=round(720*s); o=Image.new('RGBA',(720,1280),(0,0,0,0)); o.alpha_composite(st.resize((w,1280),3),(round(412*(1-s)),0)); return o
 def put(body,dy,stool,rep=1):
     global n
     c=Image.new('RGBA',(720,1280),(226,232,240,255))
