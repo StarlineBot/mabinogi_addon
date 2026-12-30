@@ -1,0 +1,61 @@
+import cv2,numpy as np
+from PIL import Image, ImageDraw, ImageFilter
+S='/tmp/claude-0/s/280668271024/scratchpad/'; A='/home/user/mabinogi_addon/docs/characters/assets/비요른/'
+c=cv2.VideoCapture(A+'요청/B4_팔짱/결과.mp4')
+for _ in range(47): _,f=c.read()
+k=cv2.imdecode(np.fromfile(A+'비요른_영상시작_무릎앉기.png','uint8'),1)
+def rgba(f):
+    x=f[...,::-1].astype(np.float32); r,g,b=x[...,0],x[...,1],x[...,2]; m=np.maximum(r,b); d=g-m; a=np.clip(1-(d-25)/70,0,1)
+    n,l,s,_=cv2.connectedComponentsWithStats((a>.3).astype('uint8')); a*=cv2.dilate((l==np.argmax(s[1:,4])+1).astype('uint8'),np.ones((5,5)))
+    return Image.fromarray(np.dstack([r,np.where(d>0,m+np.minimum(d,6)*.6,g),b,a*255]).clip(0,255).astype('uint8'),'RGBA')
+U=rgba(f); K=rgba(k); DY=268; Z=4
+pant=(44,33,31,255); pantd=(28,21,20,255); line=(10,7,7,255); coat=(33,26,25,255); boot=(70,52,50,255); bootd=(52,38,37,255)
+def cv(): i=Image.new('RGBA',(720*Z,1280*Z),(0,0,0,0)); return i,ImageDraw.Draw(i)
+def P(p): return [(x*Z,y*Z) for x,y in p]
+def spline(pts,n=16):
+    p=[np.array(q,float) for q in pts]; o=[]; N=len(p)
+    for i in range(N):
+        a,b,c_,d=p[i-1],p[i],p[(i+1)%N],p[(i+2)%N]
+        for t in np.linspace(0,1,n,endpoint=False): o.append(tuple(.5*((2*b)+(c_-a)*t+(2*a-5*b+4*c_-d)*t*t+(3*b-a-3*c_+d)*t**3)))
+    return o
+def shape(pts,fill,w=5):
+    i,d=cv(); q=P(spline(pts)); d.polygon(q,fill=fill); d.line(q+[q[0],q[1]],fill=line,width=w*Z,joint='curve'); return i.resize((720,1280),Image.LANCZOS)
+o=Image.new('RGBA',(720,1280),(0,255,0,255))
+# 1) 바닥 코트: 위쪽을 허리에서 좁게 시작하도록 곡선으로 자름
+kb=K.copy(); mk=Image.new('L',(720*2,1280*2),0); L=[(262,905),(236,950),(214,990),(190,1020),(150,1040)]; R=[(458,905),(490,950),(520,990),(560,1020),(600,1040)]
+ImageDraw.Draw(mk).polygon([(x*2,y*2) for x,y in L+[(0,1030),(0,1280),(720,1280),(720,1030)]+R[::-1]],fill=255); mk=mk.resize((720,1280),Image.LANCZOS)
+q=np.asarray(kb).copy(); q[...,3]=q[...,3].astype(int)*np.asarray(mk)//255; q[1062:,182:400,3]=0; o.alpha_composite(Image.fromarray(q,'RGBA'))
+i,d=cv(); d.polygon(P([(262,905),(458,905),(490,950),(520,990),(545,1012),(500,1050),(360,1056),(220,1050),(182,1024),(214,990),(236,950)]),fill=coat)
+for e in (L,R): d.line(P(e[:4]),fill=line,width=5*Z,joint='curve')
+o.alpha_composite(i.resize((720,1280),Image.LANCZOS))
+# 2) 상반신
+m=Image.new('L',(720,1280),0); ImageDraw.Draw(m).polygon([(0,0),(720,0),(720,662),(462,662),(462,752),(248,752),(248,662),(0,662)],fill=255)
+u=np.asarray(U).copy(); u[...,3]=(u[...,3].astype(int)*np.asarray(m.filter(ImageFilter.GaussianBlur(1)))//255); u=Image.fromarray(u,'RGBA')
+t=Image.new('RGBA',(720,1280),(0,0,0,0)); t.paste(u,(0,DY)); o.alpha_composite(t)
+# 3) 다리
+mx=lambda q:[(720-x,y) for x,y in q]
+def stroke(pts,w=3,col=line):
+    i,d=cv(); p=spline([pts[0]]+list(pts)+[pts[-1]])[16:16*len(pts)]; d.line(P(p),fill=col,width=w*Z,joint='curve'); return i.resize((720,1280),Image.LANCZOS)
+def fur(cx,cy,ang,s=.8,flip=False):
+    g=K.crop((206,936,322,994))
+    if flip: g=g.transpose(Image.FLIP_LEFT_RIGHT)
+    n=np.asarray(g).copy(); hsv=n[...,:3].astype(int); lum=hsv.sum(2)/3; keep=(lum>95)|(cv2.dilate((lum>95).astype('uint8'),np.ones((7,7)))>0); n[...,3]=n[...,3]*keep
+    l_,lb,ss,_=cv2.connectedComponentsWithStats((n[...,3]>80).astype('uint8')); n[...,3]=n[...,3]*(lb==np.argmax(ss[1:,4])+1); g=Image.fromarray(n,'RGBA')
+    g=g.resize((round(116*s*.72),round(58*s)),Image.LANCZOS).rotate(ang,expand=True,resample=Image.BICUBIC); t=Image.new('RGBA',(720,1280),(0,0,0,0)); t.paste(g,(round(cx-g.width/2),round(cy-g.height/2))); return t
+thigh=[(362,1000),(318,984),(262,986),(204,1006),(172,1036),(176,1062),(206,1068),(262,1052),(318,1040),(362,1036)]
+shin=[(182,1046),(222,1040),(284,1046),(352,1056),(384,1062),(380,1096),(340,1098),(270,1092),(206,1082),(178,1066)]
+bt=[(372,1062),(404,1056),(436,1060),(470,1072),(488,1088),(478,1099),(430,1102),(374,1098)]
+def leg(q,fl,a):
+    o.alpha_composite(shape(q(bt),boot)); o.alpha_composite(stroke(q([(380,1093),(430,1096),(480,1091)]),3)); o.alpha_composite(stroke(q([(414,1060),(408,1076),(416,1092)]),3))
+    o.alpha_composite(shape(q(shin),pant)); o.alpha_composite(stroke(q([(212,1070),(270,1080),(336,1086)]),7,pantd))
+    X,Y=q([(384,1077)])[0]; ff=fur(X,Y,a,.66,flip=fl); w_=np.asarray(ff).copy(); w_[1099:,:,3]=0; w_[:1050,:,3]=0; o.alpha_composite(Image.fromarray(w_,'RGBA'))
+def th(q):
+    o.alpha_composite(shape(q(thigh),pant)); o.alpha_composite(stroke(q([(200,1056),(256,1042),(312,1030)]),7,pantd)); o.alpha_composite(stroke(q([(330,1004),(300,1008),(280,1018)]),3)); o.alpha_composite(stroke(q([(336,1020),(312,1022)]),3))
+I_=lambda z:z
+leg(mx,True,-80); leg(I_,False,80); th(mx); th(I_)
+o.convert('RGB').save(S+'bj_base.png')
+a=np.asarray(o.convert('RGB')).astype(int); mm=(a[...,1]-np.maximum(a[...,0],a[...,2]))<60; ys,xs=np.where(mm); print('높이',ys.min(),ys.max(),'폭',xs.min(),xs.max())
+st=cv2.imdecode(np.fromfile(A+'비요른_영상시작_정면.png','uint8'),1)[...,::-1]
+W=np.hstack([st[150:1130,60:690],k[150:1130,60:690,::-1],np.asarray(o.convert('RGB'))[150:1130,60:690]]); Image.fromarray(W.astype('uint8')).save(S+'bj_cmp.png')
+
+Image.fromarray(np.asarray(o.convert('RGB'))[860:1130,60:690]).resize((1575,675),Image.LANCZOS).save(S+'bj_zoom.png')
