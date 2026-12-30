@@ -1,0 +1,114 @@
+from PIL import Image, ImageDraw, ImageFilter
+import numpy as np
+S='/tmp/claude-0/s/280668271024/scratchpad/r33/'; Z=3
+def load(n): return Image.open(S+n).convert('RGB')
+def key(im):
+    a=np.asarray(im).astype(float); r,g,b=a[...,0],a[...,1],a[...,2]
+    d=g-np.maximum(r,b); al=np.clip(1-(d-25)/70,0,1)
+    g2=np.where(d>0,np.maximum(r,b)+np.minimum(d,8)*0.6,g)
+    o=np.dstack([r,g2,b,al*255]); return Image.fromarray(o.clip(0,255).astype('uint8'),'RGBA')
+def up(im): return im.resize((im.width*Z,im.height*Z),Image.LANCZOS)
+def P(p,dx=0,dy=0): return [((x+dx)*Z,(y+dy)*Z) for x,y in p]
+def mask(polys,neg=()):
+    m=Image.new('L',(720*Z,1280*Z),0); d=ImageDraw.Draw(m)
+    for p in polys: d.polygon(P(p),fill=255)
+    for p in neg: d.polygon(P(p),fill=0)
+    return m.filter(ImageFilter.GaussianBlur(1.2))
+def cut(im,m):
+    im=im.copy(); a=np.minimum(np.asarray(im)[...,3],np.asarray(m)); im.putalpha(Image.fromarray(a)); return im
+OUT=(38,24,20)
+k=up(key(load('k30.png'))); b=up(key(load('r28.png')))
+# --- 뜨개감: 모양 없는 네모 조각으로
+d=ImageDraw.Draw(k)
+def poly(dr,p,f,o=OUT,w=2.0):
+    q=P(p); dr.polygon(q,fill=f)
+    if o: dr.line(q+[q[0]],fill=o,width=round(w*Z),joint='curve')
+SL=(158,150,120)
+if True:
+    poly(d,[(304,750),(296,764),(280,781),(269,797),(265,806),(268,813),(284,821),(292,823),(302,815)],SL,None)
+    poly(d,[(352,752),(364,758),(376,772),(390,796),(397,800),(394,808),(378,819),(368,822),(362,812),(360,780)],SL,None)
+    d.line(P([(300,768),(290,786),(286,812),(284,838)]),fill=OUT,width=5); 
+    d.line(P([(368,778),(374,800),(377,820)]),fill=OUT,width=5)
+    sw=[(299,750),(312,753),(330,755),(350,752),(362,754),(365,775),(364,800),(366,822),(348,825),(330,823),(314,826),(297,823),(299,800),(297,775)]
+    poly(d,sw,(243,230,168))
+    for y in range(762,822,7):
+        for x in range(303,362,7):
+            d.line(P([(x,y),(x+3,y+3),(x+6,y)]),fill=(216,198,128),width=3)
+    # 바늘을 다시 위에
+    N=(196,140,92)
+    for a,e in (((302,752),(366,745)),):
+        d.line(P([a,e]),fill=OUT,width=11); d.line(P([a,e]),fill=N,width=6)
+kk=load('k30.png'); hands=up(key(kk))
+hm=mask([[(266,735),(292,728),(318,742),(315,750),(304,752),(302,765),(285,768),(268,765)],[(333,728),(350,720),(368,728),(376,740),(378,762),(371,762),(399,789),(401,798),(392,799),(386,790),(362,755),(352,757),(343,745)]])
+k.alpha_composite(cut(hands,hm)); d=ImageDraw.Draw(k); d.line(P([(365,775),(364,800),(366,822),(348,825),(330,823),(314,826),(297,823)]),fill=OUT,width=6,joint='curve')
+# --- 윗몸 자르기
+SK=[(286,900),(286,850),(283,837),(288,822),(296,822),(296,824),(314,828),(330,825),(348,827),(367,824),(370,815),(377,821),(380,830),(376,851),(384,851),(396,842),(407,839),(413,828),(560,828),(560,900)]
+um=mask([[(0,0),(720,0),(720,852),(0,852)]],[SK])
+upb=cut(k,um); hair=mask([[(0,770),(258,770),(258,830),(0,830)]])
+dx,dy=-15,53
+def shift(im): 
+    o=Image.new('RGBA',im.size,(0,0,0,0)); o.alpha_composite(im.crop((-dx*Z,0,im.width,im.height-dy*Z)),(0,dy*Z)); return o
+# --- 아랫몸
+low=[(80,1000),(95,965),(150,940),(212,942),(228,906),(233,888),(235,872),(242,848),(252,841),(297,838),(297,795),(385,780),(398,835),(470,862),(660,862),(660,1090),(80,1090)]
+B=b.copy(); bd=ImageDraw.Draw(B)
+arm=[(398,780),(430,780),(466,858),(474,870),(504,912),(504,922),(484,924),(462,930),(447,926),(432,922),(420,921),(410,905),(402,850)]
+armm=np.asarray(mask([arm]))>100
+src=np.asarray(b.resize((720,1280),Image.LANCZOS)); 
+F=np.zeros((1280,720,4),'uint8')
+for x in range(396,512):
+    for y in range(840,940):
+        yy=y+0.085*(514-x); y0=int(yy); f=yy-y0
+        F[y,x]=(src[y0,514]*(1-f)+src[y0+1,514]*f).astype('uint8')
+Fu=np.asarray(up(Image.fromarray(F,'RGBA')))
+ba=np.asarray(B).copy(); ba[armm]=Fu[armm]; B=Image.fromarray(ba,'RGBA'); bd=ImageDraw.Draw(B)
+skc=tuple(int(v) for v in np.median(src[895:912,402:410,:3].reshape(-1,3),0)); print('치마색',skc)
+sk2=mask([[(396,836),(406,842),(417,872),(424,900),(434,921),(418,923),(404,912),(400,880)]]); 
+ov=Image.new('RGBA',B.size,skc+(255,)); B.alpha_composite(cut(ov,sk2)); bd=ImageDraw.Draw(B)
+bd.line(P([(406,842),(417,872),(424,900),(434,919),(450,926)]),fill=OUT,width=7,joint='curve')
+lo=cut(B,mask([low]))
+# --- 세 발 의자(맨 뒤)
+st=Image.new('RGBA',b.size,(0,0,0,0)); sd=ImageDraw.Draw(st)
+for x0,x1,y in ((282,266,1036),(364,364,1032),(446,460,1036)):
+    poly(sd,[(x0-5,950),(x0+5,950),(x1+3.5,y),(x1-3.5,y)],(104,72,52),OUT,2.0)
+def build(top=True):
+    c=Image.new('RGBA',b.size,(0,255,0,255)); c.alpha_composite(st)
+    if top:
+        c.alpha_composite(shift(cut(upb,hair))); c.alpha_composite(lo)
+        nh=Image.eval(hair,lambda v:255-v); c.alpha_composite(shift(cut(upb,nh)))
+    else: c.alpha_composite(b)
+    return c.convert('RGB').resize((720,1280),Image.LANCZOS)
+st.resize((720,1280),Image.LANCZOS).save(S+'stool.png'); A=build(); A.save(S+'knit.png'); C=build(False); C.save(S+'sit.png')
+stnd=Image.open('/home/user/mabinogi_addon/docs/characters/assets/베르타/베르타_영상시작_정면_여백.png').convert('RGB')
+W=Image.new('RGB',(3*600,760)); 
+for i,g in enumerate((stnd,C,A)): W.paste(g.crop((70,370,670,1130)),(i*600,0))
+W.save(S+'cmp.png'); A.crop((170,700,520,1090)).resize((1050,1170),3).save(S+'zoom.png')
+
+
+# ---- 미리보기(R15 거꾸로 + 의자) ----
+from PIL import Image
+import json,numpy as np
+S='/tmp/claude-0/s/280668271024/scratchpad/r33/'
+a=json.load(open('/home/user/mabinogi_addon/src/mabinogi_addon/assets/characters/베르타/anchors.json'))
+def key(im):
+    x=np.asarray(im).astype(float); r,g,b=x[...,0],x[...,1],x[...,2]; m=np.maximum(r,b); d=g-m; al=np.clip(1-(d-25)/70,0,1)
+    return Image.fromarray(np.dstack([r,np.minimum(g,m+5),b,al*255]).clip(0,255).astype('uint8'),'RGBA')
+st=Image.open(S+'stool.png').convert('RGBA'); kn=key(Image.open(S+'knit.png').convert('RGB'))
+n=0; T=[]
+def stool_at(s):
+    w=round(720*s); o=Image.new('RGBA',(720,1280),(0,0,0,0)); o.alpha_composite(st.resize((w,1280),3),(round(362*(1-s)),0)); return o
+def put(body,dy,stool,rep=1):
+    global n
+    c=Image.new('RGBA',(720,1280),(226,232,240,255))
+    if stool: c.alpha_composite(stool_at(stool).crop((0,0,720,1280-58)),(0,58))
+    c.alpha_composite(body.crop((0,0,720,1280-dy)),(0,dy))
+    c=c.convert('RGB').crop((60,380,680,1180))
+    for _ in range(rep): c.save(S+f'pv/{n:03d}.png'); n+=1
+    return c
+for i in range(94,27,-2):
+    f=key(Image.open(S+f'src/{i:03d}.png').convert('RGB')); dy=max(0,a[f'rise_{i}'][1]-9)
+    c=put(f,dy,0 if i>46 else 0.55+0.45*(46-i)/18,6 if i==94 else 1)
+    if i in(94,56,46,42,38,34,30,28): T.append(c)
+T.append(put(kn,58,1,24))
+W=Image.new('RGB',(len(T)*207,267))
+for i,c in enumerate(T): W.paste(c.resize((207,267),3),(i*207,0))
+W.save(S+'pv.png')
