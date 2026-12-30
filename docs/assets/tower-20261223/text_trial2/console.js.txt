@@ -63,7 +63,7 @@ async function fight(kind){top_(ROOM[kind]);NM={};battle(R,kind);const B=R.B;nam
   let i=0;const q=SK[k]||{t:'one'},g=R.sk.find(x=>x.k==k)?.g||0;if(k!='guard'&&q.t=='one'&&!one){say('누구에게?');
    i=await ask([...B.e.map((m,j)=>({t:`${NM[m.id]} (HP ${m.hp}) → ${rng(k,g,j)}${q.two?' 두 번':''}${q.f=='bolt'&&m.sh?` + 감전 ${Math.round(shockOf(m))}`:''}`,s:NM[m.id],v:j})),{t:'뒤로',v:-1,zero:1}]);if(i<0)continue}
   say(k=='guard'?`${josa(ME(),'은','는')} 방어 자세를 잡았어요.`:`${ME()}의 ${SK[k]?.n||'공격'}!`,'hi');tell(act(R,k,i));if(k=='chant')say('  마법의 힘이 모였어요','ok');if(k=='focus')say('  정신을 모았어요','ok');if(k=='ward')say('  방벽을 둘렀어요','ok');if(k=='thorn')say('  되갚을 준비를 했어요','ok');if(k=='heart')say('  마음에 불이 붙었어요','ok');if(k=='frost')say('  서리를 둘렀어요','ok');if(k=='whet')say('  날을 세웠어요','ok');if(k=='field')say('  둘레에 자기장이 펼쳐졌어요','ok');if(B.over==1)break;if(B.free)continue;tell(foes(R));if(B.over==2)return'lost'}
- const p=gain(R.f,R);cleared(p);say(R.test?'이겼어요! (시험이라 점수와 기록은 없어요)':`${R.f}층을 지났어요. 점수 +${p}`,'hi');if(B.own_)say(B.own_==2?'  "어머, 제가 졌네요. 위에 있는 애는 저처럼 살살 안 해 줄 거예요~"':'  "…이번엔 봐준 거야. 진짜로."','hi');R.B=null;
+ const p=gain(R.f,R);cleared(p);say(R.test?'이겼어요! (시험이라 점수와 기록은 없어요)':`${R.f}층을 지났어요. 점수 +${p}`,'hi');if(B.own_)say(B.own_==2?'  "어머, 제가 졌네요. 위에 있는 사람은 저처럼 살살 안 해 줄 거예요~"':'  "…이번엔 봐준 거야. 진짜로."','hi');R.B=null;
  if(R.win){const{w,...b}=R.win;R.win=null;addStat(R,b);say(`${w} ${Object.entries(b).map(([k,n])=>`${josa(STN[k],'이','가')} ${n} 올랐어요.`).join(' ')}`,'ok')}
  if(kind=='strong'){if(R.reward){R.q.push(skills(R,3));R.reward=0}}}
 // 캠핑·만남
