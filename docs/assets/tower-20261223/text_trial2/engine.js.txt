@@ -8,12 +8,12 @@ const STN={a:'힘',i:'지능',g:'민첩',v:'체력',l:'행운'},BASE={a:1,i:1,g:
 const MAG=['lance','ice','spark','arrow'],PHY=['slash','clash','weak','smash'];
 const CH={
 lena:{n:'레나',b:{a:1,i:5,g:2,v:3,l:1},st:MAG,tn:'강한 마법',t:()=>`마법 스킬 피해 +${pct(T.TR.lena)}%`},
-star:{n:'Starline',b:{a:3,i:3,g:1,v:3,l:2},st:['wave'],tn:'한꺼번에',t:()=>`[범위] 스킬 피해 +${pct(T.TR.star)}%, 물리든 마법이든`},
+star:{n:'Starline',lk:'내 탑인데 내가 왜 올라? 이기면 같이 가 줄게.',b:{a:3,i:3,g:1,v:3,l:2},st:['wave'],tn:'한꺼번에',t:()=>`[범위] 스킬 피해 +${pct(T.TR.star)}%, 물리든 마법이든`},
 aria:{n:'아리아',b:{a:1,i:4,g:2,v:3,l:2},st:['orb'],tn:'보호막',t:()=>`때리면 HP의 ${pct(T.TR.aria)}%만큼 보호막(쌓이지 않고 새로 참)`},
 darae:{n:'다래',b:{a:1,i:4,g:2,v:4,l:1},st:['yawn'],tn:'졸음',t:()=>`적이 모두 잠든 채 시작(한 차례). 때리면 깨지만 그 공격은 ${T.TR.darae}배. 보스는 졸기만 해서 두 차례 동안 공격이 3분의 1`},
 ian:{n:'이안',b:{a:5,i:1,g:2,v:3,l:1},st:PHY,tn:'정각',t:()=>`${T.TR.ianN}번째 차례마다 정각이 되어 그 차례의 모든 피해 +${pct(T.TR.ian)}%. 적의 다음 행동이 늘 보임`},
 ciel:{n:'시엘',b:{a:4,i:1,g:3,v:3,l:1},st:PHY,tn:'연속',t:()=>`같은 적을 이어서 칠 때마다 피해 +${pct(T.TR.ciel)}% (세 번까지). 다른 적을 치거나 [범위] 스킬을 쓰면 처음부터`},
-berta:{n:'베르타',mix:1,st2:{slash:'lance',weak:'spark',clash:'ice',smash:'arrow'},b:{a:5,i:1,g:1,v:4,l:1},st:PHY,tn:'곁들이기',t:()=>`공격 스킬을 쓰면, 가진 반대쪽(물리↔마법) 공격 스킬 중 가장 센 것이 ${T.TR.berta}배로 덤으로 나감(화상·출혈 같은 효과는 ${pct(T.TR.bertaF)}% 확률). 물리든 마법이든 힘·지능 중 높은 쪽으로 침. 물리와 마법을 하나씩 들고 시작`},
+berta:{n:'베르타',lk:'전 위에서 기다릴게요. 데리러 와 주실래요~?',mix:1,st2:{slash:'lance',weak:'spark',clash:'ice',smash:'arrow'},b:{a:5,i:1,g:1,v:4,l:1},st:PHY,tn:'곁들이기',t:()=>`공격 스킬을 쓰면, 가진 반대쪽(물리↔마법) 공격 스킬 중 가장 센 것이 ${T.TR.berta}배로 덤으로 나감(화상·출혈 같은 효과는 ${pct(T.TR.bertaF)}% 확률). 물리든 마법이든 힘·지능 중 높은 쪽으로 침. 물리와 마법을 하나씩 들고 시작`},
 mona:{n:'모나',lk:1,b:{a:5,i:1,g:1,v:4,l:1},st:PHY,tn:'콤보',t:()=>`공격이 맞을 때마다 콤보 1(최대 ${T.TR.monaN}), 콤보 하나마다 피해 +${pct(T.TR.monaC)}%. ${T.TR.monaN}콤보에서 쓰는 공격 스킬은 필살기가 되어 피해 +${pct(T.TR.mona)}% 더, 콤보는 다시 0부터. 강한 공격을 막지 않고 맞으면 콤보가 끊김`},
 bjorn:{n:'비요른',b:{a:4,i:1,g:1,v:5,l:1},st:PHY,tn:'분노',t:()=>`맞을 때마다 분노 1(최대 4). 분노 하나마다 피해 +${pct(T.TR.bjorn)}%, 받는 피해 -${pct(T.TR.bjornD)}%. 층마다 새로`}};
 const who=R=>CH[R.c]?R.c:'lena',atS=R=>{const s=stat(R),n=t=>(R.sk||[]).reduce((x,y)=>x+(SK[y.k].s==t?y.g:0),0);return s.a>s.i||s.a==s.i&&n('p')>n('m')?'a':'i'};
