@@ -1,0 +1,31 @@
+import cv2,numpy as np,zipfile,json,collections
+from concurrent.futures import ProcessPoolExecutor
+cv2.setNumThreads(1)
+from mabinogi_addon.detect.tuarim_reader import read_observation
+R=json.load(open('/tmp/claude-0/s/280668271024/scratchpad/re/seq.json')); V=[r[3] for r in R]; n=len(V)
+def truth(i):
+    w=[V[j] for j in range(max(0,i-10),min(n,i+11)) if j!=i and V[j] is not None]
+    if len(w)<10: return None
+    m=float(np.median(w)); return m if np.percentile(w,90)-np.percentile(w,10)<=4 else None
+B=lambda t:'0~9' if t<10 else '10~19' if t<20 else '20~89' if t<90 else '90~99'
+bg=[cv2.imdecode(np.fromfile('tests/data/'+f,np.uint8),1) for f in ('mabinogi_2027_01_01_185710.png','mabinogi_2027_01_01_185735.png','mabinogi_2027_01_01_185712.png')]
+def job(ix):
+    z=zipfile.ZipFile('tests/data/raw_7603.zip'); rng=np.random.default_rng(ix[0]); P=[]
+    for im in bg:
+        v=im[::8,::8].max(2); ys,xs=np.where(v>225); P.append((im,ys*8,xs*8))
+    o=[]
+    for i in ix:
+        t=truth(i)
+        if t is None: continue
+        r=cv2.imdecode(np.frombuffer(z.read(R[i][1]),np.uint8),1); h,w=r.shape[:2]; q=[('그대로',V[i]),('흐림',read_observation(cv2.GaussianBlur(r,(3,3),.8)))]
+        for a in (.3,.5):
+            for _ in range(2):
+                im,ys,xs=P[rng.integers(3)]; j=rng.integers(len(ys)); y=int(np.clip(ys[j]-h//2,0,im.shape[0]-h)); x=int(np.clip(xs[j]-w//2,0,im.shape[1]-w)); q.append((f'이펙트{int(a*100)}%',read_observation(cv2.addWeighted(r,1-a,im[y:y+h,x:x+w],a,0))))
+        o+=[(B(t),k,v is None,v is not None and abs(v-t)>3,v,t) for k,v in q]
+    return o
+if __name__=='__main__':
+    with ProcessPoolExecutor(4) as ex: O=sum(ex.map(job,[list(range(k,n,16)) for k in range(16)]),[])
+    c=collections.Counter()
+    for b,k,m,w,v,t in O: c[b,k,0]+=1; c[b,k,1]+=m; c[b,k,2]+=w
+    for b in ('0~9','10~19','20~89','90~99'): print(b,' | '.join(f'{k} {c[b,k,0]}장 못 {100*c[b,k,1]/max(1,c[b,k,0]):.0f}% 틀 {100*c[b,k,2]/max(1,c[b,k,0]):.1f}%' for k in ('그대로','흐림','이펙트30%','이펙트50%')))
+    print('흔한 틀림(그대로)',collections.Counter((int(t),v) for b,k,m,w,v,t in O if k=='그대로' and w).most_common(12))

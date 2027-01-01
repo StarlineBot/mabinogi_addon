@@ -1,0 +1,34 @@
+# 투아림·도르카: 저장된 큰 화면 → 자리 찾기 → 읽기(그대로) → 같은 자리에 흐림·실제 밝은 이펙트 겹침. 그대로 읽은 값을 정답으로
+S='/tmp/claude-0/s/280668271024/scratchpad/re/'
+import cv2,numpy as np,pathlib,time,json,sys
+from concurrent.futures import ProcessPoolExecutor
+cv2.setNumThreads(1)
+from mabinogi_addon.detect.tuarim_anchor import locate_tuarim
+from mabinogi_addon.detect.dorcha_anchor import locate_dorcha
+from mabinogi_addon.detect.tuarim_reader import read_observation
+from mabinogi_addon.detect.dorcha_reader import read_dorcha
+def one(p):
+    im=cv2.imdecode(np.fromfile(p,np.uint8),1)
+    if im is None or im.shape[1]<1800: return None
+    o={'p':p[-26:],'w':im.shape[1]}; t=time.perf_counter(); a=locate_tuarim(im); o['tt']=time.perf_counter()-t; t=time.perf_counter(); b=locate_dorcha(im); o['dt']=time.perf_counter()-t
+    o['tb'],o['db']=(list(map(int,a[:4])) if a is not None else None),(list(map(int,b[:4])) if b is not None else None)
+    rng=np.random.default_rng(3); v=im[::8,::8].max(2); ys,xs=np.where(v>225)
+    for nm,bx,f in (('T',o['tb'],read_observation),('D',o['db'],read_dorcha)):
+        if not bx: continue
+        x,y,w,h=bx; r=im[y:y+h,x:x+w]; o[nm]=f(r); o[nm+'x']=[('blur',f(cv2.GaussianBlur(r,(3,3),.8)))]
+        for a_ in (.3,.5):
+            for _ in range(6):
+                if not len(ys): break
+                j=rng.integers(len(ys)); yy=int(np.clip(ys[j]*8-h//2,0,im.shape[0]-h)); xx=int(np.clip(xs[j]*8-w//2,0,im.shape[1]-w)); o[nm+'x'].append((f'fx{int(a_*100)}',f(cv2.addWeighted(r,1-a_,im[yy:yy+h,xx:xx+w],a_,0))))
+    return o
+if __name__=='__main__':
+    import random,re,glob
+    ps=sorted(str(p) for p in pathlib.Path('tests/data').rglob('*.png')); random.Random(5).shuffle(ps)
+    txt=''.join(open(f).read() for f in glob.glob('tests/test_dorcha*.py')+glob.glob('tests/test_tuarim*.py')+glob.glob('tests/test_resource*.py'))
+    st=set(re.findall(r'2026-\d\d-\d\d[ _]\d{6}',txt))|set(re.findall(r'(?<!\d)\d{6}(?!\d)',txt))
+    ps.sort(key=lambda p:not any(k in p for k in st)); k,n=int(sys.argv[1]),int(sys.argv[2]); T=time.time(); R=[]
+    for p in ps[k::n]:
+        if time.time()-T>62: break
+        z=one(p)
+        if z: R.append(z)
+    json.dump(R,open(S+f'res{k}.json','w'),ensure_ascii=False,default=int)

@@ -1,0 +1,32 @@
+# 버프 남은 시간: 상태창 줄마다 시간 칸을 모든 글자 세트로 읽은 것(그대로)이 정답. 흐림·실제 이펙트 겹침 뒤 못 읽음·틀림
+S='/tmp/claude-0/s/280668271024/scratchpad/re/'
+import cv2,numpy as np,pathlib,time,json,sys,random
+cv2.setNumThreads(1)
+from mabinogi_addon.catalog import available_catalog,build_templates
+from mabinogi_addon.detect.status_panel import anchor_template,locate_status_region
+from mabinogi_addon.detect import detect_buffs
+from mabinogi_addon.detect.time_reader import score_sets
+from mabinogi_addon.tracker.engine import looks_like_time_text
+from mabinogi_addon.detect.binarize import binarize
+BT=build_templates(available_catalog()); k,n=int(sys.argv[1]),int(sys.argv[2])
+def rd(s):
+    b=[(c,v) for v,c in score_sets(s).values() if v is not None]; return max(b)[1] if b else None
+ps=sorted(str(p) for p in pathlib.Path('tests/data').rglob('*.png')); random.Random(5).shuffle(ps); T=time.time(); R=[]; ms=[]
+for p in ps[k::n]:
+    if time.time()-T>58: break
+    im=cv2.imdecode(np.fromfile(p,np.uint8),1)
+    if im is None or im.shape[1]<1200: continue
+    b=locate_status_region(im,anchor_template())
+    if b is None: continue
+    x,y,w,h=map(int,b[:4]); g=im[y:y+h,x:x+w]; rng=np.random.default_rng(2); v=im[::8,::8].max(2); ys,xs=np.where(v>225)
+    for d in detect_buffs(g,BT,(0,50)):
+        iy=d.y if hasattr(d,'y') else d.pos[1]; s=g[max(0,iy-2):iy+18,150:]
+        if s.shape[0]<14 or s.shape[1]<40: continue
+        t=time.perf_counter(); a=rd(s); ms.append((time.perf_counter()-t)*1e3); ink=bool(looks_like_time_text(binarize(s))); o={'p':p[-26:],'id':d.buff_id,'t':a,'ink':ink,'x':[]}
+        if a is not None and len(ys):
+            o['x'].append(('blur',rd(cv2.GaussianBlur(s,(3,3),.8))))
+            for a_ in (.3,.5):
+                for _ in range(2):
+                    j=rng.integers(len(ys)); H,W=s.shape[:2]; yy=int(np.clip(ys[j]*8-H//2,0,im.shape[0]-H)); xx=int(np.clip(xs[j]*8-W//2,0,im.shape[1]-W)); o['x'].append((f'fx{int(a_*100)}',rd(cv2.addWeighted(s,1-a_,im[yy:yy+H,xx:xx+W],a_,0))))
+        R.append(o)
+json.dump({'r':R,'ms':ms},open(S+f'tm{k}.json','w'),ensure_ascii=False,default=float)

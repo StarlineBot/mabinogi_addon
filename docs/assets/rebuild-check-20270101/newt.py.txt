@@ -1,0 +1,52 @@
+# 새로 읽기: 십의 자리 '없음'도 한 글자로 놓고(0~9+없음), 바탕을 뺀 모양으로 일·십 자리 합이 가장 큰 값을 고름. 40장씩 번갈아 배움/시험
+from seq2 import *
+import re
+z=zipfile.ZipFile('tests/data/raw_7603.zip')
+def feat(r):
+    g=r.max(2).astype(np.float32); g=g-cv2.GaussianBlur(g,(0,0),2.0); return g
+def sl(f,dx): return np.roll(f,dx,1)
+def unit(a): a=a-a.mean(); return a/(np.linalg.norm(a)+1e-3)
+T=[truth(i) for i in range(n)]; im=[cv2.imdecode(np.frombuffer(z.read(R[i][1]),np.uint8),1) for i in range(n)]
+ok=[i for i in range(n) if T[i] is not None and V[i] is not None and V[i]<100 and abs(V[i]-T[i])<=2]; tr=[i for i in ok if (i//40)%2==0]
+FX={i:feat(im[i]) for i in range(n)}
+pr=np.mean([unit(FX[i]) for i in tr],0); print('열별 세기',np.abs(pr).mean(0).round(3).tolist())
+M={}
+for v in range(100):
+    pass
+# 자리 칸은 평균 그림의 분산으로 나눔: 십(0~?), 일, %
+ten,one=slice(0,9),slice(8,17)
+def best(sp,key,k2): 
+    d=collections.defaultdict(list)
+    for i in tr: d[key(V[i])].append(unit(FX[i][:,sp]))
+    return {k:unit(np.mean(x,0)) for k,x in d.items() if len(x)>=3}
+res=None
+for cut in range(6,13):
+    for end in range(cut+5,cut+9):
+        sT,sO=slice(max(0,cut-7),cut),slice(cut,end); A=best(sT,lambda v:v//10 if v>=10 else -1,0); O_=best(sO,lambda v:v%10,0)
+        e=0; s=tr[::6]
+        for i in s:
+            f=FX[i]; a=max(A,key=lambda k:float((unit(f[:,sT])*A[k]).sum())); b=max(O_,key=lambda k:float((unit(f[:,sO])*O_[k]).sum())); e+=(max(a,0)*10+b)!=V[i]
+        if res is None or e<res[0]: res=(e,len(s),sT,sO,A,O_)
+print('고른 칸',res[:4]); _,_,sT,sO,A,O_=res
+def read(r):
+    f=feat(r); bst=[]
+    for dx in (-1,0,1):
+        g=sl(f,dx); t,o=unit(g[:,sT]),unit(g[:,sO])
+        for k,m in A.items():
+            for q,w in O_.items(): bst.append((float((t*m).sum()+(o*w).sum()),max(k,0)*10+q))
+    bst.sort(reverse=True); s,v=bst[0]; s2=next(x for x,y in bst if y!=v); return v if s>=1.0 and s-s2>=.06 else None
+if __name__=='__main__':
+    P=[]
+    for b in bg: v=b[::8,::8].max(2); ys,xs=np.where(v>225); P.append((b,ys*8,xs*8))
+    rng=np.random.default_rng(1); c=collections.Counter(); te=[i for i in range(n) if T[i] is not None and T[i]<100 and (i//40)%2==1][::3]; bad=collections.Counter()
+    for i in te:
+        r=im[i]; h,w=r.shape[:2]; q=[('그대로',r),('흐림',cv2.GaussianBlur(r,(3,3),.8))]
+        for a in (.3,.5):
+            b,ys,xs=P[rng.integers(3)]; j=rng.integers(len(ys)); y=int(np.clip(ys[j]-h//2,0,b.shape[0]-h)); x=int(np.clip(xs[j]-w//2,0,b.shape[1]-w)); q.append((f'이펙트{int(a*100)}%',cv2.addWeighted(r,1-a,b[y:y+h,x:x+w],a,0)))
+        for k,x in q:
+            for nm,fn in (('지금',read_observation),('새',read)):
+                v=fn(x); u=B(T[i]); c[nm,u,k,0]+=1; c[nm,u,k,1]+=v is None; e=v is not None and abs(v-T[i])>3; c[nm,u,k,2]+=e
+                if nm=='새' and k=='그대로' and e: bad[int(T[i]),v]+=1
+    for u in ('0~9','10~19','20~89','90~99'):
+        for nm in ('지금','새'): print(u,nm,' | '.join(f'{k} {c[nm,u,k,0]}장 못 {100*c[nm,u,k,1]/max(1,c[nm,u,k,0]):.0f}% 틀 {100*c[nm,u,k,2]/max(1,c[nm,u,k,0]):.1f}%' for k in ('그대로','흐림','이펙트30%','이펙트50%')))
+    print(bad.most_common(8))

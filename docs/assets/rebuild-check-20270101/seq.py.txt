@@ -1,0 +1,19 @@
+import cv2,numpy as np,zipfile,re,json,sys,time
+from concurrent.futures import ProcessPoolExecutor
+cv2.setNumThreads(1)
+from mabinogi_addon.detect.tuarim_reader import read_observation
+Z='tests/data/raw_7603.zip'
+def part(ns):
+    z=zipfile.ZipFile(Z); o=[]
+    for n in ns:
+        im=cv2.imdecode(np.frombuffer(z.read(n),np.uint8),1)
+        if im is None: continue
+        t=time.perf_counter(); v=read_observation(im); o.append((int(re.search(r'_(\d+)',n)[1]),n,im.shape[:2],v,(time.perf_counter()-t)*1e3))
+    return o
+if __name__=='__main__':
+    ns=sorted((n for n in zipfile.ZipFile(Z).namelist() if n.endswith('.png')),key=lambda n:int(re.search(r'_(\d+)',n)[1])); print(len(ns),ns[:3])
+    with ProcessPoolExecutor(4) as ex: R=sorted(sum(ex.map(part,[ns[i::16] for i in range(16)]),[]))
+    json.dump(R,open('/tmp/claude-0/s/280668271024/scratchpad/re/seq.json','w'))
+    print('크기',{tuple(r[2]) for r in R}); V=[r[3] for r in R]; print('못 읽음',sum(v is None for v in V),'/',len(V),'ms',np.median([r[4] for r in R]))
+    print([V[i] for i in range(0,len(V),60)])
+    print('파일 이름 값과 다름',sum(r[3] is not None and int(r[1].split('/')[-1][1:3])!=r[3] for r in R if re.match(r'v\d\d_',r[1].split('/')[-1])))
