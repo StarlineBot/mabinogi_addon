@@ -228,8 +228,8 @@ def test_overlay_off_keeps_old_capture_and_reading(monkeypatch, tab):
     tab.show_screen(*PELLOM[0][:2])
     monkeypatch.setattr(tab, "_grab_rect", lambda x, y, w, h: sizes.append((x, y, w, h)) or img[y:y + h, x:x + w].copy())
     tab._tick()
-    # 0.47.1(사용자 결정 11-11): 오버레이를 꺼도 저HP 다시 읽기용으로 위아래 6px만 늘려 찍는다(평소 판독은 원래 영역 그대로)
-    assert sizes == [(1018, 1248 - 6, 521, 37 + 12)]
+    # 0.47.1(사용자 결정 11-11): 오버레이를 꺼도 저HP 다시 읽기용으로 위아래 6px 여유. 0.79.0: 보스바가 오르내리는 두 줄(80px)까지 한 번에
+    assert sizes == [(1018, 1248 - 6 - 80, 521, 37 + 12 + 160)]
     assert tab._last_raw_hp == 99
 
 
@@ -239,7 +239,7 @@ def test_overlay_on_captures_one_taller_rect(monkeypatch, tab):
     tab.show_screen(*PELLOM[0][:2])
     monkeypatch.setattr(tab, "_grab_rect", lambda x, y, w, h: sizes.append((x, y, w, h)) or img[y:y + h, x:x + w].copy())
     tab._tick()
-    assert sizes == [(1018, 1248 - 45, 521, 37 + 45 + 6)]
+    assert sizes == [(1018, 1248 - 45 - 80, 521, 37 + 45 + 6 + 160)]
     assert tab._last_raw_hp == 99 and tab._stable_hp is None or tab._stable_hp == 99  # 기존 판독은 그대로
 
 
@@ -346,6 +346,7 @@ def test_rule_start_auto_saves_extended_rect_with_reason_and_json(collecting, tm
 def test_upper_row_switch_is_tagged(collecting, tmp_path, monkeypatch):
     tab = collecting
     monkeypatch.setattr(tab, "_frame_changed", lambda frame: False)
+    monkeypatch.setattr("mabinogi_addon.detect.boss_row.find", lambda *a: None)  # 줄을 못 정한 화면 — 예전 규칙(한 칸 위 확인)이 받친다
     name, (x, y, w, h), _ = PELLOM[1]
     tab.show_screen(name, (x, y + tab.BAR_PITCH, w, h))
     tab._tick()
@@ -647,7 +648,7 @@ def test_quarter_lines_inside_bar_under_pattern_lines():
     ("gomok_petak_hp019_158.zip", "gomok_petak_hp017_159.png", 38, 37, ("고목의 페타크", 17, "74")),  # 등록 보스
     ("unknown_hpxxx_show001_upper_197.zip", "gomok_petak_hp018_128.png", 38, 37, ("고목의 페타크", 18, "23")),
     ("eotgallin_poinche_hp098_058.zip", "unknown_hpxxx_041.png", 40, 37, ("보스", 19, "55")),  # 미등록(보스바 확인 경로)
-    ("gomok_petak_hp019_158.zip", "gomok_petak_hp017_159.png", 50, 37, ("고목의 페타크", 17, "74")),  # 원래 맞던 자리는 그대로
+    ("gomok_petak_hp019_158.zip", "gomok_petak_hp017_159.png", 50, 37, ("고목의 페타크", 17, "74")),  # 아래 5px(0.79.0부터 조각이 늘 영역 높이 그대로라 이것도 다시 읽어야 맞다)
     ("gomok_petak_hp019_158.zip", "gomok_petak_hpxxx_184.png", 40, 41, ("보스", 12, None)),  # 두 자리 오독 12.84 → 19(QA f5ba724)
 ])
 @pytest.mark.parametrize("fix", [False, True])
@@ -669,7 +670,7 @@ def test_overlay_rereads_low_hp_one_when_region_is_shifted(tab, tmp_path, monkey
     for _ in range(3):
         tab._tick()
     st = tab.bar_section._overlay.state()
-    if fix or y == 50:
+    if fix:
         assert (st[0], st[1], st[4]) == expected
     else:
         assert st[1] != expected[1]  # 수정 전 현상(1 또는 19 등 오독)
@@ -697,7 +698,7 @@ def test_overlay_off_pattern_path_rereads_low_hp(tab, tmp_path, monkeypatch, y, 
     state["img"] = image_io.imread(str(tmp_path / "gomok_petak_hp017_159.png"), cv2.IMREAD_COLOR)
     tab._tick()
     assert tab._cur_boss == "gomok_petak" and calls  # 20% 이하라 다시 읽음(패턴 알림이 쓰는 판독값)
-    if fix or y == 50:
+    if fix:
         assert tab._last_raw_hp == truth
     else:
         assert tab._last_raw_hp != truth  # 수정 전 현상(잘린 숫자 오독)

@@ -199,7 +199,7 @@ def test_auto_start_is_independent_of_boss_pattern_feature(startup, monkeypatch,
     monkeypatch.setattr(config, "load_boss_pattern", lambda: {"enabled": False})
     monkeypatch.setattr(config, "load_boss_bar_region", lambda: hp_region)
     captures = []
-    def capture(region):
+    def capture(region, shift=None):
         result = object()
         captures.append(result)
         return result

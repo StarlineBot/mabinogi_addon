@@ -2627,7 +2627,11 @@ class MainWindow(QMainWindow):
         try:
             from .dpi import to_physical
 
-            source = create_live_source(Region(*to_physical(region)))
+            from ..detect import bar_scale, boss_row
+            box = tuple(int(v) for v in to_physical(region))
+            # 보스바가 전투 중 한두 줄 오르내리면 디버프 줄도 같이 — 줄은 보스 탭이 정하고 여기서는 그만큼 옮겨 찍기만
+            source = create_live_source(
+                Region(*box), lambda: boss_row.debuff_shift(box, *self.boss_tab.row_state(), bar_scale.current()))
         except ImportError:
             return  # dxcam 없음(맥/개발) → 라이브 미시작(정상)
         except Exception as exc:  # noqa: BLE001 — Windows에서 실제 실패 시 진단 로그
@@ -2650,7 +2654,6 @@ class MainWindow(QMainWindow):
             reference_templates=build_templates(references),
         )
         self._debuff_engine.set_warn_gone_ids(self._debuff_warn_gone_ids())
-        from ..detect import bar_scale
         self._debuff_engine.scale_fn = bar_scale.current
         self._debuff_engine.presence_fn = self.boss_tab.presence_signal  # 사라짐 경고·쿨다운 빈틈이 같은 신호를 씀
         mode = getattr(self.debuff_tab, "effective_display_mode", lambda: "missing")()
@@ -2666,7 +2669,8 @@ class MainWindow(QMainWindow):
                 try:
                     from .dpi import to_physical
 
-                    bar_source = create_live_source(Region(*to_physical(bar_region)))
+                    bar_source = create_live_source(Region(*to_physical(bar_region)),
+                                                    lambda: self.boss_tab.row_state()[1])
                 except ImportError:
                     bar_source = None  # dxcam 없음(맥/개발)
                 except Exception as exc:  # noqa: BLE001

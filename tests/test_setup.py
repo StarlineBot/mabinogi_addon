@@ -32,7 +32,7 @@ def settings(monkeypatch, tmp_path):
         def close(self):
             pass
 
-    monkeypatch.setattr(main_window, "create_live_source", lambda region: NoFrames())
+    monkeypatch.setattr(main_window, "create_live_source", lambda region, shift=None: NoFrames())
     path = tmp_path / "한글 경로" / "설정.json"
     path.parent.mkdir()
     read, write = config._read_local_config, config._write_local_config

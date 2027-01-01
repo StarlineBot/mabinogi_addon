@@ -49,8 +49,11 @@ DEBUFF_THRESHOLD = DEBUFF_DETECT_THRESHOLD  # 진단 스크립트 표시용
 # '걸림'으로 오판돼 오버레이에서 사라진다. 실제로 걸렸을 땐 0.93로 간격이 크므로,
 # '그 아이콘만' 높은 임계로 가른다. (일괄 상향은 0.76 아래로 떨어지는 '실제' 다른
 # 디버프들을 누락시켜 안 됨 — 위 주석 참고.) 다른 아이콘이 재발하면 여기에 추가한다.
-_PER_ICON_DETECT = {"모모": 0.80, "방해 카드": 0.80}
-_PER_ICON_RELEASE = {"모모": 0.70, "방해 카드": 0.70}
+# 2027-01-01(QA 보스 화면 82장): 아래 셋은 안 걸린 화면 점수가 0.58~0.68(그대로 두는 구간)이나 그 위라 빠져도 계속 '걸림'이었다.
+#   마기그래프 걸림 1.00 / 안 걸림 최고 0.631 · 쿤 1.00 / 0.763(하늘색 반짝이·옅은 보라 아이콘) · 와이어웹 0.92~1.00 / 0.679.
+#   해제는 안 걸림 최고보다 위, 감지는 4K 큰 글꼴 화면의 실제 점수(다른 아이콘 0.80~0.94)에 걸리지 않게 그 바로 위.
+_PER_ICON_DETECT = {"모모": 0.80, "방해 카드": 0.80, "마기그래프": 0.74, "쿤": 0.80, "와이어웹": 0.76}
+_PER_ICON_RELEASE = {"모모": 0.70, "방해 카드": 0.70, "마기그래프": 0.67, "쿤": 0.78, "와이어웹": 0.71}
 
 # 색이 다른 같은 무늬가 동일 슬롯을 중복 점유하지 않도록 후보 위치에서 구분한다.
 _IDENTITY_PEERS = {"프라가라흐(마법)": "프라가라흐(물리)",
@@ -120,11 +123,13 @@ ONSET_HIDE_GRACE_SEC = 3.0
 
 class PresenceSignal(NamedTuple):
     """보스 탭의 보스바 존재 신호. present: 보임/안 보임(~2초 유예)/None=모름(보스 영역 없음 등),
-    confirmed: 가장 최근 판독에서 바로 확인됐나, at: 바를 마지막으로 확인한 화면을 찍은 시각(monotonic)."""
+    confirmed: 가장 최근 판독에서 바로 확인됐나, at: 바를 마지막으로 확인한 화면을 찍은 시각(monotonic),
+    row: 보스바가 등록 자리보다 몇 px 아래에 있나(detect/boss_row — 디버프 캡처도 같은 값만큼 옮겨 찍는다)."""
 
     present: bool | None = None
     confirmed: bool = False
     at: float | None = None
+    row: int = 0
 
 
 def _variant(template: np.ndarray, target_h: int) -> np.ndarray:
@@ -215,6 +220,7 @@ class DebuffEngine:
         self.presence_fn: Callable[[], PresenceSignal] | None = None
         # 게임 인터페이스 배율(detect/bar_scale, main_window가 연결) — 1이 아니면 찍은 조각을 100%로 줄여 그대로 판독한다
         self.scale_fn: Callable[[], float] | None = None
+        self._row = 0  # 지난 틱의 보스바 줄 — 바뀌면 그 사이 못 본 시간을 세지 않는다
         self._warn_prev_tick: float | None = None
         self._warn_bar_gone: float | None = None  # 띠가 안 보이기 시작한 시각(보스 영역 없는 사람의 확정 대기 비우기)
 
@@ -318,6 +324,11 @@ class DebuffEngine:
         if self.presence_fn is not None:
             self.row_visible = signal.present
         prev, self._warn_prev_tick = self._warn_prev_tick, now
+        if signal.row != self._row:
+            # 보스바가 한두 줄 옮겨 갔다 — 따라가기 전까지 디버프 줄을 못 본 것이지 빠진 게 아니다: 사라짐 대기를 지금부터, 빈틈은 그만큼 뺀다
+            self._row = signal.row
+            self._fell_since = {bid: now for bid in self._fell_since}
+            self._forgive_missing()
         if signal.present is None:  # 보스 영역 없음 → 띠 모양으로
             if bar:
                 self._warn_bar_gone = None
@@ -436,6 +447,11 @@ class DebuffEngine:
         if _onset.present(self._missing_visible, bid):
             since = self._detect_since.get(bid)
             self._onsets[bid] = now if since is None else since
+
+    def _forgive_missing(self) -> None:
+        """방금 몇 초는 디버프 줄을 못 본 시간이었다 — 빈틈에서 뺀다."""
+        for bid, missing in self._missing_visible.items():
+            self._missing_visible[bid] = max(0.0, missing - ONSET_HIDE_GRACE_SEC)
 
     def _onset_dt(self, now: float) -> float:
         prev, self._onset_prev_tick = self._onset_prev_tick, now
@@ -698,8 +714,7 @@ class DebuffEngine:
         row_visible = not boss_absent and self.row_visible is not False
         if self._onset_row_was_visible and not row_visible:
             # 보이다가 안 보이게 바뀐 순간 한 번만: 신호 지연만큼은 UI가 사라지는 중이었던 것으로 보고 뺀다.
-            for bid, missing in self._missing_visible.items():
-                self._missing_visible[bid] = max(0.0, missing - ONSET_HIDE_GRACE_SEC)
+            self._forgive_missing()
         self._onset_row_was_visible = row_visible
 
         if boss_absent:

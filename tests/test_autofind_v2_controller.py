@@ -434,8 +434,11 @@ def test_boss_last_spot_moves_after_rare_full_check(app, isolated, caplog):
     assert json.loads(isolated.read_text(encoding="utf-8"))["autofindV2"]["last"]["boss"]["box"]["x"] == 640
     text = [r.getMessage() for r in caplog.records]
     assert sum("자리 바뀜: 보스바" in t for t in text) == 1
-    _run(c, clock, 300)
-    assert fnd.calls.count("boss") == 1 and fnd.calls.count("halo_timer") == 2  # 확인된 보스바는 더 안 봄
+    until = clock.t + 290
+    while clock.t < until:
+        c.note_read("boss", True)  # 읽히는 동안
+        _run(c, clock, 5)
+    assert fnd.calls.count("boss") == 1  # 확인된 보스바는 더 안 봄
 
 
 

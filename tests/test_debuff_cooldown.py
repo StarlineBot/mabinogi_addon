@@ -917,7 +917,7 @@ def tuarim_reads(monkeypatch, tab, values):
         return None if cur[0] == 'F' else cur[0]
     monkeypatch.setattr(mod, 'read_percent', percent)
     monkeypatch.setattr(mod, 'read_observation', lambda frame: 100 if cur[0] == 'F' else cur[0])
-    monkeypatch.setattr(tab, '_grab_rect', lambda *a: np.zeros((20, 40, 3), np.uint8))
+    monkeypatch.setattr(tab, '_grab_rect', lambda *a: np.zeros((a[-1], 40, 3), np.uint8))
     monkeypatch.setattr(tab._watcher, 'is_game_active', lambda: True)
 
 

@@ -32,7 +32,7 @@ from PySide6.QtWidgets import (
 
 from .settings_layout import set_lock_text
 from .. import config, image_io, paths, setup_state
-from ..detect import bar_scale
+from ..detect import bar_scale, boss_row
 from ..detect.boss_bar import (
     normalize_box_height,
 )
@@ -107,6 +107,8 @@ class BossTab(QWidget):
         self._boss_present = False
         self._bar_absent = self._UPCOMING_GONE_FRAMES + 1  # 시작은 '없음'
         self._presence_signal = PresenceSignal()  # 디버프 엔진(다른 스레드)이 읽는 값 — 통째로 바꿔 끼운다
+        # 보스바가 지금 몇 번째 줄인지(detect/boss_row): (판독 영역 물리 좌표, 거기서 몇 px 아래). 디버프 캡처(다른 스레드)도 읽는다 — 통째로 바꿔 끼운다
+        self._row_state: tuple[tuple | None, int] = (None, 0)
         self._bar_validate = None  # make_validator 캐시(이름 글자 + % 판독)
         # 존재 판정이 필요한가(= 저체력 경고가 하나라도 켜져 있나). main_window가 연결한다.
         # 아무도 안 쓰면 매 틱 비싼 검증을 돌릴 이유가 없어 통째로 건너뛴다.
@@ -543,8 +545,12 @@ class BossTab(QWidget):
             return
         from .dpi import to_physical
 
-        area = to_physical(self._grab_region())
+        area = tuple(int(v) for v in to_physical(self._grab_region()))
         scale = bar_scale.current()  # 100%가 아니면 그만큼 크게 찍어 100%로 줄여 읽는다
+        if self._row_state[0] != area:
+            self._row_state = (area, 0)  # 영역이 바뀜 — 새 영역이 기준 줄
+        base, row = self._row_state
+        area = (area[0], max(0, area[1] + row), area[2], area[3])
         presence = self._presence_wanted()
         ext = None
         if self._bar_overlay_on():
@@ -569,13 +575,18 @@ class BossTab(QWidget):
         # 우리 일반 창(메인 창 등)이 보스 영역을 덮으면 캡처 순간 제외가 필요하다 — 창 조작은 화면 스레드 전용이라
         # 이때만 예전처럼 화면 스레드에서(오버레이는 상시 캡처 제외라 해당 없음). 도르카와 같은 기준.
         guarded = own_window_over(area)
+        # 보스바가 한두 줄 오르내려도(아래에 다른 바가 생김 등) 따라가게 위아래를 넉넉히 찍고, 읽을 조각은 _compute_tick이 줄을 정해 자른다
+        reach, cut = round(boss_row.REACH * scale), ext or pad
+        top = max(0, base[1] - reach - cut[0])
+        rows = (top, base[1], base[3], row)
+        area = (base[0], top, base[2], base[1] + base[3] + reach + cut[1] - top)
         grab = self._grab_rect if (guarded or self.INLINE_JOBS) else self._grab_worker
         percent = self._bar_hp_wanted_fn is not None and bool(self._bar_hp_wanted_fn())  # 화면 스레드에서 물어봄
-        self._run_job(lambda: self._compute_tick(area, grab, presence, ext, pad, percent, scale), self._apply_tick, inline=guarded)
+        self._run_job(lambda: self._compute_tick(area, grab, presence, ext, pad, percent, scale, rows), self._apply_tick, inline=guarded)
 
     @perf_meter.timed("보스")  # 기능별 처리 시간 — 계산(작업 스레드)과 반영(화면)을 따로 센다
-    def _compute_tick(self, area, grab, presence, ext=None, pad=None, percent=False, scale=1.0) -> dict:
-        """작업 스레드: 캡처 → 이름 식별 → (식별되면) HP 판독 → (필요하면) 보스바 확인. 위젯·상태는 건드리지 않는다."""
+    def _compute_tick(self, area, grab, presence, ext=None, pad=None, percent=False, scale=1.0, rows=None) -> dict:
+        """작업 스레드: 캡처 → (rows = 조각의 윗변·등록 영역의 윗변과 높이·지난 줄: 보스바가 있는 줄을 정해 그 줄만 자름) → 이름 식별 → (식별되면) HP 판독 → (필요하면) 보스바 확인. 위젯·상태는 건드리지 않는다."""
         steps: dict[str, float] = {}
 
         def timed(name, fn, *args, **kwargs):
@@ -596,6 +607,10 @@ class BossTab(QWidget):
             steps["캡처"] = raw
         if frame is None:
             return out
+        if rows is not None:
+            frame, area, ext, pad = timed("줄 확인", self._cut_row, out, frame, area, ext, pad, scale, rows)
+            if frame is None:
+                return out
         # 바 폭이 다른 인터페이스 크기인지(약 1ms) — 오버레이용으로 위로 늘린 조각은 바가 가운데 오게 위쪽을 뺀다
         up, down = ext or pad or (0, 0)
         out["new_scale"] = timed("크기 확인", bar_scale.confirm, frame[max(0, up - down):], scale)
@@ -647,6 +662,22 @@ class BossTab(QWidget):
                                                         out["bar_pct"], out.get("bar_frac"))
             out["overlay"] = timed("오버레이", self._overlay_reading, full, ext[0], frame.shape[0], out)
         return out
+
+    @staticmethod
+    def _cut_row(out, tall, area, ext, pad, scale, rows):
+        """작업 스레드: 위아래로 넉넉히 찍은 조각에서 보스바가 있는 줄을 정하고(out["row"]) 그 줄의 판독 조각만 자른다.
+        바가 안 보이면 지난 줄 그대로 — 글자를 못 읽는다고 아랫줄로 내려가지 않는다."""
+        top, y, h, row = rows
+        found = boss_row.find(tall, y - top + h / 2, scale)
+        out["row"] = row = row if found is None else found
+        up, down = ext or pad
+        start = max(0, y + row - up - top)
+        up = y + row - top - start
+        frame = tall[start:start + up + h + down]
+        if up < 0 or frame.shape[0] < up + h:
+            return None, area, ext, pad
+        cut = (up, frame.shape[0] - up - h)
+        return frame, (area[0], top + start, area[2], frame.shape[0]), cut if ext else None, None if ext else cut
 
     def _compute_large(self, out, full, shot_at, ext, pad, presence, percent, scale, area, timed) -> dict:
         """작업 스레드: 인터페이스를 키운 화면(12-28). 이름은 100%로 줄여 같은 기준 그림으로, 체력 숫자는 그려진 크기 그대로 읽는다.
@@ -772,6 +803,8 @@ class BossTab(QWidget):
             finally:
                 ui[name] = ui.get(name, 0.0) + (perf_counter() - started) * 1000
 
+        if "row" in out and out["row"] != self._row_state[1]:
+            self._row_state = (self._row_state[0], out["row"])
         if out.get("new_scale") is not None:
             self._change_scale(out["new_scale"])
         frame = out["frame"]
@@ -824,10 +857,10 @@ class BossTab(QWidget):
             confirmed = self._bar_absent == 0
             self._presence_signal = PresenceSignal(
                 self._boss_present if self._region else None, confirmed,
-                out.get("at") if confirmed else self._presence_signal.at)
+                out.get("at") if confirmed else self._presence_signal.at, self._row_state[1])
         else:
             self._boss_present = False
-            self._presence_signal = PresenceSignal()  # 판정을 쉬는 중 = 모름
+            self._presence_signal = PresenceSignal(row=self._row_state[1])  # 판정을 쉬는 중 = 모름
 
         # 수집 모드: 로그인 사용자가 켠 동안, 보스가 식별된 상태에서 바가 눈에 띄게
         # 바뀌면 자동 저장(오독 프레임 제보). 보스 없는 프레임은 길바닥이라 제외.
@@ -1080,6 +1113,10 @@ class BossTab(QWidget):
     def presence_signal(self) -> PresenceSignal:
         """디버프 엔진용 존재 신호(보임/모름 + 마지막 확인 시각). 다른 스레드에서 불러도 된다 — 값 하나를 돌려줄 뿐."""
         return self._presence_signal
+
+    def row_state(self) -> tuple[tuple | None, int]:
+        """(보스바 판독 영역 — 물리 좌표, 지금 보스바가 거기서 몇 px 아래인지). 디버프 캡처가 같은 줄을 따라가는 데 쓴다 — 다른 스레드에서 불러도 된다."""
+        return self._row_state
 
     def bar_hp(self) -> int | None:
         """지금 보이는 보스바의 확정 HP(%) — 이름 없는 보스 포함, 바가 안 보이면 None(쿨다운·파티원 빠짐의 '전투 끝' 판단용).

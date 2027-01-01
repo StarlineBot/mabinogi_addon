@@ -215,8 +215,44 @@ def test_appear_small_every_second_full_every_minute():
             modes.append((i, got[1]))
     full = [i for i, m in modes if m == "full"]
     assert full == [60, 120] and len([m for _, m in modes if m == "small"]) == 119
-    assert e.appear_result(e.generation, "boss", (1, 2, 3, 4))
-    assert e.appear_due(200.0, wanted) is None  # 찾으면 대기 끝
+    assert e.appear_result(e.generation, "boss", (1, 2, 3, 4), 121.0) == "found"
+    e.note_read("boss", True, 195.0)
+    assert e.appear_due(200.0, wanted) is None  # 찾아서 읽히면 대기 끝
+
+
+def _reading_engine():
+    e = _stable_engine()
+    assert e.appear_result(e.generation, "boss", (10, 90, 521, 37), 0.0) == "found"
+    return e
+
+
+def test_unread_boss_is_looked_for_again_in_the_same_run():
+    """한 번 찾은 보스바도 오래 못 읽으면 다시 찾는다(QA 2027-01-01 — 예전엔 앱을 다시 켤 때까지 0번). 읽히는 동안은 0번."""
+    e = _reading_engine()
+    wanted = lambda k: k == "boss"  # noqa: E731
+    for t in range(1, 60):
+        e.note_read("boss", True, float(t))
+        assert e.appear_due(float(t), wanted) is None
+    got = next((t, d) for t in range(60, 90) if (d := e.appear_due(float(t), wanted)))
+    assert got == (70, (["boss"], "small"))  # 마지막으로 읽힌 지 10초 뒤
+    assert e.appear_result(e.generation, "boss", (11, 91, 521, 37), 70.0) is None  # 그 자리에 그대로 → 안 바꿈
+    assert e.items["boss"].box == (10, 90, 521, 37) and e.appear_due(75.0, wanted) is None
+    assert e.appear_result(e.generation, "boss", (10, 57, 521, 37), 75.0) is None  # 읽히는(방금 본) 자리는 덮지 않는다
+    assert e.appear_due(85.0, wanted) == (["boss"], "small")
+    assert e.appear_result(e.generation, "boss", (10, 57, 521, 37), 85.0) == "moved"
+    assert e.region("boss") == (10, 57, 521, 37)
+
+
+def test_two_hours_without_boss_keeps_full_searches_rare():
+    e = _reading_engine()
+    wanted = lambda k: k == "boss"  # noqa: E731
+    modes = [d[1] for i in range(2 * 7200) if (d := e.appear_due(i / 2, wanted))]
+    assert modes.count("full") <= 24 and modes.count("small") <= 7200 / 5
+    e.set_ui_visible(False, 7200.0)
+    assert e.appear_due(7600.0, wanted) is None  # 로딩·로그인 화면에서는 안 찾는다
+    fixed = _reading_engine()
+    fixed.user_override("boss")
+    assert all(fixed.appear_due(float(t), wanted) is None for t in range(1000))  # 직접 지정은 그대로
 
 
 def test_ui_not_ready_retries_after_2_5s():
@@ -309,18 +345,19 @@ def test_last_spot_pending_skips_appear_and_full_checks_every_5_minutes():
     assert e.note_read("boss", False, 601.0) is None and e.items["boss"].pending
     assert e.note_read("boss", True, 602.0) == "confirmed_last" and not e.items["boss"].pending
     assert e.note_read("boss", True, 603.0) is None
-    assert e.appear_result(e.generation, "halo_timer", (21, 31, 16, 8)) == "confirmed_last"  # 4px 이내 = 같은 자리
+    assert e.appear_result(e.generation, "halo_timer", (21, 31, 16, 8), 603.0) == "confirmed_last"  # 4px 이내 = 같은 자리
     assert e.items["halo_timer"].box == (20, 30, 16, 8)
+    e.note_read("boss", True, 899.0)
     assert e.appear_due(900.0, wanted) is None  # 모두 확인됨 → 더 안 봄
 
 
 def test_last_spot_pending_moves_when_full_check_finds_other_place():
     e = _pending_engine()
-    assert e.appear_result(e.generation, "boss", None) is None and e.items["boss"].pending  # 화면에 없음 → 그대로
-    assert e.appear_result(e.generation, "boss", (5, 40, 60, 10)) == "moved"
+    assert e.appear_result(e.generation, "boss", None, 300.0) is None and e.items["boss"].pending  # 화면에 없음 → 그대로
+    assert e.appear_result(e.generation, "boss", (5, 40, 60, 10), 300.0) == "moved"
     it = e.items["boss"]
     assert it.box == (5, 40, 60, 10) and not it.pending and it.source == "appear"
-    assert e.appear_result(e.generation, "boss", (99, 99, 9, 9)) is None  # 확인된 자리는 덮지 않음
+    assert e.appear_result(e.generation, "boss", (99, 99, 9, 9), 301.0) is None  # 확인된 자리는 덮지 않음
 
 
 

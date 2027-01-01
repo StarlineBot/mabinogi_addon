@@ -228,7 +228,7 @@ def test_same_boss_can_be_tracked_after_clear_and_reregistration(panels, monkeyp
     w, _ = panels
     tab = w.boss_tab
     tab._watcher = SimpleNamespace(is_game_active=lambda: True, is_self_active=lambda: False)
-    monkeypatch.setattr(type(tab), "_grab_rect", lambda *args: np.zeros((36, 150, 3), np.uint8))
+    monkeypatch.setattr(type(tab), "_grab_rect", lambda *args: np.zeros((args[-1], 150, 3), np.uint8))
     monkeypatch.setattr(type(tab), "_show_preview", lambda *args: None)
     monkeypatch.setattr(type(tab), "_flash_region", lambda *args: None)
     monkeypatch.setattr(boss_tab, "identify", lambda *args, **kwargs: "lenen_miir")

@@ -51,7 +51,7 @@ def test_capture_and_reading_run_off_the_ui_thread(monkeypatch):
 
     def grab(*_a):
         threads["grab"] = threading.current_thread()
-        return np.zeros((36, 150, 3), np.uint8)
+        return np.zeros((_a[-1], 150, 3), np.uint8)
 
     def identify(*_a, **_k):
         threads["identify"] = threading.current_thread()
@@ -89,7 +89,7 @@ def test_slow_tick_logs_steps_once_per_minute(monkeypatch, caplog):
     monkeypatch.setattr(bt.BossTab, "INLINE_JOBS", True)
     clock = iter(x * 0.04 for x in range(1000))  # 단계마다 40ms
     monkeypatch.setattr(bt, "perf_counter", lambda: next(clock))
-    monkeypatch.setattr(tab, "_grab_rect", lambda *a: np.zeros((36, 150, 3), np.uint8))
+    monkeypatch.setattr(tab, "_grab_rect", lambda *a: np.zeros((a[-1], 150, 3), np.uint8))
     monkeypatch.setattr(bt, "identify", lambda *a, **k: None)
     monkeypatch.setattr(tab, "_boss_bar_visible", lambda frame: False)
     caplog.set_level(logging.INFO, logger="mabinogi_addon.ui.boss_tab")
@@ -124,7 +124,7 @@ def test_capture_guard_time_is_split_from_capture(monkeypatch, caplog):
 
     def guarded_grab(*_a):
         tab._raw_ms = 5.0  # 실제 캡처 5ms, 나머지 45ms는 창 빼기
-        return np.zeros((36, 150, 3), np.uint8)
+        return np.zeros((_a[-1], 150, 3), np.uint8)
     monkeypatch.setattr(tab, "_grab_rect", guarded_grab)
     monkeypatch.setattr(bt, "identify", lambda *a, **k: None)
     monkeypatch.setattr(tab, "_boss_bar_visible", lambda frame: False)
@@ -141,7 +141,7 @@ def test_bar_check_is_sparse_only_after_bar_is_gone(monkeypatch):
     """보스바 확인(1회 평균 80ms)은 바가 '없음'으로 확정된 동안 3틱에 1번만, 보이거나 유예 중엔 매 틱."""
     bt, tab = _tab(monkeypatch)
     monkeypatch.setattr(bt.BossTab, "INLINE_JOBS", True)
-    monkeypatch.setattr(tab, "_grab_rect", lambda *a: np.zeros((36, 150, 3), np.uint8))
+    monkeypatch.setattr(tab, "_grab_rect", lambda *a: np.zeros((a[-1], 150, 3), np.uint8))
     monkeypatch.setattr(bt, "identify", lambda *a, **k: None)
     visible = [False]
     checks = []

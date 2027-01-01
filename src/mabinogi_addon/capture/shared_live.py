@@ -222,8 +222,9 @@ class _SharedLiveCamera:
 class RegionView(FrameSource):
     """공유 카메라의 전체 프레임에서 지정 영역만 잘라 돌려준다."""
 
-    def __init__(self, region: Region) -> None:
+    def __init__(self, region: Region, shift=None) -> None:
         self._region = region
+        self._shift = shift  # () -> px: 지금 세로로 옮겨 찍을 만큼(없으면 그대로)
         self._camera = _SharedLiveCamera.acquire()
 
     def grab(self) -> np.ndarray | None:
@@ -231,6 +232,8 @@ class RegionView(FrameSource):
         if frame is None:
             return None
         left, top, right, bottom = self._region.ltrb
+        move = 0 if self._shift is None else self._shift()
+        top, bottom = top + move, bottom + move
         h, w = frame.shape[:2]
         # 화면 경계로 클램프(영역이 화면 밖으로 조금 나가도 안전)
         left, top = max(0, left), max(0, top)

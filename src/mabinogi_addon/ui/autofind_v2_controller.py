@@ -578,14 +578,15 @@ class AutofindV2Controller(QObject):
         elif job["kind"] == "appear":
             for key, box in result["boxes"].items():
                 before = self.engine.items[key].box
-                outcome = None if box is None else self.engine.appear_result(job["generation"], key, box)
+                outcome = None if box is None else self.engine.appear_result(job["generation"], key, box, now)
                 if outcome == "found":
                     _log.info("[자동 찾기 v2] 나타나서 찾음: %s(%s)", v2.NAMES[key], "예상 자리" if job["mode"] == "small" else "화면 전체")
                 elif outcome == "confirmed_last":
                     _log.info("[자동 찾기 v2] 지난 자리 확인됨: %s %s(화면 전체 확인)", v2.NAMES[key], self.engine.items[key].box)
                 elif outcome == "moved":
-                    _log.info("[자동 찾기 v2] 자리 바뀜: %s %s → %s(화면 전체 확인 — 게임 UI 배율 변경 등)",
-                              v2.NAMES[key], before, self.engine.items[key].box)
+                    _log.info("[자동 찾기 v2] 자리 바뀜: %s %s → %s(%s 확인 — 보스바 줄·게임 UI 배율 변경 등)",
+                              v2.NAMES[key], before, self.engine.items[key].box,
+                              "예상 자리" if job["mode"] == "small" else "화면 전체")
                 if outcome:
                     self._save_last()
         self._publish()

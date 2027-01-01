@@ -142,7 +142,8 @@
     "tests/test_minigame_daily.py",
     "tests/test_minigame_plays.py",
     "tests/test_mona_hoodie.py",
-    "tests/test_quest_press_1229.py"
+    "tests/test_quest_press_1229.py",
+    "tests/test_boss_row.py"
   ],
   "coverage": {
     "src/mabinogi_addon/character/affinity.py": {
@@ -876,7 +877,8 @@
         "tests/test_debuff_engine.py",
         "tests/test_buff_cooldown.py",
         "tests/test_debuff_gone_presence.py",
-        "tests/test_interface_scale.py"
+        "tests/test_interface_scale.py",
+        "tests/test_boss_row.py"
       ],
       "reason": "붕괴의 파동 쿨다운 알림(12-16, 0.78.0부터 모두) — 새로 걸린 순간부터 셈·보정·미리 알림·소리 파일 없으면 조용히 · QA 반려(12-21): 켜질 때 이미 떠 있던 것은 새로 나타남 아님(공용 tracker/onset.py) · 디버프 '사라짐' 알림은 보스 탭 존재 신호가 보임일 때만(12-23) · 게임 인터페이스 크기가 100%가 아닐 때(12-28 테스터 4K 125%) — 디버프·보스 체력·전투 시간·투아림·도르카·단축바를 그 크기로 읽고, 크기를 바꾸면 예전 자리를 버리고 다시 찾음. 100% 결과는 그대로"
     },
@@ -892,7 +894,8 @@
         "tests/test_unnamed_boss_hp.py",
         "tests/test_debuff_gone_presence.py",
         "tests/test_interface_scale.py",
-        "tests/test_use_switch.py"
+        "tests/test_use_switch.py",
+        "tests/test_boss_row.py"
       ],
       "reason": "붕괴의 파동 쿨다운 알림(12-16, 0.78.0부터 모두) — 새로 걸린 순간부터 셈·보정·미리 알림·소리 파일 없으면 조용히 · 쿨다운 알림 12-17 개편 — 디버프 트래커 안(0.78.0부터 모두): 항목별 쿨다운 추적·공용 목록/경고 창·0.74.0 설정 옮기기·공용 소리 '쿨다운 알림.mp3'·보스 패턴 알림 탭 없앰 · stable_hp() — 쿨다운 알림이 던전 끝(보스 죽음)을 보고 비움(12-18) · 화면 편집 모드 2부(제작자 전용, 12-19) — 홈 옆 '화면 편집'·트레이 메뉴, 막·격자·패널로 오버레이 견본 한곳에서 옮기기, 편집 중 판독·알림 멈춤 · 화면 편집 QA 반려(12-19 2차) — 견본이 틱에 숨지 않게(도르카·다음 패턴), 띄우기 끈 알바·알람도 견본, 주기 raise 없앰 · 오버레이 공용 관리 부품 1단계(docs/overlay-host-spec.md, 12-22) — 보스 체력 바·쿨다운 목록/경고의 보이기·잠금·자리·화면 편집을 ui/overlay_host 한곳으로, 게임이 보조 모니터일 때 기본 자리 · 오버레이 공용 관리 부품 2단계 A(12-22) — 보스 패턴 경고·다음 패턴 목록·헤일로 2개를 부품으로, 꺼진 기능 견본 안 뜸, 쿨다운 미리듣기 끊김 · 이름 없는 보스도 지금 바의 HP로 전투 끝·새 보스를 알아봄(12-23) · 디버프 '사라짐' 알림은 보스 탭 존재 신호가 보임일 때만(12-23) · 게임 인터페이스 크기가 100%가 아닐 때(12-28 테스터 4K 125%) — 디버프·보스 체력·전투 시간·투아림·도르카·단축바를 그 크기로 읽고, 크기를 바꾸면 예전 자리를 버리고 다시 찾음. 100% 결과는 그대로 · 켜는 곳 정리(화면 편집 명세 3부, 12-28) — 제목 옆 사용 스위치·편집에서 정말 켜고 끄기·첫 안내 2단계·새 설치 기본 켜짐"
     },
@@ -1965,6 +1968,12 @@
         "tests/test_minigame_plays.py"
       ],
       "reason": "미니게임을 얼마나 했는지 저장·한 줄(minigame-spec 15-4절, 12-29)"
+    },
+    "src/mabinogi_addon/detect/boss_row.py": {
+      "tests": [
+        "tests/test_boss_row.py"
+      ],
+      "reason": "보스바가 지금 몇 번째 줄에 있는지(보스 탭·디버프 캡처 공용) — 실제 네 화면 순서대로 읽는 수·오버레이·경고 0·새로 걸림 0, 키운 화면, 보스 화면 전체 자리 그대로"
     }
   }
 }

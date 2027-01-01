@@ -205,7 +205,7 @@ def test_boss_tab_signal(monkeypatch):
     """보스 탭이 내는 신호: 확인 시각 = 찍은 때, 유예 중엔 보임·미확인, 그 뒤 안 보임. 영역 없음·판정 쉼 = 모름."""
     bt, tab = _tab(monkeypatch)
     monkeypatch.setattr(bt.BossTab, "INLINE_JOBS", True)
-    monkeypatch.setattr(tab, "_grab_rect", lambda *a: np.zeros((48, 150, 3), np.uint8))
+    monkeypatch.setattr(tab, "_grab_rect", lambda *a: np.zeros((a[-1], 150, 3), np.uint8))
     monkeypatch.setattr(bt, "identify", lambda *a, **k: None)
     clock, visible = [100.0], [True]
     monkeypatch.setattr(bt, "monotonic", lambda: clock[0])

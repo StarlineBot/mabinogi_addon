@@ -258,7 +258,7 @@ def test_unnamed_percent_comes_from_the_same_single_check(monkeypatch, wanted):
     """쿨다운을 세는 중이면 존재 확인 한 번에서 %까지 받는다(판독 횟수 그대로). 아니면 예전 확인만."""
     bt, tab = _tab(monkeypatch)
     monkeypatch.setattr(bt.BossTab, "INLINE_JOBS", True)
-    monkeypatch.setattr(tab, "_grab_rect", lambda *a: np.zeros((48, 150, 3), np.uint8))
+    monkeypatch.setattr(tab, "_grab_rect", lambda *a: np.zeros((a[-1], 150, 3), np.uint8))
     monkeypatch.setattr(bt, "identify", lambda *a, **k: None)
     calls = {"percent": 0, "visible": 0}
 

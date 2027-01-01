@@ -13,6 +13,7 @@ Qt·캡처와 분리된 상태 기계다. 시계·프레임·탐지기를 밖에
 - 지난 자리로 돌아가 보기(0.52.0): 다시 찾기로 확정한 새 자리에서 LOST_SECONDS 넘게 못 읽으면, 화면 전체를 다시 찾기 전에
   바로 앞까지 잘 읽히던 자리를 먼저 시험(3초 연속이면 그 자리로 확정, 못 하면 실패 1회 → 보통 다시 찾기).
 - 나타나면 찾기(3.4): 대기 항목은 예상 자리만 1초에 1번, 화면 전체는 60초에 1번.
+  찾은 보스바도 10초 넘게 못 읽으면 예상 자리만 5초에 1번, 화면 전체는 5분에 1번 다시 본다(QA 2027-01-01).
 - 게임 창 크기·재시작: 세대 번호를 올리고 진행 결과를 버린 뒤 처음 찾기부터.
 """
 from __future__ import annotations
@@ -39,6 +40,8 @@ FOCUS_GRACE = 5.0      # 게임으로 돌아온 뒤 이만큼은 다시 찾기·
 APPEAR_SMALL_EVERY = 1.0
 APPEAR_FULL_EVERY = 60.0
 PENDING_FULL_EVERY = 300.0  # 지난 자리(확인 전) 보스바·전투 시간: 화면 전체 확인은 5분에 한 번(게임 UI 배율을 바꾼 경우 대비)
+UNREAD_SECONDS = 10.0    # 찾은 보스바를 이만큼 못 읽으면(보스가 없거나 자리가 바뀜) 나타나면 찾기를 다시 — 예상 자리 5초에 한 번(1회 약 14ms), 화면 전체는 위와 같이 5분에 한 번
+UNREAD_SMALL_EVERY = 5.0
 SAME_BOX_TOLERANCE = 4  # 지난 자리 확인: 이만큼(px) 이내 차이는 같은 자리
 # 탐지기로 지난 자리를 확인하는 항목 — 딱 맞는 조각이 아니라 둘레 여백을 둔 조각에 탐지기를 돌린다(QA 536ec7c: 딱 맞으면 단축바·체력바를 못 찾아
 # 매번 화면 전체 탐지로 넘어감). 여백 max(96px, 높이): tests/data 125장에서 단축바·버프 전부, 체력바 111/113(32px은 105/113).
@@ -123,6 +126,7 @@ class Item:
     pending: bool = False     # 지난 자리를 바로 씀 — 그 자리에서 아직 읽히지 않음(보스바·전투 시간, 나타나면 확인)
     bad_since: float = 0.0    # 못 읽기 시작한 시각
     hidden_since_ok: bool = False  # UI가 안 보이기 전에, 다른 것은 읽히는데 이것만 못 읽던 항목(다시 보여도 그대로 — 간격 유지)
+    seen_at: float = float("-inf")  # 보스바: 찾은 자리에서 마지막으로 읽힌(또는 그 자리에 있는 걸 본) 시각
     fallback: tuple | None = None  # 다시 찾기로 새 자리를 확정하기 직전까지 쓰던 자리(새 자리에서 못 읽으면 먼저 돌아가 봄)
 
     def label(self, now: float | None = None) -> str:
@@ -282,7 +286,8 @@ class Engine:
         self.ui_retry_at = 0.0
         self.next_small = 0.0
         self.next_full = 0.0
-        self.next_confirm = 0.0  # 지난 자리(확인 전) 화면 전체 확인 시각
+        self.next_confirm = 0.0  # 지난 자리(확인 전)·오래 못 읽은 보스바의 화면 전체 확인 시각
+        self.next_recheck = 0.0  # 오래 못 읽은 보스바의 예상 자리 확인 시각
         self.last_tick: float | None = None
         self.initial_summary = ""
         self.search_calls = 0  # 테스트·기록용(안정 상태에서 늘지 않아야 한다)
@@ -338,6 +343,7 @@ class Engine:
             it.lost, it.unhealthy, it.failures = 0.0, False, 0
             it.next_try = now + RETRY_SECONDS if it.status == MISSING else 0.0
             it.pending = it.status == FOUND and it.source == LAST_PENDING
+            it.seen_at = now
         self.phase = "stable"
         self.next_small, self.next_full = now, now + APPEAR_FULL_EVERY
         self.next_confirm = now + PENDING_FULL_EVERY
@@ -381,7 +387,7 @@ class Engine:
         if it is None or self.phase == "off":
             return None
         if ok:
-            self.last_ok = now
+            self.last_ok = it.seen_at = now
         if it.candidate is not None:
             if it.candidate.generation != self.generation:
                 it.candidate = None
@@ -511,12 +517,16 @@ class Engine:
     def appear_due(self, now: float, wanted) -> tuple[list[str], str] | None:
         """대기 중인 켜진 보스바·전투 시간: 예상 자리 작게(1초 1번) 또는 화면 전체(60초 1번).
         지난 자리(확인 전)로 쓰는 항목은 나타나면 찾기를 하지 않고, 게임 UI 배율이 바뀐 경우만 대비해
-        화면 전체 확인을 5분에 한 번(사용자 11-07)."""
+        화면 전체 확인을 5분에 한 번(사용자 11-07).
+        찾은 보스바를 오래 못 읽으면(보스가 없거나, 자리가 바뀜 — 예전엔 그 실행 동안 다시 안 찾았다, QA 2027-01-01)
+        예상 자리를 5초에 한 번, 화면 전체는 지난 자리와 같이 5분에 한 번."""
         if self.phase != "stable" or self.ui_hidden:
             return None
         usable = [k for k in APPEAR_KEYS if not self.items[k].user and wanted(k)]
         keys = [k for k in usable if self.items[k].status in (WAITING, MISSING)]
         pending = [k for k in usable if self.items[k].pending and self.items[k].status == FOUND]
+        unread = [k for k in usable if self._unread(k, now)]
+        pending += [k for k in unread if k not in pending]
         if pending and now >= self.next_confirm:
             self.next_confirm = now + PENDING_FULL_EVERY
             if keys and now >= self.next_full:
@@ -524,6 +534,9 @@ class Engine:
                 self.next_small = now + APPEAR_SMALL_EVERY
             self.search_calls += 1
             return keys + pending, "full"
+        if unread and now >= self.next_recheck:
+            self.next_recheck = now + UNREAD_SMALL_EVERY
+            return unread, "small"
         if not keys:
             return None
         if now >= self.next_full:
@@ -536,7 +549,12 @@ class Engine:
             return keys, "small"  # 작게 자른 확인은 '찾기 호출'로 세지 않는다(수 ms)
         return None
 
-    def appear_result(self, generation: int, key: str, box) -> str | None:
+    def _unread(self, key: str, now: float) -> bool:
+        """찾은 보스바를 UNREAD_SECONDS 넘게 못 읽었나. 지난 자리(확인 전)는 빼고 — 그쪽은 화면 전체 확인만 한다."""
+        it = self.items[key]
+        return key == "boss" and it.status == FOUND and not it.pending and now - it.seen_at > UNREAD_SECONDS
+
+    def appear_result(self, generation: int, key: str, box, now: float) -> str | None:
         """나타나면 찾기·지난 자리 확인 결과 — 'found'(나타나서 찾음) / 'confirmed_last'(지난 자리 그대로) /
         'moved'(지난 자리와 다른 곳에 있음 → 새 자리로) / None(반영 없음)."""
         if generation != self.generation or box is None:
@@ -548,11 +566,17 @@ class Engine:
         outcome = "found"
         if it.pending and it.box is not None:
             if all(abs(a - b) <= SAME_BOX_TOLERANCE for a, b in zip(box, it.box)):
-                it.pending, it.source = False, "last"
+                it.pending, it.source, it.seen_at = False, "last", now
                 return "confirmed_last"  # 같은 자리 — 지난 자리 그대로(작은 차이는 무시)
             outcome = "moved"
         elif it.status == FOUND:
-            return None  # 이미 찾아 쓰는 항목은 덮지 않는다
+            if not self._unread(key, now):
+                return None  # 이미 찾아 쓰는 항목은 덮지 않는다
+            it.seen_at = now
+            if it.box is not None and same_box(box, it.box):
+                return None  # 그 자리에 그대로 있다
+            outcome = "moved"
+        it.seen_at = now
         it.box, it.status, it.source, it.pending = box, FOUND, "appear", False
         it.lost, it.unhealthy, it.failures = 0.0, False, 0
         return outcome
