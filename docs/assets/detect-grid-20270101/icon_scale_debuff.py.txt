@@ -1,0 +1,28 @@
+import sys; sys.path[:0]=['tests','src']
+import cv2
+from test_hand_cut_icons import *
+from mabinogi_addon.detect import bar_scale
+B=bundled("debuff"); names=[n for n in TRUTH["debuff"] if "125" not in n]
+up=lambda im:cv2.resize(im,None,fx=1.25,fy=1.25,interpolation=cv2.INTER_LINEAR)
+down=lambda im:bar_scale.resize(im,1.25,cv2.INTER_CUBIC)
+seen={}
+sheet=IconSheet(B,per_color=True)
+for n in names[::3]:
+    a=area("debuff",n)
+    for h in DebuffRow(sheet).read(a,0.):
+        b=h.ids[0]
+        if b in seen or h.whole<.97: continue
+        big=up(a); y,x=round(h.y*1.25),round(h.x*1.25); seen[b]=big[y:y+20,x:x+20].copy()
+    if len(seen)>=5: break
+print(list(seen))
+tot=ok16=okbig=old=oldbase=0
+for n in names[1::4]:
+    img=down(up(area("debuff",n)))
+    for b in set(TRUTH["debuff"][n]["applied"])&set(seen):
+        tot+=1
+        ok16+=b in names_of(reader("debuff",B).read(img,0.))
+        okbig+=b in names_of(reader("debuff",{**B,b:seen[b]}).read(img,0.))
+        g=cv2.cvtColor(img,cv2.COLOR_BGR2GRAY)
+        m=lambda t:cv2.minMaxLoc(cv2.matchTemplate(g,cv2.cvtColor(t,cv2.COLOR_BGR2GRAY),cv2.TM_CCOEFF_NORMED))[1]>=.68
+        old+=m(seen[b]); oldbase+=m(B[b])
+print('125% 화면의 디버프',tot,'| 기본 아이콘',ok16,'| 125%에서 잘라 등록(20×20)',okbig,'| 예전 방식 기본',oldbase,'등록',old)
