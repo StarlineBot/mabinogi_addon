@@ -43,6 +43,13 @@ def _unit(patches: np.ndarray, per_color: bool = False) -> np.ndarray:
     return flat / (np.sqrt(np.einsum("ij,ij->i", flat, flat))[:, None] + 1e-3)
 
 
+def _rim(patches: np.ndarray) -> np.ndarray:
+    """칸들의 바깥 2px 둘레만(흑백)."""
+    edge = np.ones(patches.shape[1:3], bool)
+    edge[2:-2, 2:-2] = False
+    return patches[:, edge][:, :, None]
+
+
 def _gray(image: np.ndarray) -> np.ndarray:
     return image if image.ndim == 2 else cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
 
@@ -173,6 +180,7 @@ class IconSheet:
             self.grays[i] = self._middle(_gray(self._pictures[self.ids[i]]))
         exact = [gray for gray, ok in zip(self.grays, self.exact) if ok]
         self.exact_grays = _unit(np.stack(exact)) if exact else np.zeros((0, self.size ** 2), np.float32)
+        self.frame = _unit(_unit(_rim(np.stack(exact)))[None].mean(axis=1))[0] if exact else None  # 버프 아이콘이 함께 쓰는 테두리
         same = self._whole @ self._whole.T >= SAME if self.ids else np.zeros((0, 0), bool)
         if self._hand is not None:  # 같은 그림을 쓰는 다른 버프 — 직접 등록한 쪽은 옮겨 본 점수로
             alike = self._hand.best(self.icons) >= SAME
@@ -369,6 +377,10 @@ class DebuffRow:
 
 # ---- 버프: 세로 열 ----------------------------------------------------------------------------------------------------
 _ANCHOR_SURE = 0.9  # 기준 버프가 이만큼 맞으면 그 자리가 아이콘 열
+_FRAME = 0.5        # 칸 테두리: 목록 아이콘 833개 모두 0.57↑, 목록 줄의 옆 칸(±18px)은 0.40↓
+_FRAME_BELOW = 0.65 # 위아래 22px 자리의 테두리 — 목록(24px)에서도 0.52까지 나온다
+_PARTY_ROW = 22     # 파티창 줄 간격(목록은 24px). 파티창 아이콘은 가로로 18px마다 나란하다(PITCH)
+_COLUMNS = 5        # 열을 고를 때 견줄 후보 수(파티창 아이콘이 걸친 열이 여럿)
 _CUT_SPOT = 0.4     # 직접 등록한 아이콘은 섞인 바탕만큼 낮게 나온다
 _GRAY_SPOT = 0.5    # 색까지 볼 자리: 흑백 점수가 이만큼은 되는 줄(기준 0.65보다 넉넉히 아래)
 
@@ -380,10 +392,15 @@ class BuffColumn:
         self.sheet, self.anchor = sheet, anchor
         self.x: int | None = None
         self._searched: float | None = None
+        self._turn = 0
+        self._kept: list[int] = []  # 직접 등록한 아이콘이 지난번에 맞은 줄
+        self._firm = False  # 그 열에서 기본 아이콘이 맞은 적 있나(열 자리가 확실)
 
-    def read(self, strip: np.ndarray, now: float = 0.0) -> list[Hit]:
-        """strip(아이콘이 있는 세로 띠)의 아이콘 칸들 — 위에서부터, 한 줄에 하나."""
+    def read(self, strip: np.ndarray, now: float = 0.0, around: np.ndarray | None = None) -> list[Hit]:
+        """strip(아이콘이 있는 세로 띠)의 아이콘 칸들 — 위에서부터, 한 줄에 하나. 파티창의 버프 아이콘은 뺀다.
+        around: strip과 왼쪽 위가 같고 오른쪽으로 더 넓은 그림 — 옆 칸에 아이콘이 있는지(파티창) 볼 때."""
         size = self.sheet.size
+        self._around = strip if around is None else around
         if strip.shape[0] < size or strip.shape[1] < size or not len(self.sheet.ids):
             return []
         hits = self._slots(strip, self.x) if self.x is not None and self.x + size <= strip.shape[1] else []
@@ -392,26 +409,67 @@ class BuffColumn:
         if self._searched is not None and 0 <= now - self._searched < SEARCH_EVERY:
             return hits
         self._searched = now
-        x = self._find(strip)
-        if x == self.x:
+        firm, self._firm = self._firm, False
+        x, found = self._find(strip)
+        if x == self.x or len(found) < max(1, len(hits)):  # 더 나은 열이 아님(기준 버프만 가려졌다)
+            self._firm = firm
             return hits
-        found = self._slots(strip, x)
-        if len(found) < max(1, len(hits)):  # 더 나은 열이 아님(기준 버프만 가려졌다)
-            return hits
-        self.x = x
+        self.x, self._firm = x, any(hit.exact for hit in found)
         return found
 
-    def _find(self, strip: np.ndarray) -> int:
-        """기준 버프 자리, 안 보이면 아이콘이 가장 많이 맞는 열(기준 버프만 보면 가려진 화면에서 50개 놓침)."""
+    def _find(self, strip: np.ndarray) -> tuple[int, list[Hit]]:
+        """(열, 그 열의 칸들). 기준 버프 자리, 안 보이면 아이콘이 가장 많이 맞는 열(기준 버프만 보면 가려진 화면에서 50개 놓침)."""
         gray, sheet = _gray(strip), self.sheet
         if self.anchor in sheet.ids and sheet.exact[sheet.ids.index(self.anchor)]:
             _, score, _, at = cv2.minMaxLoc(cv2.matchTemplate(gray, sheet.grays[sheet.ids.index(self.anchor)], cv2.TM_CCOEFF_NORMED))
-            if score >= _ANCHOR_SURE:
-                return int(at[0])
+            if score >= _ANCHOR_SURE and (hits := self._slots(strip, int(at[0]))):
+                return int(at[0]), hits
         spots = sheet.spots(gray, np.flatnonzero(sheet.exact).tolist()) if sheet.cut else None
         if spots is None or spots.max() < _ANCHOR_SURE:  # 직접 등록한 그림은 그만큼 어긋난 열을 가리키므로 기본 아이콘이 없을 때만
             spots = sheet.spots(gray)
-        return int(np.sort(spots, axis=0)[-3:].mean(axis=0).argmax())  # 가장 잘 맞는 줄 셋의 평균
+        fit, best = np.sort(spots, axis=0)[-3:].mean(axis=0), None  # 가장 잘 맞는 줄 셋의 평균
+        for _ in range(_COLUMNS):  # 잘 맞는 열부터. 파티창 열은 칸이 남지 않는다
+            x = int(fit.argmax())
+            if fit[x] < _GRAY_SPOT:
+                break
+            hits = self._slots(strip, x)
+            if best is None or len(hits) > len(best[1]):
+                best = x, hits
+            fit[max(0, x - 2):x + 3] = -1
+        return best or (int(fit.argmax()), [])
+
+    def _framed(self, x: int, ys: np.ndarray) -> np.ndarray:
+        """그 자리들에 버프 아이콘 테두리가 있는 정도(그림 밖이면 -1)."""
+        size, out = self.sheet.size, np.full(len(ys), -1, np.float32)
+        inside = np.flatnonzero((ys >= 0) & (ys + size <= self._around.shape[0]))
+        if self.sheet.frame is None or x < 0 or x + size > self._around.shape[1] or not len(inside):
+            return out
+        patches = np.stack([_gray(self._around[y:y + size, x:x + size]) for y in ys[inside]])
+        out[inside] = _unit(_rim(patches)) @ self.sheet.frame
+        return out
+
+    def _party(self, x: int, ys: np.ndarray) -> np.ndarray:
+        """파티창의 아이콘인가 — 옆 칸에도 아이콘이 있거나, 파티창 줄 간격으로 위아래에 아이콘이 있다."""
+        side, row = round(PITCH * self.sheet.size / ICON), round(_PARTY_ROW * self.sheet.size / ICON)
+        beside = np.max([self._framed(x + d, ys) for d in (-side, side)], axis=0)
+        below = np.max([self._framed(x, ys + d) for d in (-row, row)], axis=0)
+        return (beside >= _FRAME) | (below >= _FRAME_BELOW)
+
+    def party_rows(self, region: np.ndarray) -> list[int]:
+        """아이콘 열에 걸친 파티창 줄들(즐겨찾기 줄 맞춤이 피할 자리)."""
+        if self.x is None or self.sheet.frame is None:
+            return []
+        self._around = region
+        size = self.sheet.size
+        fit = self._frames(region[:, self.x:self.x + size])
+        ys = np.flatnonzero((fit >= _FRAME) & (fit >= cv2.dilate(fit[:, None], np.ones((5, 1), np.uint8))[:, 0]))
+        return ys[self._party(self.x, ys)].tolist() if len(ys) else []
+
+    def _frames(self, column: np.ndarray) -> np.ndarray:
+        """열의 모든 줄에서 테두리 점수."""
+        size = self.sheet.size
+        rows = np.lib.stride_tricks.sliding_window_view(np.ascontiguousarray(_gray(column)), size, axis=0).transpose(0, 2, 1)
+        return _unit(_rim(rows)) @ self.sheet.frame
 
     def _slots(self, strip: np.ndarray, x: int) -> list[Hit]:
         size = self.sheet.size
@@ -419,10 +477,17 @@ class BuffColumn:
         spot = (_windows(_gray(column), size) @ self.sheet.exact_grays.T).max(axis=1, initial=-1.0)
         if self.sheet.cut:  # 직접 등록한 아이콘은 가로로도 2px까지 어긋날 수 있다
             side = _slack(size)
-            wide = _gray(strip[:, max(0, x - side):x + size + side])
-            cut = self.sheet.spots(wide, self.sheet.cut).max(axis=1)
+            # 열이 확실하면 테두리가 칸의 진짜 줄을 알려 준다(아래). 그림이 테두리까지 번진 아이콘은 그래도 놓치므로 하나씩 돌아가며 훑는다
+            self._turn += 1
+            turn = [self.sheet.cut[self._turn % len(self.sheet.cut)]] if self._firm else self.sheet.cut
+            cut = self.sheet.spots(_gray(strip[:, max(0, x - side):x + size + side]), turn).max(axis=1)
         peak = cv2.dilate(spot[:, None], np.ones((5, 1), np.uint8))[:, 0]
         rows = np.flatnonzero((spot >= _GRAY_SPOT) & (spot >= peak))  # 칸마다 가장 잘 맞는 줄 하나
+        if self.sheet.cut and self._firm:
+            fit = self._frames(column)
+            fit[peak >= _ANCHOR_SURE] = -1  # 기본 아이콘이 있는 칸
+            framed = np.flatnonzero((fit >= _FRAME) & (fit >= cv2.dilate(fit[:, None], np.ones((5, 1), np.uint8))[:, 0]))
+            rows = np.union1d(np.union1d(rows, framed), [y for y in self._kept if y < len(spot)]).astype(int)
         if self.sheet.cut:  # 바탕이 섞인 그림은 칸의 진짜 줄이 2px까지 위아래다 — 색까지 본 점수로 고른다
             peaks = np.flatnonzero((cut >= _CUT_SPOT) & (cut >= cv2.dilate(cut[:, None], np.ones((5, 1), np.uint8))[:, 0]))
             near = (peaks[:, None] + np.arange(-side, side + 1)).ravel()
@@ -431,11 +496,15 @@ class BuffColumn:
             return []
         column = _color(column)
         best, whole, inner, ok = self.sheet.judge(np.stack([column[y:y + size] for y in rows]), BUFF)
+        if ok.any():
+            ok[ok] = ~self._party(x, rows[ok])
         exact, rank = self.sheet.exact[best], whole + inner
         lines = self._apart(rows, rank, ok & exact)  # 기본 아이콘이 맞은 줄
         on_grid = ((rows[:, None] - rows[lines]) % round(size * 1.5) == 0).any(axis=1)  # 그 줄들과 간격이 맞는 줄 = 칸의 진짜 줄
         picked = self._apart(rows, rank + 0.1 * (on_grid & ~exact), ok) if self.sheet.cut else lines
         hits = [Hit(self.sheet.names(best[i]), float(whole[i]), float(inner[i]), x, int(rows[i]), bool(exact[i])) for i in picked]
+        self._firm |= x == self.x and len(lines) > 0
+        self._kept = [hit.y for hit in hits if not hit.exact]
         self.sheet.adopt(strip, [hit for hit, i in zip(hits, picked) if on_grid[i]])
         return sorted((hit for hit in hits if hit.ids), key=lambda hit: hit.y)
 

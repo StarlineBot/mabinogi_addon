@@ -25,7 +25,7 @@ import numpy as np
 
 from .buff_detector import inner_ok
 from .icon_matcher import match_icon
-from .slot_grid import BUFF, IconSheet
+from .slot_grid import BUFF, BuffColumn, IconSheet
 
 _log = logging.getLogger("mabinogi_addon.favorites")
 
@@ -248,10 +248,11 @@ class FavoritesReader:
 
     def __init__(self, templates: dict[str, np.ndarray], icon_column: tuple[int, int],
                  separator: int | None = None, icon_size: int = 16,
-                 sheet: IconSheet | None = None) -> None:
+                 sheet: IconSheet | None = None, column: BuffColumn | None = None) -> None:
         self._templates = templates
         self._sheet = sheet  # 켜진 줄의 그림 확인을 칸 비교(slot_grid)로 — 없으면 0.78까지의 점수(ON_THRESHOLD)
         self._icon_column = icon_column
+        self._column = column  # 목록의 아이콘 열 — 줄 맞춤은 그 열에서만, 파티창 줄은 빼고
         self._size = icon_size  # 게임이 그리는 아이콘 크기(16 = 인터페이스 100%) — 줄을 아직 모를 때의 줄 간격·안쪽 확인
         # separator: 지난 실행에서 확인해 영역 기준으로 저장한 구분선 y(0.33.0). 첫 프레임부터 쓴다 —
         # 아주 어두운 맵에서 켜면 선을 못 찾아 전체를 목록으로 읽고 꺼진 즐겨찾기를 '있음'으로 보던 한계 대비.
@@ -425,7 +426,7 @@ class FavoritesReader:
 
     def _favorite_row_above(self, gray: np.ndarray, y: int) -> bool:
         """구분선 후보 y 바로 위 한 줄(줄 간격 안)에 등록 버프 아이콘이 있는지. 그 띠만 봐서 가볍다(전체 줄 맞춤의 약 1/40)."""
-        x0, x1 = self._icon_column
+        gray, (x0, x1) = self._list_only(gray)
         for template in self._templates.values():
             t = _gray(template)
             size = t.shape[0]
@@ -435,6 +436,20 @@ class FavoritesReader:
             if match_icon(band, t).score >= FAV_MATCH_THRESHOLD:
                 return True
         return False
+
+    def _list_only(self, gray: np.ndarray) -> tuple[np.ndarray, tuple[int, int]]:
+        """줄 맞춤에 쓸 (그림, 아이콘 열). 버프 영역이 파티창까지 덮으면 파티원의 버프 아이콘이 즐겨찾기 줄로 기억되고, 그 버프가
+        내 목록에 떠도 한동안 안 보였다(01-01 테스터: 연주 직후 전장의 서곡·행진곡이 늦게 뜸)."""
+        x0, x1 = self._icon_column
+        if self._column is None or self._column.x is None:
+            return gray, (x0, x1)
+        x, size = x0 + self._column.x, self._size
+        rows = self._column.party_rows(gray[:, x0:])
+        if rows:
+            gray = gray.copy()
+            for y in rows:
+                gray[max(0, y - 2):y + size + 2, x0:x1] = 0
+        return gray, (max(x0, x - 2), min(x1, x + size + 2))
 
     def _pitch(self) -> int:
         size = next((row.size for row in self.rows.values()), self._size)
@@ -460,7 +475,8 @@ class FavoritesReader:
         return home
 
     def _remap(self, gray: np.ndarray, *, reason: str, moved: bool = False) -> None:
-        found = map_rows(gray, self._templates, self._icon_column, self.separator, inner=self._size != 16)
+        gray, icon_column = self._list_only(gray)
+        found = map_rows(gray, self._templates, icon_column, self.separator, inner=self._size != 16)
         # 딴 줄로 옮겨 간 버프는 떠난 자리도 기억한다(_restore) — 제 줄이 가려진 사이 비슷한 다른 줄에 맞은 것일 수 있다.
         # 12-28(wireweb_2): 기준 버프(544)가 한 번 가려지자 앱이 모르는 꺼진 '야옹의 가호'(568, 0.81)로 옮겨 가 굳어, 다시 보여도
         # 기준 버프 '안 보임'이 이어졌다. 그 자리에 다른 버프가 왔거나 구분선이 옮겨진 것이면 진짜 이동이라 기억하지 않는다.

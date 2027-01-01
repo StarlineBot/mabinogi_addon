@@ -136,7 +136,8 @@ class BuffEngine:
         # 즐겨찾기 칸 읽기(기획서 3.1.1): 구분선 위 = 즐겨찾기(켜짐/꺼짐), 아래 = 기존 목록. 0.33.0부터 앱은 항상 켠다(전체 공개) —
         # 구분선이 없으면 전체를 목록으로 읽어 예전과 같다. favorites_separator: 지난 실행에서 저장한 구분선 y.
         self.favorites = FavoritesReader(templates, icon_column, favorites_separator,
-                                         sheet=self._slots and self._slots.sheet) if favorites else None
+                                         sheet=self._slots and self._slots.sheet,
+                                         column=self._slots) if favorites else None
         # 선 확인 전 거짓 종료 알림 방지(0.33.0): 마지막 시간 판독이 실패한 버프는 알림을 보류(소비 안 함).
         self._read_ok: dict[str, bool] = {}
 
@@ -204,7 +205,7 @@ class BuffEngine:
             return detect_buffs(region, self._templates, self._icon_column, self._threshold, held=held, inner=self.icon_size != ICON)
         x0, x1 = self._icon_column
         best: dict[str, Detection] = {}
-        hits, adopted = self._slots.read(region[:, x0:x1], now), self._slots.sheet.adopted
+        hits, adopted = self._slots.read(region[:, x0:x1], now, region[:, x0:]), self._slots.sheet.adopted
         changed = {bid for bid in adopted if bid in self._templates and self._templates[bid] is not adopted[bid]}
         if changed:  # 직접 등록한 그림을 칸에 맞춘 것 — 같은 그림을 보는 다른 판정(즐겨찾기·아이콘 그대로 있나)도 함께 바꾼다
             self._templates = {bid: adopted.get(bid, t) for bid, t in self._templates.items()}
@@ -228,7 +229,8 @@ class BuffEngine:
         self._time_x0, self._row_pad_top, self._row_height = round(time_x0 * k), round(pad * k), round(height * k)
         self._render_times = None if size == ICON else RenderReader(text_scales(size))
         if self.favorites is not None:
-            self.favorites = FavoritesReader(self._templates, self._icon_column, separator, size, sheet=self._slots and self._slots.sheet)
+            self.favorites = FavoritesReader(self._templates, self._icon_column, separator, size, sheet=self._slots and self._slots.sheet,
+                                             column=self._slots)
         self._present_prev, self._last_y, self._last_read_at = set(), {}, {}  # 예전 크기의 줄 자리
         self._unread_streak, self.time_unreadable = 0, False
 
