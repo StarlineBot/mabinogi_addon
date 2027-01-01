@@ -16,6 +16,7 @@ import numpy as np
 import logging
 from typing import Callable, NamedTuple
 
+from ..catalog import hand_cut
 from ..detect import match_icon, slot_grid
 from ..detect import bar_scale
 from ..detect.debuff_time import display_text, read_times
@@ -182,7 +183,9 @@ class DebuffEngine:
                 self._identity_variants[peer] = [_variant(reference_templates[peer], _MATCH_ICON_PX)]
         self._confirm_sec = _GRID_CONFIRM_SEC if grid else _DETECT_CONFIRM_SEC
         self._margin = margin
-        self._slots = slot_grid.DebuffRow(slot_grid.IconSheet(templates, others=reference_templates, per_color=True)) if grid else None
+        self._slots = slot_grid.DebuffRow(slot_grid.IconSheet(
+            templates, others=reference_templates, per_color=True,
+            hand_cut=hand_cut({**(reference_templates or {}), **templates}))) if grid else None
         # shown=True면 '안 걸림' → 오버레이 표시. 초기엔 전부 표시(보스 전 상태).
         self._shown = {bid: True for bid in templates}
         self._matched = {bid: False for bid in templates}  # 이력 임계용 직전 판정

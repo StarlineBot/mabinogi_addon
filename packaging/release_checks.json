@@ -154,7 +154,9 @@
     "tests/test_autofind_diagnostics.py",
     "tests/test_pellom_live_samples.py",
     "tests/test_lifecycle.py",
-    "tests/test_shared_live.py"
+    "tests/test_shared_live.py",
+    "tests/test_hand_cut_icons.py",
+    "tests/test_time_4k_render.py"
   ],
   "coverage": {
     "src/mabinogi_addon/character/affinity.py": {
@@ -891,7 +893,8 @@
         "tests/test_interface_scale.py",
         "tests/test_boss_row.py",
         "tests/test_debuff_auto.py",
-        "tests/test_slot_grid.py"
+        "tests/test_slot_grid.py",
+        "tests/test_hand_cut_icons.py"
       ],
       "reason": "붕괴의 파동 쿨다운 알림(12-16, 0.78.0부터 모두) — 새로 걸린 순간부터 셈·보정·미리 알림·소리 파일 없으면 조용히 · QA 반려(12-21): 켜질 때 이미 떠 있던 것은 새로 나타남 아님(공용 tracker/onset.py) · 디버프 '사라짐' 알림은 보스 탭 존재 신호가 보임일 때만(12-23) · 게임 인터페이스 크기가 100%가 아닐 때(12-28 테스터 4K 125%) — 디버프·보스 체력·전투 시간·투아림·도르카·단축바를 그 크기로 읽고, 크기를 바꾸면 예전 자리를 버리고 다시 찾음. 100% 결과는 그대로 · 칸 먼저 찾기(0.79.0, docs/detect-grid-spec.md)"
     },
@@ -1054,7 +1057,8 @@
         "tests/test_debuff_cooldown.py",
         "tests/test_buff_interface_scale.py",
         "tests/test_favorites_covered.py",
-        "tests/test_slot_grid.py"
+        "tests/test_slot_grid.py",
+        "tests/test_hand_cut_icons.py"
       ],
       "reason": "버프 '새로 나타남'(onset) — 쿨다운 알림 수호의 축복(디버프 엔진과 같은 3초·2초 기준, 판정 불가 프레임은 빈틈 아님, 12-19) · QA 반려(12-21): 켜질 때 이미 떠 있던 것은 새로 나타남 아님(공용 tracker/onset.py) · 칸 먼저 찾기(0.79.0, docs/detect-grid-spec.md)"
     },
@@ -1062,7 +1066,8 @@
       "tests": [
         "tests/test_buff_cooldown.py",
         "tests/test_catalog.py",
-        "tests/test_new_default_buffs.py"
+        "tests/test_new_default_buffs.py",
+        "tests/test_hand_cut_icons.py"
       ],
       "reason": "기본 버프 수호의 축복(guardian_blessing) — 0.78.0부터 모두(12-25) · 기본값(12-21): 붕괴·수호의 축복 쿨다운 소리 켬, 수호의 축복 지속시간 표시 켬(DEFAULT_DURATION_BUFFS) — 저장값은 그대로"
     },
@@ -1776,7 +1781,8 @@
         "tests/test_favorites_hold.py",
         "tests/test_favorites_misread.py",
         "tests/test_favorites_windowed.py",
-        "tests/test_slot_grid.py"
+        "tests/test_slot_grid.py",
+        "tests/test_hand_cut_icons.py"
       ],
       "reason": "가려진 즐겨찾기 줄 되살리기·비슷한 줄로 굳지 않기(0.78.2) · 버프 목록 인터페이스 크기 100% 아님(4K 125% 테스터, 12-28)"
     },
@@ -2009,7 +2015,9 @@
       "tests": [
         "tests/test_slot_grid.py",
         "tests/test_boss_row.py",
-        "tests/test_debuff_native_icons.py"
+        "tests/test_debuff_native_icons.py",
+        "tests/test_hand_cut_icons.py",
+        "tests/test_time_4k_render.py"
       ],
       "reason": "버프·디버프 칸을 먼저 찾고 등록 아이콘 전체와 비교(docs/detect-grid-spec.md) — 보스 화면 89장·상태창 140장 정답 그대로, 디버프 없는 화면 0, 줄 찾기는 못 찾을 때만 0.5초에 한 번, 걸림 0.15초"
     }

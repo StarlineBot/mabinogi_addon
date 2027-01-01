@@ -15,6 +15,7 @@ import logging
 import cv2
 import numpy as np
 
+from ..catalog import hand_cut
 from ..detect import detect_buffs, read_time, score_sets, set_names
 from ..detect.binarize import binarize
 from ..detect.buff_detector import Detection
@@ -129,6 +130,7 @@ class BuffEngine:
         self._scale_finder = ScaleFinder(templates, tuple(icon_column))
         self.icon_size = ICON
         self._grid, self._others = grid, reference_templates or {}
+        self._hand_cut = hand_cut({**self._others, **templates}) if grid else frozenset()
         self._slots = self._slot_reader()
         self._render_times: RenderReader | None = None
         # 즐겨찾기 칸 읽기(기획서 3.1.1): 구분선 위 = 즐겨찾기(켜짐/꺼짐), 아래 = 기존 목록. 0.33.0부터 앱은 항상 켠다(전체 공개) —
@@ -192,7 +194,8 @@ class BuffEngine:
     def _slot_reader(self) -> BuffColumn | None:
         if not self._grid:
             return None
-        return BuffColumn(IconSheet(self._templates, self.icon_size, resize_templates(self._others, self.icon_size)), self._anchor)
+        return BuffColumn(IconSheet(self._templates, self.icon_size, resize_templates(self._others, self.icon_size),
+                                    hand_cut=self._hand_cut), self._anchor)
 
     def _find_icons(self, region: np.ndarray, now: float) -> list[Detection]:
         """아이콘 열의 칸들 → 버프마다 가장 잘 맞는 줄 하나(같은 그림을 쓰는 다른 버프가 여러 줄 있을 수 있다)."""
@@ -201,7 +204,13 @@ class BuffEngine:
             return detect_buffs(region, self._templates, self._icon_column, self._threshold, held=held, inner=self.icon_size != ICON)
         x0, x1 = self._icon_column
         best: dict[str, Detection] = {}
-        for hit in self._slots.read(region[:, x0:x1], now):
+        hits, adopted = self._slots.read(region[:, x0:x1], now), self._slots.sheet.adopted
+        changed = {bid for bid in adopted if bid in self._templates and self._templates[bid] is not adopted[bid]}
+        if changed:  # 직접 등록한 그림을 칸에 맞춘 것 — 같은 그림을 보는 다른 판정(즐겨찾기·아이콘 그대로 있나)도 함께 바꾼다
+            self._templates = {bid: adopted.get(bid, t) for bid, t in self._templates.items()}
+            if self.favorites is not None:
+                self.favorites.adopt(self._templates, changed)
+        for hit in hits:
             for bid in hit.ids:
                 if bid not in best or hit.whole > best[bid].score + 0.005:  # 거의 같으면 윗줄
                     best[bid] = Detection(bid, hit.whole, hit.y)

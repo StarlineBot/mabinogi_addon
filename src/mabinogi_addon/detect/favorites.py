@@ -283,6 +283,13 @@ class FavoritesReader:
         """선은 있는데 위에 즐겨찾기 줄이 하나도 안 보임 → 영역을 다시 지정해야 함."""
         return self.separator is not None and self.row_count == 0
 
+    def adopt(self, templates: dict[str, np.ndarray], changed: set[str]) -> None:
+        """직접 등록한 아이콘이 칸에 맞춘 그림으로 바뀜(IconSheet.adopt) — 그 줄은 자리·크기가 달라져 이번 프레임에 다시 맞춘다."""
+        self._templates = templates
+        for bid in changed:
+            self.forget(bid)
+        self._recheck = (*self._recheck, self._frame + 1)
+
     def recheck(self) -> None:
         """게임이 다시 앞에 왔거나 기준 버프가 다시 보임 — 가려진 동안 줄이 옮겨 갔을 수 있으니 전체를 다시 맞춘다."""
         self._recheck = tuple(self._frame + 1 + n for n in self.RECHECK_FRAMES)
@@ -333,7 +340,9 @@ class FavoritesReader:
         if self._sheet is None or region.ndim != 3:
             return self._row_score(gray, bid, row) >= ON_THRESHOLD
         size = self._sheet.size
-        slots = [region[y:y + size, row.x:row.x + size] for y in range(max(0, row.y - 1), row.y + 2)]
+        dy, dx = self._sheet.offset(self._sheet.ids.index(bid)) if bid in self._sheet.ids else (0, 0)  # 작게 잘라 등록한 그림은 칸 안쪽
+        x = max(0, row.x - dx)
+        slots = [region[y:y + size, x:x + size] for y in range(max(0, row.y - dy - 1), row.y - dy + 2)]
         slots = [s for s in slots if s.shape[:2] == (size, size)]
         if not slots:
             return False

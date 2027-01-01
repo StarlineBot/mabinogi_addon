@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import shutil
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
 import cv2
@@ -273,6 +274,24 @@ def load_template(path: Path) -> np.ndarray | None:
     한글 경로도 읽히도록 유니코드 안전 로더 사용(Windows cv2.imread 한계 회피).
     """
     return imread(path, cv2.IMREAD_COLOR)
+
+
+@lru_cache(maxsize=1)
+def _bundled_pictures() -> dict[str, tuple[np.ndarray, ...]]:
+    out: dict[str, tuple[np.ndarray, ...]] = {}
+    for folder in (DEFAULT_ICON_DIR, DEFAULT_DEBUFF_ICON_DIR):
+        for path in folder.glob("*.png"):
+            picture = load_template(path)
+            if picture is not None:
+                for name in {_stem(path), path.stem}:
+                    out[name] = (*out.get(name, ()), picture)
+    return out
+
+
+def hand_cut(templates: dict[str, np.ndarray]) -> frozenset[str]:
+    """사용자가 직접 등록한(기본 그림과 다른) 아이콘 — 손으로 잘라 게임 칸과 몇 px 어긋나 있을 수 있다."""
+    bundled = _bundled_pictures()
+    return frozenset(bid for bid, t in templates.items() if not any(np.array_equal(t, b) for b in bundled.get(bid, ())))
 
 
 def build_templates(catalog: list[BuffDef]) -> dict[str, np.ndarray]:
