@@ -1,0 +1,10 @@
+# 줄 이동 12가지를 새 줄 찾기로
+import sys; sys.path.insert(0,'/tmp/claude-0/s/280668271024/scratchpad/det')
+from g2 import *
+def one(s):
+    p=next(pathlib.Path('tests/data').rglob(f'*{s}.png')); im=cv2.imread(str(p)); t=tuple(int(v) for v in locate_boss_bar(im,VA)[:4]); x,y,w,h=debuff_from_boss(t); g=im[y-20:y+h,x:x+w]; tr=names(g,*grid2(g))[0]; o=[]
+    for by in (1182,1215,1248):
+        ox,oy,ow,oh=debuff_from_boss((1018,by,521,37)); d=im[max(0,oy-110):oy+oh+75,ox:ox+ow]; a=time.perf_counter(); q=grid2(d); ms=(time.perf_counter()-a)*1e3; got=names(d,*q)[0]; o.append((len(got&tr),len(got-tr),round(ms)))
+    return s,len(tr),o
+if __name__=='__main__':
+    for s in ['2026-10-09 201512','2026-11-06 233838','2026-11-06 233618','2026-11-06 233616']: print(one(s))

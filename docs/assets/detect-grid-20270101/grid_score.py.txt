@@ -1,0 +1,19 @@
+import json,numpy as np,collections,itertools
+O=json.load(open('/tmp/claude-0/s/280668271024/scratchpad/det/n.json')); R=json.load(open('/tmp/claude-0/s/280668271024/scratchpad/det/r.json')); ids=list(R[0]['base'])
+V=('base','blur','fx30','fx50')
+for o in O:
+    for v in V: o[v]=np.array(o[v])
+def ev(OO,a,b,v):
+    n=miss=ext=0; e=[];ms=[]
+    for o in OO:
+        I,F=o[v]; C=(I+F)/2; i=C.argmax(1); k=np.arange(len(i)); ok=(I[k,i]>=a)&(F[k,i]>=b)
+        got={ids[j] for j in i[ok]}; r=set(o['real']); n+=len(r); miss+=len(r-got); ext+=len(got-r); e+=[(o['p'][-26:],x) for x in got-r]; ms+=[x for x in r-got]
+    return n,miss,ext,e,collections.Counter(ms).most_common(4)
+tot=lambda OO,a:[sum(z) for z in zip(*[ev(OO,*a,v)[1:3] for v in V])]
+G=list(itertools.product((.3,.4,.5,.55,.6,.65,.7),(.5,.55,.6,.65,.7,.75)))
+a,b=O[::2],O[1::2]
+for tr,te,n in ((a,b,'홀→짝'),(b,a,'짝→홀')):
+    m=min(G,key=lambda g:sum(tot(tr,g))); print(n,'고른 값',m,'안 본 화면 놓침·헛것',tot(te,m))
+m=min(G,key=lambda g:sum(tot(O,g))); print('전체',m,tot(O,m))
+for v in V: print('  ',v,ev(O,*m,v))
+print('여유:',[(g,tot(O,g)) for g in G if sum(tot(O,g))<=sum(tot(O,m))+6])
