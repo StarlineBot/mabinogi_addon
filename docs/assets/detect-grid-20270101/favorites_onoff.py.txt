@@ -1,0 +1,37 @@
+# 즐겨찾기: 구분선 위 줄마다 새 방식(칸 전체/안쪽 비교) 점수와 아이콘 자체의 색·밝기, 이름 글자 밝기
+import sys,pathlib,collections,json,cv2,numpy as np
+from concurrent.futures import ProcessPoolExecutor
+cv2.setNumThreads(1)
+from mabinogi_addon import image_io
+from mabinogi_addon.catalog import available_catalog,build_templates
+from mabinogi_addon.detect.status_panel import anchor_template,locate_status_region
+from mabinogi_addon.detect import favorites as fav, detect_buffs
+T=build_templates(available_catalog()); bid=list(T); B=np.stack([T[k][:,:,:3] for k in bid]).astype(np.float32); IN=slice(3,13)
+def unit(a): a=a.reshape(len(a),-1).astype(np.float32); a=a-a.mean(1,keepdims=True); return a/(np.linalg.norm(a,axis=1,keepdims=True)+1e-3)
+BF,BI=unit(B),unit(B[:,IN,IN]); amp=lambda a:float(a.astype(np.float32).std())
+def sat(a): a=a.astype(np.float32); return float((a.max(-1)-a.min(-1)).mean())
+def one(p):
+    im=image_io.imread(p,cv2.IMREAD_COLOR)
+    if im is None or im.shape[1]<1200: return []
+    b=locate_status_region(im,anchor_template())
+    if b is None: return []
+    x,y,w,h=fav.widen_to_favorites(im,b)[:4]; g=im[y:y+h,x:x+w]; rd=fav.FavoritesReader(T,(0,50)); ys=[d.y for d in detect_buffs(g,T,(0,50))]
+    for _ in range(12): rd.update(g,ys)
+    if rd.separator is None: return []
+    out=[]
+    for k,r in rd.rows.items():
+        c=g[r.y:r.y+16,r.x:r.x+16]
+        if c.shape[:2]!=(16,16): continue
+        F=(unit(c[None])@BF.T)[0]; I=(unit(c[None,IN,IN])@BI.T)[0]; C=(F+I)/2; j=int(C.argmax()); tx=g[r.y:r.y+16,r.x+18:r.x+118]; i=bid.index(k)
+        out.append(dict(p=p[-28:],k=k,on=fav.row_is_on(g,r.x,r.y,16),pick=bid[j],F=round(float(F[j]),2),I=round(float(I[j]),2),
+          same=bool(C[i]>=C[j]-.001),contrast=round(amp(c[IN,IN])/max(1,amp(T[k][IN,IN,:3])),2),sat=round(sat(c[IN,IN])/max(1,sat(T[k][IN,IN,:3])),2),text=int(np.sort(tx.max(2).ravel())[-6]) if tx.size else 0))
+        if p.endswith('014744.png'): cv2.imwrite(f'{S}/favshot.png',cv2.resize(g[:max(40,rd.separator+70)],None,fx=3,fy=3,interpolation=0))
+    return out
+S='/tmp/claude-0/s/280668271024/scratchpad/det'
+if __name__=='__main__':
+    ps=[str(p) for p in pathlib.Path('tests/data').rglob('*.png')]
+    with ProcessPoolExecutor(4) as ex: O=[z for q in ex.map(one,ps,chunksize=4) for z in q]
+    print('화면',len({z['p'] for z in O}),'줄',len(O))
+    for on in (True,False):
+        q=[z for z in O if z['on']==on]; f=lambda k:[round(float(v),2) for v in np.percentile([z[k] for z in q],[0,5,50,95,100])]
+        print('켜짐' if on else '꺼짐',len(q),'전체',f('F'),'안쪽',f('I'),'대비',f('contrast'),'채도',f('sat'),'글자밝기',f('text'),'다른 이름',collections.Counter((z['k'],z['pick']) for z in q if not z['same']).most_common(5),'새 방식이 있다고',sum(z['F']>=.6 and z['I']>=.55 for z in q))

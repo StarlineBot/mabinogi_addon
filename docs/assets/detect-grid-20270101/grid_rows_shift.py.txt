@@ -1,0 +1,14 @@
+# 어느 줄에서 처음 찾았든(1182·1215·1248) 위아래로 넓게 보고 읽나
+import sys; sys.path.insert(0,'/tmp/claude-0/s/280668271024/scratchpad/det')
+from n import *
+def read(g):
+    sc,y,p=grid(g); xs,(I,F)=judge(g,y,p); i=((I+F)/2).argmax(1); k=np.arange(len(i)); ok=(I[k,i]>=.55)&(F[k,i]>=.6); return y,{ids[j] for j in i[ok]}
+def one(s):
+    p=next(pathlib.Path('tests/data').rglob(f'*{s}.png')); im=cv2.imread(str(p)); t=tuple(int(v) for v in locate_boss_bar(im,VA)[:4]); x,y,w,h=debuff_from_boss(t); _,tr=read(im[y-20:y+h,x:x+w]); o=[]
+    for by in (1182,1215,1248):
+        ox,oy,ow,oh=debuff_from_boss((1018,by,521,37)); old=sum(v>=.68 for v in E.best_scores(im[oy:oy+oh,ox:ox+ow]).values())
+        _,got=read(im[max(0,oy-110):oy+oh+75,ox:ox+ow]); o.append(f'처음 {by}: 지금 {old} 새 {len(got&tr)} 헛것 {len(got-tr)}')
+    return s,t[1],len(tr),o
+if __name__=='__main__':
+    with ProcessPoolExecutor(2) as ex:
+        for r in ex.map(one,['2026-10-09 201512','2026-11-06 233838','2026-11-06 233618','2026-11-06 233616']): print(r)
