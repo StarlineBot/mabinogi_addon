@@ -154,6 +154,11 @@ def _running_qthreads() -> list[str]:
         from PySide6.QtCore import QThread
     except Exception:  # noqa: BLE001 — Qt 없으면 검사 불가(그냥 통과)
         return []
+    from PySide6.QtWidgets import QApplication
+    app = QApplication.instance()
+    # 떠 있는 창은 정리하는 동안 붙들어 둔다 — 파이썬이 창의 부품을 아무 순서로나 지우면 이미 지워진 레이아웃을 불러 프로세스가 꺼진다
+    # (01-01 test_feature_release_policy). 창은 _isolated_runtime이 Qt 순서(deleteLater)로 지운다.
+    windows = app.topLevelWidgets() if isinstance(app, QApplication) else []
     gc.collect()
     names: list[str] = []
     for obj in [*_EARLY_QTHREADS, *gc.get_objects()]:
@@ -163,6 +168,7 @@ def _running_qthreads() -> list[str]:
                     names.append(type(obj).__name__)
             except Exception:  # noqa: BLE001 — 이미 파괴된 래퍼 등은 건너뜀
                 pass
+    del windows
     return names
 
 
