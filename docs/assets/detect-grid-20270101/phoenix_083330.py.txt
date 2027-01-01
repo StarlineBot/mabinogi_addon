@@ -1,0 +1,13 @@
+"""사용자 01-02 '스샷으로 피닉스가 걸려있다고 나와'(0.79.0, 100%) — 자동 영역 그대로 BuffEngine을 돌린다. 기대: 피닉스 0/80.
+실행: OPENBLAS_NUM_THREADS=1 uv run --frozen python docs/assets/detect-grid-20270101/phoenix_083330.py.txt <src가 있는 폴더 .>"""
+import sys; root=sys.argv[1] if len(sys.argv)>1 else '.'; sys.path[:0]=[root+'/src']
+import mabinogi_addon,cv2,numpy as np; cv2.setNumThreads(1)
+from pathlib import Path
+from mabinogi_addon import catalog; from mabinogi_addon.tracker import BuffEngine
+I=lambda p:cv2.imdecode(np.fromfile(p,np.uint8),1)
+T=catalog.build_templates(catalog.load_catalog(icon_dirs=(catalog.DEFAULT_ICON_DIR,))); T['flame_of_resurrection']=I('devdata/buff/icon/flame_of_resurrection.png')
+im=I('tests/data/스크린샷 2027-01-02 083330.png'); x,y,w,h=12,161,304,1279  # 앱이 자동으로 잡은 영역
+e=BuffEngine(T,list(T),anchor_id='premium_battle',favorites=True); c={}
+for i in range(80):
+    for q in e.tick(im[y:y+h,x:x+w],i*.05).entries: c[q.buff_id]=c.get(q.buff_id,0)+1
+print('피닉스',c.get('flame_of_resurrection',0),'/80 · 읽음',sorted(c))

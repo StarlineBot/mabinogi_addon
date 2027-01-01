@@ -1,0 +1,22 @@
+"""상태 목록 밖(위·아래 게임 배경)을 버프로 읽나 — 정답 화면마다 영역을 세로로 늘려(y=161~화면 아래 200px 위) BuffEngine 그대로 돌린다.
+실행: OPENBLAS_NUM_THREADS=1 uv run --frozen python docs/assets/detect-grid-20270101/below_list_ghost.py.txt <src가 있는 폴더 .> <시작> <간격>"""
+import sys,inspect; root=sys.argv[1]; sys.path[:0]=[root+'/src','tests']
+import mabinogi_addon; import cv2; cv2.setNumThreads(1)
+import json; from pathlib import Path
+import numpy as np
+from mabinogi_addon import catalog; from mabinogi_addon.tracker import BuffEngine
+TR=json.loads(Path('tests/data/slot_truth.json').read_text(encoding='utf-8'))['buff']
+B=catalog.build_templates(catalog.load_catalog(icon_dirs=(catalog.DEFAULT_ICON_DIR,)))
+mine={p.stem:cv2.imdecode(np.fromfile(p,np.uint8),1) for p in Path('devdata/buff/icon').glob('*.png')}; mine={k:v for k,v in mine.items() if k not in B and k!='penet'}
+T={**B,**mine}; bad={}; used=0
+names=[n for n in TR if '125' not in n]+['스크린샷 2027-01-02 083330.png']
+for n in names[int(sys.argv[2])::int(sys.argv[3])]:
+    im=cv2.imdecode(np.fromfile(f'tests/data/{n}',np.uint8),1)
+    x,_,w,_=TR[n]['region'] if n in TR else (2,418,302,338); real=set(TR[n]['rows']) if n in TR else {'vivace','sharp','manashield','speed','premium_battle','mana_pierce'}
+    if x>400 or im.shape[0]<700: continue
+    used+=1; r=im[161:im.shape[0]-200,x:x+w]; e=BuffEngine(T,list(T),anchor_id='premium_battle',favorites=True); c={}
+    for i in range(60):
+        for q in e.tick(r,i*.05).entries: c[q.buff_id]=c.get(q.buff_id,0)+1
+    for b in set(c)-real: bad.setdefault(('등록 ' if b in mine else '기본 ')+b,[]).append((n[:34],c[b]))
+print(root[-5:],'화면',used,'잘못 켜짐:',{b:len(v) for b,v in bad.items()} or '없음')
+for b,v in bad.items(): print('   ',b,v[:6])

@@ -1,0 +1,24 @@
+"""사냥 중처럼 목록 아래 배경이 바뀔 때 등록·기본 버프가 잘못 켜지나. 사용자 화면(083330) 목록 아래에 다른 화면들의 게임 배경을 갈아 끼운다(배경마다 0.5초).
+실행: OPENBLAS_NUM_THREADS=1 uv run --frozen python docs/assets/detect-grid-20270101/moving_background_ghost.py.txt <src가 있는 폴더 .> <시작> <간격>"""
+import sys; root=sys.argv[1]; sys.path[:0]=[root+'/src']
+import mabinogi_addon,cv2,numpy as np; cv2.setNumThreads(1)
+from pathlib import Path
+from mabinogi_addon import catalog; from mabinogi_addon.tracker import BuffEngine
+I=lambda p:cv2.imdecode(np.fromfile(p,np.uint8),1)
+B=catalog.build_templates(catalog.load_catalog(icon_dirs=(catalog.DEFAULT_ICON_DIR,))); mine={p.stem:I(p) for p in Path('devdata/buff/icon').glob('*.png')}; mine={k:v for k,v in mine.items() if k not in B and k!='penet'}; T={**B,**mine}
+im=I('tests/data/스크린샷 2027-01-02 083330.png'); base=im[161:1361,2:304].copy(); cut=760-161; real={'vivace','sharp','manashield','speed','premium_battle','mana_pierce'}
+e=BuffEngine(T,list(T),anchor_id='premium_battle',favorites=True); t=0
+for i in range(20): e.tick(base,t); t+=.05
+n=0; bad={}
+for p in sorted(Path('tests/data').glob('*.png'))[int(sys.argv[2])::int(sys.argv[3])]:
+    s=I(p)
+    if s is None or s.shape[0]<1000 or s.shape[1]<1900: continue
+    H,W=s.shape[:2]
+    for x in np.linspace(W*.3,W*.6,4).astype(int):   # 화면 가운데 게임 장면
+        h=min(1200-cut,int(H*.72)-int(H*.15)); r=base.copy(); r[cut:cut+h]=s[int(H*.15):int(H*.15)+h,x:x+302]; n+=1; c={}
+        for i in range(10):
+            for q in e.tick(r,t).entries: c[q.buff_id]=c.get(q.buff_id,0)+1
+            t+=.05
+        for b in set(c)-real:
+            if c[b]>=4: bad.setdefault(('등록 ' if b in mine else '기본 ')+b,[]).append(f'{p.name[:26]}@{x}')
+print(root[-5:],'배경',n,'잘못 켜진 배경 수',{b:len(v) for b,v in bad.items()} or '없음'); print('   ',{b:v[:3] for b,v in bad.items()})
