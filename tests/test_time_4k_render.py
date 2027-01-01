@@ -31,7 +31,7 @@ EXPECTED = {
     ("tests/data/mabinogi_2026_10_30_214051.png", _BOX): {"han_adrenaline": 179, "overture_of_the_battlefield": 80,
                                                          "melee_attack": 85, "sharp": 289},
     ("tests/data/mabinogi_2026_10_30_214648.png", (3546, 300, 294, 1860)): {"overture_of_the_battlefield": 69,
-                                                                           "sharp": 253, "star": 0,  # 빨간 0초
+                                                                           "sharp": 253,
                                                                            "han_adrenaline": 178},  # 0.31.1 숫자 8(세트에 안 쓴 장)
     # 0.31.1: 숫자 8·'시간'을 이 장에서 떴다(예리 3분 28초, 공격력 증가 1시간 58분 21초)
     ("tests/data/mabinogi_2026_10_31_0055251.png", (3546, 276, 294, 1884)): {
@@ -67,6 +67,13 @@ def test_4k_times_read_as_shown_and_never_zero(shot):
     timed = {bid: e.remaining for bid, e in entries.items() if e.remaining is not None}
     assert set(timed) <= set(EXPECTED[shot]) | {"penet"}  # penet = 물리 공격력 증가와 같은 줄
     assert not any(e.alerting for e in entries.values() if e.remaining is not None and e.remaining > 60)
+
+
+def test_red_zero_is_read_and_moon_card_is_not_star():
+    """214648의 빨간 '0초' 줄은 등록하지 않은 '달'(파란 카드) — 0.78까지는 흑백으로만 봐서 '별'로 읽었다."""
+    region = _region(next(shot for shot in EXPECTED if "214648" in shot[0]))
+    assert "star" not in _ticks(_engine(), region)
+    assert tr.read_time(region[572:600, 150:], set_name="uhd") == 0
 
 
 def test_unit_without_number_is_unreadable_not_zero():

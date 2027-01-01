@@ -8,7 +8,7 @@ from mabinogi_addon.tracker.debuff_engine import DebuffEngine, _variant
 
 class LegacyScaledEngine(DebuffEngine):
     def __init__(self, templates, order, **kwargs):
-        super().__init__(templates, order, **kwargs)
+        super().__init__(templates, order, grid=False, **kwargs)
         self._variants = {key: [_variant(template, 10)] for key, template in templates.items()}
 
     @staticmethod

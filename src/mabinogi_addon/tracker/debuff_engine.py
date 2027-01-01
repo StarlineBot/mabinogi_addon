@@ -16,7 +16,8 @@ import numpy as np
 import logging
 from typing import Callable, NamedTuple
 
-from ..detect import match_icon
+from ..catalog import hand_cut
+from ..detect import match_icon, slot_grid
 from ..detect import bar_scale
 from ..detect.debuff_time import display_text, read_times
 from .engine import OverlayEntry, TickResult
@@ -94,6 +95,11 @@ _GONE_NO_BAR_SEC = 1.0  # 보스 영역이 없을 때: 띠가 이만큼 넘게 �
 # (방해 카드·모모 등 저정보 아이콘이 이펙트에 순간 매칭되던 문제). 실제 디버프는 계속
 # 잡히므로 ~이 시간 뒤 정상 표시된다(해제는 즉시 — 떨어짐/사라짐 경고 지연 없음).
 _DETECT_CONFIRM_SEC = 0.3
+# 칸을 먼저 찾는 방식(detect/slot_grid, 0.79.0)은 헛것이 거의 없어 절반만 기다린다. 읽는 주기 50ms — 세 번 연속.
+_GRID_CONFIRM_SEC = 0.15
+# 등록 자리 위아래로 더 찍는 여유(100% px) — 보스바 두 줄. 보스바 줄을 모를 때(보스 영역 없음)도 디버프 줄을 놓치지 않게
+GRID_MARGIN = 72
+_UNSEEN_SEARCH_SEC = 2.0  # 보스바를 한 번도 못 봤을 때(마을, 또는 보스 영역이 잘못 잡힘) 줄 찾기 간격 — 보통은 0.5초
 
 # 표시 방식(docs/debuff-applied-overlay-spec.md 5절). missing = 안 걸린 것(기본), all = 한눈에 보기(0.50.0 모든 사용자 베타):
 # 추적 디버프를 목록 순서 고정 자리에 — 걸린 것 = 원래 색 + 남은 시간, 안 걸린 것 = 흐린 회색.
@@ -145,7 +151,11 @@ class DebuffEngine:
         bar_gating: bool | None = None,
         gate_mode: str = GATE_OFF,
         reference_templates: dict[str, np.ndarray] | None = None,
+        grid: bool = True,
+        margin: int = 0,
     ) -> None:
+        """grid: 칸을 먼저 찾는 방식(docs/detect-grid-spec.md). False = 0.78까지의 방식(숨은 설정, 한 버전만 남김).
+        margin: 받는 그림의 위아래 여유(100% px) — 띠 판정은 그 안쪽만 본다. reference_templates: 추적하지 않는 아이콘(칸의 1등을 가릴 때만)."""
         self._templates = templates
         self._order = list(order)
         self._detect_thr = detect_threshold
@@ -171,6 +181,11 @@ class DebuffEngine:
             peer = _IDENTITY_PEERS.get(bid)
             if peer not in self._identity_variants and peer in (reference_templates or {}):
                 self._identity_variants[peer] = [_variant(reference_templates[peer], _MATCH_ICON_PX)]
+        self._confirm_sec = _GRID_CONFIRM_SEC if grid else _DETECT_CONFIRM_SEC
+        self._margin = margin
+        self._slots = slot_grid.DebuffRow(slot_grid.IconSheet(
+            templates, others=reference_templates, per_color=True,
+            hand_cut=hand_cut({**(reference_templates or {}), **templates}))) if grid else None
         # shown=True면 '안 걸림' → 오버레이 표시. 초기엔 전부 표시(보스 전 상태).
         self._shown = {bid: True for bid in templates}
         self._matched = {bid: False for bid in templates}  # 이력 임계용 직전 판정
@@ -500,6 +515,22 @@ class DebuffEngine:
         self._matched[bid] = matched
         return matched
 
+    def _read_slots(self, region: np.ndarray, signal: PresenceSignal, now: float) -> dict[str, bool]:
+        """칸을 읽어 디버프마다 지금 보이나. 새로 걸림은 이력 없이 매번 새로 판정하고, 걸려 있던 것만 자기 칸에서 붙잡는다. 봤던 보스바가 없어졌으면 줄을 새로 찾지 않는다."""
+        absent = signal.present is False
+        hold = {bid for bid, matched in self._matched.items() if matched and not self._shown[bid]}  # 직전까지 걸림
+        hits = self._slots.read(region, now, hold=hold, search=not (absent and self._bar_seen), margin=self._margin,
+                                every=_UNSEEN_SEARCH_SEC if absent else slot_grid.SEARCH_EVERY)
+        best: dict[str, slot_grid.Hit] = {}
+        for hit in hits:
+            for bid in hit.ids:
+                if bid not in best or hit.whole > best[bid].whole:
+                    best[bid] = hit
+        for bid, hit in best.items():
+            self._pos[bid] = hit.x, hit.y, slot_grid.ICON, slot_grid.ICON
+        self._matched = {bid: bid in best for bid in self._templates}
+        return dict(self._matched)
+
     def _confirm_detect(self, bid: str, raw: bool, now: float) -> bool:
         """검출 디바운스: raw(이력 임계 통과)가 _DETECT_CONFIRM_SEC 연속일 때만 True.
 
@@ -509,22 +540,21 @@ class DebuffEngine:
         if raw:
             if self._detect_since.get(bid) is None:
                 self._detect_since[bid] = now
-            return now - self._detect_since[bid] >= _DETECT_CONFIRM_SEC
+            return now - self._detect_since[bid] >= self._confirm_sec
         self._detect_since[bid] = None
         return False
 
     @staticmethod
     def _band_rows(ok: np.ndarray, need: int) -> int:
-        """각 행의 최장 True 가로 연속이 need 이상인 행 수. (numpy 벡터화 — 폭만큼만 루프,
-        각 단계는 행 전체 벡터 연산. 픽셀 단위 Python 이중루프를 대체해 성능 목표를 지킨다.)"""
-        if ok.size == 0:
+        """각 행의 최장 True 가로 연속이 need 이상인 행 수. (numpy 벡터화 —
+        누적 합 한 번 — need칸 안의 True 수가 need면 그만큼 이어진 것.)"""
+        if need <= 0:
+            return ok.shape[0]
+        if ok.shape[1] < need:
             return 0
-        cur = np.zeros(ok.shape[0], dtype=np.int32)
-        longest = np.zeros(ok.shape[0], dtype=np.int32)
-        for col in ok.T:  # 열(폭) 단위 — 각 연산은 행 전체에 벡터 적용
-            cur = np.where(col, cur + 1, 0)
-            longest = np.maximum(longest, cur)
-        return int((longest >= need).sum())
+        total = np.zeros((ok.shape[0], ok.shape[1] + 1), np.int32)
+        np.cumsum(ok, axis=1, out=total[:, 1:])
+        return int((total[:, need:] - total[:, :-need] == need).any(axis=1).sum())
 
     @staticmethod
     def _bar_present(region: np.ndarray) -> bool:
@@ -637,6 +667,9 @@ class DebuffEngine:
             self._fell_since.clear()
             self._warn_until.clear()
             self._applied_prev = {bid: False for bid in self._templates}
+        wide, margin = region, self._margin  # 디버프 칸은 여유까지, 띠 판정은 등록 자리만
+        if margin and region.shape[0] > 2 * margin:
+            region = region[margin:region.shape[0] - margin]
         # 사라짐 경고용 바 인식(디버프 영역 내 '평평한 띠')은 방식과 무관하게 계속 쓴다.
         bar = self._bar_present(region)
         self._bar_last = bar
@@ -644,13 +677,17 @@ class DebuffEngine:
         if bar:
             self._bar_ever_seen = True  # 사라짐 경고 안내용(방식 무관, 한 번 보면 유지)
         small = self._scale(region)
-        gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY) if small.size else None
+        gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY) if small.size and self._slots is None else None
         # 자동 판단의 충돌 확인도 같은 검색 결과를 재사용한다.
-        raw_matches = ({bid: self._detect(small, bid, gray) for bid in self._templates}
-                       if self._gate_mode == GATE_AUTO else None)
+        if self._slots is not None:
+            raw_matches = self._read_slots(wide, signal, now)
+        else:
+            raw_matches = ({bid: self._detect(small, bid, gray) for bid in self._templates}
+                           if self._gate_mode == GATE_AUTO else None)
         boss_absent = self._gate_absent(region, bar, signal, now,
                                         any(raw_matches.values()) if raw_matches is not None else False)
-        onset_dt = self._onset_dt(now)
+        sure = self._slots is None or self._slots.sure  # 줄 찾기를 쉬는 중이면 '없음'을 본 게 아니다 — 그 시간은 다음 확실한 때에 센다
+        onset_dt = self._onset_dt(now) if sure else 0.0
         row_visible = not boss_absent and self.row_visible is not False
         if self._onset_row_was_visible and not row_visible:
             # 보이다가 안 보이게 바뀐 순간 한 번만: 신호 지연만큼은 UI가 사라지는 중이었던 것으로 보고 뺀다.
@@ -683,7 +720,7 @@ class DebuffEngine:
             detected = self._confirm_detect(bid, raw, now)
             if detected:
                 self._note_presence(bid, now)
-            elif row_visible and not raw:  # 확정 대기(디바운스) 중인 매칭은 '없음'이 아님 — 켜질 때 떠 있던 것을 새로 걸림으로 세지 않게
+            elif row_visible and sure and not raw:  # 확정 대기(디바운스) 중인 매칭은 '없음'이 아님 — 켜질 때 떠 있던 것을 새로 걸림으로 세지 않게
                 _onset.absent(self._missing_visible, bid, onset_dt)
             # 재매칭 대기는 연속 미감지가 아니다. 이미 숨긴 항목의 재표시 대기를 취소한다.
             if detected or (raw and not self._shown[bid]):
@@ -729,7 +766,7 @@ class DebuffEngine:
         self._warn_until = {b: t for b, t in self._warn_until.items() if now < t}
 
         if self._mode == MODE_ALL:
-            return TickResult(entries=self._all_entries(region, now), alerts=alerts, frame_valid=True)
+            return TickResult(entries=self._all_entries(wide, now), alerts=alerts, frame_valid=True)
         entries = []
         for bid in self._order:
             gone = bid in self._warn_until  # 사라짐 경고 노출 중

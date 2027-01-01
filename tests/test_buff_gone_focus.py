@@ -189,7 +189,7 @@ def test_engine_logs_absent_reason_only_for_warned(monkeypatch, caplog):
     eng = BuffEngine(templates, ["pierce", "other"], show_duration={"pierce": False, "other": False})
     eng.log_gone_ids = {"pierce"}
     seen = [Detection("pierce", 0.95, 40), Detection("other", 0.95, 70)]
-    monkeypatch.setattr(engine_mod, "detect_buffs", lambda *a, **k: list(seen))
+    monkeypatch.setattr(eng, "_find_icons", lambda *a, **k: list(seen))
     region = np.zeros((120, 220, 3), np.uint8)
     for i in range(5):
         eng.tick(region, i * 0.2)

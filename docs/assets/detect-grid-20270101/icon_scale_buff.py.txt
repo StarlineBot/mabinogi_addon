@@ -1,0 +1,22 @@
+import sys; sys.path[:0]=['tests','src']
+import cv2
+from test_hand_cut_icons import *
+L=load("2026-12-28_버프목록_4K_인터페이스125.png")
+def run(region,icon,n=40):
+    T={**bundled("buff"),"sharp":icon}; e=BuffEngine(T,list(T),anchor_id="premium_battle",favorites=True,appear_frames=1)
+    for i in range(n): r=e.tick(region,i*.05)
+    return 'sharp' in {x.buff_id for x in r.entries}, e.icon_size
+name=[n for n in TRUTH["buff"] if "2560" in n and "sharp" in TRUTH["buff"][n]["rows"]]
+def reg(n,w=None):
+    x,y,ww,h=TRUTH["buff"][n]["region"]; return load(n)[y:y+h,x:x+ww]
+hit=next(h for h in reader("buff",bundled("buff")).read(area("buff",name[0]),0.) if "sharp" in h.ids)
+src=area("buff",name[0])
+# 125% 화면의 sharp 자리
+t=cv2.resize(bundled("buff")["sharp"],(20,20),interpolation=cv2.INTER_LINEAR)
+_,s,_,(bx,by)=cv2.minMaxLoc(cv2.matchTemplate(L[:,:70],t,cv2.TM_CCOEFF_NORMED)); print('125% 자리',bx,by,round(s,3))
+print('100%에서 등록:')
+for how in CUTS:
+    c=cut(src,hit,how); print(' ',how,c.shape[:2],'→ 100%',sum(run(reg(n),c,8)[0] for n in name[:6]),'/',len(name[:6]),' 125%',run(L,c))
+print('125%에서 다시 잘라 등록:')
+for how,(l,tp,r,b) in CUTS.items():
+    c=L[by-tp:by+20+b,bx-l:bx+20+r].copy(); print(' ',how.split('(')[0] if how[0]!='1' else how,c.shape[:2],'→ 125%',run(L,c),' 100%',sum(run(reg(n),c,8)[0] for n in name[:6]),'/',len(name[:6]))

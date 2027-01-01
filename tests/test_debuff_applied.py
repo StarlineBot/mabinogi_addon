@@ -95,7 +95,7 @@ def _engine(order, warn=()):
 
 
 ORDER = ["물리 방어력 보호 감소", "방해 카드", "받는 대미지 증가", "모모", "와이어웹", "프라가라흐(물리)", "케라"]  # 사용자 순서
-APPLIED = ["물리 방어력 보호 감소", "받는 대미지 증가", "모모", "프라가라흐(물리)", "케라"]  # 001801 화면에 걸린 것
+APPLIED = ["물리 방어력 보호 감소", "받는 대미지 증가", "모모", "와이어웹", "프라가라흐(물리)", "케라"]  # 001801 화면에 걸린 것(와이어웹은 4초 남아 깜빡이며 흐림 — 0.78까지는 놓침)
 
 
 def test_missing_mode_equals_dim_items_of_glance_mode():
@@ -109,7 +109,7 @@ def test_missing_mode_equals_dim_items_of_glance_mode():
             res = eng.tick(region, t)
         result[mode] = res.entries
     missing = [e.buff_id for e in result["missing"]]
-    assert missing == ["방해 카드", "와이어웹"]
+    assert missing == ["방해 카드"]
     assert [e.buff_id for e in result["all"]] == ORDER
     assert [e.buff_id for e in result["all"] if e.dim] == missing
     assert [e.buff_id for e in result["all"] if not e.dim] == APPLIED
@@ -123,7 +123,7 @@ def test_glance_mode_shows_game_time_under_icons():
         res = eng.tick(region, t)
     assert [(e.buff_id, e.time_text, e.time_warn) for e in res.entries if not e.dim] == [  # 화면: 3M · 4M · 4M · (없음) · 9M
         ("물리 방어력 보호 감소", "3m", False), ("받는 대미지 증가", "4m", False), ("모모", "4m", False),
-        ("프라가라흐(물리)", None, False), ("케라", "9m", False)]  # 프라가라흐는 시간 없음 → 아이콘만
+        ("와이어웹", None, False), ("프라가라흐(물리)", None, False), ("케라", "9m", False)]  # 프라가라흐는 시간 없음 → 아이콘만
 
 
 def test_old_applied_mode_value_runs_as_glance():
@@ -323,9 +323,9 @@ def test_all_mode_is_union_in_fixed_list_order():
         res = eng.tick(region, t)
     assert [e.buff_id for e in res.entries] == ORDER  # 한눈에 보기 = 안 걸린 것 ∪ 걸린 것, 목록 순서 그대로
     dim = {e.buff_id for e in res.entries if e.dim}
-    assert dim == {"방해 카드", "와이어웹"} and not any(e.gone for e in res.entries)  # 안 걸린 것 = 흐린 회색
+    assert dim == {"방해 카드"} and not any(e.gone for e in res.entries)  # 안 걸린 것 = 흐린 회색
     times = {e.buff_id: e.time_text for e in res.entries if not e.dim}
-    assert times == {"물리 방어력 보호 감소": "3m", "받는 대미지 증가": "4m", "모모": "4m", "프라가라흐(물리)": None, "케라": "9m"}
+    assert times == {"물리 방어력 보호 감소": "3m", "받는 대미지 증가": "4m", "모모": "4m", "와이어웹": None, "프라가라흐(물리)": None, "케라": "9m"}
 
 
 def test_all_mode_positions_do_not_move_on_falloff_and_warning_then_gray():

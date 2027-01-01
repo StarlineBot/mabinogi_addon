@@ -75,7 +75,7 @@ def test_conflicts_unknown_signal_and_boss_reentry(inputs):
 
 
 def test_single_scan_per_icon_and_no_state_accumulation(inputs, monkeypatch):
-    e = engine(inputs)
+    e = DebuffEngine({"a": inputs[0]}, ["a"], gate_mode="auto", grid=False)  # 0.78까지의 찾기(숨은 설정)
     detect = e._detect
     calls = []
     def record(*args):

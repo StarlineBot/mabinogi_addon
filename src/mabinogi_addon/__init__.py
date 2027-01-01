@@ -2,6 +2,11 @@
 
 from __future__ import annotations
 
+import os
+
+# 작은 행렬곱(아이콘·글자 비교)에 스레드를 여럿 깨우면 게임과 CPU를 다툰다 — cv2.setNumThreads(1)과 같은 뜻. numpy를 처음 부르기 전에
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+
 
 def main() -> None:
     """메인 창을 띄운다. (개발 중 실행: `uv run mabinogi-addon`)"""

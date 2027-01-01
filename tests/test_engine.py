@@ -94,8 +94,6 @@ def test_anchor_never_seen_does_not_gate():
 
 def test_anchor_gates_after_first_seen(monkeypatch):
     # 앵커를 한 번이라도 본 뒤에는, 앵커가 사라진 프레임을 '판정 불가'로 동결한다.
-    from mabinogi_addon.tracker import engine as engine_mod
-
     eng = _engine(anchor_id="premium_battle")
 
     # 1) 앵커가 보이는 프레임을 가짜로 주입 → anchor_seen=True, 정상 프레임
@@ -105,14 +103,12 @@ def test_anchor_gates_after_first_seen(monkeypatch):
             self.score = 1.0
             self.y = 0
 
-    monkeypatch.setattr(
-        engine_mod, "detect_buffs", lambda *a, **k: [_Det("premium_battle")]
-    )
+    monkeypatch.setattr(eng, "_find_icons", lambda *a: [_Det("premium_battle")])
     res_seen = eng.tick(_region(), now=0.0)
     assert res_seen.frame_valid is True
 
     # 2) 이후 앵커가 사라진 프레임 → 판정 불가(동결)
-    monkeypatch.setattr(engine_mod, "detect_buffs", lambda *a, **k: [])
+    monkeypatch.setattr(eng, "_find_icons", lambda *a: [])
     res_gone = eng.tick(_region(), now=1.0)
     assert res_gone.frame_valid is False
 

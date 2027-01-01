@@ -93,12 +93,12 @@ def test_flicker_kept_but_termination_released(monkeypatch):
     eng = _engine()  # appear_frames=1
 
     # 1) vivace 감지 + 시간 50 → ACTIVE(시계=50)
-    monkeypatch.setattr(engine_mod, "detect_buffs", lambda *a, **k: [_Det("vivace")])
+    monkeypatch.setattr(eng, "_find_icons", lambda *a: [_Det("vivace")])
     monkeypatch.setattr(eng, "_read_row_time", lambda region, y: 50.0)
     eng.tick(region, now=0.0)
 
     # 2) 아이콘 미검출이지만 그 행 시간이 시계와 일치(≈49.9) → 살아있음(유지)
-    monkeypatch.setattr(engine_mod, "detect_buffs", lambda *a, **k: [])
+    monkeypatch.setattr(eng, "_find_icons", lambda *a: [])
     monkeypatch.setattr(eng, "_read_row_time", lambda region, y: 49.9)
     res_keep = eng.tick(region, now=0.1)
     assert any(e.buff_id == "vivace" for e in res_keep.entries)  # 깜빡임 → 유지

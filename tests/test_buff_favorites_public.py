@@ -42,7 +42,7 @@ def _run(engine, frames, start=0.0, step=0.5):
 def test_favorite_turning_off_gives_no_false_end_alert(favorites, expect_alert, templates):
     """213313(푸른 내상 켜짐 27초) → 233749(같은 즐겨찾기 꺼짐)를 이어 보면, 목록 방식은 회색 아이콘을 계속 '있음'으로 봐
     시계가 20초를 지나 종료 알림을 냈다(재현). 즐겨찾기 함께 읽기는 꺼짐 = 없음이라 알림이 없다."""
-    engine = BuffEngine(templates, list(NAMES), anchor_id="premium_battle", favorites=favorites,
+    engine = BuffEngine(templates, list(NAMES), anchor_id="premium_battle", favorites=favorites, grid=favorites,  # 목록 방식의 재현은 0.78까지의 찾기
                         alert_before={name: 20 for name in NAMES})
     alerts, _ = _run(engine, [(_region("213313"), 6), (_region("233749"), 30)])
     assert ("blue" in alerts) is expect_alert
@@ -73,7 +73,7 @@ def _scripted(monkeypatch, engine, script):
     def detect(*_a, **_k):
         current["step"] = next(steps)
         return [Detection("x", 1.0, 40)] if current["step"][0] else []
-    monkeypatch.setattr(engine_mod, "detect_buffs", detect)
+    monkeypatch.setattr(engine, "_find_icons", detect)
     monkeypatch.setattr(engine, "_read_row_time", lambda *_a: current["step"][1])
 
 
