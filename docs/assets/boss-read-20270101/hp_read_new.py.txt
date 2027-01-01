@@ -4,7 +4,7 @@ from mabinogi_addon.detect import boss_hp_large as N
 LV=(.50,.60,.70)
 def read(crop,scale=1.0):
     h=crop.shape[0]; a=crop[round(h*.12):round(h*.90),max(0,crop.shape[1]-round(N.TEXT_W*scale)):]
-    m=a.min(axis=2).astype(np.float32); hi=float(np.percentile(m,99.3)); lo=float(np.percentile(m,50))
+    m=cv2.min(cv2.min(a[:,:,0].copy(),a[:,:,1].copy()),a[:,:,2].copy()).astype(np.float32); hi=float(np.percentile(m,99.3)); lo=float(np.percentile(m,50))
     if hi-lo<50: return None
     labels,refs=N._references(); tot={}
     for v in LV:

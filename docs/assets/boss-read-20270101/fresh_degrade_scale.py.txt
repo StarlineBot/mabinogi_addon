@@ -1,0 +1,30 @@
+from fresh import *
+def fx(im,k):
+    rng=np.random.default_rng(3); h,w=im.shape[:2]
+    if k=='흐림': return cv2.GaussianBlur(im,(0,0),.6)
+    if k=='흰막40': return cv2.addWeighted(im,.6,np.full_like(im,255),.4,0)
+    a={'이펙트30':.3,'이펙트50':.5}[k]; n=cv2.resize(cv2.GaussianBlur(rng.integers(0,255,(h//7,w//14,3)).astype(np.uint8),(0,0),1),(w,h),interpolation=cv2.INTER_CUBIC); return cv2.addWeighted(im,1-a,n,a,0)
+def two(z):
+    p,W,H,b=z; im=image_io.imread(p,cv2.IMREAD_COLOR); o=[]
+    base=find(im); im=im[int(H*.5):]
+    if '--ms' in sys.argv: pass
+    for k in ('흐림','이펙트30','이펙트50','흰막40'):
+        d=fx(im,k); f=find(d,1.0,.9); o.append((k,len(base),sum(any(q[2:]==g[2:] and abs(q[0]-g[0])<=2 for g in f) for q in base),sum(all(q[4]!=g[4] for q in base) for g in f)))
+    for s in (1.1,1.25,1.5,2.0):       # 가운데 아래를 그대로 둔 채 인터페이스만 키움
+        x0=max(0,W//2-320); c=im[-300:,x0:W-x0]; u=cv2.resize(c,None,fx=s,fy=s,interpolation=cv2.INTER_LINEAR); f=find(u,s,1.0); o.append((s,len(base),sum(any(q[4]==g[4] and q[5]==g[5] for g in f) for q in base),sum(all(q[4]!=g[4] for q in base) for g in f)))
+    # 자리를 아는 동안: 그 둘레만(위아래 100px)
+    if base: y=base[0][1]-int(H*.5); t=time.perf_counter(); find(im[max(0,y-100):y+137],1.0,1.0); o.append(('ms',(time.perf_counter()-t)*1e3))
+    return o
+if __name__=='__main__':
+    L=json.load(open(R+'/pos.json')); X=[]
+    for p,W,H,b in L:
+        if b: continue
+        im=image_io.imread(p,cv2.IMREAD_COLOR)
+        for q in find(im): print(p[-34:],q); c=im[q[1]-75:q[1]+45,q[0]-5:q[0]+535]; X.append(cv2.resize(c,(540,120)))
+    cv2.imwrite(R+'/extra.png',np.vstack(X))
+    with ProcessPoolExecutor(4) as ex: r=[x for o in ex.map(two,L,chunksize=4) for x in o]
+    c=collections.defaultdict(lambda:np.zeros(3,int)); ms=[x[1] for x in r if x[0]=='ms']
+    for x in r:
+        if x[0]!='ms': c[x[0]]+=x[1:]
+    for k,v in c.items(): print(k,'바',v[0],'똑같이 읽음',v[1],'없는 값',v[2])
+    print('자리 아는 동안 ms',round(float(np.median(ms)),2),round(max(ms),2))
