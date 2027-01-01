@@ -1,0 +1,26 @@
+# 붙잡기: 방금까지 걸림으로 읽은 아이콘은 그 칸(끝난 아이콘이 빠지면 왼쪽으로 한 칸씩 밀림 → 같은 칸·왼쪽 두 칸)에서 낮은 기준으로 유지. 단 그 칸을 다른 아이콘이 정상 기준으로 차지하면 바로 놓음
+from custom import *
+B={n:cv2.imread(ROOT+n+'.png') for n in ('185710','185712','185735')}
+def sc(r): c=np.stack([r[17:33,7+18*i:23+18*i] for i in range(28)]); return unit(c)@MF.T,unit(c[:,3:13,3:13])@MI.T
+def read(r,k,slot,th):
+    F,I=sc(r); m=(F+I)/2; i=m.argmax(1); a=np.arange(28); ok=(F[a,i]>=.6)&(I[a,i]>=.55); j=ids.index(k)
+    if any(ok[s] and i[s]==j for s in range(28)): return True
+    return any(not ok[s] and F[s,j]>=th for s in range(max(0,slot-2),slot+1))
+def job(seed):
+    rng=np.random.default_rng(seed+100); n=list(B)[seed%3]; im=B[n]; hv=cv2.cvtColor(im[::10,::10],cv2.COLOR_BGR2HSV)[:180,:,2]; ys,xs=np.where(hv>215); on=A[1917:2005,1658:2179]; o=[]
+    off=on.copy(); off[14:,7+18*5:-18]=on[14:,7+18*6:]  # 연막이 끝나 오른쪽이 한 칸씩 당겨진 화면
+    last=on.copy(); last[14:36,7+18*6:7+18*19]=on[14:36,7+18*20:7+18*33] if 7+18*33<=521 else on[14:36,360:360+18*13][:, :18*13] if False else np.tile(on[14:36,380:506],(1,2,1))[:,:18*13]  # 연막이 줄 맨 끝
+    lastoff=last.copy(); lastoff[14:36,7+18*5:7+18*6]=last[14:36,7+18*7:7+18*8]
+    for _ in range(16):
+        j=rng.integers(len(ys)); y=int(np.clip(ys[j]*10-40,0,2072)); x=int(np.clip(xs[j]*10-rng.integers(0,500),0,3318)); f=im[y:y+88,x:x+521]
+        for w in (0,.2,.3,.4,.5,.6):
+            m=lambda b: cv2.addWeighted(b,1-w,f,w,0) if w else b
+            for nm,b in (('켜짐 그대로',on),('켜짐 흐림60',fade(on,5,.6)),('켜짐 흐림25',fade(on,5,.25)),('꺼짐(당겨짐)',off),('꺼짐(줄 끝)',lastoff)):
+                d=m(b); o.append((nm,w,*[read(d,'연막',5,t) for t in (9,.45,.35,.25)]))
+    return o
+if __name__=='__main__':
+    with ProcessPoolExecutor(4) as ex: R=[z for o in ex.map(job,range(6)) for z in o]
+    print('걸림으로 읽은 장수 — 켜짐은 많을수록, 꺼짐은 0이 맞음 / [붙잡기 없음, .45, .35, .25]')
+    for nm in dict.fromkeys(z[0] for z in R):
+        for w in (0,.2,.3,.4,.5,.6):
+            L=[z for z in R if z[0]==nm and z[1]==w]; print(nm,f'{w:.0%} {len(L)}장',[sum(z[2+i] for z in L) for i in range(4)])

@@ -1,0 +1,28 @@
+# 네 화면의 디버프 줄에 같은 화면의 실제 이펙트 조각을 겹쳐 아이콘별로 '걸림' 점수를 못 넘는 비율 — 공개판·main 기준 ↔ 칸 먼저 찾기
+import sys,cv2,glob,json,numpy as np,collections
+from concurrent.futures import ProcessPoolExecutor
+cv2.setNumThreads(1)
+from mabinogi_addon.tracker.debuff_engine import DebuffEngine
+from mabinogi_addon.ui import main_window as mw
+T=mw.build_templates(mw.available_debuff_catalog()); ids=list(T); E=DebuffEngine(T,ids); EX={'모모':.8,'방해 카드':.8}
+MAIN={**EX,'마기그래프':.74,'쿤':.8,'와이어웹':.76}
+V=np.stack([cv2.resize(E._variants[k][0],(16,16)) for k in ids]).astype(np.float32)
+def unit(a): a=a.reshape(len(a),-1).astype(np.float32); a=a-a.mean(1,keepdims=True); return a/(np.linalg.norm(a,axis=1,keepdims=True)+1e-3)
+MF,MI=unit(V),unit(V[:,3:13,3:13]); Y,X0=1934,1665
+def new(r):
+    c=np.stack([r[17:33,7+18*i:23+18*i] for i in range(28)]); F,I=unit(c)@MF.T,unit(c[:,3:13,3:13])@MI.T; i=((F+I)/2).argmax(1); k=np.arange(28); ok=(F[k,i]>=.6)&(I[k,i]>=.55); return {ids[j] for j in i[ok]}
+def job(a):
+    p,seed=a; im=cv2.imread(p); r=im[1917:2005,1658:2179]; rng=np.random.default_rng(seed); o=[]
+    hv=cv2.cvtColor(cv2.resize(im,None,fx=.1,fy=.1,interpolation=cv2.INTER_AREA),cv2.COLOR_BGR2HSV)[:180,:,2].astype(float); ys,xs=np.where(hv>215)
+    for a_ in (.2,.3,.4,.5,.6):
+        for _ in range(5):
+            j=rng.integers(len(ys)); y=int(np.clip(ys[j]*10-40,0,2072)); x=int(np.clip(xs[j]*10-rng.integers(0,500),0,3318)); d=cv2.addWeighted(r,1-a_,im[y:y+88,x:x+521],a_,0); q=E.best_scores(d); o.append((a_,{k:float(v) for k,v in q.items()},sorted(new(d))))
+    return p[-21:-4],sorted(new(r)),o
+if __name__=='__main__':
+    P=sorted(glob.glob('tests/data/mabinogi_2027_01_01_1857*.png')); im=cv2.imread(P[3]); 
+    with ProcessPoolExecutor(4) as ex: R=list(ex.map(job,[(p,s) for p in P for s in range(4)]))
+    for n,b,_ in R[::4]: print(n,'새 방식(그대로)',b)
+    real=['물리 방어력 보호 감소','마법 방어력 보호 감소','받는 대미지 증가','프라가라흐(물리)','프라가라흐(마법)','불협화음','물풍선','모모','야옹이','케라','와이어웹','크레센도']
+    for a_ in (.2,.3,.4,.5,.6):
+        L=[(q,s) for _,_,o in R for w,q,s in o if w==a_]; n=len(L); print(f'이펙트 {a_:.0%} ({n}장) 못 읽은 비율%')
+        for nm,f in (('공개판',lambda q,s,k:q[k]<EX.get(k,.68)),('main',lambda q,s,k:q[k]<MAIN.get(k,.68)),('새',lambda q,s,k:k not in s)): print('  ',nm,' '.join(f'{k[:5]}{100*sum(f(q,s,k) for q,s in L)//n}' for k in real))
