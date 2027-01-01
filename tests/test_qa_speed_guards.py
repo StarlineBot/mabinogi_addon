@@ -264,3 +264,12 @@ def test_repo_ci_fonts_rejects_fonts_missing_on_ci():
     assert '/etc/fonts/fonts.conf' in text
     for folder in ('inter', 'wqy', 'unifont', 'nanum', 'ipafont'):   # CI에 없는 글꼴 → 한글은 Noto Sans CJK(CI와 같음)
         assert folder in text
+
+
+def test_matrix_threads_are_limited_before_numpy_loads():
+    """나눠 돌릴 때 프로세스마다 계산 스레드를 코어 수만큼 띄우면 후보 검사가 제한 시간(1080초)을 넘긴다(01-01)."""
+    import os
+
+    import conftest
+    assert not conftest.NUMPY_WAS_LOADED
+    assert os.environ["OPENBLAS_NUM_THREADS"] == "1"

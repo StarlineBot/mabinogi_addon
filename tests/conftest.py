@@ -12,8 +12,14 @@
 from __future__ import annotations
 
 import gc
+import os
 from pathlib import Path
 import sys
+
+# 앱과 같게 행렬 계산 스레드를 하나로(mabinogi_addon/__init__.py). 시험 파일은 numpy를 먼저 불러와 앱의 설정이 늦는다 — 그대로 두면
+# 나눠 돌리는 프로세스마다 코어 수만큼 스레드를 띄워 서로 밀린다(네 파일 230초 → 51초). numpy를 부르기 전이어야 한다.
+NUMPY_WAS_LOADED = "numpy" in sys.modules
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 
 import pytest
 
