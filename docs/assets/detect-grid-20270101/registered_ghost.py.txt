@@ -1,0 +1,28 @@
+"""100%에서 등록한 아이콘(devdata)이 키운 화면에서 '없는데 켜짐'으로 나오나 — BuffEngine 그대로, 진짜·헛것의 점수까지.
+실행: OPENBLAS_NUM_THREADS=1 uv run --frozen python docs/assets/detect-grid-20270101/registered_ghost.py.txt <크기 1.25> <시작> <간격>"""
+import sys; sys.path[:0]=['src','tests']
+import cv2; cv2.setNumThreads(1)
+from test_hand_cut_icons import TRUTH,bundled,load
+from mabinogi_addon import catalog; from mabinogi_addon.tracker import BuffEngine
+from mabinogi_addon.detect import slot_grid as sg
+sc,part,of=float(sys.argv[1]),int(sys.argv[2]),int(sys.argv[3])
+B=bundled('buff'); mine={k:v for k,v in catalog.build_templates(catalog.available_catalog()).items() if k not in B and k!='penet'}  # penet은 melee_attack과 같은 그림
+T={**B,**mine}; log=[]; was=sg.BuffColumn.read
+def read(self,*a,**k): r=was(self,*a,**k); log.append(r); return r
+sg.BuffColumn.read=read; good=[]; bad={}
+for n in [n for n in TRUTH['buff'] if '125' not in n][part::of]:
+    x,y,w,h=TRUTH['buff'][n]['region']; im=load(n)[y:y+h,x:x+w]
+    if sc!=1: im=cv2.resize(im,None,fx=sc,fy=sc,interpolation=cv2.INTER_LINEAR)
+    e=BuffEngine(T,list(T),anchor_id='premium_battle',favorites=True); log.clear(); on={}
+    for i in range(70):
+        for q in e.tick(im,i*.05).entries: on[q.buff_id]=on.get(q.buff_id,0)+1
+    real=TRUTH['buff'][n]['rows']
+    for r in log[-9:]:
+        for hit in r:
+            for b in set(hit.ids)&set(mine):
+                if b in real: good.append((round(hit.whole,2),round(hit.inner,2)))
+    for b in set(on)&set(mine)-set(real):
+        s=[(round(q.whole,2),round(q.inner,2),q.x,q.y) for r in log for q in r if b in q.ids]; bad.setdefault(b,[]).append((n,f'{on[b]}/70',max(s,default=None)))
+print(f'{sc*100:.0f}% 진짜 {len(good)}번: 전체 최저 {min(g[0] for g in good)} 안쪽 최저 {min(g[1] for g in good)}')
+for b,v in bad.items():
+    for q in v: print('  헛것',b,*q)
