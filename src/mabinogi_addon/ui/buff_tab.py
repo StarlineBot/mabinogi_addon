@@ -176,6 +176,7 @@ class BuffTab(QWidget):
         self._settings, self._order = self._load_state()
         self._current: str | None = None
         self._name_id: str | None = None
+        self.interface_scale = lambda: None  # 지금 게임 인터페이스 크기(모르면 None) — main_window가 연결
         self._loading = False
         self._cooldown = None  # 쿨다운 알림(수호의 축복 12-19) — attach_cooldown
 
@@ -972,7 +973,7 @@ class BuffTab(QWidget):
     def _on_match_captured(self, bid: str, tmp: Path, ok: bool) -> None:
         if not ok or not tmp.exists():
             return
-        catalog_mod.set_match_icon(bid, tmp)
+        catalog_mod.set_match_icon(bid, tmp, scale=self.interface_scale())
         self._reload_catalog(select=bid)
 
     def _pick_display_image(self) -> None:

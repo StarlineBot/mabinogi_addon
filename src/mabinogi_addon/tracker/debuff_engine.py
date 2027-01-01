@@ -153,9 +153,11 @@ class DebuffEngine:
         reference_templates: dict[str, np.ndarray] | None = None,
         grid: bool = True,
         margin: int = 0,
+        taken: dict[str, float] | None = None,
     ) -> None:
         """grid: 칸을 먼저 찾는 방식(docs/detect-grid-spec.md). False = 0.78까지의 방식(숨은 설정, 한 버전만 남김).
-        margin: 받는 그림의 위아래 여유(100% px) — 띠 판정은 그 안쪽만 본다. reference_templates: 추적하지 않는 아이콘(칸의 1등을 가릴 때만)."""
+        margin: 받는 그림의 위아래 여유(100% px) — 띠 판정은 그 안쪽만 본다. reference_templates: 추적하지 않는 아이콘(칸의 1등을 가릴 때만).
+        taken: 직접 등록한 아이콘을 자를 때의 인터페이스 크기(catalog.taken_scales)."""
         self._templates = templates
         self._order = list(order)
         self._detect_thr = detect_threshold
@@ -185,7 +187,7 @@ class DebuffEngine:
         self._margin = margin
         self._slots = slot_grid.DebuffRow(slot_grid.IconSheet(
             templates, others=reference_templates, per_color=True,
-            hand_cut=hand_cut({**(reference_templates or {}), **templates}))) if grid else None
+            hand_cut=hand_cut({**(reference_templates or {}), **templates}), taken=taken)) if grid else None
         # shown=True면 '안 걸림' → 오버레이 표시. 초기엔 전부 표시(보스 전 상태).
         self._shown = {bid: True for bid in templates}
         self._matched = {bid: False for bid in templates}  # 이력 임계용 직전 판정
@@ -663,6 +665,8 @@ class DebuffEngine:
         scale = 1.0 if self.scale_fn is None else self.scale_fn()
         if scale != 1.0:
             region = bar_scale.resize(region, scale, cv2.INTER_CUBIC)
+        if self._slots is not None:
+            self._slots.sheet.screen(scale)
         if not foreground:
             self._fell_since.clear()
             self._warn_until.clear()

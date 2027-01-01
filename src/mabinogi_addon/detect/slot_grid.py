@@ -63,6 +63,29 @@ def _slack(size: int) -> int:
     return -(-size // 8)
 
 
+class Cut(NamedTuple):
+    """직접 등록한 그림 한 장을 '이 크기의 칸에서 잘랐다'고 본 것. 어느 인터페이스 크기에서 잘랐는지 모르면 여러 장이 된다."""
+    picture: np.ndarray
+    cell: int   # 자를 때의 칸 한 변(100% 16, 125% 20)
+
+
+_CELLS = (ICON, 20, 24, 18, 22, 28, 32)  # 인터페이스 크기 100·125·150·110·135(140)·175·200%의 칸
+
+
+def _near(icon: np.ndarray, cell: int) -> bool:
+    return all(abs(n - cell) <= 4 for n in icon.shape[:2])  # 네 변이 2px씩
+
+
+def likely_cell(icon: np.ndarray, taken: float | None, size: int) -> int:
+    """등록 그림을 자를 때의 칸 한 변. taken: 등록할 때 적어 둔 인터페이스 크기(1.25 = 125%), 모르면 None. size: 지금 화면의 칸.
+    모르면 100%로 보되, 지금 칸만큼 큰 그림은 지금 크기에서 자른 것으로 본다."""
+    if taken is not None and _near(icon, round(ICON * taken)):
+        return round(ICON * taken)
+    if icon.shape[0] >= ICON + 2 and abs(icon.shape[0] - size) <= 1:
+        return size
+    return ICON if _near(icon, ICON) else min(_CELLS, key=lambda cell: abs(cell - max(icon.shape[:2])))
+
+
 class _HandCut:
     """직접 등록한 아이콘들 — 손으로 자른 그림은 칸과 어긋나 있어(네 변이 저마다 ±2px) 칸 위에 조금씩 옮겨 놓은 것을 모두 만들어 두고,
     칸과 겹치는 부분끼리만 견준다. 칸마다 아이콘 하나에 점수 하나.
@@ -70,30 +93,42 @@ class _HandCut:
     여러 자리를 다 인정하면 우연히 맞을 기회도 그만큼 늘어 없는 버프가 잡힌다. 그래서 가운데 자리가 아니거나 칸의 3/4보다 작은 그림은 아주 잘 맞을 때(LEARN)만
     인정하고, 그렇게 맞으면 칸에 맞춘 그림으로 바꿔 쓴다(IconSheet.adopt)."""
 
-    def __init__(self, icons: list[np.ndarray], size: int, edge: int, per_color: bool) -> None:
+    def __init__(self, icons: list[list[Cut]], size: int, edge: int, per_color: bool, strict: bool = False) -> None:
+        """strict: 어느 자리든 아주 잘 맞을 때만(가장 그럴듯한 크기가 아닌 쪽)."""
         self._size, self._per_color = size, per_color
-        slack, masks, whole, inner = _slack(size), {}, [], []
-        self._owner, self._mask, self._away, self._icons, self._at = [], [], [], icons, []
-        for number, icon in enumerate(icons):
-            h, w = icon.shape[:2]
+        masks, whole, inner = {}, [], []
+        self._owner, self._mask, self._away, self._at = [], [], [], []
+        for number, cut in ((n, cut) for n, cuts in enumerate(icons) for cut in cuts):
+            h, w = cut.picture.shape[:2]
+            cell = cut.cell
+            slack = _slack(cell)
             places = [(top, left) for top in range(-slack, slack + 1) for left in range(-slack, slack + 1)
-                      if abs(top + h - size) <= slack and abs(left + w - size) <= slack]
-            for top, left in places:  # 그림의 왼쪽 위가 칸의 (top, left)
-                y0, y1, x0, x1 = max(0, top), min(size, top + h), max(0, left), min(size, left + w)
-                self._mask.append(masks.setdefault((y0, y1, x0, x1), len(masks)))
+                      if abs(top + h - cell) <= slack and abs(left + w - cell) <= slack]
+            for top, left in places:  # 그림의 왼쪽 위가 (자를 때의) 칸의 (top, left)
+                picture, box = self._place(cut.picture, cell, top, left)
+                self._mask.append(masks.setdefault(box, len(masks)))
                 self._owner.append(number)
-                self._at.append((top, left, y0, y1, x0, x1))
-                self._away.append(abs(top - (size - h) // 2) + abs(left - (size - w) // 2))
-                picture = np.zeros((size, size, 3), np.float32)
-                picture[y0:y1, x0:x1] = icon[y0 - top:y1 - top, x0 - left:x1 - left]
-                whole.append(self._vector(picture, (y0, y1, x0, x1)))
-                inner.append(self._vector(picture, self._trim((y0, y1, x0, x1), edge)))
+                self._at.append((picture, box))
+                self._away.append(abs(top - (cell - h) // 2) + abs(left - (cell - w) // 2))
+                whole.append(self._vector(picture, box))
+                inner.append(self._vector(picture, self._trim(box, edge)))
         self._starts = np.flatnonzero(np.diff(self._owner, prepend=-1))
         self._owner, self._mask, self._away = np.array(self._owner), np.array(self._mask), np.array(self._away)
-        area = np.array([(y1 - y0) * (x1 - x0) for _, _, y0, y1, x0, x1 in self._at])
-        self._plain = (self._away == 0) & (area >= 0.75 * size * size)  # 보통 기준으로 봐도 되는 자리 — 그림이 너무 작으면 우연히도 맞는다
+        area = np.array([(y1 - y0) * (x1 - x0) for _, (y0, y1, x0, x1) in self._at])
+        self._plain = (not strict) & (self._away == 0) & (area >= 0.75 * size * size)  # 보통 기준으로 봐도 되는 자리 — 그림이 너무 작으면 우연히도 맞는다
         self._parts = [(np.stack(v), self._covers(list(masks) if k == 0 else [self._trim(m, edge) for m in masks]))
                        for k, v in enumerate((whole, inner))]
+
+    def _place(self, icon: np.ndarray, cell: int, top: int, left: int) -> tuple[np.ndarray, tuple[int, ...]]:
+        """(칸에 놓은 그림, 그림이 덮는 자리). 자른 크기 그대로 놓은 다음 지금 칸 크기로 바꾼다 — 먼저 줄이면 1px 미만 어긋남이 남는다."""
+        h, w = icon.shape[:2]
+        y0, y1, x0, x1 = max(0, top), min(cell, top + h), max(0, left), min(cell, left + w)
+        picture = cv2.copyMakeBorder(icon[y0 - top:y1 - top, x0 - left:x1 - left], y0, cell - y1, x0, cell - x1, cv2.BORDER_REPLICATE)
+        size = self._size
+        if cell != size:  # 줄이는 방식은 디버프 화면을 100%로 줄일 때(bar_scale)와, 늘리는 방식은 게임과 같다
+            picture = cv2.resize(picture, (size, size), interpolation=cv2.INTER_CUBIC if cell > size else cv2.INTER_LINEAR)
+            y0, x0, y1, x1 = -(-y0 * size // cell), -(-x0 * size // cell), y1 * size // cell, x1 * size // cell
+        return picture, (y0, y1, x0, x1)
 
     def _trim(self, box: tuple[int, ...], edge: int) -> tuple[int, ...]:
         y0, y1, x0, x1 = box
@@ -118,10 +153,16 @@ class _HandCut:
         best = mine[(whole + inner)[mine].argmax()]
         if whole[best] < LEARN.whole or inner[best] < LEARN.inner:
             return None
-        top, left, y0, y1, x0, x1 = self._at[best]
+        picture, (y0, y1, x0, x1) = self._at[best]
         out = patch.copy()
-        out[y0:y1, x0:x1] = self._icons[number][y0 - top:y1 - top, x0 - left:x1 - left]
+        out[y0:y1, x0:x1] = picture[y0:y1, x0:x1]
         return out
+
+    def fit(self, patch: np.ndarray) -> float:
+        """이 칸에서 가장 잘 맞는 자리의 점수(전체 + 안쪽). 아주 잘 맞지 않으면 0."""
+        whole, inner = (part[0] for part in self._places(patch[None]))
+        good = (whole >= LEARN.whole) & (inner >= LEARN.inner)
+        return float(((whole + inner) * good).max())
 
     def scores(self, patches: np.ndarray, anywhere: bool) -> tuple[np.ndarray, np.ndarray]:
         """anywhere: 인정하는 자리를 가리지 않는다(이미 걸림이 확정된 디버프를 자기 칸에서 붙잡을 때)."""
@@ -158,26 +199,32 @@ class IconSheet:
     per_color: 디버프 줄은 켠다(전투 이펙트 색이 덮인다). 버프 목록은 끈다 — 모양이 같고 색만 다른 카드(별·달)를 가른다."""
 
     def __init__(self, templates: dict[str, np.ndarray], size: int = ICON, others: dict[str, np.ndarray] | None = None,
-                 *, per_color: bool = False, hand_cut: frozenset[str] = frozenset()) -> None:
-        """hand_cut: 직접 등록한 아이콘 — 칸 안에서 ±2px 옮겨 보며 원래 크기로 견준다(_HandCut)."""
+                 *, per_color: bool = False, hand_cut: frozenset[str] = frozenset(), taken: dict[str, float] | None = None) -> None:
+        """hand_cut: 직접 등록한 아이콘 — 자른 그대로 받아 칸 안에서 ±2px 옮겨 보며 견준다(_HandCut).
+        taken: 그 그림을 자를 때의 인터페이스 크기(1.25 = 125%). 없는 것은 가능한 크기를 모두 본다."""
         self._per_color = per_color
         self.size, self.edge = size, max(2, round(size * 3 / ICON))
         every = {**templates, **{k: v for k, v in (others or {}).items() if k not in templates}}
         every = {k: v for k, v in every.items() if v.std() > 0}  # 무늬 없는 그림은 비교할 것이 없다
         self.ids, self.own = list(every), np.array([k in templates for k in every], bool)
         self.icons = np.stack([self._fit(_color(t)) for t in every.values()]) if every else np.zeros((0, size, size, 3), np.uint8)
-        self._pictures = {k: self._native(_color(v)) for k, v in every.items() if k in hand_cut}
+        self._raw = {k: _color(v) for k, v in every.items() if k in hand_cut}
+        self._looking, self._turn = [], 0  # 이번에 다른 크기로도 보는 등록 아이콘(look)
+        self._taken, self._screen = taken or {}, size  # _screen: 화면에 그려진 칸 한 변(디버프는 화면을 줄여 읽어 size와 다르다)
+        self._pictures = {k: self._cuts(k) for k in self._raw}
         self.adopted: dict[str, np.ndarray] = {}  # 직접 등록한 아이콘 → 화면에서 칸에 맞춘 그림(메모리에서만, 사용자 파일은 그대로)
         self._build()
 
     def _build(self) -> None:
+        self._looking = [k for k in self._looking if k in self._pictures and len(self._pictures[k]) > 1]
         self.cut = [i for i, k in enumerate(self.ids) if k in self._pictures]
         self.exact = np.array([k not in self._pictures for k in self.ids], bool)  # 칸과 딱 맞는 그림 — 줄·열 자리의 근거가 된다
-        self._hand = _HandCut(list(self._pictures.values()), self.size, self.edge, self._per_color) if self._pictures else None
+        self._hand = _HandCut([cuts[:1] for cuts in self._pictures.values()], self.size, self.edge, self._per_color) if self._pictures else None
         self._whole, self._inner = (self._vectors(self.icons), self._vectors(self._inside(self.icons))) if self.ids else (None, None)
         self.grays = [cv2.cvtColor(np.ascontiguousarray(i), cv2.COLOR_BGR2GRAY) for i in self.icons]
+        self._others = {}  # 번호 → 다른 크기에서 잘랐다고 본 흑백 그림들(자리 훑기에만)
         for i in self.cut:
-            self.grays[i] = self._middle(_gray(self._pictures[self.ids[i]]))
+            self.grays[i], *self._others[i] = [self._middle(self._scaled(cut)) for cut in self._pictures[self.ids[i]]]
         exact = [gray for gray, ok in zip(self.grays, self.exact) if ok]
         self.exact_grays = _unit(np.stack(exact)) if exact else np.zeros((0, self.size ** 2), np.float32)
         self.frame = _unit(_unit(_rim(np.stack(exact)))[None].mean(axis=1))[0] if exact else None  # 버프 아이콘이 함께 쓰는 테두리
@@ -187,11 +234,53 @@ class IconSheet:
             same[:, self.cut] |= alike
             same[self.cut] |= alike.T
         self._same = [tuple(self.ids[j] for j in np.flatnonzero(row & self.own)) for row in same]
+        self._spare: dict[str, _HandCut] = {}
+        self._prepare()
 
-    def _native(self, icon: np.ndarray) -> np.ndarray:
-        """자른 그대로. 칸 크기와 한참 다르면(예전 28px 그림 등) 칸 크기로 맞춘 것."""
-        slack = 2 * _slack(self.size)
-        return icon if all(abs(n - self.size) <= slack for n in icon.shape[:2]) else self._fit(icon)
+    def _prepare(self) -> None:
+        for bid in self._looking:
+            if bid not in self._spare:
+                self._spare[bid] = _HandCut([self._pictures[bid][1:]], self.size, self.edge, self._per_color, strict=True)
+
+    def look(self, count: int = 1) -> None:
+        """이번에 '다른 크기에서 잘랐다'로도 볼 등록 아이콘을 다음 것으로 — 늘 다 보면 등록한 수만큼 느려져 몇 개씩 돌아가며 본다."""
+        waiting = [k for k, cuts in self._pictures.items() if len(cuts) > 1]
+        self._turn = (self._turn + count) % max(1, len(waiting))
+        self._looking = list(dict.fromkeys(waiting[(self._turn + n) % len(waiting)] for n in range(count))) if waiting else []
+        self._prepare()
+
+    def settle(self, image: np.ndarray, hits: list[Hit]) -> None:
+        """다른 크기에서 잘랐다고 볼 때 더 잘 맞은 아이콘은 그 크기를 먼저 보게 바꾼다."""
+        for hit in hits:
+            for bid in () if hit.exact else set(hit.ids) & set(self._looking):
+                patch = _color(image[hit.y:hit.y + self.size, hit.x:hit.x + self.size])
+                cuts = self._pictures[bid]
+                fits = [_HandCut([[cut]], self.size, self.edge, self._per_color).fit(patch) for cut in cuts]
+                best = int(np.argmax(fits))
+                if best and fits[best] > 0:
+                    self._pictures[bid] = [cuts[best], *cuts[:best], *cuts[best + 1:]]
+                    self._build()
+                    return
+
+    def _cuts(self, bid: str) -> list[Cut]:
+        """등록 그림을 자를 때의 칸 크기 후보 — 가장 그럴듯한 것부터. 크기를 적어 두었어도 나머지를 함께 본다(잘못 적혔을 때)."""
+        icon = self._raw[bid]
+        first = likely_cell(icon, self._taken.get(bid), self._screen)
+        cells = [cell for cell in dict.fromkeys((first, self._screen, *_CELLS)) if _near(icon, cell)]
+        return [Cut(icon, cell) for cell in cells] or [Cut(self._fit(icon), self.size)]
+
+    def screen(self, scale: float) -> None:
+        """화면을 100%로 줄여 읽는 쪽(디버프)이 지금 인터페이스 크기를 알려 준다 — 그 크기에서 자른 등록 그림을 보려고."""
+        cell = round(ICON * scale)
+        if cell != self._screen:
+            self._screen = cell
+            if self._pictures:
+                self._pictures = {k: self._cuts(k) for k in self._pictures}
+                self._build()
+
+    def _scaled(self, cut: Cut) -> np.ndarray:
+        gray, k = _gray(cut.picture), self.size / cut.cell
+        return gray if k == 1 else cv2.resize(gray, None, fx=k, fy=k, interpolation=cv2.INTER_CUBIC if k < 1 else cv2.INTER_LINEAR)
 
     def _middle(self, gray: np.ndarray) -> np.ndarray:
         y, x = (max(0, n - self.size + 1) // 2 for n in gray.shape)
@@ -199,17 +288,20 @@ class IconSheet:
 
     def offset(self, number: int) -> tuple[int, int]:
         """흑백 그림(grays)의 왼쪽 위가 칸의 왼쪽 위에서 얼마나 안쪽인가(작게 자른 그림만 0이 아님)."""
-        h, w = self.grays[number].shape
+        return self._inset(self.grays[number])
+
+    def _inset(self, gray: np.ndarray) -> tuple[int, int]:
+        h, w = gray.shape
         return (self.size - h) // 2, (self.size - w) // 2
 
     def spots(self, gray: np.ndarray, numbers: list[int] | None = None) -> np.ndarray:
         """자리마다 가장 잘 맞는 아이콘의 흑백 점수 — (y, x)가 칸의 왼쪽 위."""
         best = np.full((gray.shape[0] - self.size + 1, gray.shape[1] - self.size + 1), -1, np.float32)
         for number in range(len(self.grays)) if numbers is None else numbers:
-            icon = self.grays[number]
-            fit, (dy, dx) = cv2.matchTemplate(gray, icon, cv2.TM_CCOEFF_NORMED), self.offset(number)
-            fit = fit[dy:dy + best.shape[0], dx:dx + best.shape[1]]
-            np.maximum(best[:fit.shape[0], :fit.shape[1]], fit, out=best[:fit.shape[0], :fit.shape[1]])
+            for icon in (self.grays[number], *(self._others[number] if self.ids[number] in self._looking else ())):
+                fit, (dy, dx) = cv2.matchTemplate(gray, icon, cv2.TM_CCOEFF_NORMED), self._inset(icon)
+                fit = fit[dy:dy + best.shape[0], dx:dx + best.shape[1]]
+                np.maximum(best[:fit.shape[0], :fit.shape[1]], fit, out=best[:fit.shape[0], :fit.shape[1]])
         return best
 
     def _fit(self, icon: np.ndarray) -> np.ndarray:
@@ -229,6 +321,10 @@ class IconSheet:
         whole, inner = self._vectors(patches) @ self._whole.T, self._vectors(self._inside(patches)) @ self._inner.T
         if self._hand is not None:
             whole[:, self.cut], inner[:, self.cut] = self._hand.scores(patches, anywhere)
+            for bid in self._looking:
+                number, (other, inside) = self.ids.index(bid), (part[:, 0] for part in self._spare[bid].scores(patches, False))
+                better = other + inside > whole[:, number] + inner[:, number]
+                whole[better, number], inner[better, number] = other[better], inside[better]
         return whole, inner
 
     def judge(self, patches: np.ndarray, limits: Limits) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
@@ -265,6 +361,7 @@ HOLD = Limits(0.35, 0.25)  # 걸린 디버프 붙잡기: 마지막 칸과 왼쪽
 HOLD_SEC = 2.0      # 붙잡기는 정상 기준으로 마지막에 읽은 뒤 이만큼만 — 빈 바탕이 우연히 낮은 기준을 넘어도 걸림으로 굳지 않게
 LONE = 0.75         # 줄에 맞는 아이콘이 한 종류뿐이면 전체 점수가 이만큼은 돼야(디버프 없는 화면 배경이 마기그래프 0.61~0.65)
 _SPOT = 0.55        # 줄 찾기: 흑백으로 이만큼 맞는 자리만 모은다
+_LOOK = 2           # 한 번에 다른 인터페이스 크기로도 볼 등록 아이콘 수
 _TRIES = 6          # 색까지 확인할 줄 후보 수
 SEARCH_EVERY = 0.5  # 못 찾는 동안 다시 찾는 간격(초) — 한 번에 20~35ms
 
@@ -284,7 +381,9 @@ class DebuffRow:
     def read(self, image: np.ndarray, now: float, *, search: bool = True, margin: int = 0, every: float = SEARCH_EVERY,
              hold: frozenset[str] | set[str] = frozenset()) -> list[Hit]:
         """지금 걸린 칸들. hold: 직전까지 걸림이 확정돼 있던 디버프 — 안 읽히면 자기 칸에서만 낮은 기준(HOLD)으로 한 번 더 본다."""
+        self.sheet.look(_LOOK)
         hits = self._read(image, now, search, margin, every)
+        self.sheet.settle(image, hits)
         if any(hit.exact and hit.whole >= LEARN.whole for hit in hits):  # 줄 자리가 확실할 때만
             self.sheet.adopt(image, hits)
         for hit in hits:
@@ -365,14 +464,36 @@ class DebuffRow:
         """아이콘마다 흑백으로 한 번 훑어 잘 맞는 자리를 모으고, 18px 간격으로 가장 많이 겹치는 줄 후보를 색까지 확인해 고른다."""
         if image.shape[0] < ICON:
             return None
-        spots = self.sheet.spots(_gray(image))
+        gray, sheet = _gray(image), self.sheet
+        if not sheet.cut:
+            places = self._rows(sheet.spots(gray))
+        else:  # 직접 등록한 그림은 밋밋한 바탕과도 조금씩 맞아 여러 칸을 더하면 진짜 줄을 밀어낸다 — 기본 아이콘만으로도, 가장 잘 맞는 자리로도 본다
+            exact, cut = (sheet.spots(gray, np.flatnonzero(some).tolist()) for some in (sheet.exact, ~sheet.exact))
+            places = dict.fromkeys([*self._rows(exact), *self._rows(np.maximum(exact, cut)), *self._peaks(cut)])
+        best = max(((self._row(image, y, start)[1], y, start) for y, start in places), default=(0.0, 0, 0))
+        return best[1:] if best[0] > 0 else None
+
+    @staticmethod
+    def _rows(spots: np.ndarray) -> list[tuple[int, int]]:
+        """18px 간격으로 가장 많이 겹치는 (줄, 첫 칸)."""
         spots = np.where(spots > _SPOT, spots - 0.4, 0)
         rows = []
         for start in range(min(PITCH, spots.shape[1])):
             total = spots[:, start::PITCH].sum(axis=1)
             rows += [(float(total[y]), int(y), start) for y in np.argsort(-total)[:3] if total[y] > 0]
-        best = max(((self._row(image, y, start)[1], y, start) for _, y, start in sorted(rows, reverse=True)[:_TRIES]), default=(0.0, 0, 0))
-        return best[1:] if best[0] > 0 else None
+        return [(y, start) for _, y, start in sorted(rows, reverse=True)[:_TRIES]]
+
+    @staticmethod
+    def _peaks(spots: np.ndarray) -> list[tuple[int, int]]:
+        """한 칸이 가장 또렷하게 맞는 자리들의 (줄, 첫 칸)."""
+        spots, out = spots.copy(), []
+        for _ in range(_TRIES):
+            y, x = np.unravel_index(int(spots.argmax()), spots.shape)
+            if spots[y, x] <= _SPOT:
+                break
+            out.append((int(y), int(x) % PITCH))
+            spots[max(0, y - 2):y + 3, max(0, x - 2):x + 3] = -1
+        return out
 
 
 # ---- 버프: 세로 열 ----------------------------------------------------------------------------------------------------
@@ -380,6 +501,7 @@ _ANCHOR_SURE = 0.9  # 기준 버프가 이만큼 맞으면 그 자리가 아이�
 _FRAME = 0.5        # 칸 테두리: 목록 아이콘 833개 모두 0.57↑, 목록 줄의 옆 칸(±18px)은 0.40↓
 _FRAME_BELOW = 0.65 # 위아래 22px 자리의 테두리 — 목록(24px)에서도 0.52까지 나온다
 _PARTY_ROW = 22     # 파티창 줄 간격(목록은 24px). 파티창 아이콘은 가로로 18px마다 나란하다(PITCH)
+_LOOK_EVERY = 3     # 다른 인터페이스 크기로도 보는 것은 세 번에 한 번
 _COLUMNS = 5        # 열을 고를 때 견줄 후보 수(파티창 아이콘이 걸친 열이 여럿)
 _CUT_SPOT = 0.4     # 직접 등록한 아이콘은 섞인 바탕만큼 낮게 나온다
 _GRAY_SPOT = 0.5    # 색까지 볼 자리: 흑백 점수가 이만큼은 되는 줄(기준 0.65보다 넉넉히 아래)
@@ -392,7 +514,7 @@ class BuffColumn:
         self.sheet, self.anchor = sheet, anchor
         self.x: int | None = None
         self._searched: float | None = None
-        self._turn = 0
+        self._turn = self._reads = 0
         self._kept: list[int] = []  # 직접 등록한 아이콘이 지난번에 맞은 줄
         self._firm = False  # 그 열에서 기본 아이콘이 맞은 적 있나(열 자리가 확실)
 
@@ -400,6 +522,8 @@ class BuffColumn:
         """strip(아이콘이 있는 세로 띠)의 아이콘 칸들 — 위에서부터, 한 줄에 하나. 파티창의 버프 아이콘은 뺀다.
         around: strip과 왼쪽 위가 같고 오른쪽으로 더 넓은 그림 — 옆 칸에 아이콘이 있는지(파티창) 볼 때."""
         size = self.sheet.size
+        self._reads = (self._reads + 1) % _LOOK_EVERY
+        self.sheet.look(0 if self._reads else 1)
         self._around = strip if around is None else around
         if strip.shape[0] < size or strip.shape[1] < size or not len(self.sheet.ids):
             return []
@@ -505,6 +629,7 @@ class BuffColumn:
         hits = [Hit(self.sheet.names(best[i]), float(whole[i]), float(inner[i]), x, int(rows[i]), bool(exact[i])) for i in picked]
         self._firm |= x == self.x and len(lines) > 0
         self._kept = [hit.y for hit in hits if not hit.exact]
+        self.sheet.settle(strip, hits)
         self.sheet.adopt(strip, [hit for hit, i in zip(hits, picked) if on_grid[i]])
         return sorted((hit for hit in hits if hit.ids), key=lambda hit: hit.y)
 

@@ -31,7 +31,7 @@ from .palette import color, subtab_underline
 from .palette import custom as palette_custom, on_frame
 from .. import autofind_regions, config, paths
 from ..capture import Region, create_live_source
-from ..catalog import DEFAULT_HIDDEN_BUFFS, DETECT_ALWAYS_BUFFS, available_catalog, available_debuff_catalog, build_templates
+from ..catalog import DEFAULT_HIDDEN_BUFFS, DETECT_ALWAYS_BUFFS, available_catalog, available_debuff_catalog, build_templates, taken_scales
 from ..system.window_watcher import create_window_watcher
 from ..tracker.debuff_engine import GRID_MARGIN, DebuffEngine
 from ..tracker.engine import BuffEngine
@@ -329,6 +329,7 @@ class MainWindow(QMainWindow):
 
         self.buff_tab = BuffTab()
         self.debuff_tab = DebuffTab()
+        self.buff_tab.interface_scale = self.debuff_tab.interface_scale = self._interface_scale
         self.party_tab = PartyTab()
         self.party_tab.activate_requested.connect(self._focus_party_tab)
         self.memo_tab = MemoTab()
@@ -2459,6 +2460,12 @@ class MainWindow(QMainWindow):
         }
         return order, show_duration, alert_before, alert_before2
 
+    def _interface_scale(self) -> float | None:
+        """지금 게임 인터페이스 크기(등록하는 아이콘에 적는다). 버프 목록이나 보스 체력바로 확인한 적 없으면 None."""
+        from ..detect import bar_scale
+        known = self._engine.known_scale if self._engine is not None else None
+        return known or (bar_scale.current() if bar_scale.current() != 1.0 else None)
+
     def _start_buff_tracking(self) -> None:
         """저장된 영역이 있으면 라이브 캡처(dxcam)로 버프 추적 시작(재시작 포함)."""
         if self._closing or self._config_pending_restart:
@@ -2512,6 +2519,7 @@ class MainWindow(QMainWindow):
             favorites_separator=config.load_favorites_separator(),  # 지난 실행에서 확인한 구분선(첫 프레임부터)
             grid=not config.load_general_flag("oldIconSearch", False),  # 숨은 설정: 0.78까지의 찾기(docs/detect-grid-spec.md 5절)
             reference_templates=build_templates([b for b in catalog if b.id not in tracked_ids]),  # 칸의 1등을 가릴 때만
+            taken=taken_scales(catalog),
         )
         self.buff_controller = BuffController(
             self.buff_overlay,
@@ -2655,6 +2663,7 @@ class MainWindow(QMainWindow):
             reference_templates=build_templates(references),
             grid=grid,
             margin=GRID_MARGIN if grid else 0,
+            taken=taken_scales(catalog),
         )
         self._debuff_engine.set_warn_gone_ids(self._debuff_warn_gone_ids())
         self._debuff_engine.scale_fn = bar_scale.current

@@ -11,6 +11,8 @@
 from __future__ import annotations
 
 import shutil
+import struct
+import zlib
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -249,10 +251,44 @@ def available_debuff_catalog() -> list[BuffDef]:
     return [b for b in load_debuff_catalog() if b.id not in removed]
 
 
-def set_match_icon(buff_id: str, src: Path, *, icon_dir: Path = USER_ICON_DIR) -> None:
-    """버프의 매칭 아이콘을 사용자 폴더에 저장(기본 아이콘이면 덮어쓰기=override)."""
+def set_match_icon(buff_id: str, src: Path, *, icon_dir: Path = USER_ICON_DIR, scale: float | None = None) -> None:
+    """버프의 매칭 아이콘을 사용자 폴더에 저장(기본 아이콘이면 덮어쓰기=override).
+    scale: 화면에서 방금 자른 그림이면 그때의 게임 인터페이스 크기(1.25 = 125%). 모르거나 고른 파일이면 None."""
     icon_dir.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(src, icon_dir / f"{buff_id}.png")
+    data = src.read_bytes()
+    (icon_dir / f"{buff_id}.png").write_bytes(data if scale is None else _note_scale(data, scale))
+
+
+_PNG_HEAD = 33  # PNG 표식 8 + 첫 조각(IHDR) 25
+_SCALE_KEY = b"mabinogi-interface\0"
+
+
+def _note_scale(data: bytes, scale: float) -> bytes:
+    """PNG의 글 조각(tEXt)에 인터페이스 크기를 적는다 — 그림은 그대로이고, 파일을 지우거나 바꾸면 기록도 함께 사라진다."""
+    if data[:8] != b"\x89PNG\r\n\x1a\n":
+        return data
+    chunk = b"tEXt" + _SCALE_KEY + f"{scale:g}".encode()
+    return data[:_PNG_HEAD] + struct.pack(">I", len(chunk) - 4) + chunk + struct.pack(">I", zlib.crc32(chunk)) + data[_PNG_HEAD:]
+
+
+def taken_scale(path: Path) -> float | None:
+    """그 아이콘을 자를 때 적어 둔 인터페이스 크기. 없으면 None(예전에 등록했거나 파일로 고른 것)."""
+    try:
+        with path.open("rb") as file:
+            head = file.read(_PNG_HEAD + 64)[_PNG_HEAD:]
+        size = struct.unpack(">I", head[:4])[0]
+        if head[4:8 + len(_SCALE_KEY)] != b"tEXt" + _SCALE_KEY:
+            return None
+        scale = float(head[8 + len(_SCALE_KEY):8 + size])
+    except (OSError, ValueError, struct.error):
+        return None
+    return scale if 0.5 <= scale <= 3.0 else None
+
+
+def taken_scales(catalog: list[BuffDef]) -> dict[str, float]:
+    """{id: 자를 때의 인터페이스 크기} — 적혀 있는 것만."""
+    found = {buff.id: taken_scale(buff.match_icon) for buff in catalog}
+    return {bid: scale for bid, scale in found.items() if scale is not None}
 
 
 def set_display_image(

@@ -112,9 +112,11 @@ class BuffEngine:
         favorites_separator: int | None = None,
         grid: bool = True,
         reference_templates: dict[str, np.ndarray] | None = None,
+        taken: dict[str, float] | None = None,
     ) -> None:
         """grid: 칸마다 등록 아이콘 전체와 비교하는 방식(docs/detect-grid-spec.md). False = 0.78까지의 방식(숨은 설정, 한 버전만 남김).
-        reference_templates: 추적하지 않는 아이콘 — 칸의 1등을 가릴 때만 쓴다."""
+        reference_templates: 추적하지 않는 아이콘 — 칸의 1등을 가릴 때만 쓴다.
+        taken: 직접 등록한 아이콘을 자를 때의 인터페이스 크기(catalog.taken_scales)."""
         self._templates = templates
         self._order = list(order)
         self._anchor = anchor_id
@@ -127,10 +129,11 @@ class BuffEngine:
         # 게임 인터페이스 크기(12-28): 기본 100%(아이콘 16px). 이 크기로 아이콘이 안 보일 때만 다른 크기를 재고(ScaleFinder),
         # 바뀌면 _use_icon_size가 아이콘·줄·시간 자리와 시간 판독기를 그 크기로 맞춘다. 100%면 예전과 같은 길.
         self._base = (templates, tuple(icon_column), time_x0, row_pad_top, row_height, favorites_separator)
-        self._scale_finder = ScaleFinder(templates, tuple(icon_column))
-        self.icon_size = ICON
-        self._grid, self._others = grid, reference_templates or {}
+        self._grid, self._others, self._taken = grid, reference_templates or {}, taken or {}
         self._hand_cut = hand_cut({**self._others, **templates}) if grid else frozenset()
+        self._scale_finder = ScaleFinder(templates, tuple(icon_column), self._hand_cut, self._taken)
+        self.icon_size = ICON
+        self._templates = self._scale_finder.templates(ICON)
         self._slots = self._slot_reader()
         self._render_times: RenderReader | None = None
         # 즐겨찾기 칸 읽기(기획서 3.1.1): 구분선 위 = 즐겨찾기(켜짐/꺼짐), 아래 = 기존 목록. 0.33.0부터 앱은 항상 켠다(전체 공개) —
@@ -188,6 +191,11 @@ class BuffEngine:
         return self.icon_size / ICON
 
     @property
+    def known_scale(self) -> float | None:
+        """기본 아이콘으로 확인한 인터페이스 크기. 아직 확인한 적 없으면 None."""
+        return self._scale_finder.known and self._scale_finder.known / ICON
+
+    @property
     def size_unreadable(self) -> bool:
         """지원하는 크기를 모두 재 봐도 등록 아이콘이 하나도 없었나(상태 줄 안내용)."""
         return self._scale_finder.failed_sweeps >= 2
@@ -195,8 +203,10 @@ class BuffEngine:
     def _slot_reader(self) -> BuffColumn | None:
         if not self._grid:
             return None
-        return BuffColumn(IconSheet(self._templates, self.icon_size, resize_templates(self._others, self.icon_size),
-                                    hand_cut=self._hand_cut), self._anchor)
+        raw = {**self._others, **self._base[0]}  # 직접 등록한 그림은 자른 그대로 준다
+        sized = {**resize_templates(self._others, self.icon_size), **self._templates, **{k: raw[k] for k in self._hand_cut}}
+        return BuffColumn(IconSheet({k: sized[k] for k in self._templates}, self.icon_size, {k: sized[k] for k in self._others},
+                                    hand_cut=self._hand_cut, taken=self._taken), self._anchor)
 
     def _find_icons(self, region: np.ndarray, now: float) -> list[Detection]:
         """아이콘 열의 칸들 → 버프마다 가장 잘 맞는 줄 하나(같은 그림을 쓰는 다른 버프가 여러 줄 있을 수 있다)."""

@@ -77,6 +77,7 @@ class DebuffTab(QWidget):
         self._settings, self._order = self._load_state()
         self._current: str | None = None
         self._name_id: str | None = None
+        self.interface_scale = lambda: None  # 지금 게임 인터페이스 크기(모르면 None) — main_window가 연결
         self._loading = False
 
         outer = QVBoxLayout(self)
@@ -935,7 +936,7 @@ class DebuffTab(QWidget):
     def _on_match_captured(self, did: str, tmp: Path, ok: bool) -> None:
         if not ok or not tmp.exists():
             return
-        catalog_mod.set_match_icon(did, tmp, icon_dir=USER_DEBUFF_ICON_DIR)
+        catalog_mod.set_match_icon(did, tmp, icon_dir=USER_DEBUFF_ICON_DIR, scale=self.interface_scale())
         self._reload(select=did)
 
     def _set_slot(self, slot, path: Path | None, placeholder: str) -> None:

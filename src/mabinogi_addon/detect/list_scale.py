@@ -11,6 +11,7 @@ import numpy as np
 
 from .buff_detector import Detection, detect_buffs
 from .icon_matcher import DEFAULT_THRESHOLD
+from .slot_grid import likely_cell
 
 ICON = 16
 # 자동 찾기(status_panel.find_anchor)가 찾는 크기와 같은 범위. 많이 쓰는 125%·150%부터 가까운 크기 순.
@@ -21,12 +22,12 @@ WAIT_TICKS = 3      # 지금 크기로 이만큼 연속 확실한 아이콘이 �
 REST_TICKS = 40     # 다 재도 없으면(목록 없음·접힘) 이만큼 쉰다
 
 
-def resize_templates(templates: dict[str, np.ndarray], size: int) -> dict[str, np.ndarray]:
-    if size == ICON:
-        return templates
-    return {bid: t if _taken_large(t) and abs(t.shape[0] - size) <= 1 else
-            cv2.resize(t, None, fx=size / ICON, fy=size / ICON, interpolation=cv2.INTER_LINEAR)
-            for bid, t in templates.items()}
+def resize_templates(templates: dict[str, np.ndarray], size: int, taken: dict[str, float] | None = None) -> dict[str, np.ndarray]:
+    """taken: 직접 등록한 그림을 자를 때의 인터페이스 크기(slot_grid.IconSheet와 같은 규칙)."""
+    def fit(bid: str, icon: np.ndarray) -> np.ndarray:
+        k = size / likely_cell(icon, (taken or {}).get(bid), size)
+        return icon if k == 1 else cv2.resize(icon, None, fx=k, fy=k, interpolation=cv2.INTER_CUBIC if k < 1 else cv2.INTER_LINEAR)
+    return {bid: fit(bid, t) for bid, t in templates.items()}
 
 
 def _taken_large(template: np.ndarray) -> bool:
@@ -40,9 +41,13 @@ def text_scales(size: int) -> tuple[float, ...]:
 
 
 class ScaleFinder:
-    def __init__(self, templates: dict[str, np.ndarray], icon_column: tuple[int, int]) -> None:
-        self._templates, self._column = templates, icon_column
-        self._cache: dict[int, dict[str, np.ndarray]] = {ICON: templates}
+    def __init__(self, templates: dict[str, np.ndarray], icon_column: tuple[int, int],
+                 hand_cut: frozenset[str] = frozenset(), taken: dict[str, float] | None = None) -> None:
+        """hand_cut: 직접 등록한 아이콘 — 어느 크기에서 잘랐는지 몰라 지금 크기의 근거로 쓰지 않는다."""
+        self._templates, self._column, self._taken = templates, icon_column, taken
+        self._unsure = frozenset(bid for bid, t in templates.items() if bid in hand_cut or _taken_large(t))
+        self.known: int | None = None  # 기본 아이콘이 확실하게 맞은 마지막 크기
+        self._cache: dict[int, dict[str, np.ndarray]] = {ICON: templates if not taken else resize_templates(templates, ICON, taken)}
         self._weak = 0
         self._rest = 0
         self._todo: list[int] = []
@@ -51,7 +56,7 @@ class ScaleFinder:
 
     def templates(self, size: int) -> dict[str, np.ndarray]:
         if size not in self._cache:
-            self._cache[size] = resize_templates(self._templates, size)
+            self._cache[size] = resize_templates(self._templates, size, self._taken)
         return self._cache[size]
 
     def column(self, size: int) -> tuple[int, int]:
@@ -62,16 +67,16 @@ class ScaleFinder:
         if region.shape[1] < x0 + size:
             return 0.0
         templates = {bid: t for bid, t in self.templates(size).items()
-                     if t.std() > 0 and not _taken_large(self._templates[bid])}  # 무늬 없는 그림은 어디에나 1.0
+                     if t.std() > 0 and bid not in self._unsure}  # 무늬 없는 그림은 어디에나 1.0
         found = detect_buffs(region, templates, (x0, x1), DEFAULT_THRESHOLD, inner=size != ICON)
         return max((d.score for d in found), default=0.0)
 
     def update(self, region: np.ndarray, size: int, detections: list[Detection]) -> int:
         """지금 크기로 찾은 결과를 받고 다음부터 쓸 크기를 돌려준다."""
         # 큰 화면에서 자른 등록 아이콘은 100% 기준에서도 1.0으로 맞아 크기를 말해 주지 않는다
-        now = max((d.score for d in detections if not (
-            d.buff_id in self._templates and _taken_large(self._templates[d.buff_id]))), default=0.0)
+        now = max((d.score for d in detections if d.buff_id not in self._unsure), default=0.0)
         if now >= SURE:
+            self.known = size
             self._weak, self._rest, self._todo, self.failed_sweeps = 0, 0, [], 0
             return size
         self._weak += 1
@@ -98,5 +103,6 @@ class ScaleFinder:
             self._rest = REST_TICKS
         elif not self._todo:
             self._rest = REST_TICKS
-            self.failed_sweeps += 1
+            if not any(d.score >= SURE for d in detections):  # 직접 등록한 아이콘이 잘 보이면 못 읽는 크기는 아니다
+                self.failed_sweeps += 1
         return size
