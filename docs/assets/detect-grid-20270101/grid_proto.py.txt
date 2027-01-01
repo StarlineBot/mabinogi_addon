@@ -1,0 +1,55 @@
+# 새 방식 시제품: 테두리로 칸을 먼저 찾고 → 칸 안쪽 그림을 모든 아이콘과 한 번에(행렬곱) 비교. 기억(이력) 없이 한 장만 보고 판정
+import sys,json,time,pathlib,cv2,numpy as np,collections
+from concurrent.futures import ProcessPoolExecutor
+from numpy.lib.stride_tricks import sliding_window_view as sw
+cv2.setNumThreads(1)
+from mabinogi_addon.detect.boss_bar import locate_boss_bar,make_validator
+from mabinogi_addon.tracker.debuff_engine import DebuffEngine
+from mabinogi_addon.ui import main_window as mw
+from mabinogi_addon.ui.autofind_v2_controller import debuff_from_boss
+VA=make_validator(); cat=mw.available_debuff_catalog(); T=mw.build_templates(cat); ids=[b.id for b in cat]
+E=DebuffEngine(T,ids); V=np.stack([cv2.resize(E._variants[k][0],(16,16)) for k in ids]).astype(np.float32)
+IN=slice(3,13)
+def unit(a): a=a.reshape(len(a),-1).astype(np.float32); a=a-a.mean(1,keepdims=True); return a/(np.linalg.norm(a,axis=1,keepdims=True)+1e-3)
+MF=unit(V); M=unit(V[:,IN,IN]); ring=np.ones((16,16),bool); ring[2:14,2:14]=False
+RG=np.median(V,0)[ring].reshape(1,-1); RU=unit(RG)[0]
+def ringmap(im):
+    w=sw(im,(16,16),axis=(0,1)) # h,w,3,16,16
+    a=w.transpose(0,1,3,4,2)[:,:,ring].reshape(w.shape[0]*w.shape[1],-1).astype(np.float32)
+    m=a.mean(1,keepdims=True); n=np.sqrt(np.maximum((a*a).sum(1)-a.shape[1]*m[:,0]**2,0))+1e-3
+    return ((a@RU)/n).reshape(w.shape[:2])
+def grid(im):
+    """칸 격자: 줄 y, 시작 x(간격 18 안의 위치)"""
+    s=ringmap(im); best=(0,0,0)
+    hit=np.where(s>.75,s,0)
+    for p in range(18):
+        r=hit[:,p::18].sum(1); y=int(r.argmax()); best=max(best,(float(r[y]),y,p))
+    return best
+def slots(im,y,p):
+    xs=np.arange(p,im.shape[1]-16,18); c=np.stack([im[y:y+16,x:x+16] for x in xs]); return xs,c
+def judge(im,y,p):
+    xs,c=slots(im,y,p); return xs,np.stack([unit(c[:,IN,IN])@M.T,unit(c)@MF.T])
+def truth(im,b):
+    x,y,w,h=debuff_from_boss(b); g=im[y:y+h,x:x+w]; return g
+def deg(r,im,seed=1):
+    rng=np.random.default_rng(seed); H,W=r.shape[:2]; o={'base':r,'blur':cv2.GaussianBlur(r,(3,3),.8)}
+    for nm,a in (('fx30',.3),('fx50',.5)):
+        yy=int(rng.integers(0,max(1,im.shape[0]-H))); xx=int(rng.integers(0,max(1,im.shape[1]-W))); o[nm]=cv2.addWeighted(r,1-a,cv2.convertScaleAbs(im[yy:yy+H,xx:xx+W],alpha=1.6,beta=40),a,0)
+    return o
+def one(r):
+    im=cv2.imread(r['p']); b=tuple(int(v) for v in locate_boss_bar(im,VA)[:4]); x,y,w,h=debuff_from_boss(b)
+    top=max(0,y-90); g=im[top:y+h,x:x+w]; sc,gy,gp=grid(g); o={'p':r['p'],'grid':(sc,gy-(y-top),gp),'real':[k for k in ids if r['base'][k][0]>=.77 and r['base'][k][1]>=.6]}
+    o['pos']={k:r['base'][k][2] for k in o['real']}
+    for n,q in deg(g,im).items():
+        xs,S=judge(q,gy,gp); o[n]=S.round(3).tolist()
+    return o
+if __name__=='__main__':
+    R=json.load(open(sys.argv[1]))
+    with ProcessPoolExecutor(4) as ex: O=list(ex.map(one,R,chunksize=3))
+    json.dump(O,open(sys.argv[2],'w'),ensure_ascii=False)
+    im=np.random.default_rng(0).integers(0,255,(88,1230,3),np.uint8)
+    def med(f,n):
+        t=[]
+        for _ in range(n): a=time.perf_counter(); f(); t.append((time.perf_counter()-a)*1e3)
+        return round(float(np.median(t)),3)
+    print('칸 찾기(처음·놓쳤을 때) ms',med(lambda:grid(im),5),'| 한 번 판정 ms',med(lambda:judge(im,40,3),200),'칸',len(slots(im,40,3)[0]),'아이콘',len(ids))

@@ -1,0 +1,47 @@
+import sys; sys.path.insert(0,'/tmp/claude-0/s/280668271024/scratchpad/det')
+from n import *
+def read(g):
+    sc,y,p=grid(g); xs,(I,F)=judge(g,y,p); i=((I+F)/2).argmax(1); k=np.arange(len(i)); ok=(I[k,i]>=.55)&(F[k,i]>=.6); return y,{ids[j] for j in i[ok]}
+by,bh=1248,37; X,W=1018,521
+fs=[p for p in pathlib.Path('tests/data').rglob('*.png') if any(s in p.name for s in('2026-10-09 201512','2026-11-06 233838','2026-11-06 233618','2026-11-06 233616'))]
+for p in fs:
+    im=cv2.imread(str(p)); t=locate_boss_bar(im,VA); x,y,w,h=debuff_from_boss(tuple(int(v) for v in t[:4])); y0,tr=read(im[y-20:y+h,x:x+w])
+    ox,oy,ow,oh=debuff_from_boss((X,by,W,bh)); fix=E.best_scores(im[oy:oy+oh,ox:ox+ow]); E_on=sum(v>=.68 for v in fix.values())
+    yy,got=read(im[oy-130:oy+oh,ox:ox+ow]); print(p.name[-22:],'진짜 바 y',t[1],'실제',len(tr),'| 지금(자리 고정)',E_on,'| 새 방식',len(got&tr),'헛것',len(got-tr))
+p=next(pathlib.Path('tests/data').rglob('*2026-10-09 200614.png')); im=cv2.imread(str(p)); t=locate_boss_bar(im,VA); x,y,w,h=debuff_from_boss(tuple(int(v) for v in t[:4])); g=im[y:y+h,x:x+w]; s=E.best_scores(g); q=E._pos['불협화음']; c=g[max(0,q[1]-6):q[1]+22,max(0,q[0]-40):q[0]+60]
+v=np.zeros_like(c); ti=E._variants['불협화음'][0]; v[:ti.shape[0],:ti.shape[1]]=ti
+cv2.imwrite(S0:='/tmp/claude-0/s/280668271024/scratchpad/det/bul.png',cv2.resize(np.vstack([c,v]),None,fx=8,fy=8,interpolation=0)); print('불협화음',round(s['불협화음'],3))
+# 버프: 세로 목록. 아이콘 열(0~50)에서 칸 찾기 → 안쪽+전체 비교. 지금 판정과 견줌
+from mabinogi_addon.catalog import available_catalog,build_templates
+from mabinogi_addon.detect.status_panel import anchor_template,locate_status_region
+from mabinogi_addon.detect import detect_buffs
+BT=build_templates(available_catalog()); bid=list(BT); B=np.stack([cv2.resize(BT[k][:,:,:3],(16,16)) if BT[k].shape[:2]!=(16,16) else BT[k][:,:,:3] for k in bid]).astype(np.float32); BF,BI=unit(B),unit(B[:,IN,IN]); print('버프 아이콘 크기',collections.Counter(BT[k].shape[:2] for k in bid))
+def buf(ps):
+    o=[]
+    for p in ps:
+        im=cv2.imread(p)
+        if im is None or im.shape[1]<1200: continue
+        b=locate_status_region(im,anchor_template())
+        if b is None: continue
+        x,y,w,h=b[:4]; g=im[y:y+h,x:x+w]
+        if g.shape[0]<40 or g.shape[1]<50: continue
+        d=detect_buffs(g,BT,(0,50)); s=g[:,:50]
+        W2=sw(s,(16,16),axis=(0,1)); cols=collections.Counter()
+        # x 위치: 칸 전체 비교가 가장 잘 맞는 열 하나
+        best=(0,0)
+        for cx in range(W2.shape[1]):
+            c=W2[:,cx].transpose(0,2,3,1); F=unit(c)@BF.T; z=np.sort(F.max(1))[-4:].mean(); best=max(best,(float(z),cx))
+        cx=best[1]; c=W2[:,cx].transpose(0,2,3,1); t0=time.perf_counter(); F=unit(c)@BF.T; I=unit(c[:,IN,IN])@BI.T; C=(I+F)/2; ms=(time.perf_counter()-t0)*1e3
+        got=set(); M1=C.max(1)
+        for yy in np.argsort(-M1):
+            j=int(C[yy].argmax())
+            if I[yy,j]<.55 or F[yy,j]<.6: continue
+            if any(abs(yy-q)<9 for q,_ in got): continue
+            got.add((int(yy),j))
+        G={bid[j] for _,j in got}; D={q.buff_id for q in d}; o.append((p[-30:],len(D),sorted(D-G),sorted(G-D),ms,[(bid[j],round(float(F[yy,j]),2),round(float(I[yy,j]),2)) for yy,j in got if bid[j] not in D]))
+    return o
+if __name__=='__main__':
+    ps=[str(p) for p in pathlib.Path('tests/data').rglob('*.png')]
+    with ProcessPoolExecutor(4) as ex: o=[z for q in ex.map(buf,[ps[i::16] for i in range(16)]) for z in q]
+    print('버프 화면',len(o),'지금 찾은 수',sum(z[1] for z in o),'새 방식이 놓침',sum(len(z[2]) for z in o),'더 찾음',sum(len(z[3]) for z in o),'한 번 ms',round(float(np.median([z[4] for z in o])),2))
+    print(collections.Counter(k for z in o for k in z[2]).most_common(8)); print(collections.Counter(k for z in o for k in z[3]).most_common(8)); [print(z[0],z[5]) for z in o if z[5]][:0]; print([z[5] for z in o if z[5]][:12])

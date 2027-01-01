@@ -1,0 +1,46 @@
+# 디버프 판정: 지금 방식 점수 / 안쪽 색 점수 / 그 자리의 1등 아이콘. 그대로·이펙트 겹침·흐림
+import sys,pathlib,time,json,cv2,numpy as np
+from concurrent.futures import ProcessPoolExecutor
+cv2.setNumThreads(1)
+from mabinogi_addon.detect.boss_bar import locate_boss_bar, make_validator
+from mabinogi_addon.tracker.debuff_engine import DebuffEngine
+from mabinogi_addon.ui import main_window as mw
+from mabinogi_addon.ui.autofind_v2_controller import debuff_from_boss
+cat=mw.available_debuff_catalog(); T=mw.build_templates(cat); ids=[b.id for b in cat]
+E=DebuffEngine(T,ids); N=cv2.TM_CCOEFF_NORMED
+VA=make_validator()
+V={k:E._variants[k][0] for k in ids}
+def sc(a,b): return float(cv2.matchTemplate(np.ascontiguousarray(a),np.ascontiguousarray(b),N).max())
+def look(im):
+    s=E.best_scores(im); o={}
+    for k in ids:
+        p=E._pos[k]
+        if not p: o[k]=(s[k],0,None,0,None); continue
+        x,y,w,h=p; pa=im[y:y+h,x:x+w]; e=max(3,round(h*.2)); v=V[k]
+        inn=sc(pa[e:-e,e:-e],v[e:-e,e:-e])
+        # 그 자리(±1px)에서 다른 아이콘의 점수
+        wd=im[max(0,y-1):y+h+1,max(0,x-1):x+w+1]; b=(0,None)
+        for q in ids:
+            if q!=k and V[q].shape[0]<=wd.shape[0] and V[q].shape[1]<=wd.shape[1]:
+                z=sc(wd,V[q]); b=max(b,(z,q),key=lambda t:t[0])
+        o[k]=(s[k],inn,p,b[0],b[1])
+    return o
+def one(p):
+    im=cv2.imread(p)
+    if im is None or im.shape[1]<1200: return None
+    b=locate_boss_bar(im,VA)
+    if b is None: return None
+    b=tuple(int(v) for v in (b[:4] if isinstance(b,tuple) else (b.x,b.y,b.w,b.h)))
+    x,y,w,h=debuff_from_boss(b); r=im[y:y+h,x:x+w].copy()
+    if r.size==0: return None
+    H,W=r.shape[:2]; rng=np.random.default_rng(1); out={'p':p,'W':im.shape[1],'shape':[H,W],'base':look(r)}
+    for nm,a in (('fx30',.3),('fx50',.5)):
+        yy=int(rng.integers(0,max(1,im.shape[0]-H))); xx=int(rng.integers(0,max(1,im.shape[1]-W))); 
+        ov=cv2.convertScaleAbs(im[yy:yy+H,xx:xx+W],alpha=1.6,beta=40)
+        out[nm]=look(cv2.addWeighted(r,1-a,ov,a,0))
+    out['blur']=look(cv2.GaussianBlur(r,(3,3),.8))
+    return out
+if __name__=='__main__':
+    ps=[str(p) for p in pathlib.Path('tests/data').rglob('*.png')]
+    with ProcessPoolExecutor(4) as ex: R=[r for r in ex.map(one,ps,chunksize=4) if r]
+    json.dump(R,open(sys.argv[1],'w'),ensure_ascii=False); print(len(ps),len(R),len(ids))
