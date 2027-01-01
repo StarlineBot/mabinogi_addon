@@ -1,0 +1,43 @@
+# 사용자가 손으로 잘라 등록한 아이콘(크기·자리 어긋남)을 찾나 — 예전(grid=False) ↔ 새 방식. 등록은 한 화면에서, 확인은 다른 화면에서
+import json,cv2,sys,numpy as np,collections
+cv2.setNumThreads(1)
+from mabinogi_addon import catalog as c
+from mabinogi_addon.tracker import BuffEngine
+from mabinogi_addon.tracker.debuff_engine import DebuffEngine
+import pathlib
+F={p.name:p for p in pathlib.Path('tests/data').rglob('*.png')}; T=json.load(open('tests/data/slot_truth.json'))
+kind=sys.argv[1]; R=collections.defaultdict(lambda:[0,0,0,0,0])
+CROPS={'딱 맞음':(0,0,0,0),'왼쪽 위 1px 더':(1,1,0,0),'네 변 1px 더(18×18)':(1,1,1,1),'네 변 2px 더(20×20)':(2,2,2,2),'네 변 1px 덜(14×14)':(-1,-1,-1,-1),'네 변 2px 덜(12×12)':(-2,-2,-2,-2),'오른쪽 아래 2px 더':(0,0,2,2),'왼쪽 1px 덜(15×16)':(-1,0,0,0),'1px 밀림(16×16)':(1,1,-1,-1)}
+base=c.build_templates(c.available_catalog() if kind=='buff' else c.available_debuff_catalog())
+seen=collections.defaultdict(list); pics={}
+for n,it in list(T[kind].items())[::3]:
+    im=cv2.imread(str(F[n])); x,y,w,h=it['region']; r=im[y:y+h,x:x+w]
+    if kind=='buff':
+        if '125' in n: continue
+        e=BuffEngine(base,list(base),anchor_id='premium_battle'); hits={d.buff_id:(d.y) for d in e._find_icons(r,0.)}
+        e2=e._slots.x
+        for b,yy in hits.items():
+            if e2 is not None: seen[b].append((n,e2+e._icon_column[0],yy))
+    else:
+        e=DebuffEngine(base,list(base)); 
+        for t in (0,.1,.2,.3): e.tick(r,t)
+        for b in it['applied']:
+            if b in e._pos: seen[b].append((n,*e._pos[b][:2]))
+    pics[n]=r
+for b,L in seen.items():
+    if len(L)<2: continue
+    n,x,y=L[0]; r=pics[n]
+    for name,(l,t,rr,bb) in CROPS.items():
+        y0,y1,x0,x1=y-t,y+16+bb,x-l,x+16+rr
+        if y0<0 or x0<0: continue
+        ic=r[y0:y1,x0:x1].copy(); tm={**base,b:ic}
+        for m,_,yy in L[1:4]:
+            q=pics[m]; k=R[name]; k[0]+=1
+            for j,g in enumerate((False,True)):
+                if kind=='buff':
+                    e=BuffEngine(tm,list(tm),anchor_id='premium_battle',grid=g); ok=any(d.buff_id==b and abs(d.y-yy)<=4 for d in e._find_icons(q,0.))
+                else:
+                    e=DebuffEngine(tm,list(tm),grid=g); [e.tick(q,z) for z in (0,.2,.4)]; ok=not e._shown[b]
+                k[1+j]+=ok
+print(kind,'등록해 본 아이콘',sum(len(L)>1 for L in seen.values()))
+for n,k in R.items(): print(f'  {n:22s} 본 것 {k[0]:3d} | 예전 찾음 {k[1]:3d} | 새 방식 찾음 {k[2]:3d}')
