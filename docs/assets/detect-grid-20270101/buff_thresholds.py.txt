@@ -1,0 +1,44 @@
+# 버프: 기준 훑기(같은 그림 짝은 하나로), 125% 실제 화면
+import pathlib,collections,cv2,numpy as np,itertools
+from concurrent.futures import ProcessPoolExecutor
+from numpy.lib.stride_tricks import sliding_window_view as sw
+cv2.setNumThreads(1)
+from mabinogi_addon import image_io
+from mabinogi_addon.catalog import available_catalog,build_templates
+from mabinogi_addon.detect.status_panel import anchor_template,locate_status_region
+from mabinogi_addon.detect import detect_buffs
+from mabinogi_addon.detect.list_scale import resize_templates
+T=build_templates(available_catalog()); T.pop('melee_attack',None); bid=list(T)
+def unit(a): a=a.reshape(len(a),-1).astype(np.float32); a=a-a.mean(1,keepdims=True); return a/(np.linalg.norm(a,axis=1,keepdims=True)+1e-3)
+def cand(g,T,n):
+    e=round(n*3/16); B=np.stack([T[k][:,:,:3] for k in bid]).astype(np.float32); BF,BI=unit(B),unit(B[:,e:-e,e:-e]); a=T['premium_battle'][:,:,:3]; s=g[:,:round(50*n/16)]; m=cv2.matchTemplate(s,a,cv2.TM_CCOEFF_NORMED); cx=int(cv2.minMaxLoc(m)[3][0])
+    W=sw(s,(n,n),axis=(0,1))
+    if cv2.minMaxLoc(m)[1]<.9:
+        # 기준 버프가 안 보임: 아이콘이 가장 많이 맞는 열을 고른다
+        cx=max(range(W.shape[1]),key=lambda q:float(np.sort((unit(W[:,q].transpose(0,2,3,1))@BF.T).max(1))[-3:].mean()))
+    c=W[:,cx].transpose(0,2,3,1); F=unit(c)@BF.T; I=unit(c[:,e:-e,e:-e])@BI.T; C=(F+I)/2; M=C.max(1); o=[]
+    for y in np.argsort(-M)[:400]:
+        j=int(C[y].argmax())
+        if F[y,j]<.5: continue
+        if any(abs(y-q[0])<n//2 for q in o): continue
+        o.append((int(y),bid[j],round(float(F[y,j]),3),round(float(I[y,j]),3)))
+    return o
+def one(p):
+    im=image_io.imread(p,cv2.IMREAD_COLOR)
+    if im is None or im.shape[1]<1200: return None
+    b=locate_status_region(im,anchor_template())
+    if b is None: return None
+    x,y,w,h=b[:4]; g=im[y:y+h,x:x+w]
+    if g.shape[0]<40 or g.shape[1]<50: return None
+    return p[-26:],[(d.buff_id,d.y) for d in detect_buffs(g,T,(0,50))],cand(g,T,16)
+if __name__=='__main__':
+    ps=[str(p) for p in pathlib.Path('tests/data').rglob('*.png')]
+    with ProcessPoolExecutor(4) as ex: O=[z for z in ex.map(one,ps,chunksize=6) if z]
+    for a,b in ((.55,.65),(.6,.65),(.65,.65),(.65,.7),(.7,.7),(.7,.75)):
+        m=x=0; M=collections.Counter(); X=collections.Counter()
+        for p,d,c in O:
+            D={k for k,_ in d}; G={k for _,k,F,I in c if I>=a and F>=b}; m+=len(D-G); x+=len(G-D); M.update(D-G); X.update(G-D)
+        print('안쪽',a,'전체',b,'놓침',m,dict(M.most_common(3)),'헛것',x,dict(X.most_common(3)))
+    print('놓친 화면',[(p,sorted({k for k,_ in d}-{k for _,k,F,I in c if I>=.65 and F>=.65})) for p,d,c in O if {k for k,_ in d}-{k for _,k,F,I in c if I>=.65 and F>=.65}])
+    print('화면',len(O),'진짜',sum(len(z[1]) for z in O))
+    g=image_io.imread('tests/data/2026-12-28_버프목록_4K_인터페이스125.png',cv2.IMREAD_COLOR); print('125% 실제',[z for z in sorted(cand(g,resize_templates(T,20),20)) if z[2]>=.6])

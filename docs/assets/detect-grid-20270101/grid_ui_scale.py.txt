@@ -1,0 +1,20 @@
+# 인터페이스 110·125·150%: 실제 보스 화면을 그 크기로 키웠다가 앱이 하는 대로 100%로 줄여서 읽기
+import sys; sys.path.insert(0,'/tmp/claude-0/s/280668271024/scratchpad/det')
+from n import *
+from mabinogi_addon.detect import bar_scale
+R=json.load(open(f'/tmp/claude-0/s/280668271024/scratchpad/det/r.json')); P={'모모':.8,'방해 카드':.8}
+def one(r):
+    im=cv2.imread(r['p']); b=tuple(int(v) for v in locate_boss_bar(im,VA)[:4]); x,y,w,h=debuff_from_boss(b); g=im[max(0,y-75):y+h,x:x+w]; off=y-max(0,y-75); real={k for k in ids if r['base'][k][0]>=.765 and r['base'][k][1]>=.6}; o=[]
+    for s in (1.1,1.25,1.5):
+        for it in (cv2.INTER_LINEAR,cv2.INTER_CUBIC):
+            u=cv2.resize(g,None,fx=s,fy=s,interpolation=it); d=bar_scale.resize(u,s,cv2.INTER_CUBIC)
+            q=E.best_scores(d[off:]); old={k for k in ids if q[k]>=P.get(k,.68)}
+            sc,gy,p=grid(d); xs,(I,F)=judge(d,gy,p); i=((I+F)/2).argmax(1); k=np.arange(len(i)); ok=(I[k,i]>=.55)&(F[k,i]>=.6); new={ids[j] for j in i[ok]}
+            o.append((s,len(real),len(real-old),len(old-real),len(real-new),len(new-real)))
+    return o
+if __name__=='__main__':
+    c=collections.defaultdict(lambda:np.zeros(5,int))
+    with ProcessPoolExecutor(2) as ex:
+        for o in ex.map(one,R,chunksize=4):
+            for z in o: c[z[0]]+=z[1:]
+    for s,v in c.items(): print(f'{s:.0%} 진짜 {v[0]} | 지금 놓침 {v[1]} 헛것 {v[2]} | 새 놓침 {v[3]} 헛것 {v[4]}')
