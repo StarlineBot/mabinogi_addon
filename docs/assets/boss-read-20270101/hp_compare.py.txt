@@ -1,0 +1,32 @@
+# 지금 판독(가로 고정 칸) ↔ 글자마다 잘라 읽기(boss_hp_large, 배율 1.0). 앱이 찍은 영역 그대로
+import pathlib,collections,cv2,numpy as np,json,hashlib,time
+from concurrent.futures import ProcessPoolExecutor
+cv2.setNumThreads(1)
+from mabinogi_addon.detect import boss_hp_large as N
+from mabinogi_addon.detect.boss_hp_reader import read_percent_frac,recheck_low_hp
+from mabinogi_addon.detect.boss_name_matcher import identify
+R='/tmp/claude-0/s/280668271024/scratchpad/hp'
+def bars(im):
+    if im.shape[0]==88: return [('아래',im[45:82],im[39:88]),('위',im[6:43],im[0:49])]
+    return [('아래',im,im)]
+def one(p):
+    im=cv2.imdecode(np.fromfile(p,np.uint8),1)
+    if im is None or im.shape[1] not in (521,523) or im.shape[0] not in (88,40): return None
+    o=[]
+    for row,b,pad in bars(im):
+        w=b.shape[1]; t=time.perf_counter(); v,f=read_percent_frac(b[:,int(w*.58):])
+        if v is not None and v<=20 and im.shape[0]==88: v,f=recheck_low_hp(pad[:,int(w*.58):],v,f,region_rows=(6,37))
+        t1=time.perf_counter(); n=N.read(b,1.0); t2=time.perf_counter()
+        o.append((p.split('/hp/')[1],row,(v,f),tuple(n) if n else (None,None),identify(b[:,:int(w*.6)]),round((t1-t)*1e3,1),round((t2-t1)*1e3,1)))
+    return o
+if __name__=='__main__':
+    seen=set(); P=[]
+    for p in pathlib.Path(R).rglob('*.png'):
+        if p.parent.name in ('raw_7603',) or '/0008/' in str(p) or '/0058/' in str(p): continue
+        h=hashlib.md5(p.read_bytes()).hexdigest()
+        if h not in seen: seen.add(h); P.append(str(p))
+    with ProcessPoolExecutor(4) as ex: O=[z for o in ex.map(one,P,chunksize=8) if o for z in o]
+    json.dump(O,open(R+'/cmp.json','w'),ensure_ascii=False); c=collections.Counter()
+    for p,row,a,b,nm,t1,t2 in O: c[row,'같음' if a==b and a[0] is not None else '둘다못읽음' if a[0] is None and b[0] is None else '지금만' if b[0] is None else '새것만' if a[0] is None else '정수같고소수다름' if a[0]==b[0] else '정수다름']+=1
+    print(len(P),dict(c)); print('시간 ms 지금',np.median([z[5] for z in O]),np.percentile([z[5] for z in O],99),'새',np.median([z[6] for z in O]),np.percentile([z[6] for z in O],99))
+    for k in range(13): print(k,'%대: 지금',sum(z[2][0]==k for z in O),'새',sum(z[3][0]==k for z in O),end=' / ')

@@ -1,0 +1,51 @@
+# 보스바를 처음부터 새로: 등록 영역·바 색 없이, 화면 아래 가운데 띠에서 '%' 글자 → 숫자 → 이름
+import sys; sys.path.insert(0,'/tmp/claude-0/s/280668271024/scratchpad/hp')
+import pathlib,cv2,numpy as np,collections,json,time
+from concurrent.futures import ProcessPoolExecutor
+cv2.setNumThreads(1)
+from new import *; from name import name,T,V,pad; from name2 import norm
+from mabinogi_addon import image_io
+R='/tmp/claude-0/s/280668271024/scratchpad/hp'; BW,BH,SIDE=521,37,24
+_p=cv2.imread('tests/data/mabinogi_2027_01_01_173249.png')[1968:2005,1658:2179]
+def _pct():
+    a=_p[6:32,-26:].min(axis=2); y,x=np.where(a>150); return a[max(0,y.min()-1):y.max()+2,max(0,x.min()-1):x.max()+2],x.max()+1-26,y.min()+6
+PCT,PR,PT=_pct()          # '%' 그림, 바 오른쪽 끝에서 떨어진 정도, 바 위쪽에서 떨어진 정도
+mn=lambda a:cv2.min(cv2.min(a[:,:,0].copy(),a[:,:,1].copy()),a[:,:,2].copy())
+def strip(im,s=1.0,up=.45):
+    H,W=im.shape[:2]; x=max(0,round(W/2-1.5-BW*s/2-SIDE*s)); y=round(H*(1-up)); return im[y:,x:x+round((BW+2*SIDE)*s)],x,y
+def find(im,s=1.0,up=.45):
+    """[(x,y,w,h,(정수,소수),이름)] 위에서부터"""
+    st,ox,oy=strip(im,s,up); m=mn(st); L=max(0,st.shape[1]-round(80*s)); t=PCT if s==1 else cv2.resize(PCT,None,fx=s,fy=s,interpolation=cv2.INTER_LINEAR)
+    r=cv2.matchTemplate(m[:,L:],t,cv2.TM_CCOEFF_NORMED); o=[]
+    for _ in range(6):
+        _,v,_,(px,py)=cv2.minMaxLoc(r)
+        if v<.6: break
+        r[max(0,py-round(12*s)):py+round(12*s)]=-1
+        x1=L+px+t.shape[1]-round(1*s)-round(PR*s); y=py+round(1*s)-round(PT*s); w,h=round(BW*s),round(BH*s); x=x1-w
+        if y<0 or y+h>st.shape[0]: continue
+        c=st[y:y+h,max(0,x):x1]; n=both(c,s)
+        if n is None: continue
+        d=c if s==1 else cv2.resize(c,(BW,BH),interpolation=cv2.INTER_AREA); g=norm(d)[7:-6,6:]
+        if not .01<(g>150).mean()<.5: continue   # 이름 글자
+        o.append((ox+max(0,x),oy+y,w,h,n,name(d)[0]))
+    return sorted(o,key=lambda q:q[1])
+def add_ref():
+    c=cv2.imread('tests/data/스크린샷 2026-11-06 233838.png'); b=find(c)
+    for x,y,w,h,n,k in b[:1]:
+        g=norm(c[y:y+h,x:x+w])[5:-4]; X=np.where((g>127).any(axis=0))[0]; Y=np.where((g>127).any(axis=1))[0]; T['gomok_petak'].append(cv2.copyMakeBorder(g[Y.min():Y.max()+1,X.min():X.max()+1],2,2,3,3,cv2.BORDER_CONSTANT))
+add_ref()
+def one(z):
+    p,W,H,b=z; im=image_io.imread(p,cv2.IMREAD_COLOR); t=time.perf_counter(); f=find(im); ms=(time.perf_counter()-t)*1e3; o={'p':p[-30:],'b':b,'f':f,'ms':ms}
+    if b: x,y,w,h=b; o['old']=(read_old(im[y:y+h,x:x+w]),identify(im[y:y+h,x:x+int(w*.6)]))
+    return o
+def read_old(c):
+    from mabinogi_addon.detect.boss_hp_reader import read_percent_frac
+    return read_percent_frac(c[:,int(c.shape[1]*.58):])
+if __name__=='__main__':
+    L=json.load(open(R+'/pos.json'))
+    with ProcessPoolExecutor(4) as ex: r=list(ex.map(one,L,chunksize=5))
+    B=[o for o in r if o['b']]; N=[o for o in r if not o['b']]
+    print('보스바 있음',len(B),'찾음',sum(bool(o['f']) for o in B),'자리 2px 안',sum(any(abs(q[0]-o['b'][0])<=2 and abs(q[1]-o['b'][1])<=2 for q in o['f']) for o in B),'값 같음',sum(any(q[4][0]==o['old'][0][0] for q in o['f']) for o in B),'이름 같음',sum(any(q[5]==o['old'][1] for q in o['f']) for o in B))
+    for o in B:
+        if not any(abs(q[0]-o['b'][0])<=2 and abs(q[1]-o['b'][1])<=2 and q[4][0]==o['old'][0][0] and q[5]==o['old'][1] for q in o['f']) or len(o['f'])>1: print('  ',o['p'],o['b'],o['old'],o['f'])
+    print('지금은 없다고 한 화면',len(N),'새로 찾음',[(o['p'],o['f']) for o in N if o['f']]); print('ms',round(float(np.median([o['ms'] for o in r])),2),round(max(o['ms'] for o in r),1))

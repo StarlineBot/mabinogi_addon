@@ -1,0 +1,25 @@
+# 보스 없는 화면의 여러 곳을 '보스바 영역'으로 놓고 지금 오버레이 코드(_compute_tick)와 새 찾기에 그대로 넣기
+import sys; sys.path.insert(0,'/tmp/claude-0/s/280668271024/scratchpad/hp')
+from fresh import *
+from mabinogi_addon.ui.boss_tab import BossTab
+from mabinogi_addon.detect.boss_name_matcher import load_name_templates,load_name_variants
+def tab():
+    b=BossTab.__new__(BossTab); b._name_templates=load_name_templates(); b._name_variants=load_name_variants(); b._bar_validate=None; b._raw_ms=None; return b
+B=None
+def one(a):
+    global B
+    B=B or tab(); p,W,H=a; im=image_io.imread(p,cv2.IMREAD_COLOR); o=[]; n=0
+    real=p.endswith(('195115.png','123333.png')); xs=sorted({W//2-262,*range(0,W-522,max(260,(W-522)//5))}); ys=sorted({H-192,H-226,H-262,*range(60,H-60,130)})
+    for y in ys:
+        for x in xs:
+            if y-45<0 or y+43>H or (real and y>H-340): continue
+            c=im[y-45:y+43,x:x+521]; n+=1
+            out=B._compute_tick((x,y-45,521,88),lambda *q:c,True,(45,6)); v=(out.get('overlay') or {}); c2=np.zeros((120,569,3),np.uint8); c2[16:104,24:545]=c; f=find(c2,1.0,1.0)
+            if v.get('value') is not None or f: o.append((p[-32:],x,y,v.get('value'),v.get('boss'),v.get('rule'),f))
+    return n,o
+if __name__=='__main__':
+    L=[z for z in json.load(open(R+'/pos.json')) if not z[3] and not z[0].endswith(('012459.png','/image1.png','small_ui_skillbar_20261126.png','224200.png'))]
+    L=[z[:3] for z in L]; k=int(sys.argv[1]); L=L[k::2]
+    with ProcessPoolExecutor(2) as ex: r=list(ex.map(one,L,chunksize=2))
+    print('화면',len(L),'자리',sum(n for n,_ in r)); O=[q for _,o in r for q in o]; print('지금 값이 뜸',sum(q[3] is not None for q in O),'새로 뜸',sum(bool(q[6]) for q in O)); [print(q) for q in O]
+    json.dump(O,open(R+f'/field{k}.json','w'),ensure_ascii=False)

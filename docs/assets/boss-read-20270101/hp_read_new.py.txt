@@ -1,0 +1,25 @@
+# 새 숫자 읽기: 글자마다 잘라 읽되 흰색 기준을 그 화면의 바탕·가장 밝은 값 사이에서 정함. 밝은 막이 덮여도 같은 모양
+import cv2,numpy as np
+from mabinogi_addon.detect import boss_hp_large as N
+LV=(.50,.60,.70)
+def read(crop,scale=1.0):
+    h=crop.shape[0]; a=crop[round(h*.12):round(h*.90),max(0,crop.shape[1]-round(N.TEXT_W*scale)):]
+    m=cv2.min(cv2.min(a[:,:,0].copy(),a[:,:,1].copy()),a[:,:,2].copy()).astype(np.float32); hi=float(np.percentile(m,99.3)); lo=float(np.percentile(m,50))
+    if hi-lo<50: return None
+    labels,refs=N._references(); tot={}
+    for v in LV:
+        f=N._segments(m>=lo+(hi-lo)*v,scale)
+        if f is None: continue
+        g,c=f; s=np.stack([N._fit(x) for x in g])@refs.T
+        tot.setdefault(c,[]).append(np.stack([s[:,labels==d].max(axis=1) for d in range(10)],axis=1))
+    if len(tot)!=1: return None
+    (c,ps),=tot.items(); m=np.mean(ps,axis=0); r=np.sort(m,axis=1)
+    if r[:,-1].min()<N.ACCEPT or (r[:,-1]-r[:,-2]).min()<N.MARGIN: return None
+    t=''.join(map(str,m.argmax(axis=1))); w=t[:c]
+    if c>1 and w[0]=='0' or int(w)>100 or int(w)==100 and t[c:]!='00': return None
+    return int(w),t[c:]
+def both(crop,scale=1.0):
+    a=N.read(crop,scale); b=read(crop,scale)
+    return a if b is None or a==b else b if a is None else None
+# 이름: 이진화 대신 min 채널 밝기 그대로 비교
+from mabinogi_addon.detect.boss_name_matcher import identify,_TEMPLATES

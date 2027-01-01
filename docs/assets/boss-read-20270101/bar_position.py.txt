@@ -1,0 +1,20 @@
+import sys; sys.path.insert(0,'/tmp/claude-0/s/280668271024/scratchpad/hp')
+import pathlib,cv2,numpy as np,collections,json
+from concurrent.futures import ProcessPoolExecutor
+cv2.setNumThreads(1)
+from mabinogi_addon import image_io
+from mabinogi_addon.detect.boss_bar import locate_boss_bar,make_validator
+V=make_validator()
+def one(p):
+    im=image_io.imread(p,cv2.IMREAD_COLOR)
+    if im is None or im.shape[1]<1000: return None
+    b=locate_boss_bar(im,V); H,W=im.shape[:2]
+    return p,W,H,[int(v) for v in b[:4]] if b else None
+if __name__=='__main__':
+    P=[str(p) for p in pathlib.Path('tests/data').rglob('*.png')]
+    with ProcessPoolExecutor(4) as ex: L=[z for z in ex.map(one,P,chunksize=6) if z]
+    json.dump(L,open('/tmp/claude-0/s/280668271024/scratchpad/hp/pos.json','w')); c=collections.defaultdict(list)
+    for p,W,H,b in L:
+        if b: c[W,H,b[2],round(b[0]+b[2]/2-W/2,1),H-b[1]].append(p[-24:])
+    print(len(L),'보스바',sum(z[3] is not None for z in L))
+    for k,v in sorted(c.items(),key=lambda q:-len(q[1])): print('화면',k[:2],'폭',k[2],'가운데에서',k[3],'아래에서',k[4],'|',len(v),v[:2])
