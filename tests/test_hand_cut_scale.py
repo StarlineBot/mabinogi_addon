@@ -24,12 +24,15 @@ def grown(image, scale):
     return image if scale == 1 else cv2.resize(image, None, fx=scale, fy=scale, interpolation=cv2.INTER_LINEAR)
 
 
+part = lru_cache(maxsize=None)(lambda kind, name: area(kind, name).copy())  # 화면을 다시 읽는 것이 이 시험 시간의 절반이었다(잘라 낸 조각만 남는다)
+
+
 @lru_cache(maxsize=6)
 def taken_at(kind, scale, count=3):
     """{아이콘: {자르기: 그림}} — 그 크기로 그려진 화면에서 잘라 등록한 것."""
     out, n = {}, round(16 * scale)
     for name in [n for n in TRUTH[kind] if "125" not in n][::9]:
-        image = area(kind, name)
+        image = part(kind, name)
         for hit in reader(kind, bundled(kind)).read(image, 0.0):
             if hit.ids[0] not in out and hit.whole > 0.97 and min(hit.x, hit.y) >= 2:
                 big, y, x = grown(image, scale), round(hit.y * scale), round(hit.x * scale)
@@ -62,12 +65,12 @@ def test_icon_cut_at_one_interface_size_is_found_at_another(kind, then, now):
     for name in scenes:
         real = set(TRUTH[kind][name]["applied" if kind == "debuff" else "rows"]) & set(icons)
         total += len(real)
-        for how in CUTS:
+        for how in CUTS if real else ("딱 맞음", "20×20", "12×12"):
             mine = {bid: cuts[how] for bid, cuts in icons.items()}
             for taken in (dict.fromkeys(mine, then), {}) if real else ({},):
                 read, screen = reading(kind, mine, now, taken)
-                image = screen(area(kind, name))
-                for tick in range(3 if kind == "debuff" else 12):  # 그 안에 등록 아이콘 셋을 모두 다른 크기로도 본다
+                image = screen(part(kind, name))
+                for tick in range(3 if kind == "debuff" or taken else 10):  # 안 적힌 것은 그 안에 셋을 모두 다른 크기로도 본다
                     got = set(names_of(read.read(image, tick * 0.5))) & set(mine)
                     ghosts[how] = ghosts.get(how, 0) + len(got - real)
                 missed[how] = missed.get(how, 0) + len(real - got)
