@@ -1,0 +1,32 @@
+# 줄 후보 여러 개 → 아이콘이 가장 많이 맞는 줄. 그대로·흐림·이펙트 + 키운 화면
+import sys; sys.path.insert(0,'/tmp/claude-0/s/280668271024/scratchpad/det')
+from n import *
+from mabinogi_addon.detect import bar_scale
+R=json.load(open('/tmp/claude-0/s/280668271024/scratchpad/det/r.json'))
+def names(g,y,p):
+    xs,(I,F)=judge(g,y,p); i=((I+F)/2).argmax(1); k=np.arange(len(i)); ok=(I[k,i]>=.55)&(F[k,i]>=.6); n=int(ok.sum()); ok=ok&(n>=2 or float(F[k,i][ok].max(initial=0))>=.75); return {ids[j] for j in i[ok]},float((F[k,i]*ok).sum())
+GV=[cv2.cvtColor(v.astype(np.uint8),cv2.COLOR_BGR2GRAY) for v in V]
+def grid2(im,n=6):
+    """등록 아이콘마다 흑백으로 한 번 훑어 잘 맞는 자리를 모으고, 18px 간격으로 가장 많이 겹치는 줄 → 색까지 확인"""
+    g=cv2.cvtColor(im,cv2.COLOR_BGR2GRAY); s=None
+    for v in GV:
+        m=cv2.matchTemplate(g,v,cv2.TM_CCOEFF_NORMED); s=m if s is None else np.maximum(s,m)
+    hit=np.where(s>.55,s-.4,0); c=[]
+    for p in range(18):
+        r=hit[:,p::18].sum(1); c+=[(float(r[y]),int(y),p) for y in np.argsort(-r)[:3]]
+    b=max(((names(im,y,p)[1],q,y,p) for q,y,p in sorted(c,reverse=True)[:n])); return b[2],b[3]
+def one(r):
+    real={k for k in ids if r['base'][k][0]>=.765 and r['base'][k][1]>=.6}
+    im=cv2.imread(r['p']); b=tuple(int(v) for v in locate_boss_bar(im,VA)[:4]); x,y,w,h=debuff_from_boss(b); g=im[max(0,y-75):y+h,x:x+w]; Q={('화면',k):v for k,v in deg(g,im).items()}
+    for s in (1.05,1.1,1.25,1.5): Q['키움',s]=bar_scale.resize(cv2.resize(g,None,fx=s,fy=s,interpolation=cv2.INTER_LINEAR),s,cv2.INTER_CUBIC)
+    o=[]
+    for k,d in Q.items():
+        _,gy,p=grid(d); a=names(d,gy,p)[0]; q=names(d,*grid2(d))[0]; o.append((k,len(real),len(real-a),len(a-real),len(real-q),len(q-real)))
+    return o
+if __name__=='__main__':
+    c=collections.defaultdict(lambda:np.zeros(5,int))
+    with ProcessPoolExecutor(4) as ex:
+        for o in ex.map(one,R,chunksize=3):
+            for z in o: c[z[0]]+=z[1:]
+    for k,v in c.items(): print(k,'진짜',v[0],'| 테두리만: 놓침',v[1],'헛것',v[2],'| 후보 확인: 놓침',v[3],'헛것',v[4])
+    d=np.random.default_rng(0).integers(0,255,(160,521,3),np.uint8); t=time.perf_counter(); grid2(d); print('줄 찾기 ms',round((time.perf_counter()-t)*1e3))
