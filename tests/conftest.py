@@ -137,6 +137,18 @@ def _isolated_runtime(request, tmp_path):
         assert not boundary.violations, f"unisolated external operations: {boundary.violations}"
 
 
+_EARLY_QTHREADS: list = []  # 시험 파일을 부르면서 만들어진 스레드(얼리면 아래 훑기에 안 나오므로 따로 들고 본다)
+
+
+def pytest_collection_finish(session):
+    """시험 파일을 다 부른 뒤의 객체(모듈·함수 20만여 개)는 얼려 둔다 — 시험마다 전체를 훑는 데 0.12초, 4,400개에 약 500초가 들었다.
+    그 뒤에 생기는 객체와 스레드는 그대로 모두 훑는다."""
+    from PySide6.QtCore import QThread
+    gc.collect()
+    _EARLY_QTHREADS.extend(obj for obj in gc.get_objects() if isinstance(obj, QThread))
+    gc.freeze()
+
+
 def _running_qthreads() -> list[str]:
     try:
         from PySide6.QtCore import QThread
@@ -144,7 +156,7 @@ def _running_qthreads() -> list[str]:
         return []
     gc.collect()
     names: list[str] = []
-    for obj in gc.get_objects():
+    for obj in [*_EARLY_QTHREADS, *gc.get_objects()]:
         if isinstance(obj, QThread):
             try:
                 if obj.isRunning():

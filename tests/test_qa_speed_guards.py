@@ -273,3 +273,30 @@ def test_matrix_threads_are_limited_before_numpy_loads():
     import conftest
     assert not conftest.NUMPY_WAS_LOADED
     assert os.environ["OPENBLAS_NUM_THREADS"] == "1"
+
+
+def test_leak_check_sees_threads_made_before_and_after_freezing():
+    """시험 파일을 부른 뒤의 객체를 얼려도(시간 줄이기) 끝나지 않은 스레드는 그대로 잡는다."""
+    import gc
+
+    import conftest
+    from PySide6.QtCore import QThread
+    assert gc.get_freeze_count() > 10_000
+
+    class Waiting(QThread):
+        def run(self):
+            self.exec()
+    early, late = Waiting(), Waiting()
+    conftest._EARLY_QTHREADS.append(early)
+    try:
+        for thread in (early, late):
+            thread.start()
+            while not thread.isRunning():
+                thread.wait(1)
+        assert conftest._running_qthreads().count("Waiting") >= 2
+    finally:
+        conftest._EARLY_QTHREADS.remove(early)
+        for thread in (early, late):
+            thread.quit()
+            thread.wait()
+    assert "Waiting" not in conftest._running_qthreads()
