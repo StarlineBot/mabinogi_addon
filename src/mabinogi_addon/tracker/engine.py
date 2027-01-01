@@ -22,7 +22,7 @@ from ..detect.buff_detector import Detection
 from ..detect.favorites import FavoritesReader
 from ..detect.icon_matcher import DEFAULT_THRESHOLD
 from ..detect.list_scale import ICON, ScaleFinder, resize_templates, text_scales
-from ..detect.slot_grid import BuffColumn, IconSheet
+from ..detect.slot_grid import LEARN, BuffColumn, IconSheet
 from ..detect.time_render import RenderReader
 from .buff_state import BuffStateMachine, Event, State
 
@@ -305,6 +305,8 @@ class BuffEngine:
         if size != self.icon_size:
             self._use_icon_size(size)
             detections = self._find_icons(region, now)
+        if self._hand_cut and self._scale_finder.searching(size):  # 150% 화면을 100%로 읽는 처음 몇 번은 엉뚱한 자리도 웬만큼 맞는다(QA 01-02)
+            detections = [d for d in detections if d.buff_id not in self._hand_cut or d.score >= LEARN.whole]
         if self.favorites is not None:
             if foreground and self._was_foreground is False:
                 self.favorites.recheck()   # 알트탭에서 돌아옴

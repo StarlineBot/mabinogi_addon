@@ -2,6 +2,7 @@
 
 게임이 아이콘을 늘려 그리는 것처럼 100% 화면을 키워 125%·150% 화면을 만든다(실제 125% 화면은 버프 목록 1장)."""
 from functools import lru_cache
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -12,7 +13,7 @@ from test_slot_grid import TRUTH, load, names_of
 from mabinogi_addon import catalog, image_io
 from mabinogi_addon.detect import bar_scale
 from mabinogi_addon.detect.list_scale import resize_templates
-from mabinogi_addon.detect.slot_grid import BuffColumn, DebuffRow, IconSheet
+from mabinogi_addon.detect.slot_grid import BuffColumn, Cut, DebuffRow, IconSheet, _HandCut
 from mabinogi_addon.tracker import BuffEngine
 from mabinogi_addon.tracker.debuff_engine import GRID_MARGIN, DebuffEngine
 
@@ -179,3 +180,55 @@ def test_registering_from_screen_notes_current_size(tmp_path, monkeypatch, kind)
         assert saved == [None, 1.25]
     finally:
         tab.close()
+
+
+@pytest.mark.parametrize("scale, name", [
+    (1.25, "2026-11-03_나눔고딕_1080_행진곡59초빨강_밝은배경.png"),
+    (1.25, "image02.png"),
+    (1.25, "image03.png"),
+    (1.25, "2026-11-03_나눔고딕_1080_시간없는목록.png"),
+    (1.25, "2026-11-03_나눔고딕_1080_전장의서곡55초빨강.png"),
+    (1.5, "image.png"),
+    (1.5, "스크린샷 2026-10-12 000512.png"),
+    (1.5, "스크린샷 2026-10-09 201512.png"),
+    (1.5, "스크린샷 2026-10-12 200625.png"),
+    (1.5, "스크린샷 2026-12-21 172651.png"),
+    (1.5, "스크린샷 2026-10-16 234015.png"),
+    (1.5, "스크린샷 2026-11-06 013739.png"),
+])
+def test_registered_but_absent_buff_never_turns_on_when_enlarged(scale, name):
+    """QA 01-02: 등록만 하고 걸리지 않은 버프(개발용 아이콘 16개)가 큰 인터페이스에서 켜졌다. 걸린 것은 그대로 읽는다."""
+    folder = Path(__file__).parents[1] / "devdata" / "buff" / "icon"
+    mine = {p.stem.removesuffix("_enable"): catalog.load_template(p) for p in sorted(folder.glob("*.png"))}
+    mine = {bid: icon for bid, icon in mine.items() if bid not in bundled("buff")}
+    assert len(mine) >= 10
+    templates = {**bundled("buff"), **mine}
+    x, y, w, h = TRUTH["buff"][name]["region"]
+    original = load(name)[y:y + h, x:x + w]
+    real = set(TRUTH["buff"][name]["rows"])
+
+    def watch(now, known):
+        engine = BuffEngine(templates, list(templates), anchor_id="premium_battle", favorites=True)
+        if known:
+            engine._use_icon_size(round(16 * now))
+        region = grown(original, now)
+        for i in range(30):
+            seen = {e.buff_id for e in engine.tick(region, i * 0.05).entries}
+            assert not (seen & set(mine)) - real, (now, known, i)
+        return seen & set(mine)
+
+    usual = watch(1.0, True)
+    assert usual <= watch(scale, True)  # 100%에서 읽은 것은 커져도 읽는다
+    assert usual <= watch(scale, False)  # 앱을 켠 직후 — 크기를 스스로 찾는 동안에도 켜지지 않는다
+
+
+def test_near_black_background_scores_stay_a_correlation():
+    """거의 검은 칸에서 계산 오차로 1점을 넘는 점수(1.3)가 나와 없는 버프가 잡혔다."""
+    name = "스크린샷 2026-12-21 172651.png"
+    x, y, w, h = TRUTH["buff"][name]["region"]
+    column = grown(load(name)[y:y + h, x:x + w], 1.5)[:, 6:30]
+    icon = catalog.load_template(Path(__file__).parents[1] / "devdata" / "buff" / "icon" / "flame_of_resurrection.png")
+    windows = np.stack([column[y:y + 24] for y in range(700, 1100)])
+    for cell in (16, 18):
+        whole, inner = _HandCut([[Cut(icon, cell)]], 24, 4, False)._places(windows)
+        assert max(whole.max(), inner.max()) < 1.001, cell

@@ -54,6 +54,10 @@ class ScaleFinder:
         self._best = (0.0, ICON)
         self.failed_sweeps = 0  # 모든 크기를 재도 아이콘이 없던 횟수(크기를 찾으면 0)
 
+    def searching(self, size: int) -> bool:
+        """읽고 있는 크기가 맞는지 아직 모르나 — 기본 아이콘으로 확인한 적이 없고, 크기를 한 바퀴 다 재 보기 전."""
+        return self.known != size and not self.failed_sweeps and not self._rest
+
     def templates(self, size: int) -> dict[str, np.ndarray]:
         if size not in self._cache:
             self._cache[size] = resize_templates(self._templates, size, self._taken)

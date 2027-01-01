@@ -23,6 +23,8 @@ class Limits(NamedTuple):
 
 LEARN = Limits(0.80, 0.75)  # 직접 등록한 아이콘이 칸에서 얼마나 어긋났는지 정할 만큼 잘 맞음
 DEBUFF, BUFF = Limits(0.60, 0.55), Limits(0.65, 0.65)
+BLURRY = 20         # 화면에 맞춘 그림(adopt)은 칸이 이만큼 클 때(125%부터)만 다시 본다 — 110%(17.6px)는 반올림 탓에 줄이면 진짜도 0.64까지 떨어진다
+STILL = Limits(0.69, 0.68)  # 큰 인터페이스의 직접 등록 아이콘을 100% 크기로 줄여 다시 볼 때(_still)
 
 
 class Hit(NamedTuple):
@@ -182,7 +184,8 @@ class _HandCut:
 
     def _places(self, patches: np.ndarray) -> list[np.ndarray]:
         """(칸 × 모든 자리) 전체 점수, 안쪽 점수."""
-        flat = patches.reshape(len(patches), -1).astype(np.float32) - 128
+        flat = patches.reshape(len(patches), -1).astype(np.float32)
+        flat -= flat.mean(axis=1, keepdims=True)  # 칸 평균을 먼저 빼 둔다 — 단색에 가까운 배경은 큰 수끼리 빼다 오차로 1.3점이 나왔다(QA 01-02)
         colors = flat.reshape(len(patches), -1, 3)
         found = []
         for vectors, covers in self._parts:
@@ -212,6 +215,7 @@ class IconSheet:
         self._looking, self._turn = [], 0  # 이번에 다른 크기로도 보는 등록 아이콘(look)
         self._taken, self._screen = taken or {}, size  # _screen: 화면에 그려진 칸 한 변(디버프는 화면을 줄여 읽어 size와 다르다)
         self._pictures = {k: self._cuts(k) for k in self._raw}
+        self._small: dict[str, _HandCut] = {}  # 100% 크기로 줄여 다시 볼 때 쓰는 것(_still)
         self.adopted: dict[str, np.ndarray] = {}  # 직접 등록한 아이콘 → 화면에서 칸에 맞춘 그림(메모리에서만, 사용자 파일은 그대로)
         self._build()
 
@@ -333,7 +337,23 @@ class IconSheet:
         best = (whole + inner).argmax(axis=1)
         rows = np.arange(len(best))
         whole, inner = whole[rows, best], inner[rows, best]
-        return best, whole, inner, (whole >= limits.whole) & (inner >= limits.inner)
+        ok = (whole >= limits.whole) & (inner >= limits.inner)
+        if self._raw and self.size > ICON:
+            for i in np.flatnonzero(ok & ((whole < LEARN.whole) | (inner < LEARN.inner))):
+                ok[i] = self._still(self.ids[best[i]], patches[i])
+        return best, whole, inner, ok
+
+    def _still(self, bid: str, patch: np.ndarray) -> bool:
+        """큰 인터페이스에서 애매하게 맞은 직접 등록 아이콘을 100% 크기로 줄여 다시 본다 — 늘려 그린 그림은 흐려서 다른 아이콘과도 닮아
+        안 걸린 버프가 켜졌다(QA 01-02). 자를 때의 크기를 모르면 가능한 크기를 모두 견준다."""
+        if bid not in self._raw or (bid in self.adopted and self.size < BLURRY):
+            return True
+        if bid not in self._small:
+            cuts = self._pictures.get(bid) or [Cut(self.adopted[bid], self.size)]
+            self._small[bid] = _HandCut([cuts], ICON, 3, self._per_color)
+        small = cv2.resize(patch, (ICON, ICON), interpolation=cv2.INTER_CUBIC)
+        whole, inner = (float(part[0, 0]) for part in self._small[bid].scores(small[None], False))
+        return whole >= STILL.whole and inner >= STILL.inner
 
     def adopt(self, image: np.ndarray, hits: list[Hit]) -> None:
         """자리가 확실한 칸에서 아주 잘 맞은 직접 등록 아이콘은 칸에 맞춘 그림으로 바꿔 쓴다 — 그 뒤로는 기본 아이콘과 똑같이 다룬다."""
@@ -348,6 +368,7 @@ class IconSheet:
             for bid, picture in found.items():
                 self.icons[self.ids.index(bid)] = picture
                 del self._pictures[bid]
+                self._small.pop(bid, None)
             self.adopted = {**self.adopted, **found}
             self._build()
 
