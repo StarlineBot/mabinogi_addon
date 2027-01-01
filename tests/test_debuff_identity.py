@@ -54,10 +54,11 @@ def test_identity_change_releases_old_latch_and_empty_frame_restores_both(librar
     assert run(engine, np.zeros((16, 16, 3), np.uint8), start=6) == set(PAIR)
 
 
-def test_identical_custom_templates_do_not_claim_two_identities(library):
+def test_identical_custom_templates_are_reported_together(library):
+    """두 이름이 똑같은 그림이면 가를 수 없다 — 함께 걸림으로 본다(0.79.0, docs/detect-grid-spec.md. 전엔 둘 다 안 걸림)."""
     pixels = image_io.imread(ASSETS / f"{PAIR[0]}.png")
     engine = DebuffEngine({bid: pixels.copy() for bid in PAIR}, list(PAIR))
-    assert run(engine, pixels) == set(PAIR)
+    assert run(engine, pixels) == set()
 
 
 def test_unregistered_peer_does_not_disable_a_single_template(library):
@@ -84,6 +85,8 @@ def test_annotated_original_scenes_and_single_slots_keep_identities(library):
             if label not in names:
                 continue
             sx = x + slot * scene["stride"]
+            if scene["id"] == "S21":  # 흐린 저장본: 칸 하나만 떼어 놓으면 배경 무늬와 가르지 않는다 — 줄에서는 위처럼 읽는다
+                continue
             patch = frame[y:y + 16, sx:sx + 16]
             assert run(DebuffEngine(library, list(PAIR)), patch) == set(PAIR) - {names[label]}, (
                 scene["id"], slot, label)
@@ -102,7 +105,7 @@ def test_identity_verification_has_bounded_color_work(library, monkeypatch):
         calls.append(region.shape)
         return original(region, template)
     monkeypatch.setattr(module, "match_icon", record)
-    engine = DebuffEngine(library, list(PAIR))
+    engine = DebuffEngine(library, list(PAIR), grid=False)  # 0.78까지의 찾기(숨은 설정)
     engine.tick(frame, 0)
     assert 0 < len(calls) <= len(PAIR) * 4 * 2
     assert all(shape == (16, 16, 3) for shape in calls)
@@ -174,7 +177,7 @@ def test_real_startup_keeps_hidden_peer_reference_across_rebuilds(startup, track
 
 @pytest.mark.parametrize("tracked", PAIR)
 def test_hidden_peer_is_never_globally_searched_or_returned(library, tracked, monkeypatch):
-    engine = DebuffEngine({tracked: library[tracked]}, [tracked], reference_templates=library)
+    engine = DebuffEngine({tracked: library[tracked]}, [tracked], reference_templates=library, grid=False)  # 0.78까지의 찾기
     actual = next(bid for bid in PAIR if bid != tracked)
     pixels = image_io.imread(ASSETS / f"{actual}.png")
     original = engine._candidate_best
@@ -198,7 +201,7 @@ def test_auto_start_is_independent_of_boss_pattern_feature(startup, monkeypatch,
     monkeypatch.setattr(config, "load_boss_pattern", lambda: {"enabled": False})
     monkeypatch.setattr(config, "load_boss_bar_region", lambda: hp_region)
     captures = []
-    def capture(region, shift=None):
+    def capture(region, shift=None, margin=None):
         result = object()
         captures.append(result)
         return result
@@ -207,3 +210,19 @@ def test_auto_start_is_independent_of_boss_pattern_feature(startup, monkeypatch,
     assert w._debuff_engine.gate_mode == "auto"
     assert len(captures) == 1  # 보스바는 보스 탭이 읽은 결과를 쓴다 — 디버프 쪽에서 따로 찍지 않음
     assert w._debuff_engine.presence_fn is w.boss_tab.presence_signal and w._debuff_engine.wants_presence
+
+
+@pytest.mark.parametrize("old", [False, True])
+def test_hidden_setting_chooses_the_old_search(startup, monkeypatch, old):
+    """general.oldIconSearch — 0.78까지의 찾기로 되돌리는 숨은 설정(docs/detect-grid-spec.md 5절, 한 버전만)."""
+    from mabinogi_addon import config
+
+    w, _, _, module = startup
+    monkeypatch.setattr(config, "load_general_flag", lambda key, default=False, *a: old if key == "oldIconSearch" else default)
+    made = []
+    monkeypatch.setattr(module, "create_live_source", lambda region, shift=None, margin=None: made.append(margin) or object())
+    started = []
+    monkeypatch.setattr(module.BuffController, "start", lambda self, source, engine, **k: started.append(k["interval_ms"]))
+    w._start_debuff_tracking()
+    engine = w._debuff_engine
+    assert (engine._slots is None, engine._margin == 0, made[0] is None, started) == (old, old, old, [150 if old else 50])

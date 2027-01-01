@@ -20,7 +20,8 @@ from ..detect.binarize import binarize
 from ..detect.buff_detector import Detection
 from ..detect.favorites import FavoritesReader
 from ..detect.icon_matcher import DEFAULT_THRESHOLD
-from ..detect.list_scale import ICON, ScaleFinder, text_scales
+from ..detect.list_scale import ICON, ScaleFinder, resize_templates, text_scales
+from ..detect.slot_grid import BuffColumn, IconSheet
 from ..detect.time_render import RenderReader
 from .buff_state import BuffStateMachine, Event, State
 
@@ -108,7 +109,11 @@ class BuffEngine:
         threshold: float = DEFAULT_THRESHOLD,
         favorites: bool = False,
         favorites_separator: int | None = None,
+        grid: bool = True,
+        reference_templates: dict[str, np.ndarray] | None = None,
     ) -> None:
+        """grid: 칸마다 등록 아이콘 전체와 비교하는 방식(docs/detect-grid-spec.md). False = 0.78까지의 방식(숨은 설정, 한 버전만 남김).
+        reference_templates: 추적하지 않는 아이콘 — 칸의 1등을 가릴 때만 쓴다."""
         self._templates = templates
         self._order = list(order)
         self._anchor = anchor_id
@@ -123,10 +128,13 @@ class BuffEngine:
         self._base = (templates, tuple(icon_column), time_x0, row_pad_top, row_height, favorites_separator)
         self._scale_finder = ScaleFinder(templates, tuple(icon_column))
         self.icon_size = ICON
+        self._grid, self._others = grid, reference_templates or {}
+        self._slots = self._slot_reader()
         self._render_times: RenderReader | None = None
         # 즐겨찾기 칸 읽기(기획서 3.1.1): 구분선 위 = 즐겨찾기(켜짐/꺼짐), 아래 = 기존 목록. 0.33.0부터 앱은 항상 켠다(전체 공개) —
         # 구분선이 없으면 전체를 목록으로 읽어 예전과 같다. favorites_separator: 지난 실행에서 저장한 구분선 y.
-        self.favorites = FavoritesReader(templates, icon_column, favorites_separator) if favorites else None
+        self.favorites = FavoritesReader(templates, icon_column, favorites_separator,
+                                         sheet=self._slots and self._slots.sheet) if favorites else None
         # 선 확인 전 거짓 종료 알림 방지(0.33.0): 마지막 시간 판독이 실패한 버프는 알림을 보류(소비 안 함).
         self._read_ok: dict[str, bool] = {}
 
@@ -181,6 +189,24 @@ class BuffEngine:
         """지원하는 크기를 모두 재 봐도 등록 아이콘이 하나도 없었나(상태 줄 안내용)."""
         return self._scale_finder.failed_sweeps >= 2
 
+    def _slot_reader(self) -> BuffColumn | None:
+        if not self._grid:
+            return None
+        return BuffColumn(IconSheet(self._templates, self.icon_size, resize_templates(self._others, self.icon_size)), self._anchor)
+
+    def _find_icons(self, region: np.ndarray, now: float) -> list[Detection]:
+        """아이콘 열의 칸들 → 버프마다 가장 잘 맞는 줄 하나(같은 그림을 쓰는 다른 버프가 여러 줄 있을 수 있다)."""
+        if self._slots is None:
+            held = {bid: self._last_y[bid] for bid in self._present_prev if bid in self._last_y}
+            return detect_buffs(region, self._templates, self._icon_column, self._threshold, held=held, inner=self.icon_size != ICON)
+        x0, x1 = self._icon_column
+        best: dict[str, Detection] = {}
+        for hit in self._slots.read(region[:, x0:x1], now):
+            for bid in hit.ids:
+                if bid not in best or hit.whole > best[bid].score + 0.005:  # 거의 같으면 윗줄
+                    best[bid] = Detection(bid, hit.whole, hit.y)
+        return sorted(best.values(), key=lambda d: d.y)
+
     def _use_icon_size(self, size: int) -> None:
         """게임 인터페이스 크기가 다름 — 아이콘·줄 간격·시간 자리·글자 크기를 모두 그 크기로(버프 상태·시계는 그대로)."""
         _templates, _column, time_x0, pad, height, separator = self._base
@@ -189,10 +215,11 @@ class BuffEngine:
         self.icon_size = size
         self._templates = self._scale_finder.templates(size)
         self._icon_column = self._scale_finder.column(size)
+        self._slots = self._slot_reader()
         self._time_x0, self._row_pad_top, self._row_height = round(time_x0 * k), round(pad * k), round(height * k)
         self._render_times = None if size == ICON else RenderReader(text_scales(size))
         if self.favorites is not None:
-            self.favorites = FavoritesReader(self._templates, self._icon_column, separator, size)
+            self.favorites = FavoritesReader(self._templates, self._icon_column, separator, size, sheet=self._slots and self._slots.sheet)
         self._present_prev, self._last_y, self._last_read_at = set(), {}, {}  # 예전 크기의 줄 자리
         self._unread_streak, self.time_unreadable = 0, False
 
@@ -252,14 +279,11 @@ class BuffEngine:
         # foreground: 게임이 포그라운드일 때만 '소리 알림(만료 임박)'을 낸다. 탐지·시간
         # 읽기는 포커스와 무관하게 계속해 시간을 동기화하되, 알림만 포커스+화면 확정 시로
         # 제한한다(비포커스 중의 거짓/추정 알림 방지). 복귀하면 아직 임박인 버프는 그때 운다.
-        held = {bid: self._last_y[bid] for bid in self._present_prev if bid in self._last_y}
-        detections = detect_buffs(
-            region, self._templates, self._icon_column, self._threshold, held=held, inner=self.icon_size != ICON
-        )
+        detections = self._find_icons(region, now)
         size = self._scale_finder.update(region, self.icon_size, detections)
         if size != self.icon_size:
             self._use_icon_size(size)
-            detections = detect_buffs(region, self._templates, self._icon_column, self._threshold, inner=size != ICON)
+            detections = self._find_icons(region, now)
         if self.favorites is not None:
             if foreground and self._was_foreground is False:
                 self.favorites.recheck()   # 알트탭에서 돌아옴

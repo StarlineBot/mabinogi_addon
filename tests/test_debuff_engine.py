@@ -73,7 +73,8 @@ def test_redetect_hides_again_after_confirm():
     eng = DebuffEngine(tpl, ["a", "b"], reappear_sec=1.5)
     eng.tick(_empty(), now=0.0)  # 둘 다 표시
     eng.tick(_region_with(tpl["b"]), now=0.2)
-    assert _shown(eng.tick(_region_with(tpl["b"]), now=0.6)) == ["a"]  # b 확정 → 숨김
+    eng.tick(_region_with(tpl["b"]), now=0.5)  # 줄 찾기는 0.5초에 한 번
+    assert _shown(eng.tick(_region_with(tpl["b"]), now=0.7)) == ["a"]  # b 확정 → 숨김
 
 
 def test_short_gap_recovery_keeps_applied_debuff_hidden():

@@ -25,6 +25,7 @@ import numpy as np
 
 from .buff_detector import inner_ok
 from .icon_matcher import match_icon
+from .slot_grid import BUFF, IconSheet
 
 _log = logging.getLogger("mabinogi_addon.favorites")
 
@@ -246,8 +247,10 @@ class FavoritesReader:
     STICKY_RETURNS = 2
 
     def __init__(self, templates: dict[str, np.ndarray], icon_column: tuple[int, int],
-                 separator: int | None = None, icon_size: int = 16) -> None:
+                 separator: int | None = None, icon_size: int = 16,
+                 sheet: IconSheet | None = None) -> None:
         self._templates = templates
+        self._sheet = sheet  # 켜진 줄의 그림 확인을 칸 비교(slot_grid)로 — 없으면 0.78까지의 점수(ON_THRESHOLD)
         self._icon_column = icon_column
         self._size = icon_size  # 게임이 그리는 아이콘 크기(16 = 인터페이스 100%) — 줄을 아직 모를 때의 줄 간격·안쪽 확인
         # separator: 지난 실행에서 확인해 영역 기준으로 저장한 구분선 y(0.33.0). 첫 프레임부터 쓴다 —
@@ -321,9 +324,21 @@ class FavoritesReader:
                         moved=self.separator != before)
         if remapped or self._frame % (self.SCAN_EVERY * 4) == 0:
             self.row_count = count_rows(gray, self.separator, self.rows, self._pitch())
-        self.on = {bid: row_is_on(region, row.x, row.y, row.size) and self._row_score(gray, bid, row) >= ON_THRESHOLD
+        self.on = {bid: row_is_on(region, row.x, row.y, row.size) and self._is_icon(region, gray, bid, row)
                    for bid, row in self.rows.items()}
         return self.separator
+
+    def _is_icon(self, region: np.ndarray, gray: np.ndarray, bid: str, row: FavoriteRow) -> bool:
+        """이름 글자가 흰 줄(켜짐)만 그림을 본다 — 그 칸의 1등이 이 버프인가."""
+        if self._sheet is None or region.ndim != 3:
+            return self._row_score(gray, bid, row) >= ON_THRESHOLD
+        size = self._sheet.size
+        slots = [region[y:y + size, row.x:row.x + size] for y in range(max(0, row.y - 1), row.y + 2)]
+        slots = [s for s in slots if s.shape[:2] == (size, size)]
+        if not slots:
+            return False
+        best, whole, inner, ok = self._sheet.judge(np.stack(slots), BUFF)
+        return any(good and bid in self._sheet.names(k) for k, good in zip(best, ok))
 
     def _row_score(self, gray: np.ndarray, bid: str, row: FavoriteRow) -> float:
         """기억한 줄 자리(±3px)에서 그 버프 아이콘 점수."""

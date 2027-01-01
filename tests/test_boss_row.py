@@ -14,8 +14,8 @@ import pytest
 from mabinogi_addon import catalog, config, image_io
 from mabinogi_addon.capture import Region
 from mabinogi_addon.debuff_gate import DebuffOverlayGate
-from mabinogi_addon.detect import bar_scale, boss_read, boss_row
-from mabinogi_addon.tracker.debuff_engine import DebuffEngine
+from mabinogi_addon.detect import bar_scale, boss_read, boss_row, slot_grid
+from mabinogi_addon.tracker.debuff_engine import GRID_MARGIN, DebuffEngine
 from mabinogi_addon.ui.autofind_v2_controller import debuff_from_boss
 
 DATA = Path(__file__).parent / "data"
@@ -54,7 +54,7 @@ class _Watcher:
 
 
 class Fight:
-    """앱 연결 그대로: 보스 탭 0.3초, 디버프 0.15초, 오버레이 게이트 0.6초(앱 0.7초)."""
+    """앱 연결 그대로: 보스 탭 0.3초, 디버프 0.15초(앱 0.05초), 오버레이 게이트 0.6초(앱 0.7초)."""
 
     def __init__(self, monkeypatch, boss, debuff=None, scale=1.0):
         from PySide6.QtWidgets import QApplication
@@ -79,8 +79,9 @@ class Fight:
             full_frame = staticmethod(lambda: self.image)
             release = staticmethod(lambda: None)
         monkeypatch.setattr(shared_live._SharedLiveCamera, "acquire", classmethod(lambda cls: Camera))
-        self.source = shared_live.RegionView(Region(*box), lambda: boss_row.debuff_shift(box, *tab.row_state(), scale))
-        self.engine = DebuffEngine(templates(), ICONS, gate_mode="auto")
+        self.source = shared_live.RegionView(Region(*box), lambda: boss_row.debuff_shift(box, *tab.row_state(), scale),
+                                             lambda: round(GRID_MARGIN * scale))
+        self.engine = DebuffEngine(templates(), ICONS, gate_mode="auto", margin=GRID_MARGIN)
         self.engine.set_warn_gone_ids(set(ICONS))
         self.engine.presence_fn, self.engine.scale_fn = tab.presence_signal, bar_scale.current
         self.gate, self.visible, self.alerts = DebuffOverlayGate(), True, []
@@ -260,33 +261,31 @@ def _shown_after(engine, region, start, seconds):
     return start + seconds
 
 
-# 흐린 저장본(예전 보스바 읽기로는 못 찾던 화면): 바탕이 크레센도와 0.61 — 해제 기준(0.58) 위. 칸을 먼저 찾는 방식(docs/detect-grid-spec.md)에서 없앤다
-BLURRY = ("크레센도", "스크린샷 2026-10-09 195115.png")
-
-
 def removed_debuff_is_reported_missing(screens):
-    """빈 끝 칸에 아이콘을 붙였다(걸림) 뗀 뒤(빠짐) 다시 붙임 — 20종 모두. 수정 전: 마기그래프 28/44, 쿤 10/41, 와이어웹 6/37 화면에서 계속 '걸림'."""
+    """디버프 줄의 다음 빈 칸에 아이콘을 붙였다(걸림) 뗀 뒤(빠짐) 다시 붙임 — 목록 전부. 0.78: 마기그래프 28/44, 쿤 10/41, 와이어웹 6/37 화면에서 계속 '걸림',
+    흐린 195115에서 크레센도(바탕이 0.61)."""
     stuck, missed = [], []
     for name, box, region, _ in screens:
         if box is None or region.shape[0] < 60:
             continue
-        slot = region[16:32, 480:496]
-        if slot.std() > 25:  # 끝 칸이 비어 있지 않음
+        row = slot_grid.DebuffRow(slot_grid.IconSheet(templates(), per_color=True))
+        hits = row.read(region, 0.0)
+        if not hits or max(h.x for h in hits) > region.shape[1] - 40:
             continue
-        base = DebuffEngine(templates(), ICONS)
-        scores = base.best_scores(region)
-        for bid in ICONS:
-            icon = base._variants[bid][0]
-            if scores[bid] >= base.detect_threshold_for(bid) or icon.shape[:2] != (16, 16):
+        (y, _), x = row.place, max(h.x for h in hits) + slot_grid.PITCH
+        there = {bid for h in hits for bid in h.ids}
+        for bid in set(ICONS) - there:
+            icon = templates()[bid]
+            if icon.shape[:2] != (16, 16):
                 continue
             engine = DebuffEngine({bid: templates()[bid]}, [bid], reference_templates=templates())
             on = region.copy()
-            on[16:32, 480:496] = icon
+            on[y:y + 16, x:x + 16] = icon
             t = _shown_after(engine, on, 0.0, 0.75)
             missed += [(name, bid)] if engine._shown[bid] else []
             t = _shown_after(engine, region, t, 0.75)
-            stuck += [] if engine._shown[bid] or (bid, name) == BLURRY else [(name, bid, round(scores[bid], 3))]
-            _shown_after(engine, on, t, 0.75)
+            stuck += [] if engine._shown[bid] else [(name, bid)]
+            _shown_after(engine, on, t, 0.9)
             missed += [(name, bid, "다시")] if engine._shown[bid] else []
     assert stuck == [] and missed == []
 

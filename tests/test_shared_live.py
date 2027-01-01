@@ -332,3 +332,14 @@ def test_tracking_closed_while_rebuilding_releases_the_new_camera(live):
     w.views = []
     w.pending[0]()
     assert w.cams[1].released and shared_live._SharedLiveCamera._instance is None
+
+
+def test_margin_keeps_the_region_in_the_middle_even_at_the_screen_edge():
+    """디버프 캡처의 위아래 여유: 화면 밖은 검정으로 채워 등록 자리가 늘 가운데(엔진이 margin만큼 안쪽을 본다)."""
+    frame = np.arange(100 * 50 * 3, dtype=np.uint32).astype(np.uint8).reshape(100, 50, 3)
+    view = shared_live.RegionView.__new__(shared_live.RegionView)
+    for top in (40, 5, 75):
+        view._region, view._shift, view._margin = Region(10, top, 20, 20), None, lambda: 15
+        view._camera = type("Cam", (), {"full_frame": staticmethod(lambda: frame)})
+        out = view.grab()
+        assert out.shape == (50, 20, 3) and (out[15:35] == frame[top:top + 20, 10:30]).all()

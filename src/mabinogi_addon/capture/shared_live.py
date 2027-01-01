@@ -22,6 +22,7 @@ import logging
 import threading
 import time
 
+import cv2
 import numpy as np
 
 from .base import FrameSource, Region
@@ -322,8 +323,9 @@ def note_screen_moved() -> None:
 class RegionView(FrameSource):
     """공유 카메라의 전체 프레임에서 지정 영역만 잘라 돌려준다."""
 
-    def __init__(self, region: Region, shift=None) -> None:
+    def __init__(self, region: Region, shift=None, margin=None) -> None:
         self._region = region
+        self._margin = margin  # () -> px: 위아래로 더 찍을 여유(없으면 0). 화면 밖은 검정으로 채워 자리가 밀리지 않게
         self._shift = shift  # () -> px: 지금 세로로 옮겨 찍을 만큼(없으면 그대로)
         self._camera = _SharedLiveCamera.acquire()
 
@@ -335,6 +337,15 @@ class RegionView(FrameSource):
         move = 0 if self._shift is None else self._shift()
         top, bottom = top + move, bottom + move
         h, w = frame.shape[:2]
+        margin = 0 if self._margin is None else self._margin()
+        if margin:
+            top, bottom, left, right = top - margin, bottom + margin, max(0, left), min(w, right)
+            if right <= left or bottom <= 0 or top >= h:
+                return None
+            crop = frame[max(0, top):min(h, bottom), left:right]
+            if top >= 0 and bottom <= h:
+                return crop
+            return cv2.copyMakeBorder(crop, max(0, -top), max(0, bottom - h), 0, 0, cv2.BORDER_CONSTANT)
         # 화면 경계로 클램프(영역이 화면 밖으로 조금 나가도 안전)
         left, top = max(0, left), max(0, top)
         right, bottom = min(w, right), min(h, bottom)

@@ -33,7 +33,7 @@ from .. import autofind_regions, config, paths
 from ..capture import Region, create_live_source
 from ..catalog import DEFAULT_HIDDEN_BUFFS, DETECT_ALWAYS_BUFFS, available_catalog, available_debuff_catalog, build_templates
 from ..system.window_watcher import create_window_watcher
-from ..tracker.debuff_engine import DebuffEngine
+from ..tracker.debuff_engine import GRID_MARGIN, DebuffEngine
 from ..tracker.engine import BuffEngine
 from .bead_split_tab import BeadSplitTab
 from .boss_tab import BossTab
@@ -2510,6 +2510,8 @@ class MainWindow(QMainWindow):
             alert_before2=alert_before2,
             favorites=True,  # 즐겨찾기 칸 함께 읽기(기획서 3.1.1 — 0.33.0 전체 공개, 구분선 없으면 예전과 같음)
             favorites_separator=config.load_favorites_separator(),  # 지난 실행에서 확인한 구분선(첫 프레임부터)
+            grid=not config.load_general_flag("oldIconSearch", False),  # 숨은 설정: 0.78까지의 찾기(docs/detect-grid-spec.md 5절)
+            reference_templates=build_templates([b for b in catalog if b.id not in tracked_ids]),  # 칸의 1등을 가릴 때만
         )
         self.buff_controller = BuffController(
             self.buff_overlay,
@@ -2627,8 +2629,10 @@ class MainWindow(QMainWindow):
             from ..detect import bar_scale, boss_row
             box = tuple(int(v) for v in to_physical(region))
             # 보스바가 전투 중 한두 줄 오르내리면 디버프 줄도 같이 — 줄은 보스 탭이 정하고 여기서는 그만큼 옮겨 찍기만
+            grid = not config.load_general_flag("oldIconSearch", False)  # 숨은 설정: 0.78까지의 찾기(docs/detect-grid-spec.md 5절)
             source = create_live_source(
-                Region(*box), lambda: boss_row.debuff_shift(box, *self.boss_tab.row_state(), bar_scale.current()))
+                Region(*box), lambda: boss_row.debuff_shift(box, *self.boss_tab.row_state(), bar_scale.current()),
+                (lambda: round(GRID_MARGIN * bar_scale.current())) if grid else None)
         except ImportError:
             return  # dxcam 없음(맥/개발) → 라이브 미시작(정상)
         except Exception as exc:  # noqa: BLE001 — Windows에서 실제 실패 시 진단 로그
@@ -2642,13 +2646,15 @@ class MainWindow(QMainWindow):
         tracked = [b for b in catalog if b.id in set(order)]
         # 쿨다운 알림은 추적 중인 디버프만 센다(사용자 결정 12-17) → 따로 매칭에 넣지 않음.
         reference_ids = DebuffEngine.reference_ids(order)
-        references = [b for b in catalog if b.id in reference_ids]
+        references = [b for b in catalog if b.id not in set(order) and (grid or b.id in reference_ids)]
         gate_mode = self.debuff_tab.effective_gate_mode()
         self._debuff_engine = DebuffEngine(
             build_templates(tracked),
             order,
             gate_mode=gate_mode,
             reference_templates=build_templates(references),
+            grid=grid,
+            margin=GRID_MARGIN if grid else 0,
         )
         self._debuff_engine.set_warn_gone_ids(self._debuff_warn_gone_ids())
         self._debuff_engine.scale_fn = bar_scale.current
@@ -2669,10 +2675,9 @@ class MainWindow(QMainWindow):
             on_change=lambda: self._refresh_buff_overlay("debuff"),
         )
         self.debuff_controller.set_paused(self._paused)  # 재생성 시 일시정지 상태 유지
-        # 보스에서 떨어진 디버프(재적용 필요)를 빨리 캐치하도록 150ms 주기.
-        # 표시한 것만 매칭이라 비용은 낮다(시간 판독도 없음).
+        # 걸림·빠짐을 빨리 보도록 50ms 주기(버프와 같음) — 기억한 줄의 칸만 읽어 한 번에 1ms 안팎. 예전 찾기는 한 번이 무거워 150ms.
         self.debuff_controller.start(
-            source, self._debuff_engine, interval_ms=150
+            source, self._debuff_engine, interval_ms=50 if grid else 150
         )
 
     # ---- 디버프 오버레이: 보스바가 보일 때만(2026-11-06) ----

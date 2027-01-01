@@ -86,12 +86,26 @@ def test_each_identified_slot_hides_only_its_own_debuff():
     templates = catalog.build_templates(list(entries().values()))
     failures = []
     for scene, index, name, patch in _labeled_slots():
+        if scene == "S21":  # 흐린 저장본: 칸 하나만 떼면 배경 무늬와 가르지 않는다 — 줄 전체로는 아래 시험
+            continue
         runtime = DebuffEngine(templates, list(templates))
         expected = {name} if name in templates else set()
         got = _detected(runtime, patch)
         if got != expected:
             failures.append((scene, index, name, sorted(got)))
     assert failures == []
+
+
+def test_each_labeled_row_reads_every_identified_debuff():
+    """라벨 장면 15줄을 줄째로: 정체가 확인된 디버프는 하나도 빠지지 않고, 더 나오는 것은 라벨이 비어 있던 U04(실제 크레센도)뿐."""
+    templates = catalog.build_templates(list(entries().values()))
+    for scene in MANIFEST["scenes"]:
+        frame = image_io.imread(ROOT / scene["source"])
+        (x, y), labels = scene["row_xy"], scene["labels"]
+        row = frame[y - 2:y + 18, x - 2:x + (len(labels) - 1) * scene["stride"] + 18]
+        expected = {NAMES[label] for label in labels if label.startswith("D")} & set(templates)
+        got = _detected(DebuffEngine(templates, list(templates)), row)
+        assert got == expected | ({"크레센도"} if "U04" in labels else set()), scene["id"]
 
 
 @pytest.mark.parametrize("name, old_floor", [("모모", 0.68), ("방해 카드", 0.64)])
