@@ -32,6 +32,7 @@ from PySide6.QtWidgets import (
 
 from .settings_layout import set_lock_text
 from .. import config, image_io, paths, setup_state
+from ..capture import shared_live
 from ..detect import bar_scale, boss_row
 from ..detect.boss_bar import (
     normalize_box_height,
@@ -109,6 +110,7 @@ class BossTab(QWidget):
         self._presence_signal = PresenceSignal()  # 디버프 엔진(다른 스레드)이 읽는 값 — 통째로 바꿔 끼운다
         # 보스바가 지금 몇 번째 줄인지(detect/boss_row): (판독 영역 물리 좌표, 거기서 몇 px 아래). 디버프 캡처(다른 스레드)도 읽는다 — 통째로 바꿔 끼운다
         self._row_state: tuple[tuple | None, int] = (None, 0)
+        self._seen_shot = None  # 직전에 찍은 조각 — 화면이 바뀌었나(계산하는 스레드만 씀)
         self._bar_validate = None  # make_validator 캐시(이름 글자 + % 판독)
         # 존재 판정이 필요한가(= 저체력 경고가 하나라도 켜져 있나). main_window가 연결한다.
         # 아무도 안 쓰면 매 틱 비싼 검증을 돌릴 이유가 없어 통째로 건너뛴다.
@@ -607,6 +609,9 @@ class BossTab(QWidget):
             steps["캡처"] = raw
         if frame is None:
             return out
+        if self._seen_shot is not None and not np.array_equal(self._seen_shot, frame):
+            shared_live.note_screen_moved()  # 버프·디버프 카메라가 멈췄는지 견줄 근거(약 0.1ms)
+        self._seen_shot = frame
         if rows is not None:
             frame, area, ext, pad = timed("줄 확인", self._cut_row, out, frame, area, ext, pad, scale, rows)
             if frame is None:

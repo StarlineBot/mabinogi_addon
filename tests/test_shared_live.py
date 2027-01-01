@@ -2,9 +2,10 @@
 
 import sys
 
+import numpy as np
 import pytest
 
-from mabinogi_addon.capture import shared_live
+from mabinogi_addon.capture import Region, shared_live
 
 
 class _FakeCam:
@@ -161,3 +162,143 @@ def test_falls_back_to_mss_when_dxcam_unavailable(monkeypatch):
     inst = fake_mss.instances[0]
     cam.release()  # _refs 0 → -1 ≤ 0 → 해제
     assert inst.closed  # mss도 닫힘
+
+
+# ---- 쓰는 중에 카메라가 멈춤(QA 2027-01-01): 보스바(mss)는 바뀌는데 새 화면이 없으면 다시 만든다 ----------------------
+class _Live:
+    """가짜 시계·화면. 화면 값이 바뀌면 살아 있는 카메라만 새 프레임을 준다."""
+
+    def __init__(self, monkeypatch, creatable=True):
+        self.t, self.value, self.creatable, self.cams, self.attempts = 100.0, 1, creatable, [], []
+        world = self
+
+        class Cam:
+            def __init__(self):
+                self.stuck, self.given, self.released = False, None, False
+
+            def grab(self):
+                if self.stuck or self.given == world.value:
+                    return None
+                self.given = world.value
+                return np.full((100, 200, 3), world.value, np.uint8)
+
+            def release(self):
+                self.released = True
+
+        def create():
+            world.attempts.append(world.t)
+            if not world.creatable:
+                return None
+            world.cams.append(Cam())
+            return world.cams[-1]
+        monkeypatch.setitem(sys.modules, "dxcam", _FakeDxcam({}))
+        monkeypatch.setattr(shared_live, "_create_working_camera", create)
+        self.pending = []  # 다시 만들기는 다른 스레드 — 여기선 그 틱의 읽기가 끝난 뒤에 돌린다
+        monkeypatch.setattr(shared_live, "_run_async", self.pending.append)
+        monkeypatch.setattr(shared_live.time, "monotonic", lambda: world.t)
+        monkeypatch.setattr(shared_live._SharedLiveCamera, "_instance", None)
+        self.views = [shared_live.RegionView(Region(*box)) for box in ((0, 0, 50, 50), (60, 10, 40, 20), (120, 0, 30, 90))]
+
+    def run(self, seconds, *, moving=True, boss=True, build=True):
+        """0.15초마다 세 영역(버프·디버프·파티)을 읽고, 0.3초마다 보스 탭이 바뀐 화면을 알린다."""
+        for i in range(round(seconds / 0.15)):
+            self.t += 0.15
+            if moving:
+                self.value = self.value % 250 + 1
+            if moving and boss and i % 2 == 0:
+                shared_live.note_screen_moved()
+            out = [v.grab() for v in self.views]
+            while build and self.pending:
+                self.pending.pop()()
+        return [None if o is None else int(o[0, 0, 0]) for o in out]
+
+
+@pytest.fixture
+def live(monkeypatch):
+    made = []
+
+    def make(**kwargs):
+        made.append(_Live(monkeypatch, **kwargs))
+        return made[-1]
+    yield make
+    for world in made:
+        for view in world.views:
+            view.close()
+
+
+def _stall_lines(caplog):
+    return [r.getMessage() for r in caplog.records if "화면 캡처 멈춤" in r.getMessage()]
+
+
+def test_stuck_camera_is_rebuilt_while_boss_screen_moves(live, caplog):
+    caplog.set_level("INFO", logger="mabinogi_addon.capture")
+    w = live()
+    assert w.run(10) == [w.value] * 3 and len(w.cams) == 1  # 평소: 다시 만들지 않음
+    w.cams[0].stuck = True
+    frozen = w.value
+    assert w.run(2.4) == [frozen] * 3 and len(w.cams) == 1
+    assert w.run(1.5) == [w.value] * 3  # 3초 넘김 → 새 카메라, 쓰던 세 영역이 그대로 이어짐
+    assert len(w.cams) == 2 and w.cams[0].released
+    lines = _stall_lines(caplog)
+    assert len(lines) == 1 and "다시 만들기 성공" in lines[0] and "멈춤 3." in lines[0]
+    w.run(60)
+    assert len(w.cams) == 2 and len(_stall_lines(caplog)) == 1
+
+
+def test_still_screen_is_not_a_stall(live):
+    w = live()
+    w.run(3)
+    shared_live.note_screen_moved()  # 마지막으로 바뀐 화면을 보스 탭이 늦게 알아챔
+    w.run(120, moving=False)
+    w.cams[0].stuck = True
+    w.run(120, boss=False)  # 보스 탭이 안 찍는 동안(게임이 뒤·영역 없음)엔 견줄 근거가 없다
+    assert len(w.cams) == 1
+
+
+def test_returning_to_game_starts_counting_again(live):
+    w = live()
+    w.run(3)
+    w.cams[0].stuck = True
+    w.run(2.4)
+    w.t += 600  # 게임이 뒤에 있어 아무도 안 찍음
+    w.run(2.4)
+    assert len(w.cams) == 1
+
+
+def test_failed_rebuild_keeps_reading_and_retries_every_10s(live, monkeypatch, caplog):
+    caplog.set_level("INFO", logger="mabinogi_addon.capture")
+    monkeypatch.setitem(sys.modules, "mss", _FakeMSSModule(make_fail=True))
+    w = live()
+    w.run(3)
+    w.cams[0].stuck, w.creatable = True, False
+    frozen = w.value
+    assert w.run(34) == [frozen] * 3  # 다시 못 만들어도 오류 없이 직전 화면
+    tries = w.attempts[1:]
+    assert len(tries) == 4 and min(b - a for a, b in zip(tries, tries[1:])) >= 10
+    assert len(_stall_lines(caplog)) == 1  # 실패는 처음 한 줄만
+    w.creatable = True
+    assert w.run(10.5) == [w.value] * 3
+    assert len(_stall_lines(caplog)) == 2 and w.run(30) == [w.value] * 3 and len(w.cams) == 2
+
+
+def test_failed_rebuild_falls_back_to_mss_then_returns(live, monkeypatch):
+    fake = _FakeMSSModule()
+    monkeypatch.setitem(sys.modules, "mss", fake)
+    w = live()
+    w.run(3)
+    w.cams[0].stuck, w.creatable = True, False
+    assert w.run(4) == [0, 0, 0]  # mss 화면(가짜는 검정)
+    w.creatable = True
+    assert w.run(10.5) == [w.value] * 3 and fake.instances[0].closed
+
+
+def test_tracking_closed_while_rebuilding_releases_the_new_camera(live):
+    w = live()
+    w.cams[0].stuck = True
+    w.run(24, build=False)
+    assert len(w.pending) == 1  # 만드는 중엔 겹쳐 만들지 않음
+    for view in w.views:
+        view.close()
+    w.views = []
+    w.pending[0]()
+    assert w.cams[1].released and shared_live._SharedLiveCamera._instance is None

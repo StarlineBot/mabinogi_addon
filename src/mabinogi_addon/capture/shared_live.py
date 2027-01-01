@@ -7,6 +7,9 @@ None을 돌려준다. 버프·디버프처럼 서로 다른 두 영역을 각각
 - _SharedLiveCamera: dxcam 카메라 1개를 참조카운트로 공유. full_frame()은 최대
   max_age마다 한 번만 실제 grab(변화 없으면 직전 프레임 유지)해 두 영역이 같은
   프레임을 쓰게 한다.
+- 멈춤 복구(QA 2027-01-01): 카메라가 오류 없이 새 화면을 안 주면 버프·디버프만 옛 화면을 끝없이 읽는다(보스바는 mss로 따로
+  찍어 창은 살아 있다). 화면이 정말 안 바뀔 때도 None이 정상이라 None만으로는 모르고, 보스 탭이 따로 찍은 화면이 바뀌었는데
+  (note_screen_moved) 그 사이 3초 넘게 새 화면이 없으면 뒤에서 카메라를 다시 만들고 app.log에 한 줄 남긴다.
 - RegionView(FrameSource): 특정 영역을 전체 프레임에서 잘라 돌려준다.
 
 Windows 전용이라 dxcam import는 지연한다(맥/CI에선 create_region_view 미호출).
@@ -26,6 +29,12 @@ _log = logging.getLogger("mabinogi_addon.capture")
 
 # 전체 프레임을 다시 잡는 최소 간격(초). 두 영역이 한 틱 안에서 같은 프레임을 쓰게 한다.
 _MAX_AGE = 0.08
+# 화면은 바뀌는데 새 프레임이 이만큼(초) 없으면 멈춘 것 — 보스 탭은 0.3초마다 찍으므로 열 번 넘게 어긋난 뒤
+STALL_SECONDS = 3.0
+# 멈춤 때 카메라를 다시 만드는 최소 간격(초)
+REBUILD_EVERY = 10.0
+# 이보다 오래 아무도 안 찍었으면(게임이 뒤에 있었음) 멈춤 시간을 처음부터 센다
+_POLL_BREAK = 1.0
 # 카메라가 실제로 프레임을 잡는지 검증할 때의 재시도(정적 화면이어도 첫 프레임은 옴).
 _PROBE_TRIES = 6
 _PROBE_GAP = 0.05
@@ -95,6 +104,12 @@ class _SharedLiveCamera:
         self._refs = 0
         self._mss = None  # dxcam 전부 실패 시 폴백(GDI BitBlt). None이면 dxcam 사용 중.
         self._mss_monitor: dict | None = None
+        self._moved_at: float | None = None  # 마지막 새 프레임 뒤, 다른 캡처에서 화면이 처음 바뀐 시각
+        self._moved_last = 0.0  # …마지막으로 바뀐 시각
+        self._empty_since: float | None = None  # 마지막 새 프레임 뒤, 계속 찍었는데 처음 빈손이었던 시각
+        self._rebuilding = False
+        self._next_rebuild = 0.0
+        self._recover = False  # 멈춤 복구에 실패해 dxcam 없이 도는 중 — REBUILD_EVERY마다 다시 시도
 
         t = time.perf_counter()
         self._camera = _create_working_camera()
@@ -203,6 +218,8 @@ class _SharedLiveCamera:
         with self._frame_lock:
             now = time.monotonic()
             if now - self._last_ts >= _MAX_AGE:
+                if now - self._last_ts > _POLL_BREAK:
+                    self._moved_at = self._empty_since = None
                 if self._camera is not None:
                     t = time.perf_counter()
                     frame = self._camera.grab()  # 변화 없으면 None
@@ -211,12 +228,82 @@ class _SharedLiveCamera:
                         _log.warning("dxcam grab %.0fms (느림)", dt)
                     if frame is not None:
                         self._last_frame = frame
+                        self._moved_at = self._empty_since = None
+                    elif self._empty_since is None:
+                        self._empty_since = now
                 elif self._mss is not None:  # dxcam 실패 → mss(GDI) 폴백
                     frame = self._grab_mss()
                     if frame is not None:
                         self._last_frame = frame
                 self._last_ts = now
+                self._check_stall(now)
             return self._last_frame
+
+    def note_moved(self) -> None:
+        """다른 캡처(보스바, mss)에서 화면이 바뀐 것을 봄. 잠금 없이 — 카메라가 막혀도 보스 쪽이 기다리지 않게."""
+        self._moved_last = time.monotonic()
+        if self._moved_at is None:
+            self._moved_at = self._moved_last
+
+    def _check_stall(self, now: float) -> None:
+        """멈췄으면 뒤에서 카메라를 다시 만든다(_frame_lock 안에서 부름). 그동안은 직전 화면 그대로."""
+        if self._rebuilding or now < self._next_rebuild:
+            return
+        moved, empty = self._moved_at, self._empty_since
+        # 바뀜이 3초에 걸쳐 이어질 때만 — 한 번 바뀌고 만 화면은 이쪽이 먼저 받고 보스 탭이 0.3초 늦게 알아챈 것일 수 있다
+        stalled = (self._camera is not None and moved is not None and empty is not None
+                   and min(self._moved_last - moved, now - empty) >= STALL_SECONDS)
+        if not (stalled or self._recover):
+            return
+        self._rebuilding, self._next_rebuild = True, now + REBUILD_EVERY
+        old, self._camera = self._camera, None  # dxcam은 출력마다 하나만 — 놓아야 새로 만들 수 있다
+        _run_async(lambda: self._rebuild(old, now - empty if stalled else None))
+
+    def _rebuild(self, old, stalled: float | None) -> None:
+        started = time.perf_counter()
+        camera = None
+        try:
+            if old is not None:
+                old.release()
+        except Exception as exc:  # noqa: BLE001 — 멈춘 카메라는 놓다가도 실패할 수 있다
+            _log.debug("멈춘 dxcam release 실패: %s", exc)
+        try:
+            camera = _create_working_camera()
+        except Exception as exc:  # noqa: BLE001 — 다음 차례(10초 뒤)에 다시
+            _log.debug("dxcam 다시 만들기 예외: %s", exc)
+        with self._frame_lock:
+            unused = None
+            with _SharedLiveCamera._lock:
+                if self._refs <= 0:  # 만드는 사이 추적이 꺼졌다
+                    unused, camera = camera, None
+                elif camera is not None:
+                    self._camera, unused, self._mss = camera, self._mss, None
+            closed = self._refs <= 0
+            if not closed and camera is None and self._mss is None:
+                self._init_mss_fallback()
+            self._recover = not closed and camera is None
+            self._moved_at = self._empty_since = None
+            self._rebuilding = False
+        if unused is not None:
+            try:
+                (unused.release if hasattr(unused, "release") else unused.close)()
+            except Exception:  # noqa: BLE001, S110 — 해제 실패는 무시
+                pass
+        if stalled is not None or camera is not None:  # 실패 뒤 10초마다의 재시도는 성공할 때만 적는다
+            result = "성공" if camera is not None else "추적이 꺼짐" if closed else "실패 — mss로 계속" if self._mss is not None else "실패"
+            _log.warning("화면 캡처 멈춤%s → 카메라 다시 만들기 %s (%.0fms)", "" if stalled is None else f" {stalled:.1f}초",
+                         result, (time.perf_counter() - started) * 1000)
+
+
+def _run_async(work) -> None:
+    threading.Thread(target=work, name="capture-rebuild", daemon=True).start()
+
+
+def note_screen_moved() -> None:
+    """게임 화면이 바뀐 것을 공유 카메라 밖의 캡처가 봤다(보스 탭, 0.3초마다). 쓰는 카메라가 없으면 아무 일 없음."""
+    camera = _SharedLiveCamera._instance
+    if camera is not None:
+        camera.note_moved()
 
 
 class RegionView(FrameSource):

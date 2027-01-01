@@ -267,6 +267,19 @@ def real_icons_still_read():
     assert counts == {"쿤": 1, "마기그래프": 2, "와이어웹": 9}
 
 
+def test_debuff_list_recovers_when_only_its_camera_is_stuck(fight, monkeypatch):
+    """디버프 카메라만 멈추면 보스바(mss)는 살아 있어 창은 떠 있는데 내용이 안 바뀐다 → 다시 만들어 따라온다(QA 2027-01-01 D)."""
+    from mabinogi_addon.capture import shared_live
+    f = fight(SINGLE)
+    moved = []
+    monkeypatch.setattr(shared_live, "note_screen_moved", lambda: moved.append(f.t))
+    f.show(ONE, 3.0)
+    assert moved == []  # 같은 화면
+    f.show(TWO_A, 0.6)
+    f.show(ONE, 0.6)
+    assert len(moved) == 2  # 보스 탭이 찍은 화면이 바뀔 때마다 한 번
+
+
 def test_config_is_not_touched(fight, monkeypatch):
     monkeypatch.setattr(config, "save_boss_bar_region", lambda *a, **k: pytest.fail("저장된 영역을 바꿈"))
     fight(SINGLE).show(TWO_A, 1.5)
