@@ -154,7 +154,7 @@ def test_changed_while_running(app, isolated, before, after):  # noqa: F811
     skillbar = c.engine.items["skillbar"].box
     assert abs(skillbar[2] - 1168 * after) <= 4
     capture.frame = SCREENS[after]
-    _run(c, clock, 4)
+    _run(c, clock, 6)  # 다른 크기 자리까지 넓게 보는 것은 세 번에 한 번(LARGE_EVERY) — 어느 차례에 나타나도 한 번은 들게
     assert _boss_at(c, after) and bar_scale.current() == after
 
 
