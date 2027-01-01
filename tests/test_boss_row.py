@@ -183,10 +183,13 @@ def test_region_elsewhere_or_boss_unknown_is_not_moved():
 
 
 # ---- 보스 화면 전체: 등록 자리 그대로, 보스 없는 화면에서 옮기지 않음 ------------------------------------------------
+PARTS = 6  # 배포 검사는 테스트 하나에 60초까지 — 화면을 나눠 본다
+
+
 @lru_cache(maxsize=1)
-def boss_screens(pattern="*.png"):
+def boss_screens(pattern="*.png", part=0, parts=1):
     found = []
-    for path in sorted(DATA.glob(pattern)):
+    for path in sorted(DATA.glob(pattern))[part::parts]:
         image = image_io.imread(path, cv2.IMREAD_COLOR)
         if image is None or image.shape[1] < 1200:
             continue
@@ -197,19 +200,24 @@ def boss_screens(pattern="*.png"):
     return found
 
 
-def test_every_boss_screen():
-    """보스 화면 전체를 한 번만 읽어(약 30초) 세 가지를 같이 본다."""
-    found_bars_stay_where_they_are()
-    real_icons_still_read()
-    removed_debuff_is_reported_missing()
+# 묶음마다 (보스바를 찾은 화면, 못 본 화면, 쿤·마기그래프·와이어웹이 걸린 화면) — 합계 83 · 3 · 1/2/10
+EXPECTED = [(17, 1, 0, 1, 2), (15, 1, 0, 0, 2), (13, 1, 0, 0, 1), (11, 0, 0, 0, 0), (13, 0, 1, 1, 2), (14, 0, 0, 0, 3)]
 
 
-def found_bars_stay_where_they_are():
-    boxes = [(name, box, strip) for name, box, _, strip in boss_screens() if box]
-    assert len(boxes) >= 80
+@pytest.mark.parametrize("part", range(PARTS))
+def test_every_boss_screen(part):
+    """화면을 한 번만 읽어 세 가지를 같이 본다."""
+    screens = boss_screens("*.png", part, PARTS)
+    assert (*found_bars_stay_where_they_are(screens), *real_icons_still_read(screens)) == EXPECTED[part]
+    removed_debuff_is_reported_missing(screens)
+
+
+def found_bars_stay_where_they_are(screens):
+    boxes = [(name, box, strip) for name, box, _, strip in screens if box]
     moved = {name: got for name, box, strip in boxes if (got := boss_row.find(strip, min(80, box[1]) + box[3] / 2)) not in (0, None)}
     unseen = [name for name, box, strip in boxes if boss_row.find(strip, min(80, box[1]) + box[3] / 2) is None]
-    assert moved == {} and len(unseen) <= 3  # 못 본 화면(1080 image02~04)은 예전처럼 등록 자리 그대로
+    assert moved == {}
+    return len(boxes), len(unseen)  # 못 본 화면(1080 image02~04)은 예전처럼 등록 자리 그대로
 
 
 # ---- C. 빠진 디버프가 '걸림'으로 남지 않음 ------------------------------------------------------------------------
@@ -219,10 +227,10 @@ def _shown_after(engine, region, start, seconds):
     return start + seconds
 
 
-def removed_debuff_is_reported_missing():
+def removed_debuff_is_reported_missing(screens):
     """빈 끝 칸에 아이콘을 붙였다(걸림) 뗀 뒤(빠짐) 다시 붙임 — 20종 모두. 수정 전: 마기그래프 28/44, 쿤 10/41, 와이어웹 6/37 화면에서 계속 '걸림'."""
     stuck, missed = [], []
-    for name, box, region, _ in boss_screens():
+    for name, box, region, _ in screens:
         if box is None or region.shape[0] < 60:
             continue
         slot = region[16:32, 480:496]
@@ -256,15 +264,15 @@ def test_other_blue_icons_are_not_kun(name):
     assert engine._shown["쿤"]
 
 
-def real_icons_still_read():
+def real_icons_still_read(screens):
     counts = {"쿤": 0, "마기그래프": 0, "와이어웹": 0}
-    for _, box, region, _ in boss_screens():
+    for _, box, region, _ in screens:
         if box is not None:
             engine = DebuffEngine({bid: templates()[bid] for bid in counts}, list(counts))
             _shown_after(engine, region, 0.0, 0.6)
             for bid in counts:
                 counts[bid] += not engine._shown[bid]
-    assert counts == {"쿤": 1, "마기그래프": 2, "와이어웹": 9}
+    return tuple(counts.values())
 
 
 def test_debuff_list_recovers_when_only_its_camera_is_stuck(fight, monkeypatch):

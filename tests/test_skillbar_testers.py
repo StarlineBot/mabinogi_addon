@@ -25,6 +25,7 @@ CASES = [
     ('2026-10-30_windowed_wireweb_2.png', (3, 43, 1168, 89), True),
     ('2026-10-30_windowed_wireweb_3.png', (3, 43, 1168, 89), True),
     ('image01.png', (10, 43, 1168, 89), True),
+    ('mabinogi_2027_01_01_173249.png', (2, 12, 1168, 89), False),
     ('image02.png', (15, 45, 1168, 89), True),
     ('image03.png', (15, 45, 1168, 89), True),
     ('image04.png', (15, 45, 1168, 89), True),
