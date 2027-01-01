@@ -1,0 +1,23 @@
+# 띠 경계가 '정해진 줄에서 일직선'인 칸(열) 비율. 열마다: 경계 안쪽 30줄이 모두 완전 검정(≤3)이고 바깥 8~26줄 안에 검정이 아닌(>8) 점이 있음
+import cv2,numpy as np,glob,os,sys,json
+k,n=int(sys.argv[1]),int(sys.argv[2]); O=[]
+def score(g,y,down):
+    # down=True: y줄부터 아래가 검정(아래 띠), False: y줄까지 위가 검정(위 띠)
+    H=g.shape[0]; s=H/1440; a,b,c,d=[round(v*s) for v in (3,30,8,26)]
+    inn=g[y+a:y+b] if down else g[y-b:y-a]; out=g[y-d:y-c] if down else g[y+c:y+d]
+    if min(len(inn),len(out))<3: return 0.
+    # 글자·아이콘이 아닌 띠 경계: 바로 바깥 줄 쪽으로 서서히 밝아짐(안쪽 검정, 바깥 밝음이 같은 열에서)
+    return float(((inn.max(0)<=3)&(np.median(out,0)>8)).mean())
+def best(g,lo,hi,down):
+    H=g.shape[0]; r=[(score(g,y,down),y) for y in range(int(H*lo),int(H*hi))]; return max(r)
+for f in sorted(glob.glob('tests/data/*.png'))[k::n]:
+    im=cv2.imdecode(np.fromfile(f,np.uint8),1)
+    if im is None or im.shape[1]<1200 or im.shape[0]<700: continue
+    g=im.max(2); H,W=g.shape; yb,yt=round(H*1098/1440),round(H*99/1440)
+    fb=max(score(g,y,True) for y in range(yb-2,yb+3)); ft=max(score(g,y,False) for y in range(yt-2,yt+3))
+    bb=best(g,.70,.86,True)
+    O.append((os.path.basename(f),W,H,round(fb,3),round(ft,3),round(bb[0],3),round(bb[1]/H,4)))
+    if any(t in f for t in('172651','172732','172805')):   # 어두운 던전에서 대화: 실제 띠처럼 위·아래를 검게(14줄 서서히)
+        m=np.ones(H,np.float32); m[:100]=0; m[1097:]=0; m[100:114]=np.linspace(0,1,14); m[1083:1097]=np.linspace(1,0,14); q=(g*m[:,None]).astype(np.uint8); q[:100,:1260]=g[:100,:1260]
+        O.append(('합성 대화 '+os.path.basename(f)[-10:-4],W,H,round(max(score(q,y,True) for y in range(yb-2,yb+3)),3),round(max(score(q,y,False) for y in range(yt-2,yt+3)),3),0,0))
+json.dump(O,open(f'/tmp/claude-0/s/280668271024/scratchpad/lb/e{k}.json','w'),ensure_ascii=False)

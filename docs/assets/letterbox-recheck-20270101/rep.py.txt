@@ -1,0 +1,10 @@
+import json,glob,numpy as np
+O=[];tm=[]
+for f in glob.glob('/tmp/claude-0/s/280668271024/scratchpad/lb/p?.json'): a,b=json.load(open(f)); O+=a; tm+=b
+print('판정 ms 중앙',round(1000*np.median(tm),2),'최대',round(1000*max(tm),2))
+for kind in ('대화','다른 화면','장면 이동','대화 합성'):
+    for a in (1,.6,.3,0):
+        L=[z for z in O if z[1]==kind and z[2]==a]
+        if not L: continue
+        lo=kind in('대화','대화 합성'); key=lambda z:min(z[3],z[4]); L.sort(key=key,reverse=not lo)
+        print(kind,a,len(L),'가장 아슬아슬:',[(z[0][-14:-4],round(z[3],3),round(z[4],3)) for z in L[:7]])

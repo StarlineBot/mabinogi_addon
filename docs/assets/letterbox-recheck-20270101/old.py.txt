@@ -1,0 +1,13 @@
+import cv2,numpy as np,glob,os
+bad=[];hit=0;tot=0
+POS=('22image1','171429','174447','174704','192845','130707','130715','164149','195734','195801','11image.')
+for f in sorted(glob.glob('tests/data/*.png')):
+    im=cv2.imdecode(np.fromfile(f,np.uint8),1)
+    if im is None or im.shape[1]<1200 or im.shape[0]<700: continue
+    g=im.max(2)[::2,::4]; H,W=g.shape; b=g[int(H*.8):int(H*.88)]<8; t=g[int(H*.01):int(H*.06)]<8; side=W//5
+    seg=lambda m:max(m[:,i*W//10:(i+1)*W//10].mean() for i in range(10))
+    s=b.mean()>=.7 or (b[:,:side].mean()+b[:,-side:].mean())/2>=.9 or (seg(t)>=.95 and seg(b)>=.95)
+    p=any(x in f for x in POS)
+    if p: tot+=1; hit+=s
+    elif s: bad.append(os.path.basename(f))
+print('옛 방식 대화',hit,'/',tot,'잘못 숨김',len(bad),bad)

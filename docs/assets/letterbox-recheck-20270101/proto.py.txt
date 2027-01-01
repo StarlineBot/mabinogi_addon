@@ -1,0 +1,33 @@
+# 시제품: 위·아래 얇은 띠 두 개만 본다. 열마다 '완전 검정이 시작되는 줄'을 구해 한 줄(±2)에 몰린 비율
+import cv2,numpy as np,glob,os,sys,json,time
+cv2.setNumThreads(1)
+def line(strip,black=3,keep=14):
+    """strip: 밝기(위=바깥 그림, 아래=검은 띠 방향). 맨 아래 keep줄이 검정이고 그 위에 그림이 있는 열에서 검정 시작 줄의 쏠림."""
+    b=strip<=black; n=len(b); tail=b[n-keep:].all(0); lit=~b; any_=lit.any(0)&tail
+    last=n-1-np.argmax(lit[::-1],0); v=last[any_]
+    if v.size==0: return 0.
+    c=np.bincount(v,minlength=n); c3=np.convolve(c,np.ones(5,int),'same'); return float(c3.max()/strip.shape[1])
+def strips(g):
+    H=g.shape[0]; return g[round(H*.735):round(H*.79)], g[round(H*.06):round(H*.10)][::-1]
+def measure(g):
+    a,b=strips(g); return line(a),line(b)
+if __name__=='__main__':
+    k,n=int(sys.argv[1]),int(sys.argv[2]); O=[]; T=time.time(); tm=[]
+    DK=('172651','172732','172805'); POS=('22image1','171429','174447','174704','192845','130707','130715','164149','195734','195801')
+    fs=[]
+    for f in sorted(glob.glob('tests/data/*.png')):
+        fs.append(f)
+    for f in fs[k::n]:
+        im=cv2.imdecode(np.fromfile(f,np.uint8),1)
+        if im is None or im.shape[1]<1200 or im.shape[0]<700: continue
+        g=im.max(2); H,W=g.shape; pos=any(t in f for t in POS) or '11image.' in f; nm=os.path.basename(f)
+        for a in (1,.6,.3):
+            q=(g*a).astype(np.uint8); t=time.perf_counter(); m=measure(q); tm.append(time.perf_counter()-t); O.append((nm,'대화' if pos else '다른 화면',a,*m))
+        if not pos:   # 카메라가 달라 장면이 위아래로 움직인 것처럼: 띠를 40곳에서 잘라 각각 가장 큰 값
+            hb,ht=round(H*.055),round(H*.04); B=[line(g[y:y+hb]) for y in np.linspace(H*.1,H*.9,90).astype(int) if y+hb<=H]; U=[line(g[y:y+ht][::-1]) for y in np.linspace(0,H*.6,90).astype(int)]
+            O.append((nm,'장면 이동',0,max(B),max(U)))
+            s=H/1440; y0,y1,fd=round(1100*s),round(101*s),round(22*s)     # 이 화면에서 대화가 떴다면(단축바·창은 그대로 위에)
+            for a in (1,.3):
+                mk=np.ones(H,np.float32); mk[:y1]=0; mk[y0:]=0; mk[y1:y1+fd]=np.linspace(0,1,fd); mk[y0-fd:y0]=np.linspace(1,0,fd)
+                q=(g*a*mk[:,None]).astype(np.uint8); O.append((nm,'대화 합성',a,*measure(q)))
+    json.dump([O,tm],open(f'/tmp/claude-0/s/280668271024/scratchpad/lb/p{k}.json','w'),ensure_ascii=False)

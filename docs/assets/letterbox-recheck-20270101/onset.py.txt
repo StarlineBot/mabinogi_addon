@@ -1,0 +1,13 @@
+import cv2,numpy as np,glob,time
+for t in ('22image1','11image.','171429','174447','174704','192845','130715','164149','195734'):
+    f=[x for x in glob.glob('tests/data/*.png') if t in x][0]; g=cv2.imdecode(np.fromfile(f,np.uint8),1).max(2); H,W=g.shape
+    lo,hi=int(H*.72),int(H*.82); b=g<=3
+    # 열마다 '이 아래 40줄 내내 검정'이 시작되는 줄 → 가장 흔한 줄
+    def mode(rows,down):
+        seg=b[rows] if down else b[rows][::-1]; run=np.zeros(W,int); first=np.full(W,-1)
+        r=seg[::-1].cumprod(0).sum(0); first=len(rows)-r; ok=(r>20)&(r<len(rows)-5); v=first[ok]
+        if len(v)==0: return None
+        c=np.bincount(v); i=int(c.argmax()); return (int(rows[i]) if down else int(rows[::-1][i]), round(c[max(0,i-1):i+2].sum()/W,2))
+    bot=mode(np.arange(lo,lo+(hi-lo)),True); top=mode(np.arange(3,int(H*.14)),False) if False else None
+    col=g[:, W*3//5:W*19//20]; m=np.median(col,1); tt=int(np.argmax(m>6)); 
+    print(t,(W,H),'아래 시작',bot,'아래 띠 높이',H-bot[0] if bot else None,round((H-bot[0])/H,4),'| 위 끝(가운데 열)',tt,round(tt/H,4),'| 경계 둘레 밝기',m[bot[0]-20:bot[0]+3:3].astype(int).tolist())
