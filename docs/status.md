@@ -7469,3 +7469,4 @@
   - **QA 보완 D**: `capture/shared_live` grab() 예외를 빈손으로 세고 3초 이어지면 같은 길로 다시 만든다(10초 간격 그대로, 화면이 바뀌었다는 근거 없이도). 로그는 한 번.
   - 시험을 바꾼 것(옛 판독기의 점수·내부 함수를 보던 것 → 결과를 봄): 없앤 파일 8개(test_boss_hp_reader·hp_classify_speed·low_hp_vertical·low_hp_fraction·name_shape·name_matcher·name_4k·bar_locate)의 화면·조각은 `tests/test_boss_read.py`(기대값 `tests/data/boss_read_expected.json`)가 모두 본다. 보스 탭 시험은 `tests/fake_bar.py`로 판독 결과를 넣는다. `2026-10-11_123333.png`는 이제 100으로 읽혀 '못 읽는 화면' 예에서 뺌.
   - 남은 것: 흐린 화면 `스크린샷 2026-10-09 195115.png`(이번에 새로 찾음)에서 크레센도 바탕 점수 0.61이 해제 기준 0.58 위 — 다음 작업(칸 먼저 찾기)에서 없앰(`tests/test_boss_row.py` BLURRY).
+- 01-01 사용자(QA 세션에 직접) '수정 올라오면 바로 후보 만들어줘' → 반려한 A·D 수정이 올라와 QA를 통과하면 0.79.0 후보(verify-only)를 바로 만듦. DEV에 이 수정을 먼저 따로 올려 달라고 보냄.
