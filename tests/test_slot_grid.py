@@ -1,6 +1,6 @@
 """칸을 먼저 찾고 그림을 비교하는 방식(detect/slot_grid, docs/detect-grid-spec.md)의 정확도를 실제 화면으로 지킨다.
 
-정답은 tests/data/slot_truth.json — 보스 화면 89장(걸린 디버프 379개)·상태창 화면 140장(버프 줄 1,033개)의 영역과 실제로 보이는 아이콘.
+정답은 tests/data/slot_truth.json — 보스 화면 93장(걸린 디버프 427개)·상태창 화면 144장(버프 줄 1,073개)의 영역과 실제로 보이는 아이콘.
 예전 찾기의 높은 점수(0.765↑)로 뽑고, 두 방식이 다른 칸은 그림을 눈으로 확인했다."""
 import json
 from functools import lru_cache
@@ -48,8 +48,8 @@ def worse(region, whole, kind):
     return cv2.addWeighted(region, 1 - kind / 100, light, kind / 100, 0)
 
 
-# 묶음 하나(약 22장·95개)에서 허용하는 놓침. 헛것은 어느 경우든 1개까지 — 명세 4절(1,316개에 놓침 11·헛것 5)보다 빡빡한 실측값
-DEBUFF_LIMITS = {"blur": 4, 30: 4, 50: 8, 1.05: 3, 1.1: 2, 1.25: 2, 1.5: 2}
+# 묶음 하나(약 23장·107개)에서 허용하는 놓침. 헛것은 어느 경우든 1개까지 — 명세 4절(1,316개에 놓침 11·헛것 5)보다 빡빡한 실측값
+DEBUFF_LIMITS = {"blur": 4, 30: 4, 50: 9, 1.05: 3, 1.1: 2, 1.25: 2, 1.5: 2}
 
 
 @pytest.mark.parametrize("part", range(PARTS))
@@ -162,6 +162,101 @@ def test_resting_search_is_not_seen_absence():
     for i in range(10, 60):
         engine.tick(row_of(NATIVE[:2]), i * 0.05)
     assert engine._matched[NATIVE[0]] and engine.onset(NATIVE[0]) is None
+
+
+# ---- 걸린 디버프 붙잡기(명세 1절 7) — 제보 '연막·모모: 넣으라고 떠 있었지만 들어가 있었던 듯'(4K 네 장) --------------------
+SHOTS = {n: f"mabinogi_2027_01_01_{n}.png" for n in ("185710", "185712", "185712_2", "185735")}
+SLOT = 5  # 185735에서 연막이 든 칸(기본 목록에 없어 직접 등록하는 아이콘)
+
+
+def strip(name):
+    return load(SHOTS[name])[1917:2005, 1658:2179]
+
+
+@lru_cache(maxsize=1)
+def smoke_sheet():
+    icon = strip("185735")[17:33, 7 + 18 * SLOT:23 + 18 * SLOT].copy()
+    return IconSheet({**templates("debuff"), "연막": icon}, per_color=True)
+
+
+def faded(row, left):
+    """끝나기 직전 깜빡임 — 연막 칸을 바탕과 섞음(185710 와이어웹이 약 25% 진하기)."""
+    row, x = row.copy(), 7 + 18 * SLOT
+    row[17:33, x:x + 16] = (row[17:33, x:x + 16] * left + row[17:33, 500:516].astype(np.float32) * (1 - left)).astype(np.uint8)
+    return row
+
+
+def effects():
+    """같은 전투 화면의 밝은 이펙트 조각 24개."""
+    rng = np.random.default_rng(100)
+    for name in ("185710", "185712", "185735"):
+        whole = load(SHOTS[name])
+        ys, xs = np.where(cv2.cvtColor(whole[::10, ::10], cv2.COLOR_BGR2HSV)[:180, :, 2] > 215)
+        for j in rng.integers(len(ys), size=8):
+            y, x = int(np.clip(ys[j] * 10 - 40, 0, 2072)), int(np.clip(xs[j] * 10 - rng.integers(0, 500), 0, 3318))
+            yield whole[y:y + 88, x:x + 521]
+
+
+def weak_effect():
+    """25%로 흐려진 연막에 겹치면 정상 기준으로는 못 읽는 이펙트."""
+    dim = faded(strip("185735"), 0.25)
+    return next(light for light in effects()
+                if "연막" not in names_of(DebuffRow(smoke_sheet()).read(cv2.addWeighted(dim, 0.7, light, 0.3, 0), 0.0)))
+
+
+def names_of(hits):
+    return {bid for hit in hits for bid in hit.ids}
+
+
+def test_reported_screens():
+    for name in SHOTS:
+        got = names_of(DebuffRow(smoke_sheet()).read(strip(name), 0.0))
+        assert "모모" in got and "쿤" not in got and ("연막" in got) == (name == "185735"), name
+
+
+def test_fading_debuff_is_held_and_finished_one_is_released():
+    on = strip("185735")
+    pulled = on.copy()  # 연막이 끝나 오른쪽이 한 칸씩 당겨짐
+    pulled[14:, 7 + 18 * SLOT:-18] = on[14:, 7 + 18 * (SLOT + 1):]
+    tail = on.copy()  # 연막이 줄 맨 끝
+    tail[14:36, 7 + 18 * 6:7 + 18 * 19] = np.tile(on[14:36, 380:506], (1, 2, 1))[:, :18 * 13]
+    ended = tail.copy()
+    ended[14:36, 7 + 18 * SLOT:7 + 18 * 6] = tail[14:36, 7 + 18 * 7:7 + 18 * 8]
+    weak = stuck = dropped = 0
+    for light in effects():
+        for first, now, expected in ((on, faded(on, 0.25), True), (on, pulled, False), (tail, ended, False)):
+            seen = cv2.addWeighted(now, 0.7, light, 0.3, 0)
+            reader = DebuffRow(smoke_sheet())
+            reader.read(first, 0.0)
+            weak += expected and "연막" not in names_of(reader.read(seen, 0.05))  # 붙잡지 않으면 놓치는 장면
+            reader.read(first, 0.1)
+            held = "연막" in names_of(reader.read(seen, 0.15, hold={"연막"}))
+            dropped += expected and not held
+            stuck += held and not expected
+            assert "연막" not in names_of(reader.read(now, 0.2, hold={"연막"})) or expected  # 이펙트가 걷히면 바로 놓음
+    assert weak >= 2 and dropped <= 1  # 24장 중 — 한 장은 전체 0.33, 빠짐 확정 0.4초가 받아 준다
+    assert stuck <= 1  # 이펙트가 덮인 순간 한 장쯤은 늦게 놓을 수 있다(48장 중)
+
+
+def test_hold_expires_on_lucky_background():
+    """마지막으로 제대로 읽은 뒤 2초까지만 붙잡는다."""
+    light = weak_effect()
+    dim, reader = cv2.addWeighted(faded(strip("185735"), 0.25), 0.7, light, 0.3, 0), DebuffRow(smoke_sheet())
+    reader.read(strip("185735"), 0.0)
+    assert ["연막" in names_of(reader.read(dim, t, hold={"연막"})) for t in (0.05, 1.0, 1.95, 2.05)] == [True, True, True, False]
+
+
+def test_engine_holds_only_confirmed_debuffs():
+    """흐린 채 처음 보이면 새로 걸림이 아니고, 걸려 있던 것은 흐려져도 걸림으로 남는다."""
+    icon = smoke_sheet().icons[smoke_sheet().ids.index("연막")]
+    dim = cv2.addWeighted(faded(strip("185735"), 0.25), 0.7, weak_effect(), 0.3, 0)
+    for start, expected in ((dim, True), (strip("185735"), False)):
+        engine = DebuffEngine({"연막": icon.copy()}, ["연막"], reference_templates=templates("debuff"))
+        for i in range(8):
+            engine.tick(start, i * 0.05)
+        for i in range(8, 30):
+            engine.tick(dim, i * 0.05)
+        assert engine._shown["연막"] is expected
 
 
 def test_screen_tint_keeps_debuffs_but_buff_cards_differ_by_color():

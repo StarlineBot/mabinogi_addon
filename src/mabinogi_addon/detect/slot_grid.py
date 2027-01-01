@@ -96,6 +96,8 @@ class IconSheet:
 
 # ---- 디버프: 가로 줄 ---------------------------------------------------------------------------------------------------
 PITCH = 18          # 칸 간격
+HOLD = Limits(0.35, 0.25)  # 걸린 디버프 붙잡기: 마지막 칸과 왼쪽 두 칸에서 이만큼이면 유지(끝나기 몇 초 전 25%로 흐려지며 깜빡임)
+HOLD_SEC = 2.0      # 붙잡기는 정상 기준으로 마지막에 읽은 뒤 이만큼만 — 빈 바탕이 우연히 낮은 기준을 넘어도 걸림으로 굳지 않게
 LONE = 0.75         # 줄에 맞는 아이콘이 한 종류뿐이면 전체 점수가 이만큼은 돼야(디버프 없는 화면 배경이 마기그래프 0.61~0.65)
 _SPOT = 0.55        # 줄 찾기: 흑백으로 이만큼 맞는 자리만 모은다
 _TRIES = 6          # 색까지 확인할 줄 후보 수
@@ -108,12 +110,40 @@ class DebuffRow:
     def __init__(self, sheet: IconSheet) -> None:
         self.sheet = sheet
         self.place: tuple[int, int] | None = None  # (줄 윗변, 첫 칸 왼쪽) — 받은 그림 좌표
+        self._last: dict[str, tuple[int, float]] = {}  # 디버프마다 정상 기준으로 마지막에 읽은 (칸 왼쪽, 시각)
         self._total = 0.0  # 그 줄에서 맞은 칸들의 점수 합
         self._searched: float | None = None
         self.sure = False  # 이번 답이 확실한가 — 맞은 칸이 하나도 없는데 줄 찾기를 쉬는 중이면 '없음'이 아니라 '아직 모름'
 
-    def read(self, image: np.ndarray, now: float, *, search: bool = True, margin: int = 0, every: float = SEARCH_EVERY) -> list[Hit]:
-        """지금 걸린 칸들. search=False(보스바 없음)면 기억한 줄만 본다.
+    def read(self, image: np.ndarray, now: float, *, search: bool = True, margin: int = 0, every: float = SEARCH_EVERY,
+             hold: frozenset[str] | set[str] = frozenset()) -> list[Hit]:
+        """지금 걸린 칸들. hold: 직전까지 걸림이 확정돼 있던 디버프 — 안 읽히면 자기 칸에서만 낮은 기준(HOLD)으로 한 번 더 본다."""
+        hits = self._read(image, now, search, margin, every)
+        for hit in hits:
+            self._last.update(dict.fromkeys(hit.ids, (hit.x, now)))
+        lost = {bid for bid in hold - {bid for hit in hits for bid in hit.ids}
+                if bid in self._last and now - self._last[bid][1] <= HOLD_SEC}
+        return hits + self._held(image, lost) if lost and self.place is not None else hits
+
+    def _held(self, image: np.ndarray, lost: set[str]) -> list[Hit]:
+        """끝난 아이콘이 빠지면 오른쪽이 당겨져 오므로 왼쪽 두 칸까지. 다른 아이콘이 정상 기준으로 차지한 칸은 보지 않는다."""
+        y, start = self.place
+        xs = np.arange(start, image.shape[1] - ICON + 1, PITCH)
+        if y < 0 or y + ICON > image.shape[0] or not len(xs):
+            return []
+        patches = np.stack([image[y:y + ICON, x:x + ICON] for x in xs])
+        whole, inner = self.sheet.scores(patches)
+        taken, out = self.sheet.judge(patches, DEBUFF)[3], []
+        for bid in lost:
+            k, last = self.sheet.ids.index(bid), self._last[bid][0]
+            near = [i for i, x in enumerate(xs) if not taken[i] and last - 2.5 * PITCH < x < last + 0.5 * PITCH]
+            best = max(near, key=lambda i: whole[i, k], default=None)
+            if best is not None and whole[best, k] >= HOLD.whole and inner[best, k] >= HOLD.inner:
+                out.append(Hit((bid,), float(whole[best, k]), float(inner[best, k]), int(xs[best]), y))
+        return out
+
+    def _read(self, image: np.ndarray, now: float, search: bool, margin: int, every: float) -> list[Hit]:
+        """search=False(보스바 없음)면 기억한 줄만 본다.
         margin: 그림 위아래의 여유(등록 자리 밖). 등록 자리 안의 줄이 먼저다 — 아래 다른 바의 디버프 줄이 더 길어도 고르지 않게."""
         if image.ndim != 3 or image.shape[0] < ICON or image.shape[1] < ICON or not len(self.sheet.ids):
             return []

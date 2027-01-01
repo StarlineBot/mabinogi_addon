@@ -283,7 +283,7 @@ def removed_debuff_is_reported_missing(screens):
             on[y:y + 16, x:x + 16] = icon
             t = _shown_after(engine, on, 0.0, 0.75)
             missed += [(name, bid)] if engine._shown[bid] else []
-            t = _shown_after(engine, region, t, 0.75)
+            t = _shown_after(engine, region, t, slot_grid.HOLD_SEC + 0.75)
             stuck += [] if engine._shown[bid] else [(name, bid)]
             _shown_after(engine, on, t, 0.9)
             missed += [(name, bid, "다시")] if engine._shown[bid] else []

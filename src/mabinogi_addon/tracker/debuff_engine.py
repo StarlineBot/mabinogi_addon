@@ -513,9 +513,10 @@ class DebuffEngine:
         return matched
 
     def _read_slots(self, region: np.ndarray, signal: PresenceSignal, now: float) -> dict[str, bool]:
-        """칸을 읽어 디버프마다 지금 보이나. 이력 없이 매번 새로 판정한다. 봤던 보스바가 없어졌으면 줄을 새로 찾지 않는다."""
+        """칸을 읽어 디버프마다 지금 보이나. 새로 걸림은 이력 없이 매번 새로 판정하고, 걸려 있던 것만 자기 칸에서 붙잡는다. 봤던 보스바가 없어졌으면 줄을 새로 찾지 않는다."""
         absent = signal.present is False
-        hits = self._slots.read(region, now, search=not (absent and self._bar_seen), margin=self._margin,
+        hold = {bid for bid, matched in self._matched.items() if matched and not self._shown[bid]}  # 직전까지 걸림
+        hits = self._slots.read(region, now, hold=hold, search=not (absent and self._bar_seen), margin=self._margin,
                                 every=_UNSEEN_SEARCH_SEC if absent else slot_grid.SEARCH_EVERY)
         best: dict[str, slot_grid.Hit] = {}
         for hit in hits:
