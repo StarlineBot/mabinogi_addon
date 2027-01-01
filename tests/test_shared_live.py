@@ -174,9 +174,11 @@ class _Live:
 
         class Cam:
             def __init__(self):
-                self.stuck, self.given, self.released = False, None, False
+                self.stuck, self.given, self.released, self.error = False, None, False, None
 
             def grab(self):
+                if self.error is not None and self.error():
+                    raise OSError("복제 끊김")
                 if self.stuck or self.given == world.value:
                     return None
                 self.given = world.value
@@ -243,6 +245,34 @@ def test_stuck_camera_is_rebuilt_while_boss_screen_moves(live, caplog):
     assert len(lines) == 1 and "다시 만들기 성공" in lines[0] and "멈춤 3." in lines[0]
     w.run(60)
     assert len(w.cams) == 2 and len(_stall_lines(caplog)) == 1
+
+
+@pytest.mark.parametrize("boss", (True, False))
+@pytest.mark.parametrize("mixed", (False, True), ids=("예외만", "예외와 빈손이 번갈아"))
+def test_camera_that_keeps_raising_is_rebuilt(live, caplog, boss, mixed):
+    """QA 01-01 보완: 예외는 정상일 때 없는 일이라 화면이 바뀌었는지와 상관없이 3초 뒤 같은 길로 복구. 로그는 한 번."""
+    caplog.set_level("INFO", logger="mabinogi_addon.capture")
+    w = live()
+    w.run(3)
+    frozen, turn = w.value, []
+    w.cams[0].stuck = True
+    w.cams[0].error = lambda: turn.append(1) or not mixed or len(turn) % 2 == 1
+    assert w.run(2.4, boss=boss) == [frozen] * 3 and len(w.cams) == 1  # 그동안은 직전 화면
+    assert w.run(1.5, boss=boss) == [w.value] * 3
+    assert len(w.cams) == 2 and w.cams[0].released and len(_stall_lines(caplog)) == 1
+    assert len([r for r in caplog.records if "dxcam grab 예외" in r.getMessage()]) == 1
+    w.run(60, boss=boss)
+    assert len(w.cams) == 2
+
+
+def test_one_exception_is_not_a_stall(live):
+    w = live()
+    w.run(3)
+    once = [True]
+    w.cams[0].error = lambda: once.pop() if once else False
+    w.run(0.3)
+    w.run(60, moving=False)
+    assert len(w.cams) == 1 and w.run(1) == [w.value] * 3
 
 
 def test_still_screen_is_not_a_stall(live):

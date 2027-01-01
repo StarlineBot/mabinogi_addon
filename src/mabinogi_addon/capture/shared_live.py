@@ -10,6 +10,7 @@ None을 돌려준다. 버프·디버프처럼 서로 다른 두 영역을 각각
 - 멈춤 복구(QA 2027-01-01): 카메라가 오류 없이 새 화면을 안 주면 버프·디버프만 옛 화면을 끝없이 읽는다(보스바는 mss로 따로
   찍어 창은 살아 있다). 화면이 정말 안 바뀔 때도 None이 정상이라 None만으로는 모르고, 보스 탭이 따로 찍은 화면이 바뀌었는데
   (note_screen_moved) 그 사이 3초 넘게 새 화면이 없으면 뒤에서 카메라를 다시 만들고 app.log에 한 줄 남긴다.
+  카메라가 예외를 3초 넘게 내면(정상일 때는 없는 일) 화면이 바뀌었는지와 상관없이 같은 길로 다시 만든다.
 - RegionView(FrameSource): 특정 영역을 전체 프레임에서 잘라 돌려준다.
 
 Windows 전용이라 dxcam import는 지연한다(맥/CI에선 create_region_view 미호출).
@@ -107,6 +108,8 @@ class _SharedLiveCamera:
         self._moved_at: float | None = None  # 마지막 새 프레임 뒤, 다른 캡처에서 화면이 처음 바뀐 시각
         self._moved_last = 0.0  # …마지막으로 바뀐 시각
         self._empty_since: float | None = None  # 마지막 새 프레임 뒤, 계속 찍었는데 처음 빈손이었던 시각
+        self._error_since: float | None = None  # 마지막 새 프레임 뒤 처음 예외가 난 시각
+        self._error_last = self._error_logged = float("-inf")
         self._rebuilding = False
         self._next_rebuild = 0.0
         self._recover = False  # 멈춤 복구에 실패해 dxcam 없이 도는 중 — REBUILD_EVERY마다 다시 시도
@@ -219,16 +222,25 @@ class _SharedLiveCamera:
             now = time.monotonic()
             if now - self._last_ts >= _MAX_AGE:
                 if now - self._last_ts > _POLL_BREAK:
-                    self._moved_at = self._empty_since = None
+                    self._moved_at = self._empty_since = self._error_since = None
                 if self._camera is not None:
                     t = time.perf_counter()
-                    frame = self._camera.grab()  # 변화 없으면 None
+                    frame = None
+                    try:
+                        frame = self._camera.grab()  # 변화 없으면 None
+                    except Exception as exc:  # noqa: BLE001 — 빈손으로 세어 같은 복구로
+                        self._error_last = now
+                        if self._error_since is None:
+                            self._error_since = now
+                            if now - self._error_logged >= 60:
+                                self._error_logged = now
+                                _log.warning("dxcam grab 예외: %r", exc)
                     dt = (time.perf_counter() - t) * 1000
                     if dt > 50:  # grab이 오래 걸리면(블로킹 의심) 경고
                         _log.warning("dxcam grab %.0fms (느림)", dt)
                     if frame is not None:
                         self._last_frame = frame
-                        self._moved_at = self._empty_since = None
+                        self._moved_at = self._empty_since = self._error_since = None
                     elif self._empty_since is None:
                         self._empty_since = now
                 elif self._mss is not None:  # dxcam 실패 → mss(GDI) 폴백
@@ -251,8 +263,9 @@ class _SharedLiveCamera:
             return
         moved, empty = self._moved_at, self._empty_since
         # 바뀜이 3초에 걸쳐 이어질 때만 — 한 번 바뀌고 만 화면은 이쪽이 먼저 받고 보스 탭이 0.3초 늦게 알아챈 것일 수 있다
-        stalled = (self._camera is not None and moved is not None and empty is not None
-                   and min(self._moved_last - moved, now - empty) >= STALL_SECONDS)
+        stuck = moved is not None and empty is not None and min(self._moved_last - moved, now - empty) >= STALL_SECONDS
+        failing = self._error_since is not None and now - self._error_last <= 1.0 and now - self._error_since >= STALL_SECONDS
+        stalled = self._camera is not None and (stuck or failing)
         if not (stalled or self._recover):
             return
         self._rebuilding, self._next_rebuild = True, now + REBUILD_EVERY
@@ -282,7 +295,7 @@ class _SharedLiveCamera:
             if not closed and camera is None and self._mss is None:
                 self._init_mss_fallback()
             self._recover = not closed and camera is None
-            self._moved_at = self._empty_since = None
+            self._moved_at = self._empty_since = self._error_since = None
             self._rebuilding = False
         if unused is not None:
             try:
