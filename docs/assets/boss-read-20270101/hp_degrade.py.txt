@@ -1,0 +1,40 @@
+import sys; sys.path.insert(0,'/tmp/claude-0/s/280668271024/scratchpad/hp')
+import pathlib,json,cv2,numpy as np,collections,time
+from concurrent.futures import ProcessPoolExecutor
+cv2.setNumThreads(1)
+from new import *; from mabinogi_addon import image_io
+from mabinogi_addon.detect.boss_hp_reader import read_percent_frac
+from mabinogi_addon.detect.boss_bar import locate_boss_bar,make_validator
+V=make_validator(); R='/tmp/claude-0/s/280668271024/scratchpad/hp'
+def degr(c):
+    h,w=c.shape[:2]; rng=np.random.default_rng(3); fx=cv2.resize(cv2.GaussianBlur(rng.integers(0,255,(6,40,3)).astype(np.uint8),(0,0),1),(w,h),interpolation=cv2.INTER_CUBIC); W=np.full_like(c,255); Y=np.full_like(c,(90,200,255))
+    return {'그대로':c,'흐림':cv2.GaussianBlur(c,(0,0),.6),'이펙트30':cv2.addWeighted(c,.7,fx,.3,0),'이펙트50':cv2.addWeighted(c,.5,fx,.5,0),'흰막30':cv2.addWeighted(c,.7,W,.3,0),'흰막50':cv2.addWeighted(c,.5,W,.5,0),'노란막40':cv2.addWeighted(c,.6,Y,.4,0)}
+def run(c,t,nm,src):
+    o=[]; w=c.shape[1]
+    for k,v in degr(c).items():
+        for n,r in (('지금',lambda:read_percent_frac(v[:,int(w*.58):])[0]),('잘라읽기',lambda:(N.read(v,1.0) or (None,))[0]),('둘함께',lambda:(both(v) or (None,))[0])):
+            x=r(); o.append((src,k,n,'못' if x is None else '맞' if x==t else '틀'))
+        x=identify(v[:,:int(w*.6)]); o.append((src,k,'이름','맞' if x==nm else '못' if x is None else '틀'))
+    return o
+def one(a):
+    if a[0]=='full':
+        im=image_io.imread(a[1],cv2.IMREAD_COLOR)
+        if im is None or im.shape[1]<1200: return []
+        b=locate_boss_bar(im,V)
+        if b is None: return []
+        x,y,w,h=map(int,b[:4]); c=im[y:y+h,x:x+w]; t=N.read(c,1.0)[0]
+    else:
+        im=cv2.imdecode(np.fromfile(R+'/'+a[1],np.uint8),1); c=(im[45:82] if a[2]=='아래' else im[6:43]) if im.shape[0]==88 else im; t=a[3]
+    return run(c,t,identify(c[:,:int(c.shape[1]*.6)]),a[0])
+if __name__=='__main__':
+    O=json.load(open(R+'/cmp.json')); Z=[z for z in O if z[3][0] is not None]
+    A=[('full',str(p)) for p in pathlib.Path('tests/data').rglob('*.png')]+[('수집',z[0],z[1],z[3][0]) for z in Z[::3]]
+    with ProcessPoolExecutor(4) as ex: r=[x for o in ex.map(one,A,chunksize=6) for x in o]
+    c=collections.Counter(r)
+    for k in ('그대로','흐림','이펙트30','이펙트50','흰막30','흰막50','노란막40'):
+        print(k,' | '.join(f"{n}: "+' '.join(f"{q}{sum(c[s,k,n,q] for s in ('full','수집'))}" for q in '맞못틀') for n in ('지금','잘라읽기','둘함께','이름')))
+    bad=0
+    for z in O:
+        im=cv2.imdecode(np.fromfile(R+'/'+z[0],np.uint8),1); b=(im[45:82] if z[1]=='아래' else im[6:43]) if im.shape[0]==88 else im; v=both(b)
+        if (list(v) if v else [None,None])!=list(z[3]): bad+=1; print('전체 수집에서 다름',z[0][-40:],z[1],z[3],v) if bad<8 else 0
+    t=time.perf_counter(); [both(b) for _ in range(50)]; print('다름',bad,'ms',round((time.perf_counter()-t)*20,2))

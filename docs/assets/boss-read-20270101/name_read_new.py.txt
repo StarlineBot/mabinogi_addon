@@ -1,0 +1,40 @@
+import sys; sys.path.insert(0,'/tmp/claude-0/s/280668271024/scratchpad/hp')
+from full2 import *
+from mabinogi_addon.detect.boss_name_matcher import _TEMPLATES,_VARIANTS
+def trim(t):
+    t=t if t.ndim==2 else t[:,:,0]; y,x=np.where(t>127); return t[y.min():y.max()+1,x.min():x.max()+1]
+def pad(t): return cv2.GaussianBlur(cv2.copyMakeBorder(trim(t),2,2,3,3,cv2.BORDER_CONSTANT),(0,0),.5)
+T={k:[pad(t)]+[pad(v) for v in _VARIANTS.get(k,())] for k,t in _TEMPLATES.items()}
+def scores(reg):
+    a=reg[:,:int(reg.shape[1]*.6)].min(axis=2).astype(np.float32); lo,hi=np.percentile(a[6:-5],50),np.percentile(a[6:-5],99)
+    if hi-lo<40: return {}
+    g=(np.clip((a-lo)/(hi-lo),0,1)*255).astype(np.uint8); o={}
+    for k,ts in T.items():
+        for t in ts:
+            if t.shape[0]<=g.shape[0] and t.shape[1]<=g.shape[1]:
+                s=float(cv2.matchTemplate(g,t,cv2.TM_CCOEFF_NORMED).max()); o[k]=max(o.get(k,(-1,0)),(s,t.shape[1]))
+    return o
+def name(reg,thr=.6):
+    s=scores(reg)
+    if not s: return None,0
+    m=max(v[0] for v in s.values()); k=max((k for k in s if s[k][0]>=m*.93),key=lambda k:s[k][1]); return (k if s[k][0]>=thr else None),s[k][0]
+def one(a):
+    if a[0]=='full':
+        im=image_io.imread(a[1],cv2.IMREAD_COLOR)
+        if im is None or im.shape[1]<1200: return []
+        b=locate_boss_bar(im,V)
+        if b is None: return []
+        x,y,w,h=map(int,b[:4]); c=im[y:y+h,x:x+w]
+    else:
+        im=cv2.imdecode(np.fromfile(R+'/'+a[1],np.uint8),1); c=(im[45:82] if a[2]=='아래' else im[6:43]) if im.shape[0]==88 else im
+    t=identify(c[:,:int(c.shape[1]*.6)]); o=[]
+    for k,v in degr(c).items(): n,s=name(v); o.append((k,t,n,s,a[1][-34:]))
+    return o
+if __name__=='__main__':
+    O=json.load(open(R+'/cmp.json')); Z=[z for z in O if z[3][0] is not None]
+    A=[('full',str(p)) for p in pathlib.Path('tests/data').rglob('*.png')]+[('수집',z[0],z[1]) for z in Z[::3]]
+    with ProcessPoolExecutor(4) as ex: r=[x for o in ex.map(one,A,chunksize=6) for x in o]
+    for k in ('그대로','흐림','이펙트30','이펙트50','흰막30','흰막50','노란막40'):
+        q=[x for x in r if x[0]==k]; print(k,'맞',sum(x[1]==x[2] for x in q),'못',sum(x[2] is None and x[1] is not None for x in q),'틀',sum(x[2] is not None and x[1]!=x[2] for x in q),'| 등록 보스 최저',round(min(x[3] for x in q if x[1]),3),'미등록 최고',round(max(x[3] for x in q if x[1] is None),3))
+    print(collections.Counter(x[1] for x in r if x[0]=='그대로')); [print(x) for x in r if x[2] is not None and x[1]!=x[2]][:5]
+    b=np.random.default_rng(0).integers(0,255,(37,521,3),np.uint8); t=time.perf_counter(); [name(b) for _ in range(20)]; print('ms',round((time.perf_counter()-t)*50,2))

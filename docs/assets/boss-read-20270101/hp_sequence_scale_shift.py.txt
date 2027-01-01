@@ -1,0 +1,30 @@
+import sys; sys.path.insert(0,'/tmp/claude-0/s/280668271024/scratchpad/hp')
+from full2 import *
+from mabinogi_addon.tracker.boss_bar_value import BossBarValue
+O=json.load(open(R+'/cmp.json')); Z=[z for z in O if z[3][0] is not None]
+def img(z):
+    im=cv2.imdecode(np.fromfile(R+'/'+z[0],np.uint8),1); return (im[45:82] if z[1]=='아래' else im[6:43]) if im.shape[0]==88 else im
+# 1) 포인셰 한 판: 체력 내려간 차례대로 0.9초 간격(한 화면을 세 번 읽음)
+P=sorted((z for z in Z if 'eotgallin_poinche_hpxxx_1' in z[0] and z[3][0]<=10),key=lambda z:-(z[3][0]+int(z[3][1])/100))
+for n,f in (('지금',lambda b:read_percent_frac(b[:,int(b.shape[1]*.58):])[0]),('새',lambda b:(both(b) or (None,))[0])):
+    B=BossBarValue(); t=0; s=[]
+    for z in P:
+        for _ in range(3): v=B.update(f(img(z)),'eotgallin_poinche',t); t+=.3
+        s.append(f"{z[3][0]}.{z[3][1]}→{'숨김' if v.value is None else str(v.value)+('(흐림)' if v.stale else '')}")
+    print(n,' '.join(s))
+# 2) 키운 인터페이스
+for sc in (1.05,1.1,1.15,1.25,1.5,2.0):
+    c=collections.Counter()
+    for z in Z[::4]:
+        for it in (1,2):
+            u=cv2.resize(img(z),None,fx=sc,fy=sc,interpolation=it)
+            for n,r in (('지금',N.read(u,sc)),('새',both(u,sc))): c[n,'못' if r is None else '맞' if list(r)==z[3] else '틀']+=1
+    print(sc,dict(c))
+# 3) 세로 어긋남
+for dy in (-6,-4,-2,2,4,6):
+    c=collections.Counter()
+    for z in Z[::4]:
+        im=cv2.imdecode(np.fromfile(R+'/'+z[0],np.uint8),1)
+        if im.shape[0]!=88 or z[1]!='아래': continue
+        b=im[45+dy:82+dy]; a=read_percent_frac(b[:,int(b.shape[1]*.58):])[0]; r=both(b); c['지금','못' if a is None else '맞' if a==z[3][0] else '틀']+=1; c['새','못' if r is None else '맞' if list(r)==z[3] else '틀']+=1
+    print('세로',dy,dict(c))
