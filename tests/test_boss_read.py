@@ -1,6 +1,6 @@
 """보스 체력바 읽기(detect/boss_read, docs/boss-read-spec.md) — 화면 아래 가운데 띠에서 '%' → 숫자 → 이름, 틱마다 결과 하나.
 
-기대값 표 tests/data/boss_read_expected.json: 게임 화면 89장(자리·값·이름)과 수집 zip 1,230조각(위 바부터 값).
+기대값 표 tests/data/boss_read_expected.json: 게임 화면 93장(자리·값·이름)과 수집 zip 1,230조각(위 바부터 값).
 zip 값 1,333개는 기획이 그림으로 모두 대조한 시제품(hp_read_new)과 전부 같고, 빈칸 71개는 보스바가 없는 조각(바닥·이펙트)이거나
 소수가 없는 다른 종류의 바(unknown_hpxxx_047의 001~013)로 눈으로 확인했다."""
 import json
@@ -45,7 +45,7 @@ def texts(crop, scale=1.0, **kw):
 # ---- 저장 화면 전부 -----------------------------------------------------------------------------------------------
 @pytest.mark.parametrize("part", range(PARTS))
 def test_every_screen(part):
-    """보스 화면 89장: 자리 ±2, 값·이름. 보스 없는 화면 64장: 아무것도 안 읽음."""
+    """보스 화면 93장: 자리 ±2, 값·이름. 보스 없는 화면 64장: 아무것도 안 읽음."""
     wrong = {}
     for path in sorted(DATA.glob("*.png"))[part::PARTS]:
         frame = image_io.imread(path, cv2.IMREAD_COLOR)
@@ -68,7 +68,7 @@ def test_screens_the_old_reader_missed():
     assert table == {"2026-10-11_123333.png": "100.00", "image1.png": "15.39", "small_ui_skillbar_20261126.png": "0.00"}
     assert [SCREENS[f"스크린샷 2026-{s}.png"][4] for s in ("10-17 012459", "12-17 224200")] == ["0.00", "10.74"]
     assert SCREENS[NEW_4K] == [1658, 1968, 521, 37, "96.97", "lenen_miir"]
-    assert len(SCREENS) == 89
+    assert len(SCREENS) == 93
 
 
 @pytest.mark.parametrize("pack", sorted(ZIPS))
