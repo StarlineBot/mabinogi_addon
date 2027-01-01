@@ -1,0 +1,60 @@
+"""상태목록이 파티창 바로 아래(같은 x)에 있고 버프 영역이 둘을 함께 덮을 때, 연주 직후 내 목록의 전장·행진곡이 몇 초 만에 뜨나.
+실행: python party_song.py <소스 폴더> [old]"""
+import sys,glob,inspect
+root=sys.argv[1]; sys.path.insert(0,root+'/src')
+import cv2,numpy as np
+from mabinogi_addon.catalog import available_catalog,build_templates
+from mabinogi_addon.tracker.engine import BuffEngine
+from mabinogi_addon.catalog import DEFAULT_ICON_DIR
+_B={p.stem.removesuffix('_enable') for p in DEFAULT_ICON_DIR.glob('*.png')}
+T={k:v for k,v in build_templates(available_catalog()).items() if k in _B}; OV,MA='overture_of_the_battlefield','march'
+im=cv2.imread('/home/user/mabinogi_addon/tests/data/스크린샷 2026-11-06 233838.png')
+PX,PY,PW,PH=2,417,302,602       # 상태목록창
+rowy=lambda n:140+468+24*n      # 구분선 아래 n번째 줄 위
+panel1=im[PY:PY+PH,PX:PX+PW].copy()
+def icon(img,x,y,b): img[y:y+16,x:x+16]=T[b][:,:,:3]
+iy=[140+476+24*n-8 for n in range(17)]
+# 구분선 아래 비바체 줄(3)을 전장으로, 행진곡 줄(4)은 그대로
+ix=16
+on=im.copy()
+t=cv2.matchTemplate(im[iy[4]-6:iy[4]+22,8:40],T[MA][:,:,:3],cv2.TM_CCOEFF_NORMED); _,sc,_,at=cv2.minMaxLoc(t)
+mx,my=8+at[0],iy[4]-6+at[1]
+icon(on,mx,my-24,OV)
+off=on.copy(); top=my-24-4; bot=PY+PH
+off[top:bot-48]=on[top+48:bot]   # 두 줄 빠진 목록
+BG=cv2.GaussianBlur(np.random.default_rng(3).integers(40,200,(1440,520,3),np.uint8),(0,0),6)
+AN='premium_battle'; MINE=[AN,MA,OV,'vivace','sharp','fortification']
+def scene(src,dx,party):
+    f=im.copy(); f[:,0:520]=BG
+    f[PY-58:PY-58+PH,PX+dx:PX+dx+PW]=src[PY:PY+PH,PX:PX+PW]
+    f[160:260,0:142]=im[160:260,0:142]
+    for r,bs in enumerate(party):
+        for k,b in enumerate(bs): icon(f,143+18*k,168+22*r,b)
+    if 'noanchor' in sys.argv:   # 기준 버프 아이콘만 지움(목록에 없는 사람)
+        m=cv2.matchTemplate(f[300:1100,140:200],T[AN][:,:,:3],cv2.TM_CCOEFF_NORMED); _,c,_,a=cv2.minMaxLoc(m)
+        assert c>.9; f[300+a[1]:316+a[1],140+a[0]:156+a[0]]=30
+    return f[6:1409,160:464].copy()
+others=['vivace','sharp','fortification']; others=[o for o in others if o in T]; cv2.setNumThreads(1)
+def run(dx,pos,bg=None):
+    base=[others[:3] for _ in range(4)]
+    song=[o[:pos]+[OV,MA]+o[pos:] for o in base]
+    A,B=scene(off,dx,base),scene(on,dx,song)
+    kw=dict(anchor_id=AN,favorites=True)
+    mine={k:T[k] for k in MINE}
+    if 'grid' in inspect.signature(BuffEngine.__init__).parameters and len(sys.argv)>2: kw['grid']=sys.argv[2]!='old'
+    if 'grid' in kw: kw['reference_templates']={k:v for k,v in T.items() if k not in mine}
+    e=BuffEngine(mine,MINE,**kw); now=0.0
+    for _ in range(60): e.tick(A,now,True) if False else e.tick(A,now=now,foreground=True); now+=.05
+    pre={x.buff_id for x in e.tick(A,now=now,foreground=True).entries}
+    t0=now; seen={}; 
+    for _ in range(200):
+        now+=.05; ids={x.buff_id:x.remaining for x in e.tick(B,now=now,foreground=True).entries}
+        for b in (OV,MA):
+            if b in ids and b not in seen: seen[b]=round(now-t0,2)
+    return e.favorites.boundary,{b for b in (OV,MA) if b in pre},seen.get(OV),seen.get(MA)
+if __name__=='__main__':
+    print('march score',round(sc,3),(mx,my))
+    bad=n=0
+    for dx in [int(v) for v in sys.argv[3].split(',')]:
+        r=[run(dx,p) for p in (0,1,2)]
+        print('목록 아이콘 x',mx+dx,'파티칸과 어긋남',(mx+dx-143)%18,[(x[0],'미리뜸' if x[1] else '',x[2],x[3]) for x in r],flush=True)
