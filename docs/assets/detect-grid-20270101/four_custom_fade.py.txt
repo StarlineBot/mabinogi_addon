@@ -1,0 +1,44 @@
+# 185735의 19칸 전부를 '직접 등록한 아이콘'처럼 넣고: (1) 다른 화면에서 켜짐/꺼짐이 맞나 (2) 실제 이펙트 겹침·끝나기 직전 흐려짐
+import sys,cv2,glob,json,numpy as np
+from concurrent.futures import ProcessPoolExecutor
+cv2.setNumThreads(1)
+from mabinogi_addon.tracker.debuff_engine import DebuffEngine
+from mabinogi_addon.ui import main_window as mw
+ROOT='/home/user/mabinogi_addon/tests/data/mabinogi_2027_01_01_'; A=cv2.imread(ROOT+'185735.png')
+T0=mw.build_templates(mw.available_debuff_catalog()); NM=['물방','마방','받대증','야옹이?','해골','연막(분홍사람)','불검','하늘십자','검은사람','초승달','물풍선','케라?','프물','프마','회색방패','모모','와이어웹','불협','크레']
+IC={f'칸{i+1}':A[1934:1950,1665+18*i:1681+18*i].copy() for i in range(19)}
+# 기본 목록에 없는 칸만 새로 등록(있는 것은 기본 아이콘을 그대로)
+E0=DebuffEngine(T0,list(T0)); own={}
+for k,v in IC.items():
+    q=E0.best_scores(cv2.copyMakeBorder(v,3,3,3,3,cv2.BORDER_CONSTANT)); b=max(q,key=q.get)
+    if q[b]<.9: own['연막' if k=='칸6' else k]=v
+T={**T0,**own}; ids=list(T); E=DebuffEngine(T,ids); EX={'모모':.8,'방해 카드':.8}
+V=np.stack([cv2.resize(E._variants[k][0],(16,16)) for k in ids]).astype(np.float32)
+def unit(a): a=a.reshape(len(a),-1).astype(np.float32); a=a-a.mean(1,keepdims=True); return a/(np.linalg.norm(a,axis=1,keepdims=True)+1e-3)
+MF,MI=unit(V),unit(V[:,3:13,3:13])
+def new(r):
+    c=np.stack([r[17:33,7+18*i:23+18*i] for i in range(28)]); F,I=unit(c)@MF.T,unit(c[:,3:13,3:13])@MI.T; i=((F+I)/2).argmax(1); k=np.arange(28); ok=(F[k,i]>=.6)&(I[k,i]>=.55); return {ids[j] for j in i[ok]}
+def old(r): q=E.best_scores(r); return {k for k,v in q.items() if v>=EX.get(k,.68)}
+def fade(r,slot,a):  # 끝나기 직전 깜빡임: 칸을 옆 빈 바탕색과 섞음(185710 와이어웹 = 약 0.25)
+    r=r.copy(); x=7+18*slot; bg=r[17:33,500:516].astype(np.float32); r[17:33,x:x+16]=(r[17:33,x:x+16]*a+bg*(1-a)).astype(np.uint8); return r
+def job(seed):
+    rng=np.random.default_rng(seed); r=A[1917:2005,1658:2179]; fx=[]
+    for n in ('185710','185712','185735'):
+        im=cv2.imread(ROOT+n+'.png') if seed%3==('185710','185712','185735').index(n) else None
+        if im is None: continue
+        hv=cv2.cvtColor(im[::10,::10],cv2.COLOR_BGR2HSV)[:180,:,2]; ys,xs=np.where(hv>215)
+        for _ in range(16):
+            j=rng.integers(len(ys)); y=int(np.clip(ys[j]*10-40,0,2072)); x=int(np.clip(xs[j]*10-rng.integers(0,500),0,3318)); fx.append(im[y:y+88,x:x+521])
+    o=[]
+    for nm,base in (('보통',r),('흐려짐60%',fade(r,5,.6)),('흐려짐25%',fade(r,5,.25))):
+        for w in (0,.2,.3,.4,.5,.6):
+            for f in fx: d=cv2.addWeighted(base,1-w,f,w,0) if w else base; a,b=old(d),new(d); o.append((nm,w,'연막' in a,'연막' in b,'모모' in a,'모모' in b))
+    return o
+if __name__=='__main__':
+    print('새로 등록한 칸',list(own))
+    for n in ('185710','185712','185712_2','185735'):
+        r=cv2.imread(ROOT+n+'.png')[1917:2005,1658:2179]; a,b=old(r),new(r); q=E.best_scores(r); print(n,'연막 점수',round(float(q['연막']),2),'연막 공개판',('연막' in a),'새',('연막' in b),'| 공개판만',sorted(a-b),'새만',sorted(b-a),'새 개수',len(b))
+    with ProcessPoolExecutor(4) as ex: R=[z for o in ex.map(job,range(6)) for z in o]
+    for nm in ('보통','흐려짐60%','흐려짐25%'):
+        for w in (0,.2,.3,.4,.5,.6):
+            L=[z for z in R if z[0]==nm and z[1]==w]; n=len(L); print(nm,f'이펙트{w:.0%} {n}장 못읽음: 연막 공개판',sum(not z[2] for z in L),'새',sum(not z[3] for z in L),'| 모모 공개판',sum(not z[4] for z in L),'새',sum(not z[5] for z in L))
