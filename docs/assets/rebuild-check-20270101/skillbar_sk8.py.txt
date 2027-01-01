@@ -1,0 +1,24 @@
+# 2560×1440, 지난 자리 (2,12). 일시정지 풀림 직후 '화면 확인'과 같은 길: 둘레 조각에서 단축바 탐지기 → 크기가 다르게 나오나(=전체 다시 찾기), 자리가 어긋나나
+S='/tmp/claude-0/s/280668271024/scratchpad/re/'
+import cv2,numpy as np,sys,time,json,random
+sys.path.insert(0,'tests'); from test_skillbar_testers import CASES
+cv2.setNumThreads(1)
+from mabinogi_addon import autofind_v2 as v2
+from mabinogi_addon.detect import skillbar_anchor as sa
+k,n=int(sys.argv[1]),int(sys.argv[2]); T=time.time(); O=[]
+bgs=[cv2.imdecode(np.fromfile('tests/data/'+f,np.uint8),1) for f in ('mabinogi_2027_01_01_185735.png','mabinogi_2027_01_01_185710.png')]
+C=[(a,b) for a,b,_ in CASES if b and b[2]==1168 and b[:2]==(2,12) and a.startswith('스크린샷')]
+random.Random(3).shuffle(C); C=C[:24][k::n]; I={a:cv2.imdecode(np.fromfile('tests/data/'+a,np.uint8),1) for a,_ in C}; C=[c for c in C if I[c[0]].shape[:2]==(1440,2560)]
+rng=np.random.default_rng(70+k); it=0
+find=sa.locate_skillbar
+while time.time()-T<60:
+    a,b=C[it%len(C)]; it+=1; d=I[a][:420].copy(); kind=('툴팁','이펙트','그대로','어두움')[it%4]
+    if kind=='어두움': d=(d*float(rng.uniform(.3,.8))).astype(np.uint8)
+    elif kind!='그대로':
+        for _ in range(rng.integers(1,4)):
+            w,h=int(rng.integers(60,260)),int(rng.integers(30,120)); x,y=int(rng.integers(0,1180)),int(rng.integers(0,100)); g=bgs[rng.integers(2)]; yy,xx=int(rng.integers(150,1700)),int(rng.integers(0,3400)); p=g[yy:yy+h,xx:xx+w]; w=p.shape[1]
+            al=.85 if kind=='툴팁' else float(rng.uniform(.4,.8))
+            if kind=='툴팁': p=np.full_like(p,18); cv2.rectangle(p,(0,0),(w-1,h-1),(120,120,120),1)
+            d[y:y+h,x:x+w]=cv2.addWeighted(d[y:y+h,x:x+w],1-al,p,al,0)
+    got=v2.find_in_margin(d,b,find); O.append((a,kind,None if not got else [int(v) for v in got],list(map(int,b)),bool(got and v2.size_differs('skillbar',b,got))))
+json.dump(O,open(S+f'si{k}.json','w'),ensure_ascii=False)

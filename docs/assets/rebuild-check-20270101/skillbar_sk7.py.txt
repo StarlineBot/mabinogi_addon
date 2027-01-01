@@ -1,0 +1,31 @@
+# 2560×1440 화면만. 단축바 일부(1~3군데)가 툴팁·알림·이펙트에 가려진 순간에 찾기 → 맞춤 전 자리 / 최종 자리
+S='/tmp/claude-0/s/280668271024/scratchpad/re/'
+import cv2,numpy as np,sys,time,json,random
+sys.path.insert(0,'tests'); from test_skillbar_testers import CASES
+cv2.setNumThreads(1)
+from mabinogi_addon.detect import skillbar_anchor as sa
+from mabinogi_addon.detect.autofind_anchors import assets,native_band_candidates
+TP=assets('skillbar'); U=sa._uhd_variant(TP); k,n=int(sys.argv[1]),int(sys.argv[2]); T=time.time(); O=[]; PL={}
+bgs=[cv2.imdecode(np.fromfile('tests/data/'+f,np.uint8),1) for f in ('mabinogi_2027_01_01_185735.png','mabinogi_2027_01_01_185710.png')]
+pre=[]; real=sa._refine
+def spy(f,b,s): pre.append(tuple(int(v) for v in b[:2])); return real(f,b,s)
+sa._refine=spy
+def find(f):
+    pre.clear(); m=native_band_candidates(f,TP,{},sa.BAND_HEIGHT)
+    if U: m=sa._merge(m,native_band_candidates(f,U,{},sa.BAND_HEIGHT))
+    v=sa._verify(f,m); return (v[0][1] if len(v)==1 else None),(pre[0] if pre else None)
+C=[]
+for a,b,_ in CASES:
+    if b and b[2]==1168 and b[:2]==(2,12) and a.startswith('스크린샷'): C.append((a,b))
+random.Random(2).shuffle(C); C=C[:24][k::n]; I={a:cv2.imdecode(np.fromfile('tests/data/'+a,np.uint8),1) for a,_ in C}; C=[c for c in C if I[c[0]].shape[:2]==(1440,2560)]
+rng=np.random.default_rng(50+k); it=0
+while time.time()-T<66:
+    a,b=C[it%len(C)]; it+=1; d=I[a][:420].copy(); kind=['그대로','툴팁','이펙트 조각'][it//len(C)%3 if it>=len(C) else 0]
+    if kind!='그대로':
+        for _ in range(rng.integers(1,4)):
+            w,h=int(rng.integers(60,260)),int(rng.integers(30,120)); x,y=int(rng.integers(0,1180)),int(rng.integers(0,100)); g=bgs[rng.integers(2)]; yy,xx=int(rng.integers(150,1700)),int(rng.integers(0,3400)); w=min(w,2560-x)
+            p=g[yy:yy+h,xx:xx+w]; w=p.shape[1]; al=.85 if kind=='툴팁' else float(rng.uniform(.4,.8)); p=np.full_like(p,18) if kind=='툴팁' else p
+            if kind=='툴팁': cv2.rectangle(p,(0,0),(w-1,h-1),(120,120,120),1)
+            d[y:y+h,x:x+w]=cv2.addWeighted(d[y:y+h,x:x+w],1-al,p,al,0)
+    q,p0=find(d); O.append((a,kind,None if p0 is None else [p0[0]-b[0],p0[1]-b[1]],None if q is None else [int(q[0])-b[0],int(q[1])-b[1]]))
+json.dump(O,open(S+f'sh{k}.json','w'),ensure_ascii=False)

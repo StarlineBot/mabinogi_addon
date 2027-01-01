@@ -1,0 +1,26 @@
+import sys,json; sys.path.insert(0,'tests')
+from test_autofind_v2_controller import *
+from test_autofind_v2_controller import _run
+from mabinogi_addon import image_io
+import cv2
+SHOT="tests/data/스크린샷 2026-11-06 233838.png"
+NORMAL=(1,100,0,0,2560,1440); MINI=(1,100,-32000,-32000,160,28)   # 최소화한 창의 GetWindowRect
+def pos(): 
+    r=autofind_regions.region_for("skillbar",None); return None if r is None else (r["x"],r["y"])
+@pytest.mark.parametrize("case",["그냥 껐다 켬","최소화 뒤 켬(밝은 화면)","최소화 뒤 켬(어두운 순간)"])
+def test_flow(app,isolated,case):
+    shot=image_io.imread(SHOT,cv2.IMREAD_COLOR); dark=(shot*.35).astype(np.uint8)
+    clock,watcher,cap=Clock(),Watcher(),ShotCapture(shot); st={"t":NORMAL,"paused":False}
+    def make():
+        c=ctl.AutofindV2Controller(watcher,None,target_fn=lambda p:st["t"],paused_fn=lambda:st["paused"],executor=Inline(),capture=cap,clock=clock)
+        real=c._finders.finders
+        c._finders.finders=lambda:{k:(v if k=="skillbar" else (lambda f:{} if k=="resources" else None)) for k,v in real().items()}
+        c.engine.reset(clock.t); return c
+    c=make(); _run(c,clock,2); a=pos(); g0=c.engine.search_calls
+    st["paused"]=True; _run(c,clock,2)
+    if "최소화" in case: st["t"]=MINI; watcher.active=False; _run(c,clock,2); st["t"]=NORMAL; watcher.active=True
+    if "어두운" in case: cap.frame=dark
+    st["paused"]=False; _run(c,clock,3); b=pos(); cap.frame=shot; _run(c,clock,60); b2=pos(); g1=c.engine.search_calls
+    c.shutdown(); autofind_regions.reset_for_tests(); autofind_regions.activate(True); autofind_regions.set_use_values({k:True for k in autofind_regions.USE_KEYS})
+    c=make(); _run(c,clock,2); d=pos(); c.shutdown()
+    print(f"\n[{case}] 처음 {a} → 다시 켠 뒤 {b} → 밝아지고 1분 뒤 {b2} | 그사이 처음 찾기 다시 {g1-g0}번 | 앱 재시작 뒤 {d}")

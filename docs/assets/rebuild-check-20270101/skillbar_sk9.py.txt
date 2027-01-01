@@ -1,0 +1,18 @@
+# 두 화면을 밝기 1.0~0.25로 어둡게 → 전체 화면 찾기 결과: 지금 / 맞춤 결과를 통과 조건으로 되돌리지 않을 때
+import cv2,numpy as np,sys,time,glob
+from mabinogi_addon.detect import skillbar_anchor as sa
+import unicodedata,os
+cv2.setNumThreads(1)
+names=sys.argv[1:]
+real=sa._refine; ok=sa._grid_ok
+def free(f,b,s):
+    sa._grid_ok=lambda *a,**k:True
+    try: return real(f,b,s)
+    finally: sa._grid_ok=ok
+for n in names:
+    im=cv2.imdecode(np.fromfile('tests/data/'+n,np.uint8),1)
+    for a in (1,.7,.6,.55,.5,.45,.4,.35,.3):
+        d=(im[:420]*a).astype(np.uint8); r=[]
+        for f in (real,free):
+            sa._refine=f; q=sa.locate_skillbar(d); r.append(None if q is None else tuple(int(v) for v in q[:2]))
+        print(n[5:22],'밝기',a,'지금',r[0],'| 고침안',r[1],flush=True)
