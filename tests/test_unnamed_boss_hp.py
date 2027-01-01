@@ -4,23 +4,20 @@
 """
 from __future__ import annotations
 
-from pathlib import Path
-
 import numpy as np
 import pytest
+from fake_bar import show_bar
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication, QVBoxLayout, QWidget
 from test_boss_thread import _tab, _Watcher
 from test_debuff_cooldown import controller, counting
 from test_navigation import window
 
-from mabinogi_addon import image_io
 from mabinogi_addon.tracker.debuff_cooldown import COLLAPSE
 from mabinogi_addon.ui.boss_tab import BossTab
 from mabinogi_addon.ui.debuff_tab import DebuffTab
 
 NAMED = "lenen_miir"
-DATA = Path(__file__).resolve().parent / "data"
 
 
 class Fight:
@@ -66,7 +63,6 @@ class SmallWindow(QWidget):
         box = QVBoxLayout(self)
         box.addWidget(self.boss_tab)
         box.addWidget(self.debuff_tab)
-        self.boss_tab.set_bar_hp_consumer(self.debuff_tab.cooldown.wants_boss_presence)
 
 
 @pytest.fixture
@@ -237,10 +233,10 @@ def test_named_boss_hp_does_not_leak_into_unnamed_one(fight):
     assert b.bar_hp() == 100 and b.stable_hp() == 8
 
 
-def test_overlay_rejected_value_is_not_boss_hp(window, monkeypatch):
-    """오버레이가 '보스바 값 아님'(얇은 일반 체력바 등)으로 거른 숫자는 쓰지 않음."""
+def test_value_without_reading_is_not_boss_hp(window, monkeypatch):
+    """바는 보이는데 오버레이 값이 비면(윗줄을 못 읽음 등) 체력으로 쓰지 않음."""
     f = Fight(window, monkeypatch, overlay=True)
-    f.run(100, 3, rule="height")
+    f.run(100, 3, rule="upper_unread")
     assert f.b.is_boss_present() and f.b.bar_hp() is None
 
 
@@ -248,49 +244,19 @@ def test_party_alert_uses_the_same_value(window, monkeypatch):
     f = Fight(window, monkeypatch)
     f.run(37, 3)
     assert f.w.buff_tab.party_alert._boss_hp() == f.c._boss_hp() == f.b.bar_hp() == 37
-    assert f.b._bar_hp_wanted_fn() == bool(f.c.wants_boss_presence() or f.w.buff_tab.party_alert.wants_boss_presence())
-    monkeypatch.setattr(f.c, "wants_boss_presence", lambda: True)
-    assert f.b._bar_hp_wanted_fn() is True   # main_window가 연결해 둠
 
 
-@pytest.mark.parametrize("wanted", (True, False))
-def test_unnamed_percent_comes_from_the_same_single_check(monkeypatch, wanted):
-    """쿨다운을 세는 중이면 존재 확인 한 번에서 %까지 받는다(판독 횟수 그대로). 아니면 예전 확인만."""
+def test_unnamed_boss_value_comes_from_the_one_reading(monkeypatch):
+    """이름 없는 보스도 한 번의 판독에서 존재·체력을 같이 받는다 — 패턴 알림 쪽 값(stable_hp)은 비어 있다."""
     bt, tab = _tab(monkeypatch)
     monkeypatch.setattr(bt.BossTab, "INLINE_JOBS", True)
     monkeypatch.setattr(tab, "_grab_rect", lambda *a: np.zeros((a[-1], 150, 3), np.uint8))
-    monkeypatch.setattr(bt, "identify", lambda *a, **k: None)
-    calls = {"percent": 0, "visible": 0}
-
-    def count(key, value):
-        calls[key] += 1
-        return value
-    monkeypatch.setattr(tab, "_boss_bar_percent", lambda frame: count("percent", 64))
-    monkeypatch.setattr(tab, "_boss_bar_visible", lambda frame: count("visible", True))
-    tab.set_bar_hp_consumer(lambda: wanted)
-    tab._bar_absent = 0
+    reads = []
+    show_bar(tab, lambda: reads.append(1) or (None, 64))
     try:
         for _ in range(4):
             tab._tick()
-        assert tab.is_boss_present()
-        assert calls == ({"percent": 4, "visible": 0} if wanted else {"percent": 0, "visible": 4})
-        assert tab.bar_hp() == (64 if wanted else None) and tab.stable_hp() is None
-    finally:
-        tab.shutdown()
-
-
-def test_percent_check_agrees_with_presence_check_on_real_bars(monkeypatch):
-    _bt, tab = _tab(monkeypatch)
-    seen = 0
-    try:
-        for path in sorted((DATA).glob("스크린샷 2026-10-1*.png")):
-            shot = image_io.imread(path)
-            if shot is None or shot.shape[:2] != (1440, 2560):
-                continue
-            bar = shot[1246:1283, 1016:1537]
-            visible, percent = tab._boss_bar_visible(bar), tab._boss_bar_percent(bar)
-            assert visible == (percent is not None), path.name
-            seen += visible
-        assert seen >= 3
+        assert tab.is_boss_present() and len(reads) == 4
+        assert tab.bar_hp() == 64 and tab.stable_hp() is None
     finally:
         tab.shutdown()

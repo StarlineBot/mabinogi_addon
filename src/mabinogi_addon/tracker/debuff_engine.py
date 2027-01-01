@@ -18,14 +18,13 @@ from typing import Callable, NamedTuple
 
 from ..detect import match_icon
 from ..detect import bar_scale
-from ..detect.boss_hp_reader import read_percent_cached
 from ..detect.debuff_time import display_text, read_times
 from .engine import OverlayEntry, TickResult
 
 # 디버프 탐지 방식(게이팅). 사용자가 1차/2차/3차로 따로 골라 비교·테스트할 수 있다.
 GATE_OFF = "off"  # 1차: 게이팅 없음 — 항상 탐지(기존). 바닥 오탐 가능하나 바 인식 비의존.
 GATE_BAND = "band"  # 2차: 디버프 영역 안의 '평평한 띠'로 보스 유무 판정(베타).
-GATE_PERCENT = "percent"  # 3차: 정렬된 '보스 바 영역'에서 read_percent로 판정(베타).
+GATE_PERCENT = "percent"  # 3차: 보스 탭의 보스바 판독(PresenceSignal)으로 판정(베타).
 GATE_AUTO = "auto"
 _GATE_MODES = (GATE_OFF, GATE_BAND, GATE_PERCENT, GATE_AUTO)
 _log = logging.getLogger(__name__)
@@ -95,10 +94,6 @@ _GONE_NO_BAR_SEC = 1.0  # 보스 영역이 없을 때: 띠가 이만큼 넘게 �
 # (방해 카드·모모 등 저정보 아이콘이 이펙트에 순간 매칭되던 문제). 실제 디버프는 계속
 # 잡히므로 ~이 시간 뒤 정상 표시된다(해제는 즉시 — 떨어짐/사라짐 경고 지연 없음).
 _DETECT_CONFIRM_SEC = 0.3
-
-# 3차(percent) 판독 주기(초). read_percent는 비싸(수십 ms) 매 틱 돌리면 성능 목표를
-# 크게 넘긴다. 보스 유무는 천천히 바뀌므로 이 간격마다만 재판독하고 그 사이엔 캐시 사용.
-_PERCENT_READ_INTERVAL = 0.6
 
 # 표시 방식(docs/debuff-applied-overlay-spec.md 5절). missing = 안 걸린 것(기본), all = 한눈에 보기(0.50.0 모든 사용자 베타):
 # 추적 디버프를 목록 순서 고정 자리에 — 걸린 것 = 원래 색 + 남은 시간, 안 걸린 것 = 흐린 회색.
@@ -191,10 +186,6 @@ class DebuffEngine:
         # 방식과 무관하게 '디버프 영역에서 띠를 한 번이라도 봤는지'(사라짐 경고 가능 안내용).
         # 보스가 잠깐 없어도 True로 유지 — 영역이 맞는지 안내가 깜빡이지 않게.
         self._bar_ever_seen = False
-        # 3차(percent) 판독 캐시: 마지막 판독 시각(None=아직)·결과(throttle용) + 당첨 오프셋.
-        self._percent_last_t: float | None = None
-        self._percent_present = False
-        self._percent_offset: int | None = None  # 직전 당첨 정렬 오프셋(빠른 재판독 힌트)
         self._auto_roi_seen = self._auto_hp_seen = False
         self._gate_diagnostics: dict = {}
         # 사라짐 경고 상태(디버프가 보스에서 떨어짐)
@@ -315,8 +306,8 @@ class DebuffEngine:
 
     @property
     def wants_presence(self) -> bool:
-        """보스 존재 신호가 필요한가 — 추적 중인 디버프 하나라도 '사라짐 경고'가 켜져 있음."""
-        return any(bid in self._templates for bid in self._warn_gone_ids)
+        """보스 존재 신호가 필요한가 — 보스바로 판정하는 방식이거나, 추적 중인 디버프 하나라도 '사라짐 경고'가 켜져 있음."""
+        return self._gate_mode in (GATE_AUTO, GATE_PERCENT) or any(bid in self._templates for bid in self._warn_gone_ids)
 
     def _warn_visible(self, bar: bool, foreground: bool, now: float) -> tuple[bool, PresenceSignal]:
         """(이번 틱에 사라짐을 따져도 되나, 존재 신호). 안 되는 동안의 확정 대기·경고 정리도 여기서."""
@@ -357,9 +348,6 @@ class DebuffEngine:
         self._gate_mode = mode
         self._bar_seen = False
         self._bar_gone_since = None
-        self._percent_last_t = None  # 다음 틱에 즉시 재판독
-        self._percent_present = False
-        self._percent_offset = None
         self._auto_roi_seen = self._auto_hp_seen = False
         self._gate_diagnostics = {}
 
@@ -367,44 +355,19 @@ class DebuffEngine:
     def gate_diagnostics(self) -> dict:
         return dict(self._gate_diagnostics)
 
-    @property
-    def bar_capture_interval(self) -> float:
-        return _PERCENT_READ_INTERVAL if self._gate_mode == GATE_AUTO else 0
-
-    def _auto_absent(self, region, bar, bar_region, now, icons_present):
+    def _auto_absent(self, region, bar, signal, now, icons_present):
         # 존재를 확인한 소스만 부재 근거로 사용하고, 충돌/불명은 아이콘 감시로 되돌린다.
         roi = "present" if bar else "unknown"
         if bar:
             self._auto_roi_seen = True
         elif self._auto_roi_seen and self._is_background(region):
             roi = "absent"
-        hp = "unknown"
-        hp_reason = "capture_missing"
-        if bar_region is not None and bar_region.size:
-            if self._is_background(bar_region):
-                hp_reason = "background_unvalidated"
-                if self._auto_hp_seen:
-                    hp = "absent"
-                    hp_reason = "background"
-            elif bar:
-                hp_reason = "roi_sufficient"
-            else:
-                hp_reason = "unreadable"
-                try:
-                    if self._percent_last_t is None or now - self._percent_last_t >= _PERCENT_READ_INTERVAL:
-                        value, offset = read_percent_cached(bar_region, hint=self._percent_offset)
-                        self._percent_present = value is not None and 0 <= value <= 100
-                        self._percent_last_t = now
-                        if offset is not None:
-                            self._percent_offset = offset
-                    if self._percent_present:
-                        hp = "present"
-                        hp_reason = "percent"
-                        self._auto_hp_seen = True
-                except Exception:
-                    hp_reason = "read_error"
-                    self._percent_present = False
-                    self._percent_last_t = now
+        hp, hp_reason = "unknown", "no_signal"  # 보스 영역 없음·판정을 쉬는 중
+        if signal.present:
+            hp, hp_reason = "present", "percent"
+            self._auto_hp_seen = True
+        elif signal.present is False:
+            hp, hp_reason = ("absent", "gone") if self._auto_hp_seen else ("unknown", "never_seen")
         present = icons_present or roi == "present" or hp == "present"
         evidence = ([roi] if self._auto_roi_seen else []) + ([hp] if self._auto_hp_seen else [])
         absent = not present and bool(evidence) and all(item == "absent" for item in evidence)
@@ -612,7 +575,7 @@ class DebuffEngine:
         self,
         region: np.ndarray,
         bar: bool,
-        bar_region: np.ndarray | None,
+        signal: PresenceSignal,
         now: float,
         icons_present: bool = False,
     ) -> bool:
@@ -621,13 +584,13 @@ class DebuffEngine:
         - 1차(off): 게이팅 안 함 → 항상 False(= 항상 탐지).
         - 2차(band): 디버프 영역의 '평평한 띠'로 판정. 밝은 바 있으면 보스, 확실한 바닥이면
           유예 후 없음, 애매(검은 바 등)면 유지(리셋 금지). (빈사 보호)
-        - 3차(percent): 정렬된 바 영역에서 read_percent가 숫자를 읽으면 보스, 못 읽으면
-          유예 후 없음. 바 영역이 없으면(미지정) 게이팅 안 함(= off처럼 안전).
+        - 3차(percent): 보스 탭이 보스바를 읽고 있으면 보스, 안 보이고 디버프 영역도 바닥이면
+          유예 후 없음. 신호가 없으면(영역 미지정 등) 게이팅 안 함(= off처럼 안전).
         공통: 바를 한 번도 본 적 없으면(bar_seen=False) 리셋하지 않는다(하위호환/초기 상태).
         """
         mode = self._gate_mode
         if mode == GATE_AUTO:
-            return self._auto_absent(region, bar, bar_region, now, icons_present)
+            return self._auto_absent(region, bar, signal, now, icons_present)
         if mode == GATE_OFF:
             return False
 
@@ -635,32 +598,12 @@ class DebuffEngine:
             present = bar
             confident_absent = (not bar) and self._is_background(region)
         elif mode == GATE_PERCENT:
-            if bar_region is None:
-                return False  # 바 영역 미지정 → 게이팅 보류(안전)
-            # 보완1: '확실한 바닥'이면 숫자 판독(수십 ms)을 건너뛴다. 보스가 없는 시간이
-            # 대부분이라 이 한 줄이 평균 비용을 가장 크게 줄인다. 바닥이면 어차피 숫자가
-            # 안 읽혀 None이므로 판정 결과는 동일(비용만 큼).
-            if self._is_background(bar_region):
-                present = False
-                confident_absent = True  # 확실한 바닥 → 보스 없음(유예 후 리셋)
-            else:
-                # 바닥 아님(띠 있음=바 존재). 판독해 보스/빈사를 구분한다.
-                # 성능: _PERCENT_READ_INTERVAL마다만 재판독 + 직전 당첨 오프셋 힌트로 가속.
-                if (
-                    self._percent_last_t is None
-                    or now - self._percent_last_t >= _PERCENT_READ_INTERVAL
-                ):
-                    val, off = read_percent_cached(
-                        bar_region, hint=self._percent_offset
-                    )
-                    self._percent_present = val is not None
-                    if off is not None:
-                        self._percent_offset = off  # 당첨 오프셋 기억(다음 판독 가속)
-                    self._percent_last_t = now
-                present = self._percent_present
-                # 빈사 보호: 바닥이 아닌데 퍼센트를 못 읽으면(검은 바·이펙트·가림) '애매'로
-                # 보고 유지(걸린 디버프를 재갱신하다 죽는 사고 방지 — 2차와 같은 철학).
-                confident_absent = False
+            if signal.present is None:
+                return False  # 모름 → 게이팅 보류(안전)
+            present = signal.present
+            # 빈사 보호: 못 읽어도 바닥이 아니면(검은 바·이펙트·가림) '애매'로 보고 유지
+            # (걸린 디버프를 재갱신하다 죽는 사고 방지 — 2차와 같은 철학).
+            confident_absent = not present and self._is_background(region)
         else:
             return False
 
@@ -683,16 +626,13 @@ class DebuffEngine:
         region: np.ndarray,
         now: float,
         foreground: bool = True,
-        bar_region: np.ndarray | None = None,
     ) -> TickResult:
         # foreground: 사라짐 경고(소리)는 게임이 포그라운드일 때만 낸다. 디버프 탐지·표시는
         # 계속하되, '떨어짐' 판정·알림은 포커스+화면 확정 시로 제한한다(안 볼 때의 거짓
         # 사라짐 방지). 비포커스 중엔 대기/노출 상태를 비워, 복귀 시 다시 깨끗이 판정한다.
-        # bar_region: 3차(percent)용 '정렬된 보스 바 영역'(없으면 3차는 게이팅 안 함).
         scale = 1.0 if self.scale_fn is None else self.scale_fn()
         if scale != 1.0:
             region = bar_scale.resize(region, scale, cv2.INTER_CUBIC)
-            bar_region = bar_scale.resize(bar_region, scale)
         if not foreground:
             self._fell_since.clear()
             self._warn_until.clear()
@@ -708,7 +648,7 @@ class DebuffEngine:
         # 자동 판단의 충돌 확인도 같은 검색 결과를 재사용한다.
         raw_matches = ({bid: self._detect(small, bid, gray) for bid in self._templates}
                        if self._gate_mode == GATE_AUTO else None)
-        boss_absent = self._gate_absent(region, bar, bar_region, now,
+        boss_absent = self._gate_absent(region, bar, signal, now,
                                         any(raw_matches.values()) if raw_matches is not None else False)
         onset_dt = self._onset_dt(now)
         row_visible = not boss_absent and self.row_visible is not False

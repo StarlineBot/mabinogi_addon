@@ -1,6 +1,6 @@
 """0.33.0 브론타나스 보스 패턴(QA 요청, 사용자 결정 알림 체력 90·75·60·50·40·20%).
 
-이름 템플릿은 '스크린샷 2026-10-09 185152' 이름 칸(y 1250:1290, x 1018:1300)을 boss_name_matcher._binary로 이진화해
+이름 템플릿은 '스크린샷 2026-10-09 185152' 이름 칸(y 1250:1290, x 1018:1300)을 이진화해
 높이 4px 이상·위아래 가장자리에 붙지 않은 글자 묶음 경계로 자른 것(17×80) — 같은 방법으로 185217을 자르면 기존 gomok_petak/name.png와 같다.
 """
 import json
@@ -10,7 +10,13 @@ import pytest
 
 from mabinogi_addon import image_io, paths
 from mabinogi_addon.autofind_replay import detector_assets, run_detector
-from mabinogi_addon.detect import boss_hp_reader, boss_name_matcher
+from mabinogi_addon.detect import boss_read
+
+
+def read(bar):
+    """바 조각 → (정수 체력, 보스 id)."""
+    found = boss_read.find(bar)
+    return (found[0].whole, found[0].boss) if found else (None, None)
 
 SHOTS = {  # 파일 → (자동 찾기 상자, HP)
     "스크린샷 2026-10-09 185152.png": ((1016, 1246, 521, 37), 100),
@@ -25,11 +31,10 @@ SHOTS = {  # 파일 → (자동 찾기 상자, HP)
 def test_brontanas_found_named_and_read(name):
     frame = image_io.imread(f"tests/data/{name}", cv2.IMREAD_COLOR)
     box, percent = SHOTS[name]
-    assert run_detector("boss", frame, detector_assets("boss"), {}) == box
+    assert run_detector("boss", frame, detector_assets("boss"), {}) == pytest.approx(box, abs=1)
     x, y, w, h = box
     bar = frame[y:y + h, x:x + w]
-    assert boss_name_matcher.identify(bar[:, :int(w * 0.60)]) == "brontanas"
-    assert boss_hp_reader.read_percent(bar) == percent
+    assert read(bar) == (percent, "brontanas")
 
 
 def test_brontanas_thresholds():

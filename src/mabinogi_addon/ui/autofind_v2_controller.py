@@ -103,8 +103,8 @@ class Finders:
             return read_seconds(crop, max_seconds=3600) is not None
 
         def boss(crop):
-            from ..detect.boss_bar import make_validator, validate_scaled
-            return validate_scaled(crop, make_validator()) is not None
+            from ..detect import bar_scale, boss_read
+            return bool(boss_read.find(crop, bar_scale.of_box(crop.shape[1], crop.shape[0])))
 
         # 단축바·체력바·버프(탐지기 항목)는 판독기가 없다 — 처음 찾기가 finders를 여백 조각에 돌린다(v2.MARGIN_KEYS, QA 536ec7c)
         return {"dorcha": dorcha, "tuarim": tuarim, "halo_timer": halo, "boss": boss}
@@ -116,15 +116,11 @@ LARGE_EVERY = 3  # 나타나면 찾기: 이만큼에 한 번은 키운 인터페
 
 
 def expected_crop(key, target, large=False):
-    """나타나면 찾기 — 예상 자리(물리 좌표). 보스바: 가로 가운데·아래에서 약 190~263px, 전투 시간: 가운데 위(해상도별)."""
+    """나타나면 찾기 — 예상 자리(물리 좌표). 보스바: 아래 가운데 띠(detect/boss_read), 전투 시간: 가운데 위(해상도별)."""
     _, _, x, y, w, h = target
     if key == "boss":
-        up = 263 if h <= 1080 else 193
-        if large:  # 배율만큼 넓고, 화면 아래에서 그만큼 더 위
-            top = max(0, h - round(up * 1.6) - 70)
-            return x + w // 2 - 500, y + top, 1000, h - (up + 45 - 150) - top
-        top = h - up - 45
-        return x + w // 2 - 340, y + max(0, top), 680, min(150, h - max(0, top))
+        from ..detect import bar_scale, boss_read
+        return boss_read.strip_area((x, y, x + w, y + h), bar_scale.MAX if large else bar_scale.current())
     top = (146 if h <= 1080 else 173 if h >= 2000 else 136) - 35
     if large:
         return x + w // 2 - 200, y + top, 400, 220
@@ -133,12 +129,9 @@ def expected_crop(key, target, large=False):
 
 def find_expected(key, frame):
     if key == "boss":
-        import numpy as np
-        from ..detect.boss_bar import locate_boss_bar, make_validator
-        h = frame.shape[0]
-        padded = np.concatenate((np.zeros((3 * h, frame.shape[1], 3), dtype=frame.dtype), frame))  # 아래쪽 탐색 범위에 들게
-        box = locate_boss_bar(padded, make_validator())
-        return None if box is None else (box[0], box[1] - 3 * h, box[2], box[3])
+        from ..detect import bar_scale, boss_read
+        found = boss_read.locate(frame, bar_scale.current(), strip=True)
+        return None if found is None else found[0].box
     from ..detect.halo_timer import cells, large_boxes, read_seconds
     found = []
     for _, (x, y, w, h) in cells(frame) or large_boxes(frame):

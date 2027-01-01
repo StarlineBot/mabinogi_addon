@@ -226,11 +226,11 @@ def test_replay_does_not_claim_success_with_missing_template(storage, monkeypatc
 def test_initial_missing_templates_are_setup_failure(storage, monkeypatch, tmp_path, feature):
     from unittest.mock import Mock
     from mabinogi_addon import autofind_replay
-    from mabinogi_addon.detect import status_panel, boss_hp_reader
+    from mabinogi_addon.detect import boss_read, status_panel
     if feature == "buff":
         monkeypatch.setattr(status_panel, "anchor_template", lambda: None)
     else:
-        monkeypatch.setattr(boss_hp_reader, "_DIGITS", {})
+        monkeypatch.setattr(boss_read, "assets", dict)
     detector = Mock()
     monkeypatch.setattr(autofind_replay, "run_detector", detector)
     frame = np.full((100, 180, 3), 73, np.uint8)
@@ -263,9 +263,9 @@ def test_legacy_empty_asset_list_does_not_bypass_requirements(storage, tmp_path,
 
 @pytest.mark.parametrize("feature", ["boss", "debuff"])
 def test_missing_single_digit_template_is_setup_failure(storage, monkeypatch, tmp_path, feature):
-    from mabinogi_addon.detect import boss_hp_reader
-    digits = {k: v for k, v in boss_hp_reader._DIGITS.items() if k != "9"}
-    monkeypatch.setattr(boss_hp_reader, "_DIGITS", digits)
+    from mabinogi_addon.detect import boss_read
+    digits = [pair for pair in boss_read.digit_images() if pair[0] != 9]
+    monkeypatch.setattr(boss_read, "digit_images", lambda: digits)
     diag.perform_autofind(feature, _capture(np.zeros((100, 180, 3), np.uint8)), storage=storage)
     storage.io.wait()
     record = storage.recent()[0]
@@ -297,9 +297,9 @@ def test_failed_zip_alone_replays_all_detectors(storage, tmp_path, monkeypatch, 
     record = storage.recent()[0]
     assert not record.metadata["success"] and record.metadata["failure_stage"] == "detect"
     path = storage.export(record, tmp_path / f"{feature}.zip")
-    from mabinogi_addon.detect import status_panel, boss_hp_reader
+    from mabinogi_addon.detect import boss_read, status_panel
     monkeypatch.setattr(status_panel, "anchor_template", lambda: None)
-    monkeypatch.setattr(boss_hp_reader, "_DIGITS", {})
+    monkeypatch.setattr(boss_read, "assets", dict)
     monkeypatch.setattr(config, "_read_local_config", lambda *a, **k: pytest.fail("replay must not read local config"))
     result = replay(path)
     assert result["replayed"] and result["matches_recorded"]

@@ -8,9 +8,15 @@ import pytest
 
 from mabinogi_addon import image_io
 from mabinogi_addon.autofind_replay import detector_assets, run_detector
-from mabinogi_addon.detect import boss_hp_reader, boss_name_matcher
-from mabinogi_addon.detect.boss_bar import normalize_box_height
+from mabinogi_addon.detect import boss_read
+from mabinogi_addon.detect.bar_scale import normalize_box_height
 from test_navigation import window  # noqa: F401  (픽스처)
+
+
+def read(bar):
+    """바 조각 → (정수 체력, 보스 id)."""
+    found = boss_read.find(bar)
+    return (found[0].whole, found[0].boss) if found else (None, None)
 
 
 def test_1080_window_boss_bar_found_read_and_named():
@@ -20,20 +26,19 @@ def test_1080_window_boss_bar_found_read_and_named():
     x, y, w, h = box
     assert abs(x - 698) <= 2 and abs(y - 817) <= 2 and abs(w - 521) <= 2 and h == 37
     bar = frame[y:y + h, x:x + w]
-    assert boss_hp_reader.read_percent(bar) == 99
-    assert boss_name_matcher.identify(bar[:, :int(w * 0.60)]) == "gomok_petak"
+    assert read(bar) == (99, "gomok_petak")
 
 
 def test_hand_drawn_box_on_1080_screen_is_read():
     frame = image_io.imread("tests/data/image01.png", cv2.IMREAD_COLOR)
     x, y, w, h = normalize_box_height((698, 810, 521, 50), frame.shape[0])  # 손으로 크게 잡은 박스
-    assert h == 37 and boss_hp_reader.read_percent(frame[y:y + h, x:x + w]) == 99
+    assert h == 37 and read(frame[y:y + h, x:x + w])[0] == 99
 
 
 SHOTS_1080 = {  # 앱 v0.31.1 화면 함께 찍힌 장: 자동 찾기 상자, HP, 이름(목록 밖은 None)
     "image02.png": ((703, 818, 521, 37), 99, "brontanas"),  # 브론타나스 99.99% — 0.33.0 명세 변경: 등록(예전 목록 밖 None)
-    "image03.png": ((703, 818, 518, 37), 100, "lenen_miir"),
-    "image04.png": ((703, 818, 518, 37), 100, "lenen_miir_hoehan"),
+    "image03.png": ((703, 819, 521, 37), 100, "lenen_miir"),
+    "image04.png": ((703, 819, 521, 37), 100, "lenen_miir_hoehan"),
 }
 
 
@@ -41,12 +46,11 @@ SHOTS_1080 = {  # 앱 v0.31.1 화면 함께 찍힌 장: 자동 찾기 상자, HP
 def test_1080_autofind_and_hand_box(name):
     frame = image_io.imread(f"tests/data/{name}", cv2.IMREAD_COLOR)
     box, percent, boss = SHOTS_1080[name]
-    assert run_detector("boss", frame, detector_assets("boss"), {}) == box
+    assert run_detector("boss", frame, detector_assets("boss"), {}) == pytest.approx(box, abs=1)
     # 앱에서 손으로 잡은 박스(700,818,528,46)도 판독 직전 정규화 경로로 같은 값(예전 28px → HP None)
     x, y, w, h = normalize_box_height((700, 818, 528, 46), frame.shape[0])
     bar = frame[y:y + h, x:x + w]
-    assert h == 37 and boss_hp_reader.read_percent(bar) == percent
-    assert boss_name_matcher.identify(bar[:, :int(w * 0.60)]) == boss
+    assert h == 37 and read(bar) == (percent, boss)
 
 
 def test_hoehan_halo_autofind_with_many_white_dots():

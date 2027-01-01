@@ -105,20 +105,20 @@ def test_real_image_and_zip_bytes_preserved(isolated, storage, tmp_path):
 
 @pytest.mark.parametrize('feature', ['buff', 'boss', 'debuff'])
 def test_absent_required_templates_must_not_claim_replayed(isolated, storage, tmp_path, monkeypatch, feature):
-    from mabinogi_addon.detect import status_panel, boss_hp_reader
+    from mabinogi_addon.detect import boss_read, status_panel
     frame = image_io.imread(REPO / 'tests/data/\uc2a4\ud06c\ub9b0\uc0f7 2026-10-09 190901.png')
     assert frame is not None
     assert run_detector(feature, frame, detector_assets(feature), {}) is not None
     if feature == 'buff':
         monkeypatch.setattr(status_panel, 'anchor_template', lambda: None)
     else:
-        monkeypatch.setattr(boss_hp_reader, '_DIGITS', {})
+        monkeypatch.setattr(boss_read, 'assets', dict)
     diagnostics.perform_autofind(feature, lambda: (frame, 0, 0), storage=storage)
     storage.io.wait()
     record = storage.recent()[0]
     assert record.metadata['success'] is False
     assert record.metadata['failure_stage'] == 'detector_setup'
-    expected_missing = ['anchor'] if feature == 'buff' else [f'digit_{d}' for d in '0123456789']
+    expected_missing = ['anchor'] if feature == 'buff' else [f'digit_{d}' for d in '0123456789'] + ['percent_normal', 'auxiliary_name_erg']
     assert record.metadata['missing_required_assets'] == expected_missing
     archive = storage.export(record, tmp_path / (feature + '-missing-assets.zip'))
     result = replay(archive)

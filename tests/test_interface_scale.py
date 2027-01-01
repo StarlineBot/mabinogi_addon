@@ -10,9 +10,7 @@ import numpy as np
 import pytest
 
 from mabinogi_addon import autofind_regions, catalog, image_io
-from mabinogi_addon.detect import bar_scale, boss_hp_large
-from mabinogi_addon.detect.boss_bar import locate_boss_bar, make_validator, validate_scaled
-from mabinogi_addon.detect.boss_hp_reader import read_percent_frac
+from mabinogi_addon.detect import bar_scale, boss_read
 from mabinogi_addon.detect.halo_timer import locate_timer, read_seconds, references
 from mabinogi_addon.detect.skillbar_anchor import anchor_of, compose, locate_skillbar, source_box_of
 from mabinogi_addon.tracker.debuff_engine import DebuffEngine
@@ -40,6 +38,12 @@ def shot(name):
     return image_io.imread(DATA / name, cv2.IMREAD_COLOR)
 
 
+def locate(screen, **kwargs):
+    """화면 전체에서 찾은 보스바 자리 (x, y, w, h) — 없으면 None."""
+    found = boss_read.locate(screen, **kwargs)
+    return None if found is None else found[0].box
+
+
 def up(image, scale):
     return image if scale == 1 else cv2.resize(image, None, fx=scale, fy=scale, interpolation=cv2.INTER_LINEAR)
 
@@ -47,10 +51,10 @@ def up(image, scale):
 @pytest.mark.parametrize("scale", (*SCALES, 1.15, 1.2, 1.3, 1.4, 1.75, 2.0))
 @pytest.mark.parametrize("name", HP)
 def test_boss_hp_number(name, scale):
-    """키운 화면의 숫자는 소수까지 100%와 같다. 100% 크기로 줄여 원래 판독기에 넣으면 98%를 9%로 읽었다."""
+    """키운 화면의 숫자는 소수까지 100%와 같다."""
     right, value = HP[name]
     screen = shot(f"스크린샷 2026-10-09 {name}.png")
-    expected = read_percent_frac(screen[1248:1285, right - 521:right])
+    expected = boss_read.read_digits(screen[1248:1285, right - 521:right])
     assert expected[0] == value
     big = up(screen[1228:1305, right - 541:right + 20], scale)
     h, w = round(37 * scale), round(521 * scale)
@@ -58,21 +62,21 @@ def test_boss_hp_number(name, scale):
         y, x = round(20 * scale) + shift, round(20 * scale)
         crop = big[y:y + h, x:x + w]
         assert bar_scale.of_box(crop.shape[1], crop.shape[0]) == scale
-        assert boss_hp_large.read(crop, scale) == expected
+        assert boss_read.read_digits(crop, scale) == expected
 
 
 def test_covered_or_cut_number_is_not_guessed():
     screen = shot("스크린샷 2026-10-09 190901.png")
     crop = up(screen[1248:1285, 1018:1539], 1.25)
-    assert boss_hp_large.read(crop, 1.25)[0] == 98
+    assert boss_read.read_digits(crop, 1.25)[0] == 98
     for x0, x1 in ((82, 73), (74, 62), (60, 52), (52, 42)):  # 앞자리·일의 자리·소수를 가림
         covered = crop.copy()
         covered[:, round(-x0 * 1.25):round(-x1 * 1.25)] = (180, 40, 130)
-        got = boss_hp_large.read(covered, 1.25)
+        got = boss_read.read_digits(covered, 1.25)
         assert got is None or got[0] == 98 or x0 == 82  # 앞자리가 통째로 안 보이면 한 자리로 보일 수밖에 없다
-    assert boss_hp_large.read(crop[:, :-40], 1.25) is None
-    assert boss_hp_large.read(np.zeros_like(crop), 1.25) is None
-    assert boss_hp_large.read(np.full_like(crop, 255), 1.25) is None
+    assert boss_read.read_digits(crop[:, :-40], 1.25) is None
+    assert boss_read.read_digits(np.zeros_like(crop), 1.25) is None
+    assert boss_read.read_digits(np.full_like(crop, 255), 1.25) is None
 
 
 @pytest.mark.parametrize("scale", SCALES)
@@ -109,11 +113,11 @@ def test_battle_time_is_found_and_empty_screen_stays_empty(scale):
 @pytest.mark.parametrize("scale", LARGE)
 def test_boss_bar_is_found_on_the_whole_screen(scale):
     screen = up(shot("스크린샷 2026-10-25 150822.png"), scale)
-    box = locate_boss_bar(screen, make_validator())
+    box = locate(screen)
     assert box is not None and bar_scale.of_box(*box[2:]) == scale
     assert abs(box[0] - 1018 * scale) <= 3 and abs(box[1] - 1248 * scale) <= 3
     x, y, w, h = box
-    assert validate_scaled(screen[y:y + h, x:x + w], make_validator()) == scale  # 지난 자리 확인도 된다
+    assert boss_read.locate(screen[:, :], scale)[1] == scale  # 배율을 알고 볼 때도 같다
 
 
 def _enlarged(full, box, scale):
@@ -144,13 +148,13 @@ HARD = {"스크린샷 2026-10-18 001541.png": (42, "25"), "스크린샷 2026-10-
 @pytest.mark.parametrize("name", HARD)
 def test_hard_boss_bars_are_found_at_every_scale(name):
     full = shot(name)
-    base = locate_boss_bar(full, make_validator())
+    base = locate(full)
     for scale in LARGE:
         screen, (x, y) = _enlarged(full, base, scale)
-        box = locate_boss_bar(screen, make_validator())
+        box = locate(screen)
         assert box is not None and abs(box[0] - x) <= 5 and abs(box[1] - y) <= 5, (scale, box, (x, y))
         assert bar_scale.of_box(*box[2:]) == scale
-        assert boss_hp_large.read(screen[box[1]:box[1] + box[3], box[0]:box[0] + box[2]], scale) == HARD[name]
+        assert boss_read.read_digits(screen[box[1]:box[1] + box[3], box[0]:box[0] + box[2]], scale) == HARD[name]
 
 
 def test_upper_row_is_the_boss_even_when_its_health_is_low():
@@ -158,16 +162,16 @@ def test_upper_row_is_the_boss_even_when_its_health_is_low():
     full = shot("스크린샷 2026-11-06 233838.png")
     for scale in LARGE[1:]:
         screen, (_, lower) = _enlarged(full, (1018, 1252, 521, 37), scale)
-        x, y, w, h = locate_boss_bar(screen, make_validator())
-        assert 34 * scale <= lower - y <= 40 * scale and boss_hp_large.read(screen[y:y + h, x:x + w], scale) == (14, "99")
+        x, y, w, h = locate(screen)
+        assert 34 * scale <= lower - y <= 40 * scale and boss_read.read_digits(screen[y:y + h, x:x + w], scale) == (14, "99")
 
 
 def test_covered_upper_row_does_not_make_the_lower_row_the_boss():
     full = shot("스크린샷 2026-11-06 233618.png")
-    x, y, w, h = locate_boss_bar(full, make_validator())
+    x, y, w, h = locate(full)
     screen, (left, top) = _enlarged(full, (x, y, w, h), 1.25)
     screen[top + 8:top + 36, left + 560:left + 640] = (0, 200, 230)  # 윗줄 숫자를 가림
-    box = locate_boss_bar(screen, make_validator())
+    box = locate(screen)
     assert box is None or abs(box[1] - top) <= 5
 
 
@@ -175,9 +179,9 @@ def test_upper_row_is_the_boss_at_100_too():
     """100%에서도 윗줄(1215)이 보스 — 아랫줄(1252)을 잡으면 그 위에서 잘라 낸 디버프 줄이 빗나가 걸린 디버프가 모두 '안 걸림'."""
     full = shot("스크린샷 2026-11-06 233838.png")
     diagnostics = {}
-    x, y, w, h = locate_boss_bar(full, make_validator(), diagnostics=diagnostics)
+    x, y, w, h = locate(full, trace=diagnostics)
     assert (w, h) == (521, 37) and abs(x - 1018) <= 2 and abs(y - 1215) <= 1 and diagnostics["rejection"] is None
-    assert boss_hp_large.read(full[y:y + h, x:x + w], 1.0) == (14, "99")
+    assert boss_read.read_digits(full[y:y + h, x:x + w], 1.0) == (14, "99")
 
     def debuffs(top):
         region = autofind_regions._debuff_from_boss({"x": x, "y": top, "w": w, "h": h})
@@ -188,15 +192,15 @@ def test_upper_row_is_the_boss_at_100_too():
 
 def test_covered_upper_row_at_100_does_not_make_the_lower_row_the_boss():
     screen = shot("스크린샷 2026-11-06 233618.png").copy()
-    x, y, w, h = locate_boss_bar(screen, make_validator())
+    x, y, w, h = locate(screen)
     screen[y + 6:y + 29, x + 440:x + 515] = (0, 200, 230)  # 윗줄 숫자를 가림
     diagnostics = {}
-    assert locate_boss_bar(screen, make_validator(), diagnostics=diagnostics) is None
+    assert locate(screen, trace=diagnostics) is None
     assert diagnostics["rejection"] == "upper_row_unreadable"
 
 
 def test_experience_bar_is_not_a_boss():
-    assert locate_boss_bar(shot("스크린샷 2026-11-14 230836.png"), make_validator()) is None
+    assert locate(shot("스크린샷 2026-11-14 230836.png")) is None
 
 
 @pytest.mark.parametrize("name", ("2026-10-11_123333.png", "2026-10-30_windowed_wireweb_1.png"))
@@ -228,38 +232,19 @@ def test_width_decides_the_scale():
     assert bar_scale.of_box(651, 60) == 1.0  # 손으로 잡은 상자
 
 
-def test_measure_keeps_the_scale_in_use_when_its_bar_is_visible():
-    frame = np.zeros((49, 700, 3), np.uint8)
-    frame[5:12, 20:20 + 651] = (0, 0, 200)
-    assert bar_scale.measure(frame) == 1.25
-    frame[30:36, :] = 0
-    frame[30:36, 20:20 + 521] = (0, 0, 200)
-    assert bar_scale.measure(frame, 1.0) == 1.0
-    assert bar_scale.measure(np.zeros((49, 700, 3), np.uint8)) is None
-
-
 @pytest.mark.parametrize("scale", LARGE)
-def test_new_scale_needs_the_number_of_that_size(scale):
-    screen = shot("스크린샷 2026-10-09 190909.png")
-    big = up(screen[1228:1305, 998:1559], scale)
-    middle, half = big.shape[0] // 2, 24
-    frame = big[middle - half:middle + half + 1, round(20 * scale):round(541 * scale)]
-    assert bar_scale.confirm(frame, 1.0) == scale
-    assert bar_scale.confirm(frame, scale) is None  # 이미 그 배율
-    native = screen[1242:1291, 1018:1539]
-    assert bar_scale.confirm(native, 1.0) is None
-    assert bar_scale.confirm(native, scale) == 1.0  # 다시 100%로 바꾼 사람
-    # 바닥이 바와 이어져 폭이 길게 재져도 숫자 크기가 100%면 바꾸지 않는다
-    wide = np.concatenate([np.full((49, round(521 * scale) - 521, 3), (180, 40, 130), np.uint8), native], axis=1)
-    wide[:6] = wide[-6:] = (180, 40, 130)
-    assert bar_scale.measure(wide, 1.0) == scale and bar_scale.confirm(wide, 1.0) is None
+def test_scale_changes_only_when_the_bar_is_that_size(scale):
+    """다른 배율로 바꾼 사람: 글자와 왼쪽 테두리가 모두 맞는 크기로만 바뀐다."""
+    full = shot("스크린샷 2026-10-09 190909.png")
+    big, _ = _enlarged(full, (1018, 1248, 521, 37), scale)
+    assert boss_read.locate(big, 1.0)[1] == scale
+    assert boss_read.locate(full, scale)[1] == 1.0  # 다시 100%로 바꾼 사람
 
 
 def test_no_screenshot_changes_the_scale_at_100():
     """수집한 100% 보스 화면에서는 크기가 바뀌지 않는다(바닥 색이 이어진 213520 등 포함)."""
-    for name, x, y in (("mabinogi_2026_10_30_213520.png", 1658, 1967), ("스크린샷 2026-10-31 174933.png", 1018, 1248),
-                       ("스크린샷 2026-12-17 231000.png", 1018, 1248), ("image04.png", 703, 818)):
-        assert bar_scale.confirm(shot(name)[y - 6:y + 43, x:x + 521], 1.0) is None
+    for name in ("mabinogi_2026_10_30_213520.png", "스크린샷 2026-10-31 174933.png", "스크린샷 2026-12-17 231000.png", "image04.png"):
+        assert boss_read.locate(shot(name), 1.0)[1] == 1.0
 
 
 NAMES = {"190909": None, "185117": "lenen_miir", "185247": "lenen_miir_hoehan", "200614": "pellom", "200724": "gomok_petak",
@@ -269,16 +254,13 @@ NAMES = {"190909": None, "185117": "lenen_miir", "185247": "lenen_miir_hoehan", 
 @pytest.mark.parametrize("scale", (*LARGE, 1.15, 1.2, 1.3, 1.4, 2.0))
 @pytest.mark.parametrize("name", NAMES)
 def test_boss_name(name, scale):
-    from mabinogi_addon.detect.boss_name_matcher import identify, identify_large, load_name_templates, load_name_variants
-    templates, variants = load_name_templates(), load_name_variants()
     right = HP[name][0]
     screen = shot(f"스크린샷 2026-10-09 {name}.png")
-    bar = screen[1248:1285, right - 521:right]
-    assert identify(bar[:, :312], templates, variants=variants) == NAMES[name]
+    assert boss_read.name_at(screen[1248:1285, right - 521:right]) == (True, NAMES[name])
     big = up(screen[1228:1305, right - 541:right + 20], scale)
     for shift in (-1, 0, 1):
         y, x = round(20 * scale) + shift, round(20 * scale)
-        assert identify_large(big[y:y + round(37 * scale), x:x + round(521 * scale)], scale, templates, variants) == NAMES[name]
+        assert boss_read.name_at(big[y:y + round(37 * scale), x:x + round(521 * scale)], scale) == (True, NAMES[name])
 
 
 @pytest.mark.parametrize("scale", LARGE)
@@ -307,7 +289,7 @@ def test_boss_tab_reads_the_large_bar(monkeypatch, scale, hand_drawn):
     monkeypatch.setattr("PySide6.QtGui.QGuiApplication.primaryScreen", lambda: _Screen(screen.shape[1], screen.shape[0]))
     tab._presence_wanted_fn = lambda: True
     seen = []
-    for _ in range(6):
+    for _ in range(9):  # 크기를 모르면 3틱에 하나씩 대 본다(150%는 세 번째 크기 — 약 2.5초, 바뀐 뒤 한 번만)
         tab._tick()
         seen.append(tab._last_raw_hp)
     assert set(seen) <= {None, 99} and seen[-1] == 99  # 크기를 맞추는 동안에도 틀린 값은 내지 않는다

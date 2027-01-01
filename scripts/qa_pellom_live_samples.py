@@ -10,9 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tests"))
 from conftest import _isolated_runtime, _no_leaked_qthreads
 from mabinogi_addon import image_io
-from mabinogi_addon.detect.boss_bar import locate_boss_bar, make_validator
-from mabinogi_addon.detect.boss_hp_reader import read_percent
-from mabinogi_addon.detect.boss_name_matcher import _binary, identify, load_name_templates
+from mabinogi_addon.detect import boss_read
 
 SAMPLES = ("001116", "001216", "001307", "001541", "001801")
 EXPECTED_HP = (99, 87, 75, 42, 8)
@@ -32,19 +30,11 @@ def inspect_sample(stamp):
     image = image_io.imread(path)
     assert image is not None
     diagnostics = {}
-    box = locate_boss_bar(image, make_validator(), diagnostics=diagnostics)
+    found = boss_read.locate(image, trace=diagnostics)
     frame = crop(image, upper_box(stamp))
-    name = frame[:, :int(frame.shape[1]*.60)]
-    binary = _binary(name)
-    scores = {}
-    for boss, template in load_name_templates().items():
-        if template.shape[0] <= binary.shape[0] and template.shape[1] <= binary.shape[1]:
-            result = cv2.matchTemplate(binary, template, cv2.TM_CCOEFF_NORMED)
-            _, score, _, position = cv2.minMaxLoc(result)
-            scores[boss] = dict(score=round(score, 6), position=position, shape=template.shape)
-    result = dict(sample=stamp, shape=image.shape, auto_box=box, upper_box=upper_box(stamp), identified=identify(name),
-                  hp=read_percent(frame[:, int(frame.shape[1]*.58):]), scores=scores,
-                  locator=diagnostics)
+    bars = boss_read.find(frame)
+    result = dict(sample=stamp, shape=image.shape, auto_box=found and found[0].box, upper_box=upper_box(stamp),
+                  identified=bars[0].boss if bars else None, hp=bars[0].whole if bars else None, locator=diagnostics)
     return result, image, frame
 
 
@@ -95,7 +85,7 @@ def test_actual_boss_tick_starts_pellom_tracking(monkeypatch, sample):
     try:
         for _ in range(4):
             tab._tick()
-        expected_hp = read_percent(crop(image, box)[:, int(box[2] * .58):])
+        expected_hp = boss_read.find(crop(image, box))[0].whole
         print(dict(sample=sample, hp_reader=expected_hp, boss=tab._cur_boss,
                    stable_hp=tab._stable_hp, raw_hp=tab._last_raw_hp,
                    tracker=tab._tracker is not None, sounds=sounds))

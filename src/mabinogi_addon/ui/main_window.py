@@ -357,9 +357,6 @@ class MainWindow(QMainWindow):
             or self.buff_tab.party_alert.wants_boss_presence()  # 파티원 빠짐 알림: 보스바 보일 때만(12-17)
             or self.debuff_tab.cooldown.wants_boss_presence()  # 쿨다운 알림: 체력바 안 보인 동안은 빈틈 아님(12-17)
             or bool(getattr(getattr(self, "character_tools", None), "wants_boss_presence", lambda: False)()))
-        # 이름 없는 보스도 '전투 끝·새 보스'를 HP로 알아보게(12-23) — 존재 확인에서 이미 읽는 값을 받기만 한다
-        self.boss_tab.set_bar_hp_consumer(lambda: self.debuff_tab.cooldown.wants_boss_presence()
-                                          or self.buff_tab.party_alert.wants_boss_presence())
         # 투아림 100%면 파티 전원 쿨타임 초기화 → 붕괴 쿨다운을 바로 '가능'으로(사용자 12-18). 쿨다운 알림 중엔 투아림도 읽는다.
         self.tuarim_tab._reset_requested = self.debuff_tab.cooldown.wants_tuarim
         self.tuarim_tab.full_reached.connect(self.debuff_tab.cooldown.tuarim_full)
@@ -2661,21 +2658,6 @@ class MainWindow(QMainWindow):
         from .. import feature_access
         if feature_access.is_creator():  # 초 → 분으로 바뀌려는 판독 자동 저장(제작자 진단, QA f5ba724)
             self._debuff_engine.on_time_suspect = save_debuff_time_suspect
-        # 3차(percent): 보스 HP바 영역(보스패턴알림과 공유)을 따로 캡처해 넘긴다.
-        bar_source = None
-        if gate_mode in ("percent", "auto"):
-            bar_region = _feature_region("boss")
-            if bar_region:
-                try:
-                    from .dpi import to_physical
-
-                    bar_source = create_live_source(Region(*to_physical(bar_region)),
-                                                    lambda: self.boss_tab.row_state()[1])
-                except ImportError:
-                    bar_source = None  # dxcam 없음(맥/개발)
-                except Exception as exc:  # noqa: BLE001
-                    _cap_log.error("보스 바 라이브 캡처 시작 실패: %s", exc)
-                    bar_source = None
         # 지속시간·알림·점멸 없음 → show_duration 전부 False.
         self.debuff_controller = BuffController(
             self.debuff_overlay,
@@ -2690,7 +2672,7 @@ class MainWindow(QMainWindow):
         # 보스에서 떨어진 디버프(재적용 필요)를 빨리 캐치하도록 150ms 주기.
         # 표시한 것만 매칭이라 비용은 낮다(시간 판독도 없음).
         self.debuff_controller.start(
-            source, self._debuff_engine, interval_ms=150, bar_source=bar_source
+            source, self._debuff_engine, interval_ms=150
         )
 
     # ---- 디버프 오버레이: 보스바가 보일 때만(2026-11-06) ----

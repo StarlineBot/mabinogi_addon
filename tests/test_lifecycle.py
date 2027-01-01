@@ -56,7 +56,7 @@ class _R:
     entries = []; alerts = []; alerts2 = []
 
 class OkEngine:
-    def tick(self, region, now, foreground=True, bar_region=None): return _R()
+    def tick(self, region, now, foreground=True): return _R()
 
 class ThrowEngine:
     def __init__(self, recover=False):
@@ -114,9 +114,9 @@ _SCENARIOS = {
     "restart_drop": _PREAMBLE + """
 refs = []
 for _ in range(30):
-    source, bar_source, engine = BlockSrc(), FrameSrc(), OkEngine()
+    source, engine = BlockSrc(), OkEngine()
     ctrl = make_ctrl()
-    ctrl.start(source, engine, interval_ms=10, bar_source=bar_source)
+    ctrl.start(source, engine, interval_ms=10)
     assert source.entered.wait(5), "Capture was not entered"
     worker = ctrl._worker
     refs.append(tuple(weakref.ref(obj) for obj in (ctrl, worker, engine)))
@@ -126,10 +126,10 @@ for _ in range(30):
     del ctrl, worker, engine
     collect_objects()
     source.release.set()
-    wait_until(lambda: source.closes and bar_source.closes and not bc._ZOMBIES)
+    wait_until(lambda: source.closes and not bc._ZOMBIES)
     assert source.returned.is_set()
-    assert source.closes == bar_source.closes == 1
-    del source, bar_source
+    assert source.closes == 1
+    del source
     collect_objects()
 run_loop(50)
 collect_objects()
@@ -159,9 +159,9 @@ finally:
 assert source.closes == 1
 """,
     "reap_race": _PREAMBLE + """
-source, bar_source = BlockSrc(), FrameSrc()
+source = BlockSrc()
 ctrl = make_ctrl()
-ctrl.start(source, OkEngine(), bar_source=bar_source)
+ctrl.start(source, OkEngine())
 assert source.entered.wait(5)
 worker = ctrl._worker
 original_wait = worker.wait
@@ -172,7 +172,7 @@ def finish_before_check():
 worker.isFinished = finish_before_check
 ctrl.stop(timeout_ms=1)
 run_loop(50)  # queued finished delivery follows the synchronous isFinished fallback
-assert source.closes == bar_source.closes == 1, "Sources closed more than once"
+assert source.closes == 1, "Sources closed more than once"
 assert not bc._ZOMBIES
 """,
     "shutdown_blocked": _MW_PREAMBLE + _PREAMBLE + """
@@ -213,7 +213,7 @@ def test_no_native_abort(name: str):
 
 @pytest.mark.parametrize("name, mutation", [
     ("tick_throws", "bc._TrackWorker.run = lambda self: self._tick_once(True)\n"),
-    ("restart_drop", "BuffController._close_sources = lambda *a: None\n"),
+    ("restart_drop", "BuffController._close_source = lambda *a: None\n"),
     ("restart_drop", """
 class KeepFinished(set):
     def discard(self, value): pass

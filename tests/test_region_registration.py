@@ -223,7 +223,7 @@ def test_autofind_approval_cannot_restore_a_cleared_region(panels, monkeypatch):
 def test_same_boss_can_be_tracked_after_clear_and_reregistration(panels, monkeypatch):
     import numpy as np
     from types import SimpleNamespace
-    from mabinogi_addon.ui import boss_tab
+    from fake_bar import show_bar
 
     w, _ = panels
     tab = w.boss_tab
@@ -231,8 +231,7 @@ def test_same_boss_can_be_tracked_after_clear_and_reregistration(panels, monkeyp
     monkeypatch.setattr(type(tab), "_grab_rect", lambda *args: np.zeros((args[-1], 150, 3), np.uint8))
     monkeypatch.setattr(type(tab), "_show_preview", lambda *args: None)
     monkeypatch.setattr(type(tab), "_flash_region", lambda *args: None)
-    monkeypatch.setattr(boss_tab, "identify", lambda *args, **kwargs: "lenen_miir")
-    monkeypatch.setattr(boss_tab, "read_percent", lambda *args, **kwargs: 90)
+    show_bar(tab, "lenen_miir", 90)
     monkeypatch.setattr(region_registration, "confirm_clear", lambda *args: QMessageBox.StandardButton.Yes)
     for _ in range(4):
         tab._tick()

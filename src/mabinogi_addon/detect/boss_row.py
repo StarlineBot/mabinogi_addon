@@ -16,7 +16,7 @@ from . import bar_scale
 
 REACH = 80            # 등록 자리에서 위아래로 보는 거리(100% px) — 두 줄(약 70px)까지
 _GAP = (35, 49)       # 테두리 두 줄의 간격: 겹쳐 쌓인 바 36~37, 바 하나 40~41, 레이드 보스 48
-_STAY = 12            # 이만큼 안이면 같은 줄 — 등록 자리 그대로(손으로 잡은 영역의 몇 px 어긋남은 판독이 알아서 한다). 줄 간격은 33px부터
+STAY = 12            # 이만큼 안이면 같은 줄 — 등록 자리 그대로(손으로 잡은 영역의 몇 px 어긋남은 판독이 알아서 한다). 줄 간격은 33px부터
 _ICONS = (35, 18)     # 디버프 아이콘이 있는 높이: 보스바 윗변에서 위로 35~18px
 
 
@@ -60,7 +60,7 @@ def find(strip: np.ndarray, middle: float, scale: float = 1.0) -> int | None:
     if not offsets:
         return None
     offset = min(offsets)
-    return 0 if abs(offset) <= _STAY * scale else round(offset)
+    return 0 if abs(offset) <= STAY * scale else round(offset)
 
 
 def debuff_shift(debuff, boss, row: int, scale: float = 1.0) -> int:

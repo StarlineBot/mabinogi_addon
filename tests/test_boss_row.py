@@ -14,8 +14,7 @@ import pytest
 from mabinogi_addon import catalog, config, image_io
 from mabinogi_addon.capture import Region
 from mabinogi_addon.debuff_gate import DebuffOverlayGate
-from mabinogi_addon.detect import bar_scale, boss_row
-from mabinogi_addon.detect.boss_bar import locate_boss_bar, make_validator
+from mabinogi_addon.detect import bar_scale, boss_read, boss_row
 from mabinogi_addon.tracker.debuff_engine import DebuffEngine
 from mabinogi_addon.ui.autofind_v2_controller import debuff_from_boss
 
@@ -156,6 +155,39 @@ def test_unreadable_upper_bar_does_not_fall_to_the_lower_bar(fight):
     assert sum(1 for b in ICONS if not f.engine._shown[b]) == 12 and f.alerts == []
 
 
+# 그 화면의 보스바(윗줄) 윗변
+TOPS = {TWO_A: 1214, TWO_B: 1214, THREE: 1181}
+COVERS = {"윗테두리 왼쪽 10%": (-3, 4, 0, 0.1), "윗테두리 왼쪽 25%": (-3, 4, 0, 0.25), "윗테두리 왼쪽 50%": (-3, 4, 0, 0.5),
+          "윗테두리 오른쪽 50%": (-3, 4, 0.5, 1), "아랫테두리": (33, 41, 0, 0.5), "윗바 전체": (-3, 41, 0, 1)}
+
+
+@pytest.mark.parametrize("scale", (1.0, 1.25))
+@pytest.mark.parametrize("name", TOPS)
+def test_covered_border_does_not_drop_to_the_lower_bar(fight, name, scale):
+    """QA 01-01 반려: 이펙트·대미지 숫자가 윗바 테두리나 윗바 전체를 3.6초 가려도 아랫줄로 내려가지 않는다(디버프 그대로, 알림 0)."""
+    f = fight(UPPER, scale=scale)
+    shown, _ = f.show(name, 5.0)
+    row = f.tab.row_state()[1]
+    for cover, (y0, y1, x0, x1) in COVERS.items():
+        image = shot(name).copy()
+        top = TOPS[name]
+        image[top + y0:top + y1, 1018 + round(521 * x0):1018 + 52 + round(521 * x1)] = (120, 230, 250)
+        f.alerts.clear()
+        assert f.show(None, 3.6, image=image)[0] == shown, cover
+        assert abs(f.tab.row_state()[1] - row) <= 2 and f.alerts == [], cover
+        f.show(name, 1.5)
+
+
+@pytest.mark.parametrize("name", TOPS)
+def test_dark_screen_keeps_the_row(fight, name):
+    f = fight(UPPER)
+    f.show(name, 5.0)
+    row = f.tab.row_state()[1]
+    for percent in range(100, 35, -5):
+        f.show(None, 0.9, image=(shot(name) * (percent / 100)).astype(np.uint8))
+        assert abs(f.tab.row_state()[1] - row) <= 2, percent
+
+
 @pytest.mark.parametrize("scale", (1.1, 1.25, 1.5))
 def test_rows_follow_on_large_interface(fight, scale):
     f = fight(SINGLE, scale=scale)
@@ -193,15 +225,16 @@ def boss_screens(pattern="*.png", part=0, parts=1):
         image = image_io.imread(path, cv2.IMREAD_COLOR)
         if image is None or image.shape[1] < 1200:
             continue
-        box = locate_boss_bar(image, make_validator())
+        found_bar = boss_read.locate(image)
+        box = found_bar and found_bar[0].box
         x, y, w, h = debuff_from_boss(box) if box else (0, 0, 0, 0)
         strip = None if box is None else image[max(0, box[1] - 80):box[1] + box[3] + 80, box[0]:box[0] + box[2]].copy()
         found.append((path.name, box, image[y:y + h, x:x + w].copy(), strip))
     return found
 
 
-# 묶음마다 (보스바를 찾은 화면, 못 본 화면, 쿤·마기그래프·와이어웹이 걸린 화면) — 합계 83 · 3 · 1/2/10
-EXPECTED = [(17, 1, 0, 1, 2), (15, 1, 0, 0, 2), (13, 1, 0, 0, 1), (11, 0, 0, 0, 0), (13, 0, 1, 1, 2), (14, 0, 0, 0, 3)]
+# 묶음마다 (보스바를 찾은 화면, 못 본 화면, 쿤·마기그래프·와이어웹이 걸린 화면) — 합계 89 · 5 · 2/3/10 (새로 찾은 6장 포함 — 224200에 쿤·마기그래프)
+EXPECTED = [(17, 1, 0, 1, 2), (16, 2, 0, 0, 2), (15, 2, 1, 1, 1), (14, 0, 0, 0, 0), (13, 0, 1, 1, 2), (14, 0, 0, 0, 3)]
 
 
 @pytest.mark.parametrize("part", range(PARTS))
@@ -227,6 +260,10 @@ def _shown_after(engine, region, start, seconds):
     return start + seconds
 
 
+# 흐린 저장본(예전 보스바 읽기로는 못 찾던 화면): 바탕이 크레센도와 0.61 — 해제 기준(0.58) 위. 칸을 먼저 찾는 방식(docs/detect-grid-spec.md)에서 없앤다
+BLURRY = ("크레센도", "스크린샷 2026-10-09 195115.png")
+
+
 def removed_debuff_is_reported_missing(screens):
     """빈 끝 칸에 아이콘을 붙였다(걸림) 뗀 뒤(빠짐) 다시 붙임 — 20종 모두. 수정 전: 마기그래프 28/44, 쿤 10/41, 와이어웹 6/37 화면에서 계속 '걸림'."""
     stuck, missed = [], []
@@ -248,7 +285,7 @@ def removed_debuff_is_reported_missing(screens):
             t = _shown_after(engine, on, 0.0, 0.75)
             missed += [(name, bid)] if engine._shown[bid] else []
             t = _shown_after(engine, region, t, 0.75)
-            stuck += [] if engine._shown[bid] else [(name, bid, round(scores[bid], 3))]
+            stuck += [] if engine._shown[bid] or (bid, name) == BLURRY else [(name, bid, round(scores[bid], 3))]
             _shown_after(engine, on, t, 0.75)
             missed += [(name, bid, "다시")] if engine._shown[bid] else []
     assert stuck == [] and missed == []

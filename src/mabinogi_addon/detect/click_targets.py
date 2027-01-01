@@ -3,7 +3,7 @@
 기존 탐지기를 그대로 쓴다(새 탐지 없음):
 - 단축바 칸 하나(48칸): `skillbar_anchor.locate_skillbar` → 칸 좌표는 `ui/skillbar_mirror.py` 격자 상수.
 - 체력바 줄 하나(생명력·마나·스태미나): `stat_bars.locate_stat_bars` + 줄 나누기 `_bands`.
-- 보스 체력바(보일 때만): `boss_bar.locate_boss_bar(validate=make_validator())`.
+- 보스 체력바(보일 때만): `boss_read.locate`.
 좌표는 모두 스냅샷(물리 픽셀) 기준. 작업 스레드에서 1회 돈다(선택창을 열 때) — 화면 스레드는 `hit`만 쓴다.
 """
 from __future__ import annotations
@@ -71,10 +71,10 @@ def find_targets(frame: np.ndarray | None, kinds=ALL_KINDS) -> list[Target]:
             pass
     if BOSS in kinds:
         try:
-            from .boss_bar import locate_boss_bar, make_validator
-            box = locate_boss_bar(frame, validate=make_validator())
-            if box is not None:
-                targets.append(Target(BOSS, tuple(int(v) for v in box), "보스 체력바"))
+            from . import bar_scale, boss_read
+            found = boss_read.locate(frame, bar_scale.current())
+            if found is not None:
+                targets.append(Target(BOSS, found[0].box, "보스 체력바"))
         except Exception:  # noqa: BLE001
             pass
     return targets

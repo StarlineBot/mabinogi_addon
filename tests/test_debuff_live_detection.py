@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from mabinogi_addon import image_io
-from mabinogi_addon.tracker.debuff_engine import DebuffEngine
+from mabinogi_addon.tracker.debuff_engine import DebuffEngine, PresenceSignal
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -61,9 +61,10 @@ def test_complete_icon_scores_are_stable_across_roi_grid(scene, templates):
 @pytest.mark.parametrize("mode", ["off", "band", "percent"])
 def test_original_regions_start_detected_in_every_gate_mode(scene, templates, mode):
     engine = DebuffEngine({key: templates[key] for key in IDS}, list(IDS), gate_mode=mode)
+    engine.presence_fn = lambda: PresenceSignal(True, True, 0.0)
     region = crop(scene, *BOX)
     for index in range(12):
-        result = engine.tick(region, now=index * 0.15, bar_region=crop(scene, 1016, 1246, 521, 37))
+        result = engine.tick(region, now=index * 0.15)
     assert not result.entries and not result.alerts
 
 

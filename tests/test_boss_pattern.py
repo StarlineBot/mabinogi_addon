@@ -168,16 +168,8 @@ _ZIP = "tests/data/eotgallin_poinche_hp004_115.zip"
 _THRESHOLDS = [90, 75, 60, 40, 25, 15]
 
 
-def _norm37(im):
-    from mabinogi_addon.detect.boss_bar import normalize_box_height
-
-    th = normalize_box_height((0, 0, im.shape[1], im.shape[0]), 1440)[3]
-    top = (im.shape[0] - th) // 2
-    return im[top : top + th]
-
-
 def test_full_replay_alerts_all_in_band():
-    from mabinogi_addon.detect.boss_hp_reader import read_percent
+    from mabinogi_addon.detect import boss_read
 
     if not os.path.exists(_ZIP):
         pytest.skip("데이터 zip 없음")
@@ -187,7 +179,7 @@ def test_full_replay_alerts_all_in_band():
         reads = []
         for n in names:
             im = cv2.imdecode(np.frombuffer(z.read(n), np.uint8), cv2.IMREAD_COLOR)
-            reads.append(read_percent(_norm37(im)))
+            reads.append(next((bar.whole for bar in boss_read.find(im)), None))
     t = BossPatternTracker("포인셰", _THRESHOLDS)
     bands = {
         (T, "pre"): (T + 3, T + 5) for T in _THRESHOLDS

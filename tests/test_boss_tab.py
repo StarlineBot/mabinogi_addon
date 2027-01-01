@@ -6,6 +6,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import numpy as np
 import pytest
+from fake_bar import show_bar
 
 pytest.importorskip("PySide6")
 
@@ -55,7 +56,6 @@ def test_stale_tracker_cleared_when_boss_gone(monkeypatch):
     """보스가 사라져 이름이 한참 미식별이면 트래커를 지워, 그 뒤 garbage HP로
     옛 보스 경고가 뜨지 않아야 한다. (보스 없는데 40% 알림 뜨던 버그 회귀 방지)"""
     _app()
-    from mabinogi_addon.ui import boss_tab as bt_mod
     from mabinogi_addon.ui.boss_tab import BossTab
 
     monkeypatch.setattr(config, "load_discord_user", lambda *a, **k: {"name": "x"})
@@ -68,16 +68,14 @@ def test_stale_tracker_cleared_when_boss_gone(monkeypatch):
     monkeypatch.setattr(t._overlay, "show_message", lambda text, *a: fired.append(text))
 
     # 1) 레넨(임계 80,40) 식별 + HP 90으로 안정화
-    monkeypatch.setattr(bt_mod, "identify", lambda *a, **k: "lenen_miir")
-    monkeypatch.setattr(bt_mod, "read_percent", lambda *a, **k: 90)
+    show_bar(t, "lenen_miir", 90)
     for _ in range(4):
         t._tick()
     assert t._tracker is not None and t._stable_hp == 90
 
     # 2) 보스 사라짐: 이름 미식별 + HP는 garbage(40)로 들어와도, 미식별이 길어지면
     #    트래커가 지워져 경고가 안 떠야 한다.
-    monkeypatch.setattr(bt_mod, "identify", lambda *a, **k: None)
-    monkeypatch.setattr(bt_mod, "read_percent", lambda *a, **k: 40)
+    show_bar(t, None, 40)
     # 짧은 미식별(패턴으로 바가 잠깐 숨음)엔 트래커 유지 + 발동 없음
     for _ in range(5):
         t._tick()
@@ -95,7 +93,6 @@ def test_upcoming_list_updates_from_tracker(monkeypatch):
     """'다음 패턴 보기'가 켜지면 식별된 보스의 남은 임계가 목록 오버레이에 들어가고,
     준비(5% 전) 알림이 뜬 임계는 목록에서 빠진다."""
     _app()
-    from mabinogi_addon.ui import boss_tab as bt_mod
     from mabinogi_addon.ui.boss_tab import BossTab
 
     monkeypatch.setattr(config, "load_discord_user", lambda *a, **k: {"name": "x"})
@@ -106,14 +103,13 @@ def test_upcoming_list_updates_from_tracker(monkeypatch):
     monkeypatch.setattr(t, "_show_preview", lambda *a: None)
 
     # 레넨(임계 80,60,40,30) 식별 + HP 90 → 전부 남은 패턴으로 나열
-    monkeypatch.setattr(bt_mod, "identify", lambda *a, **k: "lenen_miir")
-    monkeypatch.setattr(bt_mod, "read_percent", lambda *a, **k: 90)
+    show_bar(t, "lenen_miir", 90)
     for _ in range(4):
         t._tick()
     assert t._upcoming.items == [80, 60, 40, 30]
 
     # HP 84로 하강 → 80 준비(85 통과) 발동 → 80이 목록에서 빠짐
-    monkeypatch.setattr(bt_mod, "read_percent", lambda *a, **k: 84)
+    show_bar(t, "lenen_miir", 84)
     for _ in range(4):
         t._tick()
     assert t._upcoming.items == [60, 40, 30]
@@ -126,7 +122,6 @@ def test_upcoming_hides_quickly_after_boss_gone(monkeypatch):
     _UPCOMING_GONE_FRAMES(~2초) 뒤면 숨는다 — 보스 떠난 뒤에도 '다가오는 %'가
     한참 떠 있던 문제 회귀 방지."""
     _app()
-    from mabinogi_addon.ui import boss_tab as bt_mod
     from mabinogi_addon.ui.boss_tab import BossTab
 
     monkeypatch.setattr(config, "load_discord_user", lambda *a, **k: {"name": "x"})
@@ -138,15 +133,14 @@ def test_upcoming_hides_quickly_after_boss_gone(monkeypatch):
     monkeypatch.setattr(t, "_show_preview", lambda *a: None)
 
     # 레넨 식별 + HP 90 → 목록 표시
-    monkeypatch.setattr(bt_mod, "identify", lambda *a, **k: "lenen_miir")
-    monkeypatch.setattr(bt_mod, "read_percent", lambda *a, **k: 90)
+    show_bar(t, "lenen_miir", 90)
     for _ in range(4):
         t._tick()
     assert t._upcoming.isVisible()
     assert t._upcoming.items == [80, 60, 40, 30]
 
     # 보스 사라짐: 짧은 미식별(유예 내)엔 목록 유지
-    monkeypatch.setattr(bt_mod, "identify", lambda *a, **k: None)
+    show_bar(t)
     for _ in range(t._UPCOMING_GONE_FRAMES):
         t._tick()
     assert t._upcoming.isVisible()  # 아직 유예 내 → 유지
@@ -185,7 +179,6 @@ def test_warn_lock_toggle_updates_overlay_and_button(monkeypatch):
 def test_upcoming_hidden_when_option_off(monkeypatch):
     """'다음 패턴 보기'가 꺼져 있으면 보스가 식별돼도 목록 오버레이는 뜨지 않는다."""
     _app()
-    from mabinogi_addon.ui import boss_tab as bt_mod
     from mabinogi_addon.ui.boss_tab import BossTab
 
     monkeypatch.setattr(config, "load_discord_user", lambda *a, **k: {"name": "x"})
@@ -194,8 +187,7 @@ def test_upcoming_hidden_when_option_off(monkeypatch):
     t.show_upcoming.setChecked(False)
     monkeypatch.setattr(t, "_grab_rect", lambda *a: np.zeros((a[-1], 150, 3), np.uint8))
     monkeypatch.setattr(t, "_show_preview", lambda *a: None)
-    monkeypatch.setattr(bt_mod, "identify", lambda *a, **k: "lenen_miir")
-    monkeypatch.setattr(bt_mod, "read_percent", lambda *a, **k: 90)
+    show_bar(t, "lenen_miir", 90)
     for _ in range(4):
         t._tick()
     assert not t._upcoming.isVisible()

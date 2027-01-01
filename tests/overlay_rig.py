@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import numpy as np
+from fake_bar import show_bar
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QStackedWidget, QTabWidget, QToolBox
 
@@ -61,8 +62,7 @@ class Rig:
         mp.setattr(boss, "_grab_rect", lambda *a: np.zeros((max(1, a[3]), max(1, a[2]), 3), np.uint8))
         mp.setattr(boss, "_show_preview", lambda *a: None)
         mp.setattr(boss, "_play", lambda *a: None)
-        mp.setattr(module, "identify", lambda *a, **k: "lenen_miir" if self.content else None)
-        mp.setattr(module, "read_percent", lambda *a, **k: 90)
+        show_bar(boss, lambda: ("lenen_miir", 90) if self.content else None)
         real = module.make_tracker
 
         def tracker(spec):

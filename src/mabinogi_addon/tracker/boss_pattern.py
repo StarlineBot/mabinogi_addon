@@ -14,7 +14,7 @@
 구간 판정만으로는 50%를 '5'로 오독하면 5% 패턴의 임박 구간 [5,7]에 들어가 거짓 발동하므로,
 한 프레임에 8%p 넘게 급락한 값은 (오독으로 보고) 건너뛴다.
 
-순수 로직(화면·Qt 비의존) — 판독기(boss_hp_reader)가 준 정수 HP%를 observe()에 넣는다.
+순수 로직(화면·Qt 비의존) — 판독기(detect/boss_read)가 준 정수 HP%를 observe()에 넣는다.
 """
 
 from __future__ import annotations

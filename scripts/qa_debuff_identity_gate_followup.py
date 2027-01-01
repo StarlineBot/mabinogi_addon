@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from mabinogi_addon import image_io
-from mabinogi_addon.tracker.debuff_engine import DebuffEngine
+from mabinogi_addon.tracker.debuff_engine import DebuffEngine, PresenceSignal
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -43,9 +43,10 @@ def icons_on_bar(inputs, identities, x=7, dy=0):
     return region
 
 
-def settle(engine, region, bar, start=0):
+def settle(engine, region, present=True, start=0):
+    engine.presence_fn = lambda: PresenceSignal(present, bool(present), start)  # 보스 탭의 보스바 신호(None = 모름)
     for index in range(12):
-        result = engine.tick(region, now=start + index * .15, bar_region=bar)
+        result = engine.tick(region, now=start + index * .15)
     return {entry.buff_id for entry in result.entries}
 
 
@@ -55,7 +56,7 @@ def settle(engine, region, bar, start=0):
 def test_actual_bar_gate_and_position_keep_single_identity(library, inputs, mode, actual, position):
     region = icons_on_bar(inputs, [actual], *position)
     engine = DebuffEngine(library, list(reversed(PAIR)), gate_mode=mode)
-    assert settle(engine, region, inputs[1]) == set(PAIR) - {actual}
+    assert settle(engine, region) == set(PAIR) - {actual}
     if mode != "off":
         assert engine.bar_seen, "must exercise an active gate, not startup fallback"
 
@@ -66,13 +67,13 @@ def test_repeated_identity_and_boss_transitions(library, inputs, mode):
     now = 0
     for _ in range(12):
         for identities in ([PAIR[0]], list(PAIR), [PAIR[1]], []):
-            assert settle(engine, icons_on_bar(inputs, identities), inputs[1], now) == set(PAIR) - set(identities)
+            assert settle(engine, icons_on_bar(inputs, identities), start=now) == set(PAIR) - set(identities)
             now += 2
-        assert settle(engine, inputs[2], inputs[2][51:], now) == set(PAIR)
+        assert settle(engine, inputs[2], False, now) == set(PAIR)
         now += 2
         for state in (engine._matched, engine._shown, engine._detect_since, engine._absent_since):
             assert len(state) == 2
-    assert settle(engine, icons_on_bar(inputs, PAIR), inputs[1], now) == set()
+    assert settle(engine, icons_on_bar(inputs, PAIR), start=now) == set()
 
 
 def test_other_named_real_icons_do_not_claim_fragarach(library):
@@ -96,24 +97,22 @@ def test_percent_missing_capture_does_not_reset_visible_icons(library, inputs):
     engine = DebuffEngine(library, list(PAIR), gate_mode="percent")
     region = icons_on_bar(inputs, [PAIR[0]])
     expected = {PAIR[1]}
-    assert settle(engine, region, inputs[1]) == expected
+    assert settle(engine, region) == expected
     assert engine.bar_seen
     assert settle(engine, region, None, start=2) == expected
-    assert settle(engine, region, inputs[1], start=4) == expected
+    assert settle(engine, region, True, start=4) == expected
 
 
 @pytest.mark.parametrize("mode", ("band", "percent"))
 def test_dark_bar_and_unreadable_percent_are_not_boss_absence(library, inputs, mode):
     engine = DebuffEngine(library, list(PAIR), gate_mode=mode)
     normal = icons_on_bar(inputs, [PAIR[1]])
-    assert settle(engine, normal, inputs[1]) == {PAIR[0]}
+    assert settle(engine, normal) == {PAIR[0]}
     assert engine.bar_seen
     dark = normal.copy()
     dark[51:] = 0
-    black_bar = np.zeros_like(inputs[1])
     assert not engine._bar_present(dark)
-    assert not engine._is_background(black_bar)
-    assert settle(engine, dark, black_bar, start=2) == {PAIR[0]}
+    assert settle(engine, dark, False, start=2) == {PAIR[0]}
 
 
 @pytest.mark.parametrize("tracked", PAIR)

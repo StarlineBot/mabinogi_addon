@@ -10,7 +10,7 @@ import pytest
 from mabinogi_addon import image_io
 from mabinogi_addon import autofind_diagnostics as diag
 from mabinogi_addon.autofind_replay import replay
-from mabinogi_addon.detect import boss_bar, boss_hp_reader, boss_name_matcher
+from mabinogi_addon.detect import boss_name_matcher, boss_read
 from test_autofind_diagnostics import storage, _capture
 from scripts.qa_pellom_live_samples import (
     SAMPLES, EXPECTED_HP, ROOT, crop, upper_box,
@@ -27,60 +27,28 @@ def image(stamp="001801"):
     return result
 
 
-def test_new_name_does_not_replace_original_or_lower_threshold():
-    frame = crop(image("001216"), upper_box("001216"))[:, :312]
-    primary = boss_name_matcher.load_name_templates()
-    variants = boss_name_matcher.load_name_variants()
-    assert boss_name_matcher.MATCH_THRESHOLD == .6
-    assert primary["pellom"].shape == (15, 28)
-    assert np.count_nonzero(primary["pellom"]) == 30
-    assert boss_name_matcher.identify(frame, primary) is None
-    assert boss_name_matcher.identify(frame, primary, variants=variants) == "pellom"
-    template = variants["pellom"][0]
-    assert template.shape == (17, 32)
-    assert np.count_nonzero(template) == 186
+def test_both_name_images_are_kept():
+    """첫 이름 그림(작음)과 실제 화면 그림 둘 다 — 001216은 실제 화면 그림으로 읽힌다."""
+    original, live = boss_name_matcher.name_images()["pellom"][:2]
+    assert original.shape == (15, 28) and live.shape == (17, 32) and np.count_nonzero(live) == 186
+    assert boss_read.name_at(crop(image("001216"), upper_box("001216"))) == (True, "pellom")
 
 
 def test_low_hp_actual_tick_uses_existing_registered_region(monkeypatch):
     test_actual_boss_tick_starts_pellom_tracking(monkeypatch, "001801")
 
 
-def test_auxiliary_percent_is_not_sufficient_for_a_boss(monkeypatch):
+def test_auxiliary_bar_is_not_a_boss():
+    """'어둠의 에르그'는 숫자가 보여도 보스바가 아니다."""
     auxiliary = image()[1280:1317, 1016:1537]
-    assert boss_name_matcher.identify(auxiliary[:, :312]) is None
-    def forbidden(*args, **kwargs):
-        pytest.fail("auxiliary bar must be rejected before numeric interpretation")
-    monkeypatch.setattr(boss_hp_reader, "read_percent", forbidden)
-    trace = {}
-    assert not boss_bar.make_validator(diagnostics=trace)(auxiliary)
-    assert trace["validation"][-1]["rejection"] == "auxiliary_bar"
-
-
-def test_bright_sample_only_participates_in_low_hp_fallback():
-    upper = crop(image(), upper_box("001801"))[:, int(521 * .58):]
-    assert boss_hp_reader._ACCEPT == .45
-    # 0.31.0: 4K 굵은 '8' 샘플(UHD_DIGIT_SAMPLES)이 생겨 기본 경로도 이 프레임을 같은 값 8로 읽는다.
-    # 밝은 샘플이 저HP 보조 경로에서만 쓰인다는 점은 4K 샘플을 뺀 기존 샘플로 확인한다.
-    assert boss_hp_reader.read_percent(upper, boss_hp_reader._DIGITS) in (None, 8)
-    legacy = boss_hp_reader._load_digits(exclude=boss_hp_reader.UHD_DIGIT_SAMPLES)
-    assert boss_hp_reader.read_percent(upper, legacy) is None
-    assert boss_hp_reader.read_percent(upper, legacy, bright_samples=boss_hp_reader._BRIGHT_SAMPLES) == 8
-    auxiliary = image()[1280:1317, 1016:1537]
-    assert boss_hp_reader.read_percent(auxiliary) == boss_hp_reader.read_percent(auxiliary, boss_hp_reader._DIGITS)
+    assert boss_read.find(auxiliary) == []
+    assert boss_read.name_at(auxiliary) == (False, None)
 
 
 def test_auxiliary_strip_without_boss_above_is_rejected():
     frame = image()
     frame[1246:1280, 1016:1537] = 0
-    assert boss_bar.locate_boss_bar(frame, boss_bar.make_validator()) is None
-
-
-@pytest.mark.parametrize("stamp,expected", tuple(zip(SAMPLES, EXPECTED_HP)))
-def test_cached_presence_matches_low_hp_reader(stamp, expected):
-    frame = crop(image(stamp), upper_box(stamp))[:, int(521 * .58):]
-    value, shift = boss_hp_reader.read_percent_cached(frame)
-    assert value == expected
-    assert boss_hp_reader.read_percent_cached(frame, hint=shift)[0] == expected
+    assert boss_read.locate(frame) is None
 
 
 def test_low_hp_autofind_snapshot_replays_without_live_templates(storage, monkeypatch, tmp_path):
@@ -91,11 +59,9 @@ def test_low_hp_autofind_snapshot_replays_without_live_templates(storage, monkey
     assert record.metadata["success"]
     assert abs(record.metadata["result"][1] - 1246) < 3
     assert "auxiliary_name_erg" in record.metadata["asset_names"]
-    assert any(name.startswith("bright_digit_8_") for name in record.metadata["asset_names"])
+    assert "percent_normal" in record.metadata["asset_names"]
     path = storage.export(record, tmp_path / "펠롬 저HP.zip")
-    monkeypatch.setattr(boss_bar, "_AUXILIARY_NAMES", {})
-    monkeypatch.setattr(boss_hp_reader, "_DIGITS", {})
-    monkeypatch.setattr(boss_hp_reader, "_BRIGHT_SAMPLES", {})
+    monkeypatch.setattr(boss_read, "assets", dict)
     replayed = replay(path)
     assert replayed["replayed"] and replayed["matches_recorded"]
     with ZipFile(path) as archive:
@@ -104,30 +70,12 @@ def test_low_hp_autofind_snapshot_replays_without_live_templates(storage, monkey
 
 
 def test_missing_auxiliary_asset_is_setup_failure(storage, monkeypatch):
-    monkeypatch.setattr(boss_bar, "_AUXILIARY_NAMES", {})
+    monkeypatch.setattr(boss_name_matcher, "auxiliary_images", dict)
     diag.perform_autofind("boss", _capture(np.zeros((80, 120, 3), np.uint8)), storage=storage)
     storage.io.wait()
     record = storage.recent()[0]
     assert record.metadata["failure_stage"] == "detector_setup"
     assert record.metadata["missing_required_assets"] == ["auxiliary_name_erg"]
-
-
-def test_existing_readable_low_hp_values_are_not_replaced():
-    from test_boss_hp_reader import _norm37, _POINCHE_ZIP
-
-    count = 0
-    with ZipFile(_POINCHE_ZIP) as archive:
-        for name in archive.namelist():
-            if "hpxxx_" not in name:
-                continue
-            frame = cv2.imdecode(np.frombuffer(archive.read(name), np.uint8), cv2.IMREAD_COLOR)
-            frame = _norm37(frame)
-            baseline = boss_hp_reader.read_percent(frame, boss_hp_reader._DIGITS)
-            current = boss_hp_reader.read_percent(frame)
-            if baseline is not None:
-                assert current == baseline, (name, baseline, current)
-                count += 1
-    assert count >= 20
 
 
 def test_published_v83_notes_are_preserved():

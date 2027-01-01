@@ -10,12 +10,13 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from fake_bar import show_bar
 from test_boss_thread import _tab
 from test_debuff_engine import _bar_region, _bar_with_icon, _bases, _noise
 from test_navigation import window
 
 from mabinogi_addon import catalog, image_io
-from mabinogi_addon.detect.boss_bar import make_validator
+from mabinogi_addon.detect import boss_read
 from mabinogi_addon.tracker.debuff_engine import DebuffEngine, PresenceSignal
 
 DATA = Path(__file__).resolve().parent / "data"
@@ -64,7 +65,7 @@ class World:
             if self.region and self.t >= self.next_read and not self.pending:
                 self.pending.append((self.t + self.lag, self.t, present))
                 self.next_read = self.t + self.period
-            result = self.e.tick(frame, self.t, True, bar)
+            result = self.e.tick(frame, self.t, True)
             self.alerts += [(round(self.t, 2), a) for a in result.alerts]
             self.crosses += [self.t for x in result.entries if x.gone]
             self.t += 0.15
@@ -80,8 +81,10 @@ def without_icons(frame):
 
 @pytest.mark.parametrize("name", AWAY)
 def test_away_screens_are_not_a_boss_bar(name):
-    assert not make_validator()(shot(name)[1])
-    assert make_validator()(shot(BOSS)[1])
+    """뒤 셋은 바가 두 줄이라 그 자리(아랫줄)는 '고대의 의지' — 화면 전체로 보면 윗줄의 보스를 읽는다(test_boss_read)."""
+    found = boss_read.locate(image_io.imread(DATA / name))
+    assert (found is not None) == ("2026-11-06" in name)
+    assert boss_read.find(shot(BOSS)[1])
 
 
 @pytest.mark.parametrize("name", AWAY)
@@ -151,7 +154,7 @@ def test_fell_off_while_away_is_only_shown_as_missing():
     w.run(10, *shot(AWAY[0]), False)
     w.run(9, without_icons(frame), bar, True)
     assert w.alerts == [] and w.crosses == []
-    assert len(w.e.tick(without_icons(frame), w.t, True, bar).entries) == 2   # '안 걸린 것'
+    assert len(w.e.tick(without_icons(frame), w.t, True).entries) == 2   # '안 걸린 것'
     w.run(3, frame, bar, True)   # 다시 걸었다가 보이는 동안 빠짐 → 알림
     w.run(6, without_icons(frame), bar, True)
     assert len(w.alerts) == 2
@@ -206,10 +209,9 @@ def test_boss_tab_signal(monkeypatch):
     bt, tab = _tab(monkeypatch)
     monkeypatch.setattr(bt.BossTab, "INLINE_JOBS", True)
     monkeypatch.setattr(tab, "_grab_rect", lambda *a: np.zeros((a[-1], 150, 3), np.uint8))
-    monkeypatch.setattr(bt, "identify", lambda *a, **k: None)
     clock, visible = [100.0], [True]
     monkeypatch.setattr(bt, "monotonic", lambda: clock[0])
-    monkeypatch.setattr(tab, "_boss_bar_visible", lambda frame: visible[0])
+    show_bar(tab, lambda: (None, 50) if visible[0] else None)
     tab._bar_absent = 0
     try:
         tab._tick()
@@ -257,6 +259,8 @@ def test_main_window_connects_signal_and_wants_presence(window, monkeypatch):
         if getattr(w, tools, None) is not None:
             monkeypatch.setattr(getattr(w, tools), "wants_boss_presence", lambda: False, raising=False)
     e.set_warn_gone_ids(set())
+    assert w.boss_tab._presence_wanted_fn() == (e.gate_mode in ("auto", "percent"))   # 보스 유무 판정도 이 신호를 쓴다
+    e._gate_mode = "off"
     assert not w.boss_tab._presence_wanted_fn()
     e.set_warn_gone_ids({"없는 디버프"})
     assert not w.boss_tab._presence_wanted_fn()

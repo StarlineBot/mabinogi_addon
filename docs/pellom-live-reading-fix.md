@@ -1,5 +1,7 @@
 # 펠롬 실화면 판독 수정
 
+> 2027-01-01(0.79.0): 여기 적힌 판독기(boss_bar·boss_hp_reader·boss_hp_large)와 만들기 스크립트는 없어졌다. 지금은 `detect/boss_read.py` 하나로 읽는다([명세](boss-read-spec.md)). 아래는 그때의 기록이다.
+
 - 기준: [독립 QA](qa/펠롬_이름판독실패_독립QA_20261018.md)와 2026-10-18 원본 PNG 5장.
   개발 세션에서 재현/수정한 기록이며 후속 독립 QA 통과를 뜻하지 않는다.
 - [Windows 폭 QA](qa/Windows_큰글꼴_줄바꿈수정_독립QA_20261018.md)는 이전 폭 assertion 9건의

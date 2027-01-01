@@ -1,58 +1,9 @@
-"""보스바 채움 경계가 숫자를 가로지를 때 앞자리만 읽던 것(17.48 → 1) — QA 8067a9c, 수집 unknown_hpxxx_show001_upper_197.zip.
+"""앞자리만 남은 판독(17.48 → 1, 55 → 5, 100 → 10)은 오버레이 값으로 확정하지 않는다 — QA 8067a9c. 눈금 글자 자리도 여기서.
 
-판독기: 기본 판독은 그대로, 숫자 칸에 회색 빈 바 바탕이 있을 때만 회색을 뺀 마스크로 한 번 더 읽어 '늘리기만'(1→17).
-tests/data 보스 자료 비교표(docs/status.md): 바뀐 결과는 이 두 프레임뿐, 소수 표시 수 같음.
-오버레이 값 규칙: 직전 표시값의 앞자리만 남은 값(17→1, 55→5, 100→10)은 확정하지 않음.
-"""
-import zipfile
-
-import cv2
-import numpy as np
+채움 경계가 숫자를 가로지르거나 바가 어긋난 조각의 판독은 tests/test_boss_read.py(수집 전부의 기대값 표)가 본다."""
 import pytest
 
-from mabinogi_addon.detect import boss_hp_reader as r
 from mabinogi_addon.tracker.boss_bar_value import BossBarValue, truncated
-
-ZIP = "tests/data/unknown_hpxxx_show001_upper_197.zip"
-# 앱 입력과 같게: 등록 보스는 오른쪽 42%(boss_tab pct_reg·_read_row), 미등록은 전체 폭(검증기) — 둘 다 확인(QA b2b6534)
-WIDTHS = pytest.mark.parametrize("part", ["right42", "full"])
-
-
-def _cut(crop, part):
-    return crop[:, int(crop.shape[1] * 0.58):] if part == "right42" else crop
-
-
-def _frame(name):
-    with zipfile.ZipFile(ZIP) as z:
-        return cv2.imdecode(np.frombuffer(z.read(name), np.uint8), cv2.IMREAD_COLOR)
-
-
-@WIDTHS
-@pytest.mark.parametrize("name", ["gomok_petak_hp001_129.png", "gomok_petak_hp001_show017_drop_130.png"])
-def test_fill_edge_through_digit_reads_whole_number(name, part, monkeypatch):
-    crop = _cut(_frame(name)[45:82], part)  # 등록 영역 줄 — 빨간 채움 끝이 '7' 한가운데
-    monkeypatch.setattr(r, "USE_TEXT_MASK", False)
-    assert r.read_percent(crop) == 1  # 예전: 앞자리만
-    monkeypatch.setattr(r, "USE_TEXT_MASK", True)
-    assert r.read_percent(crop) == 17 and r.read_percent_frac(crop)[0] == 17
-
-
-def test_no_gray_in_number_area_means_no_extra_read(monkeypatch):
-    """채움이 숫자 칸을 다 덮은 화면(대부분)은 보조 판독을 하지 않는다(판독 비용 그대로)."""
-    import glob
-    from mabinogi_addon import image_io
-    from mabinogi_addon.detect.boss_bar import locate_boss_bar, make_validator
-    f = image_io.imread("tests/data/스크린샷 2026-10-09 201512.png", cv2.IMREAD_COLOR)  # 펠롬 42%
-    x, y, w, h = locate_boss_bar(f, make_validator())
-    calls = []
-    real = r._text_mask
-    monkeypatch.setattr(r, "_text_mask", lambda img: (calls.append(1), real(img))[1])
-    assert r.read_percent_frac(f[y:y + h, x:x + w])[0] == 42 and calls == []
-
-
-def test_extend_never_reads_where_base_read_nothing():
-    """기본 판독이 None이면 보조 판독도 없음(풍경에서 새 오독이 생기지 않게)."""
-    assert r._extend(np.zeros((37, 521, 3), np.uint8), None, None, None, True) == (None, None)
 
 
 @pytest.mark.parametrize("shown,value,expected", [(17, 1, True), (55, 5, True), (100, 10, True), (17, 16, False),
@@ -77,45 +28,6 @@ def test_overlay_value_does_not_confirm_truncated_reading():
     v3.update(55, None, 0.0)
     assert v3.update(5, None, 0.3).value == 55
     assert v3.update(5, None, 2.5).value is None  # 계속 그 꼴이면 1.8초 뒤 숨김(직전 값에 매달리지 않음)
-
-
-# ---- 저HP(회색 바탕 위 흰 글자): 등록 영역이 바보다 5px 위로 어긋나면 '15.00'을 1로 읽던 것(사용자 11-07) ----------
-@pytest.mark.parametrize("name,y,expected", [
-    ("gomok_petak_hpxxx_161.png", 45, 13),                    # 13.00 % (아래 줄)
-    ("gomok_petak_hp001_show015_drop_162.png", 45, 13),       # 13.00 % — QA 8067a9c의 162
-    ("unknown_hpxxx_076.png", 45, 15),                        # 15.95 %
-    ("gomok_petak_hp001_show055_drop_077.png", 45, 15),       # 15.95 %
-    ("gomok_petak_hpxxx_135.png", 6, 15),                     # 15.00 % (위 줄)
-    ("gomok_petak_hp010_show015_upper_157.png", 6, 15),
-])
-@WIDTHS
-def test_low_hp_misaligned_band_reads_two_digits(name, y, expected, part, monkeypatch):
-    crop = _cut(_frame(name)[y:y + 37], part)
-    monkeypatch.setattr(r, "USE_TEXT_MASK", False)
-    assert r.read_percent(crop) == 1  # 예전: 앞자리만
-    monkeypatch.setattr(r, "USE_TEXT_MASK", True)
-    assert r.read_percent(crop) == expected
-
-
-@WIDTHS
-def test_real_one_percent_stays_one(part):
-    assert r.read_percent(_cut(_frame("gomok_petak_hp001_176.png")[45:82], part)) == 1  # 화면 1.62 %
-
-
-# ---- 소수 첫째 자리 '1'(x.1x): 좁은 '1' 칸에 '.'이 같이 들어와 못 읽던 것(QA b2b6534) ------------------------------
-@WIDTHS
-@pytest.mark.parametrize("zip_name,name,expected", [
-    ("eotgallin_poinche_hp004_115.zip", "eotgallin_poinche_hp035_013.png", (35, "10")),
-    ("eotgallin_poinche_hp004_115.zip", "eotgallin_poinche_hp041_007.png", (41, "14")),
-])
-def test_fraction_with_narrow_one_after_dot(zip_name, name, expected, part, monkeypatch):
-    with zipfile.ZipFile(f"tests/data/{zip_name}") as z:
-        crop = cv2.imdecode(np.frombuffer(z.read(name), np.uint8), cv2.IMREAD_COLOR)
-    crop = _cut(crop, part)
-    monkeypatch.setattr(r, "USE_TEXT_MASK", False)
-    assert r.read_percent_frac(crop) == (expected[0], None)  # 예전: 소수 없음
-    monkeypatch.setattr(r, "USE_TEXT_MASK", True)
-    assert r.read_percent_frac(crop) == expected
 
 
 # ---- 보스바 오버레이 눈금 글자(0%·25%·50%·75%·100%, 사용자 11-07) ---------------------------------------------------

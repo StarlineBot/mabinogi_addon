@@ -133,7 +133,6 @@ def startup(library, monkeypatch):
             pass
         def start(self, source, engine, **kwargs):
             self.engine = engine
-            self.bar_source = kwargs.get("bar_source")
     monkeypatch.setattr(module, "BuffController", Controller)
     w = SimpleNamespace(_closing=False, _config_pending_restart=False, debuff_controller=None,
                         _debuff_engine=None, _paused=False, _watcher=None,
@@ -206,5 +205,5 @@ def test_auto_start_is_independent_of_boss_pattern_feature(startup, monkeypatch,
     monkeypatch.setattr(module, "create_live_source", capture)
     w._start_debuff_tracking()
     assert w._debuff_engine.gate_mode == "auto"
-    assert len(captures) == (2 if hp_region else 1)
-    assert w.debuff_controller.bar_source is (captures[1] if hp_region else None)
+    assert len(captures) == 1  # 보스바는 보스 탭이 읽은 결과를 쓴다 — 디버프 쪽에서 따로 찍지 않음
+    assert w._debuff_engine.presence_fn is w.boss_tab.presence_signal and w._debuff_engine.wants_presence

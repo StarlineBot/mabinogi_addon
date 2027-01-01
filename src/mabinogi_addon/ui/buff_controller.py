@@ -76,7 +76,6 @@ class _TrackWorker(QThread):
         engine: BuffEngine,
         watcher: WindowWatcher,
         interval_ms: int = 200,
-        bar_source: FrameSource | None = None,
         name: str = "버프",
     ) -> None:
         super().__init__()
@@ -87,11 +86,6 @@ class _TrackWorker(QThread):
         self._interval = interval_ms
         self._running = True
         self._fg: tuple[bool, bool] | None = None
-        # 3차(percent)용 '보스 HP바 영역' 소스(있을 때만 grab해 tick에 bar_region으로 전달).
-        self._bar_source = bar_source
-        self._bar_capture_failed = False
-        self._bar_last_capture = None
-        self._bar_frame = None
         self._health_at = 0.0
 
     def run(self) -> None:
@@ -123,27 +117,7 @@ class _TrackWorker(QThread):
             return
         # 탐지·시간읽기는 포커스와 무관하게 계속(시간 동기화), 소리 알림은
         # 포그라운드일 때만(foreground=game) — 엔진이 알림 판정을 게이팅한다.
-        if self._bar_source is not None:
-            # 3차: 보스 HP바 영역을 따로 캡처해 bar_region으로 넘긴다(디버프 엔진만
-            # 이 인자를 받으므로, 바 소스가 있을 때만 전달).
-            now = time.monotonic()
-            period = getattr(self._engine, "bar_capture_interval", 0)
-            if self._bar_last_capture is None or now - self._bar_last_capture >= period:
-                self._bar_last_capture = now
-                try:
-                    self._bar_frame = self._bar_source.grab()
-                    self._bar_capture_failed = False
-                except Exception:
-                    if not self._bar_capture_failed:
-                        _log.exception("보스 바 캡처 실패 — 아이콘 감시 유지")
-                    self._bar_capture_failed = True
-                    self._bar_frame = None
-            result = self._engine.tick(
-                region, now, foreground=game,
-                bar_region=self._bar_frame,
-            )
-        else:
-            result = self._engine.tick(region, time.monotonic(), foreground=game)
+        result = self._engine.tick(region, time.monotonic(), foreground=game)
         self.updated.emit(result.entries)
         seen = getattr(result, "seen", None)
         if seen is not None and autofind_regions.active():
@@ -193,7 +167,6 @@ class BuffController(QObject):
         self._watcher = watcher or AlwaysActiveWatcher()
         self._worker: _TrackWorker | None = None
         self._source: FrameSource | None = None
-        self._bar_source: FrameSource | None = None  # 3차 보스 바 영역 소스(함께 닫기)
         self._items: list[OverlayItem] = []
         self._game_active = True  # 게임 포그라운드
         self._self_active = False  # 우리 앱 포그라운드
@@ -212,16 +185,14 @@ class BuffController(QObject):
 
     def start(
         self, source: FrameSource, engine: BuffEngine, interval_ms: int = 200,
-        bar_source: FrameSource | None = None,
     ) -> None:
         self.stop()
         self._source = source
-        self._bar_source = bar_source
         self._engine = engine
         if hasattr(engine, "log_gone_ids"):
             engine.log_gone_ids = set(self._warn_gone_ids)
         self._worker = _TrackWorker(
-            source, engine, self._watcher, interval_ms, bar_source=bar_source, name=self._meter_name
+            source, engine, self._watcher, interval_ms, name=self._meter_name
         )
         generation = self._generation
         for signal, callback in ((self._worker.updated, self._on_updated),
@@ -257,12 +228,11 @@ class BuffController(QObject):
         # **항상** 참조를 비운다 — start()가 실행 중 스레드를 새 워커로 덮어써 파괴(=Qt abort)
         # 하지 못하게. 안 멈췄으면 아래에서 좀비로 보관해 파괴를 막는다.
         self._worker = None
-        src, bsrc = self._source, self._bar_source
+        src = self._source
         self._source = None
-        self._bar_source = None
         if ok:
             # 깨끗이 멈춤(캡처 중 아님) → 소스를 제어된 시점에 닫는다.
-            self._close_sources(src, bsrc)
+            self._close_source(src)
             return
         # 2초 내 안 멈춤(dxcam grab이 포커스 아웃 등으로 블록). 실행 중 QThread를 파괴하면
         # Qt가 프로세스를 abort시키므로, 참조를 좀비로 보관해 파괴를 막는다. 워커가 실제로
@@ -282,24 +252,20 @@ class BuffController(QObject):
             except (RuntimeError, TypeError):
                 pass
             _ZOMBIES.discard(w)
-            self._close_sources(src, bsrc)
+            self._close_source(src)
 
         w.finished.connect(_reap)
         _ZOMBIES.add(w)
         if w.isFinished():  # wait 타임아웃 직후 끝났을 수 있음(연결 전 발화 대비)
             _reap()
 
-    def _close_sources(
-        self, src: FrameSource | None, bsrc: FrameSource | None
-    ) -> None:
+    def _close_source(self, src: FrameSource | None) -> None:
         """워커가 멈춘 뒤 캡처 소스를 닫는다(dxcam 카메라 제어 해제). 실패는 무시."""
         if src is None:
             return
         try:
             t = time.perf_counter()
             src.close()
-            if bsrc is not None:
-                bsrc.close()
             _log.info("소스 close %.0fms", (time.perf_counter() - t) * 1000)
         except Exception:  # noqa: BLE001 — 종료 정리 실패는 무시(앱 생존 우선)
             _log.info("소스 close 실패(무시)", exc_info=True)

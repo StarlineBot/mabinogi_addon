@@ -6,14 +6,16 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import cv2
 import numpy as np
 import pytest
+from fake_bar import grab_from
 from PySide6.QtWidgets import QApplication
 
 from mabinogi_addon import config, image_io
-from mabinogi_addon.detect.boss_bar import BAR_BAND_MAX, BAR_BAND_MIN, bar_band_height, make_validator
+from mabinogi_addon.detect import boss_read
 from mabinogi_addon.tracker.boss_bar_value import BossBarValue
 
 _app = QApplication.instance() or QApplication([])
 _cache = {}
+BAR_PITCH = 35  # 두 줄일 때 줄 간격
 
 
 def _img(name):
@@ -98,36 +100,6 @@ def test_unregistered_then_registered_is_new_boss():
     assert (s.value, s.boss) == (49, "pellom")
 
 
-# ---- 띠 높이(명세 3절-3) ---------------------------------------------------------------------------
-def _ext(name, box, up=45, down=6):
-    x, y, w, h = box
-    return _img(name)[y - up:y + h + down, x:x + w]
-
-
-@pytest.mark.parametrize("name,box,_v", PELLOM)
-def test_band_height_of_real_boss_bars(name, box, _v):
-    assert 36 <= bar_band_height(_ext(name, box), 45 + 18) <= 39
-
-
-def test_raid_boss_45px_bar_still_counts():
-    h = bar_band_height(_ext(GLASS[0][0], (1018, 1248, 521, 37)), 45 + 18)
-    assert h == 45 and BAR_BAND_MIN <= h <= BAR_BAND_MAX  # 궁극의 글라스 기브넨(미등록 레이드 보스)
-
-
-def test_thin_bar_is_not_a_boss_bar():
-    frame = _ext(*PELLOM[1][:2]).copy()
-    frame[:45 + 12] = 20  # 바 위아래를 지워 12px 띠만 남김(얇은 일반 체력바 모양)
-    frame[45 + 24:] = 20
-    assert bar_band_height(frame, 45 + 18) == 12
-
-
-def test_validator_percent_mode_and_bool_mode_agree():
-    frame = _img(GLASS[0][0])[1248:1285, 1018:1539]
-    assert make_validator()(frame) is True
-    assert make_validator(return_percent=True)(frame) == 98
-    assert make_validator(return_percent=True)(np.zeros((37, 521, 3), np.uint8)) is None
-
-
 # ---- 보스 탭 판독(실화면) --------------------------------------------------------------------------
 class _Watcher:
     active = True
@@ -153,15 +125,24 @@ def tab(monkeypatch):
     monkeypatch.setattr(t, "_play", lambda *a: None)
     state = {}
 
-    def show(name, box):
+    def show(name, box, covered=False):
         x, y, w, h = box
         state["img"] = _img(name)
+        if covered:  # 이펙트가 숫자를 덮음
+            state["img"] = state["img"].copy()
+            state["img"][y + 6:y + h - 8, x + w - 85:x + w - 5] = (0, 200, 230)
         t._region = {"x": x, "y": y, "w": w, "h": h}
         monkeypatch.setattr(t, "_grab_region", lambda: dict(t._region))
-    monkeypatch.setattr(t, "_grab_rect", lambda x, y, w, h: state["img"][y:y + h, x:x + w].copy())
+    monkeypatch.setattr(t, "_grab_rect", grab_from(lambda: state["img"]))
     t.show_screen = show
     yield t
     t.shutdown()
+
+
+def _twice(tab):
+    """처음 나타난 바는 같은 자리를 두 번 읽어야 보인다(사용자 01-01 — 필드에서 오버레이가 뜨던 일)."""
+    tab._tick()
+    tab._tick()
 
 
 def _shown(tab):
@@ -171,7 +152,7 @@ def _shown(tab):
 def test_registered_pellom_five_screens(tab):
     for name, box, hp in PELLOM:
         tab.show_screen(name, box)
-        tab._tick()
+        _twice(tab)
         tab._tick()  # 10%p 넘는 하락은 한 번 더 읽혀야 반영(장면마다 실제로는 여러 틱)
         s = _shown(tab)
         assert (s.value, s.boss, s.stale) == (hp, "pellom", False), name
@@ -182,7 +163,7 @@ def test_registered_pellom_five_screens(tab):
 def test_unregistered_boss_uses_presence_percent_and_name_boss(tab):
     for i, (name, hp) in enumerate(GLASS):  # 98 → 90 내려가는 연속 장면
         tab.show_screen(name, (1018, 1248, 521, 37))
-        for _ in range(3 if i == 0 else 1):  # 바가 없던 동안 존재 확인은 3틱에 한 번(기존 동작) — 첫 장면만 최대 3틱
+        for _ in range(2 if i == 0 else 1):  # 처음 나타난 바만 같은 자리를 두 번 읽어 확정
             tab._tick()
         assert (_shown(tab).value, _shown(tab).boss) == (hp, None), name
     assert tab.bar_section._overlay.state()[0] == "보스"
@@ -192,8 +173,10 @@ def test_unregistered_boss_uses_presence_percent_and_name_boss(tab):
 def test_misread_screen_dims_last_value_instead_of_new_number(tab):
     tab.show_screen("스크린샷 2026-10-09 185217.png", (1018, 1248, 521, 37))  # 고목 페타크 100
     tab._tick()
+    assert _shown(tab).value is None   # 한 번으로는 아직
+    tab._tick()
     assert _shown(tab).value == 100
-    tab.show_screen("2026-10-11_123333.png", (1658, 1967, 521, 37))  # 예전에 100을 30으로 읽던 화면 → 못 읽음
+    tab.show_screen("스크린샷 2026-10-09 185217.png", (1018, 1248, 521, 37), covered=True)
     tab._tick()
     s = _shown(tab)
     assert (s.value, s.stale) == (100, True)
@@ -202,14 +185,14 @@ def test_misread_screen_dims_last_value_instead_of_new_number(tab):
 
 def test_region_on_erg_bar_uses_the_boss_bar_one_row_above(tab):
     name, (x, y, w, h), hp = PELLOM[1]
-    tab.show_screen(name, (x, y + tab.BAR_PITCH, w, h))  # 영역이 '어둠의 에르그' 자리(기믹으로 밀린 경우와 같은 모양)
-    tab._tick()
+    tab.show_screen(name, (x, y + BAR_PITCH, w, h))  # 영역이 '어둠의 에르그' 자리(기믹으로 밀린 경우와 같은 모양)
+    _twice(tab)
     assert (_shown(tab).value, _shown(tab).boss) == (hp, "pellom")
 
 
 def test_no_boss_screen_hides(tab):
     tab.show_screen("스크린샷 2026-10-18 001216.png", (1016, 1246, 521, 37))
-    tab._tick()
+    _twice(tab)
     assert _shown(tab).value == 87
     tab.show_screen("mabinogi_2026_11_04_010804.png", (1016, 1246, 521, 37))  # 보스 없는 화면
     import time
@@ -220,7 +203,7 @@ def test_no_boss_screen_hides(tab):
     assert not tab.bar_section._overlay.isVisible()
 
 
-def test_overlay_off_keeps_old_capture_and_reading(monkeypatch, tab):
+def test_overlay_off_reads_the_same_rect(monkeypatch, tab):
     tab.bar_section.enable.setChecked(False)
     sizes = []
     img = _img(PELLOM[0][0])
@@ -228,19 +211,21 @@ def test_overlay_off_keeps_old_capture_and_reading(monkeypatch, tab):
     tab.show_screen(*PELLOM[0][:2])
     monkeypatch.setattr(tab, "_grab_rect", lambda x, y, w, h: sizes.append((x, y, w, h)) or img[y:y + h, x:x + w].copy())
     tab._tick()
-    # 0.47.1(사용자 결정 11-11): 오버레이를 꺼도 저HP 다시 읽기용으로 위아래 6px 여유. 0.79.0: 보스바가 오르내리는 두 줄(80px)까지 한 번에
-    assert sizes == [(1018, 1248 - 6 - 80, 521, 37 + 12 + 160)]
+    tab._tick()
+    # 0.79.0: 오버레이를 켜든 끄든 같은 곳을 한 번 — 바가 오르내리는 두 줄이 들게 위아래 100px, 좌우 24px
+    assert sizes == [(1018 - 24, 1248 - 100, 521 + 48, 37 + 200)] * 2
     assert tab._last_raw_hp == 99
 
 
-def test_overlay_on_captures_one_taller_rect(monkeypatch, tab):
+def test_overlay_on_reads_the_same_rect(monkeypatch, tab):
     sizes = []
     img = _img(PELLOM[0][0])
     tab.show_screen(*PELLOM[0][:2])
     monkeypatch.setattr(tab, "_grab_rect", lambda x, y, w, h: sizes.append((x, y, w, h)) or img[y:y + h, x:x + w].copy())
     tab._tick()
-    assert sizes == [(1018, 1248 - 45 - 80, 521, 37 + 45 + 6 + 160)]
-    assert tab._last_raw_hp == 99 and tab._stable_hp is None or tab._stable_hp == 99  # 기존 판독은 그대로
+    tab._tick()
+    assert sizes == [(1018 - 24, 1248 - 100, 521 + 48, 37 + 200)] * 2
+    assert tab._last_raw_hp == 99
 
 
 # ---- 구역·제작자 전용 ----------------------------------------------------------------------------
@@ -272,7 +257,7 @@ def test_section_visible_for_creator_and_paused_hides(tab):
     tab.bar_section._tick()
     assert tab.bar_section.isVisible()
     tab.show_screen(*PELLOM[1][:2])
-    tab._tick()
+    _twice(tab)
     assert tab.bar_section._overlay.isVisible()
     tab.set_paused(True)
     assert not tab.bar_section._overlay.isVisible() and not tab._bar_overlay_on()
@@ -330,27 +315,27 @@ def test_rule_start_auto_saves_extended_rect_with_reason_and_json(collecting, tm
     tab = collecting
     monkeypatch.setattr(tab, "_frame_changed", lambda frame: False)  # 바 바뀜 자동 저장은 빼고 규칙 저장만 본다
     tab.show_screen("스크린샷 2026-10-09 185217.png", (1018, 1248, 521, 37))  # 페타크 100
-    tab._tick()
+    _twice(tab)
     assert _files(tmp_path) == []
-    tab.show_screen("2026-10-11_123333.png", (1658, 1967, 521, 37))  # 못 읽음 시작 → 저장
+    tab.show_screen("스크린샷 2026-10-09 185217.png", (1018, 1248, 521, 37), covered=True)  # 못 읽음 시작 → 저장
     tab._tick()
     tab._tick()  # 계속 못 읽음 → 다시 저장하지 않음
     names = _files(tmp_path)
     assert len(names) == 1 and names[0].startswith("gomok_petak_hpxxx_show100_unread_")
     img = image_io.imread(str(tmp_path / names[0]), cv2.IMREAD_COLOR)
-    assert img.shape[0] == 37 + 45 + 6  # 오버레이가 읽은 늘린 사각형(한 칸 위 포함)
+    assert img.shape[0] == 37 + 200  # 읽은 사각형 그대로(위아래 두 줄 포함)
     meta = json.loads((tmp_path / names[0]).with_suffix(".json").read_text(encoding="utf-8"))
-    assert meta["rule"] == "unread" and meta["shown"] == 100 and meta["area"] == [1658, 1967 - 45, 521, 88]
+    assert meta["rule"] == "unread" and meta["shown"] == 100 and meta["area"] == [1018 - 24, 1248 - 100, 569, 237]
 
 
-def test_upper_row_switch_is_tagged(collecting, tmp_path, monkeypatch):
+def test_covered_upper_row_is_tagged_and_lower_value_is_not_shown(collecting, tmp_path, monkeypatch):
+    """두 줄일 때 윗줄(보스) 숫자가 가려지면 아랫줄('고대의 의지') 값으로 내려가지 않고, 그 순간을 이름표와 함께 저장."""
     tab = collecting
     monkeypatch.setattr(tab, "_frame_changed", lambda frame: False)
-    monkeypatch.setattr("mabinogi_addon.detect.boss_row.find", lambda *a: None)  # 줄을 못 정한 화면 — 예전 규칙(한 칸 위 확인)이 받친다
-    name, (x, y, w, h), _ = PELLOM[1]
-    tab.show_screen(name, (x, y + tab.BAR_PITCH, w, h))
-    tab._tick()
-    assert [n for n in _files(tmp_path) if "_upper_" in n]
+    tab.show_screen("스크린샷 2026-11-06 233618.png", (1018, 1214, 521, 37), covered=True)
+    _twice(tab)
+    assert _shown(tab).value is None and not tab._last_raw_hp
+    assert [n for n in _files(tmp_path) if "_upper_unread_" in n]
 
 
 def test_unregistered_boss_saved_in_collect_mode_and_cap(collecting, tmp_path):
@@ -383,7 +368,7 @@ def test_snapshot_without_overlay_keeps_old_single_shot(collecting, tmp_path):
     tab.collect_chk.setChecked(False)
     tab.bar_section.enable.setChecked(False)
     tab.show_screen(*PELLOM[0][:2])
-    tab._tick()
+    _twice(tab)
     tab._save_snapshot()
     assert _files(tmp_path) == ["pellom_hp099_000.png"] and _files(tmp_path, ".json") == []
 
@@ -446,11 +431,11 @@ def test_collected_frames_replay_shows_true_value(tab, tmp_path, monkeypatch, bo
     state = {}
     tab._region = {"x": 0, "y": 45, "w": 521, "h": 37}
     monkeypatch.setattr(tab, "_grab_region", lambda: dict(tab._region))
-    monkeypatch.setattr(tab, "_grab_rect", lambda x, y, w, h: state["img"][y:y + h, x:x + w].copy())
+    monkeypatch.setattr(tab, "_grab_rect", grab_from(lambda: state["img"]))
     wrong, expected = [], None
     for name, img in frames:
         state["img"] = img
-        for _ in range(3):  # 저장 간격이 1초 이상 = 실제로는 여러 틱. 바가 없던 뒤 존재 확인은 3틱에 한 번
+        for _ in range(3):  # 저장 간격이 1초 이상 = 실제로는 여러 틱
             tab._tick()
         expected = _truth(name, expected)
         shown = _shown(tab)
@@ -459,132 +444,13 @@ def test_collected_frames_replay_shows_true_value(tab, tmp_path, monkeypatch, bo
     assert wrong == []
 
 
-@pytest.mark.parametrize("name,top,expected", [
-    ("pellom_hp004_107.png", 45, 46),             # 펠롬 46.96 % (예전 4)
-    ("eotgallin_poinche_hp004_002.png", 1, 46),   # 포인세 46.78 % — 37px 높이(지금 판독 영역)
-    ("eotgallin_poinche_hp004_109.png", 1, 46),   # 포인세 46.86 %
-    ("pellom_hp047_106.png", 45, 47), ("pellom_hp045_108.png", 45, 45),
-    ("eotgallin_poinche_hp047_001.png", 1, 47), ("eotgallin_poinche_hp045_003.png", 1, 45),
-    ("eotgallin_poinche_hp004_004.png", 1, 44), ("eotgallin_poinche_hp004_000.png", 1, 48),
-])
-def test_read_percent_46_is_not_4(tmp_path, name, top, expected):
-    import zipfile
-    from mabinogi_addon.detect.boss_hp_reader import read_percent
-    with zipfile.ZipFile(f"tests/data/{ZIP}") as z:
-        z.extract(name, tmp_path)
-    frame = image_io.imread(str(tmp_path / name), cv2.IMREAD_COLOR)[top:top + 37]
-    assert read_percent(frame[:, int(frame.shape[1] * 0.58):]) == expected
-
-
-def test_low_hp_height_rule_skipped(tab, tmp_path, monkeypatch):
-    """7.70 %에서 채움이 짧아 띠 높이 18px — 높이 규칙으로 버리지 않는다(9%에 멈추던 문제)."""
-    import zipfile
-    name = "unknown_hpxxx_045.png"
-    with zipfile.ZipFile(f"tests/data/{ZIP}") as z:
-        z.extract(name, tmp_path)
-    img = image_io.imread(str(tmp_path / name), cv2.IMREAD_COLOR)
-    assert bar_band_height(img, 45 + 18) < BAR_BAND_MIN
-    out = {"boss_id": None, "raw_hp": None, "bar_pct": 7, "bar": True, "frame": img[45:82]}
-    reading = tab._overlay_reading(img, 45, 37, out)
-    assert reading["value"] == 7 and reading["rule"] is None
-
-
-@pytest.mark.parametrize("name,expected", [
-    ("eotgallin_poinche_hp004_002.png", 46),  # 46.78 % — 40px 높이 그대로(10-13 수집)
-    ("eotgallin_poinche_hp004_109.png", 46),  # 46.86 %
-    ("eotgallin_poinche_hp004_000.png", 48), ("eotgallin_poinche_hp004_004.png", 44),
-    ("eotgallin_poinche_hp004_008.png", 40), ("eotgallin_poinche_hp045_003.png", 45),
-    ("eotgallin_poinche_hp047_001.png", 47),
-])
-def test_read_percent_tall_40px_box(tmp_path, name, expected):
-    """바(37px)보다 높게 잡은 40px 박스: 숫자 위치를 37px 배율로 봐서 46.xx도 46(예전 4)."""
-    import zipfile
-    from mabinogi_addon.detect.boss_hp_reader import read_percent
-    with zipfile.ZipFile(f"tests/data/{ZIP}") as z:
-        z.extract(name, tmp_path)
-    frame = image_io.imread(str(tmp_path / name), cv2.IMREAD_COLOR)
-    assert frame.shape[0] == 40
-    assert read_percent(frame[:, int(frame.shape[1] * 0.58):]) == expected
-
-
-# ---- 소수 두 자리(표시용, 사용자 확정 11-05) ------------------------------------------------------------------
-FRAC_TRUE = [  # (zip 안 파일, 판독 영역 위 여백, 화면 글자) — 화면으로 확인
-    ("pellom_hp047_106.png", 45, "47.58"), ("pellom_hp004_107.png", 45, "46.96"), ("pellom_hp045_108.png", 45, "45.72"),
-    ("unknown_hpxxx_032.png", 45, "59.46"), ("unknown_hpxxx_033.png", 45, "42.27"), ("unknown_hpxxx_034.png", 45, "21.97"),
-    ("unknown_hpxxx_035.png", 45, "26.52"),
-    ("eotgallin_poinche_hp004_000.png", 1, "48.00"), ("eotgallin_poinche_hp004_002.png", 1, "46.78"),
-    ("eotgallin_poinche_hp004_004.png", 1, "44.70"), ("eotgallin_poinche_hp004_008.png", 1, "40.31"),
-    ("eotgallin_poinche_hp004_109.png", 1, "46.86"), ("eotgallin_poinche_hp045_003.png", 1, "45.65"),
-    ("eotgallin_poinche_hp047_001.png", 1, "47.43"),
-]
-LOW_HP = [("unknown_hpxxx_042.png", "14.87"), ("unknown_hpxxx_043.png", "14.23"), ("unknown_hpxxx_044.png", "9.42"),
-          ("unknown_hpxxx_045.png", "7.70")]  # 화면 글자
-
-
-def _zip_frame(tmp_path, name, top):
-    import zipfile
-    with zipfile.ZipFile(f"tests/data/{ZIP}") as z:
-        z.extract(name, tmp_path)
-    frame = image_io.imread(str(tmp_path / name), cv2.IMREAD_COLOR)[top:top + 37]
-    return frame[:, int(frame.shape[1] * 0.58):]
-
-
-@pytest.mark.parametrize("name,top,text", FRAC_TRUE)
-def test_fraction_matches_screen_text(tmp_path, name, top, text):
-    from mabinogi_addon.detect.boss_hp_reader import read_percent, read_percent_frac
-    reg = _zip_frame(tmp_path, name, top)
-    whole, frac = read_percent_frac(reg)
-    assert f"{whole}.{frac}" == text
-    assert whole == read_percent(reg)  # 정수 경로·결과는 그대로
-
-
-@pytest.mark.parametrize("name,text", LOW_HP)
-def test_low_hp_shows_fraction_from_white_text(tmp_path, name, text):
-    """저HP(회색 빈 바 위 흰 숫자)도 소수 — 흰 글자 샘플로(사용자 11-08, QA dee7b93). 예전엔 정수만."""
-    from mabinogi_addon.detect.boss_hp_reader import read_percent, read_percent_frac
-    reg = _zip_frame(tmp_path, name, 45)
-    whole, frac = read_percent_frac(reg)
-    assert f"{whole}.{frac}" == text and whole == read_percent(reg)
-
-
-ALL_FRAMES_SHARDS = 4  # 수집 프레임 전부를 4묶음으로 — 한 건 60초 제한에 닿던 것(단독 58.8초, QA dc81399). 범위는 그대로(묶음 합 = 전부)
-
-
-def _collected_frame_names():
-    import zipfile
-    with zipfile.ZipFile(f"tests/data/{ZIP}") as z:
-        return sorted(n for n in z.namelist() if n.endswith(".png"))
-
-
-def test_fraction_shards_cover_all_collected_frames():
-    names = _collected_frame_names()
-    shards = [names[i::ALL_FRAMES_SHARDS] for i in range(ALL_FRAMES_SHARDS)]
-    assert sorted(n for shard in shards for n in shard) == names and len(names) > 300
-
-
-@pytest.mark.parametrize("shard", range(ALL_FRAMES_SHARDS))
-def test_fraction_never_changes_integer_on_all_collected_frames(shard):
-    import zipfile
-
-    import numpy as np
-    from mabinogi_addon.detect.boss_hp_reader import read_percent, read_percent_frac
-    names = _collected_frame_names()[shard::ALL_FRAMES_SHARDS]
-    with zipfile.ZipFile(f"tests/data/{ZIP}") as z:
-        for name in names:
-            img = cv2.imdecode(np.frombuffer(z.read(name), np.uint8), cv2.IMREAD_COLOR)  # 압축을 풀어 쓰지 않고 메모리에서
-            reg = (img[45:82] if img.shape[0] == 88 else img)
-            reg = reg[:, int(reg.shape[1] * 0.58):]
-            whole, frac = read_percent_frac(reg)
-            assert whole == read_percent(reg), name
-            assert frac is None or (whole is not None and len(frac) == 2 and frac.isdigit()), name
-
-
+# ---- 소수 두 자리(표시용, 사용자 확정 11-05) — 조각별 값은 test_boss_read ------------------------------------------------------------------
 def test_overlay_draws_fraction_for_registered_and_unregistered(tab, tmp_path, monkeypatch):
     import zipfile
     state = {}
     tab._region = {"x": 0, "y": 45, "w": 521, "h": 37}
     monkeypatch.setattr(tab, "_grab_region", lambda: dict(tab._region))
-    monkeypatch.setattr(tab, "_grab_rect", lambda x, y, w, h: state["img"][y:y + h, x:x + w].copy())
+    monkeypatch.setattr(tab, "_grab_rect", grab_from(lambda: state["img"]))
     with zipfile.ZipFile(f"tests/data/{ZIP}") as z:
         z.extractall(tmp_path, ["pellom_hp047_106.png", "unknown_hpxxx_034.png", "unknown_hpxxx_045.png"])
     for name, expected in (("pellom_hp047_106.png", ("펠롬", 47, "58")), ("unknown_hpxxx_034.png", ("보스", 21, "97")),
@@ -648,69 +514,26 @@ def test_quarter_lines_inside_bar_under_pattern_lines():
     ("gomok_petak_hp019_158.zip", "gomok_petak_hp017_159.png", 38, 37, ("고목의 페타크", 17, "74")),  # 등록 보스
     ("unknown_hpxxx_show001_upper_197.zip", "gomok_petak_hp018_128.png", 38, 37, ("고목의 페타크", 18, "23")),
     ("eotgallin_poinche_hp098_058.zip", "unknown_hpxxx_041.png", 40, 37, ("보스", 19, "55")),  # 미등록(보스바 확인 경로)
-    ("gomok_petak_hp019_158.zip", "gomok_petak_hp017_159.png", 50, 37, ("고목의 페타크", 17, "74")),  # 아래 5px(0.79.0부터 조각이 늘 영역 높이 그대로라 이것도 다시 읽어야 맞다)
-    ("gomok_petak_hp019_158.zip", "gomok_petak_hpxxx_184.png", 40, 41, ("보스", 12, None)),  # 두 자리 오독 12.84 → 19(QA f5ba724)
+    ("gomok_petak_hp019_158.zip", "gomok_petak_hp017_159.png", 50, 37, ("고목의 페타크", 17, "74")),  # 아래 5px
+    ("gomok_petak_hp019_158.zip", "gomok_petak_hpxxx_184.png", 40, 41, ("보스", 12, "84")),  # 예전 오독 12.84 → 19(QA f5ba724)
 ])
-@pytest.mark.parametrize("fix", [False, True])
-def test_overlay_rereads_low_hp_one_when_region_is_shifted(tab, tmp_path, monkeypatch, zip_name, name, y, h, expected, fix):
-    """등록 영역이 바와 세로로 어긋나면(위 7px·아래 5px) 숫자가 잘려 '1'로 읽던 것 — 늘린 캡처의 ±6px에서 흰 글자로 다시(QA 4f106aa)."""
+@pytest.mark.parametrize("overlay", [True, False])
+def test_shifted_region_still_reads_low_hp(tab, tmp_path, monkeypatch, overlay, zip_name, name, y, h, expected):
+    """등록 영역이 바와 세로로 어긋나도(위 7px·아래 5px) 저HP를 그대로 — 예전엔 잘린 숫자를 1·11·19로 읽었다(QA 4f106aa).
+    오버레이를 끈 사용자의 패턴 알림 값도 같은 판독이다."""
     import zipfile
-
-    from mabinogi_addon.detect import boss_hp_reader
-    if not fix:
-        monkeypatch.setattr(boss_hp_reader, "recheck_low_hp", lambda p, v, f=None, region_rows=None: (v, f))
-    state = {}
+    tab.bar_section.enable.setChecked(overlay)
     tab._region = {"x": 0, "y": y, "w": 521, "h": h}
-    monkeypatch.setattr(tab, "_grab_region", lambda: dict(tab._region))
-    monkeypatch.setattr(tab, "_grab_rect", lambda x, yy, w, hh: state["img"][yy:yy + hh, x:x + w].copy())
     with zipfile.ZipFile(f"tests/data/{zip_name}") as z:
         z.extract(name, tmp_path)
-    state["img"] = image_io.imread(str(tmp_path / name), cv2.IMREAD_COLOR)
+    img = image_io.imread(str(tmp_path / name), cv2.IMREAD_COLOR)
+    monkeypatch.setattr(tab, "_grab_region", lambda: dict(tab._region))
+    monkeypatch.setattr(tab, "_grab_rect", grab_from(img))
     tab.bar_section.value.reset()
     for _ in range(3):
         tab._tick()
-    st = tab.bar_section._overlay.state()
-    if fix:
+    if overlay:
+        st = tab.bar_section._overlay.state()
         assert (st[0], st[1], st[4]) == expected
-    else:
-        assert st[1] != expected[1]  # 수정 전 현상(1 또는 19 등 오독)
-
-
-@pytest.mark.parametrize("y,h,truth", [(38, 37, 17), (50, 37, 17)])
-@pytest.mark.parametrize("fix", [False, True])
-def test_overlay_off_pattern_path_rereads_low_hp(tab, tmp_path, monkeypatch, y, h, truth, fix):
-    """0.47.1(사용자 결정 11-11): 보스바 오버레이를 끈 사용자도 패턴 알림 경로에서 저HP 다시 읽기 — 영역 어긋남 오독(17→11 등)을 바로잡는다."""
-    import zipfile
-
-    from mabinogi_addon.detect import boss_hp_reader
-    tab.bar_section.enable.setChecked(False)
-    calls = []
-    real = boss_hp_reader.recheck_low_hp
-    monkeypatch.setattr(boss_hp_reader, "recheck_low_hp",
-                        (lambda p, v, f=None, region_rows=None: calls.append(v) or real(p, v, f, region_rows=region_rows))
-                        if fix else (lambda p, v, f=None, region_rows=None: calls.append(v) or (v, f)))
-    state = {}
-    tab._region = {"x": 0, "y": y, "w": 521, "h": h}
-    monkeypatch.setattr(tab, "_grab_region", lambda: dict(tab._region))
-    monkeypatch.setattr(tab, "_grab_rect", lambda x, yy, w, hh: state["img"][yy:yy + hh, x:x + w].copy())
-    with zipfile.ZipFile("tests/data/gomok_petak_hp019_158.zip") as z:
-        z.extract("gomok_petak_hp017_159.png", tmp_path)
-    state["img"] = image_io.imread(str(tmp_path / "gomok_petak_hp017_159.png"), cv2.IMREAD_COLOR)
-    tab._tick()
-    assert tab._cur_boss == "gomok_petak" and calls  # 20% 이하라 다시 읽음(패턴 알림이 쓰는 판독값)
-    if fix:
-        assert tab._last_raw_hp == truth
-    else:
-        assert tab._last_raw_hp != truth  # 수정 전 현상(잘린 숫자 오독)
-
-
-def test_overlay_off_high_hp_does_not_reread(monkeypatch, tab):
-    """다시 읽기는 HP 20% 이하일 때만(CPU) — 99%는 다시 읽지 않는다."""
-    from mabinogi_addon.detect import boss_hp_reader
-    tab.bar_section.enable.setChecked(False)
-    monkeypatch.setattr(boss_hp_reader, "recheck_low_hp", lambda *a, **k: pytest.fail("높은 HP에서 다시 읽음"))
-    img = _img(PELLOM[0][0])
-    tab.show_screen(*PELLOM[0][:2])
-    monkeypatch.setattr(tab, "_grab_rect", lambda x, y, w, h: img[y:y + h, x:x + w].copy())
-    tab._tick()
-    assert tab._last_raw_hp == 99
+    if expected[0] != "보스":
+        assert tab._cur_boss == "gomok_petak" and tab._last_raw_hp == expected[1]

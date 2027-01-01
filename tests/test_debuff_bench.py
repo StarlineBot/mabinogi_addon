@@ -22,8 +22,8 @@ import cv2
 import pytest
 
 from mabinogi_addon import image_io
-from mabinogi_addon.detect.boss_hp_reader import read_percent, read_percent_cached
-from mabinogi_addon.tracker.debuff_engine import DebuffEngine
+from mabinogi_addon.detect import boss_read
+from mabinogi_addon.tracker.debuff_engine import DebuffEngine, PresenceSignal
 from test_support.debuff_baseline import LegacyScaledEngine
 
 _SHOTS = Path(__file__).parent / "data"
@@ -75,33 +75,25 @@ def _region(name: str):
     return im[y : y + int(79 * sy), x : x + int(524 * sx)]
 
 
-def _bar_box(region):
-    """앵커 영역에서 '보스 바'에 해당하는 아래쪽 절반을 잘라 3차용 바 영역으로 쓴다.
-
-    실앱에선 사용자가 정렬된 바 영역을 따로 지정하지만, 벤치에선 앵커(위=아이콘/아래=바)
-    구조를 이용해 하단 ~절반을 바 박스로 근사한다(read_percent가 이 박스에서 % 판독).
-    """
-    if region is None:
-        return None
-    h = region.shape[0]
-    return region[int(h * 0.52):, :]
-
-
 def _settle_false_positives(sample, boss, templates, order, *, gate_mode, engine_class=DebuffEngine) -> list[str]:
     """'보스 → 바닥' 시나리오를 재현해 바닥에서 '걸림'으로 뜬 디버프(=오탐) 목록.
 
     실제 상황: 보스전(디버프가 걸려 있을 수 있음) → 보스 이탈/사망(바닥). 세 방식에 **같은
     입력**(보스 프레임 먼저, 그 다음 바닥)을 줘서 공정하게 비교한다. 3차(percent)에는
-    정렬된 바 영역(_bar_box)을 함께 넘긴다.
+    같은 영역에서 보스바를 읽은 결과를 존재 신호로 준다.
     """
     eng = engine_class(templates, order, gate_mode=gate_mode)
     now = 0.0
+    seen = {"v": False}
+    eng.presence_fn = lambda: PresenceSignal(seen["v"], seen["v"], now)
     if boss is not None:
-        eng.tick(boss, now=now, bar_region=_bar_box(boss))  # 보스전(바 인식 + 디버프 재현)
+        seen["v"] = _recognized_percent(boss)
+        eng.tick(boss, now=now)  # 보스전(바 인식 + 디버프 재현)
         now += 0.2
     res = None
+    seen["v"] = _recognized_percent(sample)
     for _ in range(30):  # 디바운스(0.3s)·유예(1.0s)를 넘겨 정착
-        res = eng.tick(sample, now=now, bar_region=_bar_box(sample))
+        res = eng.tick(sample, now=now)
         now += 0.2
     shown = {e.buff_id for e in res.entries}
     return [b for b in order if b not in shown]  # 바닥인데 안 보임 = 걸림 = 오탐
@@ -150,7 +142,7 @@ def test_detection_false_positive_benchmark(capsys):
     modes = [
         ("1차 기존(항상 탐지)", "off"),
         ("2차 보스 바 인식(띠)", "band"),
-        ("3차 read_percent(바)", "percent"),
+        ("3차 보스바 읽기", "percent"),
     ]
     totals: dict[str, int] = {}
     lines = ["", "=== 디버프 '보스 없음' 오탐 비교 (1차/2차/3차) ==="]
@@ -171,7 +163,7 @@ def test_detection_false_positive_benchmark(capsys):
 
     off = totals["1차 기존(항상 탐지)"]
     # 게이팅(2·3차)이 기존(1차)보다 오탐을 늘리지 않는다(핵심 불변식).
-    for label in ("2차 보스 바 인식(띠)", "3차 read_percent(바)"):
+    for label in ("2차 보스 바 인식(띠)", "3차 보스바 읽기"):
         assert totals[label] <= off, f"{label} 오탐({totals[label]})이 1차({off})보다 많음"
     # 과거 결함이 재현되는 샘플인지 유지하며, 수정한 제품의 오탐은 늘지 않아야 한다.
     legacy = sum(len(_settle_false_positives(reg, boss, tpl, order, gate_mode="off",
@@ -187,8 +179,8 @@ def _recognized_band(region) -> bool:
 
 
 def _recognized_percent(region) -> bool:
-    """3차(percent): 정렬된 바 영역에서 read_percent가 숫자를 읽으면 보스로 인정."""
-    return read_percent(_bar_box(region)) is not None
+    """3차(percent): 앱과 같은 방법으로 보스바가 읽히면 보스로 인정."""
+    return bool(boss_read.find(region))
 
 
 def test_boss_recognition_recall(capsys):
@@ -203,7 +195,7 @@ def test_boss_recognition_recall(capsys):
     if not samples:
         pytest.skip("보스 스샷 없음")
     recognizers = [("2차 보스 바 인식(띠)", _recognized_band),
-                   ("3차 read_percent(바)", _recognized_percent)]
+                   ("3차 보스바 읽기", _recognized_percent)]
     lines = ["", "=== 보스 인식 재현율(게이팅) ==="]
     miss_band: list[str] = []
     for label, fn in recognizers:
@@ -215,47 +207,6 @@ def test_boss_recognition_recall(capsys):
             miss_band = miss
     with capsys.disabled():
         _print_report(lines)
-    miss = miss_band  # 2차 재현율을 회귀 가드로 고정(3차는 수치만 비교, 바 영역 근사라 참고)
+    miss = miss_band  # 2차 재현율을 회귀 가드로 고정(3차는 수치만 비교)
     # 보스전에서의 과소인식은 위험하므로 재현율 100%를 요구한다.
     assert not miss, f"보스 과소인식(게이팅이 바닥으로 오판): {miss}"
-
-
-def _box_variants(region):
-    """바 박스 변형(기본/오른쪽 -px/위아래 확장)으로 정렬 민감도까지 커버."""
-    if region is None:
-        return []
-    h, w = region.shape[:2]
-    y0 = int(h * 0.52)
-    return [
-        region[y0:, :],            # 기본
-        region[y0:, : w - 6],      # 오른쪽 끝 -6px
-        region[int(h * 0.45):, :],  # 위아래 확장
-    ]
-
-
-def test_cached_matches_original_presence():
-    """read_percent_cached의 '있음/없음(None 여부)'이 원본 read_percent와 항상 같은지.
-
-    3차 게이팅은 present/absent만 쓰므로, 캐시 경로가 이 판정을 바꾸지 않음을 라벨 스샷 ×
-    박스 변형 × 여러 힌트로 고정한다(캐시는 항상 전체 탐색으로 폴백 → 결과 동일 보장).
-    read_percent가 느려(수십 ms) 전체 스샷 대신 라벨 셋(보스+바닥)만 본다.
-    """
-    names = list(dict.fromkeys(_BOSS_SHOTS + _NO_BOSS_SHOTS))  # 중복 제거
-    regions = [_region(nm) for nm in names]
-    regions = [r for r in regions if r is not None]
-    if not regions:
-        pytest.skip("라벨 스샷 없음")
-    hints = (None, 0, 99)  # 없음 / 맞는값 / 범위밖(무시) — 모두 원본과 같아야
-    checked = 0
-    for reg in regions:
-        for box in _box_variants(reg):
-            if box.size == 0:
-                continue
-            orig = read_percent(box) is not None
-            for hint in hints:
-                cached = read_percent_cached(box, hint=hint)[0] is not None
-                assert cached == orig, (
-                    f"box{box.shape} hint={hint}: cached={cached} orig={orig}"
-                )
-                checked += 1
-    assert checked > 0

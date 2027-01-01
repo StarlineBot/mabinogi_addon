@@ -18,10 +18,10 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 
 def _region(name):
-    from mabinogi_addon.detect.boss_bar import locate_boss_bar, make_validator
+    from mabinogi_addon.detect import boss_read
     from mabinogi_addon.ui.autofind_v2_controller import debuff_from_boss
     f = image_io.imread(f"tests/data/{name}", cv2.IMREAD_COLOR)
-    x, y, w, h = debuff_from_boss(locate_boss_bar(f, make_validator()))
+    x, y, w, h = debuff_from_boss(boss_read.locate(f)[0].box)
     return f[y:y + h, x:x + w].copy()
 
 
