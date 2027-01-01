@@ -19,7 +19,7 @@ from .. import perf_meter
 _log = logging.getLogger(__name__)
 # '기능별 처리 시간'(perf_meter) 이름: 공유 캡처(찍기)와 미러 자르기는 '단축바 캡처', 쿨타임 칸 판정은 '쿨타임 판정'
 CAPTURE_NAME = "단축바 캡처"
-PERF_NAMES = {"mirror": CAPTURE_NAME, "cooldown": "쿨타임 판정"}
+PERF_NAMES = {"mirror": CAPTURE_NAME, "cooldown": "쿨타임 판정", "align": "단축바 자리 맞춤"}
 
 
 def perf_name(request: str) -> str:

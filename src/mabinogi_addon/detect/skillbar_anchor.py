@@ -107,48 +107,70 @@ def _nudge(frame, box):
 _CELLS = [(bx + gx + cell * 44, ry) for bx in (0, 620) for ry in (0, 49) for gx in (0, 188, 376) for cell in range(4)]
 
 
+def _darkest_gaps(gray, x0: int, y0: int) -> tuple[int, int, float] | None:
+    """회색 조각 안에서 (x0, y0) ±NUDGE 가운데 48칸 바깥 1px 틈의 밝기 합이 가장 낮은 단축바 왼쪽 위(기본 배율)와,
+    그 밝기가 둘레 자리들 가운데값의 몇 배인지(작을수록 틈이 뚜렷함). 들어갈 자리가 없으면 None."""
+    rows, cols = gray.shape[0] - 89, gray.shape[1] - 1168
+    ys = [y for y in range(y0 - NUDGE, y0 + NUDGE + 1) if 0 <= y <= rows]
+    xs = [x for x in range(x0 - NUDGE, x0 + NUDGE + 1) if 0 <= x <= cols]
+    if not ys or not xs:
+        return None
+    # 화면 끝에 붙은 단축바(x 0 등)는 바깥 틈 줄이 화면 밖 — 가장자리를 1줄 복제해 둔다(상자는 화면 안만)
+    gray = np.pad(gray.astype(np.float64), 1, mode="edge")
+    # 가로 40px 평균(hline[y, x] = gray[y, x:x+40]), 세로 40px 평균(vline[y, x] = gray[y:y+40, x])
+    cx = np.pad(np.cumsum(gray, axis=1), ((0, 0), (1, 0)))
+    hline = (cx[:, 40:] - cx[:, :-40]) / 40
+    cy = np.pad(np.cumsum(gray, axis=0), ((1, 0), (0, 0)))
+    vline = (cy[40:, :] - cy[:-40, :]) / 40
+    nh, nw, total = len(ys), len(xs), 0.0
+    for gx, gy in _CELLS:
+        py, px = ys[0] + 1 + gy, xs[0] + 1 + gx
+        total = total + (hline[py - 1:py - 1 + nh, px:px + nw] + hline[py + 40:py + 40 + nh, px:px + nw]
+                         + vline[py:py + nh, px - 1:px - 1 + nw]
+                         + np.minimum(vline[py:py + nh, px + 40:px + 40 + nw], vline[py:py + nh, px + 39:px + 39 + nw]))
+    row, col = np.unravel_index(int(np.argmin(np.round(total, 6))), total.shape)
+    return xs[col], ys[row], float(total[row, col] / max(1.0, np.median(total)))
+
+
+SETTLE_FRAMES = 5       # 다시 맞추기: 겹쳐 볼 장 수(전투 이펙트는 장마다 달라 가운데값에서 사라진다)
+SETTLE_PAD = NUDGE + 2  # 다시 맞추기에 필요한 둘레
+SETTLE_SEEN = 0.80      # 겹친 그림의 칸 테두리 점수가 이만큼이어야 단축바가 있는 것으로 본다(보임 최저 0.84, 없는 줄 최고 0.79)
+SETTLE_DARK = 0.88      # 칸 사이 틈이 둘레보다 이만큼은 어두워야 한다(보임 최고 0.83 — 선이 빽빽한 화면을 단축바로 보지 않게)
+
+
+def settle(frames, x0: int, y0: int) -> tuple[int, int] | None:
+    """같은 둘레를 몇 장 찍은 것 → 단축바 왼쪽 위(조각 기준). 단축바가 안 보이면 None.
+    한 장으로 찾을 때는 이펙트에 덮인 묶음 하나 때문에 맞는 자리를 버리고 1~2px 어긋난 자리를 쓰는 일이 있었다
+    (사용자 01-01 '아래와 오른쪽이 한 픽셀씩 밀려서 빈 공간'). 여러 장의 가운데값으로는 묶음마다의 조건 없이 고른다."""
+    gray = np.sort(np.stack([cv2.cvtColor(f, cv2.COLOR_BGR2GRAY) for f in frames]), axis=0)[len(frames) // 2]
+    found = _darkest_gaps(gray, x0, y0)
+    if found is None or found[2] > SETTLE_DARK:
+        return None
+    at = found[:2]
+    if float(np.mean(_grid_score(cv2.cvtColor(gray, cv2.COLOR_GRAY2BGR), (*at, 1168, 89)))) < SETTLE_SEEN:
+        return None
+    return at
+
+
 def _refine(frame, box, scores):
     """받아들인 자리를 ±NUDGE 안에서 '칸 바깥 1px 틈이 가장 어두운 자리'로 맞춘다(사용자 11-29 '단축바가 왼쪽으로 밀림').
     화살표 기준 자리가 몇 px 어긋나도 격자 점수(팽창한 가장자리)는 엄격 기준을 넘어 그대로 쓰였다 — 이 사용자 4K 화면에서
     (5,15) 평균 0.86, 진짜 (2,12) 0.89. 칸 테두리 바로 바깥은 어두운 1px 틈(위·아래·왼쪽, 오른쪽은 4K에서 칸 폭 39라 +39·+40 중 어두운 쪽)이라
-    그 밝기 합이 가장 낮은 곳이 실제 칸 자리다(tests/data 단축바 133장 모두 일치). 기본 배율(1168×89)만, 옮긴 자리도 격자 기준을 넘어야 옮긴다."""
+    그 밝기 합이 가장 낮은 곳이 실제 칸 자리다(tests/data 단축바 133장 모두 일치). 기본 배율(1168×89)만.
+    들어온 자리는 이미 격자 기준을 넘었으므로 옮긴 자리를 그 기준으로 되돌리지 않는다 — 화면이 어둡거나 이펙트에 덮이면 맞는 자리가
+    기준에 못 미쳐 어긋난 자리를 쓰던 것(사용자 01-01 '한 픽셀씩 밀려서 빈 공간')."""
     x0, y0, w, h = (int(v) for v in box)
     if (w, h) != (1168, 89):
         return tuple(box), scores
     pad = NUDGE + 1
     ax, ay = max(0, x0 - pad), max(0, y0 - pad)
     bx, by = min(frame.shape[1], x0 + w + pad), min(frame.shape[0], y0 + h + pad)
-    gray = cv2.cvtColor(frame[ay:by, ax:bx], cv2.COLOR_BGR2GRAY).astype(np.float32)
-    # 화면 끝에 붙은 단축바(x 0 등)는 바깥 틈 줄이 화면 밖 — 가장자리를 1줄 복제해 둔다(상자는 화면 안만)
-    gray = np.pad(gray, 1, mode="edge")
-    ax, ay = ax - 1, ay - 1
-    rh, rw = gray.shape
-    # 가로 40px 평균(hline[y, x] = gray[y, x:x+40]), 세로 40px 평균(vline[y, x] = gray[y:y+40, x])
-    cx = np.pad(np.cumsum(gray, axis=1), ((0, 0), (1, 0)))
-    hline = (cx[:, 40:] - cx[:, :-40]) / 40
-    cy = np.pad(np.cumsum(gray, axis=0), ((1, 0), (0, 0)))
-    vline = (cy[40:, :] - cy[:-40, :]) / 40
-    best, at = None, (x0, y0)
-    for dy in range(-NUDGE, NUDGE + 1):
-        for dx in range(-NUDGE, NUDGE + 1):
-            x, y = x0 + dx - ax, y0 + dy - ay
-            if (x0 + dx < 0 or y0 + dy < 0 or x0 + dx + w > frame.shape[1] or y0 + dy + h > frame.shape[0]
-                    or x < 1 or y < 1 or x + w + 1 > rw or y + h + 1 > rh):
-                continue
-            total = 0.0
-            for gx, gy in _CELLS:
-                px, py = x + gx, y + gy
-                total += (hline[py - 1, px] + hline[py + 40, px] + vline[py, px - 1]
-                          + min(vline[py, px + 40], vline[py, px + 39]))
-            if best is None or total < best - 1e-6:
-                best, at = total, (x + ax, y + ay)
+    found = _darkest_gaps(cv2.cvtColor(frame[ay:by, ax:bx], cv2.COLOR_BGR2GRAY), x0 - ax, y0 - ay)
+    at = (x0, y0) if found is None else (found[0] + ax, found[1] + ay)
     if at == (x0, y0):
         return tuple(box), scores
     moved = (at[0], at[1], w, h)
-    moved_scores = _grid_score(frame, moved)
-    if _grid_ok(moved_scores, strict=True) or _grid_ok(moved_scores, frame=frame, box=moved):
-        return moved, moved_scores
-    return tuple(box), scores
+    return moved, _grid_score(frame, moved)
 
 
 def _verify(frame, matches):

@@ -19,6 +19,10 @@ from .. import autofind_regions, autofind_v2 as v2, config, perf_meter
 _log = logging.getLogger(__name__)
 TICK_MS = 500
 UI_CHECK_KEYS = ("skillbar", "stat_bars")
+SETTLE_INTERVAL = 0.3    # 단축바 자리 다시 맞추기: 찍는 간격(초) — 공유 캡처에서
+SETTLE_EVERY = 30.0      # 맞춘 뒤 다시 재는 간격(초)
+SKILLBAR_SIZE = (1168, 89)
+MINIMIZED = -30000       # 작업 표시줄로 내린 창의 좌표(-32000)
 # perf_meter 기능 이름(app.log 1분 줄) — 무거운 처음 찾기와 가벼운 확인을 구분해 본다
 PERF_NAMES = {"initial": "자동 찾기·처음", "research": "자동 찾기·다시 찾기", "appear": "자동 찾기·나타나면",
               "ui": "자동 찾기·UI 확인"}
@@ -178,6 +182,12 @@ class AutofindV2Controller(QObject):
         self._resized_at = float("-inf")
         self._dropped: set[str] = set()  # 크기가 달라 버린 지난 자리(기록에서도 지운다)
         self._hidden_checks = 0
+        self._settling = None      # 단축바 자리 맞추는 중(기준 상자, 세대, 찍은 장들)
+        self._settled = None       # 맞춤을 마친 단축바 상자
+        self._settle_at = 0.0      # 다음에 다시 잴 시각
+        self._settle_other = None  # 지난번에 나온 다른 자리 — 두 번 이어지면 옮긴다
+        self._settle_link = None   # 신호를 이은 공유 캡처
+        self._refitted = None      # 다시 맞추기로 옮긴 상자(로그용)
         self.timer = QTimer(self)
         self.timer.setInterval(TICK_MS)
         self.timer.timeout.connect(self._safe_tick)
@@ -250,6 +260,7 @@ class AutofindV2Controller(QObject):
         autofind_regions.set_state_source(None)
         autofind_regions.set_detail_source(None)
         autofind_regions.set_size_listener(None)
+        self._stop_settling()
         if self._executor is not None and not getattr(self._executor, "inline", False):
             self._executor.submit(self._capture.close)  # 작업 스레드의 mss는 그 스레드에서 닫는다
             self._executor.shutdown(wait=False)
@@ -292,6 +303,11 @@ class AutofindV2Controller(QObject):
             return
         now = self._clock()
         target = self._target_fn(self.target)
+        if target is not None and target[2] <= MINIMIZED and target[3] <= MINIMIZED:
+            # 작업 표시줄로 내린 창은 자리가 -32000, 크기가 제목줄만큼으로 나온다 — 크기가 바뀐 것이 아니므로 그대로 두고 쉰다
+            self.engine.tick(now, False)
+            self._rest_settling()
+            return
         if self._target_changed(target):
             if self.target is not None:
                 _log.info("[자동 찾기 v2] 게임 창이 바뀌어 처음 찾기를 다시 해요(%s → %s)",
@@ -303,6 +319,7 @@ class AutofindV2Controller(QObject):
             self.changed.emit()
         running = bool(target and self._watcher.is_game_active() and not self._paused_fn())
         self.engine.tick(now, running)
+        self._settle_skillbar(now, running)
         if not running:
             return
         if self.future is not None:
@@ -428,8 +445,10 @@ class AutofindV2Controller(QObject):
         for key, entry in (last or {}).items():
             if key not in v2.KEYS or not isinstance(entry, dict) or entry.get("size") != list(target[4:]):
                 continue
-            box = entry.get("box")
-            if isinstance(box, dict) and all(type(box.get(k)) is int for k in ("x", "y", "w", "h")):
+            box, exact = entry.get("box"), entry.get("px")
+            if isinstance(exact, list) and len(exact) == 4 and all(type(v) is int for v in exact):
+                out[key] = tuple(exact)  # 찾은 물리 좌표 그대로
+            elif isinstance(box, dict) and all(type(box.get(k)) is int for k in ("x", "y", "w", "h")):
                 out[key] = tuple(to_physical(box))
         return out
 
@@ -467,6 +486,82 @@ class AutofindV2Controller(QObject):
             return {"visible": False}
         self._submit({"kind": "ui"}, work)
         return True
+
+    # ---- 단축바 자리 다시 맞추기(사용자 01-01 '한 픽셀씩 밀려서 빈 공간') ---------------------------------
+    def _settle_skillbar(self, now: float, running: bool) -> None:
+        """단축바 오버레이가 떠 있는 동안, 찾은 자리 둘레만 몇 장 찍어 맞춘다. 새로 찾은 자리는 바로, 그 뒤로는 가끔.
+        코드: 공유 캡처에 'align' 요청을 더함 → 런타임: 작업 스레드가 0.3초마다 둘레를 찍어 모으고 다 모이면 계산 → 화면 스레드는 결과만 받는다."""
+        if not running:
+            self._rest_settling()
+            return
+        from .skillbar_capture import shared
+        item, capture = self.engine.items.get("skillbar"), shared()
+        box = None if item is None or item.box is None else tuple(item.box)
+        ready = (box is not None and box[2:] == SKILLBAR_SIZE and item.status == v2.FOUND
+                 and item.candidate is None and autofind_regions.source("skillbar") == "auto" and capture.active("mirror"))
+        if not ready or (box == self._settled and now < self._settle_at):
+            self._stop_settling()
+            return
+        key = (box, self.engine.generation)
+        if self._settling is None or self._settling[:2] != key:
+            self._settling = (*key, [])
+        frames = self._settling[2]
+        _, _, wx, wy, ww, wh = self.target
+        from ..detect import skillbar_anchor as sa
+        pad = sa.SETTLE_PAD
+        x0, y0 = max(wx, box[0] - pad), max(wy, box[1] - pad)
+        x1, y1 = min(wx + ww, box[0] + box[2] + pad), min(wy + wh, box[1] + box[3] + pad)
+
+        def collect(frame):  # 작업 스레드
+            if len(frames) >= sa.SETTLE_FRAMES:
+                return None  # 결과를 화면 스레드가 받기 전
+            frames.append(frame.copy())
+            if len(frames) < sa.SETTLE_FRAMES:
+                return None
+            at = sa.settle(frames, box[0] - x0, box[1] - y0)
+            return (key, None if at is None else (at[0] + x0, at[1] + y0, box[2], box[3]))
+        if self._settle_link is not capture:
+            capture.delivered.connect(self._on_settled)
+            self._settle_link = capture
+        capture.set_request("align", (x0, y0, x1 - x0, y1 - y0), SETTLE_INTERVAL, collect)
+
+    def _rest_settling(self) -> None:
+        """게임이 뒤로 갔거나 일시정지 — 돌아오면 새로 찾은 자리처럼 바로 한 번 다시 잰다."""
+        self._stop_settling()
+        self._settled = self._settle_other = None
+
+    def _stop_settling(self) -> None:
+        if self._settling is not None:
+            from .skillbar_capture import shared
+            shared().clear("align")
+            self._settling = None
+
+    def _on_settled(self, name, payload) -> None:
+        if name != "align" or self.closed or self._settling is None or payload[0] != self._settling[:2]:
+            return
+        (box, generation), found = payload
+        self._stop_settling()
+        item = self.engine.items["skillbar"]
+        if generation != self.engine.generation or item.user or item.box is None or tuple(item.box) != box:
+            return  # 그사이 자리가 바뀜
+        first = box != self._settled
+        self._settle_at = self._clock() + SETTLE_EVERY
+        if found is None:  # 단축바가 안 보임(대화·로딩 등) — 옮기지 않는다. 새로 찾은 자리면 곧 다시
+            self._settle_other = None
+            if first:
+                self._settled = None
+            return
+        if found == box:
+            self._settled, self._settle_other = box, None
+            return
+        if not first and found != self._settle_other:
+            self._settle_other = found
+            return
+        item.box = self._settled = self._refitted = found
+        self._settle_other = None
+        self._save_last()
+        self._publish()
+        self.changed.emit()
 
     # ---- 다시 찾기·나타나면 찾기 --------------------------------------------------------------
     def _start_research(self, group: str, keys: list) -> None:
@@ -618,7 +713,11 @@ class AutofindV2Controller(QObject):
             logical = None if box is None else dict(zip(("x", "y", "w", "h"), to_logical(*box)))
             if key == "skillbar" and logical is not None:  # 기본 배치는 {x, y}, 작은 인터페이스는 폭·높이까지
                 from ..detect.skillbar_anchor import anchor_of
-                logical = anchor_of((logical["x"], logical["y"], logical["w"], logical["h"]), box[3] / 89)
+                logical = anchor_of((logical["x"], logical["y"], logical["w"], logical["h"]), logical["h"] / 89)
+                # Windows 배율이 100%가 아니면 논리 좌표로 바꾸며 1px씩 어긋난다 — 찍을 자리는 찾은 물리 좌표 그대로
+                logical["px"] = [int(v) for v in box]
+                if tuple(box) == self._refitted:
+                    logical["refit"] = True
             autofind_regions.set_region(key, logical)
             if key == "boss":
                 if box is not None and tuple(box) != self._bar_box:  # 새로 찾은 상자일 때만 — 보스 탭이 고친 배율을 덮지 않게
@@ -642,7 +741,7 @@ class AutofindV2Controller(QObject):
         for key, it in self.engine.items.items():
             if it.status == v2.FOUND and it.box is not None and not it.user:
                 last[key] = {"box": dict(zip(("x", "y", "w", "h"), to_logical(*it.box))),
-                             "size": list(self.target[4:]), "at": datetime.now(timezone.utc).isoformat()}
+                             "px": [int(v) for v in it.box], "size": list(self.target[4:]), "at": datetime.now(timezone.utc).isoformat()}
                 self._dropped.discard(key)
         sec["last"] = last
         raw["autofindV2"] = sec

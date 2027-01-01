@@ -55,15 +55,15 @@ def _compatible(box) -> bool:
     """자동 찾기 결과를 미러 격자로 쓸 수 있나: 기본 배치 1168×89, 또는 작은 인터페이스(둘째 단축바가 떨어진 상자)·
     키운 인터페이스(기본 배치 그대로 커진 상자, 12-28)."""
     from ..detect.skillbar_anchor import split_layout
-    return (abs(box[2] - SRC_W) <= 1 and abs(box[3] - SRC_H) <= 1) or split_layout(box) or _drawn(box) > 1.03
+    return (abs(box[2] - SRC_W) <= 1 and abs(box[3] - SRC_H) <= 1) or split_layout(box) or _drawn(box) >= 0.97
 
 
 def _drawn(box) -> float:
-    """자동 찾기 상자(논리 좌표)가 화면에 그려진 배율. 기본 배치가 아니면(손으로 고른 첫 칸 등) 1."""
+    """자동 찾기 상자(논리 좌표)가 화면에 그려진 배율. 기본 배치가 아니면(손으로 고른 첫 칸 등) 0."""
     from ..detect.skillbar_anchor import STD_GAP, layout
     from .dpi import screen_scale
     scale, gap = layout(box)
-    return scale * screen_scale() if gap == STD_GAP else 1.0
+    return scale * screen_scale() if gap == STD_GAP else 0.0
 
 
 class SkillbarTab(QWidget):
@@ -275,8 +275,10 @@ class SkillbarTab(QWidget):
         from .dpi import to_physical
 
         from ..detect.skillbar_anchor import compose, source_box_of
-        rect = to_physical(dict(zip(("x", "y", "w", "h"), source_box_of(self._anchor))))
-        self._log_read_rect(rect)
+        anchor = self._anchor
+        exact = anchor.get("px")  # 자동으로 찾은 자리는 물리 좌표 그대로(논리 좌표로 바꾸며 1px씩 어긋나지 않게)
+        rect = tuple(exact) if exact else to_physical(dict(zip(("x", "y", "w", "h"), source_box_of(anchor))))
+        self._log_read_rect(rect, " · 다시 맞춤" if anchor.get("refit") else "")
         # 쿨타임 명세 9.1: 캡처·크기 조정·자르기는 공유 캡처의 작업 스레드에서(화면 스레드는 칸 그림만 바꾼다).
         keys = [key for key, ov in self._overlays.items() if ov.isVisible()]
         if self.groups.isVisible():  # 묶음 목록이 보이면 꺼 둔 묶음의 아이콘도(목록 칸 그림)
@@ -293,7 +295,7 @@ class SkillbarTab(QWidget):
             return {key: slice_group_np(frame, defs[key], every) for key in keys}
         self._capture().set_request("mirror", rect, MIRROR_INTERVAL, crop, grab=self._grab_rect)
 
-    def _log_read_rect(self, rect) -> None:
+    def _log_read_rect(self, rect, why: str = "") -> None:
         """읽는 자리(물리)가 바뀔 때만 app.log 한 줄 — 출처(auto 자동 찾기 · v1 저장 영역 · user 직접 지정)와 함께.
         0.75.1 후보 제보(단축바 오버레이가 위로 밀림, 껐다 켜면 정상)처럼 실행 중 자리가 바뀌었는지 로그로 가리려고."""
         rect = tuple(rect.values()) if isinstance(rect, dict) else tuple(rect)
@@ -302,7 +304,7 @@ class SkillbarTab(QWidget):
             return
         self._last_read_rect = rect
         import logging
-        logging.getLogger(__name__).info("단축바 미러: 읽는 자리 %s → %s (출처 %s)", before, rect, self._afr.source("skillbar"))
+        logging.getLogger(__name__).info("단축바 미러: 읽는 자리 %s → %s (출처 %s%s)", before, rect, self._afr.source("skillbar"), why)
 
     def _capture(self):
         from .skillbar_capture import shared
@@ -352,7 +354,8 @@ class SkillbarTab(QWidget):
 
     def _on_anchor_selected(self, x: int, y: int, w: int, h: int) -> None:
         from ..detect.skillbar_anchor import anchor_of
-        anchor = anchor_of((x, y, w, h), _drawn((x, y, w, h)))  # 직접 지정(첫 칸 40×40)·기본 배치는 {x, y}, 작은 인터페이스 자동 찾기는 폭·높이까지
+        from .dpi import screen_scale
+        anchor = anchor_of((x, y, w, h), _drawn((x, y, w, h)) / (screen_scale() or 1.0))  # 직접 지정(첫 칸 40×40)·기본 배치는 {x, y}, 작은 인터페이스 자동 찾기는 폭·높이까지
         config.save_skillbar({"anchor": anchor})
         self._afr.user_set("skillbar")  # 직접 지정 고정(다음 실행에도) + 그 기능 사용 켬
         self._anchor = anchor

@@ -135,7 +135,7 @@ def test_initial_find_publishes_runtime_regions_and_keeps_saved_config(app, isol
     _run(c, clock, 1.5)
     assert c.engine.phase == "stable"
     assert autofind_regions.region_for("buff", {"x": 1, "y": 2, "w": 3, "h": 4}) == {"x": 1700, "y": 200, "w": 30, "h": 300}
-    assert autofind_regions.region_for("skillbar", None) == {"x": 10, "y": 900}
+    assert autofind_regions.region_for("skillbar", None) == {"x": 10, "y": 900, "px": [10, 900, 400, 60]}
     assert autofind_regions.region_for("tuarim", None) is None  # 못 찾음 + 저장 영역 없음 → 쉰다
     assert autofind_regions.region_for("tuarim", {"x": 9, "y": 9, "w": 9, "h": 9}) == {"x": 9, "y": 9, "w": 9, "h": 9}  # v1 대비책
     assert autofind_regions.source("tuarim") == "v1" and autofind_regions.source("buff") == "auto"
