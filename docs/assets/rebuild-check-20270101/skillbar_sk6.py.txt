@@ -1,0 +1,32 @@
+S='/tmp/claude-0/s/280668271024/scratchpad/re/'
+# 이펙트가 덮인 순간의 단축바 자리(1단계: 위 띠·원본 배율만). 화면마다 이펙트 12가지. 한 장으로 정함(지금) ↔ 먼저 나온 5장 다수결 / 계속 확인(틈 밝기 합을 여러 장 더함)
+import cv2,numpy as np,sys,time,json,random,collections
+sys.path.insert(0,'tests'); from test_skillbar_testers import CASES
+cv2.setNumThreads(1)
+from mabinogi_addon.detect import skillbar_anchor as sa
+from mabinogi_addon.detect.autofind_anchors import assets,native_band_candidates
+TP=assets('skillbar'); U=sa._uhd_variant(TP); k,n=int(sys.argv[1]),int(sys.argv[2]); C=[(a,b) for a,b,_ in CASES if b and b[2]==1168]; random.Random(7).shuffle(C); T=time.time(); O=[]
+bgs=[cv2.imdecode(np.fromfile('tests/data/'+f,np.uint8),1) for f in ('mabinogi_2027_01_01_185735.png','mabinogi_2027_01_01_185710.png')]
+pts=[]
+for g in bgs:
+    v=g[::16,::16].max(2); ys,xs=np.where(v>225); pts.append((ys*16,xs*16))
+def find(f):
+    t={}; m=native_band_candidates(f,TP,t,sa.BAND_HEIGHT)
+    if U: m=sa._merge(m,native_band_candidates(f,U,{},sa.BAND_HEIGHT))
+    v=sa._verify(f,m); return v[0][1] if len(v)==1 else None
+ok=sa._grid_ok
+def fit(frame,box,free):
+    sa._grid_ok=(lambda *a,**q:True) if free else ok
+    try: return tuple(int(v) for v in sa._refine(frame,box,[1.0]*48)[0][:2])
+    finally: sa._grid_ok=ok
+for name,b in C[k::n]:
+    if time.time()-T>60: break
+    im=cv2.imdecode(np.fromfile('tests/data/'+name,np.uint8),1)[:200]; rng=np.random.default_rng(31)
+    for a in (.35,.5):
+        for off in ((-1,0),(1,1),(2,2)):
+            fr=[]
+            for _ in range(5):
+                i=rng.integers(2); g=bgs[i]; j=rng.integers(len(pts[i][0])); y=int(np.clip(pts[i][0][j]-60,0,g.shape[0]-150)); x=int(np.clip(pts[i][1][j]-rng.integers(100,1200),0,g.shape[1]-1300)); d=im.copy(); d[:150,:1300]=cv2.addWeighted(im[:150,:1300],1-a,g[y:y+150,x:x+1300],a,0); fr.append(d)
+            st=(max(0,b[0]+off[0]),b[1]+off[1],1168,89); med=np.median(np.stack(fr),0).astype(np.uint8)
+            O.append((name,a,off,[fit(fr[0],st,False)==b[:2],fit(fr[0],st,True)==b[:2],fit(med,st,True)==b[:2]]))
+json.dump(O,open(S+f'sg{k}.json','w'),ensure_ascii=False)

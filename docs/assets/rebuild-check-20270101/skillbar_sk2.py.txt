@@ -1,0 +1,19 @@
+# 단축바 자리: 정답 상자 대비 오차. 조건 = 그대로 / 실제 이펙트 겹침 30·50% / 어두워짐(로딩·컷신 전환) / 인터페이스 크기 1.1·1.25·1.5(위 띠를 키움)
+import cv2,numpy as np,sys,time,json,random
+sys.path.insert(0,'tests'); from test_skillbar_testers import CASES
+cv2.setNumThreads(1)
+from mabinogi_addon.detect.skillbar_anchor import locate_skillbar
+k,n=int(sys.argv[1]),int(sys.argv[2]); C=[(a,b) for a,b,_ in CASES if b and b[2]==1168]; random.Random(3).shuffle(C); T=time.time(); O=[]
+for name,b in C[k::n]:
+    if time.time()-T>70: break
+    im=cv2.imdecode(np.fromfile('tests/data/'+name,np.uint8),1); H,W=im.shape[:2]; im=im[:min(H,900)].copy(); rng=np.random.default_rng(4); full=cv2.imdecode(np.fromfile('tests/data/mabinogi_2027_01_01_185735.png',np.uint8),1)
+    def put(nm,f,t):
+        if time.time()-T>75: return
+        s=time.perf_counter(); r=locate_skillbar(f); O.append((name,nm,None if r is None else [int(r[i])-t[i] for i in range(4)],round(time.perf_counter()-s,2)))
+    put('그대로',im,b)
+    for a in (.3,.5):
+        y=int(rng.integers(200,1700)); x=int(rng.integers(0,1800)); d=im.copy(); d[:150]=cv2.addWeighted(im[:150],1-a,cv2.resize(full[y:y+150,x:x+1900],(W,150)),a,0); put(f'이펙트{int(a*100)}',d,b)
+    put('어두움25%',(im*.25).astype(np.uint8),b)
+    for s in (1.1,1.25):
+        m=cv2.resize(im[:600],None,fx=s,fy=s,interpolation=cv2.INTER_NEAREST if s==2 else cv2.INTER_LINEAR); put(f'크기{s}',m,[round(v*s) for v in b])
+json.dump(O,open(f'/tmp/claude-0/s/280668271024/scratchpad/re/sk{k}.json','w'),ensure_ascii=False)

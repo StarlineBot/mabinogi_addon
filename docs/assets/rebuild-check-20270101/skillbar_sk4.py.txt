@@ -1,0 +1,20 @@
+import json,glob
+for f in glob.glob('/tmp/claude-0/s/280668271024/scratchpad/re/s[kv]?.json'):
+    for z in json.load(open(f)):
+        if len(z)==4 and z[2] and any(z[2][:2]) and '크기' not in z[1]: print('1차',z)
+        if len(z)==3 and any(q and q!=[0,0] for q in z[2]): print('2차',z)
+# 틀린 장 재현(1차와 같은 씨앗)하고 맞춤 단계가 왜 틀린 자리를 냈나
+import cv2,numpy as np,sys
+sys.path.insert(0,'tests'); from test_skillbar_testers import CASES
+from mabinogi_addon.detect import skillbar_anchor as sa
+B={a:b for a,b,_ in CASES}
+bad=[z for f in glob.glob('/tmp/claude-0/s/280668271024/scratchpad/re/sk?.json') for z in json.load(open(f)) if z[2] and any(z[2][:2]) and z[1]=='이펙트50']
+full=cv2.imdecode(np.fromfile('tests/data/mabinogi_2027_01_01_185735.png',np.uint8),1)
+for z in bad:
+    im=cv2.imdecode(np.fromfile('tests/data/'+z[0],np.uint8),1)[:900]; W=im.shape[1]; rng=np.random.default_rng(4)
+    for a in (.3,.5): y=int(rng.integers(200,1700)); x=int(rng.integers(0,1800)); d=im.copy(); d[:150]=cv2.addWeighted(im[:150],1-a,cv2.resize(full[y:y+150,x:x+1900],(W,150)),a,0)
+    t=B[z[0]]; w=(t[0]+z[2][0],t[1]+z[2][1],1168,89)
+    for nm,b in (('정답',t),('고른 자리',w)):
+        s=sa._grid_score(d,b); m=np.mean(np.reshape(s,(12,4)),1); print(nm,b[:2],'평균',round(float(np.mean(s)),3),'묶음 최저',np.sort(m)[:3].round(2).tolist(),'엄격',bool(sa._grid_ok(s,strict=True)),'가림허용',bool(sa._grid_ok(s,frame=d,box=b)))
+    s=sa._grid_score(d,w); print('맞춤을 통과 조건 없이:', end=' ')
+    ok=sa._grid_ok; sa._grid_ok=lambda *a,**k:True; print(sa._refine(d,w,s)[0][:2]); sa._grid_ok=ok
