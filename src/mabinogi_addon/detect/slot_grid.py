@@ -521,6 +521,8 @@ class DebuffRow:
 _ANCHOR_SURE = 0.9  # 기준 버프가 이만큼 맞으면 그 자리가 아이콘 열
 _FRAME = 0.5        # 칸 테두리: 목록 아이콘 833개 모두 0.57↑, 목록 줄의 옆 칸(±18px)은 0.40↓
 _FRAME_BELOW = 0.65 # 위아래 22px 자리의 테두리 — 목록(24px)에서도 0.52까지 나온다
+_NEXT = np.array([24, 48, 34])  # 목록에 이어진 줄까지의 거리(100%): 한 줄, 두 줄, 즐겨찾기 구분선 건너 한 줄
+_PROOF_SEC = 3.0    # 목록의 줄로 확인한 자리를 기억하는 시간(초)
 _PARTY_ROW = 22     # 파티창 줄 간격(목록은 24px). 파티창 아이콘은 가로로 18px마다 나란하다(PITCH)
 _LOOK_EVERY = 3     # 다른 인터페이스 크기로도 보는 것은 세 번에 한 번
 _COLUMNS = 5        # 열을 고를 때 견줄 후보 수(파티창 아이콘이 걸친 열이 여럿)
@@ -536,13 +538,14 @@ class BuffColumn:
         self.x: int | None = None
         self._searched: float | None = None
         self._turn = self._reads = 0
+        self._now, self._proved = 0.0, {}  # 아이콘 번호 → 목록의 줄로 확인한 (줄, 시각)
         self._kept: list[int] = []  # 직접 등록한 아이콘이 지난번에 맞은 줄
         self._firm = False  # 그 열에서 기본 아이콘이 맞은 적 있나(열 자리가 확실)
 
     def read(self, strip: np.ndarray, now: float = 0.0, around: np.ndarray | None = None) -> list[Hit]:
         """strip(아이콘이 있는 세로 띠)의 아이콘 칸들 — 위에서부터, 한 줄에 하나. 파티창의 버프 아이콘은 뺀다.
         around: strip과 왼쪽 위가 같고 오른쪽으로 더 넓은 그림 — 옆 칸에 아이콘이 있는지(파티창) 볼 때."""
-        size = self.sheet.size
+        size, self._now = self.sheet.size, now
         self._reads = (self._reads + 1) % _LOOK_EVERY
         self.sheet.look(0 if self._reads else 1)
         self._around = strip if around is None else around
@@ -592,6 +595,34 @@ class BuffColumn:
         patches = np.stack([_gray(self._around[y:y + size, x:x + size]) for y in ys[inside]])
         out[inside] = _unit(_rim(patches)) @ self.sheet.frame
         return out
+
+    def _listed(self, x: int, rows: np.ndarray, asked: np.ndarray, best: np.ndarray, whole: np.ndarray, learnt: np.ndarray) -> np.ndarray:
+        """목록의 줄로 볼 수 있나. 영역이 목록보다 길면 그 아래 게임 배경도 아이콘과 0.8까지 닮아 안 걸린 버프가 켜졌다(사용자 01-02).
+        근거가 있는 줄(칸 테두리가 보임·거의 똑같음·방금 전 같은 자리에서 같은 버프로 확인함)과, 그 사이·그 위아래로 줄 간격이 맞는 한두 줄만."""
+        if self.sheet.frame is None:
+            return np.ones_like(asked)
+        sure = asked & (whole >= _ANCHOR_SURE)
+        for i in np.flatnonzero(asked & ~sure):
+            y, seen = self._proved.get(int(best[i]), (-9, -9.0))
+            sure[i] = (abs(y - rows[i]) <= 1 and 0 <= self._now - seen < _PROOF_SEC
+                       or self._bordered(x, int(rows[i])))
+        if not sure.any():
+            sure = asked & learnt  # 근거가 있는 줄이 하나도 없으면 아주 잘 맞은 것
+            if not sure.any():
+                return sure
+        away = abs(rows[:, None] - rows[sure])[:, :, None] - self.sheet.size / ICON * _NEXT
+        return (sure | (abs(away) <= 2).any(axis=(1, 2)) | (rows > rows[sure].min()) & (rows < rows[sure].max()))
+
+    def _bordered(self, x: int, y: int) -> bool:
+        """그 줄에 칸 테두리가 보이나. 열 자리를 아직 모르면 옆으로 2px까지."""
+        aside = (0,) if self._firm else (0, -1, 1, -2, 2)
+        return any(self._framed(x + d, y + np.arange(-2, 3)).max() >= _FRAME for d in aside)
+
+    def _prove(self, x: int, hits: list[Hit], best: list[int]) -> None:
+        """테두리까지 보인 줄을 기억한다 — 이펙트가 잠깐 덮어 테두리가 안 보여도 그 줄은 목록이다."""
+        for hit, number in zip(hits, best):
+            if hit.whole >= _ANCHOR_SURE or self._bordered(x, hit.y):
+                self._proved[number] = (hit.y, self._now)
 
     def _party(self, x: int, ys: np.ndarray) -> np.ndarray:
         """파티창의 아이콘인가 — 옆 칸에도 아이콘이 있거나, 파티창 줄 간격으로 위아래에 아이콘이 있다."""
@@ -643,11 +674,13 @@ class BuffColumn:
         best, whole, inner, ok = self.sheet.judge(np.stack([column[y:y + size] for y in rows]), BUFF)
         if ok.any():
             ok[ok] = ~self._party(x, rows[ok])
+            ok &= self._listed(x, rows, ok, best, whole, (whole >= LEARN.whole) & (inner >= LEARN.inner))
         exact, rank = self.sheet.exact[best], whole + inner
         lines = self._apart(rows, rank, ok & exact)  # 기본 아이콘이 맞은 줄
         on_grid = ((rows[:, None] - rows[lines]) % round(size * 1.5) == 0).any(axis=1)  # 그 줄들과 간격이 맞는 줄 = 칸의 진짜 줄
         picked = self._apart(rows, rank + 0.1 * (on_grid & ~exact), ok) if self.sheet.cut else lines
         hits = [Hit(self.sheet.names(best[i]), float(whole[i]), float(inner[i]), x, int(rows[i]), bool(exact[i])) for i in picked]
+        self._prove(x, hits, [int(best[i]) for i in picked])
         self._firm |= x == self.x and len(lines) > 0
         self._kept = [hit.y for hit in hits if not hit.exact]
         self.sheet.settle(strip, hits)

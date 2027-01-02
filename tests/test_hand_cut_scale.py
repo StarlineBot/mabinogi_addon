@@ -232,3 +232,47 @@ def test_near_black_background_scores_stay_a_correlation():
     for cell in (16, 18):
         whole, inner = _HandCut([[Cut(icon, cell)]], 24, 4, False)._places(windows)
         assert max(whole.max(), inner.max()) < 1.001, cell
+
+
+PHOENIX = "스크린샷 2027-01-02 083330.png"  # 사용자 01-02: 목록은 y 418~756, 그 아래 게임 배경의 회색 바위(y=1172)를 피닉스로 읽었다
+ON_LIST = {"sharp", "vivace", "manashield", "premium_battle", "mana_pierce", "speed"}
+
+
+def developer_icons():
+    folder = Path(__file__).parents[1] / "devdata" / "buff" / "icon"
+    icons = {p.stem.removesuffix("_enable"): catalog.load_template(p) for p in sorted(folder.glob("*.png"))}
+    return {bid: icon for bid, icon in icons.items() if bid not in bundled("buff") and bid != "penet"}  # penet은 melee_attack과 같은 그림
+
+
+def turned_on(region, scale=1.0, ticks=30):
+    templates = {**bundled("buff"), **developer_icons()}
+    engine = BuffEngine(templates, list(templates), anchor_id="premium_battle", favorites=True)
+    picture = grown(region, scale)
+    return set().union(*({e.buff_id for e in engine.tick(picture, i * 0.05).entries} for i in range(ticks)))
+
+
+@pytest.mark.parametrize("scale", SIZES)
+def test_scenery_below_the_list_is_not_a_registered_buff(scale):
+    """앱이 자동으로 잡는 영역(목록보다 훨씬 길다) 그대로."""
+    image = load(PHOENIX)
+    got = turned_on(image[161:161 + 1279, 12:12 + 304], scale)
+    assert {"sharp", "vivace", "premium_battle"} <= got <= ON_LIST
+    assert not turned_on(image[800:161 + 1279, 12:12 + 304], scale)  # 목록이 아예 안 보이는 화면
+
+
+@pytest.mark.parametrize("name", ["스크린샷 2026-10-16 211352.png", "11image.png"])
+def test_other_scenery_below_the_list(name):
+    """목록 아래에 다른 화면의 게임 배경을 갈아 끼운다 — 마지막 줄에서 27px 아래 것도 줄 간격(24px)과 안 맞아 거른다."""
+    region, scene = load(PHOENIX)[161:1361, 2:304].copy(), load(name)
+    for x in np.linspace(scene.shape[1] * 0.3, scene.shape[1] * 0.6, 4).astype(int):
+        top = int(scene.shape[0] * 0.15)
+        height = min(len(region) - 599, int(scene.shape[0] * 0.72) - top)
+        region[599:599 + height] = scene[top:top + height, x:x + region.shape[1]]
+        assert turned_on(region, ticks=15) <= ON_LIST, x
+
+
+def test_buffs_are_still_read_when_region_reaches_below_the_list():
+    for name in [n for n in TRUTH["buff"] if "125" not in n][::24]:
+        image, (x, y, w, h) = load(name), TRUTH["buff"][name]["region"]
+        usual = turned_on(image[y:y + h, x:x + w], ticks=12)
+        assert turned_on(image[y:len(image) - 200 if len(image) - 200 > y + h else y + h, x:x + w], ticks=12) == usual, name
