@@ -105,7 +105,7 @@ def test_edit_row_order_unchanged(window, monkeypatch):
     rows = build(window[0])
     assert [t.label for t in rows][-6:] == ["메모", "알람 목록", "알바 메모", "요리 게이지", "커스텀 오버레이", "FPS"]
     assert {t.group for t in rows[-6:]} == {"편의 기능"}
-    assert {t.key for t in rows if t.reset is not None} == {"boss_bar", "boss", "halo", "cooldown"}
+    assert {t.key for t in rows if t.reset is not None} == {"boss_bar", "boss_dps", "boss", "halo", "cooldown"}
 
 
 def test_no_window_means_no_edit_row(window):

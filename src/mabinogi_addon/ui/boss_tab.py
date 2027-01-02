@@ -111,6 +111,7 @@ class BossTab(QWidget):
         # 보스바 오버레이(제작자 전용, 보스바 오버레이 명세): 켜져 있으면 판독을 유지하고 그릴 값을 넘긴다.
         self._bar_overlay_wanted = None  # () -> bool
         self._bar_overlay_sink = None    # (dict) -> None, 화면 스레드
+        self._bar_readers: list[tuple] = []  # 같은 판독을 함께 쓰는 다른 구역(보스 DPS) — (wanted, sink)
         # 경고·다음 패턴 목록 창 — 보이기·잠금·자리는 공용 부품(_register), 여기서는 글자·목록만 넣는다
         self._overlay = PatternWarningOverlay(on_change=lambda: self._refresh_overlay(WARN_KEY))
         self._warn_locked, self._upcoming_locked = cfg["warnLocked"], cfg["upcomingLocked"]
@@ -229,6 +230,9 @@ class BossTab(QWidget):
         from .boss_bar_section import BossBarSection
         self.bar_section = BossBarSection(self)  # 보스바 오버레이(명세) — 0.45.0부터 모든 사용자, 기본 꺼짐
         v.addWidget(self.bar_section)
+        from .boss_dps_section import BossDpsSection
+        self.dps_section = BossDpsSection(self)  # 보스 DPS(docs/boss-dps-spec.md) — 제작자 전용, 기본 꺼짐
+        v.addWidget(self.dps_section)
 
         # 보스 HP바 수집(오독 제보용) — 로그인 사용자만.
         # 0.25.0(앱 문구 명세 10절): 사용 정보인 지원 보스 목록은 제목 있는 상자로, 진단은 그 아래 맨 끝
@@ -750,6 +754,9 @@ class BossTab(QWidget):
             shown = timed("오버레이", self._bar_overlay_sink, out["overlay"])
             if shown is not None:
                 timed("수집", self._collect_overlay, out, shown)
+        if "overlay" in out:
+            for _wanted, sink in self._bar_readers:
+                timed("보스 DPS", sink, out["overlay"])
 
     def _run_job(self, work, done, inline=False) -> None:
         """work()는 작업 스레드(테스트·창이 덮을 때는 바로), done(결과)는 화면 스레드. 한 번에 하나만."""
@@ -871,11 +878,16 @@ class BossTab(QWidget):
         return self._presence_wanted_fn is None or bool(self._presence_wanted_fn()) or self._bar_overlay_on()
 
     def _bar_overlay_on(self) -> bool:
-        return self._bar_overlay_wanted is not None and bool(self._bar_overlay_wanted())
+        wanted = [self._bar_overlay_wanted, *(reader[0] for reader in self._bar_readers)]
+        return any(fn is not None and bool(fn()) for fn in wanted)
 
     def set_bar_overlay(self, wanted_fn, sink) -> None:
         """보스바 오버레이 연결: wanted_fn()이 True인 동안 판독을 유지(존재 확인 포함)하고, 틱마다 sink(값)를 화면 스레드에서 부른다."""
         self._bar_overlay_wanted, self._bar_overlay_sink = wanted_fn, sink
+
+    def add_bar_reader(self, wanted_fn, sink) -> None:
+        """보스바 오버레이와 같은 판독을 함께 쓰는 구역 연결 — 오버레이가 꺼져 있어도 wanted_fn()이 True면 판독을 유지한다(캡처는 하나)."""
+        self._bar_readers.append((wanted_fn, sink))
 
     def set_presence_consumer(self, wanted_fn) -> None:
         """'존재 신호가 지금 필요한가'를 알려줄 콜백을 연결한다(저체력 경고가 하나라도
@@ -1097,6 +1109,7 @@ class BossTab(QWidget):
         self._reader.reset()
         self._clear_overlays()
         self.bar_section.value.reset()
+        self.dps_section.reset()
 
     def _reset_hp(self) -> None:
         self._stable_hp = None
@@ -1210,6 +1223,7 @@ class BossTab(QWidget):
     def set_paused(self, paused):
         self._paused = paused
         self.bar_section.set_paused(paused)
+        self.dps_section.set_paused(paused)
         self._overlay.set_paused(paused)
         self.halo_capture.set_paused(paused)
         if paused:
@@ -1232,6 +1246,7 @@ class BossTab(QWidget):
             guard.restore()
         self.halo_capture.shutdown()
         self.bar_section.shutdown()
+        self.dps_section.shutdown()
         self._timer.stop()
         from .overlay_host import host
         for key, overlay in ((WARN_KEY, self._overlay), (UPCOMING_KEY, self._upcoming)):

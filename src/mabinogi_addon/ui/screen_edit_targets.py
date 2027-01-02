@@ -11,7 +11,7 @@ from .screen_edit import GROUPS, Target
 # 차례를 정하고 싶을 때만 적는다. 없는 키도 자기 묶음(전투 보조·편의 기능) 끝에 등록한 차례로 나온다.
 ORDER = (
     # 전투 보조 — 파티원 빠짐은 1-3(12-19)부터 게임 파티창 그 줄에 붙어 다녀 목록에 없음
-    "buff", "debuff", "cooldown", "boss_bar", "boss", "halo",
+    "buff", "debuff", "cooldown", "boss_bar", "boss_dps", "boss", "halo",
     "dorcha", "stat_bars", "skillbar", "skill_cooldown",
     # 편의 기능
     "memo", "alarm", "part_time", "cooking", "custom", "fps",
@@ -20,7 +20,7 @@ ORDER = (
 # 이름 아래 한 줄 — 언제 보이나(명세 3부 시안). 설정에 따라 달라지는 줄(버프·디버프)은 Slot.edit_hint가 직접 답한다.
 _BOSS, _ALWAYS = "보스가 나오면 보여요", "늘 보여요"
 HINTS = {
-    "cooldown": _BOSS, "boss_bar": _BOSS, "boss": "보스 패턴이 다가오면 보여요", "halo": "헤일로가 다가오면 보여요",
+    "cooldown": _BOSS, "boss_bar": _BOSS, "boss_dps": "보스를 5% 깎은 뒤부터 보여요", "boss": "보스 패턴이 다가오면 보여요", "halo": "헤일로가 다가오면 보여요",
     "dorcha": _ALWAYS, "stat_bars": _ALWAYS, "skillbar": _ALWAYS, "skill_cooldown": "스킬을 쓰면 보여요",
     "memo": _ALWAYS, "alarm": "다가오는 알람이 있으면 보여요", "part_time": _ALWAYS, "cooking": "요리할 때 보여요",
     "custom": _ALWAYS, "fps": _ALWAYS,

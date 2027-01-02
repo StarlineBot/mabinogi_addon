@@ -216,7 +216,7 @@ def test_upcoming_default_spot_unchanged_on_one_monitor(window, monkeypatch):
 def test_reset_button_targets_unchanged(window, monkeypatch):
     """'체크한 창 기본 자리로' 대상 = 보스 체력 바·보스 패턴 경고·헤일로·쿨다운 추적(다음 패턴 목록은 아님)."""
     set_creator(monkeypatch, window[0])
-    assert {t.key for t in host().edit_targets() if t.reset is not None} == {"boss_bar", "boss", "halo", "cooldown"}
+    assert {t.key for t in host().edit_targets() if t.reset is not None} == {"boss_bar", "boss_dps", "boss", "halo", "cooldown"}
 
 
 # ---- 미리듣기 ----

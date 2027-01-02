@@ -146,6 +146,11 @@ def _upcoming():
     return o
 
 
+def _dps():
+    from mabinogi_addon.ui.boss_dps_overlay import BossDpsOverlay
+    return BossDpsOverlay()
+
+
 def _stat():
     from mabinogi_addon.ui.stat_overlay import StatBarOverlay
     return StatBarOverlay("hp")
@@ -157,7 +162,7 @@ def _cooldown_list():
 
 
 FACTORIES = {
-    "AlarmListOverlay": _alarm, "BossBarOverlay": _boss, "BuffOverlay": _buff, "ChunkOverlay": _chunk,
+    "AlarmListOverlay": _alarm, "BossBarOverlay": _boss, "BossDpsOverlay": _dps, "BuffOverlay": _buff, "ChunkOverlay": _chunk,
     "CookingBarOverlay": _cooking, "CooldownListOverlay": _cooldown_list, "CooldownOverlay": _cooldown,
     "DorchaOverlay": _dorcha, "FrameOverlay": _frame, "MemoOverlay": _memo, "MirrorOverlay": _mirror,
     "PatternWarningOverlay": _pattern, "StatBarOverlay": _stat, "UpcomingPatternsOverlay": _upcoming,

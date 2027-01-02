@@ -1967,6 +1967,27 @@ def save_boss_bar_overlay(data: dict, path: Path = LOCAL_CONFIG_PATH) -> None:
     _write_local_config(cfg, path)
 
 
+def load_boss_dps(path: Path = LOCAL_CONFIG_PATH) -> dict:
+    """보스 DPS 오버레이(docs/boss-dps-spec.md, 제작자 전용). {enabled, pos{x,y}|None, scale(%), opacity(%), locked}"""
+    sec = _read_local_config(path).get("bossDps")
+    sec = sec if isinstance(sec, dict) else {}
+    pos = sec.get("pos")
+    pos = {"x": pos["x"], "y": pos["y"]} if isinstance(pos, dict) and all(type(pos.get(k)) is int for k in ("x", "y")) else None
+
+    def clamp(key, default, lo, hi):
+        value = sec.get(key)
+        return max(lo, min(hi, value)) if type(value) is int else default
+    return {"enabled": sec.get("enabled") is True, "pos": pos, "scale": clamp("scale", 100, 50, 300),
+            "opacity": clamp("opacity", OPACITY_MAX, OPACITY_MIN, OPACITY_MAX), "locked": sec.get("locked") is not False}
+
+
+def save_boss_dps(data: dict, path: Path = LOCAL_CONFIG_PATH) -> None:
+    cfg = _read_local_config(path)
+    sec = cfg.get("bossDps")
+    cfg["bossDps"] = {**(sec if isinstance(sec, dict) else {}), **data}
+    _write_local_config(cfg, path)
+
+
 # ---- 자동 찾기 v2(제작자 테스트판, docs/autofind-v2-creator-spec.md) ----
 def _autofind_v2_section(data: dict) -> dict:
     sec = data.get("autofindV2")

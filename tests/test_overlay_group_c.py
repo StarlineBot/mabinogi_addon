@@ -136,7 +136,7 @@ def test_reset_button_targets_unchanged(window, monkeypatch):
     set_creator(monkeypatch, window[0])
     targets = host().edit_targets()
     assert set(GROUPS) <= {t.key for t in targets}
-    assert {t.key for t in targets if t.reset is not None} == {"boss_bar", "boss", "halo", "cooldown"}
+    assert {t.key for t in targets if t.reset is not None} == {"boss_bar", "boss_dps", "boss", "halo", "cooldown"}
 
 
 # ---- 자리 ----

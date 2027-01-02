@@ -12,6 +12,7 @@ from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QStackedWidget, QTabWidget, QToolBox
 
 from mabinogi_addon import config
+from mabinogi_addon.ui import overlay_host
 
 GAME, OWN_PAGE, OWN_OTHER, OTHER = "게임 앞", "그 탭", "딴 탭", "다른 프로그램"
 BOX = {"x": 100, "y": 100, "w": 150, "h": 36}
@@ -39,6 +40,10 @@ class Rig:
         self.content = True   # 실제로 보여 줄 내용이 있나(판독 값·버프·알람·요리창·보스바)
         monkeypatch.setattr(w._watcher, "is_game_active", lambda: self.front == GAME)
         monkeypatch.setattr(w._watcher, "is_self_active", lambda: self.front in (OWN_PAGE, OWN_OTHER))
+        dps = w.boss_tab.dps_section   # 제작자 전용 구역도 잰다
+        monkeypatch.setattr(dps, "allowed", lambda: True)
+        overlay_host.host().slot("boss_dps").allowed = dps.allowed
+        dps._sync_access()
         if enabled:
             self._enable()
 
@@ -79,6 +84,10 @@ class Rig:
         mp.setattr(bar.value, "shown", lambda *a, **k: SimpleNamespace(
             value=50.0 if self.content else None, stale=False, boss=None))
         mp.setattr(boss, "_bar_overlay_wanted", None)
+        dps = boss.dps_section   # 보스 DPS — 전투 중 값이 있는 상태
+        dps._cfg["enabled"] = True
+        mp.setattr(dps, "lines", lambda: (("추정 366만/초 · 4:12",) if self.content else (), False))
+        boss._bar_readers.clear()
 
     def _halo(self):
         from mabinogi_addon.tracker.halo import HaloState
@@ -173,7 +182,7 @@ class Rig:
         """탭 '위치 잠금' 버튼으로(버튼이 이미 그 상태면 그대로)."""
         w, boss = self.w, self.w.boss_tab
         halo = boss.halo_capture
-        buttons = [w.buff_tab.lock_btn, w.debuff_tab.lock_btn, boss.bar_section.lock_btn, boss.warn_lock_btn,
+        buttons = [w.buff_tab.lock_btn, w.debuff_tab.lock_btn, boss.bar_section.lock_btn, boss.dps_section.lock_btn, boss.warn_lock_btn,
                    boss.upcoming_lock_btn, halo.warn_lock, halo.countdown_lock, w.dorcha_tab.lock_chk,
                    w.stat_bars_tab.lock_btn, w.skillbar_tab.lock_all_btn, w.skillbar_tab.cooldown.lock_btn,
                    w.memo_tab.lock_btn, w.alarm_tab.lock_btn, w.part_time_tab.lock_btn,
@@ -222,7 +231,7 @@ class Rig:
         halo, stat = boss.halo_capture, w.stat_bars_tab
         return {
             "버프 목록": [w.buff_overlay], "디버프 목록": [w.debuff_overlay],
-            "보스 체력 바": [boss.bar_section._overlay],
+            "보스 체력 바": [boss.bar_section._overlay], "보스 DPS": [boss.dps_section._overlay],
             "보스 패턴 경고": [boss._overlay], "다음 패턴 목록": [boss._upcoming],
             "헤일로 카운트다운": [halo._countdown], "헤일로 경고": [halo._warning],
             "도르카": [w.dorcha_tab._overlay], "생명·마나·스태미나 바": list(stat._overlays.values()),
@@ -237,6 +246,7 @@ class Rig:
         w, boss = self.w, self.w.boss_tab
         return {
             "버프 목록": w.buff_tab, "디버프 목록": w.debuff_tab, "보스 체력 바": boss.bar_section,
+            "보스 DPS": boss.dps_section,
             "보스 패턴 경고": boss.warn_lock_btn, "다음 패턴 목록": boss.upcoming_lock_btn,
             "헤일로 카운트다운": boss.halo_capture, "헤일로 경고": boss.halo_capture,
             "도르카": w.dorcha_tab._view, "생명·마나·스태미나 바": w.stat_bars_tab, "단축바 조각": w.skillbar_tab,

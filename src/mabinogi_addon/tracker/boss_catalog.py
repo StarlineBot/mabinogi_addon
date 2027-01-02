@@ -1,6 +1,6 @@
 """번들 보스 패턴 데이터 로더 (기획서 12.4).
 
-assets/boss/<id>/patterns.json = {"name": 표시이름, "thresholds": [..]} 를 읽어 보스 목록을
+assets/boss/<id>/patterns.json = {"name": 표시이름, "thresholds": [..], "hp": [[위%, 아래%, 체력], ..]} 를 읽어 보스 목록을
 만든다. 이름 식별(boss_name_matcher)이 준 boss_id로 해당 임계값을 찾아 트래커를 만든다.
 """
 
@@ -20,6 +20,20 @@ class BossDef:
     id: str
     name: str  # 표시 이름(경고 문구에 사용)
     thresholds: tuple[int, ...]  # 내림차순
+    hp: tuple[tuple[float, float, float], ...] = ()  # (위%, 아래%, 체력) — 보스 DPS(docs/boss-dps-spec.md 2절), 없으면 재지 않음
+    hp_note: str = ""  # 체력 값이 특정 난이도 것일 때 붙이는 말
+
+
+def _hp(data) -> tuple:
+    """100%부터 0%까지 빈틈없이 이어지는 구간만 쓴다(하나라도 이상하면 없는 것으로)."""
+    try:
+        parts = tuple((float(top), float(bottom), float(hp)) for top, bottom, hp in data)
+    except (TypeError, ValueError):
+        return ()
+    edges = [100.0] + [bottom for _top, bottom, _hp in parts]
+    good = parts and edges[-1] == 0 and all(
+        top == edge and top > bottom and hp > 0 for (top, bottom, hp), edge in zip(parts, edges))
+    return parts if good else ()
 
 
 def load_bosses() -> dict[str, BossDef]:
@@ -43,7 +57,8 @@ def load_bosses() -> dict[str, BossDef]:
         )
         order = data.get("order")
         order = float(order) if isinstance(order, (int, float)) and not isinstance(order, bool) else float("inf")
-        found.append((order, sub.name, BossDef(id=sub.name, name=str(name), thresholds=tuple(thr))))
+        found.append((order, sub.name, BossDef(id=sub.name, name=str(name), thresholds=tuple(thr),
+                                               hp=_hp(data.get("hp")), hp_note=str(data.get("hpNote") or ""))))
     return {boss.id: boss for _order, _name, boss in sorted(found, key=lambda item: item[:2])}
 
 

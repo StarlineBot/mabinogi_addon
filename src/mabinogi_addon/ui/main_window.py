@@ -1513,7 +1513,7 @@ class MainWindow(QMainWindow):
             return True
         custom = self.custom_overlay_tab
         return bool((custom.enable.isChecked() and custom._mgr._overlays) or (self._memo_use and self._memo_region is not None)
-                    or self.boss_tab.bar_section.enable.isChecked() or self.skillbar_tab.cooldown.enable.isChecked())
+                    or self.boss_tab.bar_section.enable.isChecked() or self.boss_tab.dps_section.used() or self.skillbar_tab.cooldown.enable.isChecked())
 
     def _on_combat_status(self) -> None:
         """일시정지·재개. 켠 기능이 없으면 켤 수 있는 홈으로."""
