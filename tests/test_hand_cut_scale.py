@@ -276,3 +276,18 @@ def test_buffs_are_still_read_when_region_reaches_below_the_list():
         image, (x, y, w, h) = load(name), TRUTH["buff"][name]["region"]
         usual = turned_on(image[y:y + h, x:x + w], ticks=12)
         assert turned_on(image[y:len(image) - 200 if len(image) - 200 > y + h else y + h, x:x + w], ticks=12) == usual, name
+
+
+def test_lit_buff_does_not_blink_while_the_anchor_is_missing():
+    """기준 버프가 없으면 0.5초마다 다른 열도 읽어 본다 — 그때 지금 열의 기억이 지워져 켜진 버프가 3초 꺼졌다(QA 01-02)."""
+    name = "스크린샷 2026-10-09 201512.png"
+    image, (x, _, w, _) = load(name), TRUTH["buff"][name]["region"]
+    templates = {**bundled("buff"), **developer_icons()}
+    engine = BuffEngine(templates, list(templates), anchor_id="premium_battle", favorites=True)
+    region = image[161:, x:x + w].copy()
+    seen = [{e.buff_id for e in engine.tick(region, i * 0.05).entries} for i in range(200)]
+    assert "magic_up" in seen[-1]
+    lit = set()
+    for i, now in enumerate(seen):
+        assert lit <= now, (i, lit - now)
+        lit |= now

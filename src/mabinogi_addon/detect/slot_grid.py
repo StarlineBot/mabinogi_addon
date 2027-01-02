@@ -557,21 +557,28 @@ class BuffColumn:
         if self._searched is not None and 0 <= now - self._searched < SEARCH_EVERY:
             return hits
         self._searched = now
-        firm, self._firm = self._firm, False
-        x, found = self._find(strip)
+        mine = self._firm, self._kept, self._proved
+        x, found, seen = self._find(strip)
         if x == self.x or len(found) < max(1, len(hits)):  # 더 나은 열이 아님(기준 버프만 가려졌다)
-            self._firm = firm
+            self._firm, self._kept, self._proved = mine
             return hits
+        self._kept, self._proved = seen
         self.x, self._firm = x, any(hit.exact for hit in found)
         return found
 
-    def _find(self, strip: np.ndarray) -> tuple[int, list[Hit]]:
-        """(열, 그 열의 칸들). 기준 버프 자리, 안 보이면 아이콘이 가장 많이 맞는 열(기준 버프만 보면 가려진 화면에서 50개 놓침)."""
+    def _tried(self, strip: np.ndarray, x: int) -> tuple[int, list[Hit], tuple]:
+        """다른 열을 처음 보듯 읽은 것과 그때의 기억. 지금 열의 기억은 read가 되돌린다 — 섞이면 켜진 버프가 몇 초 꺼진다(QA 01-02)."""
+        self._firm, self._kept, self._proved = False, [], {}
+        hits = self._slots(strip, x)
+        return x, hits, (self._kept, self._proved)
+
+    def _find(self, strip: np.ndarray) -> tuple[int, list[Hit], tuple]:
+        """(열, 그 열의 칸들, 그 열의 기억). 기준 버프 자리, 안 보이면 아이콘이 가장 많이 맞는 열(기준 버프만 보면 가려진 화면에서 50개 놓침)."""
         gray, sheet = _gray(strip), self.sheet
         if self.anchor in sheet.ids and sheet.exact[sheet.ids.index(self.anchor)]:
             _, score, _, at = cv2.minMaxLoc(cv2.matchTemplate(gray, sheet.grays[sheet.ids.index(self.anchor)], cv2.TM_CCOEFF_NORMED))
-            if score >= _ANCHOR_SURE and (hits := self._slots(strip, int(at[0]))):
-                return int(at[0]), hits
+            if score >= _ANCHOR_SURE and (tried := self._tried(strip, int(at[0])))[1]:
+                return tried
         spots = sheet.spots(gray, np.flatnonzero(sheet.exact).tolist()) if sheet.cut else None
         if spots is None or spots.max() < _ANCHOR_SURE:  # 직접 등록한 그림은 그만큼 어긋난 열을 가리키므로 기본 아이콘이 없을 때만
             spots = sheet.spots(gray)
@@ -580,11 +587,11 @@ class BuffColumn:
             x = int(fit.argmax())
             if fit[x] < _GRAY_SPOT:
                 break
-            hits = self._slots(strip, x)
-            if best is None or len(hits) > len(best[1]):
-                best = x, hits
+            tried = self._tried(strip, x)
+            if best is None or len(tried[1]) > len(best[1]):
+                best = tried
             fit[max(0, x - 2):x + 3] = -1
-        return best or (int(fit.argmax()), [])
+        return best or (int(fit.argmax()), [], ([], {}))
 
     def _framed(self, x: int, ys: np.ndarray) -> np.ndarray:
         """그 자리들에 버프 아이콘 테두리가 있는 정도(그림 밖이면 -1)."""
@@ -654,7 +661,7 @@ class BuffColumn:
         if self.sheet.cut:  # 직접 등록한 아이콘은 가로로도 2px까지 어긋날 수 있다
             side = _slack(size)
             # 열이 확실하면 테두리가 칸의 진짜 줄을 알려 준다(아래). 그림이 테두리까지 번진 아이콘은 그래도 놓치므로 하나씩 돌아가며 훑는다
-            self._turn += 1
+            self._turn += self._firm
             turn = [self.sheet.cut[self._turn % len(self.sheet.cut)]] if self._firm else self.sheet.cut
             cut = self.sheet.spots(_gray(strip[:, max(0, x - side):x + size + side]), turn).max(axis=1)
         peak = cv2.dilate(spot[:, None], np.ones((5, 1), np.uint8))[:, 0]
