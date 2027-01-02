@@ -1,0 +1,22 @@
+"""멈춘 화면에서 걸린 버프가 꺼졌다 켜지나(거짓 '빠짐' 알림) — 앱처럼 긴 영역(y=161~맨 아래), 10초.
+실행: OPENBLAS_NUM_THREADS=1 uv run --frozen python docs/assets/detect-grid-20270101/still_screen_flicker.py.txt <src가 있는 폴더 .> <시작> <간격> [noanchor]
+noanchor: 기준 버프(프리미엄 배틀 멤버십)가 없는 사용자처럼 그 아이콘을 지운다."""
+import sys,json,re; root=sys.argv[1]; sys.path[:0]=[root+'/src']
+import mabinogi_addon,cv2,numpy as np; cv2.setNumThreads(1)
+from pathlib import Path
+from mabinogi_addon import catalog; from mabinogi_addon.tracker import BuffEngine
+TR=json.loads(Path('tests/data/slot_truth.json').read_text(encoding='utf-8'))['buff']; I=lambda p:cv2.imdecode(np.fromfile(p,np.uint8),1)
+B=catalog.build_templates(catalog.load_catalog(icon_dirs=(catalog.DEFAULT_ICON_DIR,))); mine={p.stem:I(p) for p in Path('devdata/buff/icon').glob('*.png')}; T={**B,**{k:v for k,v in mine.items() if k not in B and k!='penet'}}
+n_=0; bad=[]
+for n in [n for n in TR if '125' not in n][int(sys.argv[2])::int(sys.argv[3])]:
+    x,y,w,h=TR[n]['region']; s=I(f'tests/data/{n}')
+    if x>400 or s.shape[0]<900: continue
+    a=s[max(0,min(y,161)):,x:x+w].copy()
+    if sys.argv[4:] and 'premium_battle' in TR[n]['rows']: r=TR[n]['rows']['premium_battle']+y-max(0,min(y,161)); a[r-3:r+19,:30]=a[r-3:r+19,24:54].mean(axis=(0,1))
+    e=BuffEngine(T,list(T),anchor_id='premium_battle',favorites=True); q={}; n_+=1
+    for i in range(200):
+        for z in e.tick(a,i*.05).entries: q.setdefault(z.buff_id,set()).add(i)
+    for b,v in q.items():
+        line=''.join('1' if i in v else '.' for i in range(200)); gaps=[len(g) for g in re.findall(r'(?<=1)\.+(?=1|$)',line)]
+        if gaps: bad.append((n[:36],b,f'{len(gaps)}번 꺼짐, 가장 길게 {max(gaps)*.05:.1f}초'))
+print(root[-5:],'화면',n_,'깜빡인 것',len(bad)); [print('   ',*b) for b in bad]
