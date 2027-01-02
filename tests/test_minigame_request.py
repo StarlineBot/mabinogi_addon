@@ -203,12 +203,81 @@ def test_without_game_covers_whole_monitor_and_stays(trial):
     assert p.window.geometry().contains(screen) and p.window.dimmed   # 시험 화면(800)은 판(820)보다 좁음
     p.window.tick()                      # 게임도 우리 앱도 앞이 아님 — 그래도 남음
     assert p.window.isVisible()
-    p.area[0] = QRect(GAME)              # 게임 창이 생기면 지금과 같음
+    p.area[0] = QRect(GAME)              # 게임 창이 생겨도 앞에 온 적이 없으면 그대로
     p.window.tick()
-    assert not p.window.isVisible()
+    assert p.window.isVisible() and p.window.geometry().contains(screen)
     p.front[0] = (True, False)
     p.window.tick()
     assert p.window.isVisible() and p.window.geometry() == GAME
+
+
+@pytest.mark.parametrize("key", ["num", "catch"])
+def test_accepted_while_alt_tabbed_shows_at_once(trial, key):
+    """게임 창은 있는데 앞은 다른 창 — 게임으로 돌아가야 뜨던 것(사용자 01-02)."""
+    p = trial.play
+    p.store.set_known("num")
+    p.area[0] = QRect(GAME)
+    ask(trial, key)
+    choose(trial, "help")
+    w = (p.light if key == "catch" else p).window
+    shown = []
+    w.ticked.connect(shown.append)           # 한 시간·남은 시간은 이 신호로 잰다
+    screen = QApplication.primaryScreen().geometry()
+    assert w.isVisible() and w.dimmed and w.geometry().contains(screen)
+    w.tick()
+    assert w.isVisible() and shown == [True]
+    p.front[0] = (True, False)               # 게임으로 돌아오면 게임 창 위로
+    w.tick()
+    assert w.isVisible() and w.geometry() == GAME
+    p.front[0] = (False, False)              # 그 뒤로는 탭에서 연 판과 같음
+    w.tick()
+    assert not w.isVisible() and shown[-1] is False
+    p.front[0] = (True, False)
+    w.tick()
+    assert w.isVisible() and w.geometry() == GAME
+    p.front[0] = (False, False)
+    (p.light if key == "catch" else p).close()
+    assert not w.isVisible() and trial.state == ""
+    p.open("num", 0) if key == "num" else p.light.open(key)   # 탭에서 열면 예전 규칙
+    assert not w.isVisible()
+    p.close()
+    trial.pet.window.hush()
+    ask(trial, key)                          # 다음 부탁은 다시 바로 보임
+    choose(trial, "help")
+    assert w.isVisible()
+
+
+@pytest.mark.parametrize("button", ["close_btn", "request_skip"])
+def test_alt_tabbed_board_closes(trial, button):
+    p = trial.play
+    p.store.set_known("num")
+    p.area[0] = QRect(GAME)
+    ask(trial)
+    choose(trial, "help")
+    getattr(p.panel, button).click()
+    assert not p.window.isVisible() and trial.state == "" and p.ended == [("num", False)]
+
+
+def test_time_runs_while_alt_tabbed_board_is_visible(trial):
+    p = trial.play
+    p.store.set_known("num")
+    p.area[0] = QRect(GAME)
+    ask(trial)
+    choose(trial, "help")
+    wait(p)
+    p.window.tick()
+    before = p.time
+    p.now[0] += 1
+    p.window.tick()
+    assert p.time == pytest.approx(before + 1)
+    p.front[0] = (True, False)
+    p.window.tick()
+    p.front[0] = (False, False)              # 게임에 갔다가 다시 나오면 숨고 멈춤
+    p.window.tick()
+    at = p.time
+    p.now[0] += 30
+    p.window.tick()
+    assert not p.window.isVisible() and p.time == at
 
 
 def test_opening_another_board_ends_request(trial):

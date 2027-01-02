@@ -3,8 +3,8 @@
 기준 화면은 퀘스트 완료 그림(`quest_picture.QuestPicture`): 포커스를 뺏지 않는 맨 위 창·뒤를 어둡게·판독 캡처 제외.
 다른 점(docs/minigame-spec.md 3·5절): 저절로 사라지지 않고, 덮은 곳의 클릭·휠을 받아 버린다(게임으로 안 감). 키보드는 게임에 그대로.
 - 게임 창이 있으면 그 전체를 덮어 65% 어둡게 하고 가운데에 내용 판, 없으면 앱이 있는 모니터 가운데에 판만.
-- 동행 부탁 시험(cover, minigame-spec 15-2절): 게임 창이 없어도 정한 모니터 전체를 덮고, 그동안은 앞 창을 보지 않는다
-  (바탕화면의 동행을 누르면 게임도 우리 앱도 앞이 아니라 바로 숨어 버림).
+- 동행의 부탁(cover, minigame-spec 15-2·15-3절): 게임 창이 없거나 수락할 때 뒤에 있으면(알트탭 중) 정한 모니터 전체를 덮고,
+  그동안은 앞 창을 보지 않는다(동행을 눌러도 앞 창은 안 바뀌어 바로 숨어 버림). 게임이나 우리 앱이 한 번 앞에 오면 아래와 같다.
 - 게임도 우리 앱도 앞이 아니면 숨긴다(paused — 내용 쪽이 시간을 멈춤). 앞 창은 0.25초마다 본다(열려 있는 동안만).
 - 위아래 순서: 이 창 < 전투 경고 < 펫 < 커서(overlay_capture.keep_play_back).
 """
@@ -36,12 +36,21 @@ class PlayWindow(QWidget):
         self._front, self._game_area, self._home_area = front, game_area, home_area
         self.content = content
         content.setParent(self)
-        self.cover: QRect | None = None   # 게임 창이 없을 때 대신 덮을 모니터(시험일 때만)
+        self.cover = None
         self.dimmed = False
         self.opened = False
         self._timer = QTimer(self)
         self._timer.setInterval(TICK_MS)
         self._timer.timeout.connect(self.tick)
+
+    @property
+    def cover(self) -> QRect | None:
+        """게임 창이 없거나 아직 앞에 온 적이 없을 때 대신 덮을 모니터(동행의 부탁일 때만)."""
+        return self._cover
+
+    @cover.setter
+    def cover(self, area: QRect | None) -> None:
+        self._cover, self._fronted = area, False   # 부탁마다 새로 — 앞에 왔던 기억이 다음 판에 남지 않게
 
     def open(self) -> None:
         self.opened = True
@@ -64,9 +73,12 @@ class PlayWindow(QWidget):
         game, own = self._front()
         area = self._game_area()
         over_game = area is not None and area.width() > 0 and area.height() > 0
-        if not over_game:
+        front = game or own
+        self._fronted |= front
+        covering = self.cover is not None and not (over_game and self._fronted)
+        if covering or not over_game:
             area = self.cover
-        if not (game or own) and (over_game or self.cover is None):
+        if not (front or covering):
             self.hide()
         else:
             self._place(area)
