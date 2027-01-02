@@ -247,6 +247,62 @@ def test_accepted_while_alt_tabbed_shows_at_once(trial, key):
     assert w.isVisible()
 
 
+@pytest.mark.parametrize("key", ["num", "catch"])
+def test_minimized_game_hides_the_request(trial, key):
+    """게임을 최소화하면 게임 창이 없는 것으로 보여 모니터 전체를 덮던 것(QA 01-02)."""
+    p = trial.play
+    p.store.set_known("num")
+    p.area[0], p.front[0] = QRect(GAME), (True, False)
+    ask(trial, key)
+    choose(trial, "help")
+    if key == "num":
+        wait(p)
+    w = (p.light if key == "catch" else p).window
+    shown = []
+    w.ticked.connect(shown.append)
+    w.tick()
+    assert w.isVisible() and w.geometry() == GAME
+    p.front[0], p.area[0] = (False, False), None
+    w.tick()
+    at = p.time
+    p.now[0] += 30
+    w.tick()
+    assert not w.isVisible() and shown[-2:] == [False, False] and p.time == at
+    p.front[0] = (False, True)               # 우리 앱이 앞이면 보임
+    w.tick()
+    assert w.isVisible()
+    p.front[0], p.area[0] = (True, False), QRect(GAME)
+    w.tick()
+    assert w.isVisible() and w.geometry() == GAME
+
+
+def test_hidden_request_stays_hidden_when_the_game_is_minimized(trial):
+    """게임 창이 있을 때 우리 앱만 앞에 왔다가 둘 다 뒤로 간 판 — 게임을 최소화해도 다시 튀어나오지 않음."""
+    p = trial.play
+    p.store.set_known("num")
+    p.area[0], p.front[0] = QRect(GAME), (False, True)
+    ask(trial)
+    choose(trial, "help")
+    assert p.window.isVisible()
+    p.front[0] = (False, False)
+    p.window.tick()
+    assert not p.window.isVisible()
+    p.area[0] = None
+    p.window.tick()
+    assert not p.window.isVisible()
+
+
+def test_own_app_in_front_without_game_does_not_end_the_cover(trial):
+    p = trial.play
+    p.store.set_known("num")
+    p.front[0] = (False, True)
+    ask(trial)
+    choose(trial, "help")
+    p.front[0] = (False, False)              # 게임 없이 바탕화면으로
+    p.window.tick()
+    assert p.window.isVisible()
+
+
 @pytest.mark.parametrize("button", ["close_btn", "request_skip"])
 def test_alt_tabbed_board_closes(trial, button):
     p = trial.play
