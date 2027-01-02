@@ -96,7 +96,7 @@ def test_slow_tick_logs_steps_once_per_minute(monkeypatch, caplog):
         assert "캡처 40ms" in lines[0] and "보스바 읽기 40ms" in lines[0]
         # 화면 스레드 쪽(미리보기·헤일로·반영)도 함께, 1분 안 느린 틱 횟수도
         assert "[계산·화면]" in lines[0]  # 테스트는 동기(화면 스레드) 실행
-        assert "[반영·화면] 미리보기 40ms · 헤일로 40ms · 반영" in lines[0] and "느린 틱 1회" in lines[0]
+        assert "[반영·화면] 미리보기 40ms · 헤일로 40ms · 보스 DPS 40ms · 반영" in lines[0] and "느린 틱 1회" in lines[0]
     finally:
         tab.shutdown()
 

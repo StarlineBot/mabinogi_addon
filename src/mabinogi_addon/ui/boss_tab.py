@@ -764,9 +764,7 @@ class BossTab(QWidget):
         if "reading" in out:
             if "party" in out:
                 self.kill_log.add_party(out["party"])
-            timed("보스 DPS", self.kill_log.feed, out["reading"])
-            for _wanted, sink in self._bar_readers:
-                timed("보스 DPS", sink, out["reading"])
+            timed("보스 DPS", self._share_reading, out["reading"])
 
     def _run_job(self, work, done, inline=False) -> None:
         """work()는 작업 스레드(테스트·창이 덮을 때는 바로), done(결과)는 화면 스레드. 한 번에 하나만."""
@@ -883,6 +881,11 @@ class BossTab(QWidget):
     def has_region(self) -> bool:
         """보스 체력바 영역이 등록돼 있는지(블랙박스 전투 녹화의 전제)."""
         return bool(self._region)
+
+    def _share_reading(self, reading: dict) -> None:
+        self.kill_log.feed(reading)
+        for _wanted, sink in self._bar_readers:
+            sink(reading)
 
     def _boss_hp(self, boss: str) -> tuple:
         found = self._bosses.get(boss)
