@@ -1,0 +1,21 @@
+# 컷신 한 장: 어두워짐·밝아짐, 띠가 가려짐(인벤토리·자막), 완전 검정. + 숨김/보임 판정 흐름(0.15초 간격)
+import sys,glob,cv2,numpy as np; sys.path.insert(0,'/tmp/claude-0/s/280668271024/scratchpad/lb'); import proto
+f=[x for x in glob.glob('tests/data/*.png') if '204443' in x][0]; g=cv2.imdecode(np.fromfile(f,np.uint8),1).max(2).astype(np.float32)
+R=lambda q:tuple(round(v,3) for v in proto.measure(np.clip(q,0,255).astype(np.uint8)))
+for a in (1,.5,.3,.2,.15,.1,.05,.02,0): print('밝기',a,R(g*a))
+w=g.copy(); w[101:1100]=255; print('하얗게 번쩍(띠는 검정)',R(w)); print('화면 전체 하얗게',R(np.full_like(g,255)))
+q=g.copy(); q[900:1300,1740:2560]=120; q[0:700,0:1060]=120; print('인벤토리로 위 41%·아래 32% 가림',R(q))
+def flow(seq,need=2):
+    # 숨김·보임 모두 need번 연속, 화면이 거의 완전히 검으면(판단 못 함) 지금 상태 유지
+    st,c,want,out=False,0,False,[]
+    for v in seq:
+        if v is not None:
+            if v==st: c=0
+            else:
+                c+=1
+                if c>=need: st,c=v,0
+        out.append(st)
+    return out
+T,F,N=True,False,None
+for nm,s in (('끝날 때 오락가락(옛 깜빡임 순서)',[T,T,T,F,T,T,F,F,F]),('암전이 낀 컷신',[T,T,N,N,N,T,T,N,F,F]),('한 장만 잘못 봄(전투 중)',[F,F,T,F,F])):
+    o=flow(s); print(nm,['숨김' if x else '보임' for x in o],'바뀐 횟수',sum(a!=b for a,b in zip([False]+o,o)))
