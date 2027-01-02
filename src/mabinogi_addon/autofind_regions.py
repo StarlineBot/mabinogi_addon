@@ -25,7 +25,7 @@ _user: set[str] = set()
 _listeners: list = []
 _reporter = None
 _use: dict[str, bool] = {}
-_boss_extra = None  # 보스바를 쓰는 다른 소비자(체력바 보스전 알림·블랙박스)가 지금 켜졌나
+_boss_extra = None  # 보스바를 쓰는 다른 소비자(체력바 보스전 알림·블랙박스·보스바 오버레이·보스 DPS)가 지금 켜졌나
 _saved: dict[str, dict | None] = {}  # 기능이 마지막으로 넘긴 저장 영역(v1) — 상태 문구·디버프 계산용
 _fixed_saver = None  # 직접 지정 고정 목록 저장(config autofindV2.fixed) — 앱이 연결
 _use_saver = None    # 사용 값 저장(config autofindV2.use) — 직접 지정으로 사용을 켤 때
@@ -159,8 +159,14 @@ def set_use(key: str, on: bool) -> None:
         _notify("boss")  # 보스바 소비자가 바뀌었을 수 있음
 
 
+def boss_users_changed() -> None:
+    """보스바를 읽는 기능(보스바 오버레이·보스 DPS)을 켜고 끔 → 보스바 자리를 쓰는 곳에 다시 알림."""
+    if _active:
+        _notify("boss")
+
+
 def wanted(key: str) -> bool:
-    """이 기능이 지금 영역을 읽어야 하나(v2 켜짐). 보스바: 디버프·보스 패턴·1분 헤일로·체력바 보스전 알림·블랙박스 중 하나라도."""
+    """이 기능이 지금 영역을 읽어야 하나(v2 켜짐). 보스바: 디버프·보스 패턴·1분 헤일로·체력바 보스전 알림·블랙박스·보스바 오버레이·보스 DPS 중 하나라도."""
     if not _active:
         return True
     if key == "boss":

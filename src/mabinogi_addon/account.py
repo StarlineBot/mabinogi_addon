@@ -122,7 +122,11 @@ def forget(raw: dict) -> dict:
 
 # ---- 서버 API -------------------------------------------------------------------------------------
 class ServerError(Exception):
-    """서버에 닿지 못함·5xx — 유예 기간 동안 로그인 유지."""
+    """서버에 닿지 못함·5xx — 유예 기간 동안 로그인 유지. status = HTTP 상태(닿지 못했으면 None)."""
+
+    def __init__(self, message: str = "", status: int | None = None):
+        super().__init__(message)
+        self.status = status
 
 
 class AuthError(Exception):
@@ -176,7 +180,7 @@ class Client:
                 raise NotFound() from None
             if exc.code == 409:
                 raise Conflict(_json(data)) from None
-            raise ServerError(f"HTTP {exc.code}") from None
+            raise ServerError(f"HTTP {exc.code}", exc.code) from None
         except (urllib.error.URLError, OSError, TimeoutError) as exc:
             raise ServerError(repr(exc)) from None
 
@@ -222,6 +226,12 @@ def put_guest_settings(client: Client, blob: bytes, *, install_id: str, resoluti
     query = urllib.parse.urlencode({"resolution": str(resolution)})
     client._request("PUT", "/guest/settings?" + query, body=blob, headers={
         "X-Install-Id": str(install_id), "Content-Type": "application/zip"})
+
+
+def post_boss_kill(client: Client, item: dict, *, install_id: str) -> None:
+    """보스 처치 기록 `POST /boss-kills` — 로그인이면 토큰(계정), 아니면 X-Install-Id로 올린 사람을 구분한다(보스 DPS 명세 7절)."""
+    client._request("POST", "/boss-kills", body=json.dumps(item).encode("utf-8"), headers={
+        "Content-Type": "application/json", **({} if client.token else {"X-Install-Id": str(install_id)})})
 
 
 def _json(data: bytes) -> dict:

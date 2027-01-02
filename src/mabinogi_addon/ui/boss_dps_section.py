@@ -1,8 +1,7 @@
 """전투 보조 › 보스의 '보스 DPS' 구역(docs/boss-dps-spec.md) — 제작자 전용, 기본 꺼짐.
 
-흐름(코드 → 동작): 켜면 보스 탭에 `add_bar_reader`로 연결 → 보스 탭이 0.3초마다 읽은 보스바 값 하나를 보스바 오버레이와 나눠 받는다
-(캡처·판독은 늘지 않음, 오버레이가 꺼져 있어도 동작) → `boss_bar_value`로 확정한 값을 `boss_dps`에 넣어 시간을 잰다 →
-전투 중 값·처치 결과를 공용 부품(overlay_host)에 등록한 창에 그린다.
+흐름(코드 → 동작): 켜면 보스 탭에 `add_bar_reader`로 연결 → 보스바 오버레이가 꺼져 있어도 보스 탭이 보스바를 읽는다 →
+시간은 `boss_kill_log`(모든 사용자 공통)가 재고, 이 구역은 그 값과 처치 결과를 공용 부품(overlay_host)에 등록한 창에 그린다.
 """
 from __future__ import annotations
 
@@ -13,7 +12,6 @@ from PySide6.QtWidgets import QGroupBox, QHBoxLayout, QHeaderView, QLabel, QSpin
 
 from .. import config, feature_access, paths
 from ..tracker import boss_dps
-from ..tracker.boss_bar_value import BossBarValue
 from .settings_layout import data_table, lock_button, opacity_spin, set_lock_text
 from .widgets import hint_label, switch
 
@@ -30,7 +28,8 @@ class BossDpsSection(QGroupBox):
         self._creator = feature_access.Recheck(lambda: feature_access.is_creator())
         self._paused = self._shutting_down = False
         self._records: boss_dps.Records | None = None
-        self.meter = boss_dps.BossDps(self._hp_of)
+        self.meter = boss_tab.kill_log.meter
+        self._hp_of = boss_tab.kill_log.hp_of
         self.reset()
 
         v = QVBoxLayout(self)
@@ -63,7 +62,8 @@ class BossDpsSection(QGroupBox):
         self.table.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         v.addWidget(self.table)
 
-        boss_tab.add_bar_reader(self.wanted, self.feed)
+        boss_tab.add_bar_reader(self.wanted, lambda _reading: self._show())
+        boss_tab.kill_log.on_kill.append(self._finish)
         self._register()
         if self.allowed():
             self._fill_records()
@@ -124,18 +124,12 @@ class BossDpsSection(QGroupBox):
         """보스 탭이 보스바 판독을 이어 가야 하나(보스바 오버레이와 같은 연결)."""
         return not self._shutting_down and not self._paused and self.used()
 
-    def _hp_of(self, boss: str) -> tuple:
-        found = self._tab._bosses.get(boss)
-        return found.hp if found is not None else ()
-
     def _boss_name(self, boss: str) -> tuple[str, str]:
         found = self._tab._bosses.get(boss)
         return (found.name, found.hp_note) if found is not None else (boss, "")
 
     def reset(self) -> None:
-        """재던 전투와 결과를 버린다(기록은 그대로)."""
-        self.value = BossBarValue()
-        self.meter.reset()
+        """보이던 결과를 버린다(기록은 그대로)."""
         self._result: tuple[tuple[str, ...], float] = ((), 0.0)   # (글자, 언제까지)
 
     @property
@@ -144,29 +138,17 @@ class BossDpsSection(QGroupBox):
             self._records = boss_dps.Records(paths.user_data_dir() / FILE)
         return self._records
 
-    # ---- 판독 반영(화면 스레드) ----
-    def feed(self, reading: dict) -> None:
+    # ---- 처치(화면 스레드) ----
+    def _finish(self, kill) -> None:
         if not self.wanted():
             return
-        now = self._now()
-        seen = bool(reading.get("seen"))
-        value, boss = (reading.get("value") if seen else None), reading.get("boss")
-        shown = self.value.update(value, boss, now)
-        fresh = value is not None and shown.value == value and not shown.stale
-        kill = self.meter.step(seen, boss, None if seen and value is None else shown.value,
-                               reading.get("frac") if fresh else None, now, stale=not fresh)
-        if kill is not None:
-            self._finish(kill, now)
-        self._show()
-
-    def _finish(self, kill, now: float) -> None:
         name, note = self._boss_name(kill.boss)
-        before = self.records.last(kill.boss)
-        self.records.add(kill.boss, kill.seconds, time.time())
+        before = self.records.last_same(kill.boss, kill.party)
+        self.records.add(kill.boss, kill.seconds, time.time(), kill.party)
         compare = boss_dps.compare_text(kill.seconds, before)
         second = f"추정 {boss_dps.dps_text(kill.dps)}" + (f" · {compare}" if compare else "")
         lines = (f"{name} {boss_dps.time_text(kill.seconds)}", second) + ((note,) if note else ())
-        self._result = lines, now + boss_dps.RESULT_SEC
+        self._result = lines, self._now() + boss_dps.RESULT_SEC
         self._fill_records()
 
     def lines(self) -> tuple[tuple[str, ...], bool]:
@@ -187,7 +169,7 @@ class BossDpsSection(QGroupBox):
         self._show()
 
     def _sync_access(self) -> None:
-        """로그인이 바뀌면 다음 틱에 — 제작자가 아니면 구역을 감추고 재던 것도 버린다."""
+        """로그인이 바뀌면 다음 틱에 — 제작자가 아니면 구역을 감추고 보이던 결과도 버린다."""
         allowed = self.allowed()
         if not allowed and not self.isHidden():
             self.reset()
@@ -231,6 +213,7 @@ class BossDpsSection(QGroupBox):
     def _on_enable(self, on: bool) -> None:
         self._save(enabled=bool(on))
         self.reset()
+        self._tab._afr.boss_users_changed()
         self._show()
 
     def _on_scale(self, value: int) -> None:

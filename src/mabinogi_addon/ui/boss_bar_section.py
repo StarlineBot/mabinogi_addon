@@ -203,6 +203,7 @@ class BossBarSection(QGroupBox):
     def _on_enable(self, on: bool) -> None:
         self._save(enabled=bool(on))
         self.value.reset()
+        self._tab._afr.boss_users_changed()
         self._show()
 
     def _on_scale(self, value: int) -> None:

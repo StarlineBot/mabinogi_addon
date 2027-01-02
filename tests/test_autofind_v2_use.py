@@ -60,7 +60,7 @@ def test_use_off_stops_reading_but_keeps_region(isolated):
     ({"debuff": True}, False, True),
     ({"boss": True}, False, True),
     ({"halo_timer": True}, False, True),
-    ({}, True, True),  # 체력바 보스전 알림·블랙박스
+    ({}, True, True),  # 체력바 보스전 알림·블랙박스·보스바 오버레이·보스 DPS
 ])
 def test_boss_bar_read_only_when_some_consumer_is_on(use, extra, expected):
     afr.activate(True)

@@ -49,6 +49,7 @@ class AccountController(QObject):
         self._resolution = ""
         self._app_version = app_version
         self._pending_ask = None
+        self._kills = None
         self.closed = False
         self.held = False  # 물음 창을 닫음 → 이번 실행 동안 올리기 멈춤
         self.started = False
@@ -172,9 +173,40 @@ class AccountController(QObject):
     def _guest_tick(self) -> None:
         """켜고 60초 뒤 첫 차례, 그 뒤 1시간마다 — 비로그인일 때만 올림(로그인이면 이번 차례는 건너뜀)."""
         self._guest_timer.setInterval(GUEST_EVERY_MS)
+        self._send_kills()
         if self.closed or self._token() is not None:
             return
         self._submit("guest", self._job_guest_upload)
+
+    # ---- 보스 처치 기록(보스 DPS 명세 7절) ----
+    @property
+    def kills(self):
+        if self._kills is None:
+            from .. import boss_kill_queue, paths
+            self._kills = boss_kill_queue.KillQueue(paths.user_data_dir() / boss_kill_queue.FILE)
+        return self._kills
+
+    def report_kill(self, kill, hp: float) -> None:
+        """처치 하나 — 파일에 먼저 두고 바로 보내 본다(보내는 때의 로그인 상태로 — 로그인이면 계정, 아니면 설치 번호)."""
+        from .. import boss_kill_queue
+        self.kills.add(boss_kill_queue.record(kill.boss, kill.party, kill.seconds, hp, self._app_version))
+        self._send_kills()
+
+    def _send_kills(self) -> None:
+        """남은 기록 보내기 — 처치 때, 켜고 60초 뒤, 그 뒤 1시간마다."""
+        from .. import boss_kill_queue
+        items = self.kills.items[:boss_kill_queue.BATCH]
+        if items and not self.closed:
+            self._submit("kills", lambda: self._job_send_kills(items))
+
+    def _job_send_kills(self, items):
+        try:
+            from .. import boss_kill_queue
+            from ..inquiry_session import install_id
+            return boss_kill_queue.send(self._client(self._token()), items, install_id())
+        except Exception as exc:  # noqa: BLE001 — 기록 모으기: 어떤 실패도 화면에 알리지 않음
+            _log.info("[보스 처치 기록] 보내기 실패(다음 차례에 다시): %r", exc)
+            return set()
 
     def _job_guest_upload(self):
         """비로그인 올리기(차례마다 — 접속 시각 갱신이라 내용이 같아도 보냄). 실패(서버 꺼짐 등)는 조용히 다음 차례에."""
@@ -322,6 +354,9 @@ class AccountController(QObject):
     def _on_done(self, payload) -> None:
         kind, result = payload
         self.busy = False
+        if kind == "kills":
+            self.kills.remove(result if isinstance(result, set) else ())
+            return
         if kind == "guest":  # 사용 현황용 — 상태·오류 표시 없음
             return
         if isinstance(result, account.AuthError):

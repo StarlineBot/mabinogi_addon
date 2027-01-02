@@ -375,6 +375,7 @@ class MainWindow(QMainWindow):
         self._account = AccountController(self, app_version=__version__)
         self._account.ask.connect(self._on_account_ask)
         self._account.applied.connect(self._on_account_applied)
+        self.boss_tab.kill_log.on_kill.append(self._on_boss_kill)
         self._account.logged_out.connect(lambda: self.settings_tab.login_changed.emit())
         self.settings_tab.attach_account(self._account)
         QTimer.singleShot(5000, self._account.start)  # 트레이로 시작해 창이 안 떠도(첫 표시 때 이미 시작했으면 아무것도 안 함)
@@ -1513,7 +1514,7 @@ class MainWindow(QMainWindow):
             return True
         custom = self.custom_overlay_tab
         return bool((custom.enable.isChecked() and custom._mgr._overlays) or (self._memo_use and self._memo_region is not None)
-                    or self.boss_tab.bar_section.enable.isChecked() or self.boss_tab.dps_section.used() or self.skillbar_tab.cooldown.enable.isChecked())
+                    or self.boss_tab.bar_used() or self.skillbar_tab.cooldown.enable.isChecked())
 
     def _on_combat_status(self) -> None:
         """일시정지·재개. 켠 기능이 없으면 켤 수 있는 홈으로."""
@@ -3157,6 +3158,10 @@ class MainWindow(QMainWindow):
         self.tuarim_tab.refresh_sound()
         # 파티 알림음은 보이스팩과 무관(기본 소리 고정)이라 갱신 불필요.
 
+    def _on_boss_kill(self, kill) -> None:
+        from ..tracker.boss_dps import total_hp
+        self._account.report_kill(kill, total_hp(self.boss_tab.kill_log.hp_of(kill.boss)))
+
     def _on_account_ask(self, info: dict, reason: str) -> None:
         """서버에 저장된 설정이 있어요(새 PC·재설치·둘 다 바뀜·충돌) → 불러오기 / 이 PC 설정 쓰기."""
         if self._closing or self._config_pending_restart:
@@ -3348,7 +3353,7 @@ class MainWindow(QMainWindow):
         from .. import setup_state
         from .autofind_v2_controller import AutofindV2Controller
         autofind_regions.set_use_values(setup_state.autofind_v2_use_values(), boss_extra=lambda: (
-            self.stat_bars_tab.has_active_alert()
+            self.stat_bars_tab.has_active_alert() or self.boss_tab.bar_used()
             or bool(getattr(getattr(self, "blackbox_tools", None), "wants_boss_presence", lambda: False)())))
         autofind_regions.subscribe(self._on_autofind_region)
         from .use_switch import refresh_use

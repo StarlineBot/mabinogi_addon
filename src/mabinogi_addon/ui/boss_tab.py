@@ -231,6 +231,8 @@ class BossTab(QWidget):
         self.bar_section = BossBarSection(self)  # 보스바 오버레이(명세) — 0.45.0부터 모든 사용자, 기본 꺼짐
         v.addWidget(self.bar_section)
         from .boss_dps_section import BossDpsSection
+        from .boss_kill_log import BossKillLog
+        self.kill_log = BossKillLog(self._boss_hp)  # 처치 시간 재기 — 모든 사용자, 그리지 않음(보스 DPS 명세 7절)
         self.dps_section = BossDpsSection(self)  # 보스 DPS(docs/boss-dps-spec.md) — 제작자 전용, 기본 꺼짐
         v.addWidget(self.dps_section)
 
@@ -559,7 +561,8 @@ class BossTab(QWidget):
         guarded = not whole and own_window_over(shot)
         grab = self._grab_rect if (guarded or self.INLINE_JOBS) else self._grab_worker
         overlay = self._bar_overlay_on()
-        self._run_job(lambda: self._compute_tick(shot, grab, scale, whole, overlay), self._apply_tick, inline=guarded)
+        party = None if guarded else self.kill_log.party_area(getattr(self._watcher, "game_window_rect", lambda: None)())
+        self._run_job(lambda: self._compute_tick(shot, grab, scale, whole, overlay, party), self._apply_tick, inline=guarded)
 
     def _strip_window(self, home) -> tuple[int, int, int, int]:
         """띠 전체를 찍을 때의 게임 창(물리 px: 왼쪽, 위, 오른쪽, 아래). 창을 모르면 기준 자리 둘레."""
@@ -572,7 +575,7 @@ class BossTab(QWidget):
         return middle - half, max(0, y - 700), middle + half, y + h + 300
 
     @perf_meter.timed("보스")  # 기능별 처리 시간 — 계산(작업 스레드)과 반영(화면)을 따로 센다
-    def _compute_tick(self, area, grab, scale=1.0, whole=False, overlay=False) -> dict:
+    def _compute_tick(self, area, grab, scale=1.0, whole=False, overlay=False, party=None) -> dict:
         """작업 스레드: 캡처 → 보스바 판독(detect/boss_read — 자리·숫자·이름을 한 번에). 위젯은 건드리지 않는다.
         오버레이·패턴 알림·존재 신호·이름 없는 보스·디버프 줄이 모두 이 결과 하나를 쓴다."""
         steps: dict[str, float] = {}
@@ -608,11 +611,15 @@ class BossTab(QWidget):
             out["bar"] = bar is not None
             if bar is not None:
                 out["bar_pct"], out["bar_frac"] = bar.whole, bar.frac
+        value, frac = (None, None) if bar is None else (bar.whole, bar.frac)
+        out["reading"] = {"value": value, "frac": frac, "boss": None if bar is None else bar.boss,
+                          "seen": bar is not None or reading.unsure or reading.hidden, "raw": value,
+                          "rule": "upper_unread" if reading.hidden else None, "band": None}
         if overlay:
-            value, frac = (None, None) if bar is None else (bar.whole, bar.frac)
-            out["overlay"] = {"value": value, "frac": frac, "boss": None if bar is None else bar.boss,
-                              "seen": bar is not None or reading.unsure or reading.hidden, "raw": value,
-                              "rule": "upper_unread" if reading.hidden else None, "band": None}
+            out["overlay"] = out["reading"]
+        if party is not None:   # 전투 중 20초마다 한 번(보스 DPS 명세 7절)
+            from .boss_kill_log import count_party
+            out["party"] = timed("파티 인원", lambda: count_party(grab(*party)))
         return out
 
     def _bar_shot(self, frame, area, bar, row, scale):
@@ -754,9 +761,12 @@ class BossTab(QWidget):
             shown = timed("오버레이", self._bar_overlay_sink, out["overlay"])
             if shown is not None:
                 timed("수집", self._collect_overlay, out, shown)
-        if "overlay" in out:
+        if "reading" in out:
+            if "party" in out:
+                self.kill_log.add_party(out["party"])
+            timed("보스 DPS", self.kill_log.feed, out["reading"])
             for _wanted, sink in self._bar_readers:
-                timed("보스 DPS", sink, out["overlay"])
+                timed("보스 DPS", sink, out["reading"])
 
     def _run_job(self, work, done, inline=False) -> None:
         """work()는 작업 스레드(테스트·창이 덮을 때는 바로), done(결과)는 화면 스레드. 한 번에 하나만."""
@@ -873,6 +883,14 @@ class BossTab(QWidget):
     def has_region(self) -> bool:
         """보스 체력바 영역이 등록돼 있는지(블랙박스 전투 녹화의 전제)."""
         return bool(self._region)
+
+    def _boss_hp(self, boss: str) -> tuple:
+        found = self._bosses.get(boss)
+        return found.hp if found is not None else ()
+
+    def bar_used(self) -> bool:
+        """보스바 값을 직접 쓰는 기능(보스바 오버레이·보스 DPS)을 켜 두었나 — 자동 찾기가 보스바 자리를 찾을지 정한다."""
+        return self.bar_section.enable.isChecked() or self.dps_section.used()
 
     def _presence_wanted(self) -> bool:
         return self._presence_wanted_fn is None or bool(self._presence_wanted_fn()) or self._bar_overlay_on()
@@ -1109,6 +1127,7 @@ class BossTab(QWidget):
         self._reader.reset()
         self._clear_overlays()
         self.bar_section.value.reset()
+        self.kill_log.reset()
         self.dps_section.reset()
 
     def _reset_hp(self) -> None:
